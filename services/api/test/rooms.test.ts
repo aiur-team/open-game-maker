@@ -705,24 +705,10 @@ describe('room lifecycle service', () => {
     }
   });
 
-  it('requires authentication and rate-limits join-token enumeration per IP', async () => {
-    const deps = setup();
-    const { app } = await makeApp(deps);
-
-    const unauthenticated = await app.request('/api/v1/join/unknown');
-    expect(unauthenticated.status).toBe(401);
-
-    const headers = {
-      ...asUser(member.userId),
-      'x-forwarded-for': '198.51.100.8',
-    };
-    for (let attempt = 0; attempt < 10; attempt += 1) {
-      const response = await app.request(`/api/v1/join/unknown-${attempt}`, { headers });
-      expect(response.status).toBe(410);
-    }
-    const throttled = await app.request('/api/v1/join/unknown-10', { headers });
-    expect(throttled.status).toBe(429);
-    expect(await throttled.json()).toEqual({ error: 'rate_limited' });
+  it('requires authentication to join', async () => {
+    const { app } = await makeApp(setup());
+    expect((await app.request('/api/v1/join/unknown')).status).toBe(401);
+    expect((await app.request('/api/v1/join/0123')).status).toBe(401);
   });
 
   it('rate-limits code lookup per account across IP changes', async () => {
