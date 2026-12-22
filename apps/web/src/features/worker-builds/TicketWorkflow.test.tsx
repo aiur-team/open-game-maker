@@ -22,6 +22,15 @@ function view(client: QueryClient) {
   );
 }
 
+/** An answer the test holds back, to see what the tab shows until it comes. */
+function heldBack() {
+  let answer!: (response: Response) => void;
+  const answered = new Promise<Response>((resolve) => {
+    answer = resolve;
+  });
+  return { answered, answer };
+}
+
 it('ends with the ticket’s stills, read with the same Activity scope as the workflow', async () => {
   vi.stubGlobal(
     'fetch',
@@ -39,15 +48,14 @@ it('ends with the ticket’s stills, read with the same Activity scope as the wo
 });
 
 it('keeps the timeline available when workflow fails, then retries it', async () => {
+  const { answered, answer } = heldBack();
   let attempts = 0;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
       if (String(url).includes('/workflow')) {
         attempts += 1;
-        return attempts === 1
-          ? Response.json({ error: 'workflow_unavailable' }, { status: 503 })
-          : Response.json({ workflow: null });
+        return attempts === 1 ? Response.json({ error: 'workflow_unavailable' }, { status: 503 }) : answered;
       }
       return Response.json({
         timeline: [{ at: '2026-12-16T10:00:00Z', kind: 'round_started', label: 'Started', quote: null }],
@@ -59,6 +67,9 @@ it('keeps the timeline available when workflow fails, then retries it', async ()
   expect(await screen.findByText('Started')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry workflow' }));
+  // The error is gone and the answer is not here yet, so its place would otherwise be empty.
+  expect(await screen.findByText('Loading workflow…')).toBeVisible();
+  answer(Response.json({ workflow: null }));
   expect(await screen.findByText('No workflow is available for this ticket yet.')).toBeVisible();
   // aiur is on here: a ticket it has no workflow for keeps this note, and its detail may not exist (#3661).
   expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/detail'))).toEqual([]);
@@ -101,6 +112,7 @@ it('shows what a task asks for and where it stands while aiur is off, with no er
   expect(lines('Scope')).toEqual(plan.included);
   expect(lines('Not included')).toEqual(plan.excluded);
   expect(lines('Done when')).toEqual(plan.acceptance);
+  expect(screen.queryByText('Loading workflow…')).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
   // No history is recorded while aiur is off, so the tab must not claim the task had no activity.
@@ -121,21 +133,17 @@ it('says a typed request once, though it is also its own scope and acceptance', 
 });
 
 it('reports a task it could not read, then retries it', async () => {
-  let answer!: (response: Response) => void;
-  const retried = new Promise<Response>((resolve) => {
-    answer = resolve;
-  });
+  const { answered, answer } = heldBack();
   let attempts = 0;
   vi.stubGlobal(
     'fetch',
     whileOff(() =>
-      ++attempts === 1 ? Response.json({ error: 'ticket_detail_unavailable' }, { status: 503 }) : retried,
+      ++attempts === 1 ? Response.json({ error: 'ticket_detail_unavailable' }, { status: 503 }) : answered,
     ),
   );
   view(new QueryClient());
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this ticket.');
   fireEvent.click(screen.getByRole('button', { name: 'Retry ticket' }));
-  // The error is gone and the answer is not here yet, so the tab would otherwise be empty.
   expect(await screen.findByText('Loading workflow…')).toBeVisible();
   answer(Response.json({ ...ownDetail({ included: [], excluded: [], acceptance: [] }), status: 'unknown' }));
   expect(await screen.findByText('First playable: light five fireflies')).toBeVisible();

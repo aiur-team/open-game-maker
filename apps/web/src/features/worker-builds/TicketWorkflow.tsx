@@ -79,6 +79,7 @@ export function TicketWorkflow({
     refetchInterval: 30_000,
   });
   const loaded = workflow.isFetchedAfterMount && workflow.isSuccess;
+  const failed = workflow.isFetchedAfterMount && workflow.isError;
   // With aiur off no workflow is recorded, so the ticket's own detail says what it asks for and where it stands (#3661).
   const off = loaded && workflow.data.source === 'off' && !workflow.data.workflow;
   const taskRead = useQuery({
@@ -98,12 +99,12 @@ export function TicketWorkflow({
     <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
       {/* WorkflowProgress.dc.html line 102: this ticket's model sits above the workflow. */}
       <TicketModel gameId={gameId} ticket={ticket} title={title} activity={activity} />
-      {(!workflow.isFetchedAfterMount || (off && !task && !taskFailed)) && (
+      {((!loaded && !failed) || (off && !task && !taskFailed)) && (
         <div className="workflow-state state-loading ogm-glass-pane pane state-message" role="status">
           Loading workflow…
         </div>
       )}
-      {workflow.isFetchedAfterMount && workflow.isError && (
+      {failed && (
         <div className="workflow-state state-error ogm-glass-pane pane state-message" role="alert">
           <p>Could not load workflow progress.</p>
           <GlassButton size="sm" className="btn sm" aria-label="Retry workflow" onClick={() => void workflow.refetch()}>
