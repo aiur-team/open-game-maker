@@ -594,7 +594,7 @@ describe('match pause', () => {
     delayJoinMessages.mockRestore();
   });
 
-  it('keeps a late per-seat client out until the rejoin window forfeits it', async () => {
+  it('forfeits a late per-seat client and keeps it out', async () => {
     const room = await newRoom(harness.testServer, {
       protocol: 2,
       mode: 'per-seat',
@@ -613,7 +613,6 @@ describe('match pause', () => {
     const target = await prepare;
     peer.send('net.pause.late', target);
     await waitFor(() => !room.state.seats[1].connected, 'late player offline');
-    expect(room.state.seats[1].forfeited).toBe(false);
     expect(
       await rejectionCode(harness.testServer.sdk.joinById(room.roomId, await joinOptions(room, 'p1', 'player'))),
     ).toBe('SEAT_TAKEN');

@@ -43,7 +43,7 @@ beforeEach(async () => {
 });
 afterEach(() => stop());
 
-const newRoom = () =>
+const newRoom = (overrides: object = {}) =>
   server.createRoom('game', {
     ...pin,
     ownerId: 'host',
@@ -51,6 +51,7 @@ const newRoom = () =>
     protocol: 2,
     mode: 'per-seat',
     initialPhase: 'playing',
+    ...overrides,
   });
 type Room = Awaited<ReturnType<typeof newRoom>>;
 
@@ -152,6 +153,35 @@ it('knows from its welcome whether the match it left still runs', async () => {
   host.client.send({ t: 'net.end.request', epoch: room.state.epoch });
   await vi.waitFor(() => expect(room.state.epoch).toBe(''));
   expect(await back()).toBe('');
+}, 20_000);
+
+it('is back in a running match before its time is up, and the others play on', async () => {
+  // A phone that slept has only a part of its time left when it wakes up. Four seconds are less than the five tries
+  // with the old connection took, which a match room never takes back.
+  const room = await newRoom({ maxPlayers: 4, startLeadMs: 500, timings: { seatReconnectSec: 4 } });
+  const host = await openPage(room, 'host');
+  const sleeper = await openPage(room, 'sleeper');
+  const others = [host, await openPage(room, 'third'), await openPage(room, 'fourth')];
+  host.client.send({ t: 'net.start.request', force: true });
+  await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(room.state.startAt || Infinity), 5_000);
+  const { epoch } = room.state;
+  const heard = others.map(({ client }) => {
+    const pauses: string[] = [];
+    client.subscribeNet(({ t }) => /^net\.(pause|resume|epoch\.end)$/u.test(t) && pauses.push(t));
+    return pauses;
+  });
+
+  await sleeper.cut();
+  await vi.waitFor(() => expect(heard).toEqual(others.map(() => ['net.pause'])));
+  sleeper.restore();
+  await vi.waitFor(() => expect(heard).toEqual(others.map(() => ['net.pause', 'net.resume'])), 3_000);
+  expect(sleeper.store.getState()).toMatchObject({
+    status: 'connected',
+    epochAtWelcome: epoch,
+    you: { playerIndex: 1 },
+  });
+  expect(room.state.seats[1]).toMatchObject({ userId: 'sleeper', connected: true, forfeited: false });
+  expect(room.state).toMatchObject({ epoch, pausedAt: 0 });
 }, 20_000);
 
 it('says that the room ended when it did so while the player was away', async () => {

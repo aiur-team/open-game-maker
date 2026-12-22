@@ -451,6 +451,6 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     unit: 'rooms',
     kind: 'int',
     prod: true,
-    doc: 'seat rejoin window in seconds (default 30)',
+    doc: 'how long a running match waits for a missing player, in seconds (default 60)',
   },
 ];

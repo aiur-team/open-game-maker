@@ -131,9 +131,62 @@ test('a game with its own lobby gets both players back, by the open page and by 
     await comeBack({ ...friend, page: code }, room);
     await expect.poll(() => seated(room)).toEqual(['owner', 'friend']);
     await startMatch(room, [host.page, code]);
-    const tick = (await inGame(code, ({ clock }) => clock.tick))!;
-    await expect.poll(() => inGame(code, ({ clock }) => clock.tick)).toBeGreaterThan(tick + 30);
+    await playsOn(code);
   });
+});
+
+test('a player who drops out of a match gets his seat back in time, and the other one can leave meanwhile', async ({
+  browser,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one browser covers the shared room');
+  const game = await buildSdkGame();
+  await withRoom(async (room, harness) => {
+    const [host, friend] = await Promise.all([
+      openPlayer(browser, baseURL, harness, room, 'owner', game),
+      openPlayer(browser, baseURL, harness, room, 'friend', game),
+    ]);
+    for (const { page } of [host, friend]) await joinByCode(page);
+    await startMatch(room, [host.page, friend.page]);
+    for (const { page } of [host, friend]) await playsOn(page);
+
+    // Only his network breaks. The match stands still, and the host looks into the menu.
+    friend.line.cut();
+    await expect.poll(() => room.state.pausedAt).not.toBe(0);
+    await expect(friend.page.getByText('Reconnecting…')).toBeVisible();
+    const leave = host.page.getByRole('button', { name: 'Leave game' });
+    await menuOf(host.page).click();
+    await leave.click({ trial: true });
+    friend.line.restore();
+    await expect.poll(() => room.state.pausedAt).toBe(0);
+    expect(seated(room)).toEqual(['owner', 'friend']);
+    await host.page.getByRole('button', { name: 'Resume' }).click();
+    for (const { page } of [host, friend]) await playsOn(page);
+
+    // Then he switches to another app. His game stops at once, short of the tick at which all the others stop.
+    await sleep(friend, room);
+    await comeBack(friend, room);
+    expect(seated(room)).toEqual(['owner', 'friend']);
+    for (const { page } of [host, friend]) await playsOn(page);
+
+    // He does it again. The host sees who paused, and leaves.
+    await setHidden(friend.page, true);
+    for (const { page } of [host, friend]) await expect(page.getByText('Paused by friend')).toBeVisible();
+    friend.line.cut();
+    await leave.click();
+    await expect(host.page).toHaveURL(/\/all$/u);
+    await expect.poll(() => seated(room)[0]).toBe('');
+
+    // The friend finds the pause menu, which tells him what the room says under it.
+    await setHidden(friend.page, false);
+    const menu = friend.page.getByRole('dialog', { name: 'Paused' });
+    await expect(menu.getByText('Reconnecting…')).toBeVisible();
+    await room.disconnect();
+    friend.line.restore();
+    await expect(menu.getByText('Room ended')).toBeVisible();
+    await menu.getByRole('button', { name: 'Leave game' }).click();
+    await expect(friend.page).toHaveURL(/\/all$/u);
+  }, 6);
 });
 
 /** In the game's own lobby: both ready, and the first of them starts. */
@@ -145,9 +198,15 @@ async function startMatch(room: Room, pages: readonly Page[]): Promise<void> {
   for (const page of pages) await expect.poll(() => inGame(page, ({ net }) => net.epoch)).toBe(room.state.epoch);
 }
 
-async function withRoom(run: (room: Room, harness: Harness) => Promise<void>): Promise<void> {
-  // One second stands for the thirty that a seat waits. The pages' own clocks jump over the two minutes.
-  const harness = await startHarness({ timings: { ...defaultTimings, seatReconnectSec: 1 } });
+/** The match goes on in this page. */
+async function playsOn(page: Page): Promise<void> {
+  const tick = (await inGame(page, ({ clock }) => clock.tick))!;
+  await expect.poll(() => inGame(page, ({ clock }) => clock.tick)).toBeGreaterThan(tick + 30);
+}
+
+/** One second stands for the time that a seat waits. The pages' own clocks jump over the two minutes. */
+async function withRoom(run: (room: Room, harness: Harness) => Promise<void>, seatReconnectSec = 1): Promise<void> {
+  const harness = await startHarness({ timings: { ...defaultTimings, seatReconnectSec } });
   try {
     const room = await newRoom(harness.testServer, {
       ...pin,
@@ -229,6 +288,18 @@ async function lookAway({ page, line, userId }: Player, room: Room): Promise<voi
   line.cut();
   await expect.poll(() => seated(room)).not.toContain(userId);
   for (let passed = 0; passed < 120; passed += 10) await page.clock.fastForward(10_000);
+}
+
+/** A few seconds in another app, on a phone: its page draws no frame and runs no timer, and loses its connection. */
+async function sleep({ page, line }: Player, room: Room): Promise<void> {
+  const since = Date.now();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  await setHidden(page, true);
+  await expect.poll(() => room.state.pausedAt).not.toBe(0);
+  line.cut();
+  await expect.poll(() => [...room.state.seats].every(({ connected }) => connected)).toBe(false);
+  await page.clock.fastForward(Date.now() - since);
+  await page.clock.resume();
 }
 
 async function comeBack({ page, line }: Player, room: Room): Promise<void> {

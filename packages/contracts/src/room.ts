@@ -54,8 +54,8 @@ export const LIMITS_V2 = {
   seatRequestPerSec: 2,
   signalBytes: 4_096,
   signalPerSec: 20,
-  /** A forfeited seat's rejoin window, for every seat including the creator's. */
-  seatReconnectSec: 30,
+  /** How long a running match waits for a missing player, for every seat including the creator's. */
+  seatReconnectSec: 60,
   /** Fixed lead between `net.start` and tick 0; the room cannot measure RTT (D-N3-5). */
   startLeadMs: 1_000,
   /** Per-sender sequence window the client-side inbox keeps for gap detection. */
