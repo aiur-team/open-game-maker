@@ -100,7 +100,7 @@ export class R2CdnTarget implements CdnTarget {
       {},
       {
         'cache-control': CACHE_CONTROL,
-        'content-type': CONTENT_TYPES[extname(key).slice(1)] ?? 'application/octet-stream',
+        'content-type': CONTENT_TYPES[extname(key).replace(/^\.(?:card)?/u, '')] ?? 'application/octet-stream',
         'x-amz-checksum-sha256': digest.toString('base64'),
         'x-amz-meta-sha256': digest.toString('hex'),
       },

@@ -102,6 +102,34 @@ export function frameObjects(runtimeSource: string): { runtime: FrameObject; ent
   return { runtime, entry: { key: `${sha256(entryBytes).toString('hex')}.html`, bytes: entryBytes } };
 }
 
+/** Adds to the keys that this build keeps in the store. */
+async function keepWithBuild(buildRoot: string, keys: readonly string[]): Promise<void> {
+  const before = await readFile(join(buildRoot, FRAME_FILE), 'utf8').catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
+    throw error;
+  });
+  const all = new Set([...keys, ...before.split('\n').filter(Boolean)]);
+  await writeFile(join(buildRoot, FRAME_FILE), `${[...all].join('\n')}\n`);
+}
+
+/** `<sha256>.<ext>` as a card shows it (#3723), and the name it has in the store: never the name of a game's file. */
+export const cardKey = (name: string) => name.replace('.', '.card');
+
+/** Uploads what a card shows and returns each file's name. The games Worker serves them below `/card/`. */
+export async function publishCardFiles(target: CdnTarget, buildRoot: string, files: readonly CardFile[]) {
+  const named = files.map(({ bytes, extension }) => ({
+    name: `${sha256(bytes).toString('hex')}.${extension}`,
+    bytes,
+  }));
+  await Promise.all(named.map(({ name, bytes }) => putVerified(target, { key: cardKey(name), bytes })));
+  await keepWithBuild(
+    buildRoot,
+    named.map(({ name }) => cardKey(name)),
+  );
+  return named.map(({ name }) => name);
+}
+export type CardFile = { bytes: Buffer; extension: string };
+
 async function putVerified(target: CdnTarget, { key, bytes }: FrameObject): Promise<void> {
   const hash = sha256(bytes).toString('hex');
   const present = async () => {
@@ -186,11 +214,6 @@ export async function publishFrameObjects(
   };
   const key = buildRefKey(build.gameId, build.buildId);
   await putVerified(target, { key, bytes: Buffer.from(`${JSON.stringify(ref)}\n`) });
-  const before = await readFile(join(buildRoot, FRAME_FILE), 'utf8').catch((error: unknown) => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
-    throw error;
-  });
-  const keys = new Set([key, ...objects.map((object) => object.key), ...before.split('\n').filter(Boolean)]);
-  await writeFile(join(buildRoot, FRAME_FILE), `${[...keys].join('\n')}\n`);
+  await keepWithBuild(buildRoot, [key, ...objects.map((object) => object.key)]);
   return { ...ref, key };
 }

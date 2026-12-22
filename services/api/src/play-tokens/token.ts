@@ -4,6 +4,9 @@ import { loadEnv } from '@ogm/config';
 
 import type { AppDeps } from '../app/types.js';
 
+const DAY = 24 * 60 * 60;
+const WEEK = 7 * DAY;
+
 /** How long a play token lets a frame read its build from the CDN. */
 export const PLAY_TOKEN_TTL_SECONDS = 60 * 60;
 
@@ -29,4 +32,15 @@ export function signPlayToken(
   const u = createHmac('sha256', secret).update(`user\n${claims.userId}`).digest('base64url').slice(0, 22);
   const body = Buffer.from(JSON.stringify({ g: claims.gameId, v: claims.buildId, u, exp })).toString('base64url');
   return { token: `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`, exp };
+}
+
+/**
+ * The pass for the pictures of a game's card (#3723), in the same format with `card` in place of a build. It opens no
+ * file of the game. It changes once a week, because it is part of a picture's address: with a new one a browser loads the
+ * picture again. It ends a day after that at the earliest, and after eight days at the latest.
+ */
+export function signCardPass(secret: string, gameId: string, nowSeconds: number): string {
+  const exp = Math.ceil((nowSeconds + DAY) / WEEK) * WEEK;
+  const body = Buffer.from(JSON.stringify({ g: gameId, v: 'card', u: '', exp })).toString('base64url');
+  return `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`;
 }
