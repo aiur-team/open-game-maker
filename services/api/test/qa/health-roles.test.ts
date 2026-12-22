@@ -57,6 +57,8 @@ async function host() {
         branchId: branch.id,
         gitSha: 'a'.repeat(40),
         sdkVersion: '1.0.0',
+        saveSchemaVersion: 1,
+        achievementCatalogHash: 'b'.repeat(64),
         status: 'tested',
         artifact: 'present',
         artifactPath: '/unused',
