@@ -20,7 +20,7 @@ db=$scratch/ogm.sqlite3
 python3 - "$db" << 'PY'
 import sqlite3, sys
 c = sqlite3.connect(sys.argv[1])
-c.execute("create table games (id text, slug text, delisted_at text, visibility text default 'listed', release_state text default 'released', published_release_id text)")
+c.execute("create table games (id text, slug text, delisted_at text, visibility text default 'listed', release_state text default 'released', published_release_id text, test integer not null default 0)")
 c.execute("create table builds (id text, game_id text, status text, created_at text, artifact text default 'present')")
 c.execute('create table branches (game_id text, name text, latest_build_id text)')
 c.execute('create table releases (id text, game_id text, build_id text, snapshot_id text)')
@@ -29,14 +29,17 @@ c.executemany('insert into games (id, slug, delisted_at) values (?, ?, null)',
               [('g_ok', 'ok'), ('g_bad', 'bad'), ('g_qa', 'qa-review'), ('g_new', 'new')])
 c.execute("insert into games (id, slug, delisted_at, visibility) values ('g_fam', 'fam', null, 'private')")
 c.execute("insert into games (id, delisted_at, visibility) values ('g_noslug', null, 'private')")
+# A leftover test game without the qa- name: every sweep below would fail on it, because the fake gm doesn't know it.
+c.execute("insert into games (id, slug, visibility, test) values ('g_leftover', 'leftover', 'private', 1)")
 c.executemany('insert into builds (id, game_id, status, created_at) values (?, ?, ?, ?)', [
   ('build_old', 'g_ok', 'tested', '2026-11-20'), ('build_new', 'g_ok', 'tested', '2026-11-21'),
   ('build_candidate', 'g_ok', 'tested', '2026-11-22'),
   ('build_bad', 'g_bad', 'tested', '2026-11-21'), ('build_qa', 'g_qa', 'tested', '2026-11-21'),
   ('build_queued', 'g_new', 'queued', '2026-11-21'), ('build_fam', 'g_fam', 'tested', '2026-11-21'),
-  ('build_noslug', 'g_noslug', 'tested', '2026-11-21')])
+  ('build_noslug', 'g_noslug', 'tested', '2026-11-21'), ('build_leftover', 'g_leftover', 'tested', '2026-11-21')])
 c.executemany("insert into branches values (?, 'main', ?)", [
-  ('g_ok', 'build_new'), ('g_bad', 'build_bad'), ('g_qa', 'build_qa'), ('g_new', 'build_queued'), ('g_fam', 'build_fam')])
+  ('g_ok', 'build_new'), ('g_bad', 'build_bad'), ('g_qa', 'build_qa'), ('g_new', 'build_queued'), ('g_fam', 'build_fam'),
+  ('g_leftover', 'build_leftover')])
 c.execute("insert into releases values ('release_old', 'g_ok', 'build_old', 'snapshot_old')")
 c.execute("insert into override_snapshots values ('snapshot_old', 'g_ok', 'build_old')")
 c.execute("update games set published_release_id = 'release_old' where id = 'g_ok'")
