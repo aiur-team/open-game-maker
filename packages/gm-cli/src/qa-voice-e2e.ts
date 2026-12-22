@@ -6,6 +6,7 @@ import { disableBackdropFilter } from './qa-play-frame-rate.js';
 import { finishVoiceLiveCall } from './qa-voice-live.js';
 import { sendDictation, ticketChatPaths } from './qa-voice-send.js';
 import { openVoiceRecording, writeVoiceReport, type VoiceEvidence } from './qa-voice-recording.js';
+import { replyAudio, replyFailure, waitForReply } from './qa-voice-reply.js';
 export { IPHONE_UA } from './qa-voice-recording.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
@@ -182,52 +183,6 @@ export function dictationFailure(text: string): string | null {
   if (!text.trim()) return 'the dictated message was empty';
   if (!DICTATED.test(text)) return `the dictated message was "${text.slice(0, 80)}", not the clip's words`;
   return null;
-}
-
-/** Match the finalized reply's wire audio to buffers the app actually started. */
-export function playedReplySeconds(frames: readonly string[], played: Readonly<Record<string, number>>): number {
-  let heardCreator = false;
-  let finalizedReply = false;
-  const earlierTurns = new Set<string>();
-  const earlierAudio = new Set<string>();
-  const replyAudio = new Set<string>();
-  for (const raw of frames) {
-    let frame: Record<string, unknown>;
-    try {
-      frame = JSON.parse(raw) as Record<string, unknown>;
-    } catch {
-      continue;
-    }
-    if (!frame) continue;
-    if (frame.type === 'transcript' && frame.kind === 'final' && typeof frame.text === 'string') {
-      if (!['', '…', '...'].includes(frame.text.trim())) heardCreator = true;
-    }
-    const turn = frame.turn_id;
-    if (typeof turn !== 'string') continue;
-    if (!heardCreator && turn) earlierTurns.add(turn);
-    // ElevenLabs can give caption and audio events different IDs. Use their order after the creator's final transcript.
-    const afterCreator = heardCreator && !earlierTurns.has(turn);
-    if (
-      afterCreator &&
-      frame.type === 'agent_text' &&
-      frame.final === true &&
-      typeof frame.text === 'string' &&
-      frame.text.trim()
-    ) {
-      finalizedReply = true;
-    }
-    if (frame.type === 'agent_audio' && typeof frame.format === 'string' && typeof frame.data_b64 === 'string') {
-      const key = `${frame.format}:${frame.data_b64}`;
-      (afterCreator ? replyAudio : earlierAudio).add(key);
-    }
-  }
-  if (!finalizedReply) return 0;
-  let seconds = 0;
-  for (const key of replyAudio) {
-    // A buffer shared with the greeting cannot establish which turn played.
-    if (!earlierAudio.has(key)) seconds += played[key] ?? 0;
-  }
-  return seconds;
 }
 
 /** Ticket calls do not store transcripts. Require the creator's spoken turn, reply audio and its playback. */
@@ -596,26 +551,25 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
         [];
       await page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.play('talk'));
       cost.audioSentSeconds += CLIP_SECONDS.talk;
-      let replyPlayed = 0;
-      const heardReply = await until(async () => {
+      const reply = await waitForReply(async () => {
         const played = await page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.playedAudio);
-        replyPlayed = playedReplySeconds(spokenSocket(), played);
-        return replyPlayed > 0;
+        return replyAudio(spokenSocket(), played);
       }, wait);
-      if (!heardReply) throw new StepFailed('no finalized reply with matching audio playback after the prompt');
+      const incomplete = replyFailure(reply);
+      if (incomplete) throw new StepFailed(incomplete);
       const frames = spokenSocket();
       await finishVoiceLiveCall(live, dialog, wait, () => still('voice'));
       await still('voice-stopped');
       cost.callSeconds = (Date.now() - callStarted) / 1000;
       callStarted = undefined;
       const tally = tallyFrames(frames);
-      const failure = twoWayFailure(tally, replyPlayed);
+      const failure = twoWayFailure(tally, reply.played);
       if (failure) await failed('two-way', new StepFailed(failure));
       else
         steps.push({
           name: 'two-way',
           ok: true,
-          detail: `reply audio ${tally.replyAudioFrames} frames, ${replyPlayed.toFixed(1)} s played`,
+          detail: `the app played ${reply.played.toFixed(1)} s of a ${reply.received.toFixed(1)} s reply`,
         });
     } catch (error) {
       await failed('two-way', error);
