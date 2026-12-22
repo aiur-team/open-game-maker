@@ -247,6 +247,7 @@ it.each(['reply', 'greeting', 'reconnect'] as const)('checks ticket dictation an
   const locator = {
     and: () => locator,
     click: async () => {},
+    count: async () => 1,
     dispatchEvent: async () => {},
     getAttribute: async () => 'true',
     getByRole: (_role: string, options: { pressed?: boolean }) =>
@@ -261,6 +262,7 @@ it.each(['reply', 'greeting', 'reconnect'] as const)('checks ticket dictation an
     isVisible: async () => true,
     last: () => locator,
     locator: () => locator,
+    or: () => locator,
     page: () => page,
     tap: async () => {},
     waitFor: async () => {},
