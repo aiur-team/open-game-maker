@@ -33,7 +33,7 @@ import {
   type TileRef,
 } from './edit';
 import { MapCanvas, type MapPointer, type PressResult } from './MapCanvas';
-import { layerName, MapLayers } from './MapLayers';
+import { layerName, LayersButton, MapLayers } from './MapLayers';
 import { selectPieces, useOpenMap, useSelectedPieces } from './open-map';
 import { assetLabels, canDraw, packFor, type MapPack, type Point, type Sprites } from './pack';
 import './map-editor.css';
@@ -359,13 +359,7 @@ function MapEditorReady({
       </MapCanvas>
 
       <div className="map-topbar">
-        {shellTools ? (
-          <GlassPane strong className="map-pill">
-            <GlassOrb aria-label="Layers" pressed={layersOpen} onClick={() => setLayersOpen((open) => !open)}>
-              <Icon name="layers" />
-            </GlassOrb>
-          </GlassPane>
-        ) : null}
+        {shellTools ? <LayersButton doc={doc} hidden={hidden} onHide={setHidden} /> : null}
         <GlassPane strong className="map-pill" hidden={shellTools !== undefined}>
           <GlassOrb
             aria-label="Undo"
@@ -400,11 +394,6 @@ function MapEditorReady({
             <Icon name="check" />
           </GlassOrb>
         </GlassPane>
-        {shellTools && layersOpen ? (
-          <GlassPane strong className="map-shell-layers">
-            <MapLayers doc={doc} hidden={hidden} onHide={setHidden} />
-          </GlassPane>
-        ) : null}
       </div>
 
       <GlassPane strong className="map-tray" ref={tray} hidden={shellTools !== undefined}>

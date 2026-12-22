@@ -12,12 +12,13 @@ import {
   redo,
   rotate,
   tileLayersFrontToBack,
+  turnBy,
   undo,
 } from './edit';
 
 const adapter: ScenePackAdapter = {
   id: 'test',
-  facings: (asset) => (asset === 'rock' ? ['E'] : ['E', 'N', 'W', 'S']),
+  facings: (asset) => (asset === 'rock' ? ['E'] : asset === 'gate' ? ['E', 'N', 'W'] : ['E', 'N', 'W', 'S']),
   placement: () => 'cell',
   snap: (point) => point,
   brushes: () => [],
@@ -76,6 +77,15 @@ describe('map edits', () => {
     // A rock drawn in one facing has no other picture to turn to.
     const rock = paint(scene(), adapter, 'decor', { x: 0, y: 0 }, 'rock');
     expect(rotate(rock, adapter, { layer: 'decor', cell: '0,0' })).toBe(rock);
+  });
+
+  it('turns by quarters clockwise, against the order in which the pack names them', () => {
+    const doc = paint(scene(), adapter, 'decor', { x: 0, y: 0 }, 'gate');
+    const facing = (cell: string, clockwise: number) =>
+      turnBy(doc, adapter, { layer: 'decor', cell }, clockwise).layers.decor!.tiles![cell]!.facing;
+    expect([90, 180, 270, 360, -90, 130].map((angle) => facing('1,1', angle))).toEqual(['S', 'W', 'N', 'E', 'N', 'S']);
+    // One that is drawn in three ways goes around in three steps.
+    expect([90, 180, 270].map((angle) => facing('0,0', angle))).toEqual(['W', 'N', 'E']);
   });
 
   it('erases and duplicates beside the original', () => {

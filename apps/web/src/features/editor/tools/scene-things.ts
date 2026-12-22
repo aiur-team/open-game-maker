@@ -31,6 +31,38 @@ export type ScenePieces = CanvasThings & {
   copy(unit: string): void;
 };
 
+/** The ways to change a scene, each as one step on it as it is by then. */
+function stepsOf(gameId: string, scene: string) {
+  const change = (make: (now: SceneDoc) => Changed | undefined, sound: Parameters<typeof editorSfx>[0]) => {
+    const { drawing } = sceneWork(gameId, scene);
+    const next = drawing && make(drawing.history.present);
+    if (!next || next.doc === drawing.history.present) return;
+    setSceneDrawing(gameId, scene, { ...drawing, history: record(drawing.history, next.doc) });
+    selectPieces(next.refs);
+    editorSfx(sound);
+  };
+  /** One that is in the creator's hand first. */
+  const hold = <By>(make: (now: SceneDoc, by: By) => Changed | undefined, sound: Parameters<typeof change>[1]) => {
+    let last: { by: By } | undefined;
+    const letGo = () => useOpenMap.setState({ held: undefined });
+    return {
+      to(by) {
+        const now = sceneWork(gameId, scene).drawing?.history.present;
+        const next = now && make(now, by);
+        if (!next) return;
+        last = { by };
+        useOpenMap.setState({ held: next });
+      },
+      drop() {
+        letGo();
+        if (last) change((now) => make(now, last!.by), sound);
+      },
+      cancel: letGo,
+    } satisfies Held<By>;
+  };
+  return { change, hold };
+}
+
 /**
  * The pieces of the open map scene, by their scene units. The map knows them itself: it draws what is in hand where it
  * would be, and marks the selected ones. A piece that cannot go somewhere stays where it last could.
@@ -50,33 +82,7 @@ export function useScenePieces(): ScenePieces | undefined {
     return { ways, now: drawPiece(map.pack, doc, ref)?.facing };
   };
 
-  /** Changes the scene as it is now, in one step. */
-  const change = (make: (now: SceneDoc) => Changed | undefined, sound: Parameters<typeof editorSfx>[0]) => {
-    const { drawing } = sceneWork(gameId, scene);
-    const next = drawing && make(drawing.history.present);
-    if (!next || next.doc === drawing.history.present) return;
-    setSceneDrawing(gameId, scene, { ...drawing, history: record(drawing.history, next.doc) });
-    selectPieces(next.refs);
-    editorSfx(sound);
-  };
-  const hold = <By>(make: (now: SceneDoc, by: By) => Changed | undefined, sound: Parameters<typeof change>[1]) => {
-    let last: { by: By } | undefined;
-    const letGo = () => useOpenMap.setState({ held: undefined });
-    return {
-      to(by) {
-        const now = sceneWork(gameId, scene).drawing?.history.present;
-        const next = now && make(now, by);
-        if (!next) return;
-        last = { by };
-        useOpenMap.setState({ held: next });
-      },
-      drop() {
-        letGo();
-        if (last) change((now) => make(now, last!.by), sound);
-      },
-      cancel: letGo,
-    } satisfies Held<By>;
-  };
+  const { change, hold } = stepsOf(gameId, scene);
   const turned = (unit: string) => {
     const refs = refsOf([unit]);
     return (now: SceneDoc, clockwise: number): Changed => ({

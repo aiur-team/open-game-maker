@@ -2,15 +2,18 @@ import { useLayoutEffect, useRef } from 'react';
 
 import type { PagePoint } from '../canvas-view';
 import type { MapPointer } from '../map/MapCanvas';
-import { pagePoint, useOpenMap, type MapPresses } from '../map/open-map';
+import { pagePoint, useOpenMap, type MapPresses, type MapTools } from '../map/open-map';
 import { useEditorShell, type EditorSize } from '../shell';
 import { DRAG_PX, followed, useStopped, type Drag, type Press } from './press';
 
-/** What the editor's bars, its panel at its usual size and the map's own buttons cover, from the boards. */
-const INSET: Record<EditorSize, { top: number; bottom: number; left: number; right: number }> = {
-  portrait: { top: 188, bottom: 390, left: 0, right: 0 },
+/**
+ * What the editor's bars, its panel at its usual size and the map's own buttons cover, from the boards. On a short phone
+ * the map is as wide as the screen all the same, and its lower half comes out when the drawer is folded.
+ */
+const INSET: Record<EditorSize, MapTools['inset']> = {
+  portrait: { top: 188, bottom: 390, least: 200 },
   landscape: { top: 116, bottom: 62, left: 62, right: 316 },
-  desktop: { top: 116, bottom: 72, left: 72, right: 416 },
+  desktop: { top: 126, bottom: 72, left: 72, right: 416 },
 };
 
 /** Gives the tools the presses on the open map. Two fingers move and zoom it as ever, and one where nothing is dragged. */

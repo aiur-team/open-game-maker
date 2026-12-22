@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { SceneDoc } from '@ogm/contracts/browser';
+import type { EditorCategory, SceneDoc } from '@ogm/contracts/browser';
 
 import { useOpenMap } from '../map/open-map';
 import { AssetCards } from '../place/AssetCards';
@@ -11,6 +11,7 @@ import {
   canvas,
   CRATE,
   FLOOR,
+  mapCategory,
   middle,
   ofMap,
   openScene,
@@ -87,6 +88,20 @@ describe('Select on an open map scene', () => {
     expect(pieces()).toEqual(['crate 0,3', 'floor 1,1', 'floor 3,1']);
   });
 
+  it('finds the piece under the keyboard’s cursor', async () => {
+    await open();
+    const surface = screen.getByRole('application', { name: 'Select on the canvas' });
+    const [x, y] = middle(2, 1);
+    /* From the middle of the stage, a twentieth of it at a time. */
+    for (const [key, times] of [
+      [x < 200 ? 'ArrowLeft' : 'ArrowRight', Math.round(Math.abs(x - 200) / 20)],
+      [y < 444 ? 'ArrowUp' : 'ArrowDown', Math.round(Math.abs(y - 444) / 40)],
+    ] as const)
+      for (let step = 0; step < times; step += 1) fireEvent.keyDown(surface, { key });
+    fireEvent.keyDown(surface, { key: 'Enter' });
+    await waitFor(() => expect(selected()).toEqual(['right']));
+  });
+
   it('puts the piece back when a second finger comes to move the map', async () => {
     await open();
     const [finger, second] = [pointer(canvas()), pointer(canvas(), 'touch', 2)];
@@ -136,6 +151,17 @@ describe('the one selected piece of an open map scene', () => {
     fireEvent.click(button('Undo'));
     expect(present().objects.right!.rotation).toBe(0);
     expect(pieces()).toContain('floor 3,1');
+  });
+
+  it('has nothing around it while a card is in hand', async () => {
+    await open({ onAttachAssets: vi.fn() });
+    await press([2, 1]);
+    const around = () => document.querySelectorAll('.ev-canvas .hdl');
+    expect(around()).toHaveLength(3);
+    fireEvent.click(button('Floor'));
+    expect(around()).toHaveLength(0);
+    fireEvent.click(button('Floor'));
+    expect(around()).toHaveLength(3);
   });
 
   it('goes with the message button to the chat, as what the game calls it', async () => {
@@ -207,8 +233,33 @@ it('takes the place of the map’s own tools, but for Save and the layers', asyn
   expect(screen.queryByRole('toolbar', { name: 'Selected piece' })).toBeNull();
   expect(ofMap('Saved')).toBeVisible();
   fireEvent.click(ofMap('Layers'));
-  fireEvent.click(ofMap('Objects'));
-  // What is hidden is not there to press.
-  await press([2, 1]);
+  // The list is where the handles of a piece would lie.
   expect(selected()).toEqual([]);
+  fireEvent.click(ofMap('Objects'));
+  await press([2, 1]);
+  // What is hidden is not there to press, and a press beside the list closes it.
+  expect(selected()).toEqual([]);
+  expect(screen.queryByRole('list', { name: 'Layers' })).toBeNull();
+});
+
+it('leaves Undo to the game in a category that has nothing to place, and in a category’s settings', async () => {
+  const controls = ['dark'];
+  const categories: EditorCategory[] = [
+    { ...mapCategory, settings: { controls } },
+    {
+      id: 'rules',
+      label: 'Rules',
+      icon: 'sliders',
+      subcategories: [{ id: 'all', label: 'All', kind: 'controls', controls }],
+    },
+  ];
+  await open({ categories });
+  await press([2, 1], [3, 1]);
+  expect(button('Undo')).toBeEnabled();
+  fireEvent.click(button('Rules'));
+  expect(button('Undo')).toBeDisabled();
+  fireEvent.click(button('Map'));
+  expect(button('Undo')).toBeEnabled();
+  fireEvent.click(button('Settings'));
+  expect(button('Undo')).toBeDisabled();
 });

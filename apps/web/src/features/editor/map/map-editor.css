@@ -178,6 +178,12 @@
   transform: translateX(-50%);
 }
 
+/* What is selected is marked in the blue of the boards' ring (V2PlaceDrop). */
+.edit-workspace:has(> .ogm-board.ev) .map-editor {
+  --map-select: var(--ogm-role-working);
+  --map-select-fill: transparent;
+}
+
 /* Its bars, drawer and message bar lie over the map. The map's own bar stands clear of them, and so does the tray in a
    game whose categories have no canvas. */
 .edit-workspace:has(> .ogm-board.ev) .map-editor > .map-tray {
@@ -194,6 +200,10 @@
 }
 
 /* On its side a phone has room for one row. */
+.edit-workspace:has(> .ogm-board.ev[data-size='landscape']) .map-topbar {
+  top: calc(var(--safe-t) + 66px);
+}
+
 .edit-workspace:has(> .ogm-board.ev[data-size='landscape']) .map-editor > .map-tray {
   bottom: calc(var(--safe-b) + 62px);
   left: calc(var(--safe-l) + 70px);

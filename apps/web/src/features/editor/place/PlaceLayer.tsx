@@ -42,7 +42,7 @@ export function PlaceLayer() {
   return (
     <div className={onMap ? 'ogm-board cat ev-canvas on-map' : 'ogm-board cat ev-canvas'}>
       <canvas ref={studio} className="studio" aria-hidden="true" />
-      <AttachThing />
+      {card ? null : <AttachThing />}
       {card && target ? (
         <FocusZone id={EDITOR_FOCUS_ZONES.canvas} focusable={focusable}>
           {dragging ? null : (
