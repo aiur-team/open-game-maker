@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { buildChatJob } from './test-fixtures';
 import { useGameConversation, type GameConversationTurn } from './useGameConversation';
 
 const scope = { gameId: 'game', branchId: 'main', viewerId: 'creator' };
@@ -83,4 +84,16 @@ it.each([
   await waitFor(() => expect(result.current.loading).toBe(false));
   await act(() => expect(result.current.send(unanswered.message, 'message-1')).rejects.toThrow());
   expect(result.current.turns).toEqual([expect.objectContaining({ id: 'message-1', delivery: 'failed' })]);
+});
+
+it('says why a change is not started at a limit, though its reply is there', async () => {
+  const proposal = { kind: 'feature', complexity: 2, plan: buildChatJob().plan } as const;
+  const { server, result } = chat(() => Response.json({ error: 'conversation_daily_limit' }, { status: 429 }));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  server.page = { messages: [{ ...answered, proposal }], nextAfter: 2, answering: [] };
+  await act(() => result.current.reload());
+  await act(() => expect(result.current.send(answered.message, 'message-1')).rejects.toThrow());
+  expect(result.current.turns).toEqual([
+    expect.objectContaining({ reply: answered.reply, limit: 'Message limit reached. Try again later.' }),
+  ]);
 });
