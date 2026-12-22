@@ -266,6 +266,7 @@ test('the deploy check plays a game, and refuses one that comes through the API 
     );
     await stack.system.storePublishedDesigns();
     expect(await deployCheck()).toEqual(plays);
+    expect(await deployCheck('owner')).toEqual(plays);
   } finally {
     await back();
   }
