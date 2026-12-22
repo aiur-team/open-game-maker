@@ -1,5 +1,5 @@
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
-import { gameDir, rethrowAmbiguousGame } from '../../outbox.js';
+import { gameMetadataDir, rethrowAmbiguousGame, workspaceRoot } from '../../outbox.js';
 import { composeSlots } from '../../image-compose.js';
 
 export const command: GmCommand = {
@@ -12,7 +12,7 @@ export const command: GmCommand = {
     if (args.length > 0) throw new UsageError(`unexpected argument ${args[0]}`, 'gm help images compose');
     let game = ctx.cwd;
     try {
-      game = gameDir(ctx.cwd);
+      game = gameMetadataDir(ctx.cwd, workspaceRoot(ctx.cwd));
     } catch (error) {
       rethrowAmbiguousGame(error);
       // Allow running directly from a game directory.

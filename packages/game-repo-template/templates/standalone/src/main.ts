@@ -31,7 +31,7 @@ async function main(): Promise<void> {
     },
     canvas,
     adapter,
-    build: import.meta.env.DEV ? 'draft' : 'published',
+    build: import.meta.env.MODE === 'test' ? 'test' : import.meta.env.DEV ? 'draft' : 'published',
   });
   runtime.onStep(() => {
     for (const step of steps) step();

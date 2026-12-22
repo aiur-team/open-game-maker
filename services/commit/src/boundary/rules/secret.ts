@@ -89,6 +89,8 @@ export const secretRule: BoundaryRule = (input) => {
   const reasons: BoundaryReason[] = [];
   for (const file of input.files) {
     if (file.status === 'removed' || file.content === undefined || !textFile(file.path)) continue;
+    // The core inventory is a list of archive hashes, and the host's own build supplied every byte of it.
+    if (input.verifiedCoreFiles?.has(file.path)) continue;
     const lines = scanText(input, file)!.split(/\r?\n/u);
     lines.forEach((line, index) => {
       let unsafeAssignment = false;
