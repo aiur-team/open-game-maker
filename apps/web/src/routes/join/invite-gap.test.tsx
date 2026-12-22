@@ -114,6 +114,23 @@ it('asks again when the person opens a refused invite once more', async () => {
   expect(inTheGame()).toBe(true);
 });
 
+// #3958: after ten wrong codes in a home the API takes no code for an hour, but the invite link still works.
+it('keeps the code field after too many wrong codes, and lets the invite link in', async () => {
+  request.mockRejectedValue(new ApiError(429, { error: 'rate_limited' }));
+  open('/join/1234');
+  await wait(60_000);
+  expect(screen.getByRole('status')).toHaveTextContent('Too many wrong codes. Use the invite link.');
+  expect(request).toHaveBeenCalledTimes(1);
+
+  letsIn();
+  fireEvent.change(screen.getByLabelText('Room code or invite link'), {
+    target: { value: `${window.location.origin}/join/${'t'.repeat(43)}` },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Join room' }));
+  await wait(10);
+  expect(inTheGame()).toBe(true);
+});
+
 it('asks again when the person opens an invite once more that never got an answer', async () => {
   request.mockReturnValue(new Promise(() => undefined));
   open('/join/token');

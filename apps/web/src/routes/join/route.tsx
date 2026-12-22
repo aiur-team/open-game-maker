@@ -27,6 +27,7 @@ function joinError(error: unknown, reference: string): string {
   if (error.status === 410)
     return /^[0-9]{4}$/.test(reference) ? 'Room code expired or invalid' : 'Link expired or already used';
   if (error.status === 403) return 'Not allowed';
+  if (error.status === 429) return 'Too many wrong codes. Use the invite link.';
   return 'Could not join right now';
 }
 
