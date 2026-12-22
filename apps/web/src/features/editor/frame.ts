@@ -302,6 +302,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const handlesGamepadStart = () => handlesSystemButtons() && options.canHandleGamepadStart?.() !== false;
   let roomMessageSequence = 0;
   const emitRoomMessage = (type: GameToHost['t'], payload: unknown) => {
+    signOfLife();
     roomMessageSequence += 1;
     options.onRoomMessage?.({ v: 1, id: `game-room-${roomMessageSequence}`, t: type, payload });
   };
@@ -315,8 +316,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const handleTextEntryChange = (open: boolean) => {
     if (disposed || textEntryOpen === open) return;
     textEntryOpen = open;
-    loadStallTimer.refresh();
-    firstFrameTimer.refresh();
+    signOfLife();
   };
   const armFirstFrameTimer = (timeoutMs = 20_000) => {
     firstFrameTimer.clear();
@@ -331,7 +331,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const stallLoad = () => {
     if (disposed || loadTerminal || lastLoadProgress === undefined) return;
     loadTerminal = true;
-    current = { ...current, bridgeState: 'error', error: 'load-stalled', errorCode: 'load-stalled' };
+    // A game that has drawn itself is shown, whatever its loading still waits for.
+    if (current.firstFrame && current.load) current = { ...current, load: { ...current.load, done: true } };
+    else current = { ...current, bridgeState: 'error', error: 'load-stalled', errorCode: 'load-stalled' };
     publish();
     options.onLoadStalled?.({
       ms: Math.max(0, Math.round(performance.now() - mountedAt)),
@@ -339,17 +341,21 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       cachedBytes: lastLoadProgress.cachedBytes,
     });
   };
+  // The game says or loads something, so both limits start again. A stall was only a guess from silence (Blobs reported
+  // nothing for 20 s while it compiled its shaders, #1260), so "Try again" goes. False when the frame has really failed.
+  const signOfLife = (): boolean => {
+    if (disposed) return false;
+    loadStallTimer.refresh();
+    firstFrameTimer.refresh();
+    if (current.bridgeState !== 'error') return true;
+    if (current.errorCode !== 'load-stalled' && current.errorCode !== 'first-frame-stalled') return false;
+    if (current.errorCode === 'load-stalled') loadTerminal = false;
+    current = { ...current, bridgeState: 'ready', error: undefined, errorCode: undefined };
+    publish();
+    return true;
+  };
   const handleLoad = (event: GameLoadEvent) => {
-    if (disposed) return;
-    if (current.bridgeState === 'error') {
-      /*
-       * A stall is a guess from silence. A game that was only busy (Blobs compiling its shaders reported nothing for
-       * 20 s under load and kept "Try again" up over a running game, #1260) and then reports again is alive: recover.
-       */
-      if (current.errorCode !== 'load-stalled' && current.errorCode !== 'first-frame-stalled') return;
-      if (current.errorCode === 'load-stalled') loadTerminal = false;
-      current = { ...current, bridgeState: 'ready', error: undefined, errorCode: undefined };
-    }
+    if (!signOfLife()) return;
     if (event.t === 'load.frame') {
       firstFrameTimer.clear();
       current = { ...current, firstFrame: true };
@@ -490,7 +496,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         }
       },
       onReady: (manifest, marks, startupHold, manualAutoSave, sceneLoading, sceneTry) => {
-        if (current.bridgeState === 'error') return;
+        if (!signOfLife()) return;
         reportUnknownControls(manifest);
         // The games host forwards the existing game-ready event for legacy builds; new SDKs also send load.frame.
         expectsFirstFrame = true;
@@ -585,18 +591,12 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             clearTimeout(timer);
             pendingStartupRestore = undefined;
             cancelStartupRestore = undefined;
-            if (current.bridgeState !== 'error') finish();
+            if (signOfLife()) finish();
           });
       },
       onLoad: handleLoad,
-      onAssetProgress: () => {
-        // A slow connection is not a stalled one: while bytes arrive, both limits start again.
-        loadStallTimer.refresh();
-        firstFrameTimer.refresh();
-      },
-      onSceneStartupProgress: () => {
-        if (loadStallTimer.active()) loadStallTimer.arm(stallLoad, 20_000);
-      },
+      onAssetProgress: signOfLife,
+      onSceneStartupProgress: signOfLife,
       onTextEntryChange: handleTextEntryChange,
       onSaveWrite: options.onSaveWrite,
       onEvent: options.onEvent,
