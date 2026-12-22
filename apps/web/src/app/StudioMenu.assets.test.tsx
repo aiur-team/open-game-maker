@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Outlet, Route, Routes, useLocation, type InitialEntry } from 'react-router';
+import { MemoryRouter, Outlet, Route, Routes, useLocation, useNavigate, type InitialEntry } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { AllowlistScreen } from '../routes/game/allowlist/AllowlistScreen';
@@ -71,17 +71,24 @@ function Editor() {
   );
 }
 
-function openEditor(entry: InitialEntry) {
+function Settings() {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate(-1)}>Browser back</button>;
+}
+
+/** The last entry is the page on screen; the others are the browser history behind it. */
+function openEditor(...entries: InitialEntry[]) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <GameMenuProvider>
-        <MemoryRouter initialEntries={[entry]}>
+        <MemoryRouter initialEntries={entries}>
           <StudioMenu />
           <Routes>
             <Route path="/g/:gameId" element={<Editor />}>
               <Route path="assets" element={<AllowlistScreen />} />
               <Route path="assets/scope" element={<AssetScopeScreen />} />
             </Route>
+            <Route path="/settings" element={<Settings />} />
           </Routes>
         </MemoryRouter>
       </GameMenuProvider>
@@ -115,8 +122,10 @@ it('opens the allowed assets from the editor menu, and Back opens that menu agai
   expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
 }, 15_000);
 
-it('leaves the menu closed when the page Back landed on is reloaded', () => {
-  openEditor({ pathname: '/g/g1', search: '?mode=edit', state: { restoreCog: 'g1' } });
+it('leaves the menu closed when browser history returns to the page Back once landed on', () => {
+  openEditor({ pathname: '/g/g1', search: '?mode=edit', state: { restoreCog: 'g1' } }, '/settings');
+  press('Browser back');
+  expect(screen.getByText('/g/g1?mode=edit')).toBeVisible();
   expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
 });
 

@@ -131,7 +131,8 @@ export function useGameMenuControls(controls: GameMenuControls | undefined): voi
 /**
  * What arriving at a page does to the studio menu. An invite from it (opened before the game's pause panel was up) hands
  * the player to the room's lobby; the menu closes with that handoff or it covers the lobby's Ready button (#3393). Back
- * from the game's assets opens the menu at the grid they were opened from (#3645); reloading that page does not.
+ * from the game's assets opens the menu at the grid they were opened from (#3645); browser history returning to that
+ * page later does not, as the menu was closed since.
  */
 export function useMenuOnArrival(
   playView: boolean,
