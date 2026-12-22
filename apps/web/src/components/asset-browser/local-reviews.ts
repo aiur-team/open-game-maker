@@ -3,8 +3,14 @@ import { create } from 'zustand';
 
 import type { AssetBrowserItem, AssetBrowserVote } from '../glass/asset-browser/types';
 
-/** A `null` vote takes away the rating that the game has. */
-export type LocalReview = { item: AssetBrowserItem; vote?: AssetBrowserVote | null; note?: string; pending: boolean };
+export type LocalReview = {
+  item: AssetBrowserItem;
+  /** `null` takes away the rating that the game has. */
+  vote?: AssetBrowserVote | null;
+  note?: string;
+  at: string;
+  pending: boolean;
+};
 type Reviews = Readonly<Record<string, LocalReview>>;
 
 const none: Reviews = {};
@@ -63,6 +69,7 @@ export function useLocalReviews({ draftKey, limit, isRated }: Options) {
     const added = items.filter((item) => !current[item.id]?.pending && (vote || note)).length;
     if (waiting(current).length + added > limit) return false;
     const onTheWay = sendingDrafts.get(key);
+    const at = new Date().toISOString();
     update((previous) => {
       const next = { ...previous };
       for (const item of items) {
@@ -73,7 +80,7 @@ export function useLocalReviews({ draftKey, limit, isRated }: Options) {
         const editedVote = vote === undefined ? before?.vote : (vote ?? cleared);
         const editedNote = note === undefined ? before?.note : note;
         if (editedVote !== undefined || editedNote)
-          next[item.id] = { item, vote: editedVote, note: editedNote, pending: true };
+          next[item.id] = { item, vote: editedVote, note: editedNote, at, pending: true };
         // An empty review would hide the rating the game already has.
         else delete next[item.id];
       }

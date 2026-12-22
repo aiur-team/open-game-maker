@@ -72,7 +72,7 @@ it.each(screens)(
   async (_, assets, openScreen) => {
     stubCatalogue(assets);
     openScreen();
-    const [first, second] = assets.map(({ title }) => title) as [string, string];
+    const [first, second, third] = assets.map(({ title }) => title) as [string, string, string];
     const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
     // The corner of a card selects it.
@@ -96,11 +96,18 @@ it.each(screens)(
     expect(button(`Select ${first}`)).toHaveAttribute('aria-pressed', 'true');
     expect(bar.getByText('1')).toBeVisible();
 
-    // Without a selection, its bar counts the ratings and opens them.
-    fireEvent.click(bar.getByRole('button', { name: 'Clear the selection' }));
-    fireEvent.click(button('Edit ratings, 0 thumbs up, 1 thumbs down, 1 note'));
-    const ratings = within(screen.getByRole('dialog', { name: 'Ratings' }));
-    expect(ratings.getByRole('textbox', { name: `Note on ${second}` })).toHaveValue('Too loud');
+    // The bar rates the whole selection.
+    fireEvent.click(button(`Select ${third}`));
+    fireEvent.click(bar.getByRole('button', { name: 'Thumbs up on the selection' }));
+    fireEvent.click(bar.getByRole('button', { name: 'Apply to the selection' }));
+
+    // Without a selection, the bar counts the ratings and opens them, newest first.
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit ratings, 2 thumbs up, 1 thumbs down, 1 note' }));
+    const notes = within(screen.getByRole('dialog', { name: 'Ratings' })).getAllByRole('textbox');
+    expect(notes.map((note) => note.getAttribute('aria-label'))).toEqual(
+      [first, third, second].map((title) => `Note on ${title}`),
+    );
+    expect(notes[2]).toHaveValue('Too loud');
   },
 );
 

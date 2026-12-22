@@ -47,11 +47,9 @@ type Options = {
   onNotice(text: string): void;
 };
 
-/** New Game's ratings, newest first. */
-const draftRatings = (ratings: SoundRatings): AssetBrowserRating[] =>
-  Object.values(ratings)
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .map(({ item, kind, note }) => ({ item, vote: kind, note }));
+/** Assets that were rated together keep the order they were selected in. */
+const newestFirst = <T extends { at: string }>(ratings: readonly T[]) =>
+  [...ratings].sort((a, b) => b.at.localeCompare(a.at));
 
 /**
  * Thumbs and notes on assets. Every screen gives them in the same way; only where they go is different:
@@ -113,13 +111,12 @@ export function useAssetRatings(options: Options) {
     };
   };
 
-  // What can still change, newest first: a new game's ratings, those that were not sent, or those given in this window.
-  const rated = draft
-    ? draftRatings(draft.ratings ?? {})
-    : (goesTo === 'game' ? Object.values(local.reviews) : local.pending)
+  // What can still change: a new game's ratings, those that were not sent, or those given in this window.
+  const rated: AssetBrowserRating[] = draft
+    ? newestFirst(Object.values(draft.ratings ?? {})).map(({ item, kind, note }) => ({ item, vote: kind, note }))
+    : newestFirst(goesTo === 'game' ? Object.values(local.reviews) : local.pending)
         .filter(({ vote, note }) => vote || note)
-        .map(({ item, vote, note }): AssetBrowserRating => ({ item, vote: vote ?? undefined, note }))
-        .reverse();
+        .map(({ item, vote, note }) => ({ item, vote: vote ?? undefined, note }));
   const list: AssetBrowserRatings = {
     entries: rated,
     readOnly: locked,
