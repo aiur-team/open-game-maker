@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { GlassOrb } from '../../components/glass';
+import { CatalogueIcon, GlassOrb } from '../../components/glass';
 
 function canReturnFocus(target: HTMLElement | undefined): target is HTMLElement {
   return (
@@ -38,11 +38,14 @@ export function EditorAssetPickerOverlay({
   opener,
   host,
   onClose,
+  browser = false,
   children,
 }: {
   opener?: HTMLButtonElement;
   host: HTMLElement;
   onClose(): void;
+  /** `EditorAssetBrowser`: a taller sheet of its own over everything else. A controller stays on it. */
+  browser?: boolean;
   children: ReactNode;
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -93,27 +96,21 @@ export function EditorAssetPickerOverlay({
   return createPortal(
     <div
       ref={overlayRef}
-      className="editor-asset-picker-overlay"
+      className={browser ? 'editor-asset-browser-overlay' : 'editor-asset-picker-overlay'}
       data-editor-asset-overlay
+      data-controller-focus-scope={browser || undefined}
       data-studio-menu-boundary={fromStudioMenu ? 'editor-asset-picker' : undefined}
       onKeyDown={dismissOnEscape}
     >
-      <GlassOrb ref={backRef} className="ogm-editor-picker-back" aria-label="Back to the editor" onClick={dismiss}>
-        <svg
-          viewBox="0 0 24 24"
-          width="20"
-          height="20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M15 5l-7 7 7 7" />
-        </svg>
+      <GlassOrb
+        ref={backRef}
+        className={browser ? 'editor-asset-browser-back' : 'ogm-editor-picker-back'}
+        aria-label="Back to the editor"
+        onClick={dismiss}
+      >
+        <CatalogueIcon name="back" size={browser ? 18 : 20} />
       </GlassOrb>
-      <div className="editor-asset-picker">{children}</div>
+      {browser ? children : <div className="editor-asset-picker">{children}</div>}
     </div>,
     host,
   );
