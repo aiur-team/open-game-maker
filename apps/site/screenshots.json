@@ -155,21 +155,21 @@
       }
     },
     "public/home/river-1440.webp": {
-      "sha256": "5e46a7b14261ae50b0b31258e617a9c4a743e8b6cc3c38f356280b9e6998c757",
+      "sha256": "2c1f4ce6df31c7396d9f1555525517ca7485e6c4e453bf573ca7044d965dad67",
       "historical": ["dusk-helm"],
       "builds": {
         "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
       }
     },
     "public/home/river-2048.webp": {
-      "sha256": "df26e6ef7be2eaf89be520e56e43c3c3fb7f876fd19ced4d67c269066ea5ddb4",
+      "sha256": "f930cf5a2a2615a5ad80f40bcf0d16c584595ebeea51205ba5a93ca5f6c0ba21",
       "historical": ["dusk-helm"],
       "builds": {
         "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
       }
     },
     "public/home/river-800.webp": {
-      "sha256": "884a283fc0ec2f3fcfc059642b658c2fbf3809ad0546378dfdbd54b407a48c22",
+      "sha256": "dafa9a60790528d539a022ea52698c9185dcfb3bfb125b6760a449f58e72a444",
       "historical": ["dusk-helm"],
       "builds": {
         "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
