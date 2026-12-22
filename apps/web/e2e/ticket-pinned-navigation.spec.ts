@@ -57,7 +57,7 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
     // Desktop opens the Activity ticket modal (Activity.dc.html lines 258-290): the thread sits under its header, and
     // the ticket's own details stand in the side column instead of behind a Messages/Ticket switch.
     await expectBelow(log, dialog.locator('.activity-ticket-head'));
-    await expect(dialog.getByLabel('Ticket details')).toBeVisible();
+    await expect(dialog.getByLabel('Task details')).toBeVisible();
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     return;
@@ -65,8 +65,8 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
   // PR 3149 board: the thread starts under the header and the Messages/Ticket switch, so nothing scrolls behind them.
   await expectBelow(log, dialog.locator('.ticket-chat-tabs'));
   await expectBelow(dialog.locator('.ticket-chat-tabs'), header);
-  await dialog.getByRole('button', { name: 'Ticket', exact: true }).click();
-  await expect(dialog.getByLabel('Ticket details')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Task', exact: true }).click();
+  await expect(dialog.getByLabel('Task details')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Reviews', exact: true })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -89,7 +89,7 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
   const header = chat.locator('.ticket-chat-header');
   const tabs = chat.locator('.ticket-chat-tabs');
   await expect(header.getByRole('heading', { name: 'Forest path' })).toBeVisible();
-  await expect(header.getByRole('progressbar', { name: 'Ticket progress' })).toHaveAttribute('aria-valuenow', '50');
+  await expect(header.getByRole('progressbar', { name: 'Task progress' })).toHaveAttribute('aria-valuenow', '50');
   const sheet = (await chat.boundingBox())!;
   expect(sheet.y).toBeLessThanOrEqual(14);
   expect(sheet.y + sheet.height).toBeGreaterThanOrEqual((await page.evaluate(() => window.innerHeight)) - 14);
@@ -171,7 +171,7 @@ for (const state of [
     await page.getByRole('button', { name: 'Chat', exact: true }).last().click();
     const header = page.locator('.edit-workspace-chat .ticket-chat-header');
     const title = header.getByRole('heading', { name: state.title });
-    const progress = header.getByRole('progressbar', { name: 'Ticket progress' });
+    const progress = header.getByRole('progressbar', { name: 'Task progress' });
     const percent = header.locator('.ticket-chat-title b');
     const back = header.getByRole('button', { name: 'Back', exact: true });
     await expect(progress).toHaveAttribute('aria-valuenow', state.percent);

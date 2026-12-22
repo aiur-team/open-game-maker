@@ -66,20 +66,20 @@ describe('away before a match', () => {
     expect(room.state.primarySeat).toBe(0);
   });
 
-  it('does not hold up the others, also when the absent player had paused', async () => {
+  it('does not hold up the others, also when the absent player had left the page before', async () => {
     const room = await newLobby();
     const host = await enter(room, 'owner');
     const guest = await enter(room, 'guest');
     host.send('net.ready', { ready: true });
     host.send('match.pause.request', { away: true });
-    await waitFor(() => room.state.matchPausedBy === 'owner', 'paused by the host');
     await goAway(room, host, 'owner');
-    await waitFor(() => room.state.matchPausedBy === '', 'pause lifted', 4_000);
 
     guest.send('net.ready', { ready: true });
     guest.send('net.start.request');
     await waitFor(() => room.state.epoch !== '', 'match started without the host');
     expect(seats(room)).toEqual(['', 'guest', '', '']);
+    await waitFor(() => Date.now() > room.state.startAt + 50, 'match under way', 4_000);
+    expect(room.state).toMatchObject({ matchPausedBy: '', pausedAt: 0 });
   });
 
   it('shares one seat between two pages of the same account', async () => {
@@ -280,13 +280,15 @@ describe('what a page that comes back is told', () => {
       order.push(message.seats.some((seat) => seat.userId === 'guest') ? 'back' : 'gone'),
     );
     await goAway(room, guest, 'guest');
-    const back = await enter(room, 'guest');
     const tables: string[][] = [];
-    back.onMessage('*', (type, message: { seats?: { userId: string }[] }) => {
-      // A page listens only from its welcome on.
-      if (type === 'welcome') tables.length = 0;
-      if (type === 'net.seats') tables.push(message.seats!.map(({ userId }) => userId).filter(Boolean));
-    });
+    await connect(harness.testServer, room, 'guest', 'player', (back) =>
+      back.onMessage('*', (type, message: { seats?: { userId: string }[] }) => {
+        // A page listens only from its welcome on.
+        if (type === 'welcome') tables.length = 0;
+        if (type === 'net.seats') tables.push(message.seats!.map(({ userId }) => userId).filter(Boolean));
+      }),
+    );
+    await waitFor(() => tables.length === 2 && order.at(-1) === 'back', 'both tables');
     await sleep(100);
     expect(tables).toEqual([['guest'], ['owner', 'guest']]);
     expect(order.at(-1)).toBe('back');

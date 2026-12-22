@@ -52,16 +52,15 @@ it('shows each still with its capture time, age and lane, in the feed’s order'
   expect(time.textContent).toMatch(/^\d{2}:\d{2}$/);
 });
 
-it('shows the loading, error and empty states of the board', async () => {
+it('shows the loading and error states of the board, and nothing while there is no still', async () => {
   show(
     () => Response.json({ error: 'stills_unavailable' }, { status: 503 }),
     () => Response.json({ stills: [], pending: 0 }),
   );
   expect(screen.getByRole('status', { name: 'Loading visual updates' })).toBeVisible();
   expect(await screen.findByText('Couldn’t load visual updates')).toBeVisible();
-  expect(screen.queryByText('No visual updates yet')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(await screen.findByText('No visual updates yet')).toBeVisible();
+  await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Visual updates' })).toBeNull());
   expect(screen.queryByRole('status')).toBeNull();
 });
 
@@ -70,7 +69,6 @@ it('keeps loading while the first stills are still being copied', async () => {
   await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(screen.getByRole('status', { name: 'Loading visual updates' })).toBeVisible();
-  expect(screen.queryByText('No visual updates yet')).toBeNull();
 });
 
 it('never shows a prior visit’s stills before a fresh access check', async () => {

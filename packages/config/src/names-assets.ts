@@ -18,6 +18,12 @@ export const OGM_ASSET_ENV_NAMES: readonly EnvName[] = [
   { name: 'OGM_ASSET_CDN_R2_ACCESS_KEY_ID', unit: 'api', kind: 'string', doc: 'R2 API token access key id' },
   { name: 'OGM_ASSET_CDN_R2_SECRET_ACCESS_KEY', unit: 'api', kind: 'secret', doc: 'R2 API token secret access key' },
   {
+    name: 'OGM_ASSET_CDN_ATTENTION',
+    unit: 'api',
+    kind: 'path',
+    doc: 'optional file that gets a line for each build whose CDN upload has to be repeated',
+  },
+  {
     name: 'OGM_ASSET_CDN_ROOT',
     unit: 'api',
     kind: 'url',

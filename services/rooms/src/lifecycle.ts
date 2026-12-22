@@ -44,6 +44,13 @@ export const shortWaitMs = ({ seatReconnectSec }: RoomTimings): number => Math.m
 export const rejoinWaitMs = (timings: RoomTimings, match: { epoch: string; startAt: number }): number =>
   match.epoch !== '' && Date.now() >= match.startAt ? timings.seatReconnectSec * 1_000 : shortWaitMs(timings);
 
+/**
+ * A page that nobody looks at draws no frame, so its game stands still. It has as long as a missing player, and what it
+ * was away in the lobby before the match does not count (#3980). A page that is only slow is not away: it has no `since`.
+ */
+export const awayTooLong = (timings: RoomTimings, startAt: number, since?: number): boolean =>
+  since === undefined || Date.now() - Math.max(since, startAt) >= timings.seatReconnectSec * 1_000;
+
 export async function postEnded(input: {
   apiInternalUrl: string;
   fetchFn: typeof fetch;

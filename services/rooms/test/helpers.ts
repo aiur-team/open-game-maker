@@ -87,13 +87,18 @@ export async function joinOptions(
   };
 }
 
+/** On a busy machine the room's first messages arrive together with its state. Only `listen` hears them for certain. */
 export async function connect(
   testServer: ColyseusTestServer,
   room: GameRoom,
   userId: string,
   role: Role,
+  listen?: (page: ClientRoom) => void,
 ): Promise<ClientRoom> {
-  return testServer.connectTo(room, await joinOptions(room, userId, role));
+  const page = await testServer.sdk.joinById(room.roomId, await joinOptions(room, userId, role));
+  listen?.(page);
+  await page.waitForInitialState();
+  return page;
 }
 
 export async function rejectionCode(promise: Promise<unknown>): Promise<string> {

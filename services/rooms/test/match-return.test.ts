@@ -184,6 +184,39 @@ describe('a page that nobody looks at, but that stays connected', () => {
     await waitFor(() => room.state.matchResumeAt > 0, 'countdown');
     expect(seatOf(room, 'guest')).toMatchObject({ connected: true, forfeited: false });
   });
+
+  it('has all of that time from the start of the match on, however long he was away in the lobby before', async () => {
+    const room = await newLobby();
+    const host = await enter(room, 'owner');
+    const guest = await enter(room, 'guest');
+    answers(host, guest);
+    guest.send('match.pause.request', { away: true });
+    await passes(120);
+    const stop = host.waitForMessage('net.pause.prepare', 4_000);
+    await startMatch(room, host);
+    host.send('net.pause.ack', await stop);
+    expect(room.state.matchPausedBy).toBe('guest');
+    await passes(31);
+    expect(seatOf(room, 'guest')).toMatchObject({ connected: true, forfeited: false });
+    await passes(31);
+    await waitFor(() => seatOf(room, 'guest')?.connected === false, 'sent away');
+  });
+
+  it('keeps its seat when the player resumes just before the room looks who has not stopped yet', async () => {
+    const { room, host, guest } = await newMatch();
+    answers(host, guest);
+    const stop = host.waitForMessage('net.pause.prepare');
+    guest.send('match.pause.request', { away: true });
+    const target = await stop;
+    host.send('net.pause.ack', target);
+    await passes(29);
+    guest.send('match.resume.request', {});
+    await sleep(60);
+    await passes(2);
+    guest.send('net.pause.ack', target);
+    await waitFor(() => room.state.matchResumeAt > 0, 'countdown');
+    expect(seatOf(room, 'guest')).toMatchObject({ connected: true, forfeited: false });
+  });
 });
 
 it('does not stop the match again when a forfeited player closes his page', async () => {
