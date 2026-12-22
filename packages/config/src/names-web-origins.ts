@@ -37,4 +37,16 @@ export const OGM_WEB_ORIGIN_ENV_NAMES: readonly EnvName[] = [
     kind: 'url',
     doc: 'https://preview.<domain>, the preview through the Cloudflare Tunnel (optional; ops/bin/ogm-tunnel)',
   },
+  {
+    name: 'OGM_CLOUDFLARE_ACCOUNT_ID',
+    unit: 'web',
+    kind: 'string',
+    doc: 'Cloudflare account that ogm-app-deploy uploads the public app to',
+  },
+  {
+    name: 'VITE_GAMES_CDN_ORIGIN',
+    unit: 'web',
+    kind: 'url',
+    doc: 'games Worker that serves published games to the Cloudflare app; empty keeps them on VITE_GAMES_ORIGIN',
+  },
 ];

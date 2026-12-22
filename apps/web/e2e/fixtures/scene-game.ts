@@ -19,7 +19,7 @@ export type SceneGameState = {
 
 const FLOOR = 1;
 const { module } = createCounterGame();
-/** What the editor sees of the game is the spec's: its categories, controls, palette and dimension. */
+/** What the editor sees of the game is the spec's: its categories, controls, palette, shape and dimension. */
 const declared = (await (await fetch('./manifest.json')).json()) as GameManifest;
 const game: Omit<SceneGameState, 'mode'> = { pool: [] };
 
@@ -37,6 +37,7 @@ const runtime = await boot(
     manifest: {
       ...module.manifest,
       dimension: declared.dimension,
+      presentation: declared.presentation,
       palette: declared.palette,
       editorCategories: declared.editorCategories,
     },

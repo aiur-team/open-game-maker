@@ -6,8 +6,8 @@ main = "dist/index.js"
 compatibility_date = "2026-12-01"
 
 [vars]
-# Space-separated app origins that may frame a game (frame-ancestors).
-APP_ORIGINS = "https://makeopen.games"
+# Space-separated app origins that may frame a game (frame-ancestors). The bare domain is the marketing site.
+APP_ORIGINS = "https://weaver.makeopen.games"
 
 [[r2_buckets]]
 binding = "BUCKET"
