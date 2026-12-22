@@ -47,6 +47,16 @@ it('blurs the still of the look picked in New Game behind a game still being cre
   });
 });
 
+it('uses the look’s own still when none of its packs has a picture', () => {
+  const still = '/api/catalog/style-families/pixel/thumbnail';
+  const bare = families.map((family) => ({
+    ...family,
+    packs: family.packs.map((entry) => ({ ...entry, thumbnailUrl: null })),
+    thumbnail: { url: `/api/catalog/style-families/${family.id}/thumbnail`, aiGenerated: false },
+  }));
+  expect(withLookBackdrop({ title: 'Moon', creationLook: 'pixel' }, bare)).toMatchObject({ coverUrl: still });
+});
+
 it('keeps the game’s own thumbnail, and never puts the logo or a stranger’s look behind it', () => {
   const own = { title: 'A', coverUrl: '/thumb.png', creationLook: 'pixel' };
   expect(withLookBackdrop(own, families)).toBe(own);

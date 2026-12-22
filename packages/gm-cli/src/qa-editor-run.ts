@@ -109,6 +109,8 @@ export async function editorRun(target: EditorTarget, size: EditorSize) {
     guard,
     saves,
     rows,
+    /** The check's own map scene, while there is one. */
+    draft: {} as { scene?: string; known?: boolean },
     board: page.locator('.ogm-board.ev'),
     panel: page.locator('[data-editor-nav="bottom"], [data-editor-nav="right"]'),
     game: gameSide(page, gameId),
@@ -276,10 +278,20 @@ export function keepBefore(out: string, gameId: string, before: { rev: number; d
   writeFileSync(join(out, 'before.json'), `${JSON.stringify({ gameId, ...before }, null, 2)}\n`, { mode: 0o600 });
 }
 
-/** Opens the editor and waits until the game answers and nothing is left to save. */
-export async function openEditor(run: EditorRun): Promise<void> {
+/** Deletes the check's own map scene. It works without the page. */
+export async function dropDraft({ draft, api }: Pick<EditorRun, 'draft' | 'api'>): Promise<void> {
+  if (!draft.scene) return;
+  await api.call('PATCH', `/editor/scenes/${encodeURIComponent(draft.scene)}`, { deleted: true });
+  draft.scene = undefined;
+}
+
+/** Opens the editor, on a map scene if asked, and waits until the game answers and nothing is left to save. */
+export async function openEditor(run: EditorRun, scene?: string): Promise<void> {
   const { page, origin, gameId, waitMs } = run;
-  await page.goto(`${origin}/g/${encodeURIComponent(gameId)}?mode=edit&test=1`, { timeout: 60_000 });
+  await page.goto(
+    `${origin}/g/${encodeURIComponent(gameId)}?mode=edit&test=1${scene ? `&scene=${encodeURIComponent(scene)}` : ''}`,
+    { timeout: 60_000 },
+  );
   await until('the editor did not open', waitMs, async () => {
     if (new URL(page.url()).pathname.startsWith('/sign-in')) return 'the test account is signed out';
     const state = await editorState(page);

@@ -47,6 +47,8 @@ export type StyleChoice = {
   familyId: string;
   views: string[];
   packs: CatalogPack[];
+  /** The still shown for its look on the Look step. */
+  lookImage?: string;
   showcase?: CatalogShowcase;
   showcasePack?: string;
   perspective?: string;
@@ -67,6 +69,17 @@ export function initialVisualPath(familyId?: string): string[] {
   return ['visual'];
 }
 
+/** Visual setup uses the selected set's branch, without the editor's animation, map or font catalogue. */
+export const NEW_GAME_VISUAL_KINDS = ['sprite', 'sheet', 'texture', 'model', 'tile', 'effect', 'ui-kit'] as const;
+
+export function newGameVisualRoot(look?: StyleChoice): string[] {
+  if (!look) return ['visual'];
+  // Every Stylized 3D set a new game can start from sits in the HD branch.
+  if (look.familyId === 'stylized-3d' && look.id !== look.familyId) return ['visual', 'hd', look.id];
+  const path = initialVisualPath(look.familyId);
+  return path.length === 2 && look.id !== look.familyId ? [...path, look.id] : path;
+}
+
 export function useCatalog() {
   return useQuery({
     queryKey: ['catalog', 'style-families'],
@@ -78,7 +91,9 @@ export function useCatalog() {
 
 /** The board always shows an asset still: the chosen look's, else the first look that has one. */
 export function lookThumbnail(looks: readonly (StyleChoice | undefined)[]): string | null | undefined {
-  return looks.flatMap((look) => look?.packs ?? []).find((pack) => pack.thumbnailUrl)?.thumbnailUrl;
+  return looks
+    .map((look) => look?.packs.find((pack) => pack.thumbnailUrl)?.thumbnailUrl ?? look?.lookImage)
+    .find(Boolean);
 }
 
 export function styleChoices(families: CatalogFamily[]): StyleChoice[] {
@@ -185,6 +200,7 @@ function choiceForFamily(family: CatalogFamily): StyleChoice {
     familyId: family.id,
     views: family.views,
     packs: family.packs,
+    ...(family.thumbnail ? { lookImage: family.thumbnail.url } : {}),
     ...(family.dimension === '3d' ? { perspective: '3d' } : {}),
   };
 }
@@ -196,6 +212,7 @@ function choiceFor(family: CatalogFamily, set: CatalogSet): StyleChoice {
     familyId: family.id,
     views: family.views,
     packs: set.packs,
+    ...(family.thumbnail ? { lookImage: family.thumbnail.url } : {}),
     ...(set.showcase
       ? { showcase: set.showcase, ...(set.showcasePack ? { showcasePack: set.showcasePack } : {}) }
       : {}),

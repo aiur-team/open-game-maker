@@ -125,7 +125,7 @@ export function EditorChrome({
     setAssetSlot(undefined);
   }, []);
   useCloseWhenAssetSlotUnavailable(suspendEditorPortals ? undefined : assetSlot?.opener, closeAssetPicker);
-  const { openChat } = usePanelNavigation();
+  const { openChat, chatDisabledReason } = usePanelNavigation();
   const allControls = useMemo(() => manifestControls(manifest), [manifest]);
   const controls = useMemo(
     () =>
@@ -264,7 +264,7 @@ export function EditorChrome({
             host={assetOverlayHost ?? undefined}
             onClose={() => setAddingAssets(false)}
             onAttach={
-              onAttachAssets && !agentEditDisabledReason
+              onAttachAssets && !agentEditDisabledReason && !chatDisabledReason
                 ? (items) => {
                     onAttachAssets(items);
                     closeAssetPicker();

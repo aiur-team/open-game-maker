@@ -1,13 +1,10 @@
+import { ApiError } from '../../lib/api/client';
 import type { AdjustChoice, AdjustSelection } from './adjust-selection';
 
 export type AdjustInventoryAsset = {
   id: string;
   packId: string;
   setIds: readonly string[];
-  kind?: string | null;
-  title?: string;
-  thumbnail?: string;
-  usedInCount?: number;
 };
 
 /** More specific choices override their parent; conflicting set choices exclude an asset. */
@@ -35,4 +32,22 @@ export function resolveAdjustAssets(
 
 export function resolveWantedAssets(selection: AdjustSelection, assets: readonly AdjustInventoryAsset[]): string[] {
   return resolveAdjustAssets(selection, assets).want;
+}
+
+/**
+ * Sends a batch and returns the ids that were saved. The API refuses a whole batch when one asset has left the
+ * catalogue, so this halves it until only that asset is left out.
+ */
+export async function sendKnownAssets(ids: string[], send: (ids: string[]) => Promise<unknown>): Promise<string[]> {
+  try {
+    await send(ids);
+    return ids;
+  } catch (error) {
+    const refused = error instanceof ApiError && error.status === 400 && (error.body as { error?: unknown } | null);
+    if (!refused || refused.error !== 'unknown_asset') throw error;
+    if (ids.length === 1) return [];
+    const middle = Math.floor(ids.length / 2);
+    const saved = await sendKnownAssets(ids.slice(0, middle), send);
+    return [...saved, ...(await sendKnownAssets(ids.slice(middle), send))];
+  }
 }

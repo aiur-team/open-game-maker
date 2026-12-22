@@ -16,7 +16,8 @@ import {
   EDITOR_SIZES,
   type EditorRow,
 } from '../src/qa-editor-plan.js';
-import { landed, NotCovered, picture, plainReason } from '../src/qa-editor-run.js';
+import { dropDraft, landed, NotCovered, picture, plainReason } from '../src/qa-editor-run.js';
+import { scenePieces, takesScenes } from '../src/qa-editor-scene.js';
 
 const track = { kind: 'asset', assetKind: 'music', list: true };
 const manifest = {
@@ -241,5 +242,45 @@ describe('what the check reports', () => {
     const found = new Error(`${error.message}\n    - locator resolved to <button>Play</button>`);
     expect(plainReason(found)).toContain('it is there, but the page did not react in time');
     expect(plainReason(new Error('the save was refused'))).toBe('the save was refused');
+  });
+});
+
+describe('cards on a map scene', () => {
+  it('counts the pieces of a map scene, on its cells and as things', () => {
+    const doc = {
+      layers: { floor: { tiles: { '1,1': { asset: 'floor' }, '1,2': { asset: 'floor' } } }, objects: {} },
+      objects: { a: { asset: 'rock' } },
+    };
+    expect(scenePieces(doc)).toEqual({ floor: 2, rock: 1 });
+    expect(scenePieces(undefined)).toEqual({});
+  });
+
+  it('puts cards on a map scene where the category shows one', () => {
+    const [cave] = places;
+    const on = (canvas: 'arena' | 'level' | 'scene', scenes: boolean) => ({
+      ...cave!,
+      category: {
+        ...cave!.category,
+        canvas,
+        subcategories: scenes ? [{ id: 's', label: 'Scenes', kind: 'scenes' as const }] : cave!.category.subcategories,
+      },
+    });
+    expect([on('scene', false), on('level', true), on('level', false), on('arena', true)].map(takesScenes)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('deletes its own scene once, and none when it made none', async () => {
+    const calls: unknown[] = [];
+    const run = {
+      draft: { scene: 'scene-4' } as { scene?: string },
+      api: { call: async (...a: unknown[]) => calls.push(a) },
+    };
+    await dropDraft(run as never);
+    await dropDraft(run as never);
+    expect(calls).toEqual([['PATCH', '/editor/scenes/scene-4', { deleted: true }]]);
   });
 });
