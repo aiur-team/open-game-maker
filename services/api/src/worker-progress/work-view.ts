@@ -4,6 +4,8 @@ import type { WorkFacts, WorkRef, WorkRunner } from '@ogm/contracts';
 import { aiurOff } from '../app/aiur-switch.js';
 import type { AppDeps } from '../app/types.js';
 import type { TicketDetailView } from './detail.js';
+import { logIncomplete, sourceError, type FailedReads } from './incomplete-log.js';
+import { workerProgress, type WorkerProgress } from './progress.js';
 import type { ticketScope } from './scope.js';
 import { plannedStep, taskPlan } from './task-plan.js';
 import type { TrackerTicket } from './tracker.js';
@@ -61,10 +63,10 @@ export function boardState(facts: WorkFacts, labels: string[], slugs: ReadonlySe
   return states.includes('parked') ? 'parked' : null;
 }
 
-export function withTimeout<R>(read: Promise<R>): Promise<R> {
+export function withTimeout<R>(read: Promise<R>, ms = READ_TIMEOUT_MS): Promise<R> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error('work read timed out')), READ_TIMEOUT_MS);
+    timer = setTimeout(() => reject(new DOMException('work read timed out', 'TimeoutError')), ms);
   });
   return Promise.race([read, late]).finally(() => clearTimeout(timer));
 }
@@ -84,53 +86,76 @@ export async function settled<T, R>(items: T[], read: (item: T) => Promise<R>): 
   return results;
 }
 
-export type WorkRow = {
+/** The tickets whose read did not answer, for the log; undefined when all of them did. */
+function failedReads(tickets: TrackerTicket[], reads: PromiseSettledResult<unknown>[]): FailedReads | undefined {
+  const failed = reads.flatMap((read, index) =>
+    read.status === 'rejected' ? [[tickets[index]!.ticket, sourceError(read.reason)]] : [],
+  );
+  return failed.length > 0 ? Object.fromEntries(failed) : undefined;
+}
+
+/** What an open task's checklist says. With every box ticked it still has to go live, and 100% is for what is done. */
+function checklistProgress(read: PromiseSettledResult<string> | undefined): WorkerProgress {
+  const workpad = read?.status === 'fulfilled' ? read.value : undefined;
+  const progress = workerProgress({ runtimeSeconds: 0, workpad });
+  if (read?.status === 'rejected') return { ...progress, source: 'failed' };
+  return { ...progress, percent: progress.percent === null ? null : Math.min(progress.percent, 99) };
+}
+
+export type WorkRow = WorkerProgress & {
   ticket: string;
   title: string;
   state: string;
-  percent: null;
-  etaSeconds: null;
-  source: 'unknown';
   held: boolean;
   blocked: boolean;
 };
 
 /**
  * A game's open tickets as menu rows, each read through the work runner. `tickets` are already scoped to the game;
- * only those carrying a lane label are read, so backlog costs no request. `failed` counts reads that did not answer.
+ * only those carrying a lane label are read, so backlog costs no request. A task that has started says how far it is
+ * by the checklist its agent ticks off (Kevin, #1326). What did not answer is in the log; `failed` when a state was
+ * among it.
  */
 export async function workRows(
+  deps: AppDeps,
   runner: Pick<WorkRunner, 'read'>,
+  gameId: string,
   repo: Repository,
   tickets: TrackerTicket[],
   scope: Scope,
   { activity, stale }: { activity: boolean; stale: boolean },
-): Promise<{ workers: WorkRow[]; failed: number }> {
+): Promise<{ workers: WorkRow[]; failed: boolean }> {
   const listed = activity ? ACTIVITY : MENU;
   // A stale snapshot's labels may name another game by now: only this game's own job tickets are vouched for.
   const candidates = tickets.filter(
     (ticket) => (!stale || scope.owned.has(ticket.ticket)) && lanes(ticket.labels, scope.slugs).length > 0,
   );
   const results = await settled(candidates, (ticket) => runner.read(workRef(repo, ticket.ticket)));
-  const workers = candidates.flatMap((ticket, index) => {
+  const rows = candidates.flatMap((ticket, index) => {
     const result = results[index]!;
     if (result.status === 'rejected') return [];
     const state = boardState(result.value, ticket.labels, scope.slugs);
-    if (state === null || !listed.has(state)) return [];
-    const { held, blocked } = result.value;
-    const row: WorkRow = {
-      ticket: ticket.ticket,
-      title: ticket.title,
-      state,
-      percent: null,
-      etaSeconds: null,
-      source: 'unknown',
-      held,
-      blocked,
-    };
-    return [row];
+    return state === null || !listed.has(state) ? [] : [{ ticket, state, facts: result.value }];
   });
-  return { workers, failed: results.filter((result) => result.status === 'rejected').length };
+  const workpad = deps.registry.workerWorkpad ?? (async () => '');
+  const started = rows.filter(({ state }) => state !== 'queued').map(({ ticket }) => ticket);
+  const checklists = await settled(started, ({ ticket, updatedAt }) => workpad(ticket, repo, updatedAt));
+  const workers = rows.map(({ ticket, state, facts: { held, blocked } }): WorkRow => ({
+    ticket: ticket.ticket,
+    title: ticket.title,
+    state,
+    ...checklistProgress(checklists[started.indexOf(ticket)]),
+    held,
+    blocked,
+  }));
+  const failed = failedReads(candidates, results);
+  const unread = failedReads(started, checklists);
+  logIncomplete(deps.log, gameId, {
+    ...(failed ? { work: failed } : {}),
+    ...(unread ? { percent: unread } : {}),
+    ...(stale ? { tracker: 'stale' } : {}),
+  });
+  return { workers, failed: failed !== undefined };
 }
 
 /**

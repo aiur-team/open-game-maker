@@ -5,7 +5,7 @@ import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
 import { boardState } from '../../src/worker-progress/work-view.js';
-import type { TrackerTicket } from '../../src/worker-progress/tracker.js';
+import { TrackerError, type TrackerTicket } from '../../src/worker-progress/tracker.js';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 
 // #3434: with aiur off, the game menu's Tasks, Completed and ticket detail read the work runner (#3428), scoped to
@@ -217,12 +217,16 @@ describe('with aiur off, the menu reads the work runner', () => {
   });
 
   it('a read that fails drops that row and reports the list incomplete instead of failing', async () => {
-    const { get, runner } = await setup(OPEN);
+    const { get, runner, deps } = await setup(OPEN);
+    const log = vi.fn();
+    deps.log = log;
     runner.read.mockImplementation(async (ref: WorkRef) => {
-      throw new Error(`GitHub 502 on ${ref.issue}`);
+      throw Object.assign(new Error(`GitHub 502 on ${ref.issue}`), { name: 'HttpError', status: 502 });
     });
     const { status, body } = await get('/workers');
     expect([status, body.workers, body.daemonUnavailable]).toEqual([200, [], true]);
+    const work = { 1: 'HttpError:502', 2: 'HttpError:502', 3: 'HttpError:502', 7: 'HttpError:502' };
+    expect(log).toHaveBeenCalledWith({ event: 'game_workers_incomplete', gameId: ids.game, work });
   });
 
   it("a stale tracker snapshot lists only the game's own job tickets", async () => {
@@ -230,6 +234,72 @@ describe('with aiur off, the menu reads the work runner', () => {
     deps.registry.trackerTickets = async (_repo, state) => ({ stale: true, tickets: snapshot(OPEN, state) });
     const { body } = await get('/workers');
     expect([body.workers.map((row: { ticket: string }) => row.ticket), body.trackerStale]).toEqual([['3'], true]);
+  });
+});
+
+describe('with aiur off, the menu says how far each task is', () => {
+  // Kevin on #2598: "always show progress bars and percent. N/A if an error occurred, but i also want you to identify if
+  // that ever happens and find the root".
+  const progress = (body: { workers: { ticket: string; percent: number | null; source: string }[] }) =>
+    Object.fromEntries(body.workers.map(({ ticket, percent, source }) => [ticket, [percent, source]]));
+
+  it("a started task's percent is the ticked share of its agent's checklist (#1326)", async () => {
+    const parked = { title: 'Parked', labels: ['game:blobs', 'agent:parked'] };
+    const { get, deps } = await setup({ ...OPEN, 41: parked });
+    const checklists: Record<string, string> = {
+      2: '## Agent Workpad\n- [x] Road\n- [x] Trees\n- [ ] Stills\n- [ ] Crop',
+      3: '## Agent Workpad\n\nNo plan yet.',
+      7: '## Agent Workpad\n- [x] Road\n- [x] Stills',
+      41: '## Agent Workpad\n- [x] Road\n- [ ] Trees\n- [ ] Stills',
+    };
+    const workpad = vi.fn(
+      async (ticket: string, _repo?: object, _updatedAt?: string | null) => checklists[ticket] ?? '',
+    );
+    deps.registry.workerWorkpad = workpad;
+    expect(progress((await get('/workers?activity=1')).body)).toEqual({
+      1: [null, 'unknown'],
+      2: [50, 'workpad'],
+      3: [null, 'unknown'],
+      // Every box is ticked, but the task waits for its review: 100% is only for what is done.
+      7: [99, 'workpad'],
+      41: [33, 'workpad'],
+    });
+    // A queued task has done nothing yet, so nobody asks. The ticket's last change says whether to read it again.
+    expect(workpad.mock.calls.map(([ticket, , updatedAt]) => [ticket, updatedAt]).sort()).toEqual(
+      ['2', '3', '41', '7'].map((ticket) => [ticket, AT]),
+    );
+  });
+
+  it('a percent that cannot be read says so on its row, and is logged once with its ticket and the kind of error', async () => {
+    const { get, deps } = await setup(OPEN);
+    const log = vi.fn();
+    deps.log = log;
+    const incomplete = () => log.mock.calls.flat().filter(({ event }) => event === 'game_workers_incomplete');
+    deps.registry.workerWorkpad = async (ticket) => {
+      if (ticket === '2') throw new TrackerError(403, new Headers());
+      if (ticket === '7') return new Promise<never>(() => undefined);
+      return '';
+    };
+    vi.useFakeTimers();
+    try {
+      for (let poll = 0; poll < 2; poll += 1) {
+        const answer = get('/workers');
+        await vi.advanceTimersByTimeAsync(10_000);
+        const { body } = await answer;
+        expect(body.daemonUnavailable).toBe(false);
+        expect(progress(body)).toEqual({
+          1: [null, 'unknown'],
+          2: [null, 'failed'],
+          3: [null, 'unknown'],
+          7: [null, 'failed'],
+        });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(incomplete()).toEqual([
+      { event: 'game_workers_incomplete', gameId: ids.game, percent: { 2: 'TrackerError:403', 7: 'TimeoutError' } },
+    ]);
   });
 });
 

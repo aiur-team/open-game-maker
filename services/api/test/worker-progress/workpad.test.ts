@@ -19,6 +19,72 @@ describe('workpad reader', () => {
       'https://api.github.com/repos/owner/games/issues/12/comments?per_page=100&page=1',
     );
   });
+  it('reads a ticket again as soon as it has changed, and not before', async () => {
+    let body = '## Agent Workpad\n- [ ] Next';
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => new Response(JSON.stringify([{ body }]), { status: 200 }));
+    const read = createWorkpadReader({ owner: 'owner', name: 'games' }, 'secret', fetcher);
+    vi.useFakeTimers({ now: new Date('2026-12-22T09:00:00Z') });
+    try {
+      await read('12', undefined, '2026-12-22T08:59:00Z');
+      body = '## Agent Workpad\n- [x] Next';
+      vi.setSystemTime(new Date('2026-12-22T10:00:00Z'));
+      expect(await read('12', undefined, '2026-12-22T08:59:00Z')).toContain('- [ ] Next');
+      expect(fetcher).toHaveBeenCalledOnce();
+      expect(await read('12', undefined, '2026-12-22T10:00:00Z')).toContain('- [x] Next');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("names GitHub's refusal, so that the log can say why a percent is missing, and waits as long as GitHub asks", async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('{}', { status: 403, headers: { 'retry-after': '120' } }))
+      .mockResolvedValue(new Response(JSON.stringify([{ body: '## Agent Workpad\n- [x] Done' }]), { status: 200 }));
+    const read = createWorkpadReader({ owner: 'owner', name: 'games' }, 'secret', fetcher);
+    vi.useFakeTimers({ now: new Date('2026-12-22T09:00:00Z') });
+    try {
+      const refused = { name: 'TrackerError', status: 403 };
+      await expect(read('12', undefined, '2026-12-22T08:59:00Z')).rejects.toMatchObject(refused);
+      vi.setSystemTime(new Date('2026-12-22T09:01:59Z'));
+      await expect(read('12', undefined, '2026-12-22T08:59:00Z')).rejects.toMatchObject(refused);
+      expect(fetcher).toHaveBeenCalledOnce();
+      vi.setSystemTime(new Date('2026-12-22T09:02:01Z'));
+      expect(await read('12', undefined, '2026-12-22T08:59:00Z')).toContain('- [x] Done');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('keeps the last known checklist while a newer one is late, and reads a ticket only once at a time', async () => {
+    const answers: ((response: Response) => void)[] = [];
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const answer = (box: string) =>
+      answers.shift()!(new Response(JSON.stringify([{ body: `## Agent Workpad\n- [${box}] Road` }]), { status: 200 }));
+    const read = createWorkpadReader({ owner: 'owner', name: 'games' }, 'secret', fetcher);
+    vi.useFakeTimers({ now: new Date('2026-12-22T09:00:00Z') });
+    try {
+      const first = expect(read('12', undefined, '2026-12-22T08:59:00Z')).rejects.toMatchObject({
+        name: 'TimeoutError',
+      });
+      await vi.advanceTimersByTimeAsync(3_000);
+      await first;
+      answer(' ');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(await read('12', undefined, '2026-12-22T08:59:00Z')).toContain('- [ ] Road');
+      expect(fetcher).toHaveBeenCalledOnce();
+
+      const polls = [1, 2].map(() => read('12', undefined, '2026-12-22T09:00:00Z'));
+      await vi.advanceTimersByTimeAsync(3_000);
+      for (const poll of polls) expect(await poll).toContain('- [ ] Road');
+      answer('x');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(await read('12', undefined, '2026-12-22T09:00:00Z')).toContain('- [x] Road');
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('does not request a non-numeric ticket', async () => {
     const fetcher = vi.fn<typeof fetch>();
     const read = createWorkpadReader({ owner: 'owner', name: 'games' }, 'secret', fetcher);
