@@ -42,8 +42,12 @@ for (const [name, title] of [
   put(name, `<!doctype html><title>${title}</title>`);
 put('ogm-build.json', '{"sha":"0000000000000000000000000000000000000001"}\n');
 put('town-bake/0123456789ab/models.bin.gz', 'compressed bytes');
-// The deploy puts these two files in the build (ops/bin/ogm-app-deploy).
-copyFileSync(headersFile, join(site, '_headers'));
+// The deploy puts these two files in the build, with this Worker's own header in the rule for every page
+// (apps/web/tools/deploy.sh --worker).
+writeFileSync(
+  join(site, '_headers'),
+  readFileSync(headersFile, 'utf8').replace(/^\/\*\n/mu, (rule) => rule + readFileSync(path('../_headers'), 'utf8')),
+);
 copyFileSync(path('../_redirects'), join(site, '_redirects'));
 
 type Seen = { method: string; url: string; headers: IncomingHttpHeaders; body: string };
@@ -113,6 +117,11 @@ describe('static files', () => {
     const response = await get(fileFor(pattern));
     expect(response.status).toBe(200);
     for (const [name, value] of Object.entries(headers)) expect(response.headers[name.toLowerCase()]).toBe(value);
+  });
+
+  it('tells the browser to use https for a year, on pages and files', async () => {
+    for (const target of ['/', '/settings/account', '/sw.js', '/ogm-build.json'])
+      expect((await get(target)).headers['strict-transport-security']).toBe('max-age=31536000');
   });
 
   // The home screen frames /town/index.html, and the app's service worker cannot answer a page with a redirect.

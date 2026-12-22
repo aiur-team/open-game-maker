@@ -260,7 +260,16 @@ node "$ROOT/apps/web/tools/stage-prototype.mjs" \
 # its separately captured Goblin Cellar stills.
 cp -R "$ROOT/apps/web/public/proto/art/." "$DEPLOY_DIR/proto/art/"
 if [[ -n "$REDIRECTS" ]]; then printf '%s\n' "$REDIRECTS" >"$DEPLOY_DIR/_redirects"; fi
-if [[ "$WORKER" == true ]]; then cp "$ROOT/services/app-worker/_redirects" "$DEPLOY_DIR/_redirects"; fi
+if [[ "$WORKER" == true ]]; then
+  cp "$ROOT/services/app-worker/_redirects" "$DEPLOY_DIR/_redirects"
+  # Netlify adds HSTS by itself, Cloudflare doesn't. It joins the rule for every page here and not in public/_headers,
+  # because the preview serves that file too: there it would force https on every port of the preview's host.
+  sed -i "/^\/\*\$/r $ROOT/services/app-worker/_headers" "$DEPLOY_DIR/_headers"
+  if ! grep -q '^  Strict-Transport-Security: ' "$DEPLOY_DIR/_headers"; then
+    printf '%s\n' 'deploy: _headers has no rule for every page (/*) to add HSTS to' >&2
+    exit 1
+  fi
+fi
 node "$ROOT/apps/web/tools/webauthn-origins.mjs" "$DEPLOY_DIR"
 if [[ "$INSTANCE_ALL_ASSETS" == 0 && -d "$DEPLOY_DIR/art/packs" ]]; then
   find "$DEPLOY_DIR/art/packs" -maxdepth 1 -type f -name 'synty-*' -delete
