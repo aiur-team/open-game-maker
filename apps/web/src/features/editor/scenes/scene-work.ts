@@ -1,0 +1,139 @@
+import { useStore } from 'zustand';
+import { createStore } from 'zustand/vanilla';
+
+import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type SceneHead } from '@ogm/contracts/browser';
+
+import { pushToast } from '../../../lib/notify/slice';
+import { getEditorScene, saveEditorScene, type EditorScene } from '../api';
+import { historyOf, type History } from '../map/edit';
+import type { Sprites } from '../map/pack';
+import { restoreSceneRevision, type SceneDecision } from './scene-api';
+
+/** A scene as it is drawn now: the revision its steps started from, the steps, and the pieces it can use. */
+export type SceneDrawing = { rev: number; saved: SceneDoc; history: History; sprites: Sprites; head: SceneHead };
+
+/**
+ * Unsaved work per scene, kept while the page lives: Play leaves edit mode and closes the map and the panel, and coming
+ * back must find the work where it was (edit → play → edit, as in the Goblin Cellar proof of concept).
+ */
+export type SceneWork = {
+  drawing?: SceneDrawing;
+  saving?: boolean;
+  /** What the creator changed in the scene's settings. */
+  settings?: Pick<SceneDecision, 'name' | 'fields' | 'inPool'>;
+};
+
+const none: SceneWork = {};
+const works = createStore<Record<string, SceneWork | undefined>>()(() => ({}));
+const keyOf = (gameId: string, scene: string) => `${gameId}/${scene}`;
+const workAt = (key: string) => works.getState()[key] ?? none;
+const change = (key: string, next: SceneWork) => works.setState({ [key]: { ...workAt(key), ...next } });
+
+export const sceneWork = (gameId: string, scene: string): SceneWork => workAt(keyOf(gameId, scene));
+export const useSceneWork = (gameId: string, scene: string): SceneWork =>
+  useStore(works, (all) => all[keyOf(gameId, scene)] ?? none);
+export const setSceneDrawing = (gameId: string, scene: string, drawing: SceneDrawing) =>
+  change(keyOf(gameId, scene), { drawing });
+export const setSceneSettings = (gameId: string, scene: string, settings: SceneWork['settings']) =>
+  change(keyOf(gameId, scene), { settings });
+
+export const isDrawingSaved = ({ drawing }: SceneWork) => !drawing || drawing.history.present === drawing.saved;
+
+/** The editor that has a scene open: it shows the newest saved head in the game, and holds Play while a save is out. */
+export type SceneWatcher = { onHead(head: SceneHead): void; onSaving(saving: boolean): void };
+const watchers = new Map<string, Set<SceneWatcher>>();
+
+export function watchScene(gameId: string, scene: string, watcher: SceneWatcher): () => void {
+  const key = keyOf(gameId, scene);
+  const watching = watchers.get(key) ?? new Set();
+  watchers.set(key, watching.add(watcher));
+  return () => void watching.delete(watcher);
+}
+
+/** Opens the scene's saved head in the game again, after something beside its drawing changed. */
+export function reopenScene(gameId: string, scene: string): void {
+  const key = keyOf(gameId, scene);
+  const head = workAt(key).drawing?.head;
+  if (head) for (const watcher of watchers.get(key) ?? []) watcher.onHead({ ...head });
+}
+
+/* One read or save of a scene at a time: a save never starts from a revision that is being replaced. */
+const turns = new Map<string, Promise<unknown>>();
+function inTurn<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const before = turns.get(key);
+  const turn = before ? before.then(task, task) : task();
+  turns.set(key, turn);
+  const end = () => {
+    if (turns.get(key) === turn) turns.delete(key);
+  };
+  turn.then(end, end);
+  return turn;
+}
+
+function sceneSprites(opened: EditorScene, packAdapter: string): Sprites {
+  const sprites: Sprites = { ...opened.sprites };
+  for (const [id, model] of Object.entries(opened.models ?? {})) {
+    if (packAdapter === SCENE_MODEL_PACK_ADAPTER || !sprites[id]) sprites[id] = { facings: {}, model };
+  }
+  return sprites;
+}
+
+/** Reads the newest head. Unsaved steps stay; otherwise the head (perhaps an agent's newer revision) is what opens. */
+export function readScene(gameId: string, scene: string, signal?: AbortSignal): Promise<SceneHead> {
+  const key = keyOf(gameId, scene);
+  return inTurn(key, async () => {
+    signal?.throwIfAborted();
+    const timeout = AbortSignal.timeout(15_000);
+    const opened = await getEditorScene(gameId, scene, signal ? AbortSignal.any([signal, timeout]) : timeout);
+    signal?.throwIfAborted();
+    const { rev, doc } = opened;
+    const head = { rev, doc };
+    const { drawing } = workAt(key);
+    const kept = drawing && !isDrawingSaved({ drawing }) ? drawing : { rev, saved: doc, history: historyOf(doc) };
+    change(key, { drawing: { ...kept, head, sprites: sceneSprites(opened, kept.history.present.packAdapter) } });
+    return head;
+  });
+}
+
+/** Saves the drawing, if it has unsaved steps. False when it couldn't: the steps stay and the creator is told. */
+export function saveScene(gameId: string, scene: string): Promise<boolean> {
+  const key = keyOf(gameId, scene);
+  return inTurn(key, async () => {
+    const { drawing } = workAt(key);
+    if (!drawing || isDrawingSaved({ drawing })) return true;
+    const doc = drawing.history.present;
+    const told = [...(watchers.get(key) ?? [])];
+    change(key, { saving: true });
+    for (const watcher of told) watcher.onSaving(true);
+    try {
+      const { rev, doc: saved } = await saveEditorScene(gameId, scene, {
+        baseRev: drawing.rev,
+        doc,
+        label: 'Map maker',
+      });
+      const head = { rev, doc: saved };
+      /* Steps made while the save was out stay on top of it. */
+      const latest = workAt(key).drawing ?? drawing;
+      /* The head comes back with the creator's units locked (and any agent work merged around them). */
+      const history = latest.history.present === doc ? { ...latest.history, present: saved } : latest.history;
+      change(key, { drawing: { ...latest, rev, saved, head, history } });
+      for (const watcher of told) if (watchers.get(key)?.has(watcher)) watcher.onHead(head);
+      return true;
+    } catch {
+      pushToast('Not saved');
+      return false;
+    } finally {
+      change(key, { saving: false });
+      for (const watcher of told) watcher.onSaving(false);
+    }
+  });
+}
+
+/** Puts a scene back as it was at `rev`. Unsaved steps are saved first, so they are in its history too. */
+export async function goBackToRevision(gameId: string, scene: string, rev: number): Promise<boolean> {
+  if (!(await saveScene(gameId, scene))) return false;
+  await restoreSceneRevision(gameId, scene, rev);
+  await readScene(gameId, scene);
+  reopenScene(gameId, scene);
+  return true;
+}
