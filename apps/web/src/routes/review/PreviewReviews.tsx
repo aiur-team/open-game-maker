@@ -9,6 +9,7 @@ import { queryClient } from '../../app/query';
 import { mountGameFrame, type GameFrameState } from '../../features/editor/frame';
 import { FrameCover } from '../../features/live-preview/FrameCover';
 import { api } from '../../lib/api/client';
+import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
 import { GlassButton, GlassStatus } from '../../components/glass';
 import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
@@ -29,7 +30,13 @@ const key = (gameId: string) => ['game-previews', gameId] as const;
 export function usePreviews(gameId: string, enabled = true) {
   return useQuery({
     queryKey: key(gameId),
-    queryFn: () => api<{ previews: Preview[] }>(`/games/${encodeURIComponent(gameId)}/previews`),
+    queryFn: ({ signal }) =>
+      withDeadline(
+        signal,
+        (requestSignal) =>
+          api<{ previews: Preview[] }>(`/games/${encodeURIComponent(gameId)}/previews`, { signal: requestSignal }),
+        REVIEW_LIST_MS,
+      ),
     refetchInterval: 30_000,
     retry: false,
     enabled,

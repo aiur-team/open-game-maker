@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
+import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
 import { GlassButton, GlassPlayButton, GlassStatus } from '../../components/glass';
 import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
@@ -46,7 +47,13 @@ const key = (gameId: string) => ['game-review-rounds', gameId] as const;
 export function useReviewRounds(gameId: string) {
   return useQuery({
     queryKey: key(gameId),
-    queryFn: () => api<{ rounds: Round[] }>(`/games/${encodeURIComponent(gameId)}/review-rounds`),
+    queryFn: ({ signal }) =>
+      withDeadline(
+        signal,
+        (requestSignal) =>
+          api<{ rounds: Round[] }>(`/games/${encodeURIComponent(gameId)}/review-rounds`, { signal: requestSignal }),
+        REVIEW_LIST_MS,
+      ),
     refetchInterval: 30_000,
     retry: false,
   });

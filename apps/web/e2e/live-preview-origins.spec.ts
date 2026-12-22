@@ -126,7 +126,8 @@ const test = base.extend<{ device: (who?: Who) => Promise<Page> }, { world: Worl
 async function expectGame(page: Page, place: Page | Locator | FrameLocator, stack: Stack) {
   const frame = place.locator('.review-deck-playable-frame iframe, .game-frame iframe');
   const game = frame.contentFrame().locator('#canvas');
-  await expect(game).toHaveText('Bridge fixture', { timeout: 60_000 });
+  /* If the answer for a list gets lost, the page asks again after 50 seconds. */
+  await expect(game).toHaveText('Bridge fixture', { timeout: 90_000 });
   expect(await game.evaluate(() => [window.location.origin, self.origin])).toEqual([stack.gamesOrigin, 'null']);
   /* Safari keeps no cookie for a site inside another one, so a preview that needs one works only in Chromium. */
   const app = new URL(stack.appOrigin).hostname;
