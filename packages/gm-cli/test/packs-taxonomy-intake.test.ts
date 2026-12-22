@@ -8,18 +8,23 @@ import { expect, it } from 'vitest';
 import { publishCards, refreshPublishedTaxonomy } from '../src/packs/importer-publish.js';
 import { packMetadata } from '../src/packs/pack-metadata.js';
 
-it('does not publish a perspective as a newly imported style family', () => {
-  const metadata = packMetadata({
+it('publishes the curated Isometric look while leaving unknown pack perspectives as cameras', () => {
+  const options = {
     id: 'smallscaleint-2d-character-knight',
     title: 'Knight',
-    top: 'packs',
+    top: 'packs' as const,
     version: '1',
     items: [{ kind: 'sprite', path: 'sprite.png' }],
     sceneSources: [],
     prefabSources: [],
-  });
-  expect(metadata.style_family).toBeUndefined();
+  };
+  const metadata = packMetadata(options);
+  expect(metadata.style_family).toBe('isometric-2d');
   expect(metadata.cameras).toContain('isometric');
+
+  const uncurated = packMetadata({ ...options, id: 'uncurated-isometric-sprites' });
+  expect(uncurated.style_family).toBeUndefined();
+  expect(uncurated.cameras).toContain('isometric');
 });
 
 it('writes an ID-based taxonomy assignment when intake publishes cards', async () => {

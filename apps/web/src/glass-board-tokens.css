@@ -42,5 +42,21 @@
   --editor-art-10: rgba(40,36,52,.55);
   --editor-art-11: inset 0 1px 0 rgba(255,255,255,.35);
   --editor-art-12: linear-gradient(#000 calc(100% - 44px),transparent);
+  --canvas-art-1: 0 4px 12px rgba(0,0,0,.4);
   --place-art-1: 0 14px 12px rgba(0,0,0,.45);
+}
+/* prettier-ignore */
+.ogm-work-card-media {
+  --ogm-work-card-gradient-0: linear-gradient(135deg, color-mix(in srgb, var(--ogm-role-agents) 80%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-role-working) 64%, var(--ogm-ground-night)));
+  --ogm-work-card-gradient-1: radial-gradient(120% 140% at 22% 28%, color-mix(in srgb, var(--ogm-role-needs-you) 86%, var(--ogm-ground-night)) 0, color-mix(in srgb, var(--ogm-component-work-card-pink) 66%, var(--ogm-ground-night)) 46%, color-mix(in srgb, var(--ogm-component-work-card-pink) 30%, var(--ogm-ground-night)) 100%);
+  --ogm-work-card-gradient-2: radial-gradient(90% 120% at 0 0, color-mix(in srgb, var(--ogm-role-focus) 82%, var(--ogm-ground-night)), transparent 62%), radial-gradient(100% 130% at 100% 100%, color-mix(in srgb, var(--ogm-resource-minerals-2) 80%, var(--ogm-ground-night)), transparent 66%), color-mix(in srgb, var(--ogm-resource-minerals-3) 34%, var(--ogm-ground-night));
+  --ogm-work-card-gradient-3: linear-gradient(60deg, color-mix(in srgb, var(--ogm-role-go) 74%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-role-focus) 62%, var(--ogm-ground-night)));
+  --ogm-work-card-gradient-4: radial-gradient(130% 150% at 72% 82%, color-mix(in srgb, var(--ogm-role-create) 84%, var(--ogm-ground-night)) 0, color-mix(in srgb, var(--ogm-role-needs-you) 70%, var(--ogm-ground-night)) 42%, color-mix(in srgb, var(--ogm-role-needs-you) 26%, var(--ogm-ground-night)) 100%);
+  --ogm-work-card-gradient-5: linear-gradient(200deg, color-mix(in srgb, var(--ogm-component-work-card-pink) 80%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-role-agents) 60%, var(--ogm-ground-night)));
+  --ogm-work-card-gradient-6: radial-gradient(90% 120% at 82% 12%, color-mix(in srgb, var(--ogm-role-working) 84%, var(--ogm-ground-night)), transparent 64%), radial-gradient(100% 130% at 12% 90%, color-mix(in srgb, var(--ogm-role-agents) 80%, var(--ogm-ground-night)), transparent 68%), color-mix(in srgb, var(--ogm-resource-minerals-3) 30%, var(--ogm-ground-night));
+  --ogm-work-card-gradient-7: linear-gradient(160deg, color-mix(in srgb, var(--ogm-resource-minerals-1) 76%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-resource-minerals-3) 66%, var(--ogm-ground-night)));
+  --ogm-work-card-gradient-8: radial-gradient(90% 120% at 8% 18%, color-mix(in srgb, var(--ogm-role-needs-you) 86%, var(--ogm-ground-night)), transparent 62%), radial-gradient(100% 130% at 92% 76%, color-mix(in srgb, var(--ogm-role-create) 80%, var(--ogm-ground-night)), transparent 66%), color-mix(in srgb, var(--ogm-role-danger) 34%, var(--ogm-ground-night));
+  --ogm-work-card-gradient-9: radial-gradient(120% 150% at 30% 70%, color-mix(in srgb, var(--ogm-resource-gas-1) 82%, var(--ogm-ground-night)) 0, color-mix(in srgb, var(--ogm-resource-gas-2) 62%, var(--ogm-ground-night)) 48%, color-mix(in srgb, var(--ogm-resource-gas-3) 40%, var(--ogm-ground-night)) 100%);
+  --ogm-work-card-gradient-10: linear-gradient(105deg, color-mix(in srgb, var(--ogm-role-danger) 76%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-component-work-card-pink) 66%, var(--ogm-ground-night)) 48%, color-mix(in srgb, var(--ogm-role-agents) 56%, var(--ogm-ground-night)));
+  --ogm-work-card-gradient-11: radial-gradient(90% 120% at 18% 84%, color-mix(in srgb, var(--ogm-role-focus) 84%, var(--ogm-ground-night)), transparent 62%), radial-gradient(100% 130% at 86% 22%, color-mix(in srgb, var(--ogm-component-work-card-pink) 80%, var(--ogm-ground-night)), transparent 66%), color-mix(in srgb, var(--ogm-role-agents) 34%, var(--ogm-ground-night));
 }

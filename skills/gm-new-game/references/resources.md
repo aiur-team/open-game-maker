@@ -37,13 +37,17 @@ an empty result is not proof that no suitable source exists. Lines marked **Plan
 
 | Family | Dimension | Views | Packs | Examples |
 |---|---|---|---|---|
-| Chunky low poly | 3D | iso, topdown, follow, orbit | 78 | Kenney kits (castle, nature, fantasy town, graveyard, pirate, survival, furniture), KayKit set |
-| Detailed low poly | 3D | follow, orbit, fps, iso | 11 | Synty POLYGON (Viking realm, goblin war camp, alpine biomes, shops, prototype, particle FX) |
-| Simple low poly | 3D | iso, orbit, follow, topdown | 2 | Synty simple buildings, props and icons |
-| Pixel art | 2D | topdown, side | 45 | LimeZu Modern and Fantasy, Kenney 1-bit, pixel platformer, tiny town and dungeon, roguelike |
+| Isometric | 2D | iso | 53 | SmallScaleInt (8-direction animated characters, creatures, buildings, dioramas), Kenney isometric |
+| Pixel art | 2D | topdown, side | 60 | Ninja Adventure, LimeZu Modern and Fantasy, Kenney pixel platformer, tiny town and dungeon, roguelike |
+| Chunky low poly | 3D | iso, topdown, follow, orbit | 80 | Kenney kits (castle, nature, fantasy town, graveyard, pirate, survival, furniture), KayKit set |
+| Detailed low poly | 3D | follow, orbit, fps, iso | 14 | Synty POLYGON and SIMPLE, Leartes Minipoly |
+| Stylized 3D | 3D | follow, orbit, fps | 13 | Glimvale scenery, Quaternius fantasy packs |
+| Realistic 3D | 3D | follow, orbit, fps | 28 | Medieval Russian Village and realistic scenery; no owned realistic characters |
 | Flat cartoon | 2D | side, topdown | 100 | Kenney platformer, toon characters, space shooter, tower defense, animals, physics assets |
-| Isometric 2D | 2D | iso | 49 | SmallScaleInt (8-direction animated characters, creatures, buildings, dioramas), Kenney isometric |
 | Sketch | 2D | side, topdown, iso | 6 | Kenney sketch town, scribble dungeons and platformer |
+
+The eight looks and their packs follow the 2026-12-20 approval (#3042). Pixel art is flat 2D; SmallScaleInt
+belongs to Isometric. For Realistic 3D, check available character assets before promising a game that needs them.
 
 The SmallScaleInt set has a live showcase (v4): eight looping scenes (forest ambush, desert caravan, dinosaur
 crossing, market town, farm, zombie city, house interior, graveyard) plus sprite sheets. They show what the set can

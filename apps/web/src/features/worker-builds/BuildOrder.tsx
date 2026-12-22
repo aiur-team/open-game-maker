@@ -25,7 +25,7 @@ export function BuildOrder({
   presentation?: 'activity';
   activityMedia?: ActivityBuildMedia;
   activityDesktop?: boolean;
-  onActivityTicket?: (gameId: string, ticket: string, title: string) => void;
+  onActivityTicket?: (gameId: string, ticket: string, title: string, order: BuildOrderDocument) => void;
 }) {
   const [selected, setSelected] = useState<string>();
   const { available, feature, document: parsedOrder, loading, error } = useBuildOrder(gameId, creatorId, selected);
@@ -130,7 +130,7 @@ export function BuildOrder({
           desktop={activityDesktop}
           onOpen={(ticket) => {
             if (ticket.number == null) return;
-            if (onActivityTicket) onActivityTicket(gameId, String(ticket.number), ticket.title);
+            if (onActivityTicket) onActivityTicket(gameId, String(ticket.number), ticket.title, parsedOrder);
             else setConversation({ gameId, ticket: String(ticket.number), title: ticket.title });
           }}
         />

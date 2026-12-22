@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ICONS } from '../../icons';
 import { type CatalogFamily } from './catalog';
 import { StyleStep } from './StyleStep';
 
@@ -149,7 +148,7 @@ function renderStep(onSelect = vi.fn()) {
 }
 
 describe('StyleStep', () => {
-  it('starts with representative family icons and no set tiles', () => {
+  it('starts with representative family scenes and no set tiles', () => {
     renderStep();
 
     for (const label of ['Chunky low poly', 'Pixel art', 'Flat cartoon', 'Isometric', 'Sketch', 'Other']) {
@@ -157,14 +156,6 @@ describe('StyleStep', () => {
     }
     expect(screen.queryByText('SmallScaleInt')).not.toBeInTheDocument();
     expect(screen.queryByRole('img', { name: /pack preview/i })).not.toBeInTheDocument();
-  });
-
-  it('renders the shared pencil for the Sketch style family', () => {
-    renderStep();
-
-    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
-    const sketch = screen.getByRole('button', { name: 'Sketch' });
-    expect(sketch.querySelector('.im svg')?.outerHTML).toBe(pencil);
   });
 
   it('opens an aliased set from Pixel art and selects from detail without an extra back control', () => {

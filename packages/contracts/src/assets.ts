@@ -235,6 +235,7 @@ export const styleFamilyIdSchema = z.enum([
   'chunky-low-poly',
   'detailed-low-poly',
   'simple-low-poly',
+  'stylized-3d',
   'pixel-art',
   'flat-cartoon',
   'isometric-2d',
@@ -243,6 +244,11 @@ export const styleFamilyIdSchema = z.enum([
   'any',
 ]);
 export type StyleFamilyId = z.infer<typeof styleFamilyIdSchema>;
+
+/** Simple low poly's packs now belong to Detailed low poly; keep existing lockfiles readable. */
+export function canonicalStyleFamily(id: string): string {
+  return id === 'simple-low-poly' ? 'detailed-low-poly' : id;
+}
 
 export const povIdSchema = z.enum(['iso', 'topdown', 'side', 'follow', 'fps', 'orbit', 'fixed']);
 export type PovId = z.infer<typeof povIdSchema>;

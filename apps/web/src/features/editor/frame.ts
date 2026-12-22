@@ -126,7 +126,8 @@ export type GameFrameController = FrameControls & {
   applyHd2d?(doc: unknown, weather?: string): void;
   validatePlacement(prefab: string, pose: Pose, timeoutMs?: number): Promise<PlacementResult>;
   onPicked(callback: (targets: TargetRef[]) => void): () => void;
-  onScreen(
+  /** Only the still previews report this, in pixels. A running game answers `editor.track`, for several things. */
+  onScreen?(
     callback: (position: { id: string; x: number; y: number } | { id: string; offscreen: true }) => void,
   ): () => void;
   /** Send Back to a running game; static editor previews do not implement it. */
@@ -929,7 +930,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       frame.send('run.options.closed', { play });
     },
     onPicked: (callback) => frame.on('editor.picked', ({ targets }) => callback(targets)),
-    onScreen: (callback) => frame.on('editor.screen', callback),
     pause: () => {
       if (startupPlayback !== 'complete') startupPlayback = 'paused';
       frame.send('lifecycle.pause', {});

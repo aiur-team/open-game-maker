@@ -201,6 +201,10 @@ For a camera-based editable surface, add `editor.project` to manifest capabiliti
 or `null` when the ray misses. The editor uses the result for placement and translation, preserving negative world
 coordinates. Games without the capability retain the legacy logical-coordinate mapping.
 
+Implement `worldToScreen(id)` to say where a design entity or an arena placement is, as 0..1 of the frame, or `null` when
+it is out of view. The SDK advertises the hook when the game is ready. While the editor is open it asks about what is
+placed with `editor.track`, and the SDK reports the things that moved with `editor.screen`.
+
 ### Opening saved scenes
 
 Implement `GameInstance.loadScene({ rev, doc })` to open a saved scene from the editor's Scenes strip. The SDK
