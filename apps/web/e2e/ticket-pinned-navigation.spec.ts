@@ -100,6 +100,9 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
     main: Number(getComputedStyle(document.querySelector('.app-chrome main')!).zIndex),
   }));
   expect(toastLayer.toast).toBeGreaterThan(toastLayer.main);
+  const covered = page.locator('.editor-play-zone, .replay-viewer-toggle');
+  await expect(covered).toHaveCount(2);
+  await expect(covered.filter({ visible: true })).toHaveCount(0);
   const log = chat.getByRole('log');
   await log.evaluate((el) => (el.scrollTop = 100));
   expect(await log.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
