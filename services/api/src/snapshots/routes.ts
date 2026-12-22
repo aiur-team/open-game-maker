@@ -116,7 +116,7 @@ snapshots.post('/', async (c) => {
           )
         : undefined;
     if (playingDesign && !permitted) {
-      const current = await capturePlayableBuild(deps, gameId, body.data.buildId);
+      const current = await capturePlayableBuild(deps, gameId, body.data.buildId, undefined, canEdit);
       if (current.playableDesign && isDeepStrictEqual(current.playableDesign, playingDesign)) {
         permitted = {
           playableDesign: current.playableDesign,
