@@ -125,11 +125,11 @@ describe('a storage that never answers', () => {
       },
     });
     /** The body the app gets within `limit` ms, or undefined. */
-    const ask = async (request: object, limit = 2_100) => {
+    const ask = async (request: object, limit = 2_100, waitUntil: () => void = () => undefined) => {
       let body: string | undefined;
       const respondWith = (response: Promise<Response>) =>
         void response.then(async (found) => (body = await found.text()));
-      handlers.get('fetch')!({ request, respondWith, waitUntil: () => undefined });
+      handlers.get('fetch')!({ request, respondWith, waitUntil });
       await vi.advanceTimersByTimeAsync(limit);
       return body;
     };
@@ -162,6 +162,32 @@ describe('a storage that never answers', () => {
     expect(worker.fetched).toHaveBeenCalledTimes(3);
     expect(await worker.ask(script, 0)).toBe('from the network');
     expect(worker.fetched).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ['needs longer than two seconds', 3_000],
+    ['missed one answer before', 0],
+  ])('still opens the app offline when the storage %s', async (_name, wait) => {
+    const { answers, ask, fetched } = start();
+    for (const request of [script, picture]) await ask(request);
+    if (!wait) {
+      answers.match = never;
+      await ask({ ...script, url: `${origin}/assets/other.js` });
+    }
+    answers.match = () => new Promise((resolve) => setTimeout(resolve, wait));
+    fetched.mockRejectedValue(new TypeError('offline'));
+    for (const request of [script, picture]) expect(await ask(request, 6_000)).toBe('from the network');
+  });
+
+  it('hands over the page where the browser refuses a late waitUntil', async () => {
+    const { ask, fetched } = start();
+    const refuse = () => {
+      throw new Error('InvalidStateError');
+    };
+    expect(await ask(page, 0, refuse)).toBe('from the network');
+    expect(await ask(script, 0, refuse)).toBe('from the network');
+    await ask(script, 0);
+    expect(fetched).toHaveBeenCalledTimes(2);
   });
 
   it('takes over the page when the old caches cannot be listed', async () => {

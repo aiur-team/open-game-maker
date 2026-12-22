@@ -66,12 +66,17 @@ self.addEventListener('fetch', (event) => {
     fetch(request.mode === 'navigate' ? request.url : request, {
       cache: 'no-cache',
     });
-  // The page gets its answer without waiting for the write.
+  // The page gets its answer without waiting for the write, and also where the browser refuses it.
   const keep = (response, name = CACHE) => {
     if (!silent && response.ok && response.type === 'basic') {
       const copy = response.clone();
       const write = stored(() => caches.open(name)).then((cache) => cache?.put(request, copy));
-      event.waitUntil(write.catch(() => undefined));
+      const saved = write.catch(() => undefined);
+      try {
+        event.waitUntil(saved);
+      } catch {
+        // The write goes on without it.
+      }
     }
     return response;
   };
@@ -92,13 +97,21 @@ self.addEventListener('fetch', (event) => {
   ) {
     const network = fetch(request).then((response) => keep(response, ASSETS));
     event.waitUntil(network.catch(() => undefined));
-    event.respondWith(stored(() => caches.match(request, { cacheName: ASSETS })).then((hit) => hit || network));
+    event.respondWith(
+      stored(() => caches.match(request, { cacheName: ASSETS })).then(
+        (hit) => hit || network.catch(() => caches.match(request, { cacheName: ASSETS })),
+      ),
+    );
     return;
   }
 
   event.respondWith(
     stored(() => caches.match(request, { ignoreSearch: false })).then(
-      (hit) => hit || fresh().then((response) => keep(response)),
+      (hit) =>
+        hit ||
+        fresh()
+          .then((response) => keep(response))
+          .catch(() => caches.match(request)),
     ),
   );
 });
