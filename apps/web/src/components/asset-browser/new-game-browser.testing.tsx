@@ -23,8 +23,14 @@ export const packAssets = (title: string, kind: 'music' | 'sprite', count: numbe
 
 const named = (id: string) => ({ id, label: id.charAt(0).toUpperCase() + id.slice(1) });
 
-/** A catalogue that lists 48 assets a page, or the first few without counts, like the server. */
-export function stubCatalogue(assets: ReturnType<typeof packAssets>) {
+/**
+ * A catalogue that lists 48 assets a page, or the first few without counts, like the server.
+ * `whole` changes its answer when a whole list is asked for at once.
+ */
+export function stubCatalogue(
+  assets: ReturnType<typeof packAssets>,
+  whole: { status?: number; generation?: string; nextCursor?: string } = {},
+) {
   const pages: (BrowseParams & { cursor?: string })[] = [];
   const saved: { path: string; body: unknown }[] = [];
   vi.stubGlobal(
@@ -39,6 +45,7 @@ export function stubCatalogue(assets: ReturnType<typeof packAssets>) {
         return Response.json({ ok: true });
       }
       pages.push(body);
+      if (body.limit && whole.status) return new Response(null, { status: whole.status });
       const matches = assets.filter(({ pack }) => !body.packs?.length || body.packs.includes(pack.id));
       const start = Number(body.cursor ?? 0);
       const end = start + (body.limit ?? 48);
@@ -51,6 +58,7 @@ export function stubCatalogue(assets: ReturnType<typeof packAssets>) {
         packs,
         assets: matches.slice(start, end),
         nextCursor: end < matches.length ? String(end) : null,
+        ...(body.limit ? whole : {}),
       });
     }),
   );

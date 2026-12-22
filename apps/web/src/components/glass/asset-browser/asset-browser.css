@@ -431,6 +431,7 @@
   white-space: nowrap;
 }
 .asset-browser-album-name strong {
+  color: var(--ogm-ink-ink);
   font: 700 calc(18px * var(--ogm-text-scale, 1))/1.15 var(--ogm-font-display);
 }
 .asset-browser-album-name > span,

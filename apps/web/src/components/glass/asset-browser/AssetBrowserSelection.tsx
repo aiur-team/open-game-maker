@@ -85,7 +85,7 @@ export function AssetBrowserSelection({
   openReview,
 }: Props) {
   const [ratingsAnchor, setRatingsAnchor] = useState<HTMLElement>();
-  const totals = reviewQueue ?? (draftReviews ? reviewTotals : undefined);
+  const totals = reviewQueue ?? (draftReviews || ratingsAnchor ? reviewTotals : undefined);
   const rated = reviewTotals && reviewTotals.up + reviewTotals.down + (reviewTotals.notes ?? 0) > 0;
   // The list keeps its place beside this button while its last rating is being changed.
   const openRatings = ratings?.entries.length || ratingsAnchor ? setRatingsAnchor : undefined;
@@ -96,7 +96,7 @@ export function AssetBrowserSelection({
       data-bulk={selected.length > 0}
       data-votes={selected.length > 0 && !!selectionVote}
     >
-      {selected.length > 0 && rated && !draftReviews && (
+      {selected.length > 0 && reviewTotals && (rated || ratingsAnchor) && !draftReviews && (
         <GlassPane className="asset-browser-so-far">
           <ReviewTotals
             totals={{ up: reviewTotals.up, down: reviewTotals.down }}

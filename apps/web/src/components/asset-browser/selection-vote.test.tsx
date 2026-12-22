@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { AssetBrowser } from './AssetBrowser';
@@ -76,12 +76,43 @@ it('keeps a thumbs-down that was chosen but not checked off when the step closes
   expect(choices()).toEqual({ 'Knight 1': 'avoid' });
 });
 
-it('saves a game’s bulk rating to the game, once it is checked off', slow, async () => {
+it('keeps assets checked when a note is all they get, because a new game wants what is checked', slow, async () => {
+  openStep(...people);
+  await press('Select Knight 1');
+  await press('Select Knight 2');
+  await press('Add a note to the selection');
+  const review = within(screen.getByRole('dialog', { name: '2 selected' }));
+  fireEvent.change(review.getByRole('textbox', { name: 'Note' }), { target: { value: 'Lead heroes' } });
+  fireEvent.click(review.getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(choices()).toEqual({ 'Knight 1': ['want', 'Lead heroes'], 'Knight 2': ['want', 'Lead heroes'] });
+  expect(selectionBar().getByText('2')).toBeVisible();
+});
+
+const openGame = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AssetBrowser surface="allowlist" game={{ id: 'game', name: 'Sample' }} initialPath={people} />
     </QueryClientProvider>,
   );
+
+it('never allows a reference-only asset through a bulk thumbs-up, and still takes a thumbs-down', slow, async () => {
+  const [knight, reference] = packAssets('Knight', 'sprite', 2);
+  reference!.rights.uses = ['style-reference'];
+  stubCatalogue([knight!, reference!]);
+  openGame();
+  await press('Select Knight 1');
+  fireEvent.click(up());
+  expect(apply()).toBeEnabled();
+  await press('Select Knight 2');
+  expect(up()).toBeDisabled();
+  expect(apply()).toBeDisabled();
+  fireEvent.click(down());
+  expect(apply()).toBeEnabled();
+});
+
+it('saves a game’s bulk rating to the game, once it is checked off', slow, async () => {
+  openGame();
   await press('Select Knight 1');
   await press('Select Knight 3');
   expect(up().className).toBe(down().className);

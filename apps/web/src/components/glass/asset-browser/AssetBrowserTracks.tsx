@@ -2,7 +2,14 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb, GlassPane, GlassRow } from '../Glass';
 import { GlassMenu } from '../GlassChrome';
-import { BrowserImage, BrowserSelectionCircle, browserStateLabels, itemArtKey, reviewLabel } from './AssetBrowserCards';
+import {
+  BrowserImage,
+  BrowserReviewCircle,
+  BrowserSelectionCircle,
+  browserStateLabels,
+  itemArtKey,
+  reviewLabel,
+} from './AssetBrowserCards';
 import { SelectAllCircle } from './AssetBrowserSelectAll';
 import { AssetBrowserWaveform } from './AssetBrowserWaveform';
 import type {
@@ -265,7 +272,7 @@ function Album({
         <span className="asset-browser-album-count" aria-label={`${album.count} tracks`}>
           {album.count}
         </span>
-        {album.onToggle && (
+        {album.onToggle ? (
           <SelectAllCircle
             title={album.title}
             selected={album.selected}
@@ -273,6 +280,9 @@ function Album({
             review={review}
             onToggle={() => void album.onToggle?.()}
           />
+        ) : (
+          review &&
+          onReview && <BrowserReviewCircle action={`Rate all of ${album.title}`} review={review} onOpen={onReview} />
         )}
       </header>
       {album.tracks.map(renderTrack)}

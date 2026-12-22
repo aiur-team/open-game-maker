@@ -47,7 +47,6 @@ export function GlassAssetBrowser({
   ratings,
   draftReviews,
   onSelectionNote,
-  onReviewOpen,
   packs,
   facet,
   sort,
@@ -68,10 +67,7 @@ export function GlassAssetBrowser({
   const filterRef = useRef<HTMLButtonElement>(null);
   const [disliked, setDisliked] = useState<AssetBrowserItem>();
   const [review, setReview] = useState<{ details: AssetBrowserReview; anchor: HTMLElement }>();
-  const openReview = (details: AssetBrowserReview, anchor: HTMLElement) => {
-    onReviewOpen?.();
-    setReview({ details, anchor });
-  };
+  const openReview = (details: AssetBrowserReview, anchor: HTMLElement) => setReview({ details, anchor });
   const selectedIds = useMemo(() => new Set(selected.map((item) => item.id)), [selected]);
   const crumbRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);

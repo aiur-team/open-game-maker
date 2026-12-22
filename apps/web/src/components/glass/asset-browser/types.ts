@@ -70,7 +70,7 @@ export type AssetBrowserReview = {
   readOnly?: boolean;
   /** The reviewed assets' pictures: one shows in full, several show as previews. */
   previews?: readonly { id: string; image?: AssetBrowserImage; icon?: string; artKey?: string }[];
-  selection?: { label: string; pressed: boolean | 'mixed'; onToggle(): void | Promise<boolean> };
+  selection?: { label: string; pressed: boolean | 'mixed'; onToggle(select: boolean): void | Promise<boolean> };
   onApply(vote: AssetBrowserVote | null | undefined, note?: string): void | boolean | Promise<boolean>;
   onDoneUnchanged?(): void;
   onDetails?(): void;
@@ -170,7 +170,6 @@ export type GlassAssetBrowserProps = {
   /** Show draft vote totals with direct thumbs in the selection bar. */
   draftReviews?: boolean;
   onSelectionNote?: (items: readonly AssetBrowserItem[]) => AssetBrowserReview;
-  onReviewOpen?: () => void;
   packs?: AssetBrowserPackFilter;
   facet?: AssetBrowserFacet;
   sort?: { value: AssetBrowserSort; onCycle(): void; onChange?(value: AssetBrowserSort): void };

@@ -34,6 +34,10 @@ type GroupItems = ReadonlyMap<string, AssetBrowserItem>;
 
 const tooManyText = (limit: number) => `Select up to ${limit} assets at a time`;
 
+const abortAll = (requests: ReadonlyMap<AbortController, string>) => {
+  for (const request of requests.keys()) request.abort();
+};
+
 /** Everything in a group, under the open view's own filters. */
 async function loadGroup(
   group: AssetGroup,
@@ -49,15 +53,16 @@ async function loadGroup(
   return new Map(page.assets.map((asset) => [asset.id, toItem(asset)]));
 }
 
-/** Loads one group at a time, and remembers which assets each list holds past the pages on screen. */
+/** Loads whole groups, and remembers which assets each list holds past the pages on screen. */
 function useAssetGroups(options: GroupOptions) {
   const { limit, queryKey, generation, scope, onNotice } = options;
   const client = useQueryClient();
   const lists = useRef(new Map<string, { generation?: string; packs: Map<string, string | undefined> }>());
-  const request = useRef<AbortController | null>(null);
-  const [selecting, setSelecting] = useState<string>();
+  /** The group that each running request loads. */
+  const requests = useRef(new Map<AbortController, string>());
+  const [selecting, setSelecting] = useState<ReadonlySet<string>>(new Set());
   const queryId = JSON.stringify(queryKey);
-  useEffect(() => () => request.current?.abort(), [queryId, generation]);
+  useEffect(() => () => abortAll(requests.current), [queryId, generation]);
 
   /** What each list holds, for as long as the catalogue stays the same. */
   const listed = () => {
@@ -71,14 +76,13 @@ function useAssetGroups(options: GroupOptions) {
   }
   /** Loads the rest of a group, then applies the change to all of it. */
   async function withGroup(group: AssetGroup, apply: (items: GroupItems) => void | boolean): Promise<boolean> {
-    if (request.current) return false;
     if (group.count > limit) {
       onNotice(tooManyText(limit));
       return false;
     }
     const controller = new AbortController();
-    request.current = controller;
-    setSelecting(group.id);
+    requests.current.set(controller, group.id);
+    setSelecting(new Set(requests.current.values()));
     try {
       const items = await loadGroup(group, options, controller.signal);
       if (controller.signal.aborted) return false;
@@ -96,11 +100,11 @@ function useAssetGroups(options: GroupOptions) {
       if (!controller.signal.aborted) onNotice('Could not select these assets. Try again.');
       return false;
     } finally {
-      request.current = null;
-      setSelecting(undefined);
+      requests.current.delete(controller);
+      setSelecting(new Set(requests.current.values()));
     }
   }
-  return { selecting, knownIds, withGroup, cancel: () => request.current?.abort() };
+  return { selecting, knownIds, withGroup, cancel: () => abortAll(requests.current) };
 }
 
 /** The assets checked for bulk review, one at a time or a whole album or view at once. */
@@ -124,9 +128,9 @@ export function useAssetSelection(options: Options) {
     onChange?.(items);
   }
   function toggle(item: AssetBrowserItem) {
-    cancel();
-    if (selected.some(({ id }) => id === item.id)) choose(selected.filter(({ id }) => id !== item.id));
-    else if (selected.length < limit) choose([...selected, item]);
+    const items = latest.current;
+    if (items.some(({ id }) => id === item.id)) choose(items.filter(({ id }) => id !== item.id));
+    else if (items.length < limit) choose([...items, item]);
     else onNotice(tooManyText(limit));
   }
   function drop(items: readonly AssetBrowserItem[]) {
@@ -144,8 +148,8 @@ export function useAssetSelection(options: Options) {
     const count = selected.filter(({ id }) => ids.has(id)).length;
     return count > 0 && (count === group.count || 'mixed');
   }
-  async function toggleGroup(group: AssetGroup): Promise<boolean> {
-    if (groupState(group) === true) {
+  async function toggleGroup(group: AssetGroup, select = groupState(group) !== true): Promise<boolean> {
+    if (!select) {
       const ids = knownIds(group);
       choose(latest.current.filter(({ id }) => !ids.has(id)));
       return true;

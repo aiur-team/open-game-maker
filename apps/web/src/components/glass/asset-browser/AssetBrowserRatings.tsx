@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassInput, GlassOrb, GlassRow } from '../Glass';
@@ -88,7 +88,14 @@ function RatingRow({
         <BrowserImage image={itemImage(item)} icon={item.kind} artKey={itemArtKey(item)} />
       </span>
       <span className="asset-browser-rating-text">
-        <span className="asset-browser-rating-name">{item.name}</span>
+        <span className="asset-browser-rating-name">
+          {item.name.split(/(?<=_)/).map((part, index) => (
+            <Fragment key={index}>
+              <wbr />
+              {part}
+            </Fragment>
+          ))}
+        </span>
         <GlassInput
           variant="flat"
           aria-label={`Note on ${item.name}`}

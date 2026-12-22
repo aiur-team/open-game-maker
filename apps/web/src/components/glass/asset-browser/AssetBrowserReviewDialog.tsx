@@ -111,9 +111,11 @@ export function AssetBrowserReviewDialog({
               tone={selectionPressed === true ? 'info' : 'glass'}
               disabled={busy}
               onClick={() => {
+                // The review was made when this window opened, so say which way to go instead of toggling.
+                const select = selectionPressed !== true;
                 void complete(
-                  () => review.selection?.onToggle(),
-                  () => setSelectionPressed((current) => current !== true),
+                  () => review.selection?.onToggle(select),
+                  () => setSelectionPressed(select),
                 );
               }}
             >

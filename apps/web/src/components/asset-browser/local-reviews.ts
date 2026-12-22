@@ -79,7 +79,7 @@ export function useLocalReviews(draftKey: string | undefined, limit: number) {
         ...batch.map(({ item, vote, note }) => ({ ...item, review: vote, note })),
         ...picks.filter(({ id }) => !reviewed.has(id)).map(withReview),
       ]);
-      // Sent reviews stay for display and totals, but only pending ones ride along with later picks.
+      // Sent reviews stay for display, but only pending ones count and ride along with later picks.
       update((current) => {
         const next = { ...current };
         for (const review of batch) {
