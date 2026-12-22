@@ -62,6 +62,55 @@ it('places selected actions above the elevated sprite, not the ground cell', () 
   expect(parseFloat(handle.style.top)).toBeCloseTo(initial - 32 * 0.94);
 });
 
+it('takes a tap to where it was let go, and pans or pinches when it was none', () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal('PointerEvent', MouseEvent);
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  const pack = {
+    extent: () => ({ left: 0, top: 0, width: 400, height: 400 }),
+    cellAt: () => ({ x: 1, y: 1 }),
+    draw: () => [],
+  } as unknown as MapPack;
+  const on = { onRelease: vi.fn(), onCancel: vi.fn(), onDrag: vi.fn(), onHover: vi.fn() };
+  render(
+    <MapCanvas
+      doc={{ game: 'game', scene: 'scene', layers: {} } as SceneDoc}
+      pack={pack}
+      sprites={{}}
+      inset={{ top: 0, bottom: 0 }}
+      onPress={() => 'tap'}
+      {...on}
+    />,
+  );
+  const map = screen.getByLabelText('Map');
+  const [scale, x, y] = map.dataset.view!.split(' ').map(Number) as [number, number, number];
+  const at = (clientX: number, clientY: number) => ({ clientX, clientY });
+  fireEvent.pointerDown(map, at(100, 100));
+  fireEvent.pointerMove(map, at(103, 104));
+  fireEvent.pointerUp(map, at(103, 104));
+  expect(on.onRelease).toHaveBeenCalledTimes(1);
+  expect(on.onRelease.mock.lastCall![0].point.x).toBeCloseTo((103 - x) / scale);
+  expect(on.onHover).not.toHaveBeenCalled();
+
+  fireEvent.pointerDown(map, at(100, 100));
+  fireEvent.pointerMove(map, at(106, 100));
+  expect(on.onHover).toHaveBeenLastCalledWith(undefined);
+  fireEvent.pointerMove(map, at(120, 90));
+  fireEvent.pointerUp(map, at(120, 90));
+  expect(map.dataset.view).toBe(`${scale} ${x + 20} ${y - 10}`);
+  expect(on.onRelease).toHaveBeenCalledTimes(1);
+  expect(on.onDrag).not.toHaveBeenCalled();
+  expect(on.onCancel).not.toHaveBeenCalled();
+});
+
 it('picks model previews or their placeholders in front-to-back order', () => {
   vi.stubGlobal(
     'ResizeObserver',

@@ -2122,6 +2122,7 @@ export function GameScreen({
     !!frameState.manifest?.editorPanels?.length &&
     !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
   const editorShell = mode === 'edit' && usesShell;
+  const inShell = editorShell && sessionView !== undefined;
   const mapPanel = !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map');
   const requestEdit = (instruction: string) =>
     submitEditRequest(
@@ -2168,7 +2169,7 @@ export function GameScreen({
   );
   const gameStage = (
     <div className="game-stage-area" data-edit-frame={mode === 'edit' ? '' : undefined}>
-      {mode === 'edit' && !editorShell && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
+      {mode === 'edit' && !inShell && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
         <SceneStrip
           gameId={gameId}
           dimension={frameState.manifest?.dimension}
@@ -2222,7 +2223,7 @@ export function GameScreen({
           !mapOpen &&
           !externalGame &&
           !frameState.manifest?.palette?.items.length && <AssetLibrary gameId={gameId} />}
-        {mode === 'edit' && !externalEmptyEditor && openScene && !(editorShell && editorPlaying) ? (
+        {mode === 'edit' && !externalEmptyEditor && openScene && !(editorShell && (editorPlaying || arena.active)) ? (
           <MapEditor
             key={`${gameId}/${openScene}/${sceneReadAttempt}`}
             gameId={gameId}
@@ -2404,7 +2405,7 @@ export function GameScreen({
     onEdit: () => [editorShell && arena.playing ? arena.reset() : arena.close(), setEditorPlaying(false)],
     saved: savedLabel(editStartup ?? sessionView?.saved),
     /* Without a session there is no shell, and the plain bar's Back would cover the Scenes button. */
-    onBack: (editorShell ? sessionView : panelEditor) ? () => void navigate('/all') : undefined,
+    onBack: (editorShell ? inShell : panelEditor) ? () => void navigate('/all') : undefined,
     title: game.data?.title,
   };
   const editorChrome =

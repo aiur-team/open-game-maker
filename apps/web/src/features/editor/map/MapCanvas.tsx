@@ -3,14 +3,15 @@ import type { SceneDoc } from '@ogm/contracts/browser';
 
 import { sceneImageUrl } from '../scene-media';
 import { parseCell, tileLayersFrontToBack, type Cell, type TileRef } from './edit';
-import type { MapPack, Point, SceneDrawPiece, Sprites } from './pack';
+import { mapPoint, useMapOnPage, type View } from './open-map';
+import { cellCorners, type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
 import { spriteBounds, spritePixelAt } from './sprite-geometry';
 import { createModelPreviewCache } from './model-preview-cache';
-/** Map pixel → screen pixel: `screen = map * scale + offset`. */
-type View = { scale: number; x: number; y: number };
 export type MapPointer = { point: Point; cell?: Cell; pick?: TileRef };
-/** What a press starts: a drag the editor follows, or a pan of the map. */
-export type PressResult = 'drag' | 'pan';
+/** What a press starts: a drag the editor follows, a pan of the map, or a tap, which pans once it moves. */
+export type PressResult = 'drag' | 'pan' | 'tap';
+/** A press that moves this far is no tap. */
+const TAP_PX = 6;
 
 type ImageCache = {
   images: Map<string, HTMLImageElement>;
@@ -110,18 +111,9 @@ function imageBounds(
   };
 }
 
-/** A cell's outline, from the pack's own cell centres at its corners (a diamond on an iso grid). */
 function cellShape(context: CanvasRenderingContext2D, pack: MapPack, doc: SceneDoc, cell: Cell) {
   context.beginPath();
-  for (const [dx, dy] of [
-    [-0.5, -0.5],
-    [0.5, -0.5],
-    [0.5, 0.5],
-    [-0.5, 0.5],
-  ] as const) {
-    const point = pack.cellCenter(doc, { x: cell.x + dx, y: cell.y + dy });
-    context.lineTo(point.x, point.y);
-  }
+  for (const { x, y } of cellCorners(pack, doc, cell)) context.lineTo(x, y);
   context.closePath();
 }
 
@@ -168,9 +160,10 @@ export function MapCanvas({
   const modelCache = useRef<ReturnType<typeof createModelPreviewCache>>(undefined);
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<
-    { kind: 'drag' | 'pan'; last: Point } | { kind: 'pinch'; distance: number; mid: Point } | undefined
+    { kind: PressResult; last: Point } | { kind: 'pinch'; distance: number; mid: Point } | undefined
   >(undefined);
   const pieces = pack.draw(doc);
+  useMapOnPage(canvas, pack, view);
 
   useEffect(() => {
     const cache = createModelPreviewCache(
@@ -304,12 +297,8 @@ export function MapCanvas({
   });
 
   const pointer = (event: { clientX: number; clientY: number }): MapPointer | undefined => {
-    const box = canvas.current?.getBoundingClientRect();
-    if (!box || !view) return undefined;
-    const point = {
-      x: (event.clientX - box.left - view.x) / view.scale,
-      y: (event.clientY - box.top - view.y) / view.scale,
-    };
+    if (!canvas.current || !view) return undefined;
+    const point = mapPoint(canvas.current, view, { x: event.clientX, y: event.clientY });
     const cell = pack.cellAt(doc, point);
     return { point, ...(cell ? { cell } : {}), ...pick(point, cell) };
   };
@@ -423,11 +412,15 @@ export function MapCanvas({
             gesture.current = { kind: 'pinch', distance, mid };
             return;
           }
+          if (current.kind === 'tap') {
+            if (Math.hypot(now.x - current.last.x, now.y - current.last.y) < TAP_PX) return;
+            current.kind = 'pan';
+            onHover(undefined);
+          }
           if (current.kind === 'pan') {
-            setView(
-              (view) => view && { ...view, x: view.x + now.x - current.last.x, y: view.y + now.y - current.last.y },
-            );
+            const { last } = current;
             current.last = now;
+            setView((view) => view && { ...view, x: view.x + now.x - last.x, y: view.y + now.y - last.y });
             return;
           }
           const at = pointer(event);
@@ -437,7 +430,7 @@ export function MapCanvas({
           pointers.current.delete(event.pointerId);
           const current = gesture.current;
           gesture.current = undefined;
-          if (current?.kind === 'drag') {
+          if (current?.kind === 'drag' || current?.kind === 'tap') {
             const at = pointer(event);
             if (at) onRelease(at);
           }

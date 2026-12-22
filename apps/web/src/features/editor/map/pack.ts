@@ -65,6 +65,22 @@ export function packFor(doc: SceneDoc, sprites: Sprites): MapPack | undefined {
   return doc.packAdapter === SCENE_MODEL_PACK_ADAPTER ? modelPack(doc) : undefined;
 }
 
+/** Whether a scene of this pack can show an asset: one of models needs its model, the others a drawn side. */
+export const canDraw = ({ adapter }: MapPack, sprite: Sprites[string] | undefined): boolean =>
+  sprite !== undefined &&
+  (adapter.id === SCENE_MODEL_PACK_ADAPTER ? sprite.model !== undefined : Object.keys(sprite.facings).length > 0);
+
+/** A cell's corners, from the pack's own cell centres there (a diamond on an iso grid). */
+export const cellCorners = (pack: MapPack, doc: SceneDoc, { x, y }: Cell): Point[] =>
+  (
+    [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [0.5, 0.5],
+      [-0.5, 0.5],
+    ] as const
+  ).map(([dx, dy]) => pack.cellCenter(doc, { x: x + dx, y: y + dy }));
+
 /** `t1:pack/tiles/environment/chest-a1@2026-11-01` → `Chest a1`, for labels a screen reader reads. */
 export function assetName(asset: string): string {
   const name = (asset.split('/').at(-1) ?? asset).replace(/@.*$/, '').replace(/[-_]+/g, ' ');

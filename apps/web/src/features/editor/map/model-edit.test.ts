@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SceneDoc, ScenePackAdapter } from '@ogm/contracts/browser';
 import { commitScene } from '@ogm/design-log';
-import { duplicate, erase, move, paint, rotate } from './edit';
+import { duplicate, erase, move, paint, put, rotate } from './edit';
 
 const adapter: ScenePackAdapter = {
   id: 'models-3d',
@@ -36,6 +36,22 @@ describe('3D scene objects', () => {
     expect(copy.ref?.objectId).not.toBe(id);
     expect(Object.keys(erase(copy.doc, adapter, copy.ref!).objects)).toEqual([id]);
     expect(initial.objects).toEqual({});
+  });
+  it('puts a model in a scene without a layer for it, and finds the one that is there already', () => {
+    const doc: SceneDoc = {
+      ...{ schemaVersion: 1, game: 'game', scene: 'room', packAdapter: 'models-3d', bounds: { width: 4, height: 4 } },
+      ...{ layers: {}, objects: {}, hd2d: {} },
+    };
+    const pack = { adapter, layerFor: () => 'objects' };
+    const wall = put(doc, pack, { x: 1, y: 2 }, 'wall')!;
+    const [id] = Object.keys(wall.doc.objects);
+    expect(wall.ref).toEqual({ layer: 'objects', cell: '1,2', objectId: id });
+    expect(wall.doc.layers).toEqual({ objects: { kind: 'objects', order: 0 } });
+    const again = put(wall.doc, pack, { x: 1, y: 2 }, 'wall')!;
+    expect(again.doc).toBe(wall.doc);
+    expect(again.ref).toEqual(wall.ref);
+    expect(Object.keys(put(wall.doc, pack, { x: 1, y: 2 }, 'torch')!.doc.objects)).toHaveLength(2);
+    expect(put(doc, pack, { x: 4, y: 0 }, 'wall')).toBeUndefined();
   });
   it('copies a fractional model pose to a free snapped cell', () => {
     const doc: SceneDoc = {

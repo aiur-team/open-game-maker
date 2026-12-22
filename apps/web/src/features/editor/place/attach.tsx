@@ -7,7 +7,7 @@ import { CatalogueIcon, GlassBoardButton, type AssetBrowserItem } from '../../..
 import { catalogueAsset } from '../../../routes/catalogue/api';
 import { useThingBox } from '../canvas-view';
 import { usePanelNavigation } from '../panel-navigation';
-import { useEditorShell } from '../shell';
+import { useEditorShell, type EditorShell } from '../shell';
 import { useItemPictures } from './approved-assets';
 import { itemAttachment } from './cards';
 
@@ -32,21 +32,26 @@ function declaredItem(categories: readonly EditorCategory[], id: string | undefi
   return undefined;
 }
 
-/** What a thing in the arena is in the chat: its approved asset, or the game's own item. */
+/** What was placed under an id, in the arena or in the level: the game's own item, or an approved asset. */
+function placedAs({ arena, session }: EditorShell['editor'], id: string | undefined) {
+  const thing = arena?.layout.find((placed) => placed.id === id);
+  if (thing) return thing.asset === undefined ? { item: thing.enemy } : { asset: thing.asset };
+  const prefab = id === undefined ? undefined : session.doc.entities[id]?.prefab;
+  return prefab?.startsWith('scenery:') ? { asset: prefab.slice('scenery:'.length) } : { item: prefab };
+}
+
+/** What a placed thing is in the chat. */
 function useThing(id: string | undefined): AssetBrowserItem | undefined {
   const { categories, category, editor } = useEditorShell();
-  const thing = editor.arena?.layout.find((placed) => placed.id === id);
+  const { asset: placed, item } = placedAs(editor, id);
   const asset = useQuery({
-    queryKey: ['catalogue-asset', thing?.asset],
-    queryFn: ({ signal }) => catalogueAsset(thing!.asset!, signal),
-    enabled: thing?.asset !== undefined,
+    queryKey: ['catalogue-asset', placed],
+    queryFn: ({ signal }) => catalogueAsset(placed!, signal),
+    enabled: placed !== undefined,
     staleTime: 300_000,
     retry: false,
   }).data;
-  const own = declaredItem(
-    category ? [category, ...categories] : categories,
-    thing?.asset === undefined ? thing?.enemy : undefined,
-  );
+  const own = declaredItem(category ? [category, ...categories] : categories, item);
   const pictures = useItemPictures(own ? [own.item] : undefined);
   if (own) return itemAttachment(own.category, own.chip, own.item, pictures);
   return asset && asBrowserItem(asset);

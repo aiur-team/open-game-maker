@@ -1,4 +1,12 @@
-import type { SceneDoc, SceneObject, ScenePackAdapter, SceneTile } from '@ogm/contracts/browser';
+import {
+  SCENE_MODEL_PACK_ADAPTER,
+  type SceneDoc,
+  type SceneObject,
+  type ScenePackAdapter,
+  type SceneTile,
+} from '@ogm/contracts/browser';
+
+import type { MapPack } from './pack';
 
 /**
  * The map maker's edits on a scene document (#1209). Game-agnostic: each returns a new document (or the same one when
@@ -47,6 +55,12 @@ function joined(doc: SceneDoc, adapter: ScenePackAdapter, layer: string, cells: 
   return layers === doc.layers && objects === doc.objects ? doc : { ...doc, layers, objects };
 }
 
+const objectOn = (doc: SceneDoc, layer: string, { x, y }: Cell, asset: string): string | undefined =>
+  Object.keys(doc.objects).find((id) => {
+    const { pose, ...object } = doc.objects[id]!;
+    return object.layer === layer && object.asset === asset && pose.x === x && pose.y === y;
+  });
+
 /** Paint `asset` on a cell, in its first drawn facing unless one is given. A creator lock is the store's business. */
 export function paint(
   doc: SceneDoc,
@@ -59,12 +73,7 @@ export function paint(
   if (!inBounds(doc, cell)) return doc;
   if (doc.layers[layer]?.kind === 'objects') {
     const point = adapter.snap(cell, adapter.placement(asset));
-    if (
-      Object.values(doc.objects).some(
-        (obj) => obj.layer === layer && obj.pose.x === point.x && obj.pose.y === point.y && obj.asset === asset,
-      )
-    )
-      return doc;
+    if (objectOn(doc, layer, point, asset)) return doc;
     const id = nextObjectId(doc);
     return { ...doc, objects: { ...doc.objects, [id]: { asset, layer, pose: point, rotation: 0 } } };
   }
@@ -81,6 +90,26 @@ export function paint(
     layer,
     [key],
   );
+}
+
+/** The document with an asset on a cell, on the layer its pack gives it, and that piece. Nothing where it cannot be. */
+export function put(
+  doc: SceneDoc,
+  { adapter, layerFor }: Pick<MapPack, 'adapter' | 'layerFor'>,
+  cell: Cell,
+  asset: string,
+): { doc: SceneDoc; ref: TileRef } | undefined {
+  const layer = layerFor(asset);
+  const models = adapter.id === SCENE_MODEL_PACK_ADAPTER;
+  if (!models && doc.layers[layer]?.kind !== 'tiles') return undefined;
+  /* A scene of models may not have its layer yet. */
+  const ready = doc.layers[layer]
+    ? doc
+    : { ...doc, layers: { ...doc.layers, [layer]: { kind: 'objects' as const, order: 0 } } };
+  const next = paint(ready, adapter, layer, cell, asset);
+  const objectId = models ? objectOn(next, layer, adapter.snap(cell, adapter.placement(asset)), asset) : undefined;
+  const ref = { layer, cell: cellKey(cell), ...(objectId === undefined ? {} : { objectId }) };
+  return tileAt(next, ref)?.asset === asset ? { doc: next, ref } : undefined;
 }
 
 export function erase(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): SceneDoc {

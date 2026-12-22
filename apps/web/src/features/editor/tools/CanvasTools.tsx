@@ -13,6 +13,7 @@ import {
   type PagePoint,
 } from '../canvas-view';
 import { EDITOR_FOCUS_ZONES } from '../focus';
+import { usePlaceTarget } from '../place/target';
 import { EDITOR_TOOLS, useEditorShell } from '../shell';
 import { MoveHandle, TurnHandle } from './Handles';
 import { useHand, useSpaceHand } from './hand';
@@ -52,14 +53,14 @@ function useProperties({ thing: find }: PlacedThings) {
 
 /** The four tools' work on the canvas, over the running game and under the navs. */
 export function CanvasTools() {
-  const { editor, subcategory, tool } = useEditorShell();
+  const { editor, tool } = useEditorShell();
   const things = usePlacedThings();
   const { arena, frame, session } = editor;
   useFollowed(frame, things.ids);
   useSpaceHand();
   const selected = session.selection.flatMap((id) => things.thing(id) ?? []);
-  /* A card in hand has the canvas, except a test's, which has no surface of its own. */
-  const card = arena?.selected !== undefined && subcategory?.kind !== 'test';
+  /* A card in hand has the canvas. A test's has no surface of its own. */
+  const card = usePlaceTarget()?.card !== undefined;
   const only = selected.length === 1 && tool === 'select' && !card ? selected[0] : undefined;
   const carry = useCarry(things);
   return (

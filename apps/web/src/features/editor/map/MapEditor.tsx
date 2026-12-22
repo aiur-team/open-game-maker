@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type SceneHead } from '@ogm/contracts/browser';
+import type { SceneDoc, SceneHead } from '@ogm/contracts/browser';
 
 import { Icon } from '../../../components/Icon';
 import { GlassMenuItem, GlassOrb, GlassPane } from '../../../components/glass';
@@ -21,7 +21,7 @@ import {
   erase,
   move,
   parseCell,
-  paint,
+  put,
   record,
   redo,
   rotate,
@@ -31,7 +31,8 @@ import {
   type TileRef,
 } from './edit';
 import { MapCanvas, type MapPointer, type PressResult } from './MapCanvas';
-import { assetLabels, packFor, type MapPack, type Point, type Sprites } from './pack';
+import { useOpenMap, useSelectedPiece } from './open-map';
+import { assetLabels, canDraw, packFor, type MapPack, type Point, type Sprites } from './pack';
 import './map-editor.css';
 
 type Tool = 'select' | 'paint' | 'erase';
@@ -122,7 +123,8 @@ function MapEditorReady({
   const [tool, setTool] = useState<Tool>('select');
   const [group, setGroup] = useState<string>(pack.groups[0] ?? '');
   const [armed, setArmed] = useState<string>();
-  const [selection, setSelection] = useState<TileRef>();
+  const [selection, setSelection] = useSelectedPiece();
+  const hand = useOpenMap((open) => open.hand);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [layersOpen, setLayersOpen] = useState(false);
   const [hover, setHover] = useState<Cell>();
@@ -141,6 +143,13 @@ function MapEditorReady({
   const tray = useRef<HTMLDivElement>(null);
   const [trayHeight, setTrayHeight] = useState(0);
 
+  /* A card in hand has the map, and once it is down its piece is selected. */
+  useEffect(() => {
+    if (!hand) return;
+    setTool('select');
+    setHover(undefined);
+  }, [hand]);
+
   useEffect(() => {
     const element = tray.current;
     if (!element) return;
@@ -151,12 +160,8 @@ function MapEditorReady({
 
   const items = useMemo(() => {
     const byGroup: Record<string, string[]> = {};
-    for (const asset of Object.keys(draft.sprites).sort()) {
-      const sprite = draft.sprites[asset]!;
-      if (pack.adapter.id === SCENE_MODEL_PACK_ADAPTER ? !sprite.model : Object.keys(sprite.facings).length === 0)
-        continue;
-      (byGroup[pack.layerFor(asset)] ??= []).push(asset);
-    }
+    for (const asset of Object.keys(draft.sprites).sort())
+      if (canDraw(pack, draft.sprites[asset])) (byGroup[pack.layerFor(asset)] ??= []).push(asset);
     return byGroup;
   }, [pack, draft.sprites]);
 
@@ -173,9 +178,10 @@ function MapEditorReady({
   };
   const dirty = !isDrawingSaved({ drawing: draft });
   const commit = (next: SceneDoc) => setDraft({ ...draft, history: record(draft.history, next) });
-  const paintLayer = (asset: string) => {
-    const base = pack.layerFor(asset);
-    return adapter.id === SCENE_MODEL_PACK_ADAPTER || doc.layers[base]?.kind === 'tiles' ? base : undefined;
+  const choose = (next: Tool) => {
+    hand?.putDown();
+    setTool(next);
+    if (next !== 'select') setSelection(undefined);
   };
   let selected = selection;
   if (selection?.objectId) {
@@ -230,13 +236,7 @@ function MapEditorReady({
       const cellId = cellKey(at.cell);
       if (current.last === cellId) return;
       current.last = cellId;
-      const layer = paintLayer(armed);
-      if (layer) {
-        if (!current.doc.layers[layer] && adapter.id === SCENE_MODEL_PACK_ADAPTER) {
-          current.doc = { ...current.doc, layers: { ...current.doc.layers, [layer]: { kind: 'objects', order: 0 } } };
-        }
-        current.doc = paint(current.doc, adapter, layer, at.cell, armed);
-      }
+      current.doc = put(current.doc, pack, at.cell, armed)?.doc ?? current.doc;
     }
     if (current.doc !== previous) setStrokeDoc(current.doc);
   }
@@ -317,8 +317,9 @@ function MapEditorReady({
           setDragTo(undefined);
         }}
         onHover={(at) => setHover(at?.cell)}
+        {...hand?.presses}
       >
-        {tool === 'select' && selected && selectedTile && !dragTo ? (
+        {tool === 'select' && !hand && selected && selectedTile && !dragTo ? (
           <GlassPane strong className="map-selection" role="toolbar" aria-label="Selected piece">
             <GlassOrb
               aria-label="Turn"
@@ -403,10 +404,7 @@ function MapEditorReady({
               pressed={entry.id === 'layers' ? layersOpen : tool === entry.id}
               onClick={() => {
                 if (entry.id === 'layers') setLayersOpen((open) => !open);
-                else {
-                  setTool(entry.id);
-                  if (entry.id !== 'select') setSelection(undefined);
-                }
+                else choose(entry.id);
               }}
             >
               <Icon name={entry.icon} />
@@ -466,8 +464,7 @@ function MapEditorReady({
                   title={labels.get(asset)}
                   onClick={() => {
                     setArmed(asset);
-                    setTool('paint');
-                    setSelection(undefined);
+                    choose('paint');
                   }}
                 >
                   <Thumb sprites={draft.sprites} asset={asset} />

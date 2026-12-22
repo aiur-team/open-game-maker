@@ -47,12 +47,14 @@ vi.mock('./MapCanvas', () => ({
     </div>
   ),
 }));
-vi.mock('./pack', () => ({
+vi.mock('./pack', async (actual) => ({
+  ...(await actual<typeof import('./pack')>()),
   packFor: () => ({ groups: ['floor'], layerFor: () => 'floor', adapter: { facings: () => ['E'] } }),
   assetLabels: (assets: string[]) => new Map(assets.map((asset) => [asset, asset])),
 }));
 vi.mock('../sfx', () => ({ editorSfx: vi.fn() }));
 import { MapEditor } from './MapEditor';
+import { selectPiece, useOpenMap } from './open-map';
 import { getEditorScene, saveEditorScene, type EditorScene } from '../api';
 
 afterEach(() => {
@@ -201,4 +203,36 @@ it('waits for the current head before saving a cached draft', async () => {
   expect(save).toBeEnabled();
   fireEvent.click(save);
   await waitFor(() => expect(onSceneHead).toHaveBeenLastCalledWith({ doc: saved.doc, rev: saved.rev }));
+});
+
+it('gives its presses to a card in hand, until one of its own tools is taken', async () => {
+  vi.mocked(getEditorScene).mockResolvedValueOnce(room('hand'));
+  render(<MapEditor gameId="game" scene="hand" />);
+  await paintStone();
+  const steps = () => screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled');
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(steps()).toBe(true);
+
+  const presses = { onPress: vi.fn(), onRelease: vi.fn(), onDrag: vi.fn(), onCancel: vi.fn(), onHover: vi.fn() };
+  const putDown = vi.fn(() => useOpenMap.setState({ hand: undefined }));
+  act(() => useOpenMap.setState({ hand: { presses, putDown } }));
+  const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+  expect(pressed('Paint')).toBe('false');
+  fireEvent.click(screen.getByRole('button', { name: 'Map cell' }));
+  expect(presses.onPress).toHaveBeenCalledTimes(1);
+  expect(presses.onRelease).toHaveBeenCalledTimes(1);
+  expect(steps()).toBe(true);
+
+  await paintStone();
+  expect(putDown).toHaveBeenCalledTimes(1);
+  expect(steps()).toBe(false);
+  // The piece that a card became is selected like one that was pressed, for as long as its scene is open.
+  fireEvent.click(screen.getByRole('button', { name: 'Select and move' }));
+  act(() => selectPiece({ layer: 'floor', cell: '0,0' }));
+  expect(screen.getByRole('toolbar', { name: 'Selected piece' })).toBeInTheDocument();
+  act(() => useOpenMap.setState({ hand: { presses, putDown } }));
+  expect(screen.queryByRole('toolbar', { name: 'Selected piece' })).toBeNull();
+  act(() => useOpenMap.setState({ hand: undefined }));
+  cleanup();
+  expect(useOpenMap.getState().selection).toBeUndefined();
 });

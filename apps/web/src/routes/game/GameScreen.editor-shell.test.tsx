@@ -1,10 +1,11 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
+// Before anything that reads the editor's API, which the fixture replaces.
+import { editorApi, host, mapEditor, renderGame } from './GameScreen.test.fixture';
 import { testCategories, testControls } from '../../features/editor/shell/shell.testing';
 import { editorSlots } from '../../features/editor/shell/slots';
 import { useEditorControls } from '../../features/editor/shell/use-controls';
-import { editorApi, host, mapEditor, renderGame } from './GameScreen.test.fixture';
 
 const today = { ...editorSlots };
 const Module = () => null;
@@ -115,6 +116,7 @@ it.each([
   editorApi.getEditorScenes.mockResolvedValue({ scenes: [{ id: 'crypt', rev: 1, author: 'owner' }] });
   await openEditor(testCategories);
   expect(await screen.findByRole('button', { name: shown })).toBeVisible();
-  expect(await screen.findByRole('button', { name: /^Crypt/, hidden: true })).toBeInTheDocument();
+  /* The shell's panel has the scenes; without it they are in today's strip. */
+  if (!ok) expect(await screen.findByRole('button', { name: /^Crypt/, hidden: true })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: hidden })).toBeNull();
 });

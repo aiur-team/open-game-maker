@@ -1,7 +1,19 @@
 import type { SceneDoc, ScenePackAdapter } from '@ogm/contracts/browser';
 import { describe, expect, it } from 'vitest';
 
-import { duplicate, erase, historyOf, move, paint, record, redo, rotate, tileLayersFrontToBack, undo } from './edit';
+import {
+  duplicate,
+  erase,
+  historyOf,
+  move,
+  paint,
+  put,
+  record,
+  redo,
+  rotate,
+  tileLayersFrontToBack,
+  undo,
+} from './edit';
 
 const adapter: ScenePackAdapter = {
   id: 'test',
@@ -36,6 +48,20 @@ describe('map edits', () => {
     // Same piece again: no new history step, so undo never lands on an identical map.
     expect(paint(painted, adapter, 'floor', { x: 2, y: 2 }, 'ground')).toBe(painted);
     expect(doc.layers.floor!.tiles!['2,2']).toBeUndefined();
+  });
+
+  it('puts a piece on the layer its pack gives it, and only where it can be', () => {
+    const doc = scene();
+    const on = (layer: string) => ({ adapter, layerFor: () => layer });
+    const floor = { layer: 'floor', cell: '2,2' };
+    const put22 = put(doc, on('floor'), { x: 2, y: 2 }, 'ground')!;
+    expect(put22.ref).toEqual(floor);
+    expect(put22.doc.layers.floor!.tiles!['2,2']).toEqual({ asset: 'ground', facing: 'E' });
+    // It is there already: the piece is known, and the document stays the same one.
+    expect(put(put22.doc, on('floor'), { x: 2, y: 2 }, 'ground')).toEqual({ doc: put22.doc, ref: floor });
+    expect(put(put22.doc, on('floor'), { x: 2, y: 2 }, 'ground')!.doc).toBe(put22.doc);
+    expect(put(doc, on('floor'), { x: 3, y: 0 }, 'ground')).toBeUndefined();
+    expect(put(doc, on('roof'), { x: 1, y: 0 }, 'ground')).toBeUndefined();
   });
 
   it('refuses cells outside the map, which the game could not load', () => {

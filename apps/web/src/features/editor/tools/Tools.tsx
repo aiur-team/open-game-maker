@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { GlassBoardButton } from '../../../components/glass';
 import { useFocusable } from '../../../lib/input';
 import { useCanvasView } from '../canvas-view';
+import { emptyHand } from '../place/placing';
 import { EDITOR_TOOLS, EditorIcon, useEditorShell } from '../shell';
 import { usePlacedThings } from './placed-things';
 
@@ -12,6 +13,7 @@ export function Tools() {
   const { thing } = usePlacedThings();
   const overTrash = useCanvasView((view) => view.overTrash);
   const choose = (id: string) => {
+    emptyHand();
     editor.arena?.disarm();
     setTool(id);
     const { selection } = editor.session;
