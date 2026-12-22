@@ -113,6 +113,8 @@ it('reports leaked test directories before removing the private session', () => 
   for (const prefix of ['publish-', 'gm-cli-', 'gm-lib-', 'ogm-api-blobs-', 'ogm-api-games-', 'ogm-api-private-']) {
     expect(output).toContain(prefix);
   }
+  // A leak names the test file that made the directory and what came back in it.
+  expect(output).toMatch(/ogm-api-games-\w+ from \S*temp-leak-probe\.fixture\.ts, holding late-game/u);
   expect(run.unrelatedSurvived).toBe(true);
   expect(run.leftovers).toEqual([]);
 }, 130_000);

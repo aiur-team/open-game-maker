@@ -53,7 +53,10 @@ export async function makeDisplayImages(
     widths.push(Math.min(sourceWidth, WIDTHS[WIDTHS.length - 1]!));
     const sources: DisplayImage['sources'] = { avif: [], webp: [], png: [] };
     if (!outputCreated) {
-      await mkdir(output, { recursive: true });
+      // Never `recursive`: `media` held the picture just read, so if it is gone the build was removed and must stay gone.
+      await mkdir(output).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'EEXIST') throw error;
+      });
       outputCreated = true;
     }
     for (const width of widths) {

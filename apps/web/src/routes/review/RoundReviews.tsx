@@ -11,6 +11,7 @@ import { usePromotionStep } from './usePromotionStep';
 import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { answerCommand } from '../../features/commands-inbox/commands';
+import { playCheckWords } from '../../features/commands-inbox/play-check-words';
 
 export type Round = {
   category?: 'art' | 'gameplay' | 'sound';
@@ -23,6 +24,8 @@ export type Round = {
   clipStatus?: 'captured' | 'unchecked' | null;
   playUrl?: string | null;
   playUnchecked?: boolean;
+  /** Where the iPhone check behind the withheld link stands. */
+  playCheck?: keyof typeof playCheckWords | null;
   /** The reviewed build started in its scenario, which the card plays in place (#1281). */
   sliceUrl?: string | null;
   id: string;
@@ -197,7 +200,7 @@ export function RoundCard({
         </p>
       ) : null}
       {round.playUnchecked ? (
-        <p role="status">Not checked on iPhone</p>
+        <p role="status">{playCheckWords[round.playCheck ?? 'unchecked']}</p>
       ) : (
         round.buildId && !round.playUrl && <p role="alert">The playable review is unavailable. Try again later.</p>
       )}
