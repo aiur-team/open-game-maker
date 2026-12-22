@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { serve } from '@hono/node-server';
@@ -22,6 +23,7 @@ import { frameRuntime, publishBrowserSystemBuild, uploadBrowserSystemBuild } fro
 import { makeApp, makeDeps } from './helpers.js';
 
 const run = promisify(execFile);
+const publishedDesigns = fileURLToPath(new URL('../../../ops/railway/published-designs.mjs', import.meta.url));
 
 async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: DirectApiFixture | undefined, role?: 'prod') {
   if (!directApi) return (await makeApp(deps)).app.fetch;
@@ -113,7 +115,11 @@ export async function startBrowserSystem(
       },
       /** What the studio does every minute (#3723): keep the design a published game starts with, for the prod role. */
       storePublishedDesigns: () => storePublishedDesigns(deps!, new FsBaseDocSource(deps!.config.gamesRoot)),
-      saveDatabase: (file: string) => void deps!.sqlite.prepare('VACUUM INTO ?').run(file),
+      /** The copy that the rehearsal puts on Railway: this data, and the designs that ops/railway adds to it. */
+      async copyDatabase(file: string) {
+        deps!.sqlite.prepare('VACUUM INTO ?').run(file);
+        await run(process.execPath, [publishedDesigns, file, deps!.config.gamesRoot]);
+      },
       /** The secrets behind what a player already holds. Another API on the same data has to share them. */
       playerSecrets: () => ({
         OGM_SESSION_SECRET: SESSION_SECRET,

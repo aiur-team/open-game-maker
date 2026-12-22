@@ -250,7 +250,6 @@ test('a published game opens and plays with the API from its Railway image', asy
   // The first check signs a player in and publishes the game, so that both are in the copy of the data.
   await deployCheck().catch(() => undefined);
   await stack.uploadGame();
-  await stack.system.storePublishedDesigns();
   const back = await stack.switchToProductionApi(true);
   try {
     await deployCheck();

@@ -11,14 +11,14 @@ const composeTest = fileURLToPath(new URL('../../../../ops/railway/compose-test.
  * Build and start the API and rooms images as a Railway deploy would, with `settings` and the database that `save` writes.
  * Needs docker and takes minutes. The API answers at `origin` until `close`.
  */
-export async function startRailwayImages(save: (file: string) => void, settings: Record<string, string>) {
+export async function startRailwayImages(save: (file: string) => Promise<unknown>, settings: Record<string, string>) {
   const directory = await mkdtemp(join(tmpdir(), 'ogm-railway-images-'));
   const [database, env, done] = ['ogm.sqlite3', 'api.env', 'done'].map((name) => join(directory, name)) as [
     string,
     string,
     string,
   ];
-  save(database);
+  await save(database);
   await writeFile(
     env,
     Object.entries(settings)
