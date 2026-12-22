@@ -1,5 +1,5 @@
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassPinnedNav } from '../../components/glass';
+import { GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { applicableOverrideKeys, useEditorBaseline } from '../../features/editor/useEditorBaseline';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -117,6 +117,7 @@ import { useLoadingAudio } from './use-loading-audio';
 import { useGamePreferenceActions } from './game-preferences';
 import { useAwayPause, useEarlyAwayHold } from './away-pause';
 import { PlatformHud } from './PlatformHud';
+import { PlayFailure } from './PlayFailure';
 import { frameSaveScope, playSaveScope, useSaveBranchScope } from './save-branch';
 import { usePlayerSaves } from './use-player-saves';
 import { useImportedSaveRestart } from './use-imported-save-restart';
@@ -2609,29 +2610,19 @@ export function GameScreen({
       {playFailed &&
       (isGameRoute || isScopeRoute || accessFailed) &&
       !(isScopeRoute && verified && !me.isError && !account.isError) ? (
-        <div className="screen-error" role="alert">
-          {frameState.errorCode === 'runtime-unsupported' ? (
-            <p>This game isn’t available to play here yet.</p>
-          ) : frameState.errorCode === 'runtime-out-of-memory' ? (
-            <p>This device doesn’t have enough memory to run this game.</p>
-          ) : (
-            <GlassButton
-              tone="go"
-              onClick={() => {
-                if (game.isError) void game.refetch();
-                if (me.isError) void me.refetch();
-                if (account.isError) void account.refetch();
-                if (designLoadFailed && design.isError) void design.refetch();
-                if (activeSnapshot?.buildId === NO_BUILD_ID) void scenerySource.refetch();
-                if (linkedDesignUnavailable) void linkedDesign.refetch();
-                if (snapshotAccessUnavailable) void snapshotAccess.refetch();
-                setFrameAttempt((attempt) => attempt + 1);
-              }}
-            >
-              Try again
-            </GlassButton>
-          )}
-        </div>
+        <PlayFailure
+          code={frameState.errorCode}
+          onRetry={() => {
+            if (game.isError) void game.refetch();
+            if (me.isError) void me.refetch();
+            if (account.isError) void account.refetch();
+            if (designLoadFailed && design.isError) void design.refetch();
+            if (activeSnapshot?.buildId === NO_BUILD_ID) void scenerySource.refetch();
+            if (linkedDesignUnavailable) void linkedDesign.refetch();
+            if (snapshotAccessUnavailable) void snapshotAccess.refetch();
+            setFrameAttempt((attempt) => attempt + 1);
+          }}
+        />
       ) : null}
       {canEdit && pendingBuild ? (
         <div style={{ display: 'contents', visibility: isGameRoute ? 'visible' : 'hidden' }} inert={!isGameRoute}>
