@@ -977,8 +977,8 @@ An audio entry in a `lazy:music` or `lazy:music-<name>` group builds as streamed
 `lazy:<group>-<name>` group with no budget of its own uses `assetBudgets.lazy.<group>`. A music card picked in the editor
 is locked into `lazy:music-slots`; the commit records 16 MiB mobile and 32 MiB desktop for that group when the game
 tracks neither `music-slots` nor `music`. In that group the limit is for each song, not the total, because the game
-downloads a song when it plays: a creator can add whole albums. The build prints the total and names a song that is too
-big.
+downloads a song when it plays: a creator can add whole albums. For the same reason that group may hold more than the 48
+files of every other group. The build prints the total and names a song that is too big.
 
 A sprite card that lists several sheets — a SmallScaleInt character's action sheets, for instance — publishes every
 sheet its `meta.sprite` names, not only the primary file. Each one appears in the manifest's `files` record and in the

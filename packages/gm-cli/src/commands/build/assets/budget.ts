@@ -58,12 +58,13 @@ export function budgetReport(
     maxTexture = Math.max(maxTexture, file.maxTexture ?? 0);
   }
   const values = { bytes, files: names.size, tris, gpuTexMB, maxTexture };
-  const limits = { ...LIMITS, bytes: byteLimit };
-  // The game downloads a picked song when it plays, never ahead of time, so the limit holds for each song. A creator can
-  // add whole albums, whose total is only reported.
+  // The game downloads a picked song when it plays, never ahead of time, so the byte limit holds for each song. A creator
+  // can add whole albums, whose total and number of files are only reported.
+  const pickedMusic = phase === SLOT_MUSIC_PHASE;
+  const limits = { ...LIMITS, bytes: byteLimit, ...(pickedMusic ? { files: Infinity } : {}) };
   const songs = [...ids].map(([name, id]) => ({ id, value: details[name]!.bytes }));
   const exceeded = (Object.keys(limits) as Array<keyof typeof LIMITS>).flatMap((metric) => {
-    const measured = metric === 'bytes' && phase === SLOT_MUSIC_PHASE ? songs : [{ value: values[metric] }];
+    const measured = metric === 'bytes' && pickedMusic ? songs : [{ value: values[metric] }];
     return measured
       .filter(({ value }) => value > limits[metric])
       .map((item) => ({ metric, ...item, limit: limits[metric] }));
