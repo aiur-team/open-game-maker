@@ -8,6 +8,7 @@ import { parseEnv } from 'node:util';
 import { transferLine, watchTransfer } from '../../packages/gm-cli/src/qa-transfer.ts';
 import { MUTED_AUDIO_ENV } from '../../packages/gm-verify/src/mute.ts';
 import { acquireSlot } from '../../packages/gm-verify/src/semaphore.ts';
+import { seated, start } from '../../skills/gm-qa-multiplayer/journeys/blobs.mjs';
 import { qaAppOrigin } from './qa-app-origin.ts';
 
 const require = createRequire(join(import.meta.dirname, '../../packages/gm-verify/package.json'));
@@ -15,7 +16,8 @@ const { devices, webkit } = require('playwright') as typeof import('playwright')
 type Page = import('playwright').Page;
 type Browser = import('playwright').Browser;
 type Cookie = { name: string; value: string };
-type Game = { id: string; title: string; ownerId: string };
+/* Blobs shows its own room lobby once it says so, and the app then leaves its room panel out. */
+type Game = { id: string; title: string; ownerId: string; lobbyInGame?: boolean };
 
 const timeout = 90_000;
 const transfers: ReturnType<typeof watchTransfer>[] = [];
@@ -97,6 +99,7 @@ function lobby(page: Page, game: Game) {
 
 async function joinedRoom(page: Page, game: Game, roomId: string, members: number): Promise<void> {
   await gameRoom(page, game, roomId);
+  if (game.lobbyInGame) return seated(page, members);
   const room = lobby(page, game);
   const players = room.getByRole('list', { name: 'Players' }).getByRole('listitem');
   await players.nth(members - 1).waitFor();
@@ -135,7 +138,7 @@ async function create(page: Page, app: string, game: Game): Promise<{ code: stri
   await dialog.getByText(code, { exact: true }).waitFor();
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await joinedRoom(page, game, roomId, 1);
-  await lobby(page, game).getByRole('button', { name: 'Start', exact: true }).waitFor();
+  if (!game.lobbyInGame) await lobby(page, game).getByRole('button', { name: 'Start', exact: true }).waitFor();
   return { code, roomId, url };
 }
 
@@ -170,6 +173,7 @@ async function journey(browser: Browser, app: string, game: Game, hostCookie: Co
       await Promise.all([joinedRoom(peer, game, room.roomId, 2), joinedRoom(host, game, room.roomId, 2)]);
     });
     await checkStep('both seats ready up and the host starts their shared match', async () => {
+      if (game.lobbyInGame) return start([host, peer]);
       await Promise.all([ready(host, game), ready(peer, game)]);
       await lobby(host, game).getByRole('button', { name: 'Start', exact: true }).click();
       await Promise.all(
@@ -219,7 +223,9 @@ async function main() {
     Promise.all([
       api<{ user: { id: string } }>(app, host, '/me'),
       api<{ user: { id: string } }>(app, peer, '/me'),
-      api<{ game: Game }>(app, host, '/games/resolve/blobs'),
+      api<{ game: Game }>(app, host, '/games/resolve/blobs').then(({ game }) =>
+        api<Game>(app, host, `/games/${encodeURIComponent(game.id)}`),
+      ),
       api<{ game: Game }>(app, peer, '/games/resolve/blobs'),
     ]),
   );
@@ -234,7 +240,7 @@ async function main() {
   let browser: Browser | undefined;
   try {
     browser = await webkit.launch({ headless: true, env: { ...process.env, ...MUTED_AUDIO_ENV } });
-    await journey(browser, app, blobs.game, host, peer);
+    await journey(browser, app, blobs, host, peer);
     if (ownerGame?.ownerId !== hostMe.user.id || !ownerBranch?.latestBuildId) {
       throw new CheckError(
         'creator room unchecked: set OGM_QA_ROOMS_OWNER_GAME to a playable game owned by the QA creator',

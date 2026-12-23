@@ -3,6 +3,7 @@ import { useCallback, useEffect } from 'react';
 import { create } from 'zustand';
 
 import type { GameCommand, ReviewDraftDeck, ReviewDraftsPage } from '@ogm/contracts';
+import type { ReviewCardDraft } from '../worker-builds/ReviewCard';
 
 import { api } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
@@ -17,6 +18,8 @@ export type ReviewDraft = {
   deck: DeckState;
   sent: boolean;
   picture?: string;
+  /** Every option's note as typed. The server keeps a note only with its option's vote, so the rest stay in this tab. */
+  notes?: Record<string, string>;
   sentChoice?: string;
   pendingToken?: string;
   sendFailed?: boolean;
@@ -152,7 +155,10 @@ export function reopenDraft(command: GameCommand): boolean {
     if (draft.pendingToken) return store;
     reopened = true;
     return {
-      drafts: { ...store.drafts, [key]: { ...draft, deck: initialDeck(), picture: undefined, sendFailed: false } },
+      drafts: {
+        ...store.drafts,
+        [key]: { ...draft, deck: initialDeck(), picture: undefined, notes: undefined, sendFailed: false },
+      },
     };
   });
   return reopened;
@@ -162,6 +168,34 @@ export function reopenDraft(command: GameCommand): boolean {
 export function draftState(draft: ReviewDraft): 'open' | 'draft' | 'sent' {
   if (draft.sent) return 'sent';
   return draft.deck.cards.length > 0 || draft.picture !== undefined ? 'draft' : 'open';
+}
+
+/** Store the shared review card in the existing server draft format. */
+export function keepCardDraft(gameId: string, command: GameCommand, draft: ReviewCardDraft) {
+  const key = draftKey(command);
+  const before = useDraftStore.getState().drafts[key] ?? EMPTY;
+  const cards: DeckState['cards'] = command.options.flatMap(({ id }) => {
+    const vote = draft.votes[id];
+    if (!vote) return [];
+    const note = draft.notes[id]?.trim();
+    const reason = vote === 'changes' ? ['Needs changes', note].filter(Boolean).join(': ') : note;
+    return [
+      {
+        optionId: id,
+        verdict: vote === 'up' ? ('like' as const) : ('dislike' as const),
+        ...(reason ? { reason } : {}),
+      },
+    ];
+  });
+  const next = {
+    ...before,
+    deck: { ...before.deck, cards, note: draft.note, reReview: draft.again, reason: null },
+    picture: undefined,
+    notes: draft.notes,
+  };
+  if (JSON.stringify(next) === JSON.stringify(before)) return;
+  useDraftStore.setState((store) => ({ drafts: { ...store.drafts, [key]: next } }));
+  saveDraft(gameId, command);
 }
 
 // The part of a deck the server keeps: the votes and their reasons. An open reason sheet's words are saved once it
@@ -248,7 +282,7 @@ export function useServerDrafts(gameId: string) {
     staleTime: Infinity,
   });
   useEffect(() => {
-    if (data !== undefined) hydrateDrafts(data.drafts);
+    if (data?.drafts) hydrateDrafts(data.drafts);
   }, [data]);
   return isPending;
 }

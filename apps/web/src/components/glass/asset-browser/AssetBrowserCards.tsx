@@ -1,8 +1,7 @@
 import { useState, type MouseEvent } from 'react';
 import { CatalogueTileFrame, CatalogueTileImage } from '../Catalogue';
 import { CatalogueIcon } from '../CatalogueIcon';
-import { GlassButton, GlassOrb } from '../Glass';
-import { GlassDialog } from '../GlassDialog';
+import { GlassOrb } from '../Glass';
 import { AssetBrowserAudioArt } from './AssetBrowserAudioArt';
 import { categoryTitle } from './category-title';
 import { TrackWaveform } from './track-player';
@@ -53,60 +52,19 @@ export function BrowserImage({
   );
 }
 
-function BrowserMosaic({ images, onError }: { images: readonly AssetBrowserImage[]; onError?(source: string): void }) {
+export function BrowserMosaic({
+  images,
+  onError,
+}: {
+  images: readonly AssetBrowserImage[];
+  onError?(source: string): void;
+}) {
   return (
     <span className="asset-browser-mosaic" data-size={Math.min(images.length, 4)}>
       {images.slice(0, 4).map((image, index) => (
         <BrowserImage key={index} image={image} onError={onError && (() => onError(image.src))} />
       ))}
     </span>
-  );
-}
-
-export function CatalogueScopeTile({
-  title,
-  subtitle,
-  description,
-  images,
-  state,
-  onClick,
-}: {
-  title: string;
-  subtitle: string;
-  description: string;
-  images: readonly AssetBrowserImage[];
-  state?: 'included' | 'excluded';
-  onClick(): void;
-}) {
-  const [failed, setFailed] = useState<ReadonlySet<string>>();
-  const valid = images.filter((image) => !failed?.has(image.src));
-  const image = valid[0];
-  const missing = (source: string) => setFailed((existing) => new Set(existing).add(source));
-  return (
-    <CatalogueTileFrame
-      className="catalogue-scope-tile"
-      title={title}
-      subtitle={subtitle}
-      aria-label={[title, description, state].filter(Boolean).join(', ')}
-      aria-pressed={state === 'included'}
-      data-scope-state={state}
-      onClick={onClick}
-      media={
-        <>
-          {valid.length > 1 ? (
-            <BrowserMosaic images={valid} onError={missing} />
-          ) : (
-            <BrowserImage image={image} icon="pack" onError={image && (() => missing(image.src))} />
-          )}
-          <span
-            className={`asset-browser-marker${state === 'included' ? ' is-selected' : state === 'excluded' ? ' is-disliked' : ''}`}
-            aria-hidden="true"
-          >
-            <CatalogueIcon name={state === 'excluded' ? 'minus' : 'check'} size={16} />
-          </span>
-        </>
-      }
-    />
   );
 }
 
@@ -253,17 +211,11 @@ export function BrowserSelectionCircle({
 }: {
   item: AssetBrowserItem;
   selected: boolean;
-  review?: AssetBrowserReview;
+  review: AssetBrowserReview;
   onToggle(): void;
   describedBy?: string;
 }) {
-  const vote = review
-    ? review.vote
-    : item.state === 'allowed'
-      ? 'want'
-      : item.state === 'disliked'
-        ? 'avoid'
-        : undefined;
+  const { vote, note } = review;
   return (
     <GlassOrb
       className="asset-browser-review-circle"
@@ -277,19 +229,18 @@ export function BrowserSelectionCircle({
       {(selected || vote) && (
         <CatalogueIcon name={selected ? 'check' : vote === 'want' ? 'like' : 'dislike'} size={16} />
       )}
-      {review?.note && <span className="asset-browser-review-note-dot" aria-hidden="true" />}
+      {note && <span className="asset-browser-review-note-dot" aria-hidden="true" />}
     </GlassOrb>
   );
 }
 
-export const browserStateLabels = { allowed: 'Allowed', unallowed: 'Not yet allowed', disliked: 'Disliked' };
+const stateLabels = { allowed: undefined, unallowed: 'Not yet allowed', disliked: 'Disliked' };
 
 export function BrowserAssetCard({
   item,
   selected,
   onToggle,
   onOpen,
-  onDisliked,
   review,
   onReview,
 }: {
@@ -297,28 +248,20 @@ export function BrowserAssetCard({
   selected: boolean;
   onToggle(): void;
   onOpen?: () => void;
-  onDisliked(): void;
-  review?: AssetBrowserReview;
+  review: AssetBrowserReview;
   onReview: AssetBrowserOpenReview;
 }) {
-  const stateLabel = item.state && browserStateLabels[item.state];
   return (
     <div className="asset-browser-card-wrap">
       <CatalogueTileFrame
         title={item.name}
-        subtitle={(item.state !== 'allowed' ? stateLabel : undefined) ?? item.subtitle ?? item.pack ?? ''}
-        aria-label={review ? reviewLabel(review) : [item.name, stateLabel].filter(Boolean).join(', ')}
-        aria-haspopup={review || item.state === 'disliked' ? 'dialog' : undefined}
-        aria-pressed={!review && !onOpen && item.state !== 'disliked' ? selected : undefined}
+        subtitle={(item.state && stateLabels[item.state]) ?? item.pack ?? ''}
+        aria-label={reviewLabel(review)}
+        aria-haspopup="dialog"
         className="asset-browser-asset"
         data-asset-state={item.state}
         data-selected={selected || undefined}
-        onClick={(event) => {
-          if (review) onReview({ ...review, onDetails: onOpen ?? review.onDetails }, event.currentTarget);
-          else if (item.state === 'disliked') onDisliked();
-          else if (onOpen) onOpen();
-          else onToggle();
-        }}
+        onClick={(event) => onReview({ ...review, onDetails: onOpen ?? review.onDetails }, event.currentTarget)}
         media={
           <>
             <BrowserImage image={itemImage(item)} icon={item.kind} artKey={itemArtKey(item)} />
@@ -328,70 +271,5 @@ export function BrowserAssetCard({
       />
       <BrowserSelectionCircle item={item} selected={selected} review={review} onToggle={onToggle} />
     </div>
-  );
-}
-
-export function BrowserDislikeSheet({
-  item,
-  onClose,
-  onAllow,
-}: {
-  item: AssetBrowserItem;
-  onClose(): void;
-  onAllow?: () => void;
-}) {
-  const date = item.dislike?.at ? new Date(item.dislike.at) : undefined;
-  const when = date && Number.isFinite(date.getTime()) ? date.toLocaleDateString() : item.dislike?.at;
-  return (
-    <GlassDialog
-      className="asset-browser-dislike-sheet"
-      backdropClassName="asset-browser-dislike-scrim"
-      closeOnBackdrop
-      onClose={onClose}
-      title={
-        <span className="asset-browser-dislike-heading">
-          <span className="asset-browser-dislike-image">
-            <BrowserImage image={itemImage(item)} icon={item.kind} artKey={itemArtKey(item)} />
-          </span>
-          <span>
-            {item.name}
-            {item.pack && <small>{item.pack}</small>}
-          </span>
-        </span>
-      }
-    >
-      {item.dislike && (
-        <div className="asset-browser-dislike-facts">
-          {when && (
-            <div>
-              <CatalogueIcon name="calendar" />
-              <span>
-                Disliked <time dateTime={item.dislike.at}>{when}</time>
-              </span>
-            </div>
-          )}
-          {item.dislike.note && (
-            <div>
-              <CatalogueIcon name="message" />
-              <q>{item.dislike.note}</q>
-            </div>
-          )}
-          {item.dislike.source && (
-            <div>
-              <CatalogueIcon name="ui-kit" />
-              <span>{item.dislike.source}</span>
-            </div>
-          )}
-        </div>
-      )}
-      <div className="asset-browser-dislike-actions">
-        <GlassButton onClick={onClose}>Keep hidden</GlassButton>
-        {onAllow && item.canAllow !== false && (
-          <GlassButton tone="info" onClick={onAllow}>
-            Allow
-          </GlassButton>
-        )}
-      </div>
-    </GlassDialog>
   );
 }

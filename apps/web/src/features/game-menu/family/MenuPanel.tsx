@@ -3,7 +3,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type ComponentPropsWithRef,
+  type ComponentPropsWithoutRef,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -17,9 +17,32 @@ function dialogAttributes(label: string) {
   return { role: 'dialog', 'aria-modal': true, 'aria-label': label } as const;
 }
 
-/** A menu with portalled overlays places the dialog boundary on its shade. */
-export function MenuShade({ label, ...props }: ComponentPropsWithRef<'div'> & { label: string }) {
-  return <div {...props} {...dialogAttributes(label)} />;
+/** A menu with portalled overlays places the dialog boundary on its shade, which keeps Tab inside. */
+export function MenuShade({ label, hidden, ...props }: ComponentPropsWithoutRef<'div'> & { label: string }) {
+  const shade = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const container = shade.current;
+    if (!container || hidden) return;
+    const trapTab = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.defaultPrevented) return;
+      const elements = [
+        ...container.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ].filter((element) => !element.closest('[hidden], [inert]') && element.getClientRects().length > 0);
+      const first = elements[0];
+      const last = elements.at(-1);
+      if (!first || !last) return;
+      const active = document.activeElement;
+      if (!container.contains(active) || (event.shiftKey ? active === first : active === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    };
+    container.addEventListener('keydown', trapTab);
+    return () => container.removeEventListener('keydown', trapTab);
+  }, [hidden]);
+  return <div {...props} ref={shade} hidden={hidden} {...dialogAttributes(label)} />;
 }
 
 /**

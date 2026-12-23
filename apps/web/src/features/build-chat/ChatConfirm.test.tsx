@@ -44,6 +44,15 @@ vi.mock('./stream', async (original) => ({
 
 const draft = 'Make the door creak';
 const job = buildChatJob({ id: 'j_1', gameId: 'g_1', creatorId: owner.id });
+const pages: Record<string, unknown> = {
+  '/me': { user: owner, capability: 'creator', platformRole: 'admin' },
+  '/me/review-games': { games: [{ id: 'g_1' }] },
+  '/games': { games: [] },
+  '/games/g_1/commands': { commands: [] },
+  '/games/g_1/tickets/57/detail': { title: job.plan.title, status: 'working', media: [], timeline: [] },
+  '/games/g_1/tickets/57/conversation': { messages: [] },
+  '/jobs/j_1': job,
+};
 const sent = { id: 'm_1', job_id: 'j_1', at: '2026-12-21T00:00:00Z', actor: 'creator', kind: 'text', text: draft };
 
 function openChat(props: Partial<Parameters<typeof Chat>[0]> = { job }, behind?: ReactNode) {
@@ -58,13 +67,22 @@ function openChat(props: Partial<Parameters<typeof Chat>[0]> = { job }, behind?:
   return { show: (next: typeof props) => view.rerender(chat(next)) };
 }
 
+/** A running task's chat whose sign-in goes missing once it is open. One that cannot open asks for it at once. */
+async function openTaskChat() {
+  server.proof = true;
+  const chat = openChat();
+  await screen.findByText('No messages yet.');
+  server.proof = false;
+  return chat;
+}
+
 beforeEach(() => {
   stubApi(
     ({ path }) => {
       if (path === '/jobs/j_1/chat') return sent;
       if (path === '/jobs/j_1/chat/attachments') return { id: 'a_1', kind: 'image', name: 'shot.png' };
       if (path === '/jobs') return { jobId: 'j_1', state: 'admitted' };
-      return {};
+      return pages[path] ?? {};
     },
     { proof: false },
   );
@@ -77,7 +95,7 @@ afterEach(() => {
 });
 
 it('confirms in the running task chat, keeps the draft and then sends it', async () => {
-  openChat();
+  await openTaskChat();
   fireEvent.click(enterComposerText(draft));
   expect(await screen.findByRole('heading', { name: 'Confirm your sign-in' })).toBeVisible();
   expect(draftText()).toBe(draft);
@@ -92,7 +110,7 @@ it('confirms in the running task chat, keeps the draft and then sends it', async
 });
 
 it('keeps an attached image through the confirmation', async () => {
-  openChat();
+  await openTaskChat();
   const file = await attachImage();
   fireEvent.click(enterComposerText(draft));
   await screen.findByRole('heading', { name: 'Confirm your sign-in' });
@@ -107,7 +125,7 @@ it('keeps an attached image through the confirmation', async () => {
 });
 
 it('keeps the draft unsent when the confirmation is cancelled', async () => {
-  openChat();
+  await openTaskChat();
   fireEvent.click(enterComposerText(draft));
   fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
   await waitFor(() => expect(chatComposer().disabled).toBe(false));
@@ -146,7 +164,7 @@ it('starts the opening request after a cancelled confirmation, a retry and a sec
 
 it('hands the draft to the finished task chat when the task ends during the confirmation', async () => {
   vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
-  const { show } = openChat();
+  const { show } = await openTaskChat();
   fireEvent.click(enterComposerText(draft));
   await screen.findByRole('heading', { name: 'Confirm your sign-in' });
   show({ job: { ...job, state: 'done' } });
@@ -157,7 +175,7 @@ it('hands the draft to the finished task chat when the task ends during the conf
 });
 
 it('asks for a refused microphone in the chat, sends nothing and keeps the draft', async () => {
-  openChat();
+  await openTaskChat();
   await waitFor(() => expect(chatComposer().adapters.dictation).toBeDefined());
   enterComposerText(draft);
   tapMicrophone();
@@ -175,7 +193,8 @@ it('asks for a refused microphone in the chat, sends nothing and keeps the draft
 });
 
 it('asks for a refused live call in the chat and has voice ready for the next tap', async () => {
-  openChat();
+  // A build without its task yet has no thread to read, so nothing asks before the call does.
+  openChat({ job: { ...job, aiurIssueNumber: null } });
   await waitFor(() => expect(posts('/voice/token')).toHaveLength(1));
   await expect(chatComposer().adapters.voice!.start({ onEnd: () => {}, initialText: draft })).rejects.toMatchObject({
     status: 401,
@@ -199,20 +218,14 @@ it('reads again after confirming only what was refused, so the game behind the c
     return <output>{`Executor ${executor}, commands ${!isPending && !denied}, work ${work && 'read'}`}</output>;
   };
   openChat({ job }, <Behind />);
-  fireEvent.click(enterComposerText(draft));
+  // The task's thread cannot be read either, so its chat asks at once.
   await screen.findByRole('heading', { name: 'Confirm your sign-in' });
   expect(screen.getByText('Executor false, commands false, work null')).toBeVisible();
-  await confirmSignIn('Confirm and send');
+  await confirmSignIn('Confirm');
   expect(await screen.findByText('Executor true, commands true, work read')).toBeVisible();
+  expect(await screen.findByText('No messages yet.')).toBeVisible();
   expect(design).toHaveBeenCalledOnce();
 });
-
-const pages: Record<string, unknown> = {
-  '/me': { user: owner, capability: 'creator', platformRole: 'admin' },
-  '/me/review-games': { games: [{ id: 'g_1' }] },
-  '/games': { games: [] },
-  '/jobs/j_1': job,
-};
 
 it.each([
   { place: 'dock', chat: <BuildChatDock />, open: () => useDock.getState().openChat('j_1', []) },
@@ -262,7 +275,7 @@ it('confirms in the dock when the task itself could not be read', async () => {
 });
 
 it("confirms an answer to the agent's question without losing the draft", async () => {
-  openChat();
+  await openTaskChat();
   const command = {
     decision_id: 'd_1',
     question: 'Which door?',

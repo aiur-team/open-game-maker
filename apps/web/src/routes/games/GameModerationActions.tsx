@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { GlassInput, GlassMenuItem, GlassRow, GlassSelect } from '../../components/glass';
+import { GlassInput, GlassMenu, GlassMenuItem, GlassRow, GlassSelect } from '../../components/glass';
 import { gameAccessKey } from '../../features/game-menu/family/GameTools';
 import { adminKeys, adminRequest, useAdminBudget } from '../admin/api';
 import { ConfirmDialog } from '../admin/ConfirmDialog';
@@ -101,44 +101,36 @@ export function GameModerationActions({
 
   return (
     <>
-      {publishedVersion !== undefined && (
-        <GlassRow>
-          <span>Published version</span>
-          <strong>{publishedVersion ?? 'Not published'}</strong>
-        </GlassRow>
-      )}
-      <GlassMenuItem
-        className="ogm-surface-card"
-        disabled={change.isPending}
-        onClick={() => open({ kind: 'release-state', releaseState: comingSoon ? 'released' : 'coming_soon' })}
-      >
-        {comingSoon ? 'Release' : 'Coming Soon'}
-      </GlassMenuItem>
-      <GlassMenuItem
-        key={listing}
-        className="ogm-surface-card"
-        disabled={change.isPending}
-        onClick={() => open({ kind: listing })}
-      >
-        {listing === 'relist' ? 'Relist' : 'Delist'}
-      </GlassMenuItem>
-      <GlassMenuItem
-        ref={flagButton}
-        className="ogm-surface-card"
-        disabled={change.isPending}
-        onClick={() => open({ kind: 'flag-abuse', reason: 'harmful' })}
-      >
-        Flag abuse
-      </GlassMenuItem>
-      {comingSoon && (
+      {/* AccessEntry.dc.html `.grp`: one card with divided rows, not a card each (Kevin 12-12). */}
+      <GlassMenu layout="list" label="Settings">
+        {publishedVersion !== undefined && (
+          <GlassRow className="mf-row">
+            <span className="mf-grow">Published version</span>
+            <span className="mf-sub">{publishedVersion ?? 'Not published'}</span>
+          </GlassRow>
+        )}
         <GlassMenuItem
-          className="ogm-surface-card"
           disabled={change.isPending}
-          onClick={() => open({ kind: 'early-access', email: '' })}
+          onClick={() => open({ kind: 'release-state', releaseState: comingSoon ? 'released' : 'coming_soon' })}
         >
-          Grant access
+          {comingSoon ? 'Release' : 'Coming Soon'}
         </GlassMenuItem>
-      )}
+        <GlassMenuItem key={listing} disabled={change.isPending} onClick={() => open({ kind: listing })}>
+          {listing === 'relist' ? 'Relist' : 'Delist'}
+        </GlassMenuItem>
+        <GlassMenuItem
+          ref={flagButton}
+          disabled={change.isPending}
+          onClick={() => open({ kind: 'flag-abuse', reason: 'harmful' })}
+        >
+          Flag abuse
+        </GlassMenuItem>
+        {comingSoon && (
+          <GlassMenuItem disabled={change.isPending} onClick={() => open({ kind: 'early-access', email: '' })}>
+            Grant access
+          </GlassMenuItem>
+        )}
+      </GlassMenu>
       {spotlightActive && earlyAccess?.tester && (
         <RemoveEarlyAccessTesterDialog
           tester={earlyAccess.tester}

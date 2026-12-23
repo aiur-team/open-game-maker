@@ -13,30 +13,29 @@ type Props = Pick<
   | 'reviewQueue'
   | 'reviewTotals'
   | 'ratings'
-  | 'draftReviews'
   | 'onClear'
   | 'selectionVote'
   | 'onSelectionNote'
-  | 'onAttach'
-  | 'pick'
+  | 'done'
   | 'audioLayout'
 > & { openReview: AssetBrowserOpenReview };
 
 /** What has been rated so far. It opens the ratings themselves where they can still change. */
 function ReviewTotals({
-  totals,
-  label,
+  totals: { up, down, notes },
   onOpen,
 }: {
   totals: AssetBrowserReviewTotals;
-  label: string;
   onOpen?(anchor: HTMLElement): void;
 }) {
+  const label = [`${up} thumbs up, ${down} thumbs down`, notes && `${notes} ${notes === 1 ? 'note' : 'notes'}`]
+    .filter(Boolean)
+    .join(', ');
   const counts = (
     <>
-      <BrowserReviewCount of="up" count={totals.up} />
-      <BrowserReviewCount of="down" count={totals.down} />
-      {totals.notes !== undefined && <BrowserReviewCount of="notes" count={totals.notes} />}
+      <BrowserReviewCount of="up" count={up} />
+      <BrowserReviewCount of="down" count={down} />
+      {notes > 0 && <BrowserReviewCount of="notes" count={notes} />}
     </>
   );
   return (
@@ -58,48 +57,32 @@ function ReviewTotals({
   );
 }
 
-const totalsLabel = ({ up, down, notes }: AssetBrowserReviewTotals) =>
-  `${up} thumbs up, ${down} thumbs down${notes === undefined ? '' : `, ${notes} ${notes === 1 ? 'note' : 'notes'}`}`;
+const nothingRated: AssetBrowserReviewTotals = { up: 0, down: 0, notes: 0 };
 
+/** The selection and its actions, or, with nothing selected, what has been rated so far. */
 export function AssetBrowserSelection({
   selected,
   reviewQueue,
-  reviewTotals,
+  reviewTotals: totals = nothingRated,
   ratings,
-  draftReviews,
   onClear,
   selectionVote,
   onSelectionNote,
-  onAttach,
-  pick,
+  done,
   audioLayout,
   openReview,
 }: Props) {
   const [ratingsAnchor, setRatingsAnchor] = useState<HTMLElement>();
-  const totals = reviewQueue ?? (draftReviews || ratingsAnchor ? reviewTotals : undefined);
-  const rated = reviewTotals && reviewTotals.up + reviewTotals.down + (reviewTotals.notes ?? 0) > 0;
   // The list keeps its place beside this button while its last rating is being changed.
   const openRatings = ratings?.entries.length || ratingsAnchor ? setRatingsAnchor : undefined;
-  if (!selected.length && !reviewQueue?.count && !(draftReviews && rated) && !ratingsAnchor) return null;
-  /* The bar ends in one check. */
-  const done = pick
-    ? { label: pick.label, onClick: pick.disabled ? undefined : () => pick.onPick(selected) }
-    : selectionVote && { label: 'Apply to the selection', onClick: selectionVote.onDone };
+  const rated = totals.up + totals.down + totals.notes > 0;
+  if (!selected.length && !reviewQueue && !rated && !ratingsAnchor) return null;
   return (
     <div
       className="asset-browser-selection-frame"
       data-bulk={selected.length > 0}
       data-votes={selected.length > 0 && !!selectionVote}
     >
-      {selected.length > 0 && reviewTotals && (rated || ratingsAnchor) && !draftReviews && (
-        <GlassPane className="asset-browser-so-far">
-          <ReviewTotals
-            totals={{ up: reviewTotals.up, down: reviewTotals.down }}
-            label={`So far: ${reviewTotals.up} thumbs up, ${reviewTotals.down} thumbs down`}
-            onOpen={openRatings}
-          />
-        </GlassPane>
-      )}
       <GlassPane
         className="asset-browser-selection"
         role="group"
@@ -132,32 +115,28 @@ export function AssetBrowserSelection({
                 onVote={selectionVote.onVote}
               />
             )}
-            {(onSelectionNote || onAttach) && (
+            {onSelectionNote && (
               <GlassOrb
-                tone={done ? 'glass' : 'info'}
-                aria-label={onSelectionNote ? 'Add a note to the selection' : 'Attach to chat'}
-                onClick={(event) => {
-                  if (onSelectionNote) openReview(onSelectionNote(selected), event.currentTarget);
-                  else onAttach?.(selected);
-                }}
+                aria-label="Add a note to the selection"
+                onClick={(event) => openReview(onSelectionNote(selected), event.currentTarget)}
               >
                 <CatalogueIcon name="message" size={20} />
               </GlassOrb>
             )}
             {done && (
-              <GlassOrb tone="info" aria-label={done.label} disabled={!done.onClick} onClick={done.onClick}>
+              <GlassOrb tone="info" aria-label={done.label} disabled={!done.onDone} onClick={done.onDone}>
                 <CatalogueIcon name="check" size={20} />
               </GlassOrb>
             )}
           </>
         ) : (
-          totals && <ReviewTotals totals={totals} label={totalsLabel(totals)} onOpen={openRatings} />
+          <ReviewTotals totals={totals} onOpen={openRatings} />
         )}
-        {!selected.length && !!reviewQueue?.count && (
+        {!selected.length && reviewQueue && (
           <GlassOrb
             tone="info"
             className="asset-browser-send-reviews"
-            aria-label={`Send ${reviewQueue.count} ${reviewQueue.count === 1 ? 'review' : 'reviews'} to ${reviewQueue.destination ?? 'Talk'}`}
+            aria-label={`Send ${reviewQueue.count} ${reviewQueue.count === 1 ? 'review' : 'reviews'} to ${reviewQueue.destination}`}
             disabled={reviewQueue.disabled}
             onClick={reviewQueue.onSend}
           >

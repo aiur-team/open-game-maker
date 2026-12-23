@@ -22,7 +22,7 @@ export function switchBackend(current: AgentDefault | null, from: AgentOption | 
   return { backend: to.backend, model: to.models[0] ?? null, effort } satisfies AgentDefault;
 }
 
-/** Model, Class and Effort: one picker for Settings > New tickets and a ticket's Ticket tab (#2158). */
+/** Model, Class and Effort: one picker for Settings > New tasks and a task's Task tab (#2158). */
 export function AgentChoices({
   value,
   options,

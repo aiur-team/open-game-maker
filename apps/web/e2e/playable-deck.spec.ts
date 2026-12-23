@@ -1,13 +1,15 @@
-import { expect, test, type Frame, type Page, type Route, type TestInfo } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { expect, test, type Frame, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 
 import type { GameCommand } from '@ogm/contracts';
 
 import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi } from './support/mock-game-api';
+import { artifactShot } from './support/artifact-shot';
 
 // Playable options (#608): a gameplay-feel question is answered by playing each option in the card, not by following a
-// link. The deck plays a falling-blocks slice from the games host at each fall speed in turn, pauses it for a verdict,
-// and can compare all three back to back. The run's video is the phone and desktop evidence.
+// link. The shared review viewer plays a falling-blocks slice from the games host at each fall speed, pauses it for a
+// verdict, and can compare all three back to back. The run's video is the phone and desktop evidence.
 const gameId = 'g_fall-8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e90';
 const SECONDS = 4;
 const answerBodies: Array<Record<string, unknown>> = [];
@@ -54,15 +56,17 @@ test('plays each fall speed in the card, compares them, and sends the pick', asy
   await installFrameAssetApi(page);
   await page.goto('/fall/review/1');
 
-  const deck = page.getByRole('region', { name: 'Review Fall speed' });
-  await expect(deck).toBeVisible();
-  await expect(page.locator('.review-deck-progress')).toHaveText('1 of 3');
+  const card = page.getByRole('article', { name: 'Which fall speed feels right?' });
+  await expect(card).toBeVisible();
   // Nothing on the page is a link or a URL: the question is tried, not visited.
   await expect(page.locator('.review-screen a[href]')).toHaveCount(0);
   await expect(page.locator('.review-screen')).not.toContainText('://');
 
   // The first card plays the slow slice from the games host, in a sandboxed frame.
-  const slow = await gameFrame(page, 'slow');
+  await expect(page.locator('.review-deck-playable iframe')).toHaveCount(0);
+  await card.getByRole('button', { name: 'Open A: Slow' }).click();
+  const slowViewer = page.getByRole('dialog', { name: 'Slow' });
+  const slow = await startSlice(page, slowViewer, 'slow');
   await expect(page.locator('.review-deck-playable iframe')).toHaveAttribute(
     'sandbox',
     'allow-scripts allow-pointer-lock',
@@ -77,12 +81,18 @@ test('plays each fall speed in the card, compares them, and sends the pick', asy
     await expect(controls.last()).toBeVisible();
   } else {
     // On desktop the keys go to the game while it plays, so the arrows move the catcher instead of judging the card.
+    await expect
+      .poll(() => page.locator('.review-deck-playable iframe').evaluate((frame) => document.activeElement === frame))
+      .toBe(true);
     await page.keyboard.down('ArrowLeft');
     await page.waitForTimeout(400);
     await page.keyboard.up('ArrowLeft');
-    await expect(page.locator('.review-deck-progress')).toHaveText('1 of 3');
+    await expect(slowViewer).toBeVisible();
   }
   await page.waitForTimeout(1_200);
+  const frameBox = await page.locator('.review-deck-playable iframe').boundingBox();
+  expect(frameBox?.width).toBeGreaterThan(100);
+  expect(frameBox?.height).toBeGreaterThan(100);
   await capture(page, testInfo, 'playable-slow');
 
   // After its seconds the slice pauses, and the deck's verdict and "play again" take over.
@@ -91,11 +101,13 @@ test('plays each fall speed in the card, compares them, and sends the pick', asy
   });
   await expect.poll(() => slow.evaluate(() => window.__fixture.paused)).toBe(true);
   await capture(page, testInfo, 'playable-slow-paused');
-  await page.getByRole('button', { name: 'Like', exact: true }).click();
+  await slowViewer.getByRole('button', { name: 'A, thumbs up' }).click();
+  await expect(slowViewer.getByRole('button', { name: 'A, thumbs up' })).toHaveAttribute('aria-pressed', 'true');
 
-  // The next card's slice starts on its own, with its lead-in chain already stacked.
-  await expect(page.locator('.review-deck-progress')).toHaveText('2 of 3');
-  const medium = await gameFrame(page, 'medium');
+  // Next keeps the viewer open; Play starts the next option with its lead-in chain stacked.
+  await slowViewer.getByRole('button', { name: 'Next' }).click();
+  const mediumViewer = page.getByRole('dialog', { name: 'Medium' });
+  const medium = await startSlice(page, mediumViewer, 'medium');
   await expect.poll(() => medium.evaluate(() => window.__fixture.params.lead_in)).toBe('one-chain');
   await page.waitForTimeout(1_500);
   await capture(page, testInfo, 'playable-medium');
@@ -103,6 +115,51 @@ test('plays each fall speed in the card, compares them, and sends the pick', asy
     timeout: SECONDS * 1000 + 5_000,
   });
 
+  await compareSlices(page, testInfo);
+  await mediumViewer.getByRole('button', { name: 'B, thumbs down' }).click();
+  await mediumViewer.getByRole('button', { name: 'Next' }).click();
+  const fastViewer = page.getByRole('dialog', { name: 'Fast' });
+  await startSlice(page, fastViewer, 'fast');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({
+    timeout: SECONDS * 1000 + 5_000,
+  });
+  await fastViewer.getByRole('button', { name: 'C, thumbs up' }).click();
+  await fastViewer.getByRole('button', { name: 'Send review' }).click();
+
+  // The last vote answers through the job's Command route with the whole map.
+  await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
+  expect(answerBodies).toEqual([
+    {
+      option_id: 'slow',
+      expected_version: 1,
+      review: { likes: ['slow', 'fast'], dislikes: [{ option_id: 'medium' }], reReview: false },
+    },
+  ]);
+  await capture(page, testInfo, 'playable-sent');
+});
+
+declare global {
+  interface Window {
+    __fixture: { params: Record<string, string>; messages: string[]; paused: boolean };
+    __tags: string[];
+  }
+}
+
+// The game frame playing `speed`, once its page has loaded.
+async function gameFrame(page: Page, speed: string): Promise<Frame> {
+  let found: Frame | undefined;
+  await expect
+    .poll(() => {
+      found = page
+        .frames()
+        .find((frame) => frame.url().includes('/frame-bootstrap/g_fall') && frame.url().includes(`speed=${speed}`));
+      return found === undefined ? false : found.evaluate(() => window.__fixture !== undefined).catch(() => false);
+    })
+    .toBe(true);
+  return found!;
+}
+
+async function compareSlices(page: Page, testInfo: TestInfo) {
   // Compare plays slow, then medium, then fast, naming the one on screen, and the deck stays on its card. The names
   // and the frames are recorded as they appear: a screenshot on a busy runner can outlast a 4-second slice, and
   // checking each name live then misses one that already played.
@@ -130,50 +187,11 @@ test('plays each fall speed in the card, compares them, and sends the pick', asy
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({
     timeout: SECONDS * 1000 + 5_000,
   });
-  await expect(page.locator('.review-deck-progress')).toHaveText('2 of 3');
-  await judgeDislike(page);
-
-  await expect(page.locator('.review-deck-progress')).toHaveText('3 of 3');
-  await gameFrame(page, 'fast');
-  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible({
-    timeout: SECONDS * 1000 + 5_000,
-  });
-  await page.getByRole('button', { name: 'Like', exact: true }).click();
-
-  // The last vote answers through the job's Command route with the whole map.
-  await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
-  await capture(page, testInfo, 'playable-sent');
-  expect(answerBodies).toEqual([
-    { option_id: 'slow', review: { likes: ['slow', 'fast'], dislikes: [{ option_id: 'medium' }], reReview: false } },
-  ]);
-});
-
-declare global {
-  interface Window {
-    __fixture: { params: Record<string, string>; messages: string[]; paused: boolean };
-    __tags: string[];
-  }
 }
 
-// The game frame playing `speed`, once its page has loaded.
-async function gameFrame(page: Page, speed: string): Promise<Frame> {
-  let found: Frame | undefined;
-  await expect
-    .poll(() => {
-      found = page
-        .frames()
-        .find((frame) => frame.url().includes('/frame-bootstrap/g_fall') && frame.url().includes(`speed=${speed}`));
-      return found === undefined ? false : found.evaluate(() => window.__fixture !== undefined).catch(() => false);
-    })
-    .toBe(true);
-  return found!;
-}
-
-async function judgeDislike(page: Page) {
-  await page.getByRole('button', { name: 'Dislike', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: /^Why did you dislike/ });
-  await sheet.getByRole('button', { name: 'Skip' }).click();
-  await expect(sheet).toHaveCount(0);
+async function startSlice(page: Page, viewer: Locator, speed: string) {
+  await viewer.getByRole('button', { name: 'Play', exact: true }).click();
+  return gameFrame(page, speed);
 }
 
 async function installApi(page: Page) {
@@ -215,8 +233,8 @@ async function installApi(page: Page) {
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   const path = testInfo.outputPath(`${name}-${testInfo.project.name}.png`);
-  await page.screenshot({ path });
-  await testInfo.attach(`${name}-${testInfo.project.name}`, { path, contentType: 'image/png' });
+  await artifactShot(page, { path });
+  if (existsSync(path)) await testInfo.attach(`${name}-${testInfo.project.name}`, { path, contentType: 'image/png' });
 }
 
 async function json(route: Route, body: unknown, status = 200) {

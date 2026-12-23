@@ -12,7 +12,9 @@ import type {
 } from '@ogm/contracts/browser';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 
-export type RoomStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'rejected' | 'desynced' | 'ended';
+/** `waiting`: a match runs that lets nobody new in, and the page joins as soon as it is over (#3875). */
+export type RoomStatus =
+  'idle' | 'connecting' | 'waiting' | 'connected' | 'reconnecting' | 'rejected' | 'desynced' | 'ended';
 export type RoomRole = 'host' | 'peer';
 export type RoomIdentity = Extract<ServerMessage, { t: 'welcome' }>['you'];
 /** Protocol 2 adds `abandoned` (every seat forfeited); the editor treats it as an ordinary ending. */
@@ -39,13 +41,16 @@ export type RoomStore = {
   maxPlayers?: number;
   ended?: RoomEndedReason;
   rttMs?: number;
-  matchLobby?: { seats: readonly NetSeat[]; hasStarted: boolean };
+  /** `running`: a match runs now. `hasStarted`: one has started since this page came in. */
+  matchLobby?: { seats: readonly NetSeat[]; hasStarted: boolean; running?: boolean };
   matchPause?: { by: string; name: string; resumeAt: number };
   serverOffsetMs?: number;
+  /** The match that ran in the room when this page last came in, '' for none. */
+  epochAtWelcome?: string;
   bind(controller: RoomController): void;
   connection(status: RoomStatus): void;
   reject(rejection: JoinRejection): void;
-  welcome(you: RoomIdentity, state: RoomState): void;
+  welcome(you: RoomIdentity, state: RoomState, epoch?: string): void;
   sync(state: RoomState): void;
   setRtt(rttMs: number): void;
   end(reason: RoomEndedReason): void;
@@ -68,13 +73,18 @@ export function createRoomStore(): RoomStoreApi {
       controller = next;
     },
     connection(status) {
-      set({ status, ...(status === 'connecting' ? { rejection: undefined, ended: undefined } : {}) });
+      set({
+        status,
+        ...(status === 'connecting' ? { rejection: undefined, ended: undefined } : {}),
+        ...(status === 'waiting' ? { matchPause: undefined } : {}),
+      });
     },
     reject(rejection) {
       set({ status: 'rejected', rejection });
     },
-    welcome(you, state) {
-      set({ you, status: 'connected', rejection: undefined, ended: undefined, ...stateFields(state, you) });
+    welcome(you, state, epochAtWelcome) {
+      const fresh = { status: 'connected', rejection: undefined, ended: undefined } as const;
+      set({ you, epochAtWelcome, ...fresh, ...stateFields(state, you) });
     },
     sync(state) {
       set(stateFields(state, get().you));

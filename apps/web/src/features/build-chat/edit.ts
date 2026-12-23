@@ -2,6 +2,7 @@ import type { CreateJobRequest, VoiceTarget } from '@ogm/contracts';
 
 import { api } from '../../lib/api/client';
 import { admitJob, type AdmissionResult } from '../scope-chat/admit';
+import { decodeReply } from '../worker-builds/ticket-reply';
 import type { EditDraft } from './dock';
 
 export const EDIT_JOB_COMPLEXITY = 2;
@@ -20,6 +21,9 @@ export function buildChatTitle(branchId: string, title: string): string {
   return branchId === 'main' ? [title, 'Main version'].filter(Boolean).join(' · ') : title;
 }
 
+/** What the creator wrote, without the message a reply quotes. It names the build and is offered again later. */
+export const ownWords = (text: string) => decodeReply(text)?.text ?? text;
+
 export function editJobRequest(
   target: Pick<EditDraft, 'gameId' | 'branchId'>,
   text: string,
@@ -27,7 +31,7 @@ export function editJobRequest(
   idempotencyKey: string,
   visibleSummary = text,
 ): CreateJobRequest {
-  const line = visibleSummary.replace(/\s+/g, ' ').trim();
+  const line = ownWords(visibleSummary).replace(/\s+/g, ' ').trim();
   return {
     gameId: target.gameId,
     branchId: target.branchId,

@@ -10,13 +10,15 @@ export function choiceLabel(choice: string): string {
 // The ledger has no decision version. Pair repeated answers in order, at most once per row.
 export function pairLedgerAnswers(entries: readonly CommandReviewEntry[], answers: readonly SessionAnsweredCommand[]) {
   // A pending answer has no ledger identity yet; matching it to an older identical row could hide it.
-  const remaining = answers.filter((answer) => !answer.localChoice);
+  const remaining = answers.filter((answer) => !answer.localChoice || answer.previousLedgerIds !== undefined);
   const result = new Map<string, SessionAnsweredCommand>();
   for (const entry of [...entries].sort((a, b) => b.at.localeCompare(a.at))) {
     let index = remaining.length - 1;
     while (
       index >= 0 &&
-      (commandSource(remaining[index]!.command) !== entry.game_id || !matchesLedger(entry, remaining[index]!))
+      (commandSource(remaining[index]!.command) !== entry.game_id ||
+        remaining[index]!.previousLedgerIds?.includes(entry.id) ||
+        !matchesLedger(entry, remaining[index]!))
     )
       index--;
     if (index >= 0) result.set(entry.id, remaining.splice(index, 1)[0]!);
@@ -26,7 +28,15 @@ export function pairLedgerAnswers(entries: readonly CommandReviewEntry[], answer
 
 export function matchesLedger(entry: CommandReviewEntry, item: SessionAnsweredCommand): boolean {
   const review = item.review;
-  if (!review || entry.decision_id !== item.command.decision_id) return false;
+  if (
+    !review ||
+    entry.decision_id !== item.command.decision_id ||
+    (entry.command_id && item.command.command_id && entry.command_id !== item.command.command_id) ||
+    (entry.ticket ?? null) !== (item.command.ticket ?? null) ||
+    (entry.job_id && item.command.job_id && entry.job_id !== item.command.job_id) ||
+    (!entry.ticket && (entry.job_id ?? null) !== (item.command.job_id ?? null))
+  )
+    return false;
   // The game route turns a change request on a round into a needs_work review.
   if (
     review.likes.length === 0 &&
@@ -69,6 +79,10 @@ export function matchesLedger(entry: CommandReviewEntry, item: SessionAnsweredCo
       (card) =>
         (card.reason ?? '') === (review.dislikes.find((item) => item.option_id === card.option_id)?.reason ?? ''),
     ) &&
+    entry.likes.every(
+      (card) =>
+        (card.note ?? '') === (review.liked_notes?.find((item) => item.option_id === card.option_id)?.reason ?? ''),
+    ) &&
     [...entry.likes, ...entry.dislikes].every(
       (card) => item.command.options.find(({ id }) => id === card.option_id)?.label === card.label,
     )
@@ -87,7 +101,7 @@ export function commandChoice(
 
 export function ledgerChoice(entry: Pick<CommandReviewEntry, 'option_id' | 'likes' | 'dislikes'>): string | undefined {
   const selected = entry.likes.find((item) => item.option_id === entry.option_id);
-  if (selected) return `Picked ${selected.label}`;
+  if (selected) return `Picked ${withoutLinks(selected.label)}`;
   return undefined;
 }
 

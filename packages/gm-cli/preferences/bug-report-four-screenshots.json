@@ -1,0 +1,15 @@
+{
+  "id": "bug-report-four-screenshots",
+  "date": "2026-12-18",
+  "quote": "i expect bug reports to include 4 screenshots",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3646",
+  "scope": "role:ui",
+  "topic": "bug-report-screenshots",
+  "value": "four-moments-five-seconds-apart",
+  "owner_ticket": 3646,
+  "check": {
+    "kind": "review-only",
+    "reason": "Contract, SDK, web and API tests hold the count at four. A reviewer must check that a real report's card shows four different moments."
+  },
+  "status": "active"
+}

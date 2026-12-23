@@ -1,0 +1,404 @@
+/* makeopen.games home, round 6: the build booklet */
+.ow {
+  --ink: #17141f;
+  --ink2: #4a4558;
+  --paper: #fff;
+  --line: rgba(23, 20, 31, 0.14);
+  --dev: #0c0c0f;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  font-family: Geist, system-ui, sans-serif;
+  color: var(--ink);
+  background: #fff;
+  container-type: inline-size;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 28px;
+}
+.ow[data-theme='dark'] {
+  --ink: #f4f2f8;
+  --ink2: #bdb8c9;
+  --paper: #1c1c21;
+  --line: rgba(255, 255, 255, 0.14);
+  --dev: #050506;
+  background: #26262b;
+}
+.ow * {
+  box-sizing: border-box;
+}
+.ow :where(h1, h2, p, ul, ol, figure) {
+  margin: 0;
+  padding: 0;
+}
+.ow :where(ul, ol) {
+  list-style: none;
+}
+.ow :where(a) {
+  color: inherit;
+}
+.ow :where(img) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.ow h1,
+.ow h2 {
+  text-wrap: balance;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.ow p,
+.ow li {
+  text-wrap: pretty;
+}
+
+/* ---------- section colour fields ---------- */
+.ow-sec {
+  position: relative;
+  isolation: isolate;
+  padding: 128px 0;
+  background: var(--base);
+}
+.ow-sec > .ow-wrap {
+  position: relative;
+  z-index: 2;
+}
+.s-top {
+  z-index: 10;
+}
+.s-create {
+  z-index: 9;
+}
+.s-assets {
+  z-index: 8;
+}
+.s-games {
+  z-index: 7;
+}
+.s-edit {
+  z-index: 6;
+}
+.s-editor {
+  z-index: 5;
+}
+.s-factory {
+  z-index: 4;
+}
+.s-review {
+  z-index: 3;
+}
+.s-live {
+  z-index: 2;
+}
+.s-screens {
+  z-index: 1;
+}
+.ow-wrap {
+  max-width: 1248px;
+  margin: 0 auto;
+  padding: 0 48px;
+}
+.ow-field {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ow-field i {
+  position: absolute;
+  width: 980px;
+  height: 980px;
+  border-radius: 50%;
+  opacity: 0.85;
+  background: radial-gradient(closest-side, var(--c) 0%, transparent 100%);
+  will-change: transform;
+}
+.ow-field i:nth-child(1) {
+  --c: var(--a);
+  left: -18%;
+  top: -30%;
+  animation: ow-drift1 41s var(--ease) infinite alternate;
+}
+.ow-field i:nth-child(2) {
+  --c: var(--b);
+  right: -22%;
+  top: 18%;
+  width: 1100px;
+  height: 1100px;
+  animation: ow-drift2 53s var(--ease) infinite alternate;
+}
+.ow-field i:nth-child(3) {
+  --c: var(--c3);
+  left: 30%;
+  bottom: -48%;
+  width: 760px;
+  height: 760px;
+  opacity: 0.6;
+  animation: ow-drift3 37s var(--ease) infinite alternate;
+}
+@keyframes ow-drift1 {
+  from {
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  to {
+    transform: translate(220px, 140px) rotate(140deg) scale(1.18);
+  }
+}
+@keyframes ow-drift2 {
+  from {
+    transform: translate(0, 0) rotate(0) scale(1.1);
+  }
+  to {
+    transform: translate(-260px, -90px) rotate(-120deg) scale(0.9);
+  }
+}
+@keyframes ow-drift3 {
+  from {
+    transform: translate(0, 0) scale(0.9);
+  }
+  to {
+    transform: translate(-180px, -160px) scale(1.2);
+  }
+}
+.ow-sec:nth-of-type(3n) .ow-field i {
+  animation-delay: -13s;
+}
+.ow-sec:nth-of-type(3n + 1) .ow-field i {
+  animation-delay: -27s;
+}
+.ow-sec + .ow-sec {
+  border-top: 2px solid var(--line);
+}
+.ow-sec:nth-of-type(odd) .ow-field i {
+  opacity: 0.5;
+}
+.ow-sec:nth-of-type(odd) .ow-field i:nth-child(3) {
+  opacity: 0.35;
+}
+
+/* ROYGBIV, lighter and darker in turn */
+.s-top {
+  --base: #fff0ec;
+  --a: #ff6a5c;
+  --b: #ffc04a;
+  --c3: #ff8fb8;
+  --deep: #c0261a;
+}
+.s-create {
+  --base: #ffbd8a;
+  --a: #ff8433;
+  --b: #ff5d8c;
+  --c3: #ffd25a;
+  --deep: #a8400a;
+}
+.s-assets {
+  --base: #fff8e2;
+  --a: #ffc22e;
+  --b: #ff9550;
+  --c3: #b9e65a;
+  --deep: #865600;
+}
+.s-games {
+  --base: #d3e67f;
+  --a: #cfe33c;
+  --b: #ffd23d;
+  --c3: #5fd98d;
+  --deep: #526100;
+}
+.s-edit {
+  --base: #effbf1;
+  --a: #43cf74;
+  --b: #b5e94a;
+  --c3: #38c9c0;
+  --deep: #18733a;
+}
+.s-editor {
+  --base: #94ddd2;
+  --a: #22bfb0;
+  --b: #5aaeff;
+  --c3: #7ee08a;
+  --deep: #0a6a62;
+}
+.s-factory {
+  --base: #eff5ff;
+  --a: #4a89ff;
+  --b: #36cfe0;
+  --c3: #8c7bff;
+  --deep: #1d4db5;
+}
+.s-review {
+  --base: #aeb4ff;
+  --a: #6467ff;
+  --b: #b27aff;
+  --c3: #4fa8ff;
+  --deep: #3530b0;
+}
+.s-live {
+  --base: #f8f0ff;
+  --a: #a359ff;
+  --b: #ff6bd6;
+  --c3: #6f7bff;
+  --deep: #6526b5;
+}
+.s-screens {
+  --base: #ffb5d6;
+  --a: #ff5aa5;
+  --b: #ff7a55;
+  --c3: #b46bff;
+  --deep: #ad1a5e;
+}
+.ow[data-theme='dark'] .ow-sec {
+  --base: #2b2b31;
+}
+.ow[data-theme='dark'] .ow-sec:nth-of-type(even) {
+  --base: #1f1f23;
+}
+.ow[data-theme='dark'] .ow-field i {
+  opacity: 0.32;
+}
+.ow[data-theme='dark'] .ow-field i:nth-child(3) {
+  opacity: 0.22;
+}
+.ow[data-theme='dark'] .s-top {
+  --deep: #ff9a8f;
+}
+.ow[data-theme='dark'] .s-create {
+  --deep: #ffab70;
+}
+.ow[data-theme='dark'] .s-assets {
+  --deep: #ffd166;
+}
+.ow[data-theme='dark'] .s-games {
+  --deep: #d9ec5c;
+}
+.ow[data-theme='dark'] .s-edit {
+  --deep: #74e396;
+}
+.ow[data-theme='dark'] .s-editor {
+  --deep: #5fe0d2;
+}
+.ow[data-theme='dark'] .s-factory {
+  --deep: #8fb6ff;
+}
+.ow[data-theme='dark'] .s-review {
+  --deep: #a9abff;
+}
+.ow[data-theme='dark'] .s-live {
+  --deep: #cb9bff;
+}
+.ow[data-theme='dark'] .s-screens {
+  --deep: #ff8cc2;
+}
+
+/* ---------- nav ---------- */
+.ow-nav {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 32px rgba(40, 10, 10, 0.08);
+}
+.ow[data-theme='dark'] .ow-nav {
+  background: rgba(30, 30, 35, 0.66);
+}
+.ow-nav img {
+  height: 32px;
+  width: auto;
+  margin-right: 12px;
+}
+.ow-nav a.in {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 9999px;
+  transition: background 0.3s var(--ease);
+}
+.ow-nav a.in:hover {
+  background: rgba(23, 20, 31, 0.07);
+}
+.ow-nav button {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ow-nav button svg {
+  width: 20px;
+  height: 20px;
+}
+.ow-nav .go {
+  margin-left: 4px;
+}
+
+/* ---------- buttons ---------- */
+.ow .ow-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 12px 20px;
+  border-radius: 9999px;
+  background: var(--ink);
+  color: var(--paper);
+  border: 2px solid var(--ink);
+  transition:
+    transform 0.5s var(--ease),
+    background 0.3s var(--ease);
+}
+.ow[data-theme='dark'] .ow .ow-btn,
+.ow[data-theme='dark'] .ow-btn {
+  background: #fff;
+  color: #17141f;
+  border-color: #fff;
+}
+.ow-btn:hover {
+  transform: translateY(-2px);
+}
+.ow-btn:active {
+  transform: scale(0.98);
+}
+.ow-btn:focus-visible,
+.ow a:focus-visible,
+.ow button:focus-visible {
+  outline: 3px solid var(--deep, #4a89ff);
+  outline-offset: 3px;
+}
+.ow-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.ow .ow-btn.ghost {
+  background: transparent;
+  color: var(--ink);
+}
+.ow[data-theme='dark'] .ow-btn.ghost,
+.ow[data-theme='dark'] .ow .ow-btn.ghost {
+  background: transparent;
+  color: #fff;
+}
+.ow .ow-btn.sm {
+  font-size: 14px;
+  line-height: 20px;
+  padding: 8px 16px;
+}

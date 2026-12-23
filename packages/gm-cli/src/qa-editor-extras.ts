@@ -19,8 +19,9 @@ async function openCatalogue(run: EditorRun, place: EditorPlace) {
   await press(add);
   const sheet = page.locator('[data-editor-asset-overlay]').getByRole('region').first();
   await sheet.waitFor({ timeout: 10_000 });
+  /* The circle that selects a track. One that was just turned down can't go in the slot. */
   const track = sheet
-    .locator('.asset-browser-track-select[aria-pressed="false"], .asset-browser-track-select:not([aria-pressed])')
+    .locator('.asset-browser-track .asset-browser-review-circle[aria-pressed="false"]:not([data-vote="avoid"])')
     .first();
   await until('the catalogue showed nothing to choose', CATALOGUE_MS, async () => {
     if (await track.isVisible()) return true;
@@ -75,37 +76,32 @@ export async function pickFromCatalogue(run: EditorRun, places: readonly EditorP
 
 type Decisions = { assets: { id: string; state: string }[] };
 
-/** Turns one rating around, checks that the server has it, and gives the asset the rating it had. */
+/** Turns one asset down, checks that the server has it, and gives the asset the rating it had. */
 async function rateAsset(run: EditorRun, { sheet, track }: Awaited<ReturnType<typeof openCatalogue>>): Promise<void> {
   const { page, api } = run;
   const path = `/api/v1/games/${run.gameId}/assets/allowlist`;
-  const row = sheet
-    .locator('[data-asset-state]')
-    .filter({ has: page.locator('.asset-browser-track-select') })
-    .first();
-  const old = (await row.getAttribute('data-asset-state').catch(() => null)) ?? 'not-yet';
+  const state = (await track.getAttribute('data-vote').catch(() => null)) === 'want' ? 'allowed' : 'not-yet';
   const stateOf = async (id: string) =>
     ((await api.call('GET', `/assets/decisions?id=${encodeURIComponent(id)}`)) as Decisions).assets[0]?.state;
   let id: string | undefined;
   await run.step('Catalogue', 'rate an asset', async () => {
     await press(track);
-    const up = old === 'disliked';
-    const rate = sheet.getByRole('button', { name: up ? 'Allow the selection' : 'Dislike the selection', exact: true });
-    if (!(await rate.isVisible()))
+    const bar = sheet.getByRole('group', { name: 'Asset selection' });
+    const down = bar.getByRole('button', { name: 'Thumbs down on the selection', exact: true });
+    if (!(await down.isVisible()))
       throw new NotCovered('the catalogue of a slot has no rating buttons in this version');
+    await press(down);
     const sent = page.waitForResponse(
       (response) => response.request().method() === 'POST' && new URL(response.url()).pathname.startsWith(path),
       { timeout: 20_000 },
     );
     sent.catch(() => undefined);
-    await press(rate);
-    const done = sheet.or(page.getByRole('dialog')).getByRole('button', { name: 'Done', exact: true }).first();
-    if (await done.isVisible()) await press(done);
+    await press(bar.getByRole('button', { name: 'Apply to the selection', exact: true }));
     const response = await sent;
     id = (response.request().postDataJSON() as { ids?: string[] }).ids?.[0];
     if (!response.ok()) throw new Error(`the rating was refused with HTTP ${response.status()}`);
     const now = id && (await stateOf(id));
-    if (now !== (up ? 'allowed' : 'disliked')) throw new Error(`the server still has this asset as ${now}`);
+    if (now !== 'disliked') throw new Error(`the server still has this asset as ${now}`);
   });
   const rated = id;
   if (!rated) return;
@@ -113,7 +109,6 @@ async function rateAsset(run: EditorRun, { sheet, track }: Awaited<ReturnType<ty
     'Catalogue',
     'the old rating is back',
     async () => {
-      const state = old === 'allowed' || old === 'disliked' ? old : 'not-yet';
       await api.call('PATCH', '/assets/decisions', { ids: [rated], state });
       if ((await stateOf(rated)) !== state) throw new Error(`the server does not have ${rated} as ${state} again`);
     },
