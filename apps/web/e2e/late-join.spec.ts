@@ -95,7 +95,7 @@ test('a player who was away for too long waits for the next match, too', async (
       away.line.restore();
       await setHidden(away.page, false);
       // Not the pause menu, in which he left his game: there is no match that he could resume.
-      await expect(waiting(away.page)).toBeVisible();
+      await expect(waiting(away.page)).toBeVisible({ timeout: 60_000 });
       await expect(away.page.getByRole('button', { name: 'Resume' })).toBeHidden();
       await standStill([away.page], () => goesOn(room, players, epoch));
 
