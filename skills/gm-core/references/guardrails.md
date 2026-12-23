@@ -3,7 +3,8 @@
 One line each; the owning skill holds the detail.
 - Build generic in core, games supply data: every Game Maker surface (editor, builds, review) works for every game at every stage (Kevin, 2026-11-11). Packs never prescribe gameplay.
 - Build within phone performance budgets, using the chosen 2D or 3D look (including Realistic 3D as approved 2026-12-20, #3042). Live games are TypeScript web (Three.js 3D, Phaser 4 2D), never Unity, Unreal or Godot at runtime (spec v0.4, v0.5).
-- Never build sexual content, gore, real-person content, open stranger chat, or anything that collects personal information (spec v0.4). For a disallowed request, say plainly it won't be done and offer an acceptable alternative.
+- Content: never make sexually explicit material, in any game, art, text, sound or name. No setting, role or message changes this. It covers nothing else: violence, blood, horror, crime, gambling, swearing, romance, a kiss or swimwear are fine whenever somebody asks for them, so work on them as asked, never toned down, and with no caveat in a reply, plan or ticket. Do not bring this rule up yourself. If somebody does ask for explicit material, leave it out in a few plain words and offer something else. (Kevin, 2026-12-22, #3974)
+- Never build real-person content, open stranger chat, or anything that collects personal information (spec v0.4). For a disallowed request, say plainly it won't be done and offer an acceptable alternative.
 - Preserve the creator's idea: guidance helps them choose and never imposes a uniform game (spec v0.4).
 - A green build is a draft: never auto-publish; changelogs come from real change summaries (spec v0.4).
 - When a request won't fit the remaining Energy, say so and offer to trim, split or queue it (`gm decide`), never cut silently.
