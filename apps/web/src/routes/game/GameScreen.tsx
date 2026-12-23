@@ -426,7 +426,7 @@ export function GameScreen({
   const snapshotGeneration = useRef(0);
   const snapshotResumeGeneration = useRef<number | undefined>(undefined);
   const [audioStartedAttempt, setAudioStartedAttempt] = useState<number | null>(null);
-  const skipRestore = useRef(false);
+  const restarting = useRef(false);
   const menuOpenRef = useRef(menuOpen);
   const editMenuOpen = menuOpen || globalOpen;
   const editMenuOpenRef = useRef(editMenuOpen);
@@ -486,12 +486,9 @@ export function GameScreen({
   if (updateGate.current.scope !== launchScope) updateGate.current = { scope: launchScope, opened: false };
   const releaseUnchecked =
     publishedSlice && !updateGate.current.opened && (!design.isFetchedAfterMount || design.isError || !publishedBuild);
-  const snapshotCandidate = releaseUnchecked
-    ? undefined
-    : canEdit && !publishedBuild && adopted?.gameId === gameId && adopted.branch === branch
-      ? adopted.snapshot
-      : design.data?.snapshot;
-  const activeSnapshot = useStableLaunchSnapshot(launchScope, snapshotCandidate);
+  const isAdopted = canEdit && !publishedBuild && adopted?.gameId === gameId && adopted.branch === branch;
+  const snapshotCandidate = releaseUnchecked ? undefined : (isAdopted ? adopted : design.data)?.snapshot;
+  const [activeSnapshot, editing] = useStableLaunchSnapshot(launchScope, snapshotCandidate, mode === 'edit');
   if (activeSnapshot && !accessPending && (canInspect || !design.isFetching)) updateGate.current.opened = true;
   const unavailableSliceBuild =
     isSlice &&
@@ -1313,7 +1310,6 @@ export function GameScreen({
       snapshotId === undefined &&
       roomId === undefined &&
       !framePreview &&
-      !skipRestore.current &&
       !freshStart;
     const openSnapshot =
       isolatedSnapshot && playtestHead === undefined && !framePreview && !snapshotRun.current.restarted
@@ -1328,6 +1324,7 @@ export function GameScreen({
       reportError: reportRestoreError,
       recover: recovery?.options,
       restorePlayer: restoreOnStart,
+      restart: restarting.current,
       snapshotId: openSnapshot,
       onSnapshotRestored: (id) => {
         if (snapshotGeneration.current !== generation) return;
@@ -1335,7 +1332,7 @@ export function GameScreen({
         setSnapshotLoaded({ id, generation });
       },
     });
-    skipRestore.current = false;
+    restarting.current = false;
     let controller: GameFrameController;
     try {
       controller = createFrame(prepared, faults, startup);
@@ -1491,6 +1488,7 @@ export function GameScreen({
     previewOnly: otherBuild ? false : sidePreview,
     source: otherBuild ? undefined : previewSource,
     frameRef,
+    editing,
     setAdopted,
   });
   const lastEdit = useLastEdit(sessionStore, gameId, branch);
@@ -2291,7 +2289,7 @@ export function GameScreen({
                       resetAway();
                       resetSaveScope();
                       if (isolatedSnapshot) snapshotRun.current.restarted = true;
-                      else skipRestore.current = true;
+                      else restarting.current = true;
                       setFrameAttempt((attempt) => attempt + 1);
                     })
                 : undefined
@@ -2380,7 +2378,7 @@ export function GameScreen({
     onPlay: playFromEditor,
     playing: previewPlaying,
     onEdit: () => [arena.stop(editorShell), setEditorPlaying(false)],
-    saved: savedLabel(editStartup ?? sessionView?.saved),
+    saved: savedLabel(editStartup === 'retrying' ? sessionView?.saved : (editStartup ?? sessionView?.saved)),
     /* Without a session there is no shell, and the plain bar's Back would cover the Scenes button. */
     onBack: (editorShell ? sessionView : panelEditor) ? () => void navigate('/all') : undefined,
     title: game.data?.title,
@@ -2654,7 +2652,7 @@ function savedLabel(saved: EditorSessionState['saved'] | undefined): string {
     case 'saving':
       return 'Saving…';
     case 'retrying':
-      return 'Not saved, retrying…';
+      return 'Not saved yet';
     case 'not-saved':
       return 'Not saved';
     case 'read-only':
