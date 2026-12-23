@@ -24,7 +24,9 @@ export type LibraryMenuRows = {
 };
 
 type LibraryMenuProps = LibraryMenuRows &
-  Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {
+  Omit<ComponentPropsWithoutRef<'div'>, 'children' | 'role'> & {
+    /** Names the sheet as a dialog of its own. Over a window its shade is the dialog. */
+    label?: string;
     closeRef: Ref<HTMLButtonElement>;
     requests: ReactNode;
     onActivity(): void;
@@ -45,6 +47,7 @@ export function LibraryMenu({
   onAsk,
   onSignOut,
   close,
+  label,
   closeRef,
   requests,
   onActivity,
@@ -63,7 +66,13 @@ export function LibraryMenu({
     />
   );
   return (
-    <div {...sheet} className="studio-menu-sheet studio-library-sheet" onKeyDown={activateGlassOnEnter}>
+    <div
+      {...sheet}
+      role={label ? 'dialog' : undefined}
+      aria-label={label}
+      className="studio-menu-sheet studio-library-sheet"
+      onKeyDown={activateGlassOnEnter}
+    >
       <header className="studio-library-sheet-head">
         {canCreate ? <ResourceChip onToggle={() => onDetail('energy')} /> : null}
         <GlassOrb ref={closeRef} size="sm" aria-label="Close menu" onClick={onDismiss}>

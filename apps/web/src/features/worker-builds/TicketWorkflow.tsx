@@ -82,7 +82,7 @@ export function TicketWorkflow({
           {(timeline?.length || latest) && (
             <ol className="well timeline">
               {latest && (
-                <li className="event">
+                <li className="event latest">
                   <time dateTime={latest.at}>{latest.at ? eventTime(latest.at) : 'Now'}</time>
                   <span>{latest.text}</span>
                 </li>

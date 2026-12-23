@@ -23,14 +23,15 @@ function html({ still = 'still.png', quote = true, wide = false, summary, before
 <section role="dialog" aria-label="QA running ticket"><h2>QA running ticket</h2>
   ${before ? '' : '<img class="th" src="still.png" alt="">'}
   <div class="${before ? 'ticket-detail-body' : 'task-details'}" style="overflow-x:hidden;overflow-y:auto;width:360px">
-    ${note ? `<p class="${before ? 'ticket-detail-summary' : 'ogm-task-context-note'}">${note}</p>` : ''}
+    ${note && before ? `<p class="ticket-detail-summary">${note}</p>` : ''}
     <ul class="ticket-detail-media">
       <li><img src="${still}" alt="Forest still" style="width:100%"></li>
       <li><video src="clip.mp4" controls playsinline muted style="width:100%"></video></li>
       <li><audio src="sound.mp3" controls style="width:100%"></audio></li>
     </ul>
     ${wide ? '<div style="width:900px">wide</div>' : ''}
-    <ol><li><time>Nov 17</time><span>Needs changes</span>${quote ? '<blockquote>QA: make it greener</blockquote>' : ''}</li></ol>
+    <ol>${note && !before ? `<li class="event latest"><time>Now</time><span>${note}</span></li>` : ''}
+    <li class="event"><time>Nov 17</time><span>Needs changes</span>${quote ? '<blockquote>QA: make it greener</blockquote>' : ''}</li></ol>
   </div>
 </section></body>`;
 }
@@ -117,7 +118,7 @@ describe('the ticket detail check', () => {
     expect(await failures({ summary: '' })).toEqual(['the running ticket: no summary']);
   });
 
-  // The task window always has that line: with no word from the agent it falls back to the last step's name.
+  // The task window has that line only when the agent has said something, so a wrong one is a wrong reading.
   it('fails when the line says something other than what this ticket was given', async () => {
     expect(await failures({ summary: 'Needs changes' })).toEqual([
       'the running ticket: says "Needs changes", not its summary',

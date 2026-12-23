@@ -258,7 +258,10 @@ test('uses request scope from the current screen and keeps verdicts with the rig
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: /^Requests, .* open$/ }).click();
   await expect(list).toHaveAttribute('data-task-scope', 'all');
-  await expect(list.getByRole('region', { name: 'Goblin Cellar' })).toContainText('Which dungeon?');
+  // Every game's requests are one list, with the games' names between its rows (Kevin 2026-12-23).
+  const requests = list.getByRole('region', { name: 'Requests', exact: true });
+  await expect(requests.getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
+  await expect(requests).toContainText('Which dungeon?');
   await expect(list.getByRole('button', { name: /Which dungeon\?, Goblin Cellar/ })).toBeVisible();
   for (const viewport of [
     { width: 390, height: 844 },

@@ -763,8 +763,7 @@ export function StudioMenu() {
         <LibraryMenu
           {...menuRows}
           id="studio-menu-panel"
-          role="dialog"
-          aria-label="Menu"
+          label="Menu"
           closeRef={libraryClose}
           requests={reviewEntry}
           onActivity={() => (sheet === 'builds' ? setSheet(undefined) : showBuilds())}

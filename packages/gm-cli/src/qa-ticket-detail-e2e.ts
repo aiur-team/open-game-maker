@@ -27,7 +27,7 @@ export const NOTES = {
  * The line that says where the ticket stands; the verdict quote also starts "QA: ", so text alone matches two elements
  * (#875). Each pair of selectors here is the task window's, after the one of builds deployed before it.
  */
-export const summary = (dialog: Locator) => dialog.locator('.ticket-detail-summary, .ogm-task-context-note');
+export const summary = (dialog: Locator) => dialog.locator('.ticket-detail-summary, .event.latest > span');
 
 /** What one ticket's detail must show, with `note` on the line that says where it stands; empty means it passed. */
 export async function detailFailures(dialog: Locator, where: string, note: RegExp): Promise<string[]> {

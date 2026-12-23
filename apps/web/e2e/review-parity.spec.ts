@@ -293,7 +293,9 @@ test('library and editor requests expand the same review card on a phone', async
   await menu.click();
   await page.getByRole('button', { name: /Requests, \d+ open/ }).click();
   const list = page.getByRole('dialog', { name: 'Tasks' });
-  await expect(list.getByRole('region', { name: 'Moon Vault' })).toContainText('Which HUD font');
+  const requests = list.getByRole('region', { name: 'Requests', exact: true });
+  await expect(requests.getByRole('heading', { name: 'Moon Vault' })).toBeVisible();
+  await expect(requests).toContainText('Which HUD font');
   await list.getByRole('button', { name: /^Which HUD font/ }).click();
   const card = list.locator('[data-review-card]');
   await expect(card).toHaveCount(1);
