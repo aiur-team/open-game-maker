@@ -38,14 +38,10 @@ describe('task facts', () => {
         { worker: { percent: 80, elapsedSeconds: 9_600 }, etaSeconds: 7_200 },
       ),
     ).toEqual(['Build done', 'Running 2 h 40 min']);
-    const event = (at: string) => ({ at, kind: 'ci', label: null, quote: null });
     expect(
       taskFacts({
-        detail: {
-          ...detail,
-          status: 'done',
-          timeline: ['10:55', '12:36', '14:00'].map((at) => event(`2026-12-22T${at}:00Z`)),
-        },
+        detail: { ...detail, status: 'done' },
+        timeline: ['10:55', '12:36', '14:00'].map((at) => ({ at: `2026-12-22T${at}:00Z` })),
         stages: [...before, stage('verification', 'completed')],
       }),
     ).toEqual(['Check passed', 'Took 3 h 5 min']);
@@ -84,7 +80,7 @@ describe('task facts', () => {
     expect(facts(185)).toEqual(['Build', 'About 4 min left']);
     for (const missing of [undefined, null, -1, Number.NaN]) expect(facts(missing)).toEqual(['Build']);
     // A review waits on the creator, not on the clock, and finished work has nothing left.
-    expect(facts(7_200, [...building, gate('mock', 'waiting')])).toEqual(['Build']);
+    expect(facts(7_200, [stage('mock', 'completed'), gate('mock', 'waiting'), ...building])).toEqual(['Build']);
     expect(facts(7_200, [stage('implementation', 'completed')])).toEqual(['Build done']);
     expect(facts(7_200, building, 'done')).toEqual([]);
   });

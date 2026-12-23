@@ -63,6 +63,7 @@ export function TaskDetails({
     worker,
     item,
     stages: workflow.stages,
+    timeline: workflow.timeline,
     etaSeconds: workflow.etaSeconds,
     reads,
   } as const;

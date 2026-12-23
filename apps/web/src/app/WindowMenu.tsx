@@ -68,7 +68,8 @@ function OpenWindowMenu({ count, onRequests, detail, ...rows }: WindowMenuProps 
           onDetail={(name) => setShown((current) => (current === name ? undefined : name))}
           onDismiss={lower}
         >
-          {detail(shown, () => setShown(undefined))}
+          {/* A report that is sent after the resources were opened leaves them open. */}
+          {detail(shown, () => setShown((current) => (current === 'bug' ? undefined : current)))}
         </LibraryMenu>
       </MenuShade>
     </div>

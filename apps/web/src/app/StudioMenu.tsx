@@ -9,7 +9,7 @@ import {
   type CSSProperties,
   type ReactElement,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router';
 
 import { JOB_STAGE_WORDS, type MemberJob, type QuestionSession as QueuedSession } from '@ogm/contracts/browser';
@@ -317,7 +317,8 @@ export function StudioMenu() {
     };
   }, [open, setOpen]);
   useEffect(() => {
-    if (open && listMenu) libraryClose.current?.focus();
+    // A list of requests that opens with the menu has the focus.
+    if (open && listMenu && !tasksLink) libraryClose.current?.focus();
   }, [open, listMenu]);
 
   useEffect(() => {
@@ -560,14 +561,14 @@ export function StudioMenu() {
   }
 
   /** What the menu over a task's window shows too. */
-  const detail = (name: Sheet | undefined, onBugClose: () => void) => {
+  const detail = (name: Sheet | undefined, onBugClose: () => void, gameSelect = libraryMenu) => {
     if (name === 'bug')
       return controls?.bug ? (
         <MenuBugReportSheet bug={controls.bug} onBack={onBugClose} />
       ) : (
         <BugSheet draft={bugDraft} close={onBugClose} />
       );
-    return name === 'energy' && session ? <EnergyDetail close={close} gameSelect={libraryMenu} /> : null;
+    return name === 'energy' && session ? <EnergyDetail close={close} gameSelect={gameSelect} /> : null;
   };
   // A report that finishes after another circle was tapped must not close that circle's sheet.
   let sheetContent = detail(sheet, () => setSheet((current) => (current === 'bug' ? undefined : current)));
@@ -766,7 +767,10 @@ export function StudioMenu() {
           label="Menu"
           closeRef={libraryClose}
           requests={reviewEntry}
-          onActivity={() => (sheet === 'builds' ? setSheet(undefined) : showBuilds())}
+          onActivity={() => {
+            showBuilds();
+            if (sheet === 'builds') setSheet(undefined);
+          }}
           onDetail={toggleSheet}
           onDismiss={close}
         >
@@ -996,15 +1000,19 @@ export function StudioMenu() {
       {createPortal(
         <WindowMenu
           {...menuRows}
-          detail={detail}
+          detail={(name, onBugClose) => detail(name, onBugClose, true)}
           onRequests={() => {
             leaveWindow();
             void navigate('/all?menu=reviews', { replace: pathname === '/all' });
           }}
           onActivity={() => {
-            leaveWindow();
-            setOpen(true);
-            showBuilds();
+            flushSync(() => {
+              leaveWindow();
+              setOpen(true);
+              showBuilds();
+            });
+            // The window that closed gave the focus back to the page, which is under the menu now.
+            document.querySelector<HTMLElement>('#studio-menu-builds [aria-label="Close activity"]')?.focus();
           }}
         />,
         document.body,

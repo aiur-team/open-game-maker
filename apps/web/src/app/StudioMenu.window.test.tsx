@@ -114,7 +114,10 @@ it.each(PAGES)('leads from the chat on %s to the requests of every game', async 
   fireEvent.click(within(openMenu()).getByRole('button', { name: /^Requests/ }));
   expect(chat).not.toBeInTheDocument();
   expect(await screen.findByRole('dialog', { name: 'Tasks' })).toHaveAttribute('data-task-scope', 'all');
-  fireEvent.click(screen.getByRole('button', { name: 'Back to menu' }));
+  // Enter and Escape act on the list, not on the menu that opened under it.
+  const back = screen.getByRole('button', { name: 'Back to menu' });
+  expect(back).toHaveFocus();
+  fireEvent.click(back);
   expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
 });
 
@@ -124,8 +127,8 @@ it.each(PAGES)('leaves the chat on %s for Activity in the menu of the page', asy
   expect(chat).not.toBeInTheDocument();
   const menu = screen.getByRole('dialog', { name: 'Menu' });
   expect(within(menu).getByRole('region', { name: 'Activity' })).toBeVisible();
-  // The window doesn't hand the focus back to the page, which is under the menu.
-  expect(menu).toContainElement(document.activeElement as HTMLElement);
+  // The window doesn't hand the focus back to the page, which is under the menu, nor to a part the builds hide.
+  expect(within(menu).getByRole('button', { name: 'Close activity' })).toHaveFocus();
 });
 
 it('puts a task that is picked in the menu in the place of the one under it', async () => {

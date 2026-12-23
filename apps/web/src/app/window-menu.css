@@ -1,5 +1,6 @@
-/* An open menu also shows on a page that hides its button. */
+/* An open menu also shows on a page that hides its button, and above the editor's open chat (edit-workspace.css). */
 .studio-menu-control[data-menu='page'] {
+  z-index: 53;
   display: block !important;
   visibility: visible !important;
 }

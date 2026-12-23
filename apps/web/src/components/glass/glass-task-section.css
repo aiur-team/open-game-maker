@@ -103,7 +103,7 @@
 .task-screen .past-toggle[aria-expanded='false'] .icon {
   transform: rotate(180deg);
 }
-.task-screen .task-heading .cnt {
+.task-screen .task-heading > .cap > .cnt {
   margin: 0;
 }
 .task-screen .past-below {

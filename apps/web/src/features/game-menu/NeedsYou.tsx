@@ -278,10 +278,6 @@ export function NeedsYou({
     if (session) onQuestions(session);
     else openCard(reviewCards([], [command], [])[0]!);
   };
-  // A link followed while the list is already mounted opens it too.
-  useEffect(() => {
-    if (initialOpen) setOpenState(true);
-  }, [initialOpen]);
   const cardLinked = useRef(false);
   useEffect(() => {
     cardLinked.current = false;

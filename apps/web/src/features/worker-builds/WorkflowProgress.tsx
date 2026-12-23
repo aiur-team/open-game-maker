@@ -90,6 +90,8 @@ const finished = ({ id }: WorkflowStage) => `${name(id)} ${id === 'verification'
 export function currentStep(stages: readonly WorkflowStage[] = [], phase?: string | null) {
   const lane = requestLane(stages);
   const work = stages.filter((stage) => stage.kind === 'work' && stage.lane === lane);
+  const running = work.find(({ status }) => status === 'running');
+  if (running) return name(running.id);
   const reviewed = work.find((stage) => reviewFor(stage, stages)?.status === 'waiting');
   if (reviewed) return finished(reviewed);
   const active = work.find(({ status }) => NODE[status] === 'current');

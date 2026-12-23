@@ -6,7 +6,9 @@ import { currentStep, workflowPercent, type WorkflowStage } from './WorkflowProg
 
 /** What the task's feeds say about it. Each is absent until its own read succeeds. */
 export type TaskFacts = {
-  detail?: Pick<TicketDetailView, 'status' | 'phase' | 'running'> & Partial<Pick<TicketDetailView, 'timeline'>>;
+  detail?: Pick<TicketDetailView, 'status' | 'phase' | 'running'>;
+  /** What happened to the task, oldest first. */
+  timeline?: readonly { at: string }[];
   worker?: Pick<WorkerBuild, 'percent' | 'startedAt' | 'elapsedSeconds'>;
   item?: Pick<BuildOrderTicket, 'progress_percent'>;
   stages?: readonly WorkflowStage[];
@@ -53,23 +55,22 @@ function timeLeft({ detail, stages = [], etaSeconds }: TaskFacts) {
 const REVIEW = new Set(['waiting_on_creator', 'human_review']);
 
 /** How long the task has run, or took from its first event to its last. */
-function timeSpent({ detail, worker }: TaskFacts, now: number) {
+function timeSpent({ detail, worker, timeline = [] }: TaskFacts, now: number) {
   const between = (from?: string, to = now) => (to - Date.parse(from ?? '')) / 1000;
   const done = detail?.status === 'done';
   if (!done && !detail?.running && !REVIEW.has(detail?.status ?? '')) return undefined;
-  const events = detail?.timeline ?? [];
   const seconds = done
-    ? between(events[0]?.at, Date.parse(events.at(-1)?.at ?? ''))
+    ? between(timeline[0]?.at, Date.parse(timeline.at(-1)?.at ?? ''))
     : (worker?.elapsedSeconds ?? between(worker?.startedAt));
   return seconds > 0 ? `${done ? 'Took' : 'Running'} ${duration(seconds)}` : undefined;
 }
 
 /** The facts beside a task's state, those of the approved card: its step, how long it has run and the time left. */
-export function taskFacts({ detail, worker, stages, etaSeconds }: TaskFacts, now = Date.now()) {
+export function taskFacts({ detail, worker, timeline, stages, etaSeconds }: TaskFacts, now = Date.now()) {
   const done = detail?.status === 'done';
   return [
     done ? currentStep(stages?.filter(({ status }) => status === 'completed')) : currentStep(stages, detail?.phase),
-    timeSpent({ detail, worker }, now),
+    timeSpent({ detail, worker, timeline }, now),
     timeLeft({ detail, stages, etaSeconds }),
   ].filter((fact): fact is string => Boolean(fact));
 }
