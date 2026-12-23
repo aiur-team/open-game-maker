@@ -168,8 +168,9 @@ describe('short game links', () => {
     const router = renderAt('/blobs/review/2');
 
     expect(await screen.findByText('Deck for d_two')).toBeVisible();
-    // The deck's only controls are its votes (#631); the arrows wait on the sent screen.
-    expect(screen.queryByRole('link', { name: 'Previous question' })).toBeNull();
+    // The arrows also lead on without an answer, in place of the picture review's Skip (#2956).
+    expect(screen.getByRole('link', { name: 'Previous question' })).toHaveAttribute('href', '/blobs/review/1');
+    expect(screen.getByRole('link', { name: 'Next question' })).toHaveAttribute('href', '/blobs/review/3');
 
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
     serve([command('d_one', 1), command('d_three', 3)]);

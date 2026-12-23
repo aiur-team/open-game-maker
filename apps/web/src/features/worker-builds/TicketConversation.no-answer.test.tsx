@@ -41,7 +41,8 @@ async function openTask() {
     { proof: true },
   );
   const answering = fetch;
-  const client = new QueryClient();
+  /* A retry waits for seconds, and `poll` waits for every answer. */
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <TicketConversation
