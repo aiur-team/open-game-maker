@@ -3,6 +3,7 @@ import type { Round } from '../../routes/review/RoundReviews';
 import type { TaskContext } from './taskScopes';
 import { ledgerChoice, ledgerSummary, matchesLedger, pairLedgerAnswers } from '../worker-builds/decision-choice';
 import { commandSource } from '../worker-builds/review-command';
+import { answersRound, roundAsks } from '../worker-builds/ticket-rounds';
 import type { SessionAnsweredCommand } from '../worker-builds/useAnsweredReviews';
 
 export type TaskHistoryItem = {
@@ -59,7 +60,7 @@ export function taskHistory(
   const paired = new Set(matches.values());
   // AppTaskScopes shows `Round n · age` for answers too: take n from the review round that asked the decision.
   const answeredRound = (decisionId: string) => {
-    const round = rounds.find((item) => item.decisionIds?.includes(decisionId))?.round;
+    const round = rounds.find((item) => roundAsks(item, decisionId))?.round;
     return round ? `Round ${round}` : undefined;
   };
   const items: TaskHistoryItem[] = [
@@ -95,12 +96,8 @@ export function taskHistory(
     })),
     ...rounds
       .filter((round) => round.verdict || round.superseded)
-      // A round without its own verdict shows once: as the ledger answer that answered it.
-      .filter(
-        (round) =>
-          (round.verdict && round.verdict !== 'dismissed') ||
-          !answered.some((entry) => round.decisionIds?.includes(entry.decision_id)),
-      )
+      // An answered round shows once: as the ledger answer that answered it.
+      .filter((round) => !answered.some((entry) => answersRound(round, entry)))
       .map((round) => ({
         id: `round:${round.id}`,
         title: round.question || 'Review this round',

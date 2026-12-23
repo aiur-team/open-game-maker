@@ -10,6 +10,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { isReviewAdmin } from '../games/review-admin.js';
+import { roundDecisions } from '../review-rounds/task-links.js';
 import { listTicketReviews } from '../reviews/store.js';
 import { pageConversation, type ConversationEntry } from './conversation-page.js';
 import { sentMessages } from './creator-messages.js';
@@ -63,7 +64,7 @@ function creatorReviews(deps: Deps, gameId: string, ticket: string): Conversatio
         round.verdictAt &&
         !ledger.some((review) => {
           try {
-            return (JSON.parse(round.decisionIds) as string[]).includes(review.decision_id);
+            return Object.values(roundDecisions(deps.db, round)).flat().includes(review.decision_id);
           } catch {
             return false;
           }

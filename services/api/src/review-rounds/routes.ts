@@ -19,6 +19,7 @@ import { recordOlderFeedback } from './older-feedback.js';
 import { newestBuild } from '../artifacts/published.js';
 import missingMediaRoutes from './missing-media.js';
 import { checkedLinks } from './checked-links.js';
+import { roundDecisions } from './task-links.js';
 export const prefix = '/api/v1';
 const Answer = z
   .object({
@@ -214,7 +215,7 @@ export default new Hono<ApiBindings>()
           question: round.question,
           works: JSON.parse(round.works) as string[],
           limitations: JSON.parse(round.limitations) as string[],
-          decisionIds: JSON.parse(round.decisionIds) as string[],
+          ...roundDecisions(deps.db, round),
           clipStatus: round.clipStatus,
           sourceTickets: JSON.parse(round.sourceTickets) as string[],
           ...checkedLinks({ candidatePlay, checkedPlay, checkPlay, candidateSlice, checkSlice }),

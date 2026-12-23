@@ -22,7 +22,9 @@ export type Round = {
   track?: string;
   works?: string[];
   limitations?: string[];
+  /** The design decisions the round names, and the Commands that asked for it. */
   decisionIds?: string[];
+  commandIds?: string[];
   sourceTickets?: string[];
   clipStatus?: 'captured' | 'unchecked' | null;
   playUrl?: string | null;

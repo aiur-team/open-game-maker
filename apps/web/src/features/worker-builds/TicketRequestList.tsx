@@ -1,6 +1,7 @@
 import { GlassTaskCard, GlassTaskRows, GlassTaskSection } from '../../components/glass';
 import { withoutLinks } from '../commands-inbox/review';
 import { optionImage, roundImage } from './ticket-thread';
+import { roundAsks } from './ticket-rounds';
 import { isOriginal } from './review-matrix-rows';
 import { roundLabel } from './review-card-model';
 import { reviewAge } from '../game-menu/review-age';
@@ -32,8 +33,7 @@ function RequestRow({
   const round =
     entry.kind === 'review' && entry.item.kind !== 'standalone-preview'
       ? entry.item.round
-      : command &&
-        rounds.find((item) => item.id === command?.review_round_id || item.decisionIds?.includes(command.decision_id));
+      : command && rounds.find((item) => item.id === command?.review_round_id || roundAsks(item, command.decision_id));
   const title =
     command?.question ??
     round?.question ??

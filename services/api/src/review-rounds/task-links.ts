@@ -26,6 +26,23 @@ export function isTaskRetired(db: Db, gameId: string, kind: 'round' | 'preview',
   );
 }
 
+/** The design decisions a round names, and the Commands that asked for it: its answer is saved under a Command's id. */
+export const roundDecisions = (db: Db, round: ReviewRound) => ({
+  decisionIds: JSON.parse(round.decisionIds) as string[],
+  commandIds: db
+    .select({ id: schema.reviewTaskLinks.commandId })
+    .from(schema.reviewTaskLinks)
+    .where(
+      and(
+        eq(schema.reviewTaskLinks.gameId, round.gameId),
+        eq(schema.reviewTaskLinks.kind, 'round'),
+        eq(schema.reviewTaskLinks.itemId, round.id),
+      ),
+    )
+    .all()
+    .map(({ id }) => id),
+});
+
 // This seam accepts only an observed, ticket-matched daemon Command; creation belongs to aiur when its API exists.
 export function linkObservedReviewCommand(
   db: Db,

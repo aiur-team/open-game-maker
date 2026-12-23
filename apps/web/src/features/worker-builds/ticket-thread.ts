@@ -7,6 +7,7 @@ import type { TicketMessage } from './TicketConversationMessages';
 import type { SessionAnsweredCommand } from './useAnsweredReviews';
 import type { WorkerReview } from './useWorkerReviews';
 import { isRoundVerdictCommand } from './review-command';
+import { roundAsks } from './ticket-rounds';
 
 type Row = { kind: string; at: string; item: object };
 export type MessageEntry = { kind: 'message'; at: string; item: TicketMessage; key: string };
@@ -17,13 +18,13 @@ const isOpen = ({ kind }: { kind: string }) => kind === 'command' || kind === 'r
 
 /** What a row stands for: its own request, the decision it answered, or the decisions its round asked. */
 function decisionsOf(item: object): string[] {
-  const { command_id, decision_id, decisionId, decisionIds, taskCommand, round } = item as Partial<GameCommand> & {
+  const { command_id, decision_id, decisionId, taskCommand, round, ...own } = item as Partial<GameCommand> & {
     decisionId?: string;
     taskCommand?: GameCommand;
     round?: Round;
-  } & Pick<Round, 'decisionIds'>;
+  } & Pick<Round, 'commandIds' | 'decisionIds'>;
   const ids = [command_id, decision_id, decisionId, taskCommand?.command_id, taskCommand?.decision_id];
-  return [...ids, ...(decisionIds ?? []), ...(round?.decisionIds ?? [])].filter(
+  return [...ids, ...[own, round].flatMap((asked) => [asked?.commandIds, asked?.decisionIds].flat())].filter(
     (id) => id !== undefined && id !== '',
   ) as string[];
 }
@@ -115,12 +116,12 @@ export function askedByCommand(
   commands: readonly (Pick<GameCommand, 'decision_id' | 'review_round_id' | 'options'> & { answeredAt?: string })[],
 ): boolean {
   if (review.kind !== 'round') return false;
-  const { id, decisionIds, media, postedAt, buildId, playUrl, sliceUrl } = review.round;
+  const { id, media, postedAt, buildId, playUrl, sliceUrl } = review.round;
   if (buildId || playUrl || sliceUrl) return false;
   return commands.some(
     (command) =>
       (command.review_round_id === id ||
-        (decisionIds?.includes(command.decision_id) &&
+        (roundAsks(review.round, command.decision_id) &&
           !(command.answeredAt && postedAt && time(command.answeredAt) < time(postedAt)))) &&
       (!isRoundVerdictCommand(command) || Boolean(command.answeredAt)) &&
       (!media.length || command.options.some(optionImage)),

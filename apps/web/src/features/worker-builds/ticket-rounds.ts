@@ -1,5 +1,20 @@
+import type { CommandReviewEntry } from '@ogm/contracts/browser';
 import { api } from '../../lib/api/client';
 import type { Round } from '../../routes/review/RoundReviews';
+
+/** Whether a round was asked by this Command: a saved answer names only its Command. */
+export const roundAsks = ({ commandIds, decisionIds }: Pick<Round, 'commandIds' | 'decisionIds'>, command: string) =>
+  [commandIds, decisionIds].some((ids) => ids?.includes(command));
+
+/**
+ * Whether a saved answer is the round's own, so that both show once. It falls between the round and its verdict; another
+ * one reused the decision's id.
+ */
+export const answersRound = (round: Round, { decision_id, at }: Pick<CommandReviewEntry, 'decision_id' | 'at'>) =>
+  roundAsks(round, decision_id) &&
+  (!round.verdict ||
+    round.verdict === 'dismissed' ||
+    (Date.parse(at) >= Date.parse(round.postedAt ?? '') && Date.parse(at) <= Date.parse(round.verdictAt ?? '')));
 
 /** Every review round of one task, answered or open, with the previews its notes changed. */
 export const ticketRounds = (

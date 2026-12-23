@@ -8,6 +8,7 @@ import { buildAnswerRows } from '../worker-builds/ReviewInboxAnswers';
 import { TicketConversation, type ConversationTarget } from '../worker-builds/TicketConversation';
 import { commandConversation } from '../worker-builds/review-conversation-target';
 import { commandReviewKey } from '../worker-builds/review-row-key';
+import { roundAsks } from '../worker-builds/ticket-rounds';
 import { choiceLabel, ledgerChoice, ledgerSummary, pairLedgerAnswers } from '../worker-builds/decision-choice';
 import { commandCardDraft, commandCardItems } from '../worker-builds/command-card-adapter';
 import { reviewOutcome } from '../worker-builds/review-card-model';
@@ -77,8 +78,7 @@ export function usePastRequests({
     }
     const gameId = saved?.game_id ?? (session && 'game_id' in session.command ? session.command.game_id : 'core');
     const decision = saved?.decision_id ?? session?.command.decision_id ?? '';
-    const round =
-      session?.command.taskRound ?? rounds?.find(({ decisionIds }) => decisionIds?.includes(decision))?.round;
+    const round = session?.command.taskRound ?? rounds?.find((item) => roundAsks(item, decision))?.round;
     return {
       key,
       node: (

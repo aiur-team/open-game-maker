@@ -20,7 +20,7 @@ import { ConversationReviewRows } from './ConversationReviewRows';
 import { commandSource } from './review-command';
 import { readPreviewHistory, rememberPreviewHistory } from './preview-history';
 import { recentReviewAnswer, type RecentTicketAnswer } from './review-conversation-target';
-import { ticketRounds } from './ticket-rounds';
+import { answersRound, ticketRounds } from './ticket-rounds';
 import {
   readSessionCommands,
   rememberScopedAnswer,
@@ -276,13 +276,7 @@ function showsRound(
   reviewsKnown: boolean,
   open: readonly WorkerReview[],
 ) {
-  // The verdict's own ledger answer falls between the round and its verdict; another one reused the decision id.
-  const own = (entry: CommandReviewEntry) =>
-    !round.verdict ||
-    round.verdict === 'dismissed' ||
-    (Date.parse(entry.at) >= Date.parse(round.postedAt ?? '') &&
-      Date.parse(entry.at) <= Date.parse(round.verdictAt ?? ''));
-  if (answered.some((entry) => round.decisionIds?.includes(entry.decision_id) && own(entry))) return false;
+  if (answered.some((entry) => answersRound(round, entry))) return false;
   return (
     Boolean(round.verdict) ||
     (reviewsKnown && !open.some((review) => review.kind !== 'standalone-preview' && review.round.id === round.id))

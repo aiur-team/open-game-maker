@@ -194,7 +194,7 @@ it.each([
 // The approved board has the round beside the age. A saved answer alone doesn't know it, and a wrong one is worse than none.
 it('says which round a past request was when a round names it', () => {
   answered.savedCommands = [saved('hall'), saved('gate')];
-  show({ gameRounds: [{ id: 'r1', ticket: '7', round: 3, question: null, media: [], decisionIds: ['hall'] }] });
+  show({ gameRounds: [{ id: 'r1', ticket: '7', round: 3, question: null, media: [], commandIds: ['hall'] }] });
   fireEvent.click(screen.getByRole('button', { name: 'Past Requests 2' }));
   const row = (id: string) => screen.getByRole('button', { name: `Open past request: Question ${id}` });
   expect(row('hall')).toHaveTextContent(/Round 3 · /u);
