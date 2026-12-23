@@ -193,8 +193,10 @@ test('takes a room code from the keyboard in a narrow window, and gives a contro
     for (const button of buttons) await pressPad(page, button);
   };
   // From 1 past Q, A and Shift to the key that brings the symbols, then up to them.
+  const place = await dialog.locator('.ogm-text-entry-field').boundingBox();
   await press('down', 'down', 'down', 'down', 'south');
   await expect(key('Q')).toBeHidden();
+  expect(await dialog.locator('.ogm-text-entry-field').boundingBox()).toEqual(place);
   await expect(key('Letters')).toBeFocused();
   await shot('code-computer-symbols');
   await press('up', 'south', 'down', 'south');

@@ -176,6 +176,9 @@ export const TEXT_ENTRY_CSS = `
 .ogm-text-entry-grid {
   display: grid;
   grid-template-columns: repeat(var(--te-columns), minmax(0, 1fr));
+  /* A page of few symbols keeps the height of the letters. */
+  --te-row: var(--te-key-height);
+  grid-template-rows: repeat(var(--te-rows), var(--te-row));
   gap: 6px;
   /* Room for the ring around the outer keys. */
   width: calc(100% + 2 * var(--te-focus-width));
@@ -189,7 +192,7 @@ export const TEXT_ENTRY_CSS = `
 .ogm-handheld-text-entry .ogm-text-entry-key {
   display: grid;
   place-items: center;
-  height: var(--te-key-height);
+  height: var(--te-row);
   padding: 0;
   border: 0;
   border-radius: var(--ogm-radius-sm, 12px);
@@ -299,8 +302,8 @@ export const TEXT_ENTRY_CSS = `
 }
 /* On a phone held sideways, a keyboard with a row of digits still fits without scrolling. */
 @media (max-height: 440px) {
-  .ogm-handheld-text-entry .ogm-text-entry-key {
-    height: clamp(30px, calc((100cqh - 194px) / var(--te-rows) - 6px), var(--te-key-height));
+  .ogm-text-entry-letters .ogm-text-entry-grid {
+    --te-row: clamp(30px, calc((100cqh - 194px) / var(--te-rows) - 6px), var(--te-key-height));
   }
 }
 /* A phone held sideways can have less than two rows left above its keyboard: then everything stands in one. */
