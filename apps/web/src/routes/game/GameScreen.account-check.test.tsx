@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it } from 'vitest';
 
@@ -86,6 +86,27 @@ it('keeps the editor and its game open while checks get no answer', async () => 
   expect(host.controller.dispose).not.toHaveBeenCalled();
   expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
   expect(editorApi.releaseLease).not.toHaveBeenCalled();
+});
+
+/* The page reads the design again once the browser is back online. It started the game and the session again, and the
+   edits that waited for the server were lost with it (#3911). */
+it('keeps the editor and its game open when the connection is back and the design has changed', async () => {
+  await openGame('/g/game?mode=edit');
+  await waitFor(() => expect(editorApi.openTransactionStream).toHaveBeenCalledTimes(1));
+  const changed = { ...((await editorApi.getDesignSnapshot()) as object), rev: 5 };
+  editorApi.getDesignSnapshot.mockClear().mockResolvedValue(changed);
+  await act(async () => {
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  await waitFor(() => expect(editorApi.getDesignSnapshot).toHaveBeenCalledTimes(1));
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+  expect(editorApi.acquireLease).toHaveBeenCalledTimes(1);
+  expect(editorApi.releaseLease).not.toHaveBeenCalled();
+  expect(host.controller.dispose).not.toHaveBeenCalled();
+  expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
 });
 
 it.each(['/g/game', '/g/game?mode=edit'])(
