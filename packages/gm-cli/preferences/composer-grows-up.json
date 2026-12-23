@@ -1,0 +1,15 @@
+{
+  "id": "composer-grows-up",
+  "date": "2026-12-22",
+  "quote": "also when input is multi line, leave the + and up at bottom corners and expand the text area up",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3791#issuecomment-7962712552",
+  "scope": "role:ui",
+  "topic": "composer-several-lines",
+  "value": "buttons-stay-in-the-bottom-corners-and-the-text-grows-up",
+  "owner_ticket": 3791,
+  "check": {
+    "kind": "review-only",
+    "reason": "A browser test measures the shared composer in the editor's chat. Review any new message field for the same behaviour."
+  },
+  "status": "active"
+}

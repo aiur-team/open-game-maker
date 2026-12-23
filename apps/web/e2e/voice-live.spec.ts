@@ -1,7 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { installEditVoiceFixture } from './support/edit-voice-fixture';
 import { artifactShot } from './support/artifact-shot';
+import { bubbleMargins } from './support/bubble-margins';
+import { job, message } from './support/build-chat-fixtures';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.skip(({ isMobile }) => !isMobile, 'Exercises the Edit chat on the phone project');
@@ -90,6 +92,45 @@ test('VoiceLive returns to the conversation when the voice service ends the call
     page.getByRole('log', { name: 'Live voice conversation' }).getByText('Save that crossing.'),
   ).toBeVisible();
 });
+
+// #3793: once a call was over, its lines ran from one side of the chat to the other.
+test("the lines of a call keep the chat's side margins once it is over, as typed lines do", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const session = await installEditVoiceFixture(page, installTypedLines);
+  await session.start();
+  session.send({ type: 'transcript', kind: 'final', text: 'Add a ladder to the tower.' });
+  session.send({ type: 'agent_text', turn_id: 'builder-1', text: 'I can add a ladder by the door.', final: true });
+  await expect(session.voice.getByText('I can add a ladder by the door.')).toBeVisible();
+  await session.voice.getByRole('button', { name: 'End', exact: true }).click();
+
+  const chat = page.locator('.edit-workspace-chat');
+  await expect(chat.getByText('I can add a ladder by the door.')).toBeVisible();
+  await expect(chat.getByText('The door is lit.')).toBeVisible();
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // ChatA.dc.html's `.chat-thread`.
+    await expect
+      .poll(() => bubbleMargins(chat), { message: `${width}x${height}` })
+      .toEqual({ agent: [14], creator: [14] });
+  }
+});
+
+/** A running task whose chat already has a typed line and its answer. */
+async function installTypedLines(page: Page) {
+  const task = { ...job, gameId: 'game', aiurIssueNumber: null };
+  await page.route('**/api/v1/jobs?gameId=*', (route) => route.fulfill({ json: { jobs: [task] } }));
+  const lines = [
+    message('m_1', 'text', { actor: 'creator', text: 'Light the door.' }),
+    message('m_2', 'text', { text: 'The door is lit.' }),
+  ].map((line, index) => `id: ${index + 1}\nevent: message\ndata: ${JSON.stringify(line)}\n\n`);
+  await page.route(`**/api/v1/jobs/${job.id}/chat*`, (route) =>
+    route.fulfill({ contentType: 'text/event-stream', body: lines.join('') }),
+  );
+}
 
 test('VoiceLive lights the reply as its audio plays', async ({ page }, testInfo) => {
   const session = await installEditVoiceFixture(page);

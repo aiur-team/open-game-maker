@@ -230,8 +230,13 @@ message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATIO
 hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/state/ogm/conversation-codex`, created
 at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
 ~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
-and `ms`) and a fallback's answer (`conversation_backend_answered`). `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
-hours. The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks
+and `ms`) and a fallback's answer (`conversation_backend_answered`). A maker can send 60 messages and 20 pictures an
+hour, and `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps their answered turns per 24 hours. The instance owner
+(`OGM_INSTANCE_OWNER_ID`), admins and maintainers have none of these limits (Kevin, 2026-12-22). They wait only after 20
+messages in one minute, also in a task's chat, until that minute is over: nobody writes this fast, but a page that sends
+by itself does. When one of them passes 500 answers in 24 hours, counted since the API started, it logs
+`conversation_sender_busy` with their user id and no message text: look for such a page.
+The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks
 as a change request starts one job (`chat:<turn>`, counted against the owner's allowance); no other chat answer files
 work. Images the owner attaches are re-encoded to WebP and passed to the CLI with the turn.
 The same switch answers New Game's talk step without aiur. Each draft message gets one turn, and the turn that agrees the
