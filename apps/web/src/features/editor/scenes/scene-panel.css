@@ -3,8 +3,6 @@
    glass-editor-board.css. */
 .ev .set > .ogm-glass-input {
   height: 44px;
-  border-color: var(--rule);
-  box-shadow: none;
 }
 /* Its ring, inside the panel's scrolling body, which would cut it off at the top. */
 .ev .set > .ogm-glass-input:first-child {

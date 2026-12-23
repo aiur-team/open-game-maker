@@ -1,20 +1,21 @@
-/* ChatComposer.dc.html, the one message box of every chat: `.rim .cbox.pane` and its `.orb.sm` buttons (glass.css, chat.css). */
+/* ChatComposer.dc.html, the one message box of every chat. The box is flat, as every input box (Kevin 12-22, on core
+   2956's `.rv-ft`): an even thin line, no rim, no shadow. Its `.orb.sm` buttons (glass.css, chat.css). */
 .ogm-glass-composer {
   --ogm-chat-card-fill-strong: var(--ogm-component-voice-card-fill);
   --ogm-role-focus: var(--ogm-role-chat);
   --focus-ring: var(--ogm-role-chat);
-  --aiur-composer-bg: var(--ogm-glass-fill);
+  --aiur-composer-bg: var(--ogm-component-field-fill);
   --aiur-composer-fg: var(--ogm-ink-ink);
   --aiur-composer-muted: var(--ogm-component-composer-placeholder);
   --aiur-composer-interim: color-mix(in srgb, var(--ogm-ink-ink) 50%, transparent);
-  --aiur-composer-line: var(--ogm-component-border-light-tb);
+  --aiur-composer-line: var(--ogm-ink-rule);
   --aiur-composer-button-bg: var(--ogm-glass-gloss), var(--ogm-component-orb-fill);
   --aiur-composer-accent: var(--ogm-role-chat);
   --aiur-composer-on-accent: var(--ogm-ink-dark);
   --aiur-composer-focus: var(--ogm-role-chat);
   --aiur-composer-radius: 26px;
   --aiur-composer-font: var(--ogm-font-body);
-  --aiur-composer-shadow: var(--ogm-component-composer-shadow);
+  --aiur-composer-shadow: inset 0 0 0 1px var(--ogm-ink-rule);
   --aiur-composer-button-size: 40px;
   --aiur-composer-caption-height: 66px;
   --aiur-composer-padding: 6px;
@@ -54,9 +55,8 @@
   backdrop-filter: var(--ogm-component-orb-blur);
 }
 
-/* The rim goes around in one blended ring, as on every other glass control (glass.css), on the box and on its buttons.
+/* The rim goes around in one blended ring, as on every other glass control (glass.css), on the box's buttons.
    Talk live and Send have none: the board clips theirs (`.vx`). */
-.ogm-glass-composer aiur-composer::part(card)::before,
 .ogm-glass-composer aiur-composer::part(attach)::after,
 .ogm-glass-composer aiur-composer::part(cancel)::after,
 .ogm-glass-composer aiur-composer::part(mic)::after,
@@ -77,9 +77,6 @@
     var(--ogm-component-mask-gradient) content-box,
     var(--ogm-component-mask-gradient);
   mask-composite: exclude;
-}
-.ogm-glass-composer aiur-composer::part(card)::before {
-  inset: 0;
 }
 
 .ogm-glass-composer aiur-composer::part(send),

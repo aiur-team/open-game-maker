@@ -80,7 +80,7 @@ describe('job graph', () => {
     try {
       writeFileSync(log, '');
       writeFileSync(
-        join(dir, 'pnpm'),
+        join(dir, 'bash'),
         '#!/bin/sh\nprintf "playwright\\n" >> "$SETUP_LOG"\nexit "$PLAYWRIGHT_STATUS"\n',
         {
           mode: 0o755,

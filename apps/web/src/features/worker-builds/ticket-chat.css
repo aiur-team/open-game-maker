@@ -147,12 +147,6 @@
   margin: 0 12px 18px;
 }
 
-/* The board's `.cbox.pane`: glass.css --glass-fill, no card gloss. */
-.ticket-chat .ogm-glass-composer,
-.ogm-board.tkm .ogm-glass-composer {
-  --aiur-composer-bg: var(--access-art-30);
-}
-
 /* The Activity ticket dialog is the same pane: full screen on phones, the 420px right-hand pane from 700px up. */
 .ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog.ticket-chat {
   display: flex;

@@ -390,7 +390,7 @@ jobs:
         run: |
           browser_package=$(grep -rls '"test:browser"' --include=package.json apps packages services skills templates 2>/dev/null | head -n 1)
           if [[ -n "$browser_package" ]]; then
-            pnpm --dir "$(dirname "$browser_package")" exec playwright install --with-deps chromium
+            bash .github/scripts/browser-deps.sh "$(dirname "$browser_package")" chromium
             read -r -a filters <<< "$BROWSER_FILTER"
             test_args=()
             if [[ -n "$BROWSER_TEST_FILES" ]]; then

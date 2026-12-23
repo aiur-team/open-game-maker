@@ -501,9 +501,9 @@ test('build composer fits the shared controls through dictation and live voice',
   expect(idleMic).not.toBeNull();
   expect(idleMic!.width).toBe(40);
   await expect(card).toHaveCSS('border-radius', '26px');
-  await expect
-    .poll(() => card.evaluate((element) => getComputedStyle(element, '::before').backgroundImage))
-    .toContain('gradient(');
+  await expect(card).toHaveCSS('background-color', 'rgba(15, 14, 22, 0.45)');
+  await expect(card).toHaveCSS('box-shadow', 'rgba(242, 234, 214, 0.14) 0px 0px 0px 1px inset');
+  expect(await card.evaluate((element) => getComputedStyle(element, '::before').backgroundImage)).toBe('none');
   await expect(attach).toBeVisible();
 
   await mic.click();
