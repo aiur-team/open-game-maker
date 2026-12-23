@@ -63,5 +63,10 @@
       }
     ]
   },
-  "question": "Long credits open smaller than today and need one press for the full height. Keep it so? Recommended: yes, because you asked to be able to expand them."
+  "question": "Long credits open smaller than today and need one press for the full height. Keep it so? Recommended: yes, because you asked to be able to expand them.",
+  "design_flow": "Type a name in a game, and the credits",
+  "design_base": [
+    "docs/design/ux-canvas/project/PlayerName.dc.html",
+    "docs/design/ux-canvas/project/Player.dc.html"
+  ]
 }

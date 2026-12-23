@@ -60,5 +60,12 @@
         "response": "No limit for you and your admins. A page that sends by itself pauses after 20 messages in one minute."
       }
     ]
-  }
+  },
+  "design_flow": "Chat and message box",
+  "design_base": [
+    "docs/design/ux-canvas/project/V2CellarArena.dc.html",
+    "core-3518-chat-markdown",
+    "core-3662-chat-headers",
+    "core-3600-sign-in-inside-chat"
+  ]
 }
