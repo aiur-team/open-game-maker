@@ -1,4 +1,5 @@
 import type { FidelityPhase } from '@ogm/contracts';
+import './command-review-card.css';
 
 export const RUNG_LABEL = {
   mock: 'Mock',

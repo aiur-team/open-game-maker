@@ -44,9 +44,38 @@ it('keeps finished rows behind a button and opens them in line, under the open o
   expect(screen.queryByText('Done')).toBeNull();
 });
 
+// WorkflowProgress.dc.html, approved 2026-12-23: on a task's own page the button stands under the request.
+it('puts the button under the open rows when asked', () => {
+  render(
+    <GlassTaskSection label="Requests" past={{ label: 'Past Requests', count: 1, rows: [row('Done')], below: true }}>
+      <GlassTaskRows rows={[row('Open')]} />
+    </GlassTaskSection>,
+  );
+  const past = screen.getByRole('button', { name: 'Past Requests 1' });
+  expect(screen.getByText('Open').compareDocumentPosition(past)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  fireEvent.click(past);
+  expect(past.compareDocumentPosition(screen.getByText('Done'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
 it('has no button when nothing is finished', () => {
   render(<GlassTaskSection label="Requests" count={0} past={{ label: 'Past Requests', count: 0, rows: [] }} />);
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+// AppTaskScopes.dc.html, which Kevin called correct on 2026-12-23: one list for every game, named by game inside.
+it('names a group above its first row, also when that row is open', () => {
+  const rows = [{ ...row('A'), group: 'Helm' }, { ...row('B', true), group: 'Cellar' }, row('C')];
+  const { container } = render(<GlassTaskRows attention rows={rows} />);
+  expect([...container.children].map((part) => [part.className, part.textContent])).toEqual([
+    ['task-rows attention', 'HelmA'],
+    ['cap', 'Cellar'],
+    ['', 'B'],
+    ['task-rows attention', 'C'],
+  ]);
+  expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+    'Helm',
+    'Cellar',
+  ]);
 });
 
 it('stands an opened request on its own between the lists that wait', () => {
@@ -161,6 +190,24 @@ it('keeps the message bar out of reach while a request is open over it', () => {
   expect(screen.getByLabelText('Message').closest('[inert]')).toBeNull();
 });
 
+// A task that opens with a request waiting must not show the message bar under it first and then fold it away.
+it('puts a request that arrives in the message bar’s place at once, and lets its arrow move the two', () => {
+  const finish = vi.fn();
+  const dock = (active: boolean, open: boolean) => (
+    <GlassReviewDock active={active} open={open} dockRef={() => {}}>
+      <textarea aria-label="Message" />
+    </GlassReviewDock>
+  );
+  const { container, rerender } = render(dock(false, false));
+  // jsdom has no animations, so the bar gets one that never ends by itself.
+  Object.assign(container.querySelector('.cfold')!, { getAnimations: () => [{ finish }] });
+  rerender(dock(true, true));
+  expect(finish).toHaveBeenCalledOnce();
+  rerender(dock(true, false));
+  rerender(dock(true, true));
+  expect(finish).toHaveBeenCalledOnce();
+});
+
 it('hides the bar on the other tab, even while a request is open in it', () => {
   const style = document.createElement('style');
   style.textContent = readFileSync(resolve(import.meta.dirname, 'glass-review-thread.css'), 'utf8');
@@ -195,17 +242,20 @@ it('leads from a reply to what it answers, only where the chat holds it', () => 
   expect(screen.getByText('The doors sit now.')).toBeVisible();
 });
 
-// Kevin 2026-12-22: one progress bar, with its percent beside it.
-it('shows one bar with its percent, and none while the progress is unknown', () => {
-  const card = (percent?: number) => (
+// Kevin 2026-12-22: one progress bar with its percent beside it, "always", and "N/A if an error occurred".
+it('shows one bar with its percent, N/A when that is not known, and neither while it loads', () => {
+  const card = (percent?: number | null) => (
     <GlassTaskContext status={{ tone: 'work', label: 'Working' }} facts={['Running 35 min']} percent={percent} />
   );
   const { rerender } = render(card(54.6));
   expect(screen.getAllByRole('progressbar', { name: 'Task progress' })).toHaveLength(1);
   expect(screen.getByText('55%')).toBeVisible();
+  rerender(card(null));
+  expect(screen.getByRole('progressbar', { name: 'Task progress' })).toHaveAttribute('aria-valuetext', 'N/A');
+  expect(screen.getByText('N/A')).toBeVisible();
   rerender(card());
   expect(screen.queryByRole('progressbar')).toBeNull();
-  expect(screen.queryByText(/%$/u)).toBeNull();
+  expect(screen.queryByText(/%$|N\/A/u)).toBeNull();
 });
 
 // Loading the app again would lose the chat behind the game, so only a page the server answers is a plain link.

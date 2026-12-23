@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { WorkWorkflow, WorkWorkflowStage, WorkStageStatus } from '@ogm/contracts';
 
-import { GlassProgress } from '../../components/glass';
+import { GlassProgress, GlassStatus, GlassTaskSection } from '../../components/glass';
 import './workflow-progress.css';
 
 /* The board's own inline SVGs (WorkflowProgress.dc.html line 105): the tick, Build's house and the review eye. */
@@ -34,7 +34,7 @@ const EYE = svg(
 export type WorkflowStage = WorkWorkflowStage;
 export type WorkflowView = Omit<WorkWorkflow, 'ref'> & { request?: string | null };
 
-const NAMES: Record<string, string> = { implementation: 'Build', verification: 'Check' };
+const NAMES: Record<string, string> = { implementation: 'Build', verification: 'Check', ci: 'CI' };
 const STATUS: Record<WorkStageStatus, string> = {
   pending: 'waiting to start',
   ready: 'ready to start',
@@ -57,34 +57,56 @@ const NODE: Record<WorkStageStatus, 'done' | 'current' | 'future'> = {
 };
 const name = (value: string) => NAMES[value] ?? value.replaceAll(/[_-]+/g, ' ').replace(/^./, (s) => s.toUpperCase());
 
-function timeEstimate(seconds: number | null | undefined) {
-  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return undefined;
-  const minutes = Math.ceil(seconds / 60);
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  const duration = hours ? `${hours} h${remainder ? ` ${remainder} min` : ''}` : `${minutes} min`;
-  return `About ${duration}`;
-}
-
-export function workflowPercent(stages: WorkflowStage[]) {
+export function workflowPercent(stages: readonly WorkflowStage[]) {
   const counted = stages.filter((stage) => stage.status !== 'skipped');
   return counted.length
     ? Math.round((counted.filter((stage) => stage.status === 'completed').length * 100) / counted.length)
     : 0;
 }
 
-function reviewFor(stage: WorkflowStage, stages: WorkflowStage[]) {
+/** The lane of the task's own request. Work done beside it has lanes of its own. */
+const requestLane = (stages: readonly WorkflowStage[]) => {
+  const work = stages.filter(({ kind }) => kind === 'work');
+  return work.some(({ lane }) => lane === 'request') ? 'request' : work[0]?.lane;
+};
+
+/** Kevin 2026-12-22: stages show only for a task that has a workflow. One stage is only the work itself. */
+export const hasWorkflow = (stages: readonly WorkflowStage[] = []) => {
+  const lane = requestLane(stages);
+  return (
+    stages.filter((stage) => stage.kind === 'work' && stage.lane === lane && stage.status !== 'skipped').length > 1
+  );
+};
+
+function reviewFor(stage: WorkflowStage, stages: readonly WorkflowStage[]) {
   const gates = stages.filter(
     (other) => other.kind === 'gate' && other.lane === stage.lane && other.needs.includes(stage.id),
   );
   return gates.find((gate) => gate.status === 'waiting') ?? gates[0];
 }
 
+const finished = ({ id }: WorkflowStage) => `${name(id)} ${id === 'verification' || id === 'ci' ? 'passed' : 'done'}`;
+
+/** The step a task is at, in the words of its card: "Build", "Build done" while its review waits, "Check passed". */
+export function currentStep(stages: readonly WorkflowStage[] = [], phase?: string | null) {
+  const lane = requestLane(stages);
+  const work = stages.filter((stage) => stage.kind === 'work' && stage.lane === lane);
+  const running = work.find(({ status }) => status === 'running');
+  if (running) return name(running.id);
+  const reviewed = work.find((stage) => reviewFor(stage, stages)?.status === 'waiting');
+  if (reviewed) return finished(reviewed);
+  const active = work.find(({ status }) => NODE[status] === 'current');
+  if (active) return name(active.id);
+  const last = work.filter(({ status }) => status === 'completed').at(-1);
+  return last ? finished(last) : phase ? name(phase) : '';
+}
+
 /* WorkflowProgress.dc.html line 105: `.pane.stages` with the `.stage-rail` of stage pairs. */
-function WorkflowStages({ stages, lane }: { stages: WorkflowStage[]; lane: string }) {
+function WorkflowStages({ stages }: { stages: readonly WorkflowStage[] }) {
+  const lane = requestLane(stages);
   return (
-    <section className="ogm-glass-pane pane stages" aria-label="Workflow stages and reviews">
-      <div className="section-title">Workflow stages</div>
+    <section className="ogm-glass-pane pane stages" aria-label="Workflow stages">
+      <h2 className="cap">Workflow stages</h2>
       <div className="stage-rail" role="list" aria-label="Workflow stages">
         {stages
           .filter((stage) => stage.kind === 'work' && stage.lane === lane)
@@ -123,92 +145,51 @@ function WorkflowStages({ stages, lane }: { stages: WorkflowStage[]; lane: strin
   );
 }
 
-/* WorkflowProgress.dc.html line 106: the `.lanes` of `.lane.well` rows. */
-function WorkflowLanes({ stages, primary, finished }: { stages: WorkflowStage[]; primary: string; finished: boolean }) {
-  const lanes = [...new Set(stages.filter((stage) => stage.status !== 'skipped').map((stage) => stage.lane))].filter(
-    (lane) => lane !== primary,
+/* WorkflowProgress.dc.html line 106: the `.lanes` of `.lane.well` rows, for work done beside the task's own request. The
+   board has "Working now" there while it runs, which Kevin took out: "yet a third progress bar" (2026-12-22). */
+function FinishedLanes({ stages }: { stages: readonly WorkflowStage[] }) {
+  const own = requestLane(stages);
+  const beside = stages.filter(({ lane, status }) => lane !== own && status !== 'skipped');
+  const lanes = [...new Set(beside.map(({ lane }) => lane))].filter((lane) =>
+    beside.every((stage) => stage.lane !== lane || stage.status === 'completed'),
   );
   if (!lanes.length) return null;
-  const done = (lane: string) =>
-    stages.every((stage) => stage.lane !== lane || stage.status === 'completed' || stage.status === 'skipped');
   return (
-    <section aria-label="Parallel lanes">
-      <h3 className="section-title">
-        {finished || lanes.every(done) ? 'Finished' : 'Working now'} <span className="count">{lanes.length}</span>
-      </h3>
+    <GlassTaskSection label="Finished" count={lanes.length}>
       <div className="lanes">
-        {lanes.map((lane) => {
-          const items = stages.filter((stage) => stage.lane === lane && stage.status !== 'skipped');
-          const working = items.some((stage) => stage.status === 'running');
-          const complete = items.length > 0 && items.every((stage) => stage.status === 'completed');
-          const percent = items.length
-            ? Math.round((items.filter((stage) => stage.status === 'completed').length * 100) / items.length)
-            : 0;
-          const blocker = stages.find(
-            (stage) =>
-              stage.lane !== lane &&
-              stage.status !== 'completed' &&
-              items.some((item) => item.status !== 'completed' && item.needs.includes(stage.id)),
-          );
-          return (
-            <div key={lane} className="lane well">
-              <div className="lane-head">
-                <b>{name(lane)}</b>
-                <span className={working || complete ? 'pill work' : 'pill wait'}>
-                  {working ? 'Working' : complete ? 'Done' : blocker ? `Waits on ${name(blocker.lane)}` : 'Waiting'}
-                </span>
-              </div>
-              <GlassProgress
-                className={working || complete ? 'bar thin' : 'bar thin dash'}
-                value={percent}
-                label={`${name(lane)} steps complete`}
-              />
+        {lanes.map((lane) => (
+          <div key={lane} className="lane well">
+            <div className="lane-head">
+              <b>{name(lane)}</b>
+              <GlassStatus tone="work">Done</GlassStatus>
             </div>
-          );
-        })}
+            <GlassProgress value={100} label={`${name(lane)} progress`} />
+          </div>
+        ))}
       </div>
-    </section>
+    </GlassTaskSection>
   );
 }
 
-/** The approved #3149 Ticket tab (WorkflowProgress.dc.html lines 103-107), markup and classes copied. */
-export function WorkflowProgress({ workflow, request }: { workflow: WorkflowView; request?: string }) {
-  const stages = workflow.stages;
-  const primary =
-    stages.find((stage) => stage.kind === 'work' && stage.lane === 'request')?.lane ??
-    stages.find((stage) => stage.kind === 'work')?.lane ??
-    '';
-  const counted = stages.filter((stage) => stage.status !== 'skipped');
-  const percent = workflowPercent(stages);
-  const finished = counted.length > 0 && counted.every((stage) => stage.status === 'completed');
-  const waiting = stages.find((stage) => stage.kind === 'gate' && stage.status === 'waiting');
-  const next =
-    waiting ??
-    stages.find((stage) => stage.kind === 'gate' && (stage.status === 'pending' || stage.status === 'ready'));
+/**
+ * A task's own workflow (WorkflowProgress.dc.html): its stages, what is finished beside them, then the review that comes
+ * next, until it is a request.
+ */
+export function WorkflowProgress({ stages }: { stages: readonly WorkflowStage[] }) {
+  const gates = stages.filter(({ kind }) => kind === 'gate');
+  const next = gates.some(({ status }) => status === 'waiting')
+    ? undefined
+    : gates.find(({ status }) => status === 'pending' || status === 'ready');
   const after = next && stages.find((stage) => stage.kind === 'work' && next.needs.includes(stage.id));
-  const status = finished ? 'Workflow complete' : waiting ? 'Ready for your review' : undefined;
-  const estimate = !status && timeEstimate(workflow.etaSeconds);
   return (
-    <div className={`workflow-state ${finished ? 'state-complete' : waiting ? 'state-review' : 'state-progress'}`}>
-      <section className="ogm-glass-pane pane request" aria-label="Request progress">
-        <div className="ask">{request || workflow.request || workflow.title}</div>
-        {counted.length > 0 && (
-          <div className="progress-row">
-            <GlassProgress className="bar" value={percent} label="Workflow steps complete" />
-            <b className="percent">{percent}%</b>
-          </div>
-        )}
-        {status && <div className="workflow-status">{status}</div>}
-        {estimate && <div className="estimate">{estimate}</div>}
-      </section>
-      <WorkflowStages stages={stages} lane={primary} />
-      <WorkflowLanes stages={stages} primary={primary} finished={finished} />
-      {!finished && next && (
-        /* The board's `--k` tint: orange when the round waits on the creator, purple before it. */
-        <div className={`ogm-glass-pane pane tint next-review ${waiting ? 'ogm-accent-warn' : 'ogm-accent-live'}`}>
+    <div className="workflow-state">
+      <WorkflowStages stages={stages} />
+      <FinishedLanes stages={stages} />
+      {next && (
+        <div className="ogm-glass-pane pane tint next-review ogm-accent-live">
           <span>
             <b>{next.round ? `Round ${next.round}` : `${name(after?.id ?? next.id)} review`}</b>
-            <small>{waiting ? 'Ready for your review' : after ? `After ${name(after.id)}` : 'Next review'}</small>
+            <small>{after ? `After ${name(after.id)}` : 'Next review'}</small>
           </span>
         </div>
       )}

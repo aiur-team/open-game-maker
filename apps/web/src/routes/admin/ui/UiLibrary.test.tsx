@@ -154,7 +154,6 @@ describe('glass rim token', () => {
     const screens = [
       'features/build-chat/chat.css',
       'features/build-chat/command-card.css',
-      'features/worker-builds/re-review-checkbox.css',
       'routes/review/review-screen.css',
     ].map((file) => readFileSync(join(__dirname, '../../..', file), 'utf8'));
     for (const css of screens) {

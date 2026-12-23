@@ -19,6 +19,7 @@ export const ChatConfirmationContext = createContext<ChatConfirmation | undefine
 export function useChatConfirmation(viewerId: string | undefined, scope: string) {
   const identity = useMemo(() => ({ viewerId, scope }), [viewerId, scope]);
   const [confirmation, setConfirmation] = useState<{ identity: typeof identity; sends: boolean }>();
+  const [confirmedFor, setConfirmedFor] = useState<typeof identity>();
   const pending = useRef<{ promise: Promise<boolean>; resolve: (confirmed: boolean) => void }>(undefined);
   const generation = useRef(0);
   const current = useRef<typeof identity | undefined>(identity);
@@ -33,7 +34,10 @@ export function useChatConfirmation(viewerId: string | undefined, scope: string)
 
   function finish(confirmed: boolean) {
     if (!pending.current || current.current !== identity) return;
-    if (confirmed) generation.current++;
+    if (confirmed) {
+      generation.current++;
+      setConfirmedFor(identity);
+    }
     pending.current.resolve(confirmed);
     pending.current = undefined;
     setConfirmation(undefined);
@@ -65,6 +69,8 @@ export function useChatConfirmation(viewerId: string | undefined, scope: string)
   return {
     viewerId,
     confirming: confirmation?.identity === identity,
+    /** The step was completed in this chat, so what the missing sign-in refused is being read again. */
+    confirmed: confirmedFor === identity,
     /** Whether confirming sends the message that is waiting. */
     sends: confirmation?.sends === true,
     /** Right now, where `confirming` waits for the next render. */

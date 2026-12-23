@@ -114,7 +114,13 @@ export {
   GlassTaskToast,
   type GlassTaskKind,
 } from './GlassTasks';
-export { GlassTaskLinks, GlassTicketWindowHeader, type GlassTicketTone } from './GlassTicket';
+export {
+  GlassTaskLinks,
+  GlassTicketWindowHeader,
+  headerPicture,
+  type GlassTicketTone,
+  type HeaderPicture,
+} from './GlassTicket';
 
 export {
   GlassReviewFrame,

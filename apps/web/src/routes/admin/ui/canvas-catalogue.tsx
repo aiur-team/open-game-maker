@@ -416,7 +416,7 @@ export const EDITOR_COLLECTION: Collection = {
 export const WORK_CARD_ENTRY = entry(
   'glass-work-card',
   ['GlassWorkCard'],
-  'Show a screenshot or a stable ticket gradient in a work card, timeline title or table preview.',
+  'Show a screenshot or a stable task gradient in a work card, timeline title or table preview.',
   'glass',
   () => (
     <div className="ui-demo-stack">

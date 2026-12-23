@@ -218,7 +218,6 @@
   --build-stripes: repeating-linear-gradient(-45deg, var(--yellow-b) 0 8px, var(--orange-b) 8px 16px);
   --showcase-shade: linear-gradient(to top, rgba(11, 10, 7, 0.94) 0%, rgba(11, 10, 7, 0.4) 34%, transparent 60%);
   --rating-empty: #d5c4a1;
-  --build-badge: #eca2b8;
   --editor-panel: #fffaf0;
   --editor-tile: #fdf1d8;
   --editor-selected: #ffd9b8;
@@ -231,6 +230,7 @@
   --editor-paper-image: url('/proto/demo/assets/img/paper-bg.png');
   --shadow-color: rgba(0, 0, 0, 0.35);
   --menu-sheet-shadow: 0 20px 60px rgb(0 0 0 / 40%);
+  --menu-requests-fill: linear-gradient(180deg, rgba(255, 145, 51, 0.16), rgba(255, 145, 51, 0.06));
   --menu-sheet-backdrop: rgb(0 0 0 / 50%);
   --shadow-color-strong: rgba(0, 0, 0, 0.6);
   --option-media-fill: rgba(0, 0, 0, 0.2);
@@ -241,10 +241,6 @@
   --r: 20px;
   --tap-primary: 64px;
   --tap-secondary: 44px;
-  --safe-l: env(safe-area-inset-left, 0px);
-  --safe-r: env(safe-area-inset-right, 0px);
-  --safe-t: env(safe-area-inset-top, 0px);
-  --safe-b: env(safe-area-inset-bottom, 0px);
   --ticket-image-shade: linear-gradient(90deg, rgb(15 14 22 / 0.75), rgb(15 14 22 / 0.84));
   --ticket-stage-done-base: #2a2140; /* WorkflowProgress.dc.html .stage-node.done base */
   --review-ink: var(--ink);
@@ -366,6 +362,10 @@
   box-sizing: border-box;
 }
 html {
+  --safe-l: env(safe-area-inset-left, 0px); /* not a theme's value: a part that stays dark keeps the page's */
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
   min-height: 100%;
   background: var(--surface-page);
 }

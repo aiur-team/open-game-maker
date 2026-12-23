@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { apiMediaProps } from '../../lib/api/origin';
+import type { CSSProperties, ReactNode } from 'react';
+import { apiMediaProps, apiResourceUrl } from '../../lib/api/origin';
 import './glass-board.css';
 import './glass-tasks.css';
 import './glass-task-list.css';
@@ -86,34 +86,49 @@ export function GlassTaskLinks({
   );
 }
 
-/** The desktop task window's header: its picture, number and title, then its links, the menu and close. */
+export type HeaderPicture = {
+  image?: string;
+  /** The words the picture lacks: a game's logo, where its cover has none painted in. */
+  logo?: string;
+};
+
+/** The picture a conversation's header stands on, for a header with `.ticket-image-nav`. */
+export function headerPicture({ image, logo }: HeaderPicture) {
+  const url = (address?: string) => address && `url(${JSON.stringify(apiResourceUrl(address))})`;
+  return {
+    'data-image': image || logo ? '' : undefined,
+    style: { '--ticket-image': url(image), '--ticket-logo': url(logo) } as CSSProperties,
+  };
+}
+
+/** The desktop task window's header: its picture and title, then the menu and close. */
 export function GlassTicketWindowHeader({
   titleId,
-  ticket,
   title,
   image,
-  links,
+  logo,
   menu,
   onClose,
-}: {
+}: HeaderPicture & {
   titleId?: string;
-  ticket: string;
   title: string;
-  image?: string;
-  links?: ReactNode;
   menu?: ReactNode;
   onClose(): void;
 }) {
   return (
-    <header className="tkm-h">
-      {image && <img className="th" {...apiMediaProps(image)} alt="" />}
+    <header className="tkm-h ticket-image-nav" {...headerPicture({ image })}>
+      {(image || logo) && (
+        <span className="th">
+          {image && <img {...apiMediaProps(image)} alt="" />}
+          {logo && <img className="th-logo" {...apiMediaProps(logo)} alt="" />}
+        </span>
+      )}
       <div className="tt">
         <h2 id={titleId} className="h2">
-          <span>#{ticket}</span> {title}
+          {title}
         </h2>
       </div>
       <div className="tkm-act">
-        {links}
         {menu}
         <button className="orb" type="button" aria-label="Close" onClick={onClose}>
           {stroke(20, 2.2, <path d="M6 6l12 12M18 6 6 18" />)}

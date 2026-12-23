@@ -1,7 +1,8 @@
 /* Tasks screen, ported from docs/design/ux-canvas/project/AppTaskScopes.dc.html (CSS 23-74, markup 75-109, in-app
    mode) and the glass.css rules it uses (17-41, 45-49, 53, 56-59, 66-67, 70-75, 87-90, 123-125, 132-140).
    Raw colours, shadows and masks live in tokens.css (--task-art-*; most reuse shared tokens), as the UI lint requires. */
-.task-screen {
+.task-screen,
+.task-screen:where([data-ogm-theme]):not(html) {
   --night: var(--access-art-6);
   --night-2: var(--access-art-7);
   --ink: var(--access-art-9);
@@ -191,6 +192,7 @@
 }
 .task-screen .dot {
   position: absolute;
+  z-index: 1;
   top: -3px;
   right: -3px;
   min-width: 20px;

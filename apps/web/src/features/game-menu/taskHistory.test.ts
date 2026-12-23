@@ -85,7 +85,17 @@ it('keeps notes and dislikes without claiming an automatically supplied option w
   expect(item?.summary).toBe('Disliked Dark: Too dark · Try again');
 });
 
-it('gives a ledger answer the number of the round that asked it and shows that round once', () => {
+it.each([
+  { superseded: true, decisionIds: ['d'] },
+  // An answered Command sets its round's verdict too, and the round names it beside the design decisions it lists.
+  {
+    verdict: 'approved' as const,
+    commandIds: ['d'],
+    decisionIds: ['road-bend'],
+    postedAt: '2026-01-01T00:00:00Z',
+    verdictAt: '2026-01-02T00:00:01Z',
+  },
+])('gives a ledger answer the number of the round that asked it and shows that round once', (state) => {
   const entry: CommandReviewEntry = {
     id: 'a',
     game_id: 'g',
@@ -101,15 +111,7 @@ it('gives a ledger answer the number of the round that asked it and shows that r
     notes: null,
     at: '2026-01-02T00:00:00Z',
   };
-  const asked = {
-    id: 'asked',
-    ticket: '1',
-    question: 'Bend',
-    round: 2,
-    superseded: true,
-    decisionIds: ['d'],
-    media: [],
-  };
+  const asked = { id: 'asked', ticket: '1', question: 'Bend', round: 2, media: [], ...state };
   const approved = { id: 'old', ticket: '1', question: 'Forest', round: 1, verdict: 'approved' as const, media: [] };
   const history = taskHistory({ gameId: 'g', ticket: '1' }, [asked, approved], [entry], []);
   expect(history.map(({ id, choice, summary }) => [id, choice, summary])).toEqual([

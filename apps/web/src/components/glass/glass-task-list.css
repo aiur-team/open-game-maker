@@ -17,14 +17,15 @@
   position: absolute;
   left: max(14px, var(--safe-l));
   right: max(14px, var(--safe-r));
-  top: calc(var(--safe-t) + 80px);
+  top: calc(var(--safe-t) + 74px);
   bottom: 0;
   max-width: 732px;
   margin: auto;
+  padding-top: 6px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  overflow: hidden;
+  overflow: visible clip;
 }
 .task-screen .task-content > * {
   flex: none;
@@ -36,7 +37,10 @@
   flex-direction: column;
   gap: 16px;
   overflow: auto;
-  padding: 3px 3px 24px;
+  /* The list scrolls past the column, so neither the glow of the requests that wait nor the 44px target of
+     "Past Requests" is cut. */
+  margin: -6px -14px 0;
+  padding: 9px 17px 24px;
 }
 .task-screen .task-list > * {
   flex: none;
@@ -91,6 +95,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 0;
   padding: 0 4px;
 }
 .task-screen .task-card {
@@ -291,7 +296,7 @@
   font: 600 calc(17px * var(--ogm-text-scale, 1)) var(--display);
 }
 
-/* Beyond the board: the build's media, swipe-to-dismiss and stacked rounds of one ticket. */
+/* Beyond the board: the build's media and swipe-to-dismiss. */
 .task-screen .task-preview img,
 .task-screen .task-preview video {
   position: absolute;
@@ -311,10 +316,6 @@
 }
 .task-screen .task-card[data-swipe] .task-dismiss {
   visibility: hidden;
-}
-.task-screen .task-card[data-stack='middle'],
-.task-screen .task-card[data-stack='last'] {
-  margin-top: -6px;
 }
 .task-screen .task-dismiss:disabled,
 .task-screen .task-open:disabled {
