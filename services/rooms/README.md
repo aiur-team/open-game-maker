@@ -12,7 +12,7 @@ Set `OGM_ROOMS_SEAT_RECONNECT_SEC` in the rooms environment to change the per-se
 
 It reads `OGM_ROOMS_PORT`, `OGM_WS_TOKEN_SECRET`, `OGM_ROOMS_INTERNAL_SECRET`, `OGM_API_INTERNAL_URL`, and `OGM_GAMES_ORIGIN` through `@ogm/config`. The process binds `127.0.0.1` unless `OGM_LISTEN_HOST` says otherwise; real values belong in `~/.config/ogm/env/rooms.env` with mode `0600`.
 
-On Railway (#3320) it runs from `services/rooms/Dockerfile` with `services/rooms/railway.json` (set the service's config file path to it). The image listens on `PORT` (8080) and `::`, so the prod API reaches `/internal/*` over private networking at `http://rooms.railway.internal:8080` (its `OGM_ROOMS_INTERNAL_URL`); set `OGM_API_INTERNAL_URL=http://api.railway.internal:4300`. The WebSocket transport pings every client every 3 seconds, well under Railway's idle limit. `ops/railway/compose-test.sh` builds both images and checks a QA room grant end to end.
+On Railway (#3320) it runs from `services/rooms/Dockerfile`, on the service that `ops/bin/ogm-railway-setup` creates with the variables that `ops/bin/ogm-railway-env` sets. The image listens on `PORT` (8080) and `::`, so the prod API reaches `/internal/*` over private networking at `http://rooms.railway.internal:8080`, and rooms calls the API at `http://api.railway.internal:4300`. The WebSocket transport pings every client every 3 seconds, well under Railway's idle limit. `ops/railway/compose-test.sh` builds both images and checks a QA room grant end to end.
 
 The pinned multiplayer packages are `colyseus@0.18.10`, `@colyseus/core@0.18.24`, `@colyseus/ws-transport@0.18.4`, `@colyseus/schema@5.0.43`, `@colyseus/testing@0.18.6`, and `@colyseus/sdk@0.18.9`.
 
