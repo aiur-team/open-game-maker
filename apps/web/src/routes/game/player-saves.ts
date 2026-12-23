@@ -1,6 +1,6 @@
 import { apiUrl } from '../../lib/api/origin';
 import { Outbox, SaveClient } from '@gm/sdk/saves';
-import { isSaveBytes, savesPath, type SaveData, type SaveListQuery, type SaveSlot } from '@ogm/contracts/browser';
+import { isSaveBytes, type SaveData, type SaveListQuery, type SaveSlot } from '@ogm/contracts/browser';
 
 import {
   getOptionalSaves,
@@ -24,6 +24,7 @@ import {
   readImportedCloudRevision,
   type SaveManifest,
 } from './save-read';
+import { inUse, leasedFetch, onDeviceUse, SAVE_ELSEWHERE } from './save-lease';
 import { PlayerSaveRecovery, type SaveRecoveryApi } from './save-recovery';
 
 export { assertImportedSaveCompatible, assertRecoverableSave } from './save-read';
@@ -43,11 +44,6 @@ function saveOrder(save: SaveData<unknown>): SaveOrder | undefined {
 
 /** Said at every start and failed upload until the player chooses. */
 export const SAVE_CONFLICT = 'Device and cloud saves differ. Choose one: Menu > More > Saves';
-/** Said once when a save stays on this device because the same account plays this game on another one. */
-export const SAVE_ELSEWHERE = 'Playing on another device. Progress here stays on this device for now';
-
-/** The page the player is looking at is the device they are using. */
-const inUse = () => typeof document === 'undefined' || document.visibilityState === 'visible';
 
 /** The player's account-bound outbox. Each upload reacquires the ordinary play lease before replay. */
 export class PlayerSaves {
@@ -67,7 +63,7 @@ export class PlayerSaves {
   private checkpointBarrier: Promise<void> = Promise.resolve();
   private notifiedOffline = false;
   private notifiedElsewhere = false;
-  private watchingUse = false;
+  private stopWatchingUse?: () => void;
   private manifest?: SaveManifest;
   private keepsCopies = false;
   private releaseId?: string;
@@ -135,12 +131,15 @@ export class PlayerSaves {
         branchId: this.scope.branch,
         buildId: this.scope.buildId,
         outbox,
-        fetch: this.fetchWithLease,
+        fetch: leasedFetch(this.scope, () => {
+          if (!this.notifiedElsewhere) pushToast(SAVE_ELSEWHERE);
+          this.notifiedElsewhere = true;
+        }),
         onState: (_slot, state) => {
           if (state === 'queued' && !this.notifiedOffline) {
             this.notifiedOffline = true;
             pushToast('Saved on this device; waiting to sync');
-          } else if (state === 'saved_cloud') this.notifiedOffline = this.notifiedElsewhere = false;
+          } else if (state === 'saved_cloud') this.notifiedOffline = false;
           else if (state === 'quota') pushToast('Save storage is full');
           else if (state === 'conflict') {
             this.keepsCopies = true;
@@ -152,31 +151,6 @@ export class PlayerSaves {
     return this.clientPromise;
   }
 
-  private readonly fetchWithLease: typeof globalThis.fetch = async (path, init) => {
-    if (init?.method === 'PUT') {
-      const headers = new Headers(init.headers);
-      const key = headers.get('idempotency-key') ?? '';
-      const deviceId = key.slice(0, key.lastIndexOf(':'));
-      const lease = await fetch(apiUrl(`/api/v1${savesPath(this.scope.gameId)}/lease`), {
-        method: 'POST',
-        credentials: 'include',
-        signal: init.signal,
-        headers: { 'content-type': 'application/json', 'x-save-user': this.scope.userId },
-        body: JSON.stringify({ deviceId, tabId }),
-      });
-      if (lease.status === 409) {
-        // The save stays queued on this device and goes up once this device holds the lease again.
-        if (!this.notifiedElsewhere) {
-          this.notifiedElsewhere = true;
-          pushToast(SAVE_ELSEWHERE);
-        }
-        return new Response(lease.body, { status: 423, headers: lease.headers });
-      }
-      if (!lease.ok) return lease;
-    }
-    return fetch(path, { ...init, credentials: 'include' });
-  };
-
   async start(): Promise<void> {
     if (this.closed) throw new Error('save client closed');
     const activation = ++this.activation;
@@ -184,24 +158,16 @@ export class PlayerSaves {
     const client = await this.client();
     if (this.closed || this.suspended || activation !== this.activation) return;
     client.resume();
-    // Opening the game on this device takes the save lease over from a device left open elsewhere.
+    // The device the player opens, or comes back to, takes the save lease over from one left open elsewhere.
     void client.lease(inUse()).catch(() => undefined);
-    this.watchUse();
+    this.stopWatchingUse ??= onDeviceUse(this.takeOver);
     await client.start();
   }
 
-  /** The device the player comes back to (tab shown, window focused) takes the save lease over. */
   private readonly takeOver = () => {
-    if (this.closed || this.suspended || !inUse()) return;
+    if (this.closed || this.suspended) return;
     void this.clientPromise?.then((client) => client.lease(true)).catch(() => undefined);
   };
-
-  private watchUse(): void {
-    if (this.watchingUse || typeof window === 'undefined') return;
-    this.watchingUse = true;
-    document.addEventListener('visibilitychange', this.takeOver);
-    window.addEventListener('focus', this.takeOver);
-  }
 
   async local(slotId: SaveSlotId) {
     const client = await this.client();
@@ -514,11 +480,7 @@ export class PlayerSaves {
   dispose(): void {
     this.activation += 1;
     this.closed = true;
-    if (this.watchingUse) {
-      this.watchingUse = false;
-      document.removeEventListener('visibilitychange', this.takeOver);
-      window.removeEventListener('focus', this.takeOver);
-    }
+    this.stopWatchingUse?.();
     queueMicrotask(() => this.closeIfIdle());
   }
 }

@@ -23,7 +23,8 @@ vi.mock('../../features/editor/api', async (importOriginal) => {
   };
 });
 
-import { PlayerSaves, SAVE_ELSEWHERE } from './player-saves';
+import { PlayerSaves } from './player-saves';
+import { SAVE_ELSEWHERE } from './save-lease';
 
 const scope = { userId: 'user_one', gameId: 'game_one', branch: 'main', buildId: 'build_one' };
 const context = { branch: 'main', buildId: 'build_one' };
