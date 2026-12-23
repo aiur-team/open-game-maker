@@ -6,6 +6,7 @@ export {
   buildManifest,
   CdnPublishError,
   MANIFEST_FILE,
+  manifestText,
   publishBuildObjects,
   referencedObjects,
   uploadAndVerify,
