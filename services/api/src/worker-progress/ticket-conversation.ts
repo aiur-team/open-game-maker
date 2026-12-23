@@ -10,7 +10,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { isReviewAdmin } from '../games/review-admin.js';
-import { roundDecisions } from '../review-rounds/task-links.js';
+import { roundDecisions } from '../review-rounds/answer-guard.js';
 import { listTicketReviews } from '../reviews/store.js';
 import { pageConversation, type ConversationEntry } from './conversation-page.js';
 import { sentMessages } from './creator-messages.js';
