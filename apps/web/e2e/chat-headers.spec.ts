@@ -165,7 +165,7 @@ test("a task's chat keeps its text and its live call while the API is away (#382
 /** The title stands in the middle of its bar. With a message right behind it, hiding every message must change nothing
     from the header down to `last`. */
 async function expectClearHeader(chat: Locator, header: string, last: string, name: string) {
-  const log = chat.getByRole('log');
+  const log = chat.getByRole('log', { includeHidden: true }); // A second try starts while the messages are hidden.
   const title = chat.locator(header).getByRole('heading');
   await expect.soft(title).toHaveText(new RegExp(`^${name}`));
   await expect(chat.getByText(lines[23]!)).toBeVisible();
@@ -182,6 +182,11 @@ async function expectClearHeader(chat: Locator, header: string, last: string, na
     })
     .toBeLessThan(2);
 
+  // The panel's round corners show the page behind it, whose lights stand elsewhere after every screenshot.
+  await chat
+    .page()
+    .locator('.games-backdrop')
+    .evaluateAll((lights: HTMLElement[]) => lights.forEach((light) => (light.style.visibility = 'hidden')));
   const [top, bottom] = [await box(chat.locator(header)), await box(chat.locator(last))];
   const clip = { ...top, height: bottom.y + bottom.height - top.y };
   const headerPixels = async (messages: 'visible' | 'hidden') => {
