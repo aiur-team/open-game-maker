@@ -78,7 +78,7 @@ test('a new friend with an emailed invite is told when the server stays silent, 
 
   // It asks again by itself: nobody touches the page.
   silent = false;
-  await expect(page.getByRole('button', { name: 'Send sign-in link' })).toBeVisible(APP_BOOT);
+  await expect(page.getByRole('button', { name: 'Join', exact: true })).toBeVisible(APP_BOOT);
   await expect(page).toHaveURL(/\/signin\?next=%2Fwelcome%3Finvite%3Dinvite-1$/);
   await expect(message).toHaveCount(0);
 });
