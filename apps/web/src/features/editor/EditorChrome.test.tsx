@@ -1,32 +1,17 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameManifest } from '@ogm/contracts/browser';
 
 import { EditorChrome } from './EditorChrome';
-import { PanelNavigationContext } from './panel-navigation';
 import type { EditorSessionState } from './session';
+import type { SlotBrowser } from './SlotBrowser';
 
-vi.mock('./EditorAssetPicker', () => ({
-  EditorAssetPicker: ({ onAdd }: { onAdd(): void }) => <button onClick={onAdd}>Add from the catalogue</button>,
-}));
-vi.mock('../../components/asset-browser/AssetBrowser', () => ({
-  AssetBrowser: ({
-    game,
-    surface,
-    onAttach,
-  }: {
-    game: { id: string; name: string };
-    surface: string;
-    onAttach?(items: { id: string; name: string }[]): void;
-  }) => (
-    <>
-      <p>
-        {surface}: {game.name}
-      </p>
-      {onAttach && <button onClick={() => onAttach([{ id: 'knight', name: 'Knight' }])}>Add to chat</button>}
-    </>
+/* What it lists and picks are its own tests. */
+vi.mock('./SlotBrowser', () => ({
+  SlotBrowser: ({ slot, onPick }: Pick<ComponentProps<typeof SlotBrowser>, 'slot' | 'onPick'>) => (
+    <button onClick={() => onPick([], { id: 'dawn' })}>Fill {slot.control.label}</button>
   ),
 }));
 
@@ -71,62 +56,6 @@ function Screen() {
 afterEach(cleanup);
 
 describe('EditorChrome', () => {
-  it('opens the shared picks sheet and attaches assets to chat only on main', () => {
-    const onAttachAssets = vi.fn();
-    const openChat = vi.fn();
-    const withAssetSlot = {
-      ...manifest,
-      controls: [
-        {
-          id: 'world.music',
-          label: 'Music',
-          scope: 'global',
-          path: '/globals/world.music',
-          widget: { kind: 'asset', assetKind: 'music' },
-          default: { id: 'original' },
-        },
-      ],
-    };
-    const editor = (agentEditDisabledReason?: string) => (
-      <PanelNavigationContext.Provider
-        value={{ chat: vi.fn(), closeChat: vi.fn(), map: vi.fn(), closeMap: vi.fn(), openChat, chatOpen: false }}
-      >
-        <EditorChrome
-          gameId="game"
-          game={{ id: 'game', title: 'Sample' }}
-          manifest={withAssetSlot}
-          session={session}
-          agentEditDisabledReason={agentEditDisabledReason}
-          onCommand={vi.fn()}
-          onTool={vi.fn()}
-          onUndo={vi.fn()}
-          onRedo={vi.fn()}
-          onDelete={vi.fn()}
-          onDuplicate={vi.fn()}
-          onInstanceCount={vi.fn()}
-          onAttachAssets={onAttachAssets}
-        />
-      </PanelNavigationContext.Provider>
-    );
-    const { rerender } = render(editor());
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Music' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
-    expect(screen.getByRole('region', { name: 'Add assets' })).toHaveClass('ogm-glass-sheet');
-    fireEvent.click(screen.getByRole('button', { name: 'Back to the editor' }));
-    expect(screen.queryByRole('region', { name: 'Add assets' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add to chat' }));
-    expect(onAttachAssets).toHaveBeenCalledWith([{ id: 'knight', name: 'Knight' }]);
-    expect(openChat).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('region', { name: 'Add assets' })).toBeNull();
-
-    rerender(editor('Agent edits are only available on the main version.'));
-    fireEvent.click(screen.getByRole('button', { name: 'Music' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
-    expect(screen.getByText('picks: Sample')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Add to chat' })).toBeNull();
-  });
   it('opens the first category with a placeable starter item', () => {
     const starter = {
       ...manifest,
@@ -398,4 +327,65 @@ it('lets an ephemeral preview revert locally while disabling persistent save', (
   expect(screen.getByRole('button', { name: 'Revert' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
   expect(revert).toHaveBeenCalledOnce();
+});
+
+describe('an asset slot', () => {
+  const knight = (id: string) => ({ id, prefab: 'knight', level: 'main', origin: 'creator', props: {} });
+  const doc = { schemaVersion: 1, globals: {}, entities: { a: knight('a'), b: knight('b') } };
+  const theme = {
+    id: 'hero.theme',
+    label: 'Theme',
+    scope: 'instance',
+    path: '/props/hero.theme',
+    widget: { kind: 'asset', assetKind: 'music' },
+    default: { id: 'original' },
+  };
+  const slot = () => screen.queryByRole('button', { name: 'Fill Theme' });
+  function openSlot() {
+    const onCommand = vi.fn();
+    const editor = (changes: Partial<EditorSessionState> = {}, suspended = false) => (
+      <EditorChrome
+        gameId="game"
+        manifest={{ ...manifest, controls: [theme] } as unknown as GameManifest}
+        session={{ ...session, doc, selection: ['a'], ...changes } as unknown as EditorSessionState}
+        suspendEditorPortals={suspended}
+        onCommand={onCommand}
+        onTool={vi.fn()}
+        onUndo={vi.fn()}
+        onRedo={vi.fn()}
+        onDelete={vi.fn()}
+        onDuplicate={vi.fn()}
+        onInstanceCount={vi.fn()}
+      />
+    );
+    const { rerender } = render(editor());
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Theme' }));
+    return { onCommand, update: (...changes: Parameters<typeof editor>) => rerender(editor(...changes)) };
+  }
+
+  it('changes the thing it was opened for, even after another one is selected', () => {
+    const { onCommand, update } = openSlot();
+    update({ selection: ['b'] });
+    fireEvent.click(slot()!);
+    const value = { id: 'dawn' };
+    expect(onCommand).toHaveBeenCalledExactlyOnceWith({ op: 'set', control: 'hero.theme', targets: ['a'], value });
+    expect(slot()).toBeNull();
+  });
+
+  it('stays open while another page covers the editor, but not when the creator may no longer edit', () => {
+    const { update } = openSlot();
+    update({}, true);
+    expect(slot()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Theme' })).toBeNull();
+    update();
+    expect(slot()).toBeVisible();
+    // The settings are open too, as they were.
+    expect(screen.getByRole('button', { name: 'Theme' })).toBeVisible();
+
+    update({}, true);
+    update({ readOnly: true }, true);
+    update();
+    expect(slot()).toBeNull();
+  });
 });

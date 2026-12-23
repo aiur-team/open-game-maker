@@ -50,6 +50,10 @@ export function electPrimary(state: GameRoomState): number | undefined {
   return [...state.seats].find((seat) => seat.userId !== '' && seat.connected && !seat.forfeited)?.seat;
 }
 
+/** Every seat is empty or given up. */
+export const nobodyPlays = (state: GameRoomState): boolean =>
+  [...state.seats].every((seat) => seat.userId === '' || seat.forfeited);
+
 export function bindUser(seat: SeatState, userId: string, name: string): void {
   seat.userId = userId;
   seat.name = name;

@@ -146,12 +146,8 @@
   width: 140px;
   height: 96px;
 }
-.ui-demo-cover,
-.ui-demo-tile {
+.ui-demo-cover {
   width: min(100%, 320px);
-}
-.ui-demo-tile {
-  width: 160px;
 }
 .ui-demo-frame {
   position: relative;
@@ -176,11 +172,6 @@
 .ui-demo-asset-browser {
   height: 384px;
 }
-.ui-demo-editor-picker {
-  width: min(100%, 560px);
-  min-width: 0;
-  height: 484px;
-}
 .ui-demo-menu {
   max-width: 320px;
   padding: 8px;
@@ -201,21 +192,6 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-}
-
-.ui-demo-tile-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.ui-demo-summary {
-  display: grid;
-  gap: 6px;
-}
-
-.ui-demo-adjust {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 102px), 1fr));
 }
 
 .ui-demo-dev-controls {

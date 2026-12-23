@@ -13,11 +13,11 @@ export async function readyPlayFrame(
   saves = false,
   tools: string[] = [],
   waitForSettings = true,
-  sceneOrExternal: boolean | { capabilities?: string[]; importedSave?: unknown } = false,
+  sceneOrExternal: boolean | { capabilities?: string[]; importedSave?: unknown; net?: unknown } = false,
   expectedBuild?: 'draft' | 'published',
 ) {
   const sceneLoading = typeof sceneOrExternal === 'boolean' ? sceneOrExternal : false;
-  const { capabilities = [], importedSave } = typeof sceneOrExternal === 'object' ? sceneOrExternal : {};
+  const { capabilities = [], importedSave, net } = typeof sceneOrExternal === 'object' ? sceneOrExternal : {};
   await waitFor(() => {
     if (expectedBuild)
       expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: expectedBuild }));
@@ -45,6 +45,7 @@ export async function readyPlayFrame(
         gizmos: {},
         saves,
         importedSave,
+        net,
         overrides: { aliases: {}, retired: [] },
       },
     });

@@ -4,15 +4,19 @@ import type { MemberJob } from '@ogm/contracts';
 import { GlassChatMessage } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { usePanelNavigation } from '../editor/panel-navigation';
+import { TaskThread } from '../worker-builds/TaskThread';
+import { useTaskThread } from '../worker-builds/TaskScope';
 import { Conversation } from './Conversation';
 import { GameConversation } from './GameConversation';
 import { privateGameConversationEnabled } from './game-conversation-flag';
 import { openConversation } from './conversation';
-import { MessageRows } from './MessageList';
 import type { StreamedChatMessage } from './stream';
 import { useChatVoiceTarget } from './useChatVoiceTarget';
 
-/** A completed task has no live worker to receive a message. Keep its transcript and use the private answer path. */
+/**
+ * A completed task has no live worker, so its build chat takes no message. Keep the transcript and use the private answer
+ * path, else the task's own thread, which reaches the worker again.
+ */
 export function FinishedTaskConversation({
   job,
   messages,
@@ -33,12 +37,14 @@ export function FinishedTaskConversation({
     canPost: false,
     draftGameId: available ? job.gameId : undefined,
   });
-  const priorMessages = <MessageRows messages={messages} />;
+  const thread = useTaskThread();
+  const priorMessages = <TaskThread jobId={job.id} rows={messages} />;
   const draftRef = useRef<AiurComposer>(null);
   useEffect(() => {
     if (draftRef.current) restoreDraft(draftRef.current);
   }, [available, restoreDraft]);
-  if (!available || !viewerId)
+  if (!available || !viewerId) {
+    const composer = thread?.data.composer;
     return (
       <Conversation
         composerVisible={visible}
@@ -46,20 +52,24 @@ export function FinishedTaskConversation({
           jobId: job.id,
           reading,
           placeholder: 'Message the agent',
-          sendDisabled: true,
+          sendDisabled: !composer,
           attachmentsEnabled: false,
-          draftRef,
           postText: async () => {
             throw new Error('Conversation unavailable');
           },
+          ...composer,
+          draftRef,
         }}
       >
         {priorMessages}
-        <GlassChatMessage tone="system" role="status">
-          Conversation unavailable.
-        </GlassChatMessage>
+        {!thread && (
+          <GlassChatMessage tone="system" role="status">
+            Conversation unavailable.
+          </GlassChatMessage>
+        )}
       </Conversation>
     );
+  }
   return (
     <GameConversation
       key={JSON.stringify([viewerId, job.gameId, job.id])}

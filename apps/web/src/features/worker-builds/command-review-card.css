@@ -3,17 +3,6 @@
   font-weight: 700;
 }
 
-.worker-review-votes,
-.worker-review-submit {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-}
-
-.worker-review-submit {
-  flex-wrap: wrap;
-}
-
 .worker-review-phases {
   display: flex;
   justify-content: center;

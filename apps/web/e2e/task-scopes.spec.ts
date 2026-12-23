@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { linkedRoundTask, taskCommandId, taskItem } from './support/task-fixtures';
+import { expectSameInEveryTheme } from './support/themes';
 
 const helmId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 const cellarId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e70';
@@ -178,9 +179,14 @@ async function installLocalRoutes(page: Page) {
     if (url.pathname.endsWith('/build-activity/build-order') && game) return json(route, order(game));
     if (url.pathname.endsWith('/tickets/41/detail') && game === 'g_helm')
       return json(route, {
-        media: [{ kind: 'image', blobId: `sha256:${thumbnailHash}`, capturedAt: '2026-12-01T00:00:00Z' }],
+        title: 'Forest road',
+        status: 'working',
+        media: [{ id: 'road', kind: 'image', blobId: `sha256:${thumbnailHash}`, capturedAt: '2026-12-01T00:00:00Z' }],
         mediaPending: 0,
+        timeline: [],
       });
+    if (url.pathname.endsWith('/tickets/41/conversation')) return json(route, { messages: [] });
+    if (url.pathname.endsWith('/tickets/41/stills')) return json(route, { stills: [], pending: 0 });
     if (url.pathname.endsWith('/previews')) return json(route, { previews: [] });
     if (url.pathname.endsWith('/workers')) return json(route, { workers: [] });
     if (url.pathname === '/api/v1/me/commands') return json(route, { commands: [], question_sessions: [] });
@@ -206,39 +212,58 @@ async function installLocalRoutes(page: Page) {
   });
 }
 
-test('switches task scopes and keeps conversation verdicts with the right ticket', async ({ page }) => {
+test('uses request scope from the current screen and keeps verdicts with the right ticket', async ({ page }) => {
   await installLocalRoutes(page);
   await page.goto('/all?test');
   await page.waitForFunction(() => Boolean(window.__ogmHost?.get('jobs')));
   await page.evaluate(() => (window.__ogmHost!.get('jobs') as { open(id: string): void }).open('j_road'));
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('button', { name: 'Tasks, 3 open' }).click();
+  await page.getByRole('button', { name: 'Requests, 3 open' }).click();
   const list = page.getByRole('dialog', { name: 'Tasks' });
-  const scope = list.getByRole('group', { name: 'Tasks scope' });
-  await expect(scope.getByRole('button', { name: 'This chat' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(list).toHaveAttribute('data-task-scope', 'chat');
+  await expect(list.getByRole('group', { name: 'Tasks scope' })).toHaveCount(0);
   await expect(list.getByRole('button', { name: /^Which road/ })).toBeVisible();
   await expect(list.getByRole('button', { name: /^Which road/ })).toContainText('Round 2');
-  await expect(list.getByRole('button', { name: /^Which road/ })).toHaveAccessibleName(/ticket 41/);
+  await expect(list.getByRole('button', { name: /^Which road/ })).toHaveAccessibleName(/task 41/);
   await expect(list.getByRole('button', { name: /^Which road/ })).not.toContainText(taskCommandId(1));
-  // AppTaskScopes board: the conversation's own tasks carry the orange selected rim; other scopes are flat.
-  const card = (name: RegExp) => list.getByRole('button', { name }).locator('xpath=ancestor::article[1]');
-  await expect(card(/^Which road/)).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
+  await expect(list.getByRole('button', { name: /^Which road/ }).locator('..')).toHaveClass(/request-card/);
   await expect(list.getByRole('button', { name: /^Which road/ }).locator(`img[src*="${thumbnailHash}"]`)).toBeVisible();
-  const earlier = list.getByRole('region', { name: 'Earlier rounds' });
-  await expect(earlier.locator('.past').filter({ hasText: 'Earlier road' }).locator('.past-icon svg')).toBeVisible();
-  await expect(earlier.getByText('Approved', { exact: true })).toHaveCSS('background-color', 'rgb(148, 215, 66)');
-  const choice = earlier.locator('.past').filter({ hasText: 'Road choice' }).getByText('Picked Golden path');
+  // Kevin 2026-12-22: the requests that wait glow orange, and finished ones stay behind the button.
+  const waiting = list.locator('.task-rows').filter({ hasText: 'Which road?' });
+  await expect(waiting).not.toHaveCSS('box-shadow', 'none');
+  await expect(list.getByText('Earlier road')).toHaveCount(0);
+  const toggle = list.getByRole('button', { name: 'Past Requests 2' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  // The pill is 32px tall and its target 44px, so a tap just above it still counts.
+  const pill = (await toggle.boundingBox())!;
+  await page.mouse.click(pill.x + pill.width / 2, pill.y - 5.5);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const past = list.getByRole('group', { name: 'Past Requests' });
+  await expect(past.locator('.past').filter({ hasText: 'Earlier road' }).locator('.past-icon svg')).toBeVisible();
+  await expect(past.getByText('Approved', { exact: true })).toHaveCSS('background-color', 'rgb(148, 215, 66)');
+  const choice = past.locator('.past').filter({ hasText: 'Road choice' }).getByText('Picked Golden path');
   await expect(choice).toBeVisible();
   await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   await expect(list.getByText('Other answer')).toHaveCount(0);
+  await expectSameInEveryTheme(page, list);
   await expect(list.getByRole('button', { name: /^Which knight/ })).toHaveCount(0);
-  await scope.getByRole('button', { name: 'Dusk Helm' }).click();
-  await expect(list.getByRole('region', { name: 'World' })).toContainText('Which road?');
-  await expect(card(/^Which road/)).toHaveCSS('border-top-color', 'rgba(242, 234, 214, 0.08)');
-  await expect(list.getByRole('region', { name: 'Characters' })).toContainText('Which knight?');
-  await scope.getByRole('button', { name: 'All games' }).click();
-  await expect(card(/^Which dungeon/)).toHaveCSS('border-top-color', 'rgba(242, 234, 214, 0.08)');
-  await expect(list.getByRole('region', { name: 'Looks' })).toContainText('Goblin Cellar');
+  await page.goto(`/g/${helmId}?mode=edit&test`);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: /^Requests, .* open$/ }).click();
+  await expect(list).toHaveAttribute('data-task-scope', 'game');
+  // The list lies over the game: the menu it was opened from is out of sight.
+  await expect(page.locator('#studio-menu-panel')).toHaveCSS('visibility', 'hidden');
+  await expect(list.getByRole('region', { name: 'Requests', exact: true })).toContainText('Which road?');
+  await expect(list.getByRole('region', { name: 'Requests', exact: true })).toContainText('Which knight?');
+  await expect(list.getByRole('button', { name: /^Which dungeon/ })).toHaveCount(0);
+  await page.goto('/all?test');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('button', { name: /^Requests, .* open$/ }).click();
+  await expect(list).toHaveAttribute('data-task-scope', 'all');
+  // Every game's requests are one list, with the games' names between its rows (Kevin 2026-12-23).
+  const requests = list.getByRole('region', { name: 'Requests', exact: true });
+  await expect(requests.getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
+  await expect(requests).toContainText('Which dungeon?');
   await expect(list.getByRole('button', { name: /Which dungeon\?, Goblin Cellar/ })).toBeVisible();
   for (const viewport of [
     { width: 390, height: 844 },
@@ -246,7 +271,7 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
     { width: 1280, height: 800 },
   ]) {
     await page.setViewportSize(viewport);
-    await expect(scope).toBeVisible();
+    await expect(list.getByRole('group', { name: 'List' })).toBeVisible();
   }
   // Wide board (AppTaskScopes 27): Back and Menu sit at the list column's edges, not in the window's far corners.
   const measureEdges = (el: Element) => {
@@ -314,31 +339,28 @@ test('shows the pending and answered states when a task decision is made', async
   await page.waitForFunction(() => Boolean(window.__ogmHost?.get('jobs')));
   await page.evaluate(() => (window.__ogmHost!.get('jobs') as { open(id: string): void }).open('j_road'));
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('button', { name: /^Tasks, .* open$/ }).click();
+  await page.getByRole('button', { name: /^Requests, .* open$/ }).click();
   const tasks = page.getByRole('dialog', { name: 'Tasks' });
   const row = tasks.getByRole('button', { name: /^Which forest/ });
-  await expect(row).toContainText('2 options');
-  await expect(row).toHaveAccessibleName(/ticket 41/);
+  await expect(row).toHaveAccessibleName(/2 options/);
+  await expect(row).toHaveAccessibleName(/task 41/);
   await expect(row).not.toContainText(forestId);
   await expect(row).not.toHaveAttribute('aria-label', new RegExp(forestId));
-  await expect(row.locator('..')).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
+  await expect(row.locator('..')).toHaveAttribute('data-decision-pending', '');
   await row.click();
-  const decision = page.getByRole('dialog', { name: 'Forest color' });
+  const decision = tasks.getByRole('article', { name: 'Which forest?' });
   await expect(decision).not.toContainText(forestId);
-  await expect(decision.locator('.decision-deck-body')).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
-  await decision.getByRole('button', { name: 'Blue forest' }).click();
-  const choice = decision.locator('.ogm-status-done');
-  await expect(choice).toBeVisible();
-  await expect(choice).toHaveText('Blue forest');
-  await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
-  await expect(decision.locator('.decision-deck-body')).not.toHaveAttribute('data-decision-pending');
+  await expectSameInEveryTheme(page, tasks);
+  await decision.getByRole('button', { name: 'B, thumbs up' }).click();
+  await expect(decision.getByRole('button', { name: 'B, thumbs up' })).toHaveAttribute('aria-pressed', 'true');
+  await decision.getByRole('button', { name: 'Send review' }).click();
+  await expect(decision).toHaveCount(0);
   expect(picked).toBe('b');
   await page.reload();
   await page.waitForFunction(() => Boolean(window.__ogmHost?.get('jobs')));
   await page.evaluate(() => (window.__ogmHost!.get('jobs') as { open(id: string): void }).open('j_road'));
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('button', { name: /^Tasks, .* open$/ }).click();
-  await expect(
-    page.getByRole('dialog', { name: 'Tasks' }).locator('.past .pill', { hasText: 'Blue forest' }),
-  ).toBeVisible();
+  await page.getByRole('button', { name: /^Requests, .* open$/ }).click();
+  await tasks.getByRole('button', { name: /^Past Requests/ }).click();
+  await expect(tasks.locator('.past .pill', { hasText: 'Blue forest' })).toBeVisible();
 });

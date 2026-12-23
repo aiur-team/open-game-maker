@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { flagText, sendFlag } from './flag';
 
-const asset = { id: 'kenney/sword-01', title: 'Sword', pack: 'Kenney Weapons' };
+const asset = { id: 'kenney/sword-01', name: 'Sword', pack: 'Kenney Weapons' };
 
 describe('flagText', () => {
   it('carries the asset id, its preview link and the note, so the agent can find the asset', () => {

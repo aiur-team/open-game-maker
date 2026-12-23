@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Railway project setup (#3308): creates what is missing in the project the token belongs to, and changes nothing else.
+#
+# usage: ogm-railway-setup
+#
+#   - the services api and rooms, in the US West region, with /healthz as their health check;
+#   - the volume /data on api, which holds the database;
+#   - one public address per service, on the port its container serves.
+# Safe to run again. It prints the two addresses as lines for $OGM_ENV_DIR/railway.env, and no ids.
+#
+# Railway ignores railway.json on new services, so the settings are made here, and the Dockerfile path is a variable
+# (ogm-railway-env). `railway add` is no option: with a project token it creates the service and then fails, so a second
+# try makes a second service. A project token may not delete a volume: undoing this takes the dashboard.
+#
+# Environment: OGM_RAILWAY_TOKEN_FILE (default ~/.config/ogm/railway.token), OGM_RAILWAY_BIN (default railway),
+# OGM_RAILWAY_API_SERVICE / OGM_RAILWAY_ROOMS_SERVICE (default api / rooms).
+# exit 0 done; 1 Railway refused something (its message is on stderr); 65 no token.
+set -euo pipefail
+
+railway_bin=${OGM_RAILWAY_BIN:-railway}
+token_file=${OGM_RAILWAY_TOKEN_FILE:-$HOME/.config/ogm/railway.token}
+api=${OGM_RAILWAY_API_SERVICE:-api}
+rooms=${OGM_RAILWAY_ROOMS_SERVICE:-rooms}
+RAILWAY_TOKEN=$(tr -d '[:space:]' 2> /dev/null < "$token_file" || true)
+[[ -n $RAILWAY_TOKEN ]] || { printf 'ogm-railway-setup: no Railway token in %s\n' "$token_file" >&2; exit 65; }
+export RAILWAY_TOKEN
+unset RAILWAY_API_TOKEN
+# Away from any repository: inside one, the CLI warns about railway.json on every call.
+cd /
+
+# gql <document> <variables as JSON>: prints the answer's data, or Railway's message on stderr and fails.
+gql() {
+  local answer
+  answer=$("$railway_bin" api "$1" --variables "$2" --compact --allow-errors < /dev/null) || return 1
+  jq -e 'has("errors") | not' <<< "$answer" > /dev/null ||
+    { jq -r '"ogm-railway-setup: Railway says: " + .errors[0].message' <<< "$answer" >&2; return 1; }
+  jq -c .data <<< "$answer"
+}
+
+token=$(gql 'query { projectToken { projectId environmentId } }' '{}')
+# What every call below names: the project, the environment and, once known, a service.
+vars() { jq -c --arg s "${1:-}" '.projectToken | {p: .projectId, e: .environmentId, s: $s}' <<< "$token"; }
+
+state() {
+  gql 'query($p: String!, $e: String!) {
+    project(id: $p) { services { edges { node { id name } } } }
+    environment(id: $e, projectId: $p) { volumeInstances { edges { node { serviceId mountPath } } } } }' "$(vars)"
+}
+declare -A id=()
+refused=0
+now=$(state)
+for name in "$api" "$rooms"; do
+  id[$name]=$(jq -r --arg n "$name" '[.project.services.edges[].node | select(.name == $n) | .id][0] // empty' <<< "$now")
+  if [[ -n ${id[$name]} ]]; then
+    printf 'service %s: there already\n' "$name"
+  else
+    id[$name]=$(gql 'mutation($i: ServiceCreateInput!) { serviceCreate(input: $i) { id } }' \
+      "$(vars | jq -c --arg n "$name" '{i: {projectId: .p, environmentId: .e, name: $n}}')" | jq -er .serviceCreate.id) || exit 1
+    printf 'service %s: created\n' "$name"
+  fi
+  if gql 'mutation($s: String!, $e: String, $i: ServiceInstanceUpdateInput!) {
+      serviceInstanceUpdate(serviceId: $s, environmentId: $e, input: $i) }' \
+    "$(vars "${id[$name]}" | jq -c '{s, e, i: {region: "us-west2", healthcheckPath: "/healthz"}}')" > /dev/null; then
+    printf 'settings of %s: set\n' "$name"
+  else
+    printf 'settings of %s: refused; set region US West and healthcheck path /healthz in the dashboard\n' "$name"
+    refused=1
+  fi
+done
+
+# After the settings, because a volume is made in its service's region.
+if jq -e --arg s "${id[$api]}" 'any(.environment.volumeInstances.edges[].node; .serviceId == $s)' <<< "$now" > /dev/null; then
+  printf 'volume of %s: there already\n' "$api"
+else
+  gql 'mutation($i: VolumeCreateInput!) { volumeCreate(input: $i) { id } }' \
+    "$(vars "${id[$api]}" | jq -c '{i: {projectId: .p, environmentId: .e, serviceId: .s, mountPath: "/data"}}')" > /dev/null
+  printf 'volume of %s: created at /data\n' "$api"
+fi
+
+for name in "$api" "$rooms"; do
+  domain=$(gql 'query($p: String!, $e: String!, $s: String!) {
+      domains(projectId: $p, environmentId: $e, serviceId: $s) { serviceDomains { domain } } }' \
+    "$(vars "${id[$name]}")" | jq -r '.domains.serviceDomains[0].domain // empty')
+  [[ -n $domain ]] ||
+    domain=$(gql 'mutation($i: ServiceDomainCreateInput!) { serviceDomainCreate(input: $i) { domain } }' \
+      "$(vars "${id[$name]}" | jq -c '{i: {serviceId: .s, environmentId: .e, targetPort: 8080}}')" |
+      jq -er .serviceDomainCreate.domain) || exit 1
+  [[ $name == "$api" ]] && printf 'OGM_RAILWAY_API_ORIGIN=https://%s\n' "$domain"
+  [[ $name == "$rooms" ]] && printf 'OGM_RAILWAY_ROOMS_ORIGIN=https://%s\n' "$domain"
+done
+exit "$refused"

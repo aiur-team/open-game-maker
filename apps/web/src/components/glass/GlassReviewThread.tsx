@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import { useLayoutEffect, useRef, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { GlassOrb } from './Glass';
 import { apiMediaProps } from '../../lib/api/origin';
 import './glass-review-thread.css';
@@ -53,7 +53,7 @@ export function GlassReplyDraft({ quote, onCancel }: { quote: GlassReplyQuote; o
       <span className="re-l">
         <QuoteContent quote={quote} />
       </span>
-      <GlassOrb material="canvas" size="sm" aria-label="Cancel reply" onClick={onCancel}>
+      <GlassOrb size="sm" aria-label="Cancel reply" onClick={onCancel}>
         <svg
           viewBox="0 0 24 24"
           width="18"
@@ -117,31 +117,33 @@ export function GlassReviewDock({
   dockRef: Ref<HTMLDivElement>;
   children: ReactNode;
 }) {
+  const fold = useRef<HTMLDivElement>(null);
+  // Only the request's arrow moves the two. One that arrives, as when its task opens, has the message bar's place at once.
+  useLayoutEffect(() => {
+    if (active) for (const move of fold.current?.getAnimations?.() ?? []) move.finish();
+  }, [active]);
   return (
     <div className={`fixbar${active ? ' on' : ''}${open ? ' open' : ''}`} hidden={hidden}>
       <div className="review-dock-inner" ref={dockRef} />
-      <div className="cfold" inert={open} aria-hidden={open || undefined}>
+      <div className="cfold" ref={fold} inert={open} aria-hidden={open || undefined}>
         <div className="cclip">{children}</div>
       </div>
     </div>
   );
 }
 
-/** The approved review mock's menu orb leads back to requests outside this ticket's context. */
-export function GlassReviewMenuLink({ count, compact = false }: { count: number; compact?: boolean }) {
+/** The approved review mock's menu orb, with the requests that wait outside this ticket's context. */
+export function GlassReviewMenuLink({
+  count,
+  compact = false,
+  ...props
+}: ComponentProps<'a'> & { count: number; compact?: boolean }) {
   const size = compact ? 'sm' : 'md';
   return (
     <a
       href="/all?menu=reviews"
-      className={[
-        'orb',
-        size,
-        'ogm-glass-orb',
-        'ogm-orb-canvas',
-        'ogm-tone-glass',
-        'ogm-size-' + size,
-        'review-menu-link',
-      ].join(' ')}
+      {...props}
+      className={['orb', size, 'ogm-glass-orb', 'ogm-tone-glass', 'ogm-size-' + size, 'review-menu-link'].join(' ')}
       aria-label={count ? `Menu, ${count} ${count === 1 ? 'request' : 'requests'}` : 'Menu'}
     >
       <svg

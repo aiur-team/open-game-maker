@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import {
   GlassPane,
   GlassProgress,
@@ -14,6 +14,7 @@ import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/in
 import type { Bucket } from './useActivityGames';
 import { activityWorkingCount } from './activity-order';
 
+export { useActivityDesktop } from '../../features/worker-builds/useActivityDesktop';
 export type ActivityEntry = {
   key: string;
   gameId: string;
@@ -32,7 +33,6 @@ export type ActivityEntry = {
   start?: number;
   end?: number;
   canPlay?: boolean;
-  review?: () => void;
   open(): void;
 };
 
@@ -44,18 +44,6 @@ export function statusTone(entry: ActivityEntry) {
   if (entry.status === 'Stopped' || entry.status === 'Failed') return 'fail';
   if (entry.bucket === 'closed') return entry.status === 'Done' ? 'done' : 'wait';
   return entry.bucket === 'next' ? 'wait' : entry.bucket;
-}
-
-const wideViewport = '(min-width: 1000px)';
-const isActivityDesktop = () => window.matchMedia?.(wideViewport).matches ?? false;
-const watchDesktop = (onChange: () => void) => {
-  const media = window.matchMedia?.(wideViewport);
-  media?.addEventListener?.('change', onChange);
-  return () => media?.removeEventListener?.('change', onChange);
-};
-
-export function useActivityDesktop() {
-  return useSyncExternalStore(watchDesktop, isActivityDesktop, () => false);
 }
 
 export function ActivityStatus({ entry }: { entry: ActivityEntry }) {
@@ -174,7 +162,7 @@ export function ActivityWorkViews({
                         progressTone={entry.bucket === 'you' ? 'you' : 'work'}
                         status={showState ? <ActivityStatus entry={entry} /> : undefined}
                         blocked={entry.ticket != null && blocked.has(entry.ticket)}
-                        onSelect={entry.review ?? entry.open}
+                        onSelect={entry.open}
                         aria-label={[
                           entry.title,
                           status,
@@ -262,7 +250,7 @@ export function ActivityWorkViews({
                     progress={active ? entry.percent : undefined}
                     progressTone={entry.bucket === 'you' ? 'you' : 'work'}
                     status={<ActivityStatus entry={entry} />}
-                    onSelect={entry.review ?? entry.open}
+                    onSelect={entry.open}
                   />
                   <ActivityPlay entry={entry} />
                 </div>
@@ -317,7 +305,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
           <thead>
             <tr>
               <th scope="col" aria-label="Preview" />
-              {['#', 'Ticket', 'State', 'Agent', 'Progress', 'Est'].map((label) => (
+              {['#', 'Task', 'State', 'Agent', 'Progress', 'Est'].map((label) => (
                 <th scope="col" key={label}>
                   {label}
                 </th>
@@ -354,7 +342,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
                           title={entry.title}
                           variant="table-action"
                           detail={entry.gameTitle}
-                          onSelect={entry.review ?? entry.open}
+                          onSelect={entry.open}
                         />
                         <ActivityPlay entry={entry} />
                       </div>

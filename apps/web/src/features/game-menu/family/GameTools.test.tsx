@@ -250,6 +250,13 @@ it('groups game access by owner, users and invites while keeping the access cont
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
   const members = await screen.findByRole('list', { name: 'Users' });
   const maker = within(members).getByRole('group', { name: 'Alexis access' });
+  // Access.dc.html, approved in #2583: the choices are words, and the chosen one takes the info blue.
+  expect(
+    within(maker)
+      .getAllByRole('button')
+      .map(({ textContent }) => textContent),
+  ).toEqual(['Hide', 'Play', 'Edit']);
+  expect(maker).toHaveAttribute('data-tone', 'info');
   expect(within(members).getByText('Maker')).toBeVisible();
   expect(within(screen.getByRole('list', { name: 'Owner' })).queryByRole('group')).toBeNull();
   const invited = screen.getByRole('list', { name: 'Invited' });

@@ -10,6 +10,7 @@ vi.mock('../../lib/api/client', async (original) => ({
   ...(await original<typeof import('../../lib/api/client')>()),
   api,
 }));
+vi.mock('./TicketConversation', () => ({ TicketConversation: () => null }));
 afterEach(() => {
   cleanup();
   queryClient.clear();
@@ -58,7 +59,8 @@ it.each([
     </QueryClientProvider>,
   );
   vi.useFakeTimers();
-  fireEvent.click(screen.getByRole('button', { name: 'Looks good' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5000);
   });
@@ -79,7 +81,7 @@ it.each([
       <ReviewInbox {...props} reviews={[]} commands={[question]} initialCommand={question} />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('region', { name: 'Round' })).toBeInTheDocument();
+  expect(screen.getByRole('article', { name: 'How is it?' })).toBeInTheDocument();
   const others = before.map((id) => ({ kind: 'round' as const, gameId: 'g', round: { ...round, id, ticket: '41' } }));
   const loaded = {
     kind: 'preview' as const,
@@ -93,6 +95,5 @@ it.each([
       <ReviewInbox {...props} reviews={[...others, loaded]} commands={[]} />
     </QueryClientProvider>,
   );
-  const card = screen.getByRole('region', { name: 'Preview for ticket 42' });
-  expect(card.querySelector('.review-deck-playable-frame')).not.toBeNull();
+  expect(screen.getByRole('region', { name: 'Preview for task 42' })).toBeInTheDocument();
 });

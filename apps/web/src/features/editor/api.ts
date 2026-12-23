@@ -72,13 +72,12 @@ export type GameMetadata = {
   coverUrl?: string;
   loadingUrls?: { portrait?: string; landscape: string };
   loadingMusicUrl?: string;
+  /** The game shows its own room lobby, so the app leaves its room panel out. */
+  lobbyInGame?: boolean;
   /** A gallery belongs to this exact build, not necessarily the running preview. */
   uiLibrary?: string;
   uiLibraryBuildId?: string;
-  loadingImages?: {
-    portrait?: import('../../routes/games/types').DisplayImage;
-    landscape: import('../../routes/games/types').DisplayImage;
-  };
+  loadingImages?: import('../../routes/games/types').GameSummary['loadingImages'];
   coverImage?: import('../../routes/games/types').DisplayImage;
   logoImage?: import('../../routes/games/types').DisplayImage;
   slotImages?: import('../../routes/games/types').GameSummary['slotImages'];
@@ -238,10 +237,12 @@ export async function heartbeatLease(
   branch: string,
   sessionId: string,
   token: number,
+  signal?: AbortSignal,
 ): Promise<LeaseResult> {
   return leaseCall(branchPath(gameId, branch, '/lease/heartbeat'), {
     method: 'POST',
     json: { sessionId, token },
+    signal,
   });
 }
 
@@ -269,21 +270,17 @@ export async function postTransaction(
       if (!validation.ok) return { ok: false, kind: 'invalid', reason: 'invalid_patches' };
     }
   } catch (error) {
-    if (error instanceof PatchTooLargeError) return { ok: false, kind: 'invalid', reason: 'patch_too_large' };
-    throw error;
+    const reason = error instanceof PatchTooLargeError ? 'patch_too_large' : 'invalid_patches';
+    return { ok: false, kind: 'invalid', reason };
   }
 
   try {
-    return await api<{ rev: number; inverseCommands?: EditorCommand[] }>(branchPath(gameId, branch, '/transactions'), {
-      method: 'POST',
-      json: body,
-      signal,
-      headers: { 'x-ogm-asset-lock-recovery': 'snapshot-v1' },
-    }).then(({ rev, inverseCommands }) => ({
-      ok: true as const,
-      rev,
-      ...(inverseCommands ? { inverseCommands } : {}),
-    }));
+    const { rev, inverseCommands } = await api<{ rev: number; inverseCommands?: EditorCommand[] }>(
+      branchPath(gameId, branch, '/transactions'),
+      { method: 'POST', json: body, signal, headers: { 'x-ogm-asset-lock-recovery': 'snapshot-v1' } },
+    );
+    if (typeof rev !== 'number') throw new Error('not an answer of the design API');
+    return { ok: true, rev, ...(inverseCommands ? { inverseCommands } : {}) };
   } catch (error) {
     if (error instanceof ApiError && error.status === 409) {
       return { ok: false, kind: 'conflict', headRev: numberField(error.body, 'headRev') };
@@ -331,8 +328,9 @@ export function resetInstanceCount(
   gameId: string,
   branch: string,
   body: InstanceResetRequest,
+  signal?: AbortSignal,
 ): Promise<{ transaction: Transaction; doc: DesignDoc; inverseCommands: EditorCommand[] }> {
-  return api(branchPath(gameId, branch, '/editor/instance-count/reset'), { method: 'POST', json: body });
+  return api(branchPath(gameId, branch, '/editor/instance-count/reset'), { method: 'POST', json: body, signal });
 }
 
 export function openTransactionStream(gameId: string, branch: string, after: number): EventSource {

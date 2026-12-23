@@ -5,6 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
+import { decodeReply } from '../worker-builds/ticket-reply';
+import { QuotedReply } from '../worker-builds/TicketConversationMessages';
 import { ChatHead } from './ChatHead';
 import {
   preflightFailureLine,
@@ -152,6 +154,7 @@ export function GameConversation({
       confirmation={confirmation}
       composer={{
         jobId: conversationId,
+        assetGame: { id: gameId, name: title },
         placeholder,
         reading: composerReading,
         initialDraft,
@@ -200,9 +203,7 @@ export function GameConversation({
         const showReply = settledConversationReply(turn, job) && !turn.admissionError && !preflightFailureLine(job);
         return (
           <Fragment key={turn.requestId}>
-            <GlassChatMessage tone="self" className="build-chat-row text creator" text={turn.message}>
-              {turn.attachments.length > 0 && <Thumbnails attachments={turn.attachments} />}
-            </GlassChatMessage>
+            <CreatorTurn message={turn.message} attachments={turn.attachments} />
             {(turn.delivery === 'failed' || retryStart) && (
               <GlassChatMessage tone="agent" role="alert">
                 {turn.limit ?? (retryStart ? "I couldn't confirm that change started." : 'Message not confirmed.')}{' '}
@@ -248,10 +249,20 @@ export function GameConversation({
   if (taskJobId) return content;
   return (
     <section className="build-chat-chat" aria-label={`Private chat for ${title}`}>
-      {onBack && <ChatHead title={title} onBack={onBack} />}
+      {onBack && <ChatHead title={title} gameId={gameId} onBack={onBack} />}
       {content}
     </section>
   );
+}
+
+function CreatorTurn({ message, attachments }: { message: string; attachments: readonly ShownAttachment[] }) {
+  const reply = decodeReply(message);
+  const bubble = (
+    <GlassChatMessage tone="self" className="build-chat-row text creator" text={reply?.text ?? message}>
+      {attachments.length > 0 && <Thumbnails attachments={attachments} />}
+    </GlassChatMessage>
+  );
+  return reply ? <QuotedReply quote={reply.quote}>{bubble}</QuotedReply> : bubble;
 }
 
 function Thumbnails({ attachments }: { attachments: readonly ShownAttachment[] }) {

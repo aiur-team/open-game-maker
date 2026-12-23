@@ -194,7 +194,8 @@
 }
 
 /* Light themes glow brighter (their own background colours). Resources keeps its dark board in every theme. */
-:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .ogm-work-card-media[data-fallback] {
+:is([data-ogm-theme='light'], [data-ogm-theme='prism'])
+  .ogm-work-card-media[data-fallback]:where(:not([data-ogm-theme='dark'] *)) {
   --ph-pink: color-mix(in oklab, var(--ogm-work-card-glow-1) 72%, var(--ph-light));
   --ph-gold: color-mix(in oklab, var(--ogm-work-card-glow-2) 62%, var(--ph-pink));
   --ph-mint: var(--ogm-work-card-glow-3);
@@ -206,7 +207,7 @@
   --ph-sink: 62%;
   --ph-table-sink: 0%;
 }
-[data-ogm-theme='prism'] .ogm-work-card-media[data-fallback] {
+[data-ogm-theme='prism'] .ogm-work-card-media[data-fallback]:where(:not([data-ogm-theme='dark'] *)) {
   --ph-pink: color-mix(in oklab, var(--ogm-work-card-glow-2) 72%, var(--ph-light));
   --ph-gold: color-mix(in oklab, var(--ogm-role-create) 62%, var(--ph-pink));
 }
@@ -214,14 +215,11 @@
 /* No gradient shares the colour of its own task's bar. Pink, plum, violet and rose never meet blue, orange or green; `warm`
    and `cool` are gold and mint, and one stands in for the other where it would come close. A stopped ticket's bar is red. */
 :is(.ogm-work-card, tr):has(.ogm-progress-you) .ogm-work-card-media[data-fallback],
-.activity-ticket-head:has(~ .activity-ticket-side > .ogm-progress-you) .ogm-work-card-media[data-fallback],
 .ogm-work-card:has(+ .ogm-glass-timeline-track [data-tone='you']) .ogm-work-card-media[data-fallback] {
   --ph-warm: var(--ph-mint);
   --ph-warm-tail: var(--ph-mint);
 }
 :is(.ogm-work-card, tr):has(.ogm-progress-work, .ogm-progress-done, .ogm-progress-minerals, .ogm-progress-gas)
-  .ogm-work-card-media[data-fallback],
-.activity-ticket-head:has(~ .activity-ticket-side > :is(.ogm-progress-work, .ogm-progress-done))
   .ogm-work-card-media[data-fallback],
 .ogm-work-card:has(+ .ogm-glass-timeline-track :is([data-tone='work'], [data-tone='done']))
   .ogm-work-card-media[data-fallback],

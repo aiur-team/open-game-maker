@@ -11,7 +11,6 @@ export type AssetBrowserItem = {
   name: string;
   pack?: string;
   packId?: string;
-  subtitle?: string;
   image?: string;
   imageMode?: AssetBrowserImage['mode'];
   kind?: string;
@@ -21,8 +20,9 @@ export type AssetBrowserItem = {
   categoryPath?: readonly string[];
   note?: string;
   review?: AssetBrowserVote | null;
+  /** Where `review` is kept, so that a chat can follow it. */
+  ratedIn?: string;
   state?: 'allowed' | 'unallowed' | 'disliked';
-  dislike?: { at: string; note?: string; source?: string };
   audio?: { src?: string; waveform?: readonly number[]; waveformUrl?: string; duration?: number };
 };
 
@@ -70,30 +70,34 @@ export type AssetBrowserReview = {
   readOnly?: boolean;
   /** The reviewed assets' pictures: one shows in full, several show as previews. */
   previews?: readonly { id: string; image?: AssetBrowserImage; icon?: string; artKey?: string }[];
+  /** Shows instead of the picture, such as a character that moves. */
+  media?: ReactNode;
+  /** Set where a note can only be kept with a thumbs-down. */
+  noteOnDislike?: boolean;
   selection?: { label: string; pressed: boolean | 'mixed'; onToggle(select: boolean): void | Promise<boolean> };
   onApply(vote: AssetBrowserVote | null | undefined, note?: string): void | boolean | Promise<boolean>;
   onDoneUnchanged?(): void;
   onDetails?(): void;
 };
-export type AssetBrowserReviewQueue = {
-  up: number;
-  down: number;
-  notes: number;
-  count: number;
-  destination?: string;
-  disabled?: boolean;
-  onSend(): void;
-};
+/** Ratings that still have to be sent. */
+export type AssetBrowserReviewQueue = { count: number; destination: string; disabled?: boolean; onSend(): void };
 export type AssetBrowserOpenReview = (review: AssetBrowserReview, anchor: HTMLElement) => void;
-export type AssetBrowserReviewTotals = Pick<AssetBrowserReviewQueue, 'up' | 'down'> &
-  Partial<Pick<AssetBrowserReviewQueue, 'notes'>>;
+export type AssetBrowserReviewTotals = { up: number; down: number; notes: number };
 
-/** Thumbs for everything selected. Choosing one only marks it; Done applies it and ends the selection. */
+/** Thumbs for everything selected. Choosing one only marks it; the bar's check applies it. */
 export type AssetBrowserSelectionVote = {
   vote?: AssetBrowserVote;
   canAllow: boolean;
   onVote(vote: AssetBrowserVote): void;
-  /** Missing until there is a vote to finish with. */
+};
+/**
+ * The bar's one check. It applies a thumb that was just chosen, and then does what the screen is for, such as filling a
+ * slot of the game.
+ */
+export type AssetBrowserDone = {
+  /** Names the button, such as "Add to Floors". */
+  label: string;
+  /** Missing while there is nothing to finish with. */
   onDone?(): void;
 };
 export type AssetBrowserRating = { item: AssetBrowserItem; vote?: AssetBrowserVote; note?: string };
@@ -101,7 +105,11 @@ export type AssetBrowserRating = { item: AssetBrowserItem; vote?: AssetBrowserVo
 export type AssetBrowserRatings = {
   entries: readonly AssetBrowserRating[];
   readOnly?: boolean;
+  /** Set where a note can only be kept with a thumbs-down. */
+  noteOnDislike?: boolean;
   onChange(item: AssetBrowserItem, vote: AssetBrowserVote | null | undefined, note?: string): void;
+  /** Takes the thumb and the note away. */
+  onRemove(item: AssetBrowserItem): void;
 };
 /** Everything the open view lists, for the one control that selects it all. */
 export type AssetBrowserView = {
@@ -112,14 +120,6 @@ export type AssetBrowserView = {
   onToggle(): void;
   /** Rates the whole category instead, where it holds too many assets to select one by one. */
   review?: AssetBrowserReview;
-};
-
-/** Puts the selection in a place of the game, such as a pool of music: the browser's last step there. */
-export type AssetBrowserPick = {
-  /** Names the button, such as "Add to Floors". */
-  label: string;
-  disabled?: boolean;
-  onPick(items: readonly AssetBrowserItem[]): void;
 };
 
 export type AssetBrowserFacet = {
@@ -162,6 +162,7 @@ export type GlassAssetBrowserProps = {
   game?: { name: string; image?: string; comingSoonLogo?: boolean };
   scope?: AssetBrowserScope;
   onScopeChange?: (scope: AssetBrowserScope) => void;
+  search?: { value: string; onChange(value: string): void };
   breadcrumbs: readonly { id: string; label: string; onClick(): void }[];
   categories?: readonly AssetBrowserCategory[];
   groups?: readonly AssetBrowserGroup[];
@@ -170,13 +171,12 @@ export type GlassAssetBrowserProps = {
   albums?: readonly AssetBrowserAlbum[];
   audioLayout?: boolean;
   siblings?: AssetBrowserFacet;
-  itemReview?: (item: AssetBrowserItem) => AssetBrowserReview;
+  /** What a tap on an asset opens, on every screen. */
+  itemReview: (item: AssetBrowserItem) => AssetBrowserReview;
   view?: AssetBrowserView;
   reviewQueue?: AssetBrowserReviewQueue;
   reviewTotals?: AssetBrowserReviewTotals;
   ratings?: AssetBrowserRatings;
-  /** Show draft vote totals with direct thumbs in the selection bar. */
-  draftReviews?: boolean;
   onSelectionNote?: (items: readonly AssetBrowserItem[]) => AssetBrowserReview;
   packs?: AssetBrowserPackFilter;
   facet?: AssetBrowserFacet;
@@ -185,9 +185,7 @@ export type GlassAssetBrowserProps = {
   onToggle: (item: AssetBrowserItem) => void;
   onClear: () => void;
   selectionVote?: AssetBrowserSelectionVote;
-  onRestore?: (items: readonly AssetBrowserItem[]) => void;
-  onAttach?: (items: readonly AssetBrowserItem[]) => void;
-  pick?: AssetBrowserPick;
+  done?: AssetBrowserDone;
   onOpenAsset?: (item: AssetBrowserItem) => void;
   loadWaveform?: AssetBrowserWaveformLoader;
   status?: ReactNode;

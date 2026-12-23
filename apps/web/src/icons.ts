@@ -5,7 +5,8 @@ import { CANVAS_ICONS } from './canvas-icons';
 // They draw in currentColor; the soft fill is the duotone layer.
 import { NEW_GAME_ICON_BODIES } from './icons-new-game';
 
-const svg = (body: string) => `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${body}</svg>`;
+const svg = (body: string, viewBox = '0 0 256 256') =>
+  `<svg viewBox="${viewBox}" fill="currentColor" aria-hidden="true">${body}</svg>`;
 const line = (body: string) =>
   `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>`;
 
@@ -51,6 +52,9 @@ const artwork: Record<string, string> = {
   activityTimeline: mock('<path d="M4 4v16M8 7h7M10 12h10M8 17h6"/>', 2),
   games: line(
     '<rect x="40" y="40" width="72" height="72" rx="12"/><rect x="144" y="40" width="72" height="72" rx="12"/><rect x="40" y="144" width="72" height="72" rx="12"/><rect x="144" y="144" width="72" height="72" rx="12"/>',
+  ),
+  assets: newGame(
+    '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
   ),
   edit: mock('<path d="M3.5 15.5 15.5 3.5 20.5 8.5 8.5 20.5h-5zM12 7l5 5"/>', 2.5),
   credits: line(
@@ -280,9 +284,8 @@ const artwork: Record<string, string> = {
   decisions: line(
     '<path d="M44 56h168v112H120l-48 40v-40H44Z"/><path d="M108 96a20 20 0 1 1 28 18c-6 3-8 7-8 14M128 148v2"/>',
   ),
-  reviews: line(
-    '<rect x="32" y="75" width="139" height="149" rx="27"/><path d="M85 37h112a27 27 0 0 1 27 27v117M69 149l27 27 43-53"/>',
-  ),
+  /* What waits for the creator's answer, wherever it stands: the warning triangle (Kevin 2026-12-22). */
+  request: mock('<path d="M12 3.6 21.4 20H2.6Z"/><path d="M12 9.8v4.4M12 17v.01"/>', 2.2),
   chat: line(
     '<path d="M44 56h168v112H120l-48 40v-40H44Z"/><path d="M92 112h.01M128 112h.01M164 112h.01" stroke-width="24"/>',
   ),
@@ -302,9 +305,11 @@ const artwork: Record<string, string> = {
   send: line('<path d="M224 32 112 144M224 32l-72 192-40-80-80-40Z"/>'),
   thumbsUp: svg(
     '<path d="M234,80.12A24,24,0,0,0,216,72H160V56a40,40,0,0,0-40-40,8,8,0,0,0-7.16,4.42L75.06,96H32a16,16,0,0,0-16,16v88a16,16,0,0,0,16,16H204a24,24,0,0,0,23.82-21l12-96A24,24,0,0,0,234,80.12ZM32,112H72v88H32ZM223.94,97l-12,96a8,8,0,0,1-7.94,7H88V105.89l36.71-73.43A24,24,0,0,1,144,56V80a8,8,0,0,0,8,8h64a8,8,0,0,1,7.94,9Z"/>',
+    '0 -12 256 256',
   ),
   thumbsDown: svg(
     '<path d="M239.82,157l-12-96A24,24,0,0,0,204,40H32A16,16,0,0,0,16,56v88a16,16,0,0,0,16,16H75.06l37.78,75.58A8,8,0,0,0,120,240a40,40,0,0,0,40-40V184h56a24,24,0,0,0,23.82-27ZM72,144H32V56H72Zm150,21.29a7.88,7.88,0,0,1-6,2.71H152a8,8,0,0,0-8,8v24a24,24,0,0,1-19.29,23.54L88,150.11V56H204a8,8,0,0,1,7.94,7l12,96A7.87,7.87,0,0,1,222,165.29Z"/>',
+    '0 12 256 256',
   ),
   link: svg(
     '<path d="M122.66,194.34a8,8,0,0,1,0,11.32l-16,16a56,56,0,0,1-79.2-79.2l40-40a56,56,0,0,1,79.2,0,8,8,0,0,1-11.32,11.32,40,40,0,0,0-56.56,0l-40,40a40,40,0,0,0,56.56,56.56l16-16A8,8,0,0,1,122.66,194.34Z"/><path d="M240,88a56,56,0,0,1-16.4,39.6l-40,40a56,56,0,0,1-79.2,0,8,8,0,0,1,11.32-11.32,40,40,0,0,0,56.56,0l40-40a40,40,0,0,0-56.56-56.56l-16,16a8,8,0,0,1-11.32-11.32l16-16A56,56,0,0,1,240,88Z"/>',
