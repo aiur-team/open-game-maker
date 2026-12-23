@@ -147,10 +147,15 @@ preview_has_voice_frontend() {
     case $path in apps/web/* | packages/voice-client/*) frontend_paths+=("$path") ;; esac
   done
   (("${#frontend_paths[@]}" > 0)) || return 0
-  mapfile -d '' -t changed_frontend < <(
-    git -C "$repo" diff --no-renames --name-only -z "$have" "$want" -- "${frontend_paths[@]}"
-  )
-  wait "$!" || return 1
+  # A file, not <(...) with `wait $!`: bash 5.2 sometimes returns -1 from that wait though git succeeded.
+  local list
+  list=$(mktemp) || return 1
+  if ! git -C "$repo" diff --no-renames --name-only -z "$have" "$want" -- "${frontend_paths[@]}" > "$list"; then
+    rm -f -- "$list"
+    return 1
+  fi
+  mapfile -d '' -t changed_frontend < "$list"
+  rm -f -- "$list"
   (("${#changed_frontend[@]}" == 0)) ||
     git --literal-pathspecs -C "$repo" diff --quiet "$voice_sha" "$want" -- "${changed_frontend[@]}" 2> /dev/null
 }
