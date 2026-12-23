@@ -1,6 +1,6 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useOutletContext, useParams } from 'react-router';
+import { useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
 import { normalizeAssetScope, resolveAssetScope, type AssetScope } from '@ogm/contracts/browser';
 
 import {
@@ -199,6 +199,7 @@ function groupPreviews(packs: PackOption[]) {
 export function AssetScopeScreen() {
   const { gameId = '' } = useParams();
   const navigate = useNavigate();
+  const { search, state } = useLocation();
   const access = useOutletContext<
     { readOnly?: boolean; accessUnavailable?: boolean; retryAccess?: () => unknown } | undefined
   >();
@@ -292,7 +293,7 @@ export function AssetScopeScreen() {
         <GlassOrb
           className="scope-back"
           aria-label="Back"
-          onClick={() => navigate(noAccess ? gamePath : `${gamePath}/assets`)}
+          onClick={() => (noAccess ? navigate(gamePath) : navigate(`${gamePath}/assets${search}`, { state }))}
         >
           <CatalogueIcon size={20} name="back" />
         </GlassOrb>
