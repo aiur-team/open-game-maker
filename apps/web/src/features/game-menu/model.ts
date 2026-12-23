@@ -14,7 +14,8 @@ import { blobUrl } from '../../lib/blob-url';
 
 // What the edit menu lists (#1326): ready reviews first, then the game's work with its progress, then Energy.
 
-type ReviewCardBase = { key: string; title: string; sub: string; image?: string; imageKind?: 'clip'; imageAt?: string };
+type ReviewCardImage = { image?: string; imageKind?: 'clip' };
+type ReviewCardBase = { key: string; title: string; sub: string } & ReviewCardImage;
 export type ReviewCard = ReviewCardBase &
   ({ review: WorkerReview } | { command: ReviewCommand } | { target: ReviewTarget });
 
@@ -37,10 +38,7 @@ const RANK: Record<WorkState, number> = { wait: 0, work: 1, done: 2 };
 /** A finished job stays in the list this long, so the creator sees it land. */
 export const DONE_VISIBLE_MS = 5 * 60 * 1000;
 
-function reviewMedia(
-  review: WorkerReview,
-  command?: ReviewCommand,
-): { image?: string; imageKind?: 'clip'; imageAt?: string } {
+function reviewMedia(review: WorkerReview, command?: ReviewCommand): ReviewCardImage {
   if (review.kind === 'standalone-preview') return {};
   const candidates = review.round.media.filter(
     (item) => item.role !== 'target' && (item.kind === 'still' || item.kind === 'clip') && (item.id || item.url),
@@ -50,19 +48,14 @@ function reviewMedia(
     ? dated.reduce((latest, item) => (item.meta!.created_at! >= latest.meta!.created_at! ? item : latest))
     : candidates[0];
   const image = media?.id ? blobUrl(media.id) : apiResourceUrl(media?.url);
-  const at = media?.meta?.created_at ?? review.round.postedAt;
   if (media?.kind === 'clip') {
     // A linked legacy command may provide a poster for the clip's compact preview.
     const poster = command?.options.find(
       (option) => option.media?.poster && (candidates.length === 1 || apiResourceUrl(option.media.url) === image),
     )?.media?.poster;
-    if (poster) return { image: apiResourceUrl(poster), ...(at ? { imageAt: at } : {}) };
+    if (poster) return { image: apiResourceUrl(poster) };
   }
-  return {
-    image,
-    ...(image && media?.kind === 'clip' ? { imageKind: 'clip' as const } : {}),
-    ...(image && at ? { imageAt: at } : {}),
-  };
+  return { image, ...(image && media?.kind === 'clip' ? { imageKind: 'clip' as const } : {}) };
 }
 
 function matchesRoundCommand(review: WorkerReview, command: ReviewCommand): boolean {
@@ -75,7 +68,7 @@ function matchesRoundCommand(review: WorkerReview, command: ReviewCommand): bool
   );
 }
 
-function commandImage(command: ReviewCommand): { image?: string; imageKind?: 'clip'; imageAt?: string } {
+function commandImage(command: ReviewCommand): ReviewCardImage {
   const options = command.options.filter((option) => option.media && option.media.kind !== 'audio');
   const dated = options.filter((option) => option.meta?.created_at);
   const option = dated.length
@@ -83,13 +76,8 @@ function commandImage(command: ReviewCommand): { image?: string; imageKind?: 'cl
     : options[0];
   const media = option?.media;
   if (!media) return {};
-  const at = option?.meta?.created_at ?? command.opened_at;
-  if (media.poster) return { image: apiResourceUrl(media.poster), ...(at ? { imageAt: at } : {}) };
-  return {
-    image: apiResourceUrl(media.url),
-    ...(media.kind === 'video' ? { imageKind: 'clip' as const } : {}),
-    ...(at ? { imageAt: at } : {}),
-  };
+  if (media.poster) return { image: apiResourceUrl(media.poster) };
+  return { image: apiResourceUrl(media.url), ...(media.kind === 'video' ? { imageKind: 'clip' as const } : {}) };
 }
 
 /** Option count under a decision's title. */
