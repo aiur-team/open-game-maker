@@ -282,6 +282,7 @@ export function GameDetail({
               ownerId: game.ownerId,
               version: stats.version,
               canManageAccess: manageGame && game.canManageAccess,
+              canEdit: edit,
             }}
             managementTools={manageGame}
             showForks={showForks}
