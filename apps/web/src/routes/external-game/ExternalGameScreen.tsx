@@ -154,7 +154,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
   else if (jobs.isError) actions.push(['Try again', () => void jobs.refetch()]);
   else if (update.isError && jobs.isSuccess) actions.push(['Try again', () => void update.refetch()]);
   return (
-    <main className="g phone chat external-game">
+    <main className="g phone chat external-game" data-ogm-theme={selection ? 'dark' : undefined}>
       <div className="glows" aria-hidden="true">
         <i />
         <i />

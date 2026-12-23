@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { asBrowserItem } from '../../components/asset-browser/data';
 import {
   AnimationPreview,
   AudioPreview,
@@ -243,13 +244,7 @@ export function CatalogueDetailScreen({
       }
     >
       {player}
-      {flagging === assetId && (
-        <FlagForGame
-          asset={{ id: item.id, title: item.title, pack: item.pack.title }}
-          image={previewUrl(item)}
-          onClose={() => setFlagging(undefined)}
-        />
-      )}
+      {flagging === assetId && <FlagForGame asset={asBrowserItem(item)} onClose={() => setFlagging(undefined)} />}
     </CatalogueDetail>
   );
 }

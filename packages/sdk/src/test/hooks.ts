@@ -76,6 +76,8 @@ export class SdkHooks<D, S> implements RuntimeHooks {
     this.captureKeyframe();
     this.runtime.onStep((_dt, frames) => {
       if (!this.replaying) {
+        // A match in a room starts the clock at 0 again. Entries with later ticks would then keep all newer ones too.
+        if (this.runtime.clock.tick <= (this.frames.at(-1)?.tick ?? 0)) this.resetHistory();
         for (const frame of frames) {
           const recorded = { tick: this.runtime.clock.tick, frame: structuredClone(frame) };
           this.frames.push(recorded);

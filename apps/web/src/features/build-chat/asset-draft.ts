@@ -7,6 +7,8 @@ export type ChatAsset = {
   categoryPath?: readonly string[];
   note?: string;
   review?: 'want' | 'avoid' | null;
+  /** Where its thumb is kept, because an asset can have another one in another game. */
+  ratedIn?: string;
 };
 
 export const newGameAssetDraftKey = 'new-game';
@@ -31,18 +33,44 @@ export function stageChatAssets(draftKey: string, items: readonly ChatAsset[]): 
     for (const item of items) {
       const previous = assets.get(item.id);
       const note = item.note ?? previous?.note;
-      const review = item.review === undefined ? previous?.review : item.review;
+      const rated = item.review === undefined ? previous : item;
       assets.set(item.id, {
         id: item.id,
         name: item.name,
         image: item.image,
         ...(item.categoryPath ? { categoryPath: item.categoryPath } : {}),
         ...(note ? { note } : {}),
-        ...(review ? { review } : {}),
+        ...(rated?.review ? { review: rated.review, ratedIn: rated.ratedIn } : {}),
       });
     }
     return { [draftKey]: [...assets.values()] };
   });
+}
+
+/**
+ * A thumb that waits in a chat follows the one it came from. Another thumb replaces it, and when it is taken back, its
+ * asset leaves the chat. An undefined `note` says nothing about the one in the chat.
+ */
+export function updateChatRatings(ratings: readonly Pick<ChatAsset, 'id' | 'review' | 'note' | 'ratedIn'>[]): void {
+  const key = ({ id, ratedIn }: Pick<ChatAsset, 'id' | 'ratedIn'>) => JSON.stringify([ratedIn, id]);
+  const latest = new Map(ratings.map((rating) => [key(rating), rating]));
+  drafts.setState((state) => {
+    const next: Record<string, readonly ChatAsset[]> = {};
+    for (const [draftKey, assets] of Object.entries(state)) {
+      const left = assets.flatMap((asset) => {
+        const rating = asset.review && latest.get(key(asset));
+        if (!rating) return [asset];
+        if (!rating.review) return [];
+        const same = rating.review === asset.review;
+        // Only a thumbs-down has a note for everyone, because the game keeps it. Any other is the chat's own.
+        let note = same ? asset.note : undefined;
+        if (rating.review === 'avoid') note = (rating.note ?? asset.note) || undefined;
+        return same && note === asset.note ? [asset] : [{ ...asset, review: rating.review, note }];
+      });
+      if (left.length) next[draftKey] = left;
+    }
+    return next;
+  }, true);
 }
 
 export function removeChatAssets(draftKey: string, items: readonly ChatAsset[]): void {

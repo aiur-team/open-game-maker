@@ -90,11 +90,11 @@ export const slowFade = `section { opacity: 0; } .faded-in section { opacity: 1;
   });
 </script><style>`;
 
-/** Activity: the cards of a finished and an unfinished task with the same title. Only the second one opens a chat. */
+/** Activity: a finished and an unfinished task with the same title. Only the second one opens a chat, in its window. */
 export const activityPage = `<!doctype html>${style}
   <section aria-label="Next"><button><b>Light the trail</b></button></section>
   <section aria-label="Done today"><button><b>Light the trail</b></button></section>
-  <div class="job-conversation-models"><section class="build-chat-chat" hidden><div role="log"></div>${composer}</section></div>
+  <div class="ticket-conversation-dialog"><section class="build-chat-chat" hidden><div role="log"></div>${composer}</section></div>
   <script>
     ${line}${thread}
     document.querySelector('[aria-label=Next] button').onclick = () => {

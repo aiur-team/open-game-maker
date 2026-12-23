@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { EditorCategory } from '@ogm/contracts/browser';
 
+import { stubAudio } from '../../../components/glass/asset-browser/audio.testing';
 import type { ArenaControls } from '../arena';
 import { asset, stubAssets } from '../place/place.testing';
 import { renderEditor } from '../shell/shell.testing';
@@ -128,30 +129,12 @@ describe('testing a card', () => {
 });
 
 it('gives a card its own catalogue pick back when the creator takes theirs away', async () => {
-  const sound = (id: string, title: string) => ({
-    id,
-    asset: {
-      id,
-      title,
-      kind: 'sfx',
-      pack: { title: 'Pack' },
-      license: 'CC0',
-      previews: { source: `/api/catalog/${id}` },
-    },
-  });
-  /* The picker previews what it lists; there is nothing to hear here. */
-  vi.stubGlobal(
-    'AudioContext',
-    class {
-      close = async () => {};
-    },
-  );
-  vi.stubGlobal('fetch', async (url: string) =>
-    url.includes('/api/catalog/')
-      ? new Response(null, { status: 404 })
-      : Response.json({ assets: [sound('slash', 'Slash'), sound('roar', 'Roar')] }),
-  );
-  const attack = { id: 'slash' };
+  const [slash, roar] = ['slash', 'roar'].map((name) => `t1:pack/${name}@1`);
+  const sound = { kind: 'sfx', previews: { source: '/api/catalog/media/sound.ogg' } };
+  stubAssets({ approved: [slash!, roar!], assets: [asset(slash!, 'Slash', sound), asset(roar!, 'Roar', sound)] });
+  stubAudio();
+  onTestFinished(() => void vi.restoreAllMocks());
+  const attack = { id: slash };
   const category: EditorCategory = {
     ...duels,
     subcategories: [
@@ -165,16 +148,10 @@ it('gives a card its own catalogue pick back when the creator takes theirs away'
     ],
   };
   const { arena } = renderPanel({ categories: [category] });
-  const inPicker = async (opener: string, ...names: (string | RegExp)[]) => {
-    fireEvent.click(await screen.findByRole('button', { name: opener }));
-    const picker = within(await screen.findByRole('group', { name: 'Attack' }));
-    for (const name of names) {
-      fireEvent.click(picker.getByRole('button', { name }));
-      await act(async () => {});
-    }
-  };
-  await inPicker('Attack: Slash', /Roar/, 'Swap to Roar');
-  await inPicker('Attack: Roar', 'Undo');
+  for (const name of ['Attack: Slash', 'Select Roar', 'Use for Attack', 'Remove Roar']) {
+    fireEvent.click(await screen.findByRole('button', { name }));
+    await act(async () => {});
+  }
   expect(button('Attack: Slash')).toBeVisible();
   press('Test');
   expect(arena.test).toHaveBeenCalledExactlyOnceWith(placement('king', { attack }));

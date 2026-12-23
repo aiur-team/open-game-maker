@@ -8,9 +8,6 @@ defmodule OgmVoice.TranscriptDelivery do
   fields before the next turn is sent.
   """
 
-  # ElevenLabs audio tags are spoken direction, never shown; plain bracketed words such as [bridge] stay.
-  @voice_tag ~r/\[(?:(?:warm|curious|excited|sad|angry|sarcastic|surprised|soft|mischievous|annoyed|appalled|thoughtful|nervous|frustrated|calm|flat|playful|cheerful|bright|apologetic|amused|delighted|serious|sincere|hopeful|proud|relieved|impressed|intrigued|interested|enthusiastic|energetic|confident|kind|dramatic|emphatic|eager|patient|quiet|loud|sympathetic|empathetic|tender|joyful|gleeful|wistful|amazed|smug|teasing|determined|hesitant|exasperated|skeptical|pleased|focused|resigned)(?:ally|ly)?(?: tone)?|gentle|gently|happy|happily|friendly|encouraging|reassuring|upbeat|deadpan|satisfied|whispers?|whispering|laughs?(?: softly)?|laughing|chuckles?|chuckling|giggles?|giggling|sighs?|sighing|crying|shouts?|shouting|clears throat|short pause|long pause|pauses?|exhales(?: sharply)?|inhales(?: deeply)?|gasps?|hesitates?|stammers?|smiles?|smiling|grins?|grinning|snorts?)\]/i
-
   use GenServer
 
   require Logger
@@ -122,14 +119,8 @@ defmodule OgmVoice.TranscriptDelivery do
           "actor" => "agent",
           "conversation_id" => conversation_id,
           "target" => conversation.target,
-          "text" =>
-            Regex.replace(
-              @voice_tag,
-              text,
-              ""
-            )
-            |> then(&Regex.replace(~r/\s+([.,!?])/, &1, "\\1"))
-            |> String.trim(),
+          # The API takes the voice directions out of a reply.
+          "text" => text,
           "turn_id" => normalize_turn_id(turn_id)
         }
 

@@ -208,11 +208,18 @@ button.past {
     transition: none;
   }
 }
+/* The board's `.rim .orb` (glass.css lines 56-58, 235-244). */
+.re-q > .ogm-glass-orb,
+.ticket-chat-header > .ogm-glass-orb {
+  --ogm-component-rim: var(--board-rim);
+  box-shadow: var(--ogm-component-orb-shadow);
+}
 .review-menu-link {
   position: relative;
 }
 .review-menu-link .dot {
   position: absolute;
+  z-index: 1;
   top: -3px;
   right: -3px;
   min-width: 20px;

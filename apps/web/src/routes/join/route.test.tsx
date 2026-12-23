@@ -138,12 +138,12 @@ describe('JoinScreen', () => {
   it.each([
     [new ApiError(410, { error: 'invite_gone' }), 'Link expired or already used'],
     [new ApiError(410, { error: 'room_ended' }), 'Room ended'],
-    [new ApiError(403, { error: 'friends_not_allowed' }), 'Not allowed'],
+    [new ApiError(403, { error: 'private_game' }), 'Not allowed'],
     [new ApiError(404, { error: 'not_found' }), 'Could not join right now'],
-  ])('renders a stable join failure for %s', async (error, message) => {
+  ])('says %s in the card that takes another code or link', async (error, message) => {
     mockedApi.mockRejectedValue(error);
     renderJoin();
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(message));
-    expect([screen.queryByRole('button'), screen.getByRole('link').getAttribute('href')]).toEqual([null, '/all']);
+    expect(screen.getByRole('button', { name: 'Join room' })).toBeEnabled();
   });
 });

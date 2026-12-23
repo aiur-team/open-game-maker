@@ -12,19 +12,19 @@ it('selects the newest still or clip from the task work and ignores audio', () =
       { kind: 'audio', blobId: hash('c'), capturedAt: '2026-01-04T00:00:00Z' },
       { kind: 'image', blobId: hash('d'), capturedAt: '2026-01-02T00:00:00Z' },
     ]),
-  ).toMatchObject({ url: `/blobs/sha256/${'b'.repeat(64)}`, clip: true, at: '2026-01-03T00:00:00Z' });
+  ).toEqual({ url: `/blobs/sha256/${'b'.repeat(64)}`, clip: true });
 });
 
-it('prefers the newer task work over the review still and retains the newer review when appropriate', () => {
+// The approved board has each request's own picture: a task's newest one would make all its requests look the same.
+it('shows what a request asks about, and the task’s newest work for one without a picture', () => {
   const card: ReviewCard = {
     key: 'g:1',
     title: 'Road',
     sub: 'Round 1',
     image: '/review.png',
-    imageAt: '2026-01-02T00:00:00Z',
     review: { kind: 'round', gameId: 'g', round: { id: 'r', ticket: '1', question: null, media: [] } },
   };
-  expect(taskImageForCard(card, { url: '/new.png', clip: false, at: '2026-01-03T00:00:00Z' })?.url).toBe('/new.png');
-  expect(taskImageForCard(card, { url: '/old.png', clip: false, at: '2026-01-01T00:00:00Z' })?.url).toBe('/review.png');
-  expect(taskImageForCard({ ...card, image: undefined }, undefined)).toBeUndefined();
+  const work = { url: '/newest.png', clip: true };
+  expect(taskImageForCard(card, work)).toEqual({ url: '/review.png', clip: false });
+  expect(taskImageForCard({ ...card, image: undefined }, work)).toBe(work);
 });

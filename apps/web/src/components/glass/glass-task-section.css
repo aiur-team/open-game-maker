@@ -1,5 +1,5 @@
 /* Kevin 2026-12-22: rows of one list are one card, like Activity's line items (Activity.dc.html lines 111-119). Rows that
-   wait on the creator sit on orange inside an orange rim, over the glow a chosen option has. */
+   wait on the creator have the orange frame and glow of AppTaskScopes.dc.html's `.line-list.hot`. */
 .task-rows {
   position: relative;
   display: flex;
@@ -22,11 +22,16 @@
     var(--rim-mask);
 }
 .task-rows.attention {
-  background: color-mix(in srgb, var(--ogm-role-needs-you) 14%, var(--ogm-glass-card-fill));
-  box-shadow: var(--ogm-component-choice-shadow);
+  box-shadow: 0 14px 34px -14px var(--ogm-role-needs-you);
 }
 .task-rows.attention::after {
-  background: var(--ogm-component-work-card-attention-rim);
+  padding: 2px;
+  background: var(--ogm-role-needs-you);
+}
+/* The names of the games in it (`.line-game`). */
+.task-screen .task-rows > .cap {
+  margin: 0;
+  padding: 12px 14px 2px;
 }
 .task-screen .task-rows > :is(.task-card, .ogm-work-card, .past):nth-child(n) {
   margin: 0;
@@ -34,7 +39,8 @@
   border-radius: 0;
   background: transparent;
 }
-.task-screen .task-rows > :is(.task-card, .ogm-work-card, .past):nth-child(n):not(:first-child) {
+.task-screen .task-rows > .cap:not(:first-child),
+.task-screen .task-rows > :not(.cap) + :is(.task-card, .ogm-work-card, .past):nth-child(n) {
   border-top: 1px solid var(--ogm-component-row-edge);
 }
 .task-screen .task-rows > :is(.task-card, .ogm-work-card, .past):nth-child(n):first-child {
@@ -51,6 +57,17 @@
 .task-screen .task-rows > .task-card.selected {
   z-index: 2;
 }
+/* The request that is open beside the list has its blue rim inside the orange frame. Alone in the list it needs none. */
+.task-screen .task-rows.attention > .task-card.selected {
+  z-index: auto;
+}
+.task-screen .task-rows.attention > .task-card.selected::after {
+  inset: 2px;
+  border-radius: calc(var(--ogm-component-row-radius) - 2px);
+}
+.task-screen .task-rows.attention > .task-card.selected:only-child::after {
+  display: none;
+}
 .task-screen .task-rows :focus-visible {
   outline-offset: -3px;
 }
@@ -59,7 +76,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 38px;
+  min-height: 32px;
   padding: 0 4px;
 }
 .task-screen .task-heading > .cap {
@@ -68,20 +85,20 @@
   gap: 8px;
   margin: 0;
 }
-/* 30px to see, 44px to touch. */
+/* AppTaskScopes.dc.html `.past-toggle`, whose type its `.g button` sets: 32px to see, 44px to touch. */
 .task-screen .task-heading > .past-toggle {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 32px;
   margin-inline-start: auto;
-  padding: 0 10px 0 12px;
+  padding: 0 12px;
   border: 1px solid var(--ogm-ink-rule);
-  border-radius: 15px;
-  background: var(--ogm-component-orb-fill);
+  border-radius: 16px;
+  background: var(--ogm-component-field-fill);
   color: var(--ogm-ink-ink);
-  font: 800 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
 }
 .task-screen .past-toggle::after {
   position: absolute;
@@ -92,8 +109,20 @@
   width: 14px;
   height: 14px;
 }
+.task-screen .past-toggle g {
+  stroke-width: 33;
+  transform: scale(0.8);
+  transform-origin: center;
+}
 .task-screen .past-toggle[aria-expanded='false'] .icon {
   transform: rotate(180deg);
+}
+.task-screen .task-heading > .cap > .cnt {
+  margin: 0;
+}
+.task-screen .past-below {
+  align-self: flex-start;
+  gap: 8px;
 }
 .task-screen .task-past {
   display: flex;

@@ -23,7 +23,7 @@ export function AccountRows({
   return (
     <>
       <GlassMenuItem className="ogm-studio-menu-item" onClick={onBug}>
-        <Icon name="bug" /> Report a bug
+        <Icon name="bug" className="is-bug" /> Report a bug
       </GlassMenuItem>
       <Link className={MENU_ITEM_LINK} to="/settings" onClick={close}>
         <Icon name="menuSettings" /> Settings
@@ -33,7 +33,7 @@ export function AccountRows({
           <Icon name="menuAdmin" /> Admin
         </Link>
       ) : null}
-      <GlassMenuItem className="ogm-studio-menu-item ogm-menu-danger" disabled={signingOut} onClick={onSignOut}>
+      <GlassMenuItem className="ogm-studio-menu-item" disabled={signingOut} onClick={onSignOut}>
         <Icon name="menuSignOut" /> Sign out
       </GlassMenuItem>
     </>

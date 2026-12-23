@@ -1,0 +1,17 @@
+.game-loading-line {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  /* This route redefines --ink as brown, so the ink token is named directly. */
+  color: var(--ogm-ink-ink);
+  /* The delay is set in GameLoading.tsx: a fast answer shows no loader. */
+  animation: game-loading-line 200ms ease-out both;
+}
+
+@keyframes game-loading-line {
+  from {
+    opacity: 0;
+  }
+}

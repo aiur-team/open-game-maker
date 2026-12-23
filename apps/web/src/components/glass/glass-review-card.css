@@ -95,7 +95,7 @@
 .review-card-root button.k::after {
   content: '';
   position: absolute;
-  inset: -8px;
+  inset: -8px 0 0 -8px; /* 44px into the corner: a tap on the middle of a small picture opens it. */
 }
 .review-card-root .cell > button.k {
   font: 700 calc(18px * var(--ogm-text-scale, 1)) var(--display);
@@ -342,12 +342,14 @@
   right: -6px;
   min-width: 20px;
   height: 20px;
+  padding: 0 6px;
   border-radius: 10px;
   display: grid;
   place-items: center;
-  font: 800 calc(12px * var(--ogm-text-scale, 1)) var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   background: var(--orange);
   color: var(--dark);
+  box-shadow: 0 0 0 2px var(--night-2);
 }
 .review-visually-hidden {
   position: absolute;

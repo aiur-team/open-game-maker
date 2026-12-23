@@ -22,11 +22,6 @@
   color: var(--text-danger);
 }
 
-/* A way on drawn as a button is a link (#3991): no link underline. */
-.auth-card a.ogm-glass-button {
-  text-decoration: none;
-}
-
 .auth-refusal {
   max-width: 30rem;
   margin: 0;

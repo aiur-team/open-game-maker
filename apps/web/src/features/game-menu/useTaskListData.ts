@@ -8,6 +8,8 @@ import { taskChatJob } from './taskChatJob';
 import { useDock } from '../build-chat/dock';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import { useWorkerReviews, type WorkerReview } from '../worker-builds/useWorkerReviews';
+import { gameRounds } from '../worker-builds/ticket-rounds';
+import { usePastTickets } from '../worker-builds/usePastTickets';
 import { useWorkers } from '../worker-builds/useWorkers';
 import { type TaskContext, type TaskScope } from './taskScopes';
 import { useTaskImages, type Ticket } from './useTaskImages';
@@ -65,11 +67,13 @@ export function useTaskListData(input: Input) {
   ];
   const otherReviews = useWorkerReviews(needsOther ? taskGames : [], input.creatorId, input.taskFeed.tasks);
   const otherWorkers = useWorkers(needsOther ? input.ownedGames : [], undefined, input.creatorId);
+  const past = usePastTickets(listOpen ? pastGames(activeScope, input.ownedGames, context) : [], input.creatorId);
+  // A saved answer doesn't say which round it was. The game's newest rounds do.
+  const rounds = useQuery(
+    gameRounds(listOpen && activeScope === 'game' ? context?.gameId : undefined, input.creatorId),
+  );
   const canReadLedger = Boolean(input.commandPrincipal && !input.taskFeed.denied);
   const scope = useTaskScopeData(
-    activeScope === 'chat'
-      ? []
-      : [...new Set(visibleTickets.map((ticket) => ticket.gameId).filter((gameId) => permitted.has(gameId)))],
     activeScope === 'chat' ? context : undefined,
     input.creatorId,
     listOpen,
@@ -90,6 +94,9 @@ export function useTaskListData(input: Input) {
     },
     props: {
       workers,
+      pastTasks: past.tickets,
+      pastTasksError: past.error,
+      gameRounds: rounds.data?.rounds,
       reviews,
       commands,
       targets: [],
@@ -97,7 +104,6 @@ export function useTaskListData(input: Input) {
       sessions: [],
       entryGameId: input.gameId,
       scopeContext: context,
-      sections: scope.sections,
       taskImages,
       history: scope.history,
       historyLoading: scope.historyLoading,
@@ -109,13 +115,13 @@ export function useTaskListData(input: Input) {
       canReadLedger,
       onScopeChange: setActiveScope,
       onVisibleTicketsChange: setVisibleTickets,
-      error: input.error || scope.orderError || Boolean(needsOther && (otherWorkers.error || otherReviews.error)),
+      error: input.error || Boolean(needsOther && (otherWorkers.error || otherReviews.error)),
       incomplete: input.incomplete || Boolean(needsOther && (otherWorkers.loading || otherReviews.loading)),
       onRetry: () => {
-        scope.retryOrders();
         for (const key of [
           'tasks',
           'game-workers',
+          'completed-tickets',
           'game-review-rounds',
           'game-previews',
           'task-review-history',
@@ -125,6 +131,13 @@ export function useTaskListData(input: Input) {
       },
     },
   };
+}
+
+/** The games whose finished tasks a scope lists. One chat is one task, which has no list of its own. */
+function pastGames(scope: TaskScope, owned: readonly { id: string }[], context: TaskContext | undefined) {
+  if (scope === 'chat') return [];
+  if (scope === 'all') return owned;
+  return context ? [{ id: context.gameId }] : [];
 }
 
 function useTaskChatContext(

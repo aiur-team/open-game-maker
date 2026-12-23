@@ -168,7 +168,7 @@ export const CARDS_COLLECTION: Collection = {
       id: 'glass-task-section',
       name: 'Request and task lists',
       status: 'preferred',
-      rule: 'One list of requests or tasks: rows share one card, attention puts the orange glow on requests that wait on the creator, and finished rows open in line behind the button. Wrap it in .task-screen.',
+      rule: 'One list of requests or tasks: rows share one card, attention puts the orange frame and glow on requests that wait on the creator, a row’s group names its game in a list of every game’s, and finished rows open in line behind the button. Wrap it in .task-screen.',
       importLine: lib('GlassTaskSection', 'GlassTaskRows'),
       exports: ['GlassTaskSection', 'GlassTaskRows'],
       material: 'glass',
@@ -177,6 +177,7 @@ export const CARDS_COLLECTION: Collection = {
           <div className="task-list">
             <GlassTaskSection
               label="Requests"
+              attention
               count={2}
               past={{
                 label: 'Past Requests',
@@ -204,6 +205,7 @@ export const CARDS_COLLECTION: Collection = {
                 attention
                 rows={['Which bend reads better?', 'Which torch fits?'].map((question, index) => ({
                   key: question,
+                  group: ['Dusk Helm', 'Goblin Cellar'][index],
                   node: (
                     <GlassTaskCard
                       kind="Image"
@@ -316,26 +318,20 @@ export const CARDS_COLLECTION: Collection = {
       material: 'glass',
       demo: () => (
         <div className="ogm-board">
-          <GlassTicketWindowHeader
-            ticket="41"
-            title="Forest road"
-            image="/proto/art/goblin-play.webp"
-            links={
-              <GlassTaskLinks
-                issueUrl="https://github.com/example/games/issues/41"
-                pull={{ number: 66, url: 'https://github.com/example/games/pull/66', state: 'open' }}
-                copied={false}
-                onCopy={() => {}}
-              />
-            }
-            onClose={() => {}}
-          />
+          <GlassTicketWindowHeader title="Forest road" image="/proto/art/goblin-play.webp" onClose={() => {}} />
           <GlassTaskContext
             status={{ tone: 'work', label: 'Working' }}
-            facts={['Running 35 min', 'Wave 2', '~4 h']}
+            facts={['Build', 'Running 2 h 14 min', 'About 2 h left']}
             percent={55}
-            note="Placing the bend"
           />
+          <div className="ogm-board ogm-task-links">
+            <GlassTaskLinks
+              issueUrl="https://github.com/example/games/issues/41"
+              pull={{ number: 66, url: 'https://github.com/example/games/pull/66', state: 'open' }}
+              copied={false}
+              onCopy={() => {}}
+            />
+          </div>
         </div>
       ),
     },

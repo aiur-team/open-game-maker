@@ -12,7 +12,7 @@ import { rememberModerationGame } from './useModerationDirectory';
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'moderator' }, session: { id: 'session' } } }),
 }));
-vi.mock('../../features/commands-inbox/CommandsInbox', () => ({ CommandsInbox: () => null }));
+vi.mock('./RequestButton', () => ({ RequestButton: () => null }));
 vi.mock('../../lib/sound', () => ({ set: vi.fn(), getVolume: () => 1, status: () => 'on', onChange: () => () => {} }));
 
 const game: GameSummary = {

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { expect, it, vi } from 'vitest';
 
 import type { RoomSessionSnapshot } from './session';
-import { RoomLayer } from './RoomLayer';
+import { playsWithOthers, RoomLayer, roomLobby } from './RoomLayer';
 import { fakeSession } from './testing/fake-session';
 
 vi.mock('../../lib/api/client', () => ({ api: vi.fn().mockRejectedValue(new Error('offline')) }));
@@ -73,6 +73,50 @@ it('shows watcher state with a branch-id fallback and follows room phases', asyn
   expect(screen.queryByLabelText('Room status')).not.toBeInTheDocument();
 });
 
+/* #3865: the app's lobby covered the whole game, so a guest never saw the lobby that Blobs has itself. */
+it.each([
+  ['a room link', { joinedRoom: 'room-1' }, {}, 'app'],
+  ['a room link, before the API has answered', { joinedRoom: 'room-1' }, undefined, 'app'],
+  ['a room link into a game with its own lobby', { joinedRoom: 'room-1' }, { lobbyInGame: true }, 'game'],
+  ['the game with its own lobby', null, { lobbyInGame: true }, 'game'],
+  ['the game', null, {}, undefined],
+  ['a link to an earlier room', { joinedRoom: 'room-0' }, {}, undefined],
+])('knows who shows the lobby to a player who came by %s', (_, state, game, lobby) => {
+  expect(roomLobby('room-1', state, game)).toBe(lobby);
+});
+
+/* #3992: the editor took the whole match along, and nobody could start the next one. */
+it.each([
+  ['a friend plays in it', {}, {}, true],
+  ['the friend is away, and the match waits for him', { connected: false }, {}, true],
+  ['the friend has given up his seat', { forfeited: true }, {}, false],
+  ['nobody else has a seat', { userId: '' }, {}, false],
+  ['it is over', {}, { running: false }, false],
+  ['the room was opened from the editor', {}, { initialPhase: 'editing' }, false],
+  ['one page runs the game for everybody', {}, { authority: 'host' }, false],
+])('keeps a player out of the editor during a match: %s', (_case, friend, other, kept) => {
+  type Room = { running?: boolean; initialPhase?: 'editing' | 'playing'; authority?: string };
+  const { running = true, initialPhase = 'playing', authority = 'per-seat' } = other as Room;
+  const seat = { name: '', team: 0, connected: true, ready: true, forfeited: false, spectator: false };
+  const seats = [
+    { ...seat, seat: 0, userId: 'watcher' },
+    { ...seat, seat: 1, userId: 'friend', ...friend },
+  ];
+  const snapshot = { ...watcher, matchLobby: { seats, hasStarted: true, running } };
+  expect(playsWithOthers(snapshot, { initialPhase }, { net: { authority } })).toBe(kept);
+});
+
+it.each([
+  [{ status: 'reconnecting' }, 'Reconnecting…'],
+  [{ status: 'rejected', rejection: { code: 'GRANT_EXPIRED' } }, 'Ask for a new link'],
+] as const)('says over a game with its own lobby that the room is gone: %j', (gone, message) => {
+  const { unmount } = renderLayer({ ...watcher, phase: 'playing' });
+  expect(document.querySelector('.room-entry')).not.toBeInTheDocument();
+  unmount();
+  renderLayer({ ...watcher, phase: 'playing', ...gone });
+  expect(screen.getByRole('status')).toHaveTextContent(message);
+});
+
 /* open-games #1528: a guest who connected before the creator left a ready room that nobody could start. */
 it('gives Start to the first live seat, which is the only one the room takes it from, creator or not', () => {
   const seat = (index: number, userId: string, connected = true) => ({
@@ -96,7 +140,7 @@ it('gives Start to the first live seat, which is the only one the room takes it 
       <QueryClientProvider client={new QueryClient()}>
         <RoomLayer
           camera="follow"
-          directEntry
+          showLobby
           gameTitle="Goblin Cellar"
           onCamera={vi.fn()}
           onLeave={vi.fn()}
@@ -135,11 +179,11 @@ it('lets an invitee ready up in the room until the scheduled match takes over', 
     spectator: false,
   };
   const guestSeat = { ...hostSeat, seat: 1, userId: 'watcher', name: 'Sam' };
-  const show = (directEntry: boolean, hasStarted: boolean, ready = false, asHost = false) => (
+  const show = (showLobby: boolean, hasStarted: boolean, ready = false, asHost = false) => (
     <QueryClientProvider client={client}>
       <RoomLayer
         camera="follow"
-        directEntry={directEntry}
+        showLobby={showLobby}
         gameTitle="Goblin Cellar"
         onCamera={vi.fn()}
         onLeave={leave}

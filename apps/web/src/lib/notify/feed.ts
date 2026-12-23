@@ -29,7 +29,7 @@ const ANNOUNCED = new Set<unknown>([
   'editor-previews',
   'game-workers',
   'completed-tickets',
-  'ticket-detail',
+  'task-detail',
   'activity-ticket-detail',
   'jobs',
 ]);

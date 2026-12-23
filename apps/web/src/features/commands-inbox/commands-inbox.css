@@ -1,37 +1,6 @@
-/* The game's open Commands (M3): the same rows Command cards use, so the inbox reads as part of the studio. */
-.commands-inbox {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.commands-inbox-entry {
-  min-width: 0;
-}
-
-.commands-inbox-item {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-  padding: 14px 56px 14px 14px;
-}
-
+/* The menu's decision deck asks its question in the display face. */
 .commands-inbox-question {
   margin: 0;
   color: var(--ink);
   font: 700 calc(15px * var(--ogm-text-scale, 1))/1.25 var(--display);
-}
-
-.commands-inbox-open {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-}
-
-.commands-inbox-open .icon svg {
-  width: 18px;
-  height: 18px;
 }

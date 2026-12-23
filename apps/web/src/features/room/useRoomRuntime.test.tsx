@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Envelope, RoomState, ServerMessage } from '@ogm/contracts';
 
 import type { OgmHost } from '../../app/testHook';
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
 import { createRoomStore } from '../../net/room-store';
 
 const mocks = vi.hoisted(() => ({
@@ -14,7 +14,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../net', () => ({ createRoomConnection: mocks.createRoomConnection }));
-vi.mock('../../lib/api/client', () => ({ api: vi.fn() }));
+vi.mock('../../lib/api/client', async (original) => ({
+  ...(await original<typeof import('../../lib/api/client')>()),
+  api: vi.fn(),
+}));
 vi.mock('../../routes/join/grant-store', () => ({
   roomGrantState: mocks.roomGrantState,
   storeRoomGrant: mocks.storeRoomGrant,
@@ -77,6 +80,21 @@ it.each([false, true])(
     expect(mocks.createRoomConnection).toHaveBeenCalledWith(expect.objectContaining({ syncDesign: canInspect }));
   },
 );
+
+it('waits for the network after a reload, and says why when the API refuses', async () => {
+  mocks.roomGrantState.mockReturnValue(null);
+  vi.mocked(api)
+    .mockRejectedValueOnce(new TypeError('Load failed'))
+    .mockRejectedValueOnce(new TypeError('Load failed'))
+    .mockRejectedValueOnce(new ApiError(410, { error: 'room_ended' }));
+  const frame = { sendRoomMessage: vi.fn() };
+  const { result } = renderHook(() => useRoomRuntime({ frame, roomId: 'room-1', testMode: false }));
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+  expect(result.current.snapshot).toMatchObject({ status: 'connecting' });
+  await waitFor(() =>
+    expect(result.current.snapshot).toMatchObject({ status: 'rejected', rejection: { code: 'ROOM_ENDED' } }),
+  );
+});
 
 afterEach(() => {
   delete window.__ogmHost;
@@ -145,6 +163,45 @@ it('handles a game room request before a room connection exists', async () => {
   const ready = { v: 1 as const, id: 'ready', t: 'net.ready', payload: { ready: true } };
   act(() => result.current.handleGameMessage(ready));
   expect(forwarding.handleGameMessage).toHaveBeenCalledWith(ready);
+});
+
+it('answers a join by code at once during a match, and keeps the room until the match is over', async () => {
+  const frame = { sendRoomMessage: vi.fn() };
+  const store = createRoomStore();
+  const cancelRoom = vi.fn();
+  const room = { roomId: 'room-1', grant: 'secret', pin: state.pin, roomsUrl: 'wss://rooms.test' };
+  mocks.roomGrantState.mockReturnValue({ ...room, expiresAt: 2_000 });
+  mocks.createRoomConnection.mockReturnValue({
+    client: { store, join: vi.fn(), send: vi.fn(), leave: vi.fn() },
+    forwarding: { handleGameMessage: vi.fn(), detach: vi.fn() },
+    destroy: vi.fn().mockResolvedValue(undefined),
+  });
+  vi.mocked(api).mockResolvedValueOnce(room);
+  const activateRoom = vi.fn();
+  const here = { frame, testMode: false, gameId: 'game', branchId: 'main', buildId: 'build', activateRoom, cancelRoom };
+  const { result, rerender } = renderHook(({ roomId }: { roomId?: string }) => useRoomRuntime({ ...here, roomId }), {
+    initialProps: { roomId: undefined as string | undefined },
+  });
+  act(() =>
+    result.current.handleGameMessage({
+      v: 1,
+      id: 'request',
+      t: 'net.room.join',
+      payload: { requestId: 'r1', invite: '0123' },
+    }),
+  );
+  await waitFor(() => expect(activateRoom).toHaveBeenCalledWith(room));
+  rerender({ roomId: 'room-1' });
+  await waitFor(() => expect(mocks.createRoomConnection).toHaveBeenCalled());
+
+  act(() => store.getState().connection('waiting'));
+  await waitFor(() =>
+    expect(frame.sendRoomMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ t: 'net.room.result', payload: { requestId: 'r1', ok: true } }),
+    ),
+  );
+  expect(result.current.snapshot).toMatchObject({ status: 'waiting' });
+  expect(cancelRoom).not.toHaveBeenCalled();
 });
 
 it('joins from the matching memory grant and adapts frame messages', async () => {
