@@ -1,5 +1,5 @@
 import { schema } from '@ogm/db';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { createRoomInvitation } from '../src/rooms/rooms.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
@@ -17,6 +17,8 @@ const friend = user('friend', 'player');
 const guest = user('guest', 'player');
 const home = '198.51.100.8';
 const elsewhere = '203.0.113.9';
+
+afterEach(() => vi.useRealTimers());
 
 async function setup() {
   const deps = makeDeps();
@@ -43,11 +45,10 @@ async function setup() {
     .run();
   const { url, code } = await createRoomInvitation(deps, host, 'room-1', {});
   const { app } = await makeApp(deps);
-  const join = async (reference: string, address = home, who = friend) => {
-    const headers = { ...asUser(who.userId), 'x-forwarded-for': address };
-    return (await app.request(`/api/v1/join/${reference}`, { headers })).status;
-  };
-  return { deps, join, link: url.split('/').at(-1)!, code: code!, wrong: code === '0000' ? '0001' : '0000' };
+  const answer = (reference: string, address = home, who = friend) =>
+    app.request(`/api/v1/join/${reference}`, { headers: { ...asUser(who.userId), 'x-forwarded-for': address } });
+  const join = async (...request: Parameters<typeof answer>) => (await answer(...request)).status;
+  return { deps, answer, join, link: url.split('/').at(-1)!, code: code!, wrong: code === '0000' ? '0001' : '0000' };
 }
 
 const times = async (count: number, run: (index: number) => Promise<number>): Promise<number[]> => {
@@ -81,6 +82,25 @@ it('refuses even the right code after ten wrong ones from an address, and still 
   expect(await join(code, home, guest)).toBe(429);
   expect(await join(link, home, guest)).toBe(200);
   expect(await join(code, elsewhere, guest)).toBe(200);
+});
+
+// #3958: the page names this time, so a code has to work from then on, and not before.
+it('says from when a code works again, by the later one of the address and the account', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T09:00:00.000Z') });
+  const { answer, join, code, wrong } = await setup();
+  await times(10, () => join(wrong, home, guest));
+  vi.setSystemTime(new Date('2026-12-23T09:20:00.000Z'));
+  await times(10, () => join(wrong, elsewhere));
+
+  const refused = async (address: string, who: TestUser) => (await answer(code, address, who)).json();
+  const until = (resetsAt: string) => ({ error: 'rate_limited', details: { resetsAt } });
+  expect(await refused(home, guest)).toEqual(until('2026-12-23T10:00:00.000Z'));
+  expect(await refused(home, friend)).toEqual(until('2026-12-23T10:20:00.000Z'));
+
+  vi.setSystemTime(new Date('2026-12-23T10:19:59.999Z'));
+  expect(await join(code)).toBe(429);
+  vi.setSystemTime(new Date('2026-12-23T10:20:00.000Z'));
+  expect(await join(code)).toBe(200);
 });
 
 it('refuses the eleventh wrong code of an account, wherever it comes from, and counts no right one', async () => {
