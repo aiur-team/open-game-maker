@@ -113,37 +113,6 @@ describe('a player whose connection breaks', () => {
     expect(room.state.epoch).toBe(epoch);
   });
 
-  it('leaves the others where they stand, once he is given up after he has closed the page', async () => {
-    const { room, host, guest } = await newMatch();
-    answers(host);
-    const stop = host.waitForMessage('net.pause.prepare', 4_000);
-    // His page asks for a pause and is gone before the room can hear where its game stands.
-    guest.send('match.pause.request', { away: true });
-    await drops(room, guest);
-    await passes(61);
-    // The others stand at tick 60. With a stop a minute ahead their games would run on that long behind the pause card.
-    const target = await stop;
-    expect(target.tick).toBeLessThan(120);
-    host.send('net.pause.ack', target);
-    await waitFor(() => room.state.matchResumeAt > 0, 'countdown');
-    expect(seatOf(room, 'guest')).toMatchObject({ forfeited: true });
-  });
-
-  it('can end the match when the host has left it meanwhile, and lets the host in again', async () => {
-    const { room, host, guest, epoch } = await newMatch();
-    await drops(room, guest);
-    await host.leave();
-    await waitFor(() => seatOf(room, 'owner')?.forfeited === true, 'host gone');
-    expect(await rejectionCode(enter(room, 'owner'))).toBe('ROOM_FULL');
-
-    const back = await enter(room, 'guest');
-    expect(room.state).toMatchObject({ epoch, primarySeat: 1 });
-    back.send('net.end.request', { epoch });
-    await waitFor(() => room.state.epoch === '', 'match over');
-    await enter(room, 'owner');
-    expect(seatOf(room, 'owner')).toMatchObject({ connected: true, forfeited: false });
-  });
-
   it.each(['before the common stop', 'after it'])(
     'is not held up by his dead old connection, which the room drops %s',
     async (when) => {
@@ -181,6 +150,39 @@ describe('a player whose connection breaks', () => {
     expect(over).not.toHaveBeenCalled();
     expect(seatOf(room, 'guest')).toMatchObject({ seat: 1, connected: true, forfeited: false });
     expect(room.state).toMatchObject({ epoch, pausedAt: 0 });
+  });
+});
+
+describe('a match that loses a player for good', () => {
+  it('leaves the others where they stand when he has closed the page and is given up', async () => {
+    const { room, host, guest } = await newMatch();
+    answers(host);
+    const stop = host.waitForMessage('net.pause.prepare', 4_000);
+    // His page asks for a pause and is gone before the room can hear where its game stands.
+    guest.send('match.pause.request', { away: true });
+    await drops(room, guest);
+    await passes(61);
+    // The others stand at tick 60. With a stop a minute ahead their games would run on that long behind the pause card.
+    const target = await stop;
+    expect(target.tick).toBeLessThan(120);
+    host.send('net.pause.ack', target);
+    await waitFor(() => room.state.matchResumeAt > 0, 'countdown');
+    expect(seatOf(room, 'guest')).toMatchObject({ forfeited: true });
+  });
+
+  it('can be ended by the friend who was away when the host left, and lets the host in again', async () => {
+    const { room, host, guest, epoch } = await newMatch();
+    await drops(room, guest);
+    await host.leave();
+    await waitFor(() => seatOf(room, 'owner')?.forfeited === true, 'host gone');
+    expect(await rejectionCode(enter(room, 'owner'))).toBe('ROOM_FULL');
+
+    const back = await enter(room, 'guest');
+    expect(room.state).toMatchObject({ epoch, primarySeat: 1 });
+    back.send('net.end.request', { epoch });
+    await waitFor(() => room.state.epoch === '', 'match over');
+    await enter(room, 'owner');
+    expect(seatOf(room, 'owner')).toMatchObject({ connected: true, forfeited: false });
   });
 });
 
