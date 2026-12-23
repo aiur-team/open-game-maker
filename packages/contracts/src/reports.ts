@@ -60,6 +60,8 @@ export const CreateReportResponse = z.object({
   capturesStored: z.number().int().min(0).max(REPORT_STILL_OFFSETS_MS.length).optional(),
   signature: z.string().length(64),
   route: ReportRoute,
+  // Production keeps the report and has no agents, so the app must not ask it for a repair job (#3723).
+  storedOnly: z.literal(true).optional(),
   jobId: Id.optional(),
   pendingBudget: z.literal(true).optional(),
   budgetReason: z.literal('weekly_user').optional(),

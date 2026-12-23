@@ -15,7 +15,7 @@ const prod: readonly ApiRole[] = ['prod'];
 export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   accounts: both,
   achievements: both,
-  admin: studio,
+  admin: both,
   analytics: studio,
   artifacts: studio,
   'asset-allowlist': studio,
@@ -73,7 +73,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   'published-design': prod,
   qa: studio,
   releases: both,
-  reports: studio,
+  reports: both,
   'review-rounds': studio,
   reviews: studio,
   rooms: both,
@@ -85,7 +85,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   tasks: studio,
   telemetry: studio,
   'ticket-workflow': studio,
-  users: studio,
+  users: both,
   voice: studio,
   'web-shell': studio,
   'worker-progress': studio,
@@ -98,13 +98,31 @@ export const prodReadOnly: Readonly<Record<string, readonly string[]>> = {
   releases: [],
 };
 
+// Contexts of which prod serves only these routes; the rest of them answers 404 there (#3723). Prod owns the allow list,
+// invitations and early access (identityWriteRoutes). Reports are read, triaged and repaired in the studio.
+export const prodOnlyRoutes: Readonly<Record<string, readonly string[]>> = {
+  admin: [
+    'GET /invites',
+    'DELETE /invites/:id',
+    'GET /games/:id/early-access',
+    'POST /games/:id/early-access',
+    'PUT /games/:id/early-access/:userId',
+    'DELETE /games/:id/early-access/:userId',
+  ],
+  reports: ['POST /', 'POST /:id/bundle'],
+  users: ['GET /', 'POST /', 'PATCH /:email', 'DELETE /:email', 'POST /:email/invite'],
+};
+
 export function mountsIn(context: string, role: ApiRole): boolean {
   return contextRoles[context]?.includes(role) === true;
 }
 
 export function prodAllowsRoute(context: string, method: string, path: string): boolean {
+  const route = `${method} ${path}`;
+  const only = prodOnlyRoutes[context];
+  if (only) return only.includes(route);
   const writes = prodReadOnly[context];
-  return writes === undefined || ['ALL', 'GET', 'HEAD'].includes(method) || writes.includes(`${method} ${path}`);
+  return writes === undefined || ['ALL', 'GET', 'HEAD'].includes(method) || writes.includes(route);
 }
 
 // Routes that answer with asset bytes. Prod never serves bytes: the CDN does (#3307).

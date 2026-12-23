@@ -37,7 +37,7 @@ export function boundedReportText(text: string, log: string, snapshotLink?: stri
  * Files a bug from the play menu (#1326). The owner's becomes a fix request with an agent they can keep talking to:
  * its `edit:` key makes the bug the conversation's first message, and one key per bug lets a retry after a lost
  * response land on the same job. Anyone else's goes to the report route, whose repair job they cannot open, so it
- * offers no conversation.
+ * offers no conversation. Production keeps every report and has no agents, so nobody gets a conversation there (#3723).
  */
 export async function fileBug(
   deps: { admit: Admit; report: Report },
@@ -66,7 +66,7 @@ export async function fileBug(
   bug.signal?.throwIfAborted();
   await attachReportReplay(report, bug.replay);
   bug.signal?.throwIfAborted();
-  if (target.owner) {
+  if (target.owner && !(report && typeof report === 'object' && 'storedOnly' in report)) {
     const request = editJobRequest(target, `Bug: ${bug.text}\n\nLog:\n${log}`, 'now', `edit:bug-${bug.attempt}`);
     const line = `Bug: ${bug.text.replace(/\s+/g, ' ').trim()}`;
     const result = await deps.admit({
