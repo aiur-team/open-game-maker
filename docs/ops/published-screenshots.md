@@ -34,14 +34,13 @@ It captures phone portrait first, then phone landscape, both tablet orientations
 a capture fails. Open each image before using it because a nonblank first frame can be the game's loading screen.
 
 The automatic capture records the boot view as QA evidence. For a site slot, replay the scene or interaction it shows
-at its existing aspect ratio. The Blobs Versus posters and timed clips come from the same match. The Goblin Cellar
-review stills show Mine Hall, Pit Crossing and Room Props in portrait and landscape. The editor still and the Games
-list stills require their matching app views. When replacing a slot, record the new file hash, each shown released game's
+at its existing aspect ratio. The home page's match picture comes from a real four player online match, and the games
+list picture requires the app's own games list. When replacing a slot, record the new file hash, each shown released game's
 build ID in `builds`, its commit SHA in `buildShas`, and its serving release ID in `releaseIds` when available.
 The Games list also shows Restorebound's Coming soon card artwork, which is available before the game is playable.
 
-Keep new private game captures in private storage. The existing Dusk Helm pictures stay on the public front page
-(creator, 2026-12-14, `dec_615bed258b865f55`, “Keep Dusk Helm: Like.”). The inventory marks those appearances as
+Keep new private game captures in private storage. Dusk Helm's river scene stays on the public front page (creator,
+2026-12-14, `dec_615bed258b865f55`, “Keep Dusk Helm: Like.”, and #3747). The inventory marks those appearances as
 historical and still verifies their file hashes.
 
 | Surface | Source |

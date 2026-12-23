@@ -10,9 +10,6 @@
   "apps/site/src/page/copy.ts": {
     "own-input": 1
   },
-  "apps/site/src/page/factory.ts": {
-    "raw-colour": 17
-  },
   "apps/site/src/render/html.ts": {
     "own-button": 2,
     "own-checkbox": 1,
