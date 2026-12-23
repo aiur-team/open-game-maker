@@ -89,13 +89,14 @@ for (const size of [
     await openShell(page, 'Goblin Cellar', {
       routes: () => installRequests(page),
     });
+    /* The list follows the screen it opens from; the games page has every game's requests. */
+    await page.goto('/all?test');
     await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
-    await page.getByRole('button', { name: /^Tasks, .* open$/ }).click();
+    await page.getByRole('button', { name: /^Requests, .* open$/ }).click();
     const tasks = page.getByRole('dialog', { name: 'Tasks' });
-    const scope = tasks.getByRole('button', { name: 'All games' });
-    await scope.click();
-    await expect(scope).toHaveAttribute('aria-pressed', 'true');
-    const [ink, fill] = await scope.evaluate((button) => {
+    const list = tasks.getByRole('button', { name: 'Requests 3' });
+    await expect(list).toHaveAttribute('aria-pressed', 'true');
+    const [ink, fill] = await list.evaluate((button) => {
       const style = getComputedStyle(button);
       return [style.color, style.backgroundColor];
     });
@@ -103,6 +104,8 @@ for (const size of [
 
     await tasks.getByRole('button', { name: /^Which torch fits/ }).click();
     const torch = tasks.getByRole('article', { name: 'Which torch fits the cellar?' });
+    /* The steps stand beside each other, as one line of words. */
+    await expect(torch.getByRole('list', { name: 'Phase' })).toHaveCSS('display', 'flex');
     await torch.getByRole('button', { name: 'A, thumbs up' }).click();
     const send = torch.getByRole('button', { name: 'Send review' });
     await send.click();

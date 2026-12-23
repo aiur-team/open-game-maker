@@ -203,9 +203,9 @@ for (const viewport of viewports) {
     const tenSeconds = bug.getByRole('button', { name: /^Screenshot 10 seconds ago/i });
     await expect(now).toHaveAttribute('aria-pressed', 'true');
     await expect(fiveSeconds).toHaveAttribute('aria-pressed', 'true');
-    await expect(tenSeconds).toHaveAttribute('aria-pressed', 'false');
+    await expect(tenSeconds).toHaveAttribute('aria-pressed', 'true');
+    await expect(bug.getByRole('button', { name: /^Screenshot 15 seconds ago/i })).toHaveCount(0);
     await fiveSeconds.click();
-    await tenSeconds.click();
 
     const typed = bug.getByRole('textbox', { name: 'Describe the issue' });
     const typeInstead = bug.getByRole('button', { name: 'Type instead' });

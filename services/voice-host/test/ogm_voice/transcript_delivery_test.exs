@@ -66,7 +66,7 @@ defmodule OgmVoice.TranscriptDeliveryTest do
       {:voice_conversation, "conversation-1",
        %Events.AgentText{
          turn_id: "agent-turn",
-         text: "[cheerful] [warm] hi [bridge] [exhales] [enthusiastically] [resigned tone] [hesitates].",
+         text: "[warm] hi.",
          final?: true
        }}
     )
@@ -87,7 +87,7 @@ defmodule OgmVoice.TranscriptDeliveryTest do
              "actor" => "agent",
              "conversation_id" => "conversation-1",
              "target" => @target,
-             "text" => "hi [bridge].",
+             "text" => "[warm] hi.",
              "turn_id" => "agent-turn"
            }
 

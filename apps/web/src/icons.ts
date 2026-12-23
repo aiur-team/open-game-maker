@@ -53,6 +53,9 @@ const artwork: Record<string, string> = {
   games: line(
     '<rect x="40" y="40" width="72" height="72" rx="12"/><rect x="144" y="40" width="72" height="72" rx="12"/><rect x="40" y="144" width="72" height="72" rx="12"/><rect x="144" y="144" width="72" height="72" rx="12"/>',
   ),
+  assets: newGame(
+    '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  ),
   edit: mock('<path d="M3.5 15.5 15.5 3.5 20.5 8.5 8.5 20.5h-5zM12 7l5 5"/>', 2.5),
   credits: line(
     '<path d="M32 48h72a32 32 0 0 1 32 32v136H64a32 32 0 0 0-32 32Zm192 0h-72a32 32 0 0 0-32 32v136h72a32 32 0 0 1 32 32Z"/>',

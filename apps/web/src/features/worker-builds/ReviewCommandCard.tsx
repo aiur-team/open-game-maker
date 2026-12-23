@@ -15,6 +15,7 @@ import { commandSource, type ReviewCommand } from './review-command';
 import { scrollToMessage } from './scroll-to-message';
 import type { SentReview } from './useAnsweredReviews';
 import { decisionIdentity } from './useHistorySending';
+import './command-review-card.css';
 
 const nextRung = (phase: FidelityPhase): CommandAdvance =>
   phase === 'mock' ? 'prototype' : phase === 'prototype' ? 'build' : 'ship';
