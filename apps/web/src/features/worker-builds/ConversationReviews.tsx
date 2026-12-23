@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { TicketRequestList } from './TicketRequestList';
 import { commandReviewKey, isOpenReview, reviewRowKey, sameRequestKey } from './review-row-key';
@@ -299,7 +299,8 @@ function ReviewRowsDisplay({
   const visibleOpen = entries.filter(isOpenReview);
   const active = visibleOpen.find((entry) => sameRequestKey(layout?.activeKey, reviewRowKey(entry))) ?? visibleOpen[0];
   const setCount = layout?.setRequestCount;
-  useEffect(() => {
+  // Before the paint that shows the request, so the message bar is never seen under it.
+  useLayoutEffect(() => {
     setCount?.(visibleOpen.length);
     return () => setCount?.(0);
   }, [setCount, visibleOpen.length]);

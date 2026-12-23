@@ -190,6 +190,24 @@ it('keeps the message bar out of reach while a request is open over it', () => {
   expect(screen.getByLabelText('Message').closest('[inert]')).toBeNull();
 });
 
+// A task that opens with a request waiting must not show the message bar under it first and then fold it away.
+it('puts a request that arrives in the message bar’s place at once, and lets its arrow move the two', () => {
+  const finish = vi.fn();
+  const dock = (active: boolean, open: boolean) => (
+    <GlassReviewDock active={active} open={open} dockRef={() => {}}>
+      <textarea aria-label="Message" />
+    </GlassReviewDock>
+  );
+  const { container, rerender } = render(dock(false, false));
+  // jsdom has no animations, so the bar gets one that never ends by itself.
+  Object.assign(container.querySelector('.cfold')!, { getAnimations: () => [{ finish }] });
+  rerender(dock(true, true));
+  expect(finish).toHaveBeenCalledOnce();
+  rerender(dock(true, false));
+  rerender(dock(true, true));
+  expect(finish).toHaveBeenCalledOnce();
+});
+
 it('hides the bar on the other tab, even while a request is open in it', () => {
   const style = document.createElement('style');
   style.textContent = readFileSync(resolve(import.meta.dirname, 'glass-review-thread.css'), 'utf8');

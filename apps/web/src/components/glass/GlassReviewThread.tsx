@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode, Ref } from 'react';
+import { useLayoutEffect, useRef, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { GlassOrb } from './Glass';
 import { apiMediaProps } from '../../lib/api/origin';
 import './glass-review-thread.css';
@@ -117,10 +117,15 @@ export function GlassReviewDock({
   dockRef: Ref<HTMLDivElement>;
   children: ReactNode;
 }) {
+  const fold = useRef<HTMLDivElement>(null);
+  // Only the request's arrow moves the two. One that arrives, as when its task opens, has the message bar's place at once.
+  useLayoutEffect(() => {
+    if (active) for (const move of fold.current?.getAnimations?.() ?? []) move.finish();
+  }, [active]);
   return (
     <div className={`fixbar${active ? ' on' : ''}${open ? ' open' : ''}`} hidden={hidden}>
       <div className="review-dock-inner" ref={dockRef} />
-      <div className="cfold" inert={open} aria-hidden={open || undefined}>
+      <div className="cfold" ref={fold} inert={open} aria-hidden={open || undefined}>
         <div className="cclip">{children}</div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { GlassButton, GlassChatMessage, GlassChatStep, GlassStatus } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { blobUrl } from '../../lib/blob-url';
@@ -87,7 +87,8 @@ export function CoreMessages({
   const visible = pending.filter((command) => !isAnswered(command));
   const active = visible.find((command) => sameRequestKey(layout?.activeKey, commandReviewKey(command))) ?? visible[0];
   const setCount = layout?.setRequestCount;
-  useEffect(() => {
+  // Before the paint that shows the request, as in ConversationReviews.
+  useLayoutEffect(() => {
     setCount?.(visible.length);
     return () => setCount?.(0);
   }, [setCount, visible.length]);
