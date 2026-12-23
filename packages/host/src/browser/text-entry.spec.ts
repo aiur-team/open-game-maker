@@ -185,9 +185,8 @@ test('takes a room code from the keyboard in a narrow window, and gives a contro
     // The entry follows the browser's resize event, which can come after the size itself.
     await expect.poll(() => readable(dialog, height), name).toEqual({ apart: true, inside: true, whole: true });
     const grid = dialog.getByRole('group', { name: 'Keyboard' });
-    expect(await grid.evaluate((keys) => keys.scrollHeight <= keys.clientHeight), `${name} without scrolling`).toBe(
-      true,
-    );
+    const fits = () => grid.evaluate((keys) => keys.scrollHeight <= keys.clientHeight);
+    await expect.poll(fits, `${name} without scrolling`).toBe(true);
     await shot(`code-${name}`);
   }
   const press = async (...buttons: (keyof typeof PAD)[]) => {
