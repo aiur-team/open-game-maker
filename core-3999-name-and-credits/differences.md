@@ -40,3 +40,13 @@ Judged from the pictures of 59fe40177. [Kevin] marks what his own words explain.
 - The shorter sentence when Chrome blocks the local network, which is also in this pull request.
 - Other pages of the menu still let their rows run behind the heading, as they do today. Only the credits changed.
 - The faint grey word behind the credits is the test game's title, on both sides.
+
+# Room code (round 3, pictures of 7e8eebb33; no design for a code)
+Kevin, 2026-12-23: "onscreen keyboard shown even though on desktop", "also not even querty and terrible UI/design".
+- Computer: the grid of 69 letters is gone; one framed field with X and green Done, as for a name.
+- Controller: 5 rows in place of 8. Digits, QWERTY, Shift, a key for symbols, wide Delete and Done. Same keys, green and turquoise ring as on the board for a name.
+- The row of small boxes is one field. A code's field is as wide as the keyboard, because a room code can be a whole link.
+- Without a space key (a code has none), Done takes its room and is very wide.
+- Held sideways the keys are 34 px high, so that all rows fit without scrolling. Today half of them are cut off.
+- NEW TEXT on two keys: "#+=" and "ABC".
+- On the symbols page a gap of two rows stays, so that the field doesn't move.

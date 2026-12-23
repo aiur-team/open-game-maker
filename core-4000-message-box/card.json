@@ -61,7 +61,7 @@
       }
     ]
   },
-  "design_flow": "Chat and message box",
+  "design_flow": "chat-composer",
   "design_base": [
     "docs/design/ux-canvas/project/V2CellarArena.dc.html",
     "core-3518-chat-markdown",

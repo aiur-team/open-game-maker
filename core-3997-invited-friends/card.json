@@ -51,7 +51,7 @@
     "outside_library": []
   },
   "preview": "no preview yet; pictures from a build of e6a65295ca4c5f92ad1a8b17027e2c279618124e",
-  "design_flow": "Join a room, and who has access to a game",
+  "design_flow": "invites",
   "design_base": [
     "docs/design/ux-canvas/project/Join.dc.html",
     "docs/design/ux-canvas/project/Access.dc.html"
