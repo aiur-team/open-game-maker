@@ -30,7 +30,7 @@ it('shows the details beside the messages on desktop', async () => {
       <TicketConversation ticket={{ gameId: 'game', ticket: '41', title: 'Forest road' }} onClose={onClose} />
     </QueryClientProvider>,
   );
-  const dialog = screen.getByRole('dialog', { name: '#41 Forest road' });
+  const dialog = screen.getByRole('dialog', { name: 'Forest road' });
   expect(dialog).toHaveClass('ticket-conversation-dialog', 'tkm');
   expect(await within(dialog).findByText('Placing tree clusters', {}, { timeout: 30000 })).toBeVisible();
   expect(within(dialog).getByRole('region', { name: 'Task timeline' })).toBeVisible();

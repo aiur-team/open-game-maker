@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
 import { GlassOrb, GlassPinnedNav, GlassSegmented, headerPicture, type HeaderPicture } from '../../components/glass';
-import { GlassReviewMenuLink } from '../../components/glass/GlassReviewThread';
 import { ReviewGlyph } from '../../components/glass/GlassReviewCard';
 import type { TaskTab } from './TicketReviewLayout';
+import { WindowMenuLink } from './WindowMenuLink';
 import './ticket-chat.css';
 
 /**
@@ -37,7 +37,7 @@ export function TicketChatHeader({
         </h2>
         {children}
       </div>
-      {requestsElsewhere !== undefined && <GlassReviewMenuLink count={requestsElsewhere} compact />}
+      {requestsElsewhere !== undefined && <WindowMenuLink count={requestsElsewhere} compact />}
     </GlassPinnedNav>
   );
 }

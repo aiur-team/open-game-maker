@@ -1,6 +1,8 @@
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 import { commandSource, targetSource } from '../worker-builds/review-command';
+import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import type { ReviewCard } from './model';
+import type { Ticket } from './useTaskImages';
 
 export type TaskScope = 'chat' | 'game' | 'all';
 export type TaskContext = { gameId: string; ticket?: string; title?: string; jobId?: string };
@@ -79,4 +81,42 @@ export function groupRequests(
   // Keep the library's game order even when the current feed mixes rounds and Commands.
   const ordered = [...gameTitles.keys(), ...groups.keys()];
   return [...new Set(ordered)].flatMap((id) => (groups.has(id) ? [groups.get(id)!] : []));
+}
+
+/** What a list of requests holds, to notice when a row came or went. */
+export const requestsKey = (groups: readonly TaskGroup[]) =>
+  groups
+    .map(
+      (group) =>
+        `${group.title}:${group.cards.map((card) => card.key).join(',')}:${group.decisions.map((item) => item.decision_id).join(',')}`,
+    )
+    .join('|');
+
+/** The tasks whose own pictures a list shows. Finished ones ask for theirs once their list is open. */
+export function picturedTickets(
+  groups: readonly TaskGroup[],
+  workers: readonly WorkerBuild[],
+  scope: TaskScope,
+  context: TaskContext | undefined,
+  everyTask: boolean,
+): Ticket[] {
+  return [
+    ...groups.flatMap(({ cards }) =>
+      cards.flatMap((card) => {
+        const gameId = taskCardGame(card);
+        const ticket = taskCardTicket(card);
+        return ticket && !gameId.startsWith('core') ? [{ gameId, ticket }] : [];
+      }),
+    ),
+    ...groups.flatMap(({ decisions }) =>
+      decisions.flatMap((item) => (item.ticket ? [{ gameId: item.game_id, ticket: item.ticket }] : [])),
+    ),
+    ...workers.flatMap(({ ticket: key, percent }) => {
+      const gameId = key.slice(0, key.lastIndexOf(':'));
+      const ticket = key.slice(key.lastIndexOf(':') + 1);
+      const included = everyTask || (gameId === context?.gameId && (scope === 'game' || ticket === context.ticket));
+      return included && percent !== 100 && ticket && !gameId.startsWith('core') ? [{ gameId, ticket }] : [];
+    }),
+    ...(scope === 'chat' && context?.ticket ? [{ gameId: context.gameId, ticket: context.ticket }] : []),
+  ];
 }

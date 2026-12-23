@@ -7,6 +7,7 @@ import { conversationKey, type ConversationTarget } from './review-conversation-
 import { TicketConversationBody } from './TicketConversationBody';
 import type { TaskTab } from './TicketReviewLayout';
 import { useActivityDesktop } from './useActivityDesktop';
+import { LeaveWindow, useWindowMenu } from './window-menu';
 import '../build-chat/conversation-modal.css';
 import './review-sheet.css';
 export type { ConversationTarget } from './review-conversation-target';
@@ -31,22 +32,31 @@ type TaskWindowProps = {
  */
 export function TicketConversation({ ticket, initialTab, onClose, ...shared }: TaskWindowProps) {
   const [related, setRelated] = useState<ConversationTarget[]>([]);
+  const outer = useContext(LeaveWindow);
+  const leave = () => {
+    onClose();
+    outer();
+  };
   const open = [ticket, ...related];
   const openTask = (task: ConversationTarget) => {
     const at = open.findIndex((other) => conversationKey(other) === conversationKey(task));
     setRelated(at < 0 ? [...related, task] : related.slice(0, at));
   };
-  return open.map((task, index) => (
-    <ChatCovered key={conversationKey(task)} value={index < related.length}>
-      <TaskWindow
-        {...shared}
-        ticket={task}
-        initialTab={index ? 'ticket' : initialTab}
-        onOpen={openTask}
-        onClose={index ? () => setRelated(related.slice(0, index - 1)) : onClose}
-      />
-    </ChatCovered>
-  ));
+  return (
+    <LeaveWindow value={leave}>
+      {open.map((task, index) => (
+        <ChatCovered key={conversationKey(task)} value={index < related.length}>
+          <TaskWindow
+            {...shared}
+            ticket={task}
+            initialTab={index ? 'ticket' : initialTab}
+            onOpen={openTask}
+            onClose={index ? () => setRelated(related.slice(0, index - 1)) : onClose}
+          />
+        </ChatCovered>
+      ))}
+    </LeaveWindow>
+  );
 }
 
 function TaskWindow({
@@ -62,6 +72,7 @@ function TaskWindow({
 }: TaskWindowProps & { onOpen(related: ConversationTarget): void }) {
   const core = 'source' in ticket;
   const covered = useContext(ChatCovered);
+  const underMenu = useWindowMenu((state) => state.over !== undefined);
   // The approved desktop window (#3384) shows the details beside the messages, so it has no tabs.
   const desktop = useActivityDesktop() && !core;
   const { job, ready } = useTaskJob(core ? undefined : ticket, jobs, jobsLoading);
@@ -71,7 +82,7 @@ function TaskWindow({
       className={`conversation-dialog ticket-conversation-dialog ticket-chat${core ? '' : ' review-ticket-dialog'}${desktop ? ' ogm-board tkm' : ''}`}
       backdropClassName={`job-conversation-backdrop${desktop ? ' wide history-desk tk-scrim' : ''}`}
       closeOnBackdrop={desktop}
-      inert={covered}
+      inert={covered || underMenu}
       onClose={onClose}
       renderHeading={(_title, titleId) => (
         <TicketConversationBody

@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -65,6 +64,7 @@ import type { GameSummary } from '../routes/games/types';
 import { AccountRows, MENU_ITEM_LINK } from './AccountRows';
 import { useCloseOnLobbyHandoff, useGameMenu } from './GameMenu';
 import { MenuAction } from './MenuAction';
+import { useMenuPlace, type MenuSheet } from './useMenuPlace';
 import { hidesChatBar } from './screen';
 import { VolumeCircle } from './VolumeCircle';
 import { BuildPanel } from '../features/worker-builds/BuildTracker';
@@ -92,9 +92,6 @@ const RECENT_BUILD_MS = 5 * 60 * 1000;
 const MAX_TRACKED_BUILDS = 100;
 const activeBuildsByCreator = new Map<string, Set<string>>();
 
-// The circle whose detail shows in the sheet under the row; one at a time.
-type Sheet = 'volume' | 'bug' | 'builds' | 'energy';
-
 export function StudioMenu() {
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -117,8 +114,8 @@ export function StudioMenu() {
   const previousGameMenuOpen = useRef(menu.open);
   const { controls, setOpen: setGameMenuOpen, setGlobalOpen, moreHost, pausePanelVisible, hostsPlayMenu } = menu;
   const pathname = location.pathname.replace(/\/+$/, '') || '/';
-  const [openPath, setOpenPath] = useState<string>();
-  const open = openPath === pathname;
+  const place = useMenuPlace(pathname);
+  const { openPath, setOpenPath, open, setOpen, overWindow, close, dismiss, sheet, setSheet } = place;
   const catalogueGame = matchPath('/g/:gameId/assets', pathname)?.params.gameId;
   const search = new URLSearchParams(location.search);
   const pickerReturn =
@@ -127,10 +124,9 @@ export function StudioMenu() {
       : undefined;
   // Keep the inspector mounted on its current page while its picker visits the same game's catalogue.
   const suspendEditorMenu = openPath !== undefined && pickerReturn?.startsWith(`${openPath}?`) === true;
-  const setOpen = useCallback((next: boolean) => setOpenPath(next ? pathname : undefined), [pathname]);
   useEffect(() => {
     if (!open && !suspendEditorMenu) setOpenPath(undefined);
-  }, [open, suspendEditorMenu]);
+  }, [open, suspendEditorMenu, setOpenPath]);
   // Before paint, so the tray never shows a frame in the place it just left.
   useLayoutEffect(() => {
     const destination = moreHost ?? traySlot.current;
@@ -163,7 +159,6 @@ export function StudioMenu() {
   const [announcement, setAnnouncement] = useState('');
   const [buildClock, setBuildClock] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
-  const [sheet, setSheet] = useState<Sheet>();
   const [acknowledged, setAcknowledged] = useState<{
     creatorId: string | undefined;
     finished: readonly FinishedWorker[];
@@ -246,9 +241,15 @@ export function StudioMenu() {
   const dockView = useDock((state) => state.view);
   useThreadPolling(commandPrincipal, threadAccess, session?.session?.id);
   const unreadReplies = useUnreadReplies(threadAccess ? reviewPrincipal : undefined);
-  const menuBadge = gameId
-    ? taskFeed.tasks.filter(({ identity }) => identity.source !== 'game' || identity.game_id !== gameId).length
-    : taskFeed.tasks.length;
+  const openChat = useDock((state) => (state.view === 'chat' ? state.openJobId : undefined));
+  const chatJob = visibleJobs.find(({ id }) => id === openChat);
+  // The number is about other places: requests of this game, or of the chat on screen, are already here.
+  const menuBadge = taskFeed.tasks.filter(
+    ({ identity }) =>
+      identity.source !== 'game' ||
+      (identity.game_id !== gameId &&
+        !(identity.game_id === chatJob?.gameId && identity.ticket === String(chatJob.aiurIssueNumber))),
+  ).length;
   const editRequested = new URLSearchParams(location.search).get('mode') === 'edit';
   // In a game's editor the menu is the paused modal (#1326): its badge counts only what is ready for review.
   const isEdit =
@@ -260,9 +261,9 @@ export function StudioMenu() {
   const isPlayView = !editRequested && Boolean(matchPath('/g/:gameId', location.pathname));
   useCloseOnLobbyHandoff(isPlayView, setOpen);
   useEffect(() => {
-    if (isEdit && menu.open && !previousGameMenuOpen.current) setOpen(true);
+    if (isEdit && menu.open && !previousGameMenuOpen.current && !open) setOpen(true);
     previousGameMenuOpen.current = menu.open;
-  }, [isEdit, menu.open, setOpen]);
+  }, [isEdit, menu.open, open, setOpen]);
   useEffect(() => {
     if (isEdit) setGameMenuOpen(open);
   }, [isEdit, open, setGameMenuOpen]);
@@ -297,12 +298,12 @@ export function StudioMenu() {
       ) {
         return;
       }
-      setOpen(false);
+      dismiss();
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       event.preventDefault();
-      setOpen(false);
+      dismiss();
     };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape);
@@ -310,10 +311,17 @@ export function StudioMenu() {
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', escape);
     };
-  }, [open, setOpen]);
+  }, [open, dismiss]);
   useEffect(() => {
     if (open && listMenu) libraryClose.current?.focus();
   }, [open, listMenu]);
+  useEffect(() => {
+    // The menu may have been open already, under the window.
+    if (overWindow)
+      root.current
+        ?.querySelector<HTMLElement>(':is([aria-label="Close activity"], [aria-label="Close menu"])')
+        ?.focus();
+  }, [overWindow]);
 
   useEffect(() => {
     if (pausePanelVisible) {
@@ -398,9 +406,19 @@ export function StudioMenu() {
       setSigningOut(false);
     }
   };
-  const close = () => setOpen(false);
   const gamePath = gameId === undefined ? undefined : `/g/${encodeURIComponent(gameId)}`;
-  const toggleSheet = (next: Sheet) => setSheet((current) => (current === next ? undefined : next));
+  const toggleSheet = (next: MenuSheet) => setSheet((current) => (current === next ? undefined : next));
+  const showBuilds = () => {
+    place.stay();
+    readUpdates(gameId);
+    if (visibleFinished.length)
+      setAcknowledged((prior) => ({
+        creatorId,
+        finished: [...(prior && prior.creatorId === creatorId ? prior.finished : []), ...visibleFinished],
+      }));
+    dismissFinished(visibleFinished.map((item) => item.ticket));
+    setSheet('builds');
+  };
   // Nearest the menu button first; the row runs right to left.
   const circles: ReactElement[] = [];
   // Inside the pause panel's More page, actions the panel itself offers (Leave, Edit) and Sound are not repeated.
@@ -586,7 +604,7 @@ export function StudioMenu() {
             ).values(),
           ]}
           id="studio-menu-builds"
-          onClose={() => setSheet(undefined)}
+          onClose={overWindow ? dismiss : () => setSheet(undefined)}
           activityHref={gameId ? `/all/activity?game=${encodeURIComponent(gameId)}` : '/all/activity'}
         />
         {scopedBuildGroups.length > 0 ? (
@@ -693,6 +711,7 @@ export function StudioMenu() {
       creatorId={reviewPrincipal}
       initialOpen={Boolean(tasksLink && tasksLink.creatorId === reviewPrincipal)}
       initialCard={tasksLink && tasksLink.creatorId === reviewPrincipal ? tasksLink.card : undefined}
+      onEnter={place.stay}
       onCloseList={() => setTasksLink(undefined)}
       onCardLinked={() => setTasksLink((link) => link && { creatorId: link.creatorId })}
       gameTitles={gameTitles}
@@ -721,6 +740,7 @@ export function StudioMenu() {
       className={`studio-menu-tray${!listMenu && !inPause ? ' is-global' : ''}`}
       data-gm-overlay-allowed
       hidden={!trayOpen}
+      onClick={(event) => event.target === event.currentTarget && dismiss()}
     >
       <div className="studio-menu-row" role="group" aria-label="Menu" hidden={listMenu}>
         {renderedCircles.map((circle, index) => (
@@ -743,7 +763,7 @@ export function StudioMenu() {
           {listMenu && (
             <header className="studio-library-sheet-head">
               {session && canCreate ? <ResourceChip onToggle={() => toggleSheet('energy')} /> : null}
-              <GlassOrb ref={libraryClose} size="sm" aria-label="Close menu" onClick={close}>
+              <GlassOrb ref={libraryClose} size="sm" aria-label="Close menu" onClick={dismiss}>
                 <Icon name="close" />
               </GlassOrb>
             </header>
@@ -759,19 +779,7 @@ export function StudioMenu() {
               <div className={libraryMenu ? 'studio-library-places' : undefined}>
                 <GlassMenuItem
                   className={libraryMenu ? 'ogm-studio-menu-item' : undefined}
-                  onClick={() => {
-                    readUpdates(gameId);
-                    if (visibleFinished.length)
-                      setAcknowledged((prior) => ({
-                        creatorId,
-                        finished: [
-                          ...(prior && prior.creatorId === creatorId ? prior.finished : []),
-                          ...visibleFinished,
-                        ],
-                      }));
-                    dismissFinished(visibleFinished.map((item) => item.ticket));
-                    toggleSheet('builds');
-                  }}
+                  onClick={() => (sheet === 'builds' && !overWindow ? setSheet(undefined) : showBuilds())}
                 >
                   <Icon name={libraryMenu ? 'menuActivity' : 'activity'} className="ogm-menu-activity-icon" /> Activity
                   {libraryMenu && buildingJobs.length > 0 && (
@@ -811,7 +819,12 @@ export function StudioMenu() {
   );
 
   return (
-    <div ref={root} className="studio-menu-control" data-play-view={isPlayView || undefined}>
+    <div
+      ref={root}
+      className="studio-menu-control"
+      data-play-view={isPlayView || undefined}
+      data-menu={overWindow ? 'window' : open ? 'page' : undefined}
+    >
       {hasStudioHeader && !libraryMenu && <div className="studio-library-volume">{volumeCircle}</div>}
       {hasStudioHeader && !libraryMenu && (
         <span id="studio-header-menu-hint" className="sr">
@@ -959,7 +972,8 @@ export function StudioMenu() {
           open={open || suspendEditorMenu}
           suspended={suspendEditorMenu}
           onClose={close}
-          reviewsEntry={editorRequestEntry(open && canCreate, badge, close, reviewEntry)}
+          onDismiss={overWindow ? dismiss : undefined}
+          reviewsEntry={editorRequestEntry(open && canCreate, gameId ? badge : 0, close, reviewEntry)}
           cards={editCards}
           sessions={[]}
           decisions={editDecisions}
@@ -977,20 +991,7 @@ export function StudioMenu() {
           answerScope={ownerAnswerScope(ownedGames, commandPrincipal, session?.session?.id, !decisions.denied)}
           title={(gameId && gameTitles.get(gameId)) || 'Menu'}
           onBug={() => toggleSheet('bug')}
-          onActivity={
-            canCreate
-              ? () => {
-                  readUpdates(gameId);
-                  if (visibleFinished.length)
-                    setAcknowledged((prior) => ({
-                      creatorId,
-                      finished: [...(prior && prior.creatorId === creatorId ? prior.finished : []), ...visibleFinished],
-                    }));
-                  dismissFinished(visibleFinished.map((item) => item.ticket));
-                  setSheet('builds');
-                }
-              : undefined
-          }
+          onActivity={canCreate ? showBuilds : undefined}
           sheet={
             sheet === 'volume' ? (
               <>

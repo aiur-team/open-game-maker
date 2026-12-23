@@ -101,34 +101,34 @@ export function headerPicture({ image, logo }: HeaderPicture) {
   };
 }
 
-/** The desktop task window's header: its picture, number and title, then its links, the menu and close. */
+/** The desktop task window's header: its picture and title, then the menu and close. */
 export function GlassTicketWindowHeader({
   titleId,
-  ticket,
   title,
   image,
   logo,
-  links,
   menu,
   onClose,
 }: HeaderPicture & {
   titleId?: string;
-  ticket: string;
   title: string;
-  links?: ReactNode;
   menu?: ReactNode;
   onClose(): void;
 }) {
   return (
-    <header className="tkm-h ticket-image-nav" {...headerPicture({ image, logo })}>
-      {image && <img className="th" {...apiMediaProps(image)} alt="" />}
+    <header className="tkm-h ticket-image-nav" {...headerPicture({ image })}>
+      {(image || logo) && (
+        <span className="th">
+          {image && <img {...apiMediaProps(image)} alt="" />}
+          {logo && <img className="th-logo" {...apiMediaProps(logo)} alt="" />}
+        </span>
+      )}
       <div className="tt">
         <h2 id={titleId} className="h2">
-          <span>#{ticket}</span> {title}
+          {title}
         </h2>
       </div>
       <div className="tkm-act">
-        {links}
         {menu}
         <button className="orb" type="button" aria-label="Close" onClick={onClose}>
           {stroke(20, 2.2, <path d="M6 6l12 12M18 6 6 18" />)}

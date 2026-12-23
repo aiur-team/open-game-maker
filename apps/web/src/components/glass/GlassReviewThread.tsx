@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { ComponentProps, ReactNode, Ref } from 'react';
 import { GlassOrb } from './Glass';
 import { apiMediaProps } from '../../lib/api/origin';
 import './glass-review-thread.css';
@@ -127,12 +127,17 @@ export function GlassReviewDock({
   );
 }
 
-/** The approved review mock's menu orb leads back to requests outside this ticket's context. */
-export function GlassReviewMenuLink({ count, compact = false }: { count: number; compact?: boolean }) {
+/** The approved review mock's menu orb, with the requests that wait outside this ticket's context. */
+export function GlassReviewMenuLink({
+  count,
+  compact = false,
+  ...props
+}: ComponentProps<'a'> & { count: number; compact?: boolean }) {
   const size = compact ? 'sm' : 'md';
   return (
     <a
       href="/all?menu=reviews"
+      {...props}
       className={[
         'orb',
         size,

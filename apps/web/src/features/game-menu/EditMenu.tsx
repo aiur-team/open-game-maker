@@ -37,6 +37,8 @@ type EditMenuProps = {
   open: boolean;
   suspended?: boolean;
   onClose(): void;
+  /** The menu stands over a task's window: its X and a tap beside it go back there. */
+  onDismiss?(): void;
   cards: readonly ReviewCard[];
   reviewsEntry?: ReactElement;
   sessions: readonly QuestionSession[];
@@ -84,6 +86,7 @@ export function EditMenu({
   open,
   suspended = false,
   onClose,
+  onDismiss,
   cards,
   reviewsEntry,
   sessions,
@@ -111,7 +114,6 @@ export function EditMenu({
 }: EditMenuProps) {
   const first = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
-  const shade = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<'more' | ToolName>();
   const [soundOpen, setSoundOpen] = useState(false);
   const [review, setReview] = useState<ReviewCard>();
@@ -152,40 +154,19 @@ export function EditMenu({
       setView(undefined);
     }
   };
-  useEffect(() => {
-    const container = shade.current;
-    if (!container || !open || suspended) return;
-    const trapTab = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Tab' || event.defaultPrevented) return;
-      const elements = [
-        ...container.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ].filter((element) => !element.closest('[hidden], [inert]') && element.getClientRects().length > 0);
-      const first = elements[0];
-      const last = elements.at(-1);
-      if (!first || !last) return;
-      const active = document.activeElement;
-      if (!container.contains(active) || (event.shiftKey ? active === first : active === last)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      }
-    };
-    container.addEventListener('keydown', trapTab);
-    return () => container.removeEventListener('keydown', trapTab);
-  }, [open, suspended]);
   return (
     <MenuShade
       id="studio-menu-panel"
       label="Menu"
-      ref={shade}
       className="mf mf-shade game-menu-shade"
       data-gm-overlay-allowed
       hidden={!open || suspended}
       onKeyDown={escape}
       onPointerDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !onDismiss) onClose();
       }}
+      // A whole tap, so that its end does not land in the window.
+      onClick={(event) => event.target === event.currentTarget && onDismiss?.()}
     >
       <MenuPanel
         label="Menu"
@@ -198,7 +179,7 @@ export function EditMenu({
       >
         {sheet ? <div className="mf-body">{sheet}</div> : null}
         <div className="mf-root" hidden={Boolean(sheet || view)}>
-          <GlassOrb ref={first} size="sm" className="mf-close" aria-label="Close menu" onClick={onClose}>
+          <GlassOrb ref={first} size="sm" className="mf-close" aria-label="Close menu" onClick={onDismiss ?? onClose}>
             <Icon name="close" />
           </GlassOrb>
           <MenuActions play={play} games={games} onClose={onClose} />

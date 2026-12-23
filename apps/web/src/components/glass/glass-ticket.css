@@ -209,14 +209,15 @@
   display: block;
   background: var(--resources-art-1);
 }
-/* chat.css .ticket-image-nav: the picture of the conversation fills its header (Kevin 2026-12-22, at every size). */
+/* chat.css .ticket-image-nav: the picture of the conversation fills its header (Kevin 2026-12-22, at every size). A
+   game's own logo stands under the title, in the 30px the board's header leaves free there. */
 .ticket-image-nav[data-image]::before {
   position: absolute;
   z-index: -1;
   inset: 0;
   background:
     var(--ticket-image-shade),
-    var(--ticket-logo, none) center / auto 76% no-repeat,
+    var(--ticket-logo, none) center bottom 3px / auto 28px no-repeat,
     var(--ticket-image, none) center 52% / cover;
   content: '';
   pointer-events: none;
@@ -237,12 +238,26 @@
   border-bottom: 1px solid var(--access-art-51);
 }
 .tkm-h .th {
+  position: relative;
   display: block;
   width: 104px;
   height: 60px;
-  flex: none;
+  overflow: hidden;
   border-radius: 14px;
+}
+.tkm-h .th > img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
+}
+/* As on a game's cover (glass.css .ogm-cover-logo). */
+.tkm-h .th > .th-logo {
+  position: absolute;
+  inset: 9% 10%;
+  width: 80%;
+  height: 82%;
+  object-fit: contain;
 }
 .tkm-h .tt {
   grid-column: 2;
@@ -254,12 +269,6 @@
   text-overflow: ellipsis;
   text-shadow: none;
   white-space: nowrap;
-}
-/* With the space before the title, the board's 8px. */
-.tkm-h .tt h2 span {
-  margin-right: 2px;
-  color: var(--muted);
-  font-size: calc(18px * var(--ogm-text-scale, 1));
 }
 .tkm-h .tkm-act {
   grid-column: 3;
@@ -302,7 +311,7 @@
   flex-direction: column;
   min-height: 0;
 }
-/* The same links at the end of the task's details on a phone, whose header has no room for them. */
+/* The task's actions and links, at the end of its details. */
 .ogm-board.ogm-task-links {
   display: flex;
   align-items: center;

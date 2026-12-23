@@ -7,6 +7,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { GameMenuProvider, useGameMenuControls } from './GameMenu';
 import { StudioMenu } from './StudioMenu';
 import { taskFixture } from './task-fixtures.testing';
+import { useDock } from '../features/build-chat/dock';
+import { buildChatJob } from '../features/build-chat/test-fixtures';
 import { setUpdateOwner } from '../lib/notify/slice';
 
 const games = [
@@ -20,6 +22,7 @@ const workerState = vi.hoisted(() => ({
   questions: [] as Array<Record<string, unknown>>,
   sessions: [] as Array<Record<string, unknown>>,
   finished: [] as Array<{ ticket: string; title: string }>,
+  jobs: [] as Array<Record<string, unknown>>,
   dismiss: vi.fn(),
 }));
 const command = (game_id: string, title: string) => ({
@@ -38,7 +41,7 @@ const command = (game_id: string, title: string) => ({
 
 vi.mock('../features/build-chat/jobs', () => ({
   isTerminal: () => false,
-  useMyJobs: () => ({ jobs: [], active: [], games }),
+  useMyJobs: () => ({ jobs: workerState.jobs, active: [], games }),
   setJobPaused: vi.fn(),
 }));
 // Each game's daemon answers for its own game only, as the real hooks do per game.
@@ -142,7 +145,9 @@ afterEach(() => {
   workerState.questions = [];
   workerState.sessions = [];
   workerState.finished = [];
+  workerState.jobs = [];
   workerState.dismiss.mockReset();
+  useDock.getState().reset();
 });
 
 function openBuilds(path: string) {
@@ -216,6 +221,25 @@ it('shows both games and leaves an unlinked core target out of Tasks', () => {
   fireEvent.click(within(list).getByRole('button', { name: /^Helm sky/ }));
   expect(screen.getByText('Reviewing Helm sky')).toBeVisible();
   expect(within(panel).getByText('g_00000000-0000-4000-8000-000000000002 build')).toBeTruthy();
+});
+
+// The orange number is about other places (#2956): a chat over the page already shows its own task's requests.
+it('leaves the requests of the chat on screen out of the number', () => {
+  const job = buildChatJob({ id: 'j_helm', gameId: 'g_00000000-0000-4000-8000-000000000001', aiurIssueNumber: 7 });
+  workerState.jobs = [job];
+  useDock.getState().openChat(job.id, [job]);
+  expect(openBuilds('/all').badge).toBe('1');
+});
+
+// In a game the first row holds that game's requests, so a second one leads to the others. Elsewhere the first has all.
+it("adds a row for the other games' requests in a game only", () => {
+  const { dialog } = openEditor('/all/activity');
+  expect(within(dialog).getByRole('button', { name: 'Requests, 2 open' })).toBeVisible();
+  expect(within(dialog).queryByRole('link', { name: /All games requests/ })).toBeNull();
+  cleanup();
+  const editor = openEditor('/g/g_00000000-0000-4000-8000-000000000001?mode=edit').dialog;
+  expect(within(editor).getByRole('button', { name: 'Requests, 1 open' })).toBeVisible();
+  expect(within(editor).getByRole('link', { name: /All games requests/ })).toHaveTextContent('1');
 });
 
 it('keeps waiting tickets without Commands in Activity rather than Tasks', () => {

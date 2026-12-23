@@ -18,9 +18,10 @@ import { RequestListRows, ScopedRequestRows } from './RequestListRows';
 import { RequestListFrame } from './RequestListFrame';
 import {
   groupRequests,
+  picturedTickets,
+  requestsKey,
   taskCardContext,
   taskCardGame,
-  taskCardTicket,
   type TaskContext,
   type TaskScope,
 } from './taskScopes';
@@ -50,6 +51,7 @@ export function NeedsYou({
   creatorId,
   initialOpen = false,
   initialCard,
+  onEnter,
   onOpenChange,
   onCardLinked,
   scopeContext,
@@ -88,6 +90,8 @@ export function NeedsYou({
   /** A link opened the list (#2275): it starts open, and `initialCard` (a card key or its last part) opens once loaded. */
   initialOpen?: boolean;
   initialCard?: string;
+  /** The menu's row is about to open the list. */
+  onEnter?(): void;
   onOpenChange?(open: boolean): void;
   /** The linked card was opened, or is not in the list. */
   onCardLinked?(): void;
@@ -197,37 +201,13 @@ export function NeedsYou({
     ),
     ...groups.flatMap((group) => group.decisions.map((item) => `${item.game_id}:${item.decision_id}`)),
   ];
-  const ticketRefs = [
-    ...scopedCards.flatMap((card) => {
-      const gameId = taskCardGame(card);
-      const ticket = taskCardTicket(card);
-      return ticket && !gameId.startsWith('core') ? [{ gameId, ticket }] : [];
-    }),
-    ...groups.flatMap((group) =>
-      group.decisions.flatMap((item) => (item.ticket ? [{ gameId: item.game_id, ticket: item.ticket }] : [])),
-    ),
-    // Finished tasks ask for their own picture once their list is open.
-    ...workers.flatMap(({ ticket: key, percent }) => {
-      const gameId = key.slice(0, key.lastIndexOf(':'));
-      const ticket = key.slice(key.lastIndexOf(':') + 1);
-      const included =
-        (scope === 'all' && listKind === 'tasks') ||
-        (gameId === scopeContext?.gameId && (scope === 'game' || ticket === scopeContext.ticket));
-      return included && percent !== 100 && ticket && !gameId.startsWith('core') ? [{ gameId, ticket }] : [];
-    }),
-    ...(scope === 'chat' && scopeContext?.ticket ? [{ gameId: scopeContext.gameId, ticket: scopeContext.ticket }] : []),
-  ];
-  const ticketsKey = JSON.stringify(open ? ticketRefs : []);
+  const ticketsKey = JSON.stringify(
+    open ? picturedTickets(groups, workers, scope, scopeContext, scope === 'all' && listKind === 'tasks') : [],
+  );
   useEffect(() => {
     onVisibleTicketsChange?.(JSON.parse(ticketsKey) as Ticket[]);
   }, [ticketsKey, onVisibleTicketsChange]);
-  const groupsKey = groups
-    .map(
-      (group) =>
-        `${group.title}:${group.cards.map((card) => card.key).join(',')}:${group.decisions.map((item) => item.decision_id).join(',')}`,
-    )
-    .join('|');
-  const onFocusCapture = useTaskFocus(page, back, open, Boolean(selected), groupsKey);
+  const onFocusCapture = useTaskFocus(page, back, open, Boolean(selected), requestsKey(groups));
   const count = groups.reduce(
     (total, group) => total + group.cards.length + group.decisions.length + group.sessions.length,
     0,
@@ -493,10 +473,13 @@ export function NeedsYou({
     onQuestions,
     dismissSession,
   };
-  const close = () => {
+  const leave = () => {
     setSelected(undefined);
     setConversation(undefined);
     setOpen(false);
+  };
+  const close = () => {
+    leave();
     requestAnimationFrame(() => entry.current?.focus());
   };
   return (
@@ -505,7 +488,10 @@ export function NeedsYou({
         ref={entry}
         className="studio-reviews-entry"
         aria-label={`Requests, ${totalCount} open`}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          onEnter?.();
+          setOpen(true);
+        }}
       >
         <span className="studio-reviews-entry-icon">
           <Icon name="request" />
@@ -529,6 +515,7 @@ export function NeedsYou({
               menuProgress={menuProgress}
               busy={busy}
               onFocusCapture={onFocusCapture}
+              onLeave={leave}
               onClose={close}
               onEscape={selected ? collapse : close}
             >

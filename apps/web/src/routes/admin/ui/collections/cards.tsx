@@ -316,26 +316,21 @@ export const CARDS_COLLECTION: Collection = {
       material: 'glass',
       demo: () => (
         <div className="ogm-board">
-          <GlassTicketWindowHeader
-            ticket="41"
-            title="Forest road"
-            image="/proto/art/goblin-play.webp"
-            links={
-              <GlassTaskLinks
-                issueUrl="https://github.com/example/games/issues/41"
-                pull={{ number: 66, url: 'https://github.com/example/games/pull/66', state: 'open' }}
-                copied={false}
-                onCopy={() => {}}
-              />
-            }
-            onClose={() => {}}
-          />
+          <GlassTicketWindowHeader title="Forest road" image="/proto/art/goblin-play.webp" onClose={() => {}} />
           <GlassTaskContext
             status={{ tone: 'work', label: 'Working' }}
             facts={['Running 35 min', 'Wave 2', '~4 h']}
             percent={55}
             note="Placing the bend"
           />
+          <div className="ogm-board ogm-task-links">
+            <GlassTaskLinks
+              issueUrl="https://github.com/example/games/issues/41"
+              pull={{ number: 66, url: 'https://github.com/example/games/pull/66', state: 'open' }}
+              copied={false}
+              onCopy={() => {}}
+            />
+          </div>
         </div>
       ),
     },

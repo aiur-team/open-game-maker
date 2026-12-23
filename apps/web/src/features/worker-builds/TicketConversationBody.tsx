@@ -1,7 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import type { MemberJob } from '@ogm/contracts';
 import { GlassPlayButton, GlassTicketWindowHeader } from '../../components/glass';
-import { GlassReviewMenuLink } from '../../components/glass/GlassReviewThread';
 import { Conversation } from '../build-chat/Conversation';
 import { JobChat } from '../build-chat/JobChat';
 import type { StreamedChatMessage } from '../build-chat/stream';
@@ -15,6 +14,7 @@ import { useTicketReviewLayout, type TaskTab } from './TicketReviewLayout';
 import { useRequestsElsewhere, useTaskPicture } from './useTaskHeader';
 import { useTaskDetail, useTaskRead } from './useTaskReads';
 import { useTicketConversationData } from './useTicketConversationData';
+import { WindowMenuLink } from './WindowMenuLink';
 
 export function TicketConversationBody({
   ticket,
@@ -58,7 +58,6 @@ export function TicketConversationBody({
   const picture = useTaskPicture(ticket, creatorId, { read, detail: detail.data, rows, canRead: data.canReadReviews });
   const title = detail.data?.title ?? ticket.title;
   const game = task && `/g/${encodeURIComponent(task.gameId)}`;
-  const links = task && <TaskLinks gameId={task.gameId} ticket={task.ticket} detail={detail.data} />;
   const details = task && (
     <TaskDetails
       task={task}
@@ -86,7 +85,7 @@ export function TicketConversationBody({
             <path d="M4 5h16v11H9l-5 4V5z" />
           </svg>
         </a>
-        {!desktop && links}
+        <TaskLinks gameId={task.gameId} ticket={task.ticket} detail={detail.data} />
       </div>
     </TaskDetails>
   );
@@ -107,11 +106,9 @@ export function TicketConversationBody({
       {desktop ? (
         <GlassTicketWindowHeader
           titleId={titleId}
-          ticket={ticket.ticket}
           title={title}
           {...picture}
-          links={links}
-          menu={<GlassReviewMenuLink count={count} />}
+          menu={<WindowMenuLink count={count} />}
           onClose={onClose}
         />
       ) : (

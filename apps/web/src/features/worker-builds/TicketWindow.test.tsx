@@ -100,7 +100,7 @@ function show(wide: boolean, reviewVoice?: ReactNode, jobs?: ReturnType<typeof b
                   }
                 : path.includes('/detail')
                   ? {
-                      title: 'Forest road',
+                      title: path.includes('/tickets/42/') ? 'Merchant stall' : 'Forest road',
                       status: 'working',
                       phase: 'implementation',
                       running: true,
@@ -164,7 +164,7 @@ it('shows a task’s messages, details and requests side by side on desktop', as
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
   show(true);
-  const dialog = await screen.findByRole('dialog', { name: '#41 Forest road' });
+  const dialog = await screen.findByRole('dialog', { name: 'Forest road' });
   expect(dialog).toHaveClass('tkm');
   expect(dialog.parentElement).toHaveClass('history-desk', 'tk-scrim');
   expect(within(dialog).getByRole('log')).toHaveClass('thread', 'history-thread');
@@ -175,16 +175,19 @@ it('shows a task’s messages, details and requests side by side on desktop', as
 
   const header = within(dialog).getByRole('banner');
   await waitFor(() => expect(header.querySelector('img')).toHaveAttribute('src', expect.stringContaining(hash)));
-  expect(within(header).getByRole('link', { name: 'Issue on GitHub' })).toHaveAttribute(
+  // The approved header holds the menu and Close; the task's links end its details, as on a phone.
+  expect(within(header).queryByRole('link', { name: /GitHub|Pull request/u })).toBeNull();
+  expect(within(header).queryByRole('button', { name: 'Copy link' })).toBeNull();
+
+  const side = within(within(dialog).getByRole('complementary'));
+  expect(side.getByRole('link', { name: 'Issue on GitHub' })).toHaveAttribute(
     'href',
     'https://github.com/owner/repo/issues/41',
   );
-  expect(within(header).getByRole('link', { name: 'Pull request 2168, open' })).toHaveTextContent('#2168');
-  fireEvent.click(within(header).getByRole('button', { name: 'Copy link' }));
-  await waitFor(() => expect(within(header).getByRole('status')).toHaveTextContent('Link copied'));
+  expect(side.getByRole('link', { name: 'Pull request 2168, open' })).toHaveTextContent('#2168');
+  fireEvent.click(side.getByRole('button', { name: 'Copy link' }));
+  expect(await side.findByText('Link copied')).toBeInTheDocument();
   expect(writeText).toHaveBeenCalledWith(`${location.origin}/all/activity?ticket=g%2341`);
-
-  const side = within(within(dialog).getByRole('complementary'));
   const context = within(side.getByRole('region', { name: 'Task' }));
   for (const fact of ['Working', 'Running 2 h 10 min', 'Wave 2', '~4 h', '55%', 'Placing tree clusters'])
     expect(await context.findByText(fact)).toBeVisible();
@@ -219,7 +222,7 @@ it('keeps the chat and its message bar while the server restarts', async () => {
 
 /** The window of task 41, and of the stall it unblocks once that is opened over it. */
 async function openRelated() {
-  const road = await screen.findByRole('dialog', { name: '#41 Forest road' });
+  const road = await screen.findByRole('dialog', { name: 'Forest road' });
   const bar = await within(road).findByLabelText('Message');
   const unblocks = within(await within(road).findByRole('region', { name: 'Unblocks' }));
   return {
@@ -227,7 +230,7 @@ async function openRelated() {
     bar,
     openStall() {
       fireEvent.click(unblocks.getByRole('button', { name: /Merchant stall/u }));
-      return screen.findByRole('dialog', { name: /^#42/u });
+      return screen.findByRole('dialog', { name: 'Merchant stall' });
     },
   };
 }
@@ -237,8 +240,8 @@ it('opens a related task over this one, and closing it returns here', async () =
   const { road, openStall } = await openRelated();
   const stall = await openStall();
   fireEvent.click(within(stall).getByRole('button', { name: 'Close' }));
-  expect(screen.queryByRole('dialog', { name: /^#42/u })).toBeNull();
-  expect(screen.getByRole('dialog', { name: '#41 Forest road' })).toBe(road);
+  expect(screen.queryByRole('dialog', { name: 'Merchant stall' })).toBeNull();
+  expect(screen.getByRole('dialog', { name: 'Forest road' })).toBe(road);
 });
 
 // Tasks point at each other, so following them round must not stack a second window with an empty message bar.
@@ -249,7 +252,7 @@ it('goes back to a task that is already open, with its half-written message', as
   const stall = await openStall();
   const waitsOn = within(await within(stall).findByRole('region', { name: 'Waits on' }));
   fireEvent.click(waitsOn.getByRole('button', { name: /Forest road/u }));
-  expect(screen.queryByRole('dialog', { name: /^#42/u })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: 'Merchant stall' })).toBeNull();
   expect(screen.getAllByRole('dialog')).toEqual([road]);
   expect(within(road).getByLabelText('Message')).toHaveValue('Half-written');
 });

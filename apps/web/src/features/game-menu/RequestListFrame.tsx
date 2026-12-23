@@ -1,6 +1,7 @@
 import { useId, type FocusEventHandler, type ReactNode, type RefObject } from 'react';
 import { GlassOrb, GlassSheet, GlassPinnedNav, GlassTaskBack, GlassTaskMenu } from '../../components/glass';
 import { Icon } from '../../components/Icon';
+import { LeaveWindow } from '../worker-builds/window-menu';
 import { RequestListHeading } from './RequestListHeading';
 import type { TaskScope } from './taskScopes';
 
@@ -16,6 +17,7 @@ export function RequestListFrame({
   menuProgress,
   busy,
   onFocusCapture,
+  onLeave,
   onClose,
   onEscape = onClose,
   children,
@@ -31,6 +33,8 @@ export function RequestListFrame({
   menuProgress?: number;
   busy: boolean;
   onFocusCapture: FocusEventHandler;
+  /** The menu over a window from this list leads elsewhere. */
+  onLeave(): void;
   onClose(): void;
   /** An open card folds first. */
   onEscape?(): void;
@@ -107,7 +111,7 @@ export function RequestListFrame({
           />
         </GlassPinnedNav>
       )}
-      {children}
+      <LeaveWindow value={onLeave}>{children}</LeaveWindow>
     </GlassSheet>
   );
 }
