@@ -164,6 +164,15 @@
   flex-direction: column;
 }
 
+/* AgentChat.dc.html: bubbles stand 14px from the sides (`.chat-thread`) and the message box 10px (`.chat-foot`). The
+   panel's own padding is 12px. */
+.build-chat-dock .build-chat-messages {
+  padding-inline: 2px;
+}
+.build-chat-dock .build-chat-composer-chrome {
+  margin-inline: -2px;
+}
+
 /* Isolate the root scroll view from iOS Safari's scroll-edge chrome while the
    chat fills the viewport. Messages continue to scroll inside the dock. */
 @supports (-webkit-touch-callout: none) {

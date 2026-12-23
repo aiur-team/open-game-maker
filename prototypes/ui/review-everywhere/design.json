@@ -1,0 +1,248 @@
+{
+  "title": "One review screen, in every place it appears",
+  "ticket": 2956,
+  "source": {
+    "url": "https://github.com/its-everdred/open-game-maker/issues/2956"
+  },
+  "date": "2026-12-20",
+  "version": "f770e121c4d2",
+  "approval": {
+    "version": "f770e121c4d2",
+    "date": "2026-12-20",
+    "words": "instead of “looks right”, green thumbs up",
+    "means": "Approve on 22 pictures; this one change on the other two he answered",
+    "url": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7893335795"
+  },
+  "changes": [
+    {
+      "words": "instead of “looks right”, green thumbs up",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7893335795"
+    },
+    {
+      "words": "His six notes on the build round of 2026-12-22 change the chat header and the ticket tab",
+      "url": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7933650007"
+    }
+  ],
+  "code": [
+    "prototype.html"
+  ],
+  "bodyClass": "still",
+  "pages": [
+    {
+      "name": "chat",
+      "shows": "In the chat: the review open, no message bar under it",
+      "at": "#chat/boss",
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "chosen",
+      "shows": "In the chat: A chosen, green thumbs up and green arrow",
+      "at": "#chat/boss",
+      "steps": [
+        {
+          "click": ".fixbar [data-do=\"pick\"][data-i=\"0\"]"
+        }
+      ],
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "expanded",
+      "shows": "An option opened: its clip, Play and thumbs up",
+      "at": "#chat/boss",
+      "steps": [
+        {
+          "click": ".fixbar [data-do=\"zoom\"][data-i=\"1\"]"
+        },
+        {
+          "click": ".viewer [data-do=\"verdict\"][data-v=\"up\"]"
+        }
+      ],
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "another-round",
+      "shows": "In the chat: the recycle button on, with a note",
+      "at": "#chat/boss",
+      "steps": [
+        {
+          "click": ".fixbar [data-do=\"pick\"][data-i=\"0\"]"
+        },
+        {
+          "click": ".fixbar [data-do=\"again\"]"
+        },
+        {
+          "in": ".fixbar [data-in=\"note\"]",
+          "type": "Bigger belly"
+        }
+      ],
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "three-waiting",
+      "shows": "In the chat: three requests waiting, one prototype for the whole request",
+      "at": "#chat/squares",
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "scrolled-up",
+      "shows": "In the chat: scrolled up, the review stays",
+      "at": "#chat/boss",
+      "steps": [
+        {
+          "scroll": ".history-thread",
+          "to": 150
+        }
+      ],
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "collapsed",
+      "shows": "In the chat: collapsed, the request sits above the message bar",
+      "at": "#chat/boss",
+      "steps": [
+        {
+          "click": ".fixbar [data-do=\"fold\"]"
+        }
+      ],
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "picture-opened",
+      "shows": "An option opened: a picture without a prototype",
+      "at": "#chat/squares",
+      "steps": [
+        {
+          "click": ".fixbar [data-do=\"zoom\"][data-i=\"0\"]"
+        }
+      ],
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "ticket-tab",
+      "shows": "Ticket tab: its one task and its requests",
+      "at": "#tab",
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "ticket-tab-past",
+      "shows": "Ticket tab: a past request opened",
+      "at": "#tab/interact",
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "all-games",
+      "shows": "Requests for all games, under each game’s name",
+      "at": "#all",
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "all-games-open",
+      "shows": "Requests for all games: one opened",
+      "at": "#all/boss",
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "editor",
+      "shows": "Inside one game, in the editor: requests first, then tasks",
+      "at": "#editor",
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "editor-open",
+      "shows": "Inside one game, in the editor: one opened",
+      "at": "#editor/boss",
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "all-tasks",
+      "shows": "Tasks for all games",
+      "at": "#all",
+      "steps": [
+        {
+          "click": "[data-do=\"list\"][data-v=\"tasks\"]"
+        }
+      ],
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "reply-writing",
+      "shows": "Replying to an earlier review",
+      "at": "#chat/boss",
+      "steps": [
+        {
+          "click": ".history-thread [data-re=\"r:doors\"] [data-do=\"reply\"]"
+        },
+        {
+          "in": ".cwrap .in",
+          "type": "Use these crates in the cellar too"
+        }
+      ],
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "menu-from-editor",
+      "shows": "Menu opened in the editor: requests waiting elsewhere",
+      "at": "#editor",
+      "steps": [
+        {
+          "click": "[data-do=\"sheet\"]"
+        },
+        {
+          "click": "[data-do=\"menu\"]"
+        }
+      ],
+      "sizes": [
+        "390x844",
+        "1440x900"
+      ]
+    }
+  ]
+}
