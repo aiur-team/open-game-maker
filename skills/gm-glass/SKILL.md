@@ -7,8 +7,8 @@ description: Load when changing the Open Game Maker web app itself (apps/web): s
 
 ## Source of truth
 
-The screen's board in `docs/design/ux-canvas/project/` (the ticket's `Design:` line) wins over everything below; port
-it by copying its code and pass the full-screen compare ([design-port.md](../gm-core/references/design-port.md)).
+The screen's design in `prototypes/ui/<screen>/`, or its board in `docs/design/ux-canvas/project/` when it has no folder
+(the ticket's `Design:` line), wins over everything below, the older `prototypes/ogm-glass/` included; port it by copying its code and pass the full-screen compare ([design-port.md](../gm-core/references/design-port.md)).
 Open `prototypes/ogm-glass/index.html` (serve the repo root with `python3 -m http.server 8000 --bind 127.0.0.1`, stop it
 when done) and inspect the artboard of the screen you change, at 390×844, 844×390 and desktop. Read
 `docs/design/ogm-glass/README.md` (navigation principles), `tokens.json`, `components.md`, `screens.md` and `glass.css`

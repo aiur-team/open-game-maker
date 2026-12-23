@@ -1,0 +1,147 @@
+{
+  "approval": {
+    "version": "830116bbf0fc",
+    "date": "2026-12-09",
+    "words": "Approve",
+    "url": "https://github.com/its-everdred/open-game-maker/issues/2041#issuecomment-7561751896"
+  },
+  "code": [
+    "prototype.html",
+    "menu-family.css",
+    "menu-family.js",
+    "settings.js",
+    "assets/blobs-play-l.png",
+    "assets/blobs-play-p.png",
+    "assets/blobs.jpg",
+    "assets/dusk.jpg",
+    "assets/gm.webp",
+    "assets/goblin-play-l.png",
+    "assets/goblin-play-p.png",
+    "assets/icons.js",
+    "assets/ios-dark.jpg",
+    "assets/ios-light.jpg",
+    "assets/list-blobs-logo.png",
+    "assets/list-dusk-logo.png",
+    "assets/list-goblin-thumb.png",
+    "assets/list-restore-logo.png",
+    "assets/list-restore-thumb.png"
+  ],
+  "pages": [
+    {
+      "name": "settings-name-edit",
+      "shows": "settings name edit",
+      "at": "?screen=settings&edit=name&ui=0",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "resources",
+      "shows": "resources",
+      "at": "?screen=resources&ui=0",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "cog-versions-main",
+      "shows": "cog versions main",
+      "at": "?screen=select&game=blobs&cog=1&tool=versions&open=main&ui=0",
+      "steps": [
+        {
+          "show": ".cogx"
+        }
+      ],
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "edit-versions-rollback",
+      "shows": "edit versions rollback",
+      "at": "?screen=edit&game=blobs&menu=versions&open=v13&ui=0",
+      "steps": [
+        {
+          "scroll": ".menu .pb",
+          "to": 170
+        }
+      ],
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "cog-access",
+      "shows": "cog access",
+      "at": "?screen=select&game=goblin&cog=1&tool=access&ui=0",
+      "steps": [
+        {
+          "show": ".cogx"
+        }
+      ],
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "edit-activity-completed",
+      "shows": "edit activity completed",
+      "at": "?screen=edit&game=blobs&menu=activity&open=done&ui=0",
+      "steps": [
+        {
+          "scroll": ".menu .pb",
+          "to": 130
+        }
+      ],
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "activity-error-populated",
+      "shows": "activity error populated",
+      "at": "?screen=activity&state=error&ui=0",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "play-controls",
+      "shows": "play controls",
+      "at": "?screen=play&game=blobs&menu=controls&ui=0",
+      "steps": [
+        {
+          "scroll": ".menu .pb",
+          "to": 150
+        }
+      ],
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "run-start-options",
+      "shows": "run start options",
+      "at": "?screen=play&game=blobs&menu=start&ui=0",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "chat-voice-actions",
+      "shows": "chat voice actions",
+      "at": "?screen=chat&ui=0",
+      "sizes": [
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Settings, game tools and activity",
+  "ticket": 2041,
+  "source": {
+    "url": "https://claude.ai/artifact/KBsE67ffRHKjFZiqziNcMe"
+  },
+  "date": "2026-12-08",
+  "version": "830116bbf0fc",
+  "note": "Sample people and an email were replaced by invented ones for this public repository; nothing else differs from what he approved."
+}

@@ -1,0 +1,84 @@
+{
+  "approval": {
+    "version": "088c7453a521",
+    "date": "2026-12-08",
+    "words": "Looks good. make sure eye icons (and all icons) in circle buttons are always centered, enforced at a UI library level. add lines from the eye ball cutting through the robot track line indicating the eye reviews gate the next step.",
+    "url": "https://github.com/its-everdred/open-game-maker/issues/2159#issuecomment-7525958296"
+  },
+  "code": [
+    "prototype.html",
+    "menu-family.css",
+    "menu-family.js",
+    "settings.js",
+    "usage.css",
+    "usage.js",
+    "workflow.js",
+    "assets/blobs-play-l.png",
+    "assets/blobs-play-p.png",
+    "assets/blobs.jpg",
+    "assets/dusk.jpg",
+    "assets/gas.svg",
+    "assets/gm.webp",
+    "assets/goblin-play-l.png",
+    "assets/goblin-play-p.png",
+    "assets/icons.js",
+    "assets/ios-dark.jpg",
+    "assets/ios-light.jpg",
+    "assets/list-blobs-logo.png",
+    "assets/list-dusk-logo.png",
+    "assets/list-goblin-thumb.png",
+    "assets/list-restore-logo.png",
+    "assets/list-restore-thumb.png",
+    "assets/minerals.svg"
+  ],
+  "pages": [
+    {
+      "name": "quick-fix-indicator",
+      "shows": "quick fix indicator",
+      "at": "?screen=chat&game=blobs&wf=1&req=small&ui=0",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "quick-fix-open",
+      "shows": "quick fix open",
+      "at": "?screen=chat&game=blobs&wf=1&req=small&wfx=1&ui=0",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "switched-to-full",
+      "shows": "switched to full",
+      "at": "?screen=chat&game=blobs&wf=1&req=small&wfx=1&sw=1&ui=0",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "large-ask-full-open",
+      "shows": "large ask full open",
+      "at": "?screen=chat&game=blobs&wf=1&req=large&wfx=1&ui=0",
+      "sizes": [
+        "390x844"
+      ]
+    },
+    {
+      "name": "large-ask-landscape",
+      "shows": "large ask landscape",
+      "at": "?screen=chat&game=blobs&wf=1&req=large&wfx=1&ui=0",
+      "sizes": [
+        "844x390"
+      ]
+    }
+  ],
+  "title": "Workflow choice in chat",
+  "ticket": 2159,
+  "source": {
+    "url": "https://claude.ai/artifact/6Nzcdw1BwVajqb8tCJ311c"
+  },
+  "date": "2026-12-08",
+  "version": "088c7453a521",
+  "note": "Sample people and an email were replaced by invented ones for this public repository; nothing else differs from what he approved."
+}
