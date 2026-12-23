@@ -33,7 +33,7 @@ test('opens a build conversation through the voice check path', async ({ page, b
   );
   await openChat(page, baseURL!, 'Forest backdrop');
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
-  await expect(conversation.getByText('Build message 19')).toBeVisible();
+  await conversation.getByText('Build message 19').click({ trial: true }); // visible, and the window stands still
   const log = conversation.getByRole('log');
   await log.evaluate((el) => (el.scrollTop = 150));
   const header = (await conversation.locator('.ticket-chat-header, .tkm-h').boundingBox())!;

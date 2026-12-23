@@ -1,3 +1,11 @@
+/* A picker inside a form is one of its input boxes, and as flat as they are (Kevin 12-22; glass.css .ogm-glass-input). */
+.ogm-glass-field .ogm-glass-select {
+  border-color: var(--ogm-ink-rule);
+  box-shadow: none;
+}
+.ogm-glass-field .ogm-glass-select::after {
+  content: none;
+}
 /* The scope picker (Activity.dc.html lines 24-30 and 193, `.scope`): a flat glossy pill as wide as its words, with the
    game's cover and a chevron, and no glass rim. */
 .ogm-glass-select[data-appearance='scope'] {

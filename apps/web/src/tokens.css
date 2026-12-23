@@ -112,7 +112,6 @@
   --catalogue-flag-tile: #000;
   --catalogue-flag-shade: linear-gradient(to top, rgba(11, 10, 7, 0.92), rgba(11, 10, 7, 0.35) 38%, transparent 62%);
   --catalogue-flag-name-shadow: rgba(0, 0, 0, 0.6);
-  --catalogue-flag-composer: rgba(15, 14, 22, 0.55);
   --catalogue-flag-attach: rgba(242, 234, 214, 0.08);
   color-scheme: dark;
   --surface-page: #0f0e16;
