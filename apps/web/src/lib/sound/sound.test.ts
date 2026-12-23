@@ -96,6 +96,121 @@ describe('unlock', () => {
   });
 });
 
+describe('sound after an interruption', () => {
+  // Kevin 12-23: on iPhone "the sound just stopped ... on full app, until refresh". A call, a notification, the lock
+  // screen or a trip to another app stops the one app context; nothing may leave it off unless the player muted it.
+  const setHidden = (hidden: boolean) => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.querySelectorAll('[data-sound-resume]').forEach((cover) => cover.remove());
+  });
+
+  it('restarts a context that came back from the background reporting running but silent, inside the next tap', async () => {
+    const { ctx } = await loadSound();
+    window.dispatchEvent(new Event('pointerup'));
+    await flush();
+    setHidden(true);
+    await flush();
+    // iOS restores the state on return without restoring the output; only suspend + resume inside a tap revives it.
+    ctx.state = 'running';
+    setHidden(false);
+    await flush();
+    ctx.suspend.mockClear();
+    ctx.resume.mockClear();
+
+    window.dispatchEvent(new Event('pointerup'));
+    await flush();
+
+    expect(ctx.suspend).toHaveBeenCalledOnce();
+    expect(ctx.resume).toHaveBeenCalledOnce();
+    expect(ctx.state).toBe('running');
+
+    // Once revived, later taps leave it alone: a suspend on every tap would click and gap the sound.
+    window.dispatchEvent(new Event('pointerup'));
+    await flush();
+    expect(ctx.suspend).toHaveBeenCalledOnce();
+  });
+
+  it('resumes on return even when iOS had already interrupted the context before the page hid', async () => {
+    const { ctx } = await loadSound();
+    window.dispatchEvent(new Event('pointerup'));
+    await flush();
+    ctx.state = 'interrupted' as AudioContextState;
+    ctx.dispatchEvent(new Event('statechange'));
+    setHidden(true);
+    ctx.resume.mockClear();
+
+    setHidden(false);
+
+    expect(ctx.resume).toHaveBeenCalledOnce();
+  });
+
+  it('resumes when Safari restores the page from its back/forward cache', async () => {
+    const { ctx } = await loadSound();
+    window.dispatchEvent(new Event('pointerup'));
+    await flush();
+    window.dispatchEvent(new Event('pagehide'));
+    await flush();
+    expect(ctx.state).toBe('suspended');
+    ctx.resume.mockClear();
+
+    window.dispatchEvent(new Event('pageshow'));
+
+    expect(ctx.resume).toHaveBeenCalledOnce();
+  });
+
+  it('a tap inside the game restarts stopped sound, and on iPhone one cover takes the next tap on the app page', async () => {
+    vi.useFakeTimers();
+    const { ctx } = await loadSound();
+    const { resumeFromGame } = await import('./context');
+    const layer = document.createElement('div');
+    document.body.append(layer);
+    // iOS will not resume from a tap that only the game frame saw.
+    ctx.resume.mockImplementation(async () => undefined);
+
+    resumeFromGame(layer);
+    expect(ctx.resume).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(300);
+    const cover = layer.querySelector<HTMLElement>('[data-sound-resume]');
+    expect(cover).not.toBeNull();
+    // A second tap in the game while the cover is up adds no second cover.
+    resumeFromGame(layer);
+    vi.advanceTimersByTime(300);
+    expect(layer.querySelectorAll('[data-sound-resume]')).toHaveLength(1);
+
+    ctx.resume.mockImplementation(async () => {
+      ctx.state = 'running';
+      ctx.dispatchEvent(new Event('statechange'));
+    });
+    cover!.dispatchEvent(new Event('touchend', { bubbles: true }));
+    await Promise.resolve();
+
+    expect(ctx.state).toBe('running');
+    expect(layer.querySelector('[data-sound-resume]')).toBeNull();
+    vi.useRealTimers();
+    layer.remove();
+  });
+
+  it('adds no cover when the tap in the game was enough to restart the sound', async () => {
+    vi.useFakeTimers();
+    await loadSound();
+    const { resumeFromGame } = await import('./context');
+    const layer = document.createElement('div');
+    document.body.append(layer);
+
+    resumeFromGame(layer);
+    await Promise.resolve();
+    vi.advanceTimersByTime(300);
+
+    expect(layer.querySelector('[data-sound-resume]')).toBeNull();
+    vi.useRealTimers();
+    layer.remove();
+  });
+});
+
 describe('ext', () => {
   it('plays nothing before the context is unlocked', async () => {
     const { sound, ctx } = await loadSound();

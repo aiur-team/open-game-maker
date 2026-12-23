@@ -230,6 +230,11 @@ export const AUDIO_OUTPUT = `(() => {
   lifecycle('resume', (entry) => { entry.suspended = false; });
   lifecycle('suspend', (entry) => { entry.suspended = true; });
   lifecycle('close', (entry) => { entry.closed = true; });
+  /* Taps in the game never reach the app page, so tell the host when the player taps while its sound is stopped. */
+  const gesture = (event) => {
+    if (port && !event.repeat && clock.state !== 'running') port.postMessage({ gesture: true });
+  };
+  for (const type of ['pointerup', 'touchend', 'keydown']) window.addEventListener(type, gesture, true);
   window.addEventListener('message', (event) => {
     if (event.source !== window.parent || port || !event.ports[0]) return;
     if (!event.data || event.data.ogmAudioOutput !== 'host') return;

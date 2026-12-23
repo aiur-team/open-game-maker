@@ -15,6 +15,8 @@ export interface HostAudioOutputOptions {
   onStart?: () => void;
   /** Keep the game's audio unconnected (its clock stopped) until `release()`, so music starts from its beginning. */
   held?: boolean;
+  /** The player tapped or pressed a key inside the game while the context was not running. */
+  onGesture?: () => void;
 }
 
 export interface HostAudioOutput {
@@ -230,6 +232,7 @@ function mirror(port: MessagePort, output: HostAudioOutputOptions): () => void {
   };
 
   port.onmessage = (event: MessageEvent) => {
+    if ((event.data as { gesture?: unknown } | null)?.gesture === true) output.onGesture?.();
     const ops = (event.data as { ops?: unknown } | null)?.ops;
     if (!Array.isArray(ops)) return;
     for (const op of ops) if (Array.isArray(op)) apply(op);
