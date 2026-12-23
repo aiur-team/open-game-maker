@@ -861,8 +861,8 @@ deleting that SHA's report. Follow a run with
 ## Deploy main to Railway prod
 
 Prod's API and rooms run on Railway (#3323). Railway's GitHub auto-deploy stays off, so prod gets only builds that
-passed staging. **Prod opens the game versions in the copied database. A version published on the NUC after the copy does
-not reach it yet (#3723).**
+passed staging. Prod has the game versions of the copied database; a newer one
+[needs `gm promote`](#bring-a-new-version-of-a-game-to-production).
 
 - `ops/bin/ogm-railway-deploy <sha> [--dry-run]` refuses unless the SHA is on `origin/main` and its MVP preview report
   has no failure (only the items no deploy checks by itself may stay unchecked). It notes each service's current
@@ -936,6 +936,12 @@ Set it up once, when the API runs on Railway:
 From then on the studio also sends production its list of games, at most a minute after a change: titles, who sees a game and
 "coming soon". A new game shows up with its first promoted version. `game_listing_not_sent` in the studio's log says why a
 list did not arrive.
+
+The list also brings each game's card: pictures, trailer and touch controls (#3723). Production has no build folders, so
+the studio makes the cards of all live and "coming soon" games (`published-card:<game>` in `app_meta`) and puts the
+pictures on the games Worker. [Deploy the Worker](asset-cdn.md#deploy-the-games-worker) before the API that first sends
+cards, or production lists pictures that the Worker does not know. `published_card_failed` in the studio's log names a game
+whose card could not be made.
 
 ### Rehearse the whole delivery
 

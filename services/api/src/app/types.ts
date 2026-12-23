@@ -19,6 +19,8 @@ export interface AppDeps {
   reviewPlayGate?: (url: string, userId: string) => import('../review-rounds/play-gate.js').ReviewPlayStatus;
   reviewLiveVersion?: (game: import('../games/games.js').GameRow, ticket: string) => Promise<string>;
   config: {
+    /** Set by scanRoutes. Prod has no build folders, so it shows the cards that the studio made (#3723). */
+    production?: boolean;
     internalToken: string;
     // One bearer for prod's /internal/sync (#3322) and /internal/promotions (#3321); the studio sends it to prodApiUrl.
     promotionToken?: string;

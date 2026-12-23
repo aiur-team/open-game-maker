@@ -5,6 +5,9 @@ import { loadEnv } from '@ogm/config';
 import { sameSecret } from '../app/internal-auth.js';
 import type { AppDeps } from '../app/types.js';
 
+const DAY = 24 * 60 * 60;
+const WEEK = 7 * DAY;
+
 /**
  * How long a play token lets a frame read its build from the CDN. The Worker cannot ask whether access still stands, so
  * this is also how long somebody who lost it can go on. A running game gets a new one (packages/host/src/asset-navigate-cdn.ts).
@@ -42,4 +45,15 @@ export function heldPlayToken(secret: string, player: Player, token: string): bo
   if (!sameSecret(signature, hmac(secret, body))) return false;
   const { g, v, u } = JSON.parse(Buffer.from(body, 'base64url').toString()) as Record<string, unknown>;
   return g === player.gameId && v === player.buildId && u === userCode(secret, player.userId);
+}
+
+/**
+ * The pass for one picture of a game's card (#3723): a play token with `card` in place of the game and the file's name in
+ * place of the build. It changes once a week, because it is part of the picture's address: with a new one a browser loads
+ * the picture again. It ends a day after that at the earliest, and after eight days at the latest.
+ */
+export function signCardPass(secret: string, file: string, nowSeconds: number): string {
+  const exp = Math.ceil((nowSeconds + DAY) / WEEK) * WEEK;
+  const body = Buffer.from(JSON.stringify({ g: 'card', v: file, u: '', exp })).toString('base64url');
+  return `${body}.${hmac(secret, body)}`;
 }
