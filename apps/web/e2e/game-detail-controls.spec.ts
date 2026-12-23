@@ -442,13 +442,10 @@ test('requests the menu already knows are in the row from its first frame', asyn
   );
   await page.route('**/api/v1/me/tasks*', (route) => route.fulfill({ json: { incomplete: false, tasks } }));
   const loaded = page.waitForResponse('**/api/v1/me/tasks*');
+  // The page must not open the game by itself first: Enter would then press its Close button.
+  await page.addInitScript(() => history.replaceState({ usr: { spotlightDismissed: true }, key: 'grid', idx: 0 }, ''));
   await page.goto('/all?test');
   await loaded;
-  /* The screen opens its first game by itself. An Enter meant for the tile would land on that window's Close. */
-  const opened = page.locator('.games-spotlight');
-  await expect(opened).toBeVisible({ timeout: 30_000 });
-  await page.keyboard.press('Escape');
-  await expect(opened).toHaveCount(0);
   await page.locator(`[data-game-id="${id}"] .game-tile`).focus();
   await page.keyboard.press('Enter');
   // The game's own answer never comes in this test: the count is the menu's, and nothing slides.
