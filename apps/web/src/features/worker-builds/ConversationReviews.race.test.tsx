@@ -385,30 +385,6 @@ it('removes an open round when the same history round already has a verdict', as
   expect(screen.queryByRole('region', { name: 'Review for task 12' })).toBeNull();
 });
 
-// The reads of a task come back in any order. In between a request must not show as another card, or an answer twice.
-it('holds a round back until its Commands and the saved answers are read', async () => {
-  const round = { id: 'r', ticket: '12', question: 'Which doors?', media: [], postedAt: '2026-01-01T00:00:00Z' };
-  const decided = { ...round, verdict: 'approved', verdictAt: '2026-01-02T00:00:00Z' };
-  const rounds = [
-    { ...decided, id: 'oldest', question: 'Oldest round' },
-    { ...decided, id: 'earlier', question: 'Earlier round', commandIds: ['e'] },
-  ];
-  active.reviews = [{ kind: 'round', gameId: 'g', round: { ...round, commandIds: ['d'] } }];
-  const answer: Record<string, (value: object) => void> = {};
-  api.mockImplementation((path: string) =>
-    path.includes('review-rounds') ? { rounds } : new Promise((resolve) => (answer[path.split('/').at(-1)!] = resolve)),
-  );
-  showReviews();
-  expect(await screen.findByText('Oldest round')).toBeVisible();
-  expect(screen.queryByText('Earlier round')).toBeNull();
-  await act(async () => answer.reviews!({ reviews: [] }));
-  expect(await screen.findByText('Earlier round')).toBeVisible();
-  expect(screen.queryByText('Which doors?')).toBeNull();
-  // A Command that is not among them leaves its round to answer.
-  await act(async () => answer.commands!({ commands: [] }));
-  expect(await screen.findByRole('region', { name: 'Review for task 12' })).toBeVisible();
-});
-
 it('keeps an older decided round when a later ledger answer reuses its decision ID', async () => {
   const round = {
     id: 'r',

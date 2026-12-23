@@ -178,6 +178,10 @@
   -webkit-mask-composite: xor;
   mask: var(--resources-art-3);
 }
+/* A button's count stands on the rim, not under its line. */
+.ogm-board.history-part .orb > .dot {
+  z-index: 1;
+}
 
 /* The desktop window: TicketChatHistoryDesktop.dc.html over Activity.dc.html's ticket modal. */
 .ogm-glass-scrim.history-desk.tk-scrim {

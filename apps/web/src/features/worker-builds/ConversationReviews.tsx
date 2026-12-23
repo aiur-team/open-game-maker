@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom';
 import { TicketRequestList } from './TicketRequestList';
 import { commandReviewKey, isOpenReview, reviewRowKey, sameRequestKey } from './review-row-key';
 import { useReviewLayout } from './TicketReviewLayout';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { CommandReviewEntry, GameCommand, GameCommandsPage } from '@ogm/contracts';
 import { api } from '../../lib/api/client';
+import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { useSession } from '../../lib/api/session';
 import type { Round } from '../../routes/review/RoundReviews';
 import { taskHistory } from '../game-menu/taskHistory';
@@ -164,7 +165,7 @@ export function ConversationReviews({
     ...commandEntries.filter(({ item }) => !linkedCommands.has(item)),
     ...linkedReviews
       // Until the first read of the Commands is back, their round would show as another card.
-      .filter((item) => !(commands.isLoading && item.kind !== 'standalone-preview' && item.round.commandIds?.length))
+      .filter((item) => !(isFirstRead(commands) && item.kind !== 'standalone-preview' && item.round.commandIds?.length))
       .filter((item) => item.taskCommand || !askedByCommand(item, asked))
       .filter((item) => (item.kind === 'standalone-preview' ? item.preview.ticket : item.round.ticket) === ticket)
       .filter((item) =>
@@ -217,7 +218,7 @@ export function ConversationReviews({
     })),
     ...(history.data?.rounds ?? [])
       // And an answer of this session would show twice before the saved answers are.
-      .filter((round) => !(ledger.isLoading && round.commandIds?.length))
+      .filter((round) => !(isFirstRead(ledger) && round.commandIds?.length))
       .filter((round) =>
         showsRound(round, answered, !reviews.loading && !reviews.error && !!creatorId, reviews.reviews),
       )
@@ -338,11 +339,20 @@ function ReviewRowsDisplay({
   );
 }
 
+/** A read that was refused loads again on every poll, and what is on screen must stay there meanwhile. */
+const isFirstRead = (read: UseQueryResult) => read.isLoading && !read.isFetched;
+
 function useConversationReviewQueries(gameId: string, ticket: string, creatorId?: string) {
   const commands = useQuery({
     queryKey: ['conversation-commands', creatorId, gameId],
     enabled: Boolean(creatorId),
-    queryFn: () => api<GameCommandsPage>(`/games/${encodeURIComponent(gameId)}/commands`),
+    queryFn: ({ signal }) =>
+      withDeadline(
+        signal,
+        (requestSignal) =>
+          api<GameCommandsPage>(`/games/${encodeURIComponent(gameId)}/commands`, { signal: requestSignal }),
+        REVIEW_LIST_MS,
+      ),
     refetchInterval: 30_000,
     retry: false,
   });
@@ -350,7 +360,15 @@ function useConversationReviewQueries(gameId: string, ticket: string, creatorId?
   const ledger = useQuery({
     queryKey: ['game-review-ledger', creatorId, gameId],
     enabled: Boolean(creatorId),
-    queryFn: () => api<{ reviews: CommandReviewEntry[] }>(`/games/${encodeURIComponent(gameId)}/reviews`),
+    queryFn: ({ signal }) =>
+      withDeadline(
+        signal,
+        (requestSignal) =>
+          api<{ reviews: CommandReviewEntry[] }>(`/games/${encodeURIComponent(gameId)}/reviews`, {
+            signal: requestSignal,
+          }),
+        REVIEW_LIST_MS,
+      ),
     refetchInterval: 30_000,
     retry: false,
   });

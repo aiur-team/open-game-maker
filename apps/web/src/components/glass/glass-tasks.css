@@ -191,6 +191,7 @@
 }
 .task-screen .dot {
   position: absolute;
+  z-index: 1;
   top: -3px;
   right: -3px;
   min-width: 20px;
