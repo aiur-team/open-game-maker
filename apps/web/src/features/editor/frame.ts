@@ -29,18 +29,10 @@ import type {
 import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
 import { apiUrl, frameCdn } from '../../lib/api/origin';
 import { gamepadHudDialog } from '../../lib/input/gamepad';
-import {
-  ctx as appAudio,
-  master,
-  node,
-  ramp,
-  getVolume,
-  isMuted,
-  onChange,
-  resumeFromGame,
-} from '../../lib/sound/context';
+import { master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
 import { ROOM_REQUESTS } from '../../net/room-requests';
 import { breadcrumb } from '../telemetry/telemetry';
+import { appAudioOutput } from './app-audio-output';
 import { FrameDesigns, type DesignRefused } from './frame-designs';
 import { frameCapabilities } from './frame-capabilities';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
@@ -470,12 +462,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       capabilities: frameCapabilities(options),
       ...(hostAudio
         ? {
-            audioOutput: {
-              context: appAudio,
-              destination: entryAudio ?? appAudio.destination,
-              onGesture: () => resumeFromGame(options.container),
-              ...(options.onAudioStart ? { onStart: options.onAudioStart } : {}),
-            },
+            audioOutput: appAudioOutput(options.container, entryAudio, options.onAudioStart),
           }
         : {}),
       role: () => 'owner',
