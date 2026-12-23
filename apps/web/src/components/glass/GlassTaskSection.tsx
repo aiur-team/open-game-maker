@@ -83,7 +83,7 @@ export function GlassTaskSection({
       </div>
       {children}
       {hasPast && past.below && (
-        <GlassButton tone="ghost" size="sm" className="past-below" {...toggle}>
+        <GlassButton tone="ghost" rim="tone" size="sm" className="past-below" {...toggle}>
           {past.label} <span className="cnt">{past.count}</span>
         </GlassButton>
       )}

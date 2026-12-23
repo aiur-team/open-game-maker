@@ -38,7 +38,7 @@ it('keeps a keyboard-focused request focused when its game’s name arrives', ()
   fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   screen.getByRole('button', { name: /^A road/ }).focus();
   view.rerender(<NeedsYou {...props} gameTitles={new Map([['g1', 'Helm']])} />);
-  expect(screen.getByRole('heading', { name: 'Helm 1' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Helm' })).toBeVisible();
   expect(screen.getByRole('button', { name: /^A road/ })).toHaveFocus();
 });
 
