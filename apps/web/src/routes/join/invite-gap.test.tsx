@@ -115,32 +115,77 @@ it('asks again when the person opens a refused invite once more', async () => {
 });
 
 // #3958: after ten wrong codes in a home the API takes no code for an hour, but the invite link still works.
-it('keeps the code field after too many wrong codes, and lets the invite link in', async () => {
-  request.mockRejectedValue(new ApiError(429, { error: 'rate_limited' }));
+const link = `${window.location.origin}/join/${'t'.repeat(43)}`;
+const joinButton = () => screen.getByRole('button', { name: 'Join room' });
+const enter = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+const locked = (details?: object) => request.mockRejectedValue(new ApiError(429, { error: 'rate_limited', details }));
+
+it('says from when a code works again, and until then takes the invite link alone', async () => {
+  vi.setSystemTime(new Date(2026, 11, 23, 9, 14, 30));
+  locked({ resetsAt: new Date(2026, 11, 23, 9, 58, 1).toISOString() });
   open('/join/1234');
   await wait(60_000);
-  expect(screen.getByRole('status')).toHaveTextContent('Too many wrong codes. Use the invite link.');
+  // At 09:58 it would still be a second too early.
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Too many wrong codes. Use the invite link, or a code again at 09:59.',
+  );
+  expect(screen.getByRole('textbox', { name: 'Invite link' })).toHaveValue('');
+  expect(joinButton()).toBeDisabled();
+  enter('5678');
+  expect(joinButton()).toBeDisabled();
   expect(request).toHaveBeenCalledTimes(1);
 
   letsIn();
-  fireEvent.change(screen.getByLabelText('Room code or invite link'), {
-    target: { value: `${window.location.origin}/join/${'t'.repeat(43)}` },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Join room' }));
+  enter(link);
+  fireEvent.click(joinButton());
   await wait(10);
   expect(inTheGame()).toBe(true);
 });
 
+it('takes a code again once the hour is over', async () => {
+  locked({ resetsAt: new Date(Date.now() + 30 * 60_000).toISOString() });
+  open('/join/1234');
+  await wait(29 * 60_000);
+  enter('5678');
+  expect(joinButton()).toBeDisabled();
+  await wait(60_000);
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Room code or invite link' })).toHaveValue('5678');
+
+  letsIn();
+  fireEvent.click(joinButton());
+  await wait(10);
+  expect(request).toHaveBeenLastCalledWith('/join/5678', expect.anything());
+  expect(inTheGame()).toBe(true);
+});
+
+it('speaks of an hour when an older API names no time', async () => {
+  locked();
+  open('/join/1234');
+  await wait(60_000);
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Too many wrong codes. Use the invite link, or a code again in an hour.',
+  );
+  expect(joinButton()).toBeDisabled();
+});
+
 // #3963: their invite waits in the email, so a bare "Not allowed" would leave them without a next step.
 it.each([
-  ['a room link', '/join/token'],
-  ['a room code', '/join/1234'],
-])('sends a friend with an unopened invite from %s to their email', async (_, address) => {
+  ['a room link', '/join/token', `${window.location.origin}/join/token`],
+  ['a room code', '/join/1234', '1234'],
+])('sends a friend with an unopened invite from %s to their email, and joins after that', async (_, address, kept) => {
   request.mockRejectedValue(new ApiError(403, { error: 'invite_unopened' }));
   open(address);
   await wait(60_000);
   expect(screen.getByRole('status')).toHaveTextContent('Open the invite in your email first.');
+  expect(screen.getByRole('textbox', { name: 'Room code or invite link' })).toHaveValue(kept);
   expect(request).toHaveBeenCalledTimes(1);
+
+  letsIn();
+  fireEvent.click(joinButton());
+  await wait(10);
+  expect(request).toHaveBeenLastCalledWith(address, expect.anything());
+  expect(inTheGame()).toBe(true);
 });
 
 it('asks again when the person opens an invite once more that never got an answer', async () => {
