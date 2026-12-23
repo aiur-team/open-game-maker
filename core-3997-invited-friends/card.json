@@ -1,16 +1,54 @@
 {
+  "key": "pr-look-core-3997-invited-friends",
+  "kind": "pr-look",
+  "round": 2,
   "repo": "its-everdred/open-game-maker",
   "ticket": 3958,
   "pr": 3997,
   "title": "Friends you invite know what to do next",
-  "summary": "You now see a friend in the list as soon as you invite them, not only after they open the email. A friend who has not opened the email yet is told to do that. After ten wrong room codes, the page says to use the invite link.",
-  "note": "Also for tickets 3963 and 3967. Three names on the design are greyed out. The people and addresses in the other pictures are test data. There is no design for the two pages with a message.",
-  "media": [
-    "1-phone-who-is-invited.png",
-    "2-phone-room-link-first.png",
-    "3-phone-ten-wrong-codes.png",
-    "4-computer-who-is-invited.png"
+  "summary": "You see a friend in the list as soon as you invite them, not only after they open the email. A friend who comes too early or with a wrong code gets the Join page with a way on, not a bare line. After ten wrong codes it says when a code works again, and only an invite link can be sent until then.",
+  "note": "Also for tickets 3963 and 3967. Two messages are reworded: \"Open the invite in your email first.\" (today \"Not allowed\") and \"Too many wrong codes. Use the invite link, or a code again at 16:52.\" (today \"Could not open your invite.\"). The design for Access has no invited people and the design for Join has no message. All people and addresses are made up.",
+  "options": [
+    "Approve look",
+    "Needs changes"
   ],
-  "design_board": "docs/design/ux-canvas/project/Users.dc.html",
-  "preview": "needs the NUC: preview build of the pull request's head 1248ca342f51c39a39bcaf4fddf35f9ed4e04eab"
+  "media": [
+    {
+      "path": "1-phone-who-is-invited.png",
+      "label": "Who is invited, on a phone: design, today, new"
+    },
+    {
+      "path": "2-phone-room-link-first.png",
+      "label": "A room link before the invite email is opened: design, today, new"
+    },
+    {
+      "path": "3-phone-ten-wrong-codes.png",
+      "label": "After ten wrong codes: design, today, new, new with a link typed"
+    },
+    {
+      "path": "4-computer-who-is-invited.png",
+      "label": "Who is invited, on a computer: today and new"
+    },
+    {
+      "path": "5-computer-ten-wrong-codes.png",
+      "label": "After ten wrong codes, on a computer: today and new"
+    }
+  ],
+  "design_board": "docs/design/ux-canvas/project/Access.dc.html",
+  "design_check": {
+    "design": "check/design.png",
+    "today": "check/today.png",
+    "new": "check/new.png",
+    "board": "docs/design/ux-canvas/project/Access.dc.html",
+    "size": "390x844"
+  },
+  "ui_library": {
+    "components": [
+      "GlassBoardButton",
+      "GlassBoardInput",
+      "GlassTag"
+    ],
+    "outside_library": []
+  },
+  "preview": "no preview yet; pictures from a build of e6a65295ca4c5f92ad1a8b17027e2c279618124e"
 }
