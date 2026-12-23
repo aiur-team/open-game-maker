@@ -311,16 +311,16 @@ test('asking for a change with no build running starts an edit job and streams i
   });
   await page.route('**/api/v1/budget/status', (route) => json(route, { unitLabel: 'coins' }));
   await page.route('**/api/v1/voice/token', (route) => json(route, { error: 'unavailable' }, 503));
-
   await page.clock.install();
   await page.goto('/g/game?test');
   await expect.poll(() => jobResponses).toBeGreaterThan(0);
   // Jobs can load before the game frame. Wait for the host pause menu to register before opening it.
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
   await expect(page.locator('.platform-hud')).toHaveCount(1, { timeout: 60_000 });
-  // Open the editor from the play menu before asking for a change.
+  // Open the editor from the play menu, and wait for it: its arrival closes the play menu.
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Ask for a change' }).first().click();
   await expect(page.getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
