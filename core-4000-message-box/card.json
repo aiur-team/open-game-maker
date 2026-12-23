@@ -1,19 +1,53 @@
 {
+  "key": "pr-look-core-4000-message-box",
+  "kind": "pr-look",
+  "round": 2,
   "repo": "its-everdred/open-game-maker",
   "ticket": 3791,
   "pr": 4000,
   "title": "The message box grows upwards",
-  "summary": "With several lines the text grows up, and + and the arrow stay in the bottom corners. The box looks as in the design in every chat. You have no message limit any more.",
-  "note": "The design shows several lines only while you dictate, so its text and its lower buttons are another moment than in the app's pictures.",
+  "summary": "With several lines the text grows up, and + and the arrow stay in the bottom corners. With one line, and while you dictate, the box looks as in the design. You have no message limit any more.",
+  "note": "The design has several lines only while you dictate. The pictures with several typed lines follow your words, so they have no design beside them. In the editor one line and dictating look almost the same today as in the new version.",
   "question": "Do the words of a long message stay between the two buttons (recommended, as built), or stand above them at the full width?",
-  "media": [
-    "1-phone-editor.png",
-    "2-phone-chat.png",
-    "3-phone-every-chat.png",
-    "4-computer-editor.png"
+  "options": [
+    "Approve look",
+    "Needs changes"
   ],
-  "design_board": "docs/design/ux-canvas/project/ChatComposer.dc.html",
-  "preview": "needs the NUC: preview build of 3d169a6e26556366f63eb3e45d00dd77a1e9f8ba",
+  "media": [
+    {
+      "path": "1-phone-typing.png",
+      "label": "One line on a phone: design, today, new"
+    },
+    {
+      "path": "2-phone-dictating.png",
+      "label": "While you dictate, on a phone: design, today, new"
+    },
+    {
+      "path": "3-phone-several-lines.png",
+      "label": "Several typed lines on a phone, today and new, from your words: \"also when input is multi line, leave the + and up at bottom corners and expand the text area up\""
+    },
+    {
+      "path": "4-computer-typing.png",
+      "label": "One line on a computer: design, today, new"
+    },
+    {
+      "path": "5-computer-several-lines.png",
+      "label": "Several typed lines on a computer: today and new"
+    }
+  ],
+  "design_board": "docs/design/ux-canvas/project/V2CellarArena.dc.html",
+  "design_check": {
+    "design": "check/design.png",
+    "today": "check/today.png",
+    "new": "check/new.png",
+    "board": "docs/design/ux-canvas/project/V2CellarArena.dc.html",
+    "size": "390x844"
+  },
+  "ui_library": {
+    "components": [],
+    "outside_library": []
+  },
+  "preview": "no preview yet; pictures from a build of 3d169a6e26556366f63eb3e45d00dd77a1e9f8ba",
   "creator_feedback": {
     "source": "https://github.com/its-everdred/open-game-maker/issues/3791#issuecomment-7962712552",
     "answers": [
