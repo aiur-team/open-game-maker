@@ -268,6 +268,24 @@ it('gives the check back to the slot when a thumb returns to what the game alrea
   expect(names()).toEqual([['enemy-ahead']]);
 });
 
+it('leaves the slot alone when the note window closes, but applies a thumb that was chosen before it', async () => {
+  const { names } = open({});
+  const note = () => {
+    fireEvent.click(button('Add a note to the selection'));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  };
+  fireEvent.click(await screen.findByRole('button', { name: 'Select dark-whispers' }));
+  note();
+  expect(names()).toEqual([]);
+  expect(button('Select dark-whispers')).toHaveAttribute('aria-pressed', 'true');
+
+  fireEvent.click(button('Thumbs down on the selection'));
+  note();
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Select dark-whispers' })).toBeNull());
+  expect(names()).toEqual([]);
+});
+
 it('does not carry a thumb over to the asset that takes the place of another', async () => {
   const onPick = vi.fn();
   open({ pick: { label: 'Use for Boss floor', single: true, onPick } });

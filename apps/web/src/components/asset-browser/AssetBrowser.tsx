@@ -585,7 +585,8 @@ export function AssetBrowser({
           ...ratings.describe(items, `${items.length} selected`),
           vote: selectionVote,
           onApply: (vote, note) => applyToSelection(vote === undefined ? selection.vote : vote, note),
-          onDoneUnchanged: done?.onDone,
+          // Only the check that names the slot puts something in it.
+          onDoneUnchanged: pick && done === lastStep ? undefined : done?.onDone,
         }))
       }
       siblings={
