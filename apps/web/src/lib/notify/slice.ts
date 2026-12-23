@@ -41,6 +41,8 @@ export const setDenied = (denied: boolean) => write({ denied });
 export function pushToast(text: string, play?: Toast['play']): void {
   const { toasts } = read();
   if (play && toasts.some((toast) => toast.play?.gameId === play.gameId)) return;
+  // The same words never stack: a repeat while the first is still showing adds nothing.
+  if (!play && toasts.some((toast) => !toast.play && toast.text === text)) return;
   write({ toasts: [...toasts, { id: nextId++, text, ...(play && { play }) }] });
 }
 /** Shows a toast for as long as it is true. Call the result to take it away. */

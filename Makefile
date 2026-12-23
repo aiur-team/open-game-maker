@@ -40,6 +40,7 @@ test-py:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_image_cost.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_bakeoff_spend.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_provenance.py
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I services/mock-broker/test_content_rule.py
 	$(MAKE) py-compile
 
 test-py-models:

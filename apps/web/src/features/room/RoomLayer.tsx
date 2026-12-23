@@ -12,7 +12,6 @@ type BranchLabel = { name: string; version: string };
 
 type RoomLayerProps = {
   camera: 'follow' | 'free';
-  directEntry?: boolean;
   gameTitle: string;
   lastSaveAt?: string;
   onCamera(mode: 'follow' | 'free'): void;
@@ -20,6 +19,8 @@ type RoomLayerProps = {
   onMode(mode: 'play' | 'edit'): void;
   onSelection(ids: readonly string[]): void;
   session?: RoomSession;
+  /** Whether this layer is the lobby before a match (`roomLobby`). */
+  showLobby?: boolean;
   snapshot?: RoomSessionSnapshot;
 };
 
@@ -28,16 +29,26 @@ export function isDirectRoomEntry(roomId: string | undefined, state: unknown): b
   return roomId !== undefined && (state as { joinedRoom?: string } | null | undefined)?.joinedRoom === roomId;
 }
 
+/** Who shows the lobby until a match starts: a game that declares its own, or the app after a room link. */
+export function roomLobby(
+  roomId: string | undefined,
+  state: unknown,
+  game: { lobbyInGame?: boolean } | undefined,
+): 'game' | 'app' | undefined {
+  if (game?.lobbyInGame) return 'game';
+  return isDirectRoomEntry(roomId, state) ? 'app' : undefined;
+}
+
 function lobbySeat(snapshot: RoomSessionSnapshot) {
   return snapshot.matchLobby?.seats.find((seat) => seat.userId === snapshot.you?.userId && !seat.spectator);
 }
 
-/** A player who entered through a room link waits in this lobby, seated and connected, until the match starts. */
-export function showsMatchLobby(snapshot: RoomSessionSnapshot | undefined, directEntry: boolean | undefined): boolean {
+/** A player waits in the lobby, if there is one, seated and connected, until the match starts. */
+export function showsMatchLobby(snapshot: RoomSessionSnapshot | undefined, hasLobby: boolean | undefined): boolean {
   const lobby = snapshot?.matchLobby;
   const localSeat = snapshot && lobbySeat(snapshot);
   return Boolean(
-    directEntry &&
+    hasLobby &&
     snapshot?.status === 'connected' &&
     snapshot.phase === 'playing' &&
     lobby &&
@@ -47,9 +58,23 @@ export function showsMatchLobby(snapshot: RoomSessionSnapshot | undefined, direc
   );
 }
 
+/**
+ * Whether a match runs that others play with this player, in a room made for playing. Every page of it waits for every
+ * other one, so the editor would stop it for all of them (#3992). A room opened from the editor is for building and
+ * playing together: there it takes everybody along.
+ */
+export function playsWithOthers(
+  snapshot: RoomSessionSnapshot | undefined,
+  room: { initialPhase?: 'editing' | 'playing' } | null | undefined,
+  game: { net?: { authority?: string } } | undefined,
+): boolean {
+  const lobby = snapshot?.matchLobby;
+  if (room?.initialPhase !== 'playing' || game?.net?.authority !== 'per-seat' || !lobby?.running) return false;
+  return lobby.seats.some(({ userId, forfeited }) => userId !== '' && userId !== snapshot?.you?.userId && !forfeited);
+}
+
 export function RoomLayer({
   camera,
-  directEntry,
   gameTitle,
   lastSaveAt,
   onCamera,
@@ -57,6 +82,7 @@ export function RoomLayer({
   onMode,
   onSelection,
   session,
+  showLobby,
   snapshot,
 }: RoomLayerProps) {
   const titleId = useId();
@@ -80,7 +106,7 @@ export function RoomLayer({
   if (snapshot === undefined) return null;
   const lobby = snapshot.matchLobby;
   const localSeat = lobbySeat(snapshot);
-  if (session && lobby && localSeat && showsMatchLobby(snapshot, directEntry)) {
+  if (session && lobby && localSeat && showsMatchLobby(snapshot, showLobby)) {
     const players = lobby.seats.filter((seat) => seat.userId && !seat.spectator);
     const live = players.filter((seat) => seat.connected && !seat.forfeited);
     // The room takes a start only from the first live seat, once every live seat is ready. That seat can be a guest's:

@@ -27,6 +27,7 @@ export type GameMedia = {
   loadingUrls?: { portrait?: string; landscape: string };
   loadingImages?: { portrait?: DisplayImage; landscape: DisplayImage };
   loadingMusicUrl?: string;
+  lobbyInGame?: boolean;
   uiLibrary?: string;
   uiLibraryBuildId?: string;
   choices?: { genre: string[] };
@@ -70,7 +71,8 @@ async function manifestMedia(
   includeUiLibrary: boolean,
 ): Promise<{
   logo?: string;
-  logoInArt?: boolean;
+  /** Facts that the app gets as the build states them. */
+  flags?: Pick<GameMedia, 'logoInArt' | 'lobbyInGame'>;
   genres?: string[];
   description?: string;
   tags?: string[];
@@ -89,22 +91,11 @@ async function manifestMedia(
       sidecar.description === undefined ||
       sidecar.tags === undefined ||
       sidecar.loadingMusic === undefined ||
+      sidecar.lobbyInGame === undefined ||
       sidecar.logoInArt === undefined
         ? await readDisplayFile(join(directory, 'manifest.json'))
         : undefined;
-    const manifest = { ...source, ...sidecar } as {
-      logo?: unknown;
-      logoInArt?: unknown;
-      genres?: unknown;
-      description?: unknown;
-      tags?: unknown;
-      images?: Record<string, DisplayImage>;
-      slotImages?: unknown;
-      sharedUrls?: Record<string, string>;
-      loading?: unknown;
-      loadingMusic?: unknown;
-      uiLibrary?: unknown;
-    };
+    const manifest = { ...source, ...sidecar } as Record<string, unknown> & { images?: Record<string, DisplayImage> };
     const logo = manifest.logo;
     const { genres, description, tags } = manifest;
     const names = (value: unknown, max: number): value is string[] =>
@@ -138,7 +129,10 @@ async function manifestMedia(
       ...(loadingValid
         ? { loading: { ...(portrait ? { portrait: portrait as string } : {}), landscape: landscape as string } }
         : {}),
-      ...(typeof manifest.logoInArt === 'boolean' ? { logoInArt: manifest.logoInArt } : {}),
+      flags: {
+        ...(typeof manifest.logoInArt === 'boolean' ? { logoInArt: manifest.logoInArt } : {}),
+        ...(typeof manifest.lobbyInGame === 'boolean' ? { lobbyInGame: manifest.lobbyInGame } : {}),
+      },
       ...(loadingMusicValid ? { loadingMusic } : {}),
       ...(uiLibraryValid ? { uiLibrary: uiLibrary.data } : {}),
       ...(typeof logo === 'string' &&
@@ -308,7 +302,7 @@ export async function gameMedia(
               ...(manifest.uiLibrary && findGrantableBuild(deps, gameId, buildId)
                 ? { uiLibrary: manifest.uiLibrary, uiLibraryBuildId: buildId }
                 : {}),
-              ...(manifest.logoInArt !== undefined ? { logoInArt: manifest.logoInArt } : {}),
+              ...manifest.flags,
               ...(manifest.logo
                 ? {
                     logoUrl: manifest.sharedUrls?.[manifest.logo]

@@ -18,6 +18,7 @@ export const defaultTimings: RoomTimings = {
   seatSilentSec: 30,
   // Connection setup can take longer under a concurrent workspace test run.
   idleDisposeSec: 30,
+  lobbyIdleSec: 300,
   callbackTimeoutMs: 100,
   callbackRetryMs: [5, 10, 20],
 };
@@ -86,13 +87,18 @@ export async function joinOptions(
   };
 }
 
+/** On a busy machine the room's first messages arrive together with its state. Only `listen` hears them for certain. */
 export async function connect(
   testServer: ColyseusTestServer,
   room: GameRoom,
   userId: string,
   role: Role,
+  listen?: (page: ClientRoom) => void,
 ): Promise<ClientRoom> {
-  return testServer.connectTo(room, await joinOptions(room, userId, role));
+  const page = await testServer.sdk.joinById(room.roomId, await joinOptions(room, userId, role));
+  listen?.(page);
+  await page.waitForInitialState();
+  return page;
 }
 
 export async function rejectionCode(promise: Promise<unknown>): Promise<string> {
