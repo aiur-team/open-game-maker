@@ -120,19 +120,17 @@ describe('DecisionDeck', () => {
   // A review deck shows its own sent state, so the modal stays open on it rather than closing under the creator.
   it('walks on from a review deck, and stays on it when it is the last decision', () => {
     const media = { url: 'https://media.example.test/a.png', width: 320, height: 320 };
-    const review = {
-      ...command('d_review'),
-      options: [
-        { id: 'a', label: 'Option A', media },
-        { id: 'b', label: 'Option B', media },
-      ],
-    };
+    const text = command('d_review');
+    const review = { ...text, options: text.options.map((option) => ({ ...option, media })) };
     const onClose = vi.fn();
     render(<DecisionDeck commands={[review, command('d2')]} first={review} onClose={onClose} />);
 
+    // The review's own card asks its question, so the deck would only repeat it.
+    expect(screen.queryByText('Which d_review?')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next decision' }));
     expect(screen.getByRole('dialog', { name: 'Topic d2' })).toBeVisible();
+    expect(screen.getByText('Which d2?')).toBeVisible();
 
     cleanup();
     render(<DecisionDeck commands={[review]} first={review} onClose={onClose} />);

@@ -161,8 +161,8 @@
   overflow-wrap: anywhere;
 }
 
-/* The deck's screen fits the phone it is on: the header, the card at the largest size that fits, the controls
-   and the question line, with nothing to scroll in portrait or landscape. */
+/* The deck's screen fits the phone it is on: the header, the card at the largest size that fits and the controls,
+   with nothing to scroll in portrait or landscape. */
 .review-screen-deck {
   display: flex;
   flex: 1 1 auto;
