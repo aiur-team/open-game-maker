@@ -56,7 +56,7 @@ test('a friend who looks at the email again keeps the page and the typed digits'
   await installAuthRoutes(page);
   await page.goto('/join/invite-1');
   await page.getByLabel('Email').fill('kim@example.com', APP_BOOT);
-  await page.getByRole('button', { name: 'Send sign-in link' }).click();
+  await page.getByRole('button', { name: 'Join', exact: true }).click();
   const code = page.getByLabel('Enter code');
   await code.fill('123');
 

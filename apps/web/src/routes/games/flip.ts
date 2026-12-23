@@ -36,6 +36,10 @@ function documentRect(element: Element): DOMRect {
   return new DOMRect(rect.left + window.scrollX, rect.top + window.scrollY, rect.width, rect.height);
 }
 
+function offScreen(rect: DOMRect): boolean {
+  return rect.bottom < window.scrollY || rect.top > window.scrollY + window.innerHeight;
+}
+
 export function measureTiles(container: HTMLElement | null): TileRects {
   return new Map(
     [...(container?.querySelectorAll<HTMLElement>('[data-game-id]') ?? [])].map((tile) => [
@@ -57,10 +61,11 @@ export function glideTiles(container: HTMLElement | null, before: TileRects): vo
     const sx = next.width ? old.width / next.width : 1;
     const sy = next.height ? old.height / next.height : 1;
     const phoneOpening = tile.classList.contains('is-selected') && window.matchMedia('(max-width: 600px)').matches;
+    // Its cover's glide counts on this cell moving, and the page may not have its scroll place back yet.
+    const closing = tile.querySelector(':scope > .game-cell-exiting') !== null;
     if (
       (dx === 0 && dy === 0 && sx === 1 && sy === 1) ||
-      (next.bottom < window.scrollY && old.bottom < window.scrollY) ||
-      (next.top > window.scrollY + window.innerHeight && old.top > window.scrollY + window.innerHeight) ||
+      (!closing && offScreen(old) && offScreen(next)) ||
       !tile.animate ||
       hasFixedPanel(tile)
     )

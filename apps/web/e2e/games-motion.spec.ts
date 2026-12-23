@@ -23,6 +23,7 @@ async function expectLateScrollFollowsPage(page: Page, cover: Locator) {
     }
   });
   const before = await cover.boundingBox();
+  const from = await page.evaluate(() => window.scrollY);
   await page.evaluate(() => window.scrollTo({ top: 100, behavior: 'instant' }));
   await page.evaluate(() => new Promise(requestAnimationFrame));
   expect(await page.evaluate(() => window.scrollY)).toBe(100);
@@ -30,7 +31,7 @@ async function expectLateScrollFollowsPage(page: Page, cover: Locator) {
   expect(before).not.toBeNull();
   expect(after).not.toBeNull();
   // Near the end of the glide the cover should already follow its destination with the page.
-  expect(Math.abs(after!.y - before!.y + 100)).toBeLessThan(3);
+  expect(Math.abs(after!.y - before!.y + 100 - from)).toBeLessThan(3);
 }
 
 // The approved list (#1639) shows the cover, blurred and still, only behind the landscape panel.
@@ -100,6 +101,8 @@ test('keeps the cover moving through selection and browser Back', async ({ page 
   });
   const tile = page.locator('[data-game-id="g_2"] .game-tile');
   await expect(tile).toBeVisible();
+  // Only cells on screen glide.
+  await tile.scrollIntoViewIfNeeded();
   const gridScroll = await page.evaluate(() => window.scrollY);
   const cover = page.locator('[data-game-id="g_2"] .game-cover-host [data-parallax-art]');
   const rect = (open = false) =>
@@ -135,11 +138,11 @@ test('keeps the cover moving through selection and browser Back', async ({ page 
     window.setTimeout = ((callback: TimerHandler, delay?: number, ...args: unknown[]) =>
       original(callback, delay === 300 ? 10_000 : delay, ...args)) as typeof window.setTimeout;
   });
-  // The fixed landscape panel stays open while the page is scrolled.
+  // The fixed landscape panel stays open while the rail beside it is scrolled; the page itself has nothing to scroll.
   if (testInfo.project.name === 'desktop') {
-    await page.evaluate(() => window.scrollTo({ top: 128, behavior: 'instant' }));
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    expect(await page.evaluate(() => window.scrollY)).not.toBe(gridScroll);
+    const rail = page.locator('.games-grid');
+    expect(await rail.evaluate((grid) => (grid.scrollTo({ top: 128, behavior: 'instant' }), grid.scrollTop))).toBe(128);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     expect(await page.evaluate(() => history.scrollRestoration)).toBe('auto');
   }
   // Compare viewport positions for the fixed panel, and document positions for the scrolling phone layout.

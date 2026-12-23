@@ -69,6 +69,7 @@ describe('API roles', () => {
     expect(prod).toEqual([
       'accounts',
       'achievements',
+      'admin',
       'auth',
       'credits',
       'devices',
@@ -83,8 +84,10 @@ describe('API roles', () => {
       'promotions',
       'published-design',
       'releases',
+      'reports',
       'rooms',
       'saves',
+      'users',
     ]);
     const prodOnly = Object.entries(contextRoles).filter(([, roles]) => !roles.includes('studio'));
     expect(prodOnly.map(([context]) => context)).toEqual(['published-design']);
