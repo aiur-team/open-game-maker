@@ -1,6 +1,7 @@
 import type { GameManifest } from '@ogm/contracts/browser';
 import { readAway, type AwaySnapshot } from './away-pause';
-import { comeBackSave } from './come-back';
+import { comeBackOf, comeBackSave } from './come-back';
+import { clearAway, storageKey } from './away-storage';
 
 import { getOptionalSaves, getSave } from '../../features/editor/api';
 import { saveSlotLoadable } from '../../features/editor/hud/saves';
@@ -43,21 +44,18 @@ export function selectStartupSave({
   restart = false,
   snapshotId,
   onSnapshotRestored,
-  releaseAway,
 }: {
   scope: StartupScope;
   room: { current: string | undefined };
   menu: { current: boolean };
   awayHold: { current: boolean };
-  openMenu(): void;
+  openMenu(open?: boolean): void;
   reportError(error: unknown): void;
   recover?: StartupSaveOptions;
   restorePlayer: boolean;
   restart?: boolean;
   snapshotId?: string;
   onSnapshotRestored(id: string): void;
-  /** Drop the away pause: a game that names its run decides from the save it gets whether it was in play. */
-  releaseAway?(): void;
 }): StartupSaveOptions {
   if (recover) {
     return {
@@ -72,8 +70,14 @@ export function selectStartupSave({
     const away = readAway(gameId, buildId, playerId, { userId: playerId, branch });
     if (away) {
       awayHold.current = true;
-      openMenu();
+      openMenu(true);
     }
+    /* Drop the away pause: a game that names its run decides from the save it gets whether it was in play. */
+    const releaseAway = () => {
+      clearAway(storageKey(gameId, playerId));
+      awayHold.current = menu.current = false;
+      openMenu(false);
+    };
     const options = saveOptions(gameId, room, menu, away, awayHold, reportError, saves, playerId, releaseAway);
     return restart ? { ...options, restart } : options;
   }
@@ -111,7 +115,7 @@ export function saveOptions(
     startupRestore: async (manifest: GameManifest) => {
       // OGM's coming-back rule (core 3985): a game that names its run never opens paused from the host's away note;
       // it gets its run only while that is recent, and pauses itself when the run it restores is still going.
-      if (manifest.comeBack && away) releaseAway?.();
+      if (away && comeBackOf(manifest) && document.visibilityState !== 'hidden') releaseAway?.();
       if (!manifest.saves || room.current !== undefined) return undefined;
       playerSaves?.forManifest(manifest);
       const local = await playerSaves?.local('auto');
