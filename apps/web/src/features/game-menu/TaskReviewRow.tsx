@@ -7,24 +7,25 @@ import { taskGameName, type TaskRowShared } from './TaskRowParts';
 import type { ReviewCard } from './model';
 import { roundCardItems } from '../../routes/review/round-card-adapter';
 import { isOriginal } from '../worker-builds/review-matrix-rows';
+import { roundLabel } from '../worker-builds/review-card-model';
 
-function requestPresentation(card: ReviewCard) {
+function requestPresentation(card: ReviewCard): { count: number; round?: number } | undefined {
   if ('command' in card) {
     if (!('source' in card.command) && card.command.report) return undefined;
     return {
       count: card.command.options.filter((option) => !isOriginal(option)).length,
-      round: card.command.review_number ?? 1,
+      round: card.command.taskRound,
     };
   }
   if ('review' in card) {
     const review = card.review;
-    if (review.kind === 'standalone-preview') return { count: 1, round: 1 };
+    if (review.kind === 'standalone-preview') return { count: 1 };
     return {
       count: roundCardItems(review.round.media).filter((item) => !item.original).length || 1,
-      round: review.round.round ?? 1,
+      round: review.round.round,
     };
   }
-  return { count: 0, round: 1 };
+  return { count: 0 };
 }
 
 function cardAge(card: ReviewCard, now: number) {
@@ -74,7 +75,7 @@ export function TaskReviewRow({
   return (
     <GlassTaskCard
       optionCount={request?.count}
-      requestBadge={request && `Round ${request.round}`}
+      requestBadge={request && roundLabel(request.round)}
       selected={selected}
       data-decision-pending={!shared.readOnlyReviewGames.includes(gameId) ? '' : undefined}
       data-task-row-key={card.key}

@@ -5,8 +5,9 @@ import { reviewCards, firstQuestion, decisionSub } from './model';
 import { reviewAge } from './review-age';
 import { cardKind, ReviewThumbnail, TaskThumbnail } from './ReviewThumbnail';
 import { taskGameName, type TaskRowShared } from './TaskRowParts';
-import { taskQuestionSession } from './taskFeedRows';
+import { taskQuestionSession, type TaskQuestion } from './taskFeedRows';
 import { isOriginal } from '../worker-builds/review-matrix-rows';
+import { roundLabel } from '../worker-builds/review-card-model';
 
 export function TaskDecisionRow({
   command,
@@ -14,7 +15,7 @@ export function TaskDecisionRow({
   onDismiss,
   ...shared
 }: TaskRowShared & {
-  command: CreatorCommand;
+  command: TaskQuestion;
   onOpen(command: CreatorCommand): void;
   onDismiss(command: CreatorCommand): void;
 }) {
@@ -32,7 +33,7 @@ export function TaskDecisionRow({
   return (
     <GlassTaskCard
       optionCount={request ? command.options.filter((option) => !isOriginal(option)).length : undefined}
-      requestBadge={request ? `Round ${command.review_number ?? 1}` : undefined}
+      requestBadge={request ? roundLabel(command.taskRound) : undefined}
       selected={shared.scope === 'chat'}
       data-decision-pending={!shared.readOnlyReviewGames.includes(command.game_id) ? '' : undefined}
       data-task-row-key={key}

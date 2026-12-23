@@ -24,6 +24,22 @@ it.each([
   expect(view.container.querySelector('.request-past img')).toHaveAttribute('src', '/still.png');
 });
 
+// A review of a sound has no picture; a bare tick or "Question" says nothing about which game it was for.
+it('shows the game’s cover for a request without a picture', () => {
+  const view = render(
+    <>
+      <DecisionRow title="Boss music" choice="Looks right" cover="/cover.png" />
+      <DecisionRow title="Boss music" choice="Looks right" cover="/cover.png" inList onToggle={() => {}} />
+      <DecisionRow title="Forest road" choice="Looks right" image="/still.png" cover="/cover.png" />
+    </>,
+  );
+  expect([...view.container.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual([
+    '/cover.png',
+    '/cover.png',
+    '/still.png',
+  ]);
+});
+
 it('displays the note stored beside a liked option in historical review', () => {
   render(
     <HistoricalReviewCard

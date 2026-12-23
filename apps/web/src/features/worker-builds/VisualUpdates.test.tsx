@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { useTaskRead, useTaskStills } from './useTaskReads';
@@ -11,18 +12,21 @@ vi.mock('../../lib/api/session', () => ({
 
 const PATH = '/games/game/tickets/12/stills';
 const HASH = `sha256:${'a'.repeat(64)}`;
-const Section = () => <VisualUpdates {...useTaskStills(useTaskRead({ gameId: 'game', ticket: '12' }, 'owner'))} />;
+type Media = ComponentProps<typeof VisualUpdates>['media'];
+const Section = ({ media }: { media?: Media }) => (
+  <VisualUpdates {...useTaskStills(useTaskRead({ gameId: 'game', ticket: '12' }, 'owner'))} media={media} />
+);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
-function show(...replies: (() => Response | Promise<Response>)[]) {
+function show(replies: (() => Response | Promise<Response>)[], media?: Media) {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => (replies.length > 1 ? replies.shift()! : replies[0]!)());
   vi.stubGlobal('fetch', fetch);
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Section />
+      <Section media={media} />
     </QueryClientProvider>,
   );
   return fetch;
@@ -41,7 +45,7 @@ it('shows each still with its capture time, age and lane, in the feed’s order'
     still('b', 65, 'Road layout'),
     still('c', 60 * 49, 'Prototype'),
   ];
-  const fetch = show(() => Response.json({ stills, pending: 0 }));
+  const fetch = show([() => Response.json({ stills, pending: 0 })]);
   const image = await screen.findByRole('img', { name: 'Tree clusters still' });
   expect(String(fetch.mock.calls[0]![0])).toContain(PATH);
   expect(image.getAttribute('src')).toContain(`/blobs/sha256/${'a'.repeat(64)}`);
@@ -58,12 +62,28 @@ it('shows each still with its capture time, age and lane, in the feed’s order'
   expect(time.textContent).toMatch(/^\d{2}:\d{2}$/);
 });
 
+// The files a worker saves on the task are pictures of the same work: one section, each file once.
+it('puts the files saved on the task among the stills, newest first', async () => {
+  const file = (id: string, minutesAgo: number, letter: string, caption: string) => ({
+    id,
+    kind: 'image' as const,
+    blobId: `sha256:${letter.repeat(64)}`,
+    caption,
+    capturedAt: still(id, minutesAgo, '').at,
+  });
+  const media = [file('m1', 1, 'b', 'Title card'), file('m2', 20, 'a', 'The still again')];
+  show([() => Response.json({ stills: [still('a', 3, 'Tree clusters')], pending: 0 })], media);
+  await screen.findByRole('img', { name: 'Tree clusters still' });
+  const names = screen.getAllByRole('img').map((image) => image.getAttribute('alt'));
+  expect(names).toEqual(['Title card', 'Tree clusters still']);
+});
+
 // Kevin 2026-12-22 on a task's details: "Not too much detail here. We do want to keep it relatively concise".
 it('shows the loading and error states of the board, and no section when there are no pictures', async () => {
-  show(
+  show([
     () => Response.json({ error: 'stills_unavailable' }, { status: 503 }),
     () => Response.json({ stills: [], pending: 0 }),
-  );
+  ]);
   expect(screen.getByRole('status', { name: 'Loading visual updates' })).toBeVisible();
   expect(await screen.findByText('Couldn’t load visual updates')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -71,7 +91,7 @@ it('shows the loading and error states of the board, and no section when there a
 });
 
 it('keeps loading while the first stills are still being copied', async () => {
-  const fetch = show(() => Response.json({ stills: [], pending: 2 }));
+  const fetch = show([() => Response.json({ stills: [], pending: 2 })]);
   await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(screen.getByRole('status', { name: 'Loading visual updates' })).toBeVisible();

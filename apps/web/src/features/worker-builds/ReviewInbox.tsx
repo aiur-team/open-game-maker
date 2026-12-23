@@ -267,16 +267,10 @@ export function ReviewInbox({
     onClose,
     onShowInChat,
   });
+  const frame = { embedded, inline, title: 'Needs Review', backdropClassName: 'job-conversation-backdrop' };
   if (target) {
     return (
-      <ReviewDialog
-        embedded={embedded}
-        inline={inline}
-        title="Needs Review"
-        className="build-review-dialog"
-        backdropClassName="job-conversation-backdrop"
-        onClose={onClose}
-      >
+      <ReviewDialog {...frame} className="build-review-dialog" onClose={onClose}>
         <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </GlassOrb>
@@ -319,14 +313,7 @@ export function ReviewInbox({
   }
   if (command && (hasUnsupportedCorePlayable(command) || !hasReviewMedia(command))) {
     return (
-      <ReviewDialog
-        embedded={embedded}
-        inline={inline}
-        title="Needs Review"
-        className="build-review-dialog"
-        backdropClassName="job-conversation-backdrop"
-        onClose={onClose}
-      >
+      <ReviewDialog {...frame} className="build-review-dialog" onClose={onClose}>
         <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </GlassOrb>
@@ -348,11 +335,8 @@ export function ReviewInbox({
   if (command && hasReviewMedia(command)) {
     return (
       <ReviewDialog
-        embedded={embedded}
-        inline={inline}
-        title="Needs Review"
+        {...frame}
         className="decision-deck build-review-dialog"
-        backdropClassName="job-conversation-backdrop"
         onClose={() => {
           if (!busy) onClose();
         }}
@@ -411,14 +395,7 @@ export function ReviewInbox({
   }
   if (!current) {
     return (
-      <ReviewDialog
-        embedded={embedded}
-        inline={inline}
-        title="Needs Review"
-        className="decision-deck build-review-dialog"
-        backdropClassName="job-conversation-backdrop"
-        onClose={onClose}
-      >
+      <ReviewDialog {...frame} className="decision-deck build-review-dialog" onClose={onClose}>
         <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
           <Icon name="close" />
         </GlassOrb>
@@ -459,11 +436,8 @@ export function ReviewInbox({
   };
   return (
     <ReviewDialog
-      embedded={embedded}
-      inline={inline}
-      title="Needs Review"
+      {...frame}
       className="decision-deck build-review-dialog"
-      backdropClassName="job-conversation-backdrop"
       onClose={() => {
         if (!sending) onClose();
       }}
@@ -519,7 +493,7 @@ export function ReviewInbox({
               swipe
               onPendingChange={setSending}
               media={current.kind === 'preview' ? current.round.media : []}
-              {...(current.kind === 'preview' ? { roundId: current.round.id } : {})}
+              {...(current.kind === 'preview' ? { roundId: current.round.id, round: current.round.round } : {})}
             />
           </div>
         )}

@@ -16,7 +16,7 @@ import { useTaskImages } from '../game-menu/useTaskImages';
 import { buildStatus } from './ActivityBuildOrder';
 import type { ConversationTarget } from './review-conversation-target';
 import { taskFacts, taskNeighbours, taskPercent, taskStatus } from './task-overview';
-import { TicketMedia, type TicketDetailView } from './TicketDetail';
+import type { TicketDetailView } from './TicketDetail';
 import { useReviewLayout } from './TicketReviewLayout';
 import { TicketScenes } from './TicketScenes';
 import { eventLabel, TicketWorkflow } from './TicketWorkflow';
@@ -88,10 +88,9 @@ export function TaskDetails({
       {refused && <p role="alert">Could not load requests.</p>}
       <div ref={layout?.setList} className="task-details-requests" />
       <RelatedTasks label="Waits on" tasks={waitsOn} {...related} />
-      <TicketWorkflow {...workflow}>{creatorId && <VisualUpdates {...stills} />}</TicketWorkflow>
+      <TicketWorkflow {...workflow}>{creatorId && <VisualUpdates {...stills} media={data?.media} />}</TicketWorkflow>
       <RelatedTasks label="Unblocks" tasks={unblocks} {...related} />
       {data && <TicketScenes gameId={gameId} ticket={ticket} />}
-      {data && <TicketMedia media={data.media} />}
       {creatorId && <TicketModel gameId={gameId} ticket={ticket} title={data?.title ?? task.title} read={read} />}
       {children}
     </div>

@@ -2,18 +2,30 @@ import { GlassTaskCard, GlassTaskRows, GlassTaskSection } from '../../components
 import { withoutLinks } from '../commands-inbox/review';
 import { optionImage, roundImage } from './ticket-thread';
 import { isOriginal } from './review-matrix-rows';
+import { roundLabel } from './review-card-model';
 import { reviewAge } from '../game-menu/review-age';
 import { TaskThumbnail } from '../game-menu/ReviewThumbnail';
 import { ConversationReviewRows } from './ConversationReviewRows';
 import { isOpenReview, reviewRowKey, sameRequestKey } from './review-row-key';
 import { useReviewLayout } from './TicketReviewLayout';
+import { useGamePicture } from './useTaskHeader';
 import type { ComponentProps } from 'react';
 
 type Rows = ComponentProps<typeof ConversationReviewRows>;
 type Entry = Rows['entries'][number];
 
 /** An open request's row. In a chat with both columns on screen it opens beside the list, over the message bar. */
-function RequestRow({ entry, rounds, active }: { entry: Entry; rounds: Rows['rounds']; active: boolean }) {
+function RequestRow({
+  entry,
+  rounds,
+  cover,
+  active,
+}: {
+  entry: Entry;
+  rounds: Rows['rounds'];
+  cover?: string;
+  active: boolean;
+}) {
   const layout = useReviewLayout()!;
   const key = reviewRowKey(entry);
   const command = entry.kind === 'command' ? entry.item : undefined;
@@ -36,9 +48,9 @@ function RequestRow({ entry, rounds, active }: { entry: Entry; rounds: Rows['rou
     <GlassTaskCard
       kind={image ? 'Image' : 'Question'}
       question={withoutLinks(title)}
-      media={image && <TaskThumbnail image={image} kind="Image" />}
+      media={(image || cover) && <TaskThumbnail image={image} cover={cover} kind="Image" />}
       optionCount={items?.length ?? (round?.media.filter((item) => item.role !== 'target').length || 1)}
-      requestBadge={`Round ${command?.review_number ?? round?.round ?? 1}`}
+      requestBadge={roundLabel(round?.round)}
       age={reviewAge(entry.at)}
       selected={active}
       openLabel={`Open request: ${withoutLinks(title)}`}
@@ -53,6 +65,7 @@ function RequestRow({ entry, rounds, active }: { entry: Entry; rounds: Rows['rou
 /** A task's requests: the ones that wait on the creator, with the answered ones behind "Past Requests". */
 export function TicketRequestList(rows: Rows) {
   const layout = useReviewLayout()!;
+  const cover = useGamePicture(rows.gameId).image;
   const open = rows.entries.filter(isOpenReview);
   const past = rows.entries
     .filter((entry) => entry.kind !== 'message' && entry.kind !== 'command' && entry.kind !== 'review')
@@ -87,6 +100,7 @@ export function TicketRequestList(rows: Rows) {
                     <RequestRow
                       entry={entry}
                       rounds={rows.rounds}
+                      cover={cover}
                       active={chatting && sameRequestKey(activeKey, key)}
                     />
                   ),

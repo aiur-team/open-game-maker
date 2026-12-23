@@ -65,7 +65,7 @@ export function ReviewCommandCard({
         withoutLinks(command.title) ||
         'Decision'
       }
-      round={round ?? command.review_number}
+      round={round ?? command.taskRound}
       pick={isReviewDeck(command) ? 'many' : (command.pick ?? 'one')}
       version={command.version}
       items={commandCardItems(command)}

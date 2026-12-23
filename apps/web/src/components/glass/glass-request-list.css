@@ -73,7 +73,12 @@
   text-wrap: wrap;
   font: 600 calc(17px * var(--ogm-text-scale, 1))/1.2 var(--display);
   color: var(--ink);
-  text-shadow: 0 1px 2px var(--shadow-color-strong);
+}
+/* The words stand on the picture's fade, as on Activity's cards (glass-work-card.css). */
+.task-screen .request-card :is(.task-question, .task-meta > span:not(.pill)) {
+  text-shadow:
+    0 1px 2px color-mix(in srgb, var(--ogm-ground-night) 90%, transparent),
+    0 0 14px color-mix(in srgb, var(--ogm-ground-night) 85%, transparent);
 }
 .task-screen .request-card .request-options {
   position: absolute;

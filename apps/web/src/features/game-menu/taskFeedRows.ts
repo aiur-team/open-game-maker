@@ -4,7 +4,11 @@ import { taskCardGame } from './taskScopes';
 import type { ReviewCard } from './model';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 
-export type TaskQuestion = CreatorCommand & { taskQuestionSession?: QuestionSession; taskIdentity?: TaskIdentity };
+export type TaskQuestion = CreatorCommand & {
+  taskQuestionSession?: QuestionSession;
+  taskIdentity?: TaskIdentity;
+  taskRound?: number;
+};
 
 const matches = (key: string, initial: string) => key === initial || key.endsWith(`:${initial}`);
 export function taskCardMatches(card: ReviewCard, initial: string): boolean {
@@ -77,20 +81,19 @@ export function taskFeedRows(
       game_title: task.game_title!,
       ...(task.question_session ? { taskQuestionSession: task.question_session } : {}),
     };
-    const round = isRoundVerdictCommand(command)
-      ? availableReviews.find(
-          (review) =>
-            review.kind !== 'standalone-preview' &&
-            review.gameId === gameId &&
-            review.round.id === command.review_round_id &&
-            review.round.ticket === ticket &&
-            !review.round.superseded,
-        )
-      : undefined;
-    if (round) {
-      reviews.push({ ...round, taskCommand: command });
+    const linked = availableReviews.find(
+      (review) =>
+        review.kind !== 'standalone-preview' &&
+        review.gameId === gameId &&
+        review.round.id === command.review_round_id &&
+        review.round.ticket === ticket,
+    );
+    const round = linked && 'round' in linked ? linked.round : undefined;
+    if (linked && !round?.superseded && isRoundVerdictCommand(command)) {
+      reviews.push({ ...linked, taskCommand: command });
       continue;
     }
+    if (round?.round) command.taskRound = round.round;
     if (command.text_only) decisions.push(command);
     else commands.push(command);
   }

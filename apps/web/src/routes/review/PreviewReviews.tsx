@@ -87,6 +87,7 @@ export function PreviewCard({
   onPendingChange,
   media = [],
   roundId,
+  round,
   readOnly = false,
   creatorId,
   taskCommand,
@@ -105,6 +106,7 @@ export function PreviewCard({
   onPendingChange?(pending: boolean): void;
   media?: readonly Round['media'][number][];
   roundId?: string;
+  round?: number;
   readOnly?: boolean;
   creatorId?: string;
   taskCommand?: CreatorCommand;
@@ -277,6 +279,7 @@ export function PreviewCard({
     >
       <ReviewCard
         title={preview.question || preview.title || `Preview for task ${preview.ticket}`}
+        round={round}
         items={items}
         actions={actions}
         collapsed={collapsed}

@@ -19,6 +19,7 @@ import {
   letter,
   reviewDraftReady,
   reviewOutcome,
+  roundLabel,
   type ReviewCardDraft,
   type ReviewCardItem,
   type ReviewCardProps,
@@ -186,7 +187,7 @@ export function ReviewCard(props: ReviewCardProps) {
               )}
             </>
           ) : (
-            <span className="pill you">{round ? `Round ${round}` : 'Needs you'}</span>
+            <span className="pill you">{roundLabel(round)}</span>
           )
         }
         actions={headerActions}

@@ -107,14 +107,18 @@ function show(activity?: boolean) {
 }
 
 // The creator taps a task and sees where it stands and the media its worker made (#873).
-it('shows where the task stands, then its media', async () => {
+it('shows where the task stands, and its media among the visual updates', async () => {
   const context = await show();
   expect(await within(context).findByText('Needs review')).toHaveClass('ogm-glass-status');
   expect(within(context).getByText('Playtesting and verification')).toBeVisible();
   expect(within(context).getByText(view.summary!)).toBeVisible();
-  expect(screen.getByRole('img', { name: 'Title card' })).toHaveAttribute('src', `/blobs/sha256/${'a'.repeat(64)}`);
-  expect(document.querySelector('video')).toHaveAttribute('src', `/blobs/sha256/${'b'.repeat(64)}`);
-  expect(document.querySelector('audio')).toHaveAttribute('src', `/blobs/sha256/${'c'.repeat(64)}`);
+  const updates = screen.getByRole('region', { name: 'Visual updates' });
+  expect(within(updates).getByRole('img', { name: 'Title card' })).toHaveAttribute(
+    'src',
+    `/blobs/sha256/${'a'.repeat(64)}`,
+  );
+  expect(updates.querySelector('video')).toHaveAttribute('src', `/blobs/sha256/${'b'.repeat(64)}`);
+  expect(updates.querySelector('audio')).toHaveAttribute('src', `/blobs/sha256/${'c'.repeat(64)}`);
 });
 
 it('says what the agent is doing while it runs', async () => {
@@ -148,6 +152,7 @@ it('keeps the requests right under the task’s own card', async () => {
 it('shows the worker’s pictures under the timeline, read with the scope of the window', async () => {
   const at = new Date(Date.now() - 185_000).toISOString();
   const lane = 'Tree clusters';
+  answers.detail = () => Response.json({ ...view, media: [] });
   answers.stills = () =>
     Response.json({ stills: [{ id: 's', at, lane, blobId: `sha256:${'d'.repeat(64)}` }], pending: 0 });
   await show(true);

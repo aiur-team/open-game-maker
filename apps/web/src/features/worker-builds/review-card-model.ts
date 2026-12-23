@@ -72,6 +72,9 @@ export function reviewOutcome(draft: ReviewCardDraft): ReviewVerdict | undefined
 
 export const letter = (index: number) => String.fromCharCode(65 + index);
 
+/** An open request's pill, the same words on its card and in every list. */
+export const roundLabel = (round?: number) => (round ? `Round ${round}` : 'Needs you');
+
 export function chooseReviewVote(
   votes: ReviewCardDraft['votes'],
   id: string,

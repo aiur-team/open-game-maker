@@ -19,33 +19,3 @@
 .task-details .ticket-model {
   margin: 0;
 }
-
-.ticket-detail-media {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ticket-detail-media figure {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-}
-.ticket-detail-media figcaption {
-  color: var(--ogm-ink-muted);
-  font: 800 calc(12px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
-}
-.ticket-detail-media img,
-.ticket-detail-media video {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border: 1px solid var(--ogm-ink-rule);
-  border-radius: 14px;
-  background: var(--ogm-ground-night-2);
-}
-.ticket-detail-media audio {
-  width: 100%;
-}

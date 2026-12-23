@@ -57,9 +57,8 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
       });
     }),
   ).toBe(true);
-  const title = nav.getByRole('heading');
-  await expect(title).toHaveText('Add the moonlit door');
-  const titleBox = await title.boundingBox();
+  await expect(nav.getByRole('heading')).toHaveText('Add the moonlit door');
+  const titleBox = await nav.getByRole('heading').boundingBox();
   const studioControls = await page.locator('.studio-menu-control').boundingBox();
   expect(titleBox).not.toBeNull();
   expect(studioControls).not.toBeNull();

@@ -20,6 +20,7 @@ import type { TicketMessage } from './TicketConversationMessages';
 import type { SentReview, SessionAnsweredCommand } from './useAnsweredReviews';
 import type { WorkerReview } from './useWorkerReviews';
 import { decisionIdentity } from './useHistorySending';
+import { useGamePicture } from './useTaskHeader';
 
 type RecentReview = Extract<RecentTicketAnswer, { kind: 'round' | 'preview' }>;
 export type ConversationReviewEntry =
@@ -64,6 +65,7 @@ export function DecisionRow({
   note,
   at,
   image,
+  cover,
   rowKey,
   expanded,
   onToggle,
@@ -79,6 +81,8 @@ export function DecisionRow({
   roundNumber?: number;
   at?: string;
   image?: string;
+  /** The game's cover, for a request without a picture of its own, as in every list of requests. */
+  cover?: string;
   rowKey?: string;
   expanded?: boolean;
   onToggle?(): void;
@@ -115,7 +119,7 @@ export function DecisionRow({
       <GlassTaskCard
         kind={image ? 'Image' : 'Question'}
         question={title}
-        media={image && <TaskThumbnail image={image} kind="Image" />}
+        media={(image || cover) && <TaskThumbnail image={image} cover={cover} kind="Image" />}
         requestPast
         optionCount={0}
         requestBadge={
@@ -144,7 +148,7 @@ export function DecisionRow({
         onOpen={onToggle}
         expanded={expanded}
         when={[...facts, reviewAge(at)].filter(Boolean).join(' · ') || undefined}
-        image={image}
+        image={image ?? cover}
       />
       {quote && layout && <GlassReplyButton review onReply={() => layout.beginReply(quote)} />}
     </div>
@@ -173,6 +177,7 @@ type RowProps = {
 };
 
 export function ConversationReviewRows({ entries, ...props }: RowProps) {
+  const cover = useGamePicture(props.gameId).image;
   return entries.map((entry) => (
     <ConversationReviewRow
       key={
@@ -181,6 +186,7 @@ export function ConversationReviewRows({ entries, ...props }: RowProps) {
           : reviewRowKey(entry)
       }
       entry={entry}
+      cover={cover}
       {...props}
     />
   ));
@@ -205,7 +211,8 @@ function ConversationReviewRow({
   onAnswered,
   mode = 'chat',
   pendingCount,
-}: Omit<RowProps, 'entries'> & { entry: ConversationReviewEntry }) {
+  cover,
+}: Omit<RowProps, 'entries'> & { entry: ConversationReviewEntry; cover?: string }) {
   const layout = useReviewLayout();
   const roundOf = (decisionId?: string) =>
     decisionId ? rounds.find((round) => round.decisionIds?.includes(decisionId)) : undefined;
@@ -220,7 +227,7 @@ function ConversationReviewRow({
           set(expanded ? undefined : rowKey);
         }
       : undefined;
-  const historyProps = { rowKey, expanded, onToggle: toggle, inList };
+  const historyProps = { rowKey, expanded, onToggle: toggle, inList, cover };
   const source = layout && mode !== 'list' ? layout.sourceId(rowKey) : undefined;
   if (entry.kind === 'message') return <Fragment key={`message:${entry.key}`}>{renderMessage?.(entry.item)}</Fragment>;
   if (entry.kind === 'recent-answer')
@@ -295,7 +302,7 @@ function ConversationReviewRow({
     const { item } = entry;
     const saved = item.saved;
     const round = historyRound(rounds, item, saved);
-    const roundNumber = round?.round ?? saved?.command.review_number;
+    const roundNumber = round?.round ?? saved?.command.taskRound;
     const said = messages.some(({ decision }) => item.id === `answer:${decision?.id}`);
     // ponytail: "You" is any answer on the creator's side, as the chat bubbles read; the ledger stores no name.
     const ledgerEntry = ledgerEntries.find(({ id }) => item.id === `answer:${id}`);
@@ -386,7 +393,9 @@ function ConversationReviewRow({
           preview={review.preview}
           {...controls}
           onAnswered={(choice) => onReviewAnswer(review, choice)}
-          {...(review.kind === 'preview' ? { roundId: review.round.id, media: review.round.media } : {})}
+          {...(review.kind === 'preview'
+            ? { roundId: review.round.id, round: review.round.round, media: review.round.media }
+            : {})}
         />
       )}
     </div>
@@ -409,7 +418,7 @@ function AnsweredRound({
   ...props
 }: { round: Round; ticket: string } & Pick<
   Parameters<typeof DecisionRow>[0],
-  'rowKey' | 'expanded' | 'onToggle' | 'inList'
+  'rowKey' | 'expanded' | 'onToggle' | 'inList' | 'cover'
 >) {
   const choice =
     round.verdict === 'approved'

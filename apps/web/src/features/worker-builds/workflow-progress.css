@@ -266,7 +266,13 @@
 .ticket-workflow .feed-grid figcaption b {
   color: var(--ink);
 }
-.ticket-workflow .feed-grid figcaption span:last-child {
+.ticket-workflow .feed-grid figure:has(audio) {
+  grid-column: 1 / -1;
+}
+.ticket-workflow .feed-grid audio {
+  width: 100%;
+}
+.ticket-workflow .feed-grid figcaption .lane {
   flex-basis: 100%;
   overflow-wrap: anywhere;
 }

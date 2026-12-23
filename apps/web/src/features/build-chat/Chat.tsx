@@ -88,7 +88,6 @@ export function Chat({
   const canStart = !canPost && !terminalJob && !awaitingAdmittedJob;
   const estimateGameId = showEditEstimate && canStart && target.branchId === 'main' ? target.gameId : undefined;
   const estimate = useEditComposerEstimate(composerRef, estimateGameId);
-  const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
   const scopedGameId = draft?.scopeKey ? target.gameId : undefined;
   const { messages, thinking, addMessage, removeMessage } = useBuildChatMessages(streamId, onMessages, scopedGameId);
   const ticketViews = useJobTicketViews(ticketJob ?? job, heading, ticketHeaderVisible, messages, onBack);
@@ -232,13 +231,9 @@ export function Chat({
   return (
     <TaskScope layout={ticketViews.layout} thread={ticketViews.thread}>
       <section className="build-chat-chat" aria-label={`${title} build chat`}>
-        <ChatHead
-          title={title}
-          gameId={target.gameId}
-          onBack={onBack}
-          costPills={costPills}
-          heading={heading && !ticketViews.ticketChat}
-        />
+        <ChatHead title={title} gameId={target.gameId} onBack={onBack} heading={heading && !ticketViews.ticketChat}>
+          {estimateGameId && <GlassComposerCost {...estimate} />}
+        </ChatHead>
         {ticketViews.navigation}
         {paused && (
           <p className="build-chat-paused" role="status">

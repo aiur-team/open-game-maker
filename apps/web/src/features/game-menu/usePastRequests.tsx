@@ -73,7 +73,7 @@ export function usePastRequests({
       };
     }
     const gameId = saved?.game_id ?? (session && 'game_id' in session.command ? session.command.game_id : 'core');
-    const round = session?.command.review_number;
+    const round = session?.command.taskRound;
     return {
       key,
       node: (

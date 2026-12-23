@@ -1,6 +1,3 @@
-import { apiMediaProps } from '../../lib/api/origin';
-import { blobUrl } from '../../lib/blob-url';
-
 // One ticket of a game, running or closed, as the API's ticket detail describes it (#873, aiur-team/aiur#8043).
 export type TicketDetailView = {
   ticket: string;
@@ -22,40 +19,3 @@ export type TicketDetailView = {
   mediaPending: number;
   timeline: { at: string; kind: string; label: string | null; quote: string | null }[];
 };
-
-/** The files captured on the task itself, separate from its review rounds. */
-export function TicketMedia({ media }: { media: TicketDetailView['media'] }) {
-  if (media.length === 0) return null;
-  return (
-    <ul className="ticket-detail-media">
-      {media.map((item) => (
-        <li key={item.id} className={`ticket-detail-${item.kind}`}>
-          <figure>
-            {item.kind === 'image' && (
-              <img {...apiMediaProps(blobUrl(item.blobId))} alt={item.caption ?? ''} loading="lazy" />
-            )}
-            {item.kind === 'video' && (
-              <video
-                {...apiMediaProps(blobUrl(item.blobId))}
-                controls
-                playsInline
-                muted
-                preload="metadata"
-                aria-label={item.caption ?? undefined}
-              />
-            )}
-            {item.kind === 'audio' && (
-              <audio
-                {...apiMediaProps(blobUrl(item.blobId))}
-                controls
-                preload="metadata"
-                aria-label={item.caption ?? undefined}
-              />
-            )}
-            {item.caption && <figcaption>{item.caption}</figcaption>}
-          </figure>
-        </li>
-      ))}
-    </ul>
-  );
-}

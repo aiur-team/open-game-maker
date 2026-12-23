@@ -1,7 +1,8 @@
 import type { CommandReviewEntry, CreatorCommand, GameCommand } from '@ogm/contracts';
 // `daemon: 'pc'` marks a Command held by the PC's core daemon rather than the NUC's.
 export type CoreReviewCommand = GameCommand & { source: 'core'; daemon?: 'pc' };
-export type ReviewCommand = CreatorCommand | CoreReviewCommand;
+/** `taskRound` is the round this request belongs to; `review_number` only counts the requests of its game. */
+export type ReviewCommand = (CreatorCommand | CoreReviewCommand) & { taskRound?: number };
 export function hasReviewMedia(command: Pick<GameCommand, 'text_only' | 'options'>): boolean {
   return Boolean(
     command.text_only ||

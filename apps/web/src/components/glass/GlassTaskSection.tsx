@@ -55,7 +55,7 @@ export function GlassTaskSection({
         <div className="task-heading">
           {heading && (
             <h2 className="cap">
-              {label} {count === undefined ? null : <span className="cnt">{count}</span>}
+              {label} {count ? <span className="cnt">{count}</span> : null}
             </h2>
           )}
           {hasPast && (

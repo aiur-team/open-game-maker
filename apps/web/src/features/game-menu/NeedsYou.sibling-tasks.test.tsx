@@ -55,8 +55,8 @@ const round = {
   media: [{ kind: 'still' as const, url: '/fixture.png' }],
 };
 
-function showTasks() {
-  const rows = taskFeedRows(ids.map(item), [{ kind: 'round', gameId: game, round }]);
+function showTasks(tasks = ids.map(item)) {
+  const rows = taskFeedRows(tasks, [{ kind: 'round', gameId: game, round }]);
   render(
     <QueryClientProvider client={queryClient}>
       <NeedsYou
@@ -135,6 +135,30 @@ it('keeps sibling reviews independently selectable and answers their own Command
     `/games/${game}/commands/${ids[0]}/answer`,
     expect.objectContaining({ json: expect.objectContaining({ option_id: 'approved', version: 1 }) }),
   );
+});
+
+/* A request's number in its game only names its link: "Round 21" would tell the creator of twenty rounds they never saw. */
+it('names the round a request was asked in, never its number in the game', () => {
+  api.mockResolvedValue({ reviews: [] });
+  const options = ['Day', 'Night'].map((label) => {
+    const id = label.toLowerCase();
+    return { id, label, media: { url: `https://example.test/${id}.png`, width: 9, height: 9 } };
+  });
+  const asked = (id: string, question: string, roundId?: string) => {
+    const task = item(id);
+    return TaskItem.parse({
+      ...task,
+      command: { ...task.command, question, options, review_number: 21, review_round_id: roundId },
+    });
+  };
+  showTasks([asked(ids[0]!, 'Which sky?', 'round-1'), asked(ids[1]!, 'Which sea?')]);
+  const sky = screen.getByRole('button', { name: /^Which sky\?/ });
+  expect(within(sky).getByText('Round 2')).toBeVisible();
+  expect(within(screen.getByRole('button', { name: /^Which sea\?/ })).getByText('Needs you')).toBeVisible();
+  fireEvent.click(sky);
+  expect(within(screen.getByRole('article', { name: 'Which sky?' })).getByText('Round 2')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /^Which sea\?/ }));
+  expect(within(screen.getByRole('article', { name: 'Which sea?' })).getByText('Needs you')).toBeVisible();
 });
 
 it('dismisses one sibling Command without dismissing its round or sibling', async () => {

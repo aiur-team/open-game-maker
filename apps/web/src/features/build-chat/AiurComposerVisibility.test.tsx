@@ -92,6 +92,7 @@ it('stops a filed job’s microphone when opening Task while preserving its draf
       const path = String(url);
       if (path.includes('/workflow')) return Response.json({ workflow: null });
       if (path.includes('/conversation')) return Response.json({ messages: [] });
+      if (path.includes('/stills')) return Response.json({ stills: [], pending: 0 });
       return Response.json({ title: 'Forest', status: 'working', media: [], timeline: [] });
     }),
   );

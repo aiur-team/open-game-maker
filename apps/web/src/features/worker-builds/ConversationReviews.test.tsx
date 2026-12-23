@@ -6,6 +6,9 @@ import { ReviewLayoutContext, useTicketReviewLayout, type TaskTab } from './Tick
 import { command } from './command-review-fixture';
 
 const active = vi.hoisted(() => ({ reviews: [] as import('./useWorkerReviews').WorkerReview[] }));
+vi.mock('../../lib/api/session', () => ({
+  useSession: () => ({ data: { user: { id: 'owner' }, session: { id: 'session' } } }),
+}));
 vi.mock('../commands-inbox/commands', () => ({ useGameCommands: () => ({ commands: [], refetch: vi.fn() }) }));
 vi.mock('./useWorkerReviews', () => ({
   useWorkerReviews: () => ({ reviews: active.reviews, loading: false, error: false }),
