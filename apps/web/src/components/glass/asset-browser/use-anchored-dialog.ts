@@ -43,14 +43,10 @@ export function useAnchoredDialog(
       const bottomEdge = Math.min(window.innerHeight, frame?.bottom ?? Infinity, around?.bottom ?? Infinity) - margin;
       const below = button.bottom + gap;
       const space = bottomEdge - topEdge;
-      const roomBelow = bottomEdge - below;
-      const roomAbove = button.top - gap - topEdge;
-      const room = clear ? Math.min(space, Math.max(roomBelow, roomAbove)) : space;
+      const room = clear ? Math.min(space, Math.max(bottomEdge - below, button.top - gap - topEdge)) : space;
       dialog.style.maxHeight = `${Math.max(0, room)}px`;
       const height = dialog.offsetHeight;
-      // With room on neither side it covers the control, from the side that has more.
-      const down = height <= roomBelow || (height > roomAbove && roomBelow > roomAbove);
-      const top = down ? below : button.top - height - gap;
+      const top = below + height <= bottomEdge ? below : button.top - height - gap;
       const left = align === 'end' ? button.right - width : button.left;
       dialog.style.width = `${Math.max(0, width)}px`;
       dialog.style.left = `${Math.max(leftEdge, Math.min(rightEdge - width, left))}px`;
@@ -59,6 +55,8 @@ export function useAnchoredDialog(
     position();
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(position);
     observer?.observe(dialog);
+    // The chat bar can come, or grow, while the dialog is open.
+    if (page) observer?.observe(page);
     window.addEventListener('resize', position);
     return () => {
       observer?.disconnect();
