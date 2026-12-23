@@ -34,6 +34,10 @@
   order: 1;
   flex: 1 0 100%;
 }
+/* Inside the field, because the browser's edge would cut off a ring around it. */
+.asset-browser-context .catalogue-search:has(input:focus-visible) {
+  outline-offset: calc(-1 * var(--ogm-component-focus-width));
+}
 .asset-browser-game {
   display: inline-flex;
   align-items: center;
