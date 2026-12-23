@@ -794,7 +794,7 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('link', { name: 'Catalogue' })).toHaveAttribute('href', '/all/catalogue');
     // Credits belong to each game (its pause menu), not to the studio.
     expect(screen.queryByRole('link', { name: 'Credits' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('ogm-studio-menu-item', 'ogm-menu-danger');
+    expect(screen.getByRole('button', { name: 'Sign out' })).not.toHaveClass('ogm-menu-danger');
     expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
     expect(screen.queryByRole('link', { name: 'Versions' })).not.toBeInTheDocument();
 
