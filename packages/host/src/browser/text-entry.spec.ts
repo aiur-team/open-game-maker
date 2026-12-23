@@ -253,7 +253,7 @@ async function openPhoneKeyboard(page: Page, height: number) {
 /** Whether all of the text can be read where it stands, and all parts of the entry stand in the visible room. */
 function readable(dialog: Locator, height: number) {
   return dialog.evaluate((root, height) => {
-    const parts = [...root.querySelectorAll('h2, .ogm-text-entry-field, .ogm-text-entry-tap, button')].filter((part) =>
+    const parts = [...root.querySelectorAll('h2, .ogm-text-entry-field, button')].filter((part) =>
       part.checkVisibility(),
     );
     const boxes = parts.map((part) => part.getBoundingClientRect());
@@ -300,13 +300,17 @@ for (const engine of [chromium, webkit]) {
       // The field blinks until the phone's keyboard is there. A tap anywhere brings it.
       const waiting = dialog.locator('[data-waiting]');
       await expect(waiting).toBeVisible();
-      const hint = dialog.getByText('Tap to type', { exact: true });
-      await expect(hint).toBeVisible();
       expect(await readable(dialog, 844)).toEqual(good);
+      // The app's own form (Kevin, 2026-12-23): a card, the flat field, and Done as wide as the field under it.
+      const box = async (part: string) => (await dialog.locator(`.ogm-text-entry-${part}`).boundingBox())!;
+      const [card, flat, done] = [await box('card'), await box('field'), await box('done')];
+      expect(card.x).toBe(16);
+      expect(flat.height).toBe(52);
+      expect(done).toMatchObject({ x: flat.x, y: flat.y + flat.height + 12, width: flat.width });
+      await expect(dialog.getByText('Done', { exact: true })).toBeVisible();
       await shot('phone-waiting');
       await page.touchscreen.tap(195, 600);
       await expect(waiting).toHaveCount(0);
-      await expect(hint).toBeHidden();
       await expect(field).toBeFocused();
       await openPhoneKeyboard(page, 480);
       await page.keyboard.type('WM');

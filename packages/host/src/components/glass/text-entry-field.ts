@@ -31,12 +31,7 @@ export function createTextEntryField(document: Document, options: TextEntryField
   line.append(before, document.createElement('i'), after);
   echo.append(line);
 
-  /* Below the field, until a phone's keyboard is there. */
-  const hint = document.createElement('div');
-  hint.className = 'ogm-text-entry-tap';
-  hint.setAttribute('aria-hidden', 'true');
-  hint.textContent = 'Tap to type';
-  field.append(input, echo, hint);
+  field.append(input, echo);
 
   let composing = false;
   const edited = (event: Event) => {
@@ -63,7 +58,7 @@ export function createTextEntryField(document: Document, options: TextEntryField
       // Safari moves the focus to a field whose selection is set.
       if (document.activeElement === input) input.setSelectionRange(caret, caret);
     },
-    /** A phone's keyboard is not there. The field blinks and says so, for the player to tap. */
+    /** A phone's keyboard is not there. The field blinks, for the player to tap. */
     wait(on: boolean) {
       field.toggleAttribute('data-waiting', on);
     },

@@ -47,6 +47,11 @@ export function createTextEntryKeys(
     if (cell.action === 'shift') key.setAttribute('aria-pressed', 'false');
     if (cell.action === 'done') {
       key.classList.add('ogm-text-entry-done');
+      /* The app's forms name their button. The keys keep the board's tick. */
+      const word = document.createElement('span');
+      word.className = 'ogm-text-entry-word';
+      word.textContent = KEYS.done.label;
+      key.append(word);
       key.tabIndex = 0;
     }
     key.addEventListener('click', () => onSelect(index));

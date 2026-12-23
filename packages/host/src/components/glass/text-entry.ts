@@ -102,7 +102,9 @@ export function createGlassTextEntry(document: Document, options: GlassTextEntry
   const content = part(document, 'div', 'content');
   content.append(field.field, status, keys.grid);
   body.append(content);
-  root.append(glows, title, body, cancel, createHints(document, options.confirm));
+  const card = part(document, 'div', 'card');
+  card.append(title, body, cancel);
+  root.append(glows, card, createHints(document, options.confirm));
 
   return {
     root,
