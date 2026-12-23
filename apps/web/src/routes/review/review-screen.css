@@ -109,30 +109,6 @@
   padding-block: clamp(20px, 5vw, 56px) max(32px, var(--safe-b));
 }
 
-.review-screen-question {
-  flex: none;
-  margin: 12px 0 0;
-  color: var(--muted);
-  font: 700 calc(clamp(15px, 2vw, 17px) * var(--ogm-text-scale, 1)) / 1.4 var(--display);
-}
-
-.review-screen-question summary {
-  overflow: hidden;
-  cursor: pointer;
-  list-style: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.review-screen-question summary::-webkit-details-marker {
-  display: none;
-}
-
-.review-screen-question[open] summary {
-  color: var(--ink);
-  white-space: normal;
-}
-
 .review-screen-state {
   width: min(560px, calc(100% - 32px));
   margin: 0 auto;

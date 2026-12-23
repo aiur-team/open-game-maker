@@ -431,9 +431,6 @@ function ReviewScreen({
             {nav.next}
           </div>
         )}
-        <details className="review-screen-question">
-          <summary>{withoutLinks(shown.question)}</summary>
-        </details>
       </div>
       {conversation && shown.ticket && (
         <TicketConversation
