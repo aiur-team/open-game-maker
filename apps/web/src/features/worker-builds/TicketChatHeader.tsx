@@ -28,7 +28,7 @@ export function TicketChatHeader({
 }) {
   return (
     <GlassPinnedNav className="ticket-chat-header top pinned-nav ticket-image-nav" {...headerPicture({ image, logo })}>
-      <GlassOrb size="sm" material="canvas" className="orb sm" aria-label="Back" onClick={onBack}>
+      <GlassOrb size="sm" className="orb sm" aria-label="Back" onClick={onBack}>
         <ReviewGlyph name="back" />
       </GlassOrb>
       <div className="ticket-chat-heading">

@@ -165,6 +165,9 @@
   background: var(--gloss), var(--orange);
   color: var(--dark);
 }
+.ticket-workflow .review-gate::after {
+  content: none;
+}
 .ticket-workflow .workflow-state {
   display: flex;
   flex-direction: column;

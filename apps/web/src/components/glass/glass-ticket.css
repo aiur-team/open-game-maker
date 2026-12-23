@@ -156,18 +156,18 @@
   color: var(--faint);
 }
 
-/* The phone board is `.g.phone.rim` (glass.css lines 235-244); the desktop window has no rim class. */
-.history-part:not(.tkm *) {
+/* The approved window is `.rim` at every size (glass.css lines 235-244). */
+.ogm-board:is(.history-part, .ogm-task-links, .tkm) {
   --gloss: var(--ogm-glass-gloss);
 }
-.history-part:not(.tkm *) .pane::before,
-.history-part:not(.tkm *) .orb::after {
+.ogm-board.history-part .pane::before,
+.ogm-board:is(.history-part, .ogm-task-links, .tkm) .orb::after {
   background: var(--resources-art-5);
 }
-.history-part:not(.tkm *) .orb {
+.ogm-board:is(.history-part, .ogm-task-links, .tkm) .orb {
   border-color: transparent;
 }
-.history-part:not(.tkm *) .orb::after {
+.ogm-board:is(.history-part, .ogm-task-links, .tkm) .orb::after {
   content: '';
   position: absolute;
   inset: -1px;
@@ -205,7 +205,9 @@
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--ogm-component-pane-shadow);
 }
+/* The window's edge runs round the picture behind its header too. */
 .ogm-glass-sheet.ogm-board.tkm::before {
+  z-index: 1;
   display: block;
   background: var(--resources-art-1);
 }

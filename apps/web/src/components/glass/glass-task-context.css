@@ -1,5 +1,7 @@
 /* `.task-context` of WorkflowProgress.dc.html. It keeps its height while it loads, so the requests under it do not move. */
 .ogm-task-context {
+  --ogm-component-rim: var(--access-pane-edge);
+
   display: flex;
   flex-direction: column;
   gap: 10px;

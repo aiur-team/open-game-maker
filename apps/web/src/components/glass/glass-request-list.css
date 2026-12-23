@@ -165,6 +165,25 @@
 .task-screen .request-list-switch .scope.seg button {
   font-size: calc(15px * var(--ogm-text-scale, 1));
 }
+/* The approved page is `.rim` (glass.css lines 235-244). */
+.request-screen .top :is(.orb, .seg) {
+  --gloss: var(--ogm-glass-gloss);
+
+  position: relative;
+  border-color: transparent;
+}
+.request-screen .top :is(.orb, .seg)::after {
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--board-rim);
+  pointer-events: none;
+  content: '';
+  mask:
+    var(--rim-mask) content-box exclude,
+    var(--rim-mask);
+}
 .request-screen .task-list {
   scrollbar-width: none;
 }

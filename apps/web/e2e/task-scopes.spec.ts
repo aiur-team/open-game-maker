@@ -233,9 +233,9 @@ test('uses request scope from the current screen and keeps verdicts with the rig
   await expect(list.getByText('Earlier road')).toHaveCount(0);
   const toggle = list.getByRole('button', { name: 'Past Requests 2' });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  // The pill is 30px tall and its target 44px, so a tap just above it still counts.
+  // The pill is 32px tall and its target 44px, so a tap just above it still counts.
   const pill = (await toggle.boundingBox())!;
-  await page.mouse.click(pill.x + pill.width / 2, pill.y - 6);
+  await page.mouse.click(pill.x + pill.width / 2, pill.y - 5.5);
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   const past = list.getByRole('group', { name: 'Past Requests' });
   await expect(past.locator('.past').filter({ hasText: 'Earlier road' }).locator('.past-icon svg')).toBeVisible();

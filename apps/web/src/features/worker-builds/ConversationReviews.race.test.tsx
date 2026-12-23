@@ -218,7 +218,10 @@ it('keeps a half-made review when the Command of its round arrives', async () =>
   fireEvent.click(await screen.findByRole('button', { name: 'B, thumbs up' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Review note' }), { target: { value: 'Wider' } });
   commands = [{ ...command, job_id: null, review_round_id: 'r', options: verdicts }];
-  await act(() => client.refetchQueries({ queryKey: ['conversation-commands', 'owner', 'g'] }));
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['conversation-commands', 'owner', 'g'] });
+    await new Promise((shown) => setTimeout(shown, 1)); // The query tells its readers on the next timer.
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   const sent = () => api.mock.calls.filter(([path]) => path.endsWith('/answer'));
   await waitFor(() => expect(sent()).toHaveLength(1));

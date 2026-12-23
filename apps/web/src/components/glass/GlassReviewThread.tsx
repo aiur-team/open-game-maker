@@ -53,7 +53,7 @@ export function GlassReplyDraft({ quote, onCancel }: { quote: GlassReplyQuote; o
       <span className="re-l">
         <QuoteContent quote={quote} />
       </span>
-      <GlassOrb material="canvas" size="sm" aria-label="Cancel reply" onClick={onCancel}>
+      <GlassOrb size="sm" aria-label="Cancel reply" onClick={onCancel}>
         <svg
           viewBox="0 0 24 24"
           width="18"
@@ -138,15 +138,7 @@ export function GlassReviewMenuLink({
     <a
       href="/all?menu=reviews"
       {...props}
-      className={[
-        'orb',
-        size,
-        'ogm-glass-orb',
-        'ogm-orb-canvas',
-        'ogm-tone-glass',
-        'ogm-size-' + size,
-        'review-menu-link',
-      ].join(' ')}
+      className={['orb', size, 'ogm-glass-orb', 'ogm-tone-glass', 'ogm-size-' + size, 'review-menu-link'].join(' ')}
       aria-label={count ? `Menu, ${count} ${count === 1 ? 'request' : 'requests'}` : 'Menu'}
     >
       <svg
