@@ -964,8 +964,8 @@ describe('GameScreen', () => {
       await readyPublishedPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
       fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Screenshot now', pressed: true }));
-      fireEvent.click(screen.getByRole('button', { name: 'Screenshot 5 seconds ago', pressed: true }));
+      const included = await screen.findAllByRole('button', { name: /^Screenshot /, pressed: true });
+      for (const still of included) fireEvent.click(still);
       fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
         target: { value: 'The door is stuck' },
       });
@@ -1078,7 +1078,7 @@ describe('GameScreen', () => {
       vi.fn(async (url: string, init: RequestInit) => {
         if (url !== '/api/v1/reports') return Response.json({});
         reportBodies.push(JSON.parse(String(init.body)));
-        return Response.json({ reportId: 'r1', capturesStored: 2 }, { status: 201 });
+        return Response.json({ reportId: 'r1', capturesStored: 4 }, { status: 201 });
       }),
     );
     const still = { image: 'data:image/webp;base64,UklGRg==' };
@@ -1215,7 +1215,7 @@ describe('GameScreen', () => {
     mockPublishedBuild();
     editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'another-player' });
     const image = 'data:image/webp;base64,UklGRg==';
-    const fetchSpy = vi.fn<typeof fetch>(async () => Response.json({ reportId: 'r1', capturesStored: 3 }));
+    const fetchSpy = vi.fn<typeof fetch>(async () => Response.json({ reportId: 'r1', capturesStored: 4 }));
     vi.stubGlobal('fetch', fetchSpy);
     Object.assign(host.controller, { captureStill: vi.fn(async () => ({ image })) });
     const newDesign = { rev: 5, buildId: 'new-build', doc: { schemaVersion: 1, globals: {}, entities: {} } };
@@ -1248,7 +1248,7 @@ describe('GameScreen', () => {
 
       const report = fetchSpy.mock.calls.find(([url]) => url === '/api/v1/reports')?.[1];
       const body = JSON.parse(String(report?.body));
-      expect(body).toMatchObject({ buildHash: 'build', captures: expect.arrayContaining([{ label: 'Now', image }]) });
+      expect(body).toMatchObject({ buildHash: 'build', captures: [{ label: 'Now', image }, {}, {}, { image }] });
       expect(body.text).toContain('\nbuild build\n');
       expect(replacement.captureSave).not.toHaveBeenCalled();
     } finally {

@@ -15,6 +15,7 @@ import { startBrowserSystem } from '../../../../services/api/test/browser-system
 import { startLocalWorker } from '../../../../services/app-worker/test/local-worker';
 import { startLocalGamesWorker } from '../../../../services/games-cdn/test/local-worker';
 import { createPreviewServer } from '../../tools/preview-server.mjs';
+import { startRailwayImages } from './railway-images';
 
 const run = promisify(execFile);
 const appHost = 'app.ogm.test';
@@ -121,6 +122,14 @@ async function stop(server: Server): Promise<void> {
 async function buildFixture(directory: string): Promise<string> {
   const path = join(directory, 'bridge-game');
   await cp(fixture, path, { recursive: true });
+  // One answer to a key, for the check that plays a deployed game (tools/check-game.mjs). It goes into the game's own
+  // module: the frame drops a script beside it.
+  const index = await readFile(join(path, 'index.html'), 'utf8');
+  const answer = "addEventListener('keydown', () => (document.getElementById('canvas').style.background = '#7a2f1d'));";
+  await writeFile(
+    join(path, 'index.html'),
+    index.replace('<script type="module">', `<script type="module">\n${answer}\n`),
+  );
   await mkdir(join(path, 'assets'), { recursive: true });
   await mkdir(join(path, 'media'), { recursive: true });
   await writeFile(join(path, 'media', 'thumbnail.png'), pixelPng);
@@ -207,6 +216,37 @@ async function startGamesWorker(
   return startLocalGamesWorker({ objects, secret, appOrigins });
 }
 
+type System = Awaited<ReturnType<typeof startBrowserSystem>>;
+
+/**
+ * Put the API's production role behind the app, as a switch to Railway would: this checkout's code, or with `images` the
+ * Railway images on a copy of the data. Returns the way back.
+ */
+async function toProduction(
+  system: System,
+  upstreams: Map<string, string>,
+  assets: string,
+  appOrigin: string,
+  images = false,
+) {
+  const api = images
+    ? await startRailwayImages(system.saveDatabase, {
+        // As in a rehearsal: this app is not the public one, but a test address that the API allows.
+        OGM_PREVIEW_ORIGINS: appOrigin,
+        OGM_GAMES_ORIGIN: appOrigin.replace(appHost, gamesCdnHost),
+        ...system.playerSecrets(),
+      })
+    : await system.serveProduction();
+  const worker = await startLocalWorker({ assets, apiOrigin: api.origin });
+  const before = upstreams.get(appHost)!;
+  upstreams.set(appHost, worker.origin);
+  return async () => {
+    upstreams.set(appHost, before);
+    await worker.close();
+    await api.close();
+  };
+}
+
 /** `appWorker`: the public app from its Cloudflare Worker (services/app-worker) in the local Workers runtime, with /api
  * and /auth on its own host and every byte on the asset origin (#3305, #3644), and with a stand-in for Google.
  * `tunnel` serves the preview proxy on the tunnel hostname beside the tailnet origin, and the games host on the staging
@@ -274,8 +314,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
     );
     staticApp = await startApp(outDir, system.origin, usePreviewProxy, appWorker);
     upstreams.set(new URL(appOrigin).hostname, staticApp.origin);
-    upstreams.set(apiHost, system.origin);
-    upstreams.set(assetHost, system.origin);
+    for (const host of [apiHost, assetHost]) upstreams.set(host, system.origin);
     restoreFetch = interceptFetch(upstreams, gamesOrigin, appWorker);
     return {
       appOrigin,
@@ -285,6 +324,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
       /** Where the app itself answers. For the Worker this is its own address, like an uploaded version's. */
       staticOrigin: staticApp.origin,
       backendOrigin: usePreviewProxy || appWorker ? appOrigin : apiOrigin,
+      switchToProductionApi: (images?: boolean) => toProduction(system!, upstreams, outDir, publicAppOrigin, images),
       gamesOrigin,
       system,
       /** The one game of this system; a second call finds it published. */
@@ -299,7 +339,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
       served,
       /** Until this upload the games Worker's address answers 404. */
       async uploadGame() {
-        gamesWorker = await startGamesWorker(system!, join(directory, 'asset-cdn'), publicAppOrigin);
+        gamesWorker ??= await startGamesWorker(system!, join(directory, 'asset-cdn'), publicAppOrigin);
         upstreams.set(gamesCdnHost, gamesWorker.origin);
       },
       /** The games Worker stops answering, or answers again. */

@@ -61,6 +61,8 @@ beforeEach(() => {
   mocks.sideBySide.mockImplementation((_videos: string[], output: string) => writeFileSync(output, 'clip'));
 });
 
+const failedClips = ['failed-player-1.webm', 'failed-player-2.webm'];
+
 it('writes a passing report only after both account, match and capture checks succeed', async () => {
   const journey: MultiplayerJourney = {
     install: vi.fn(),
@@ -133,7 +135,7 @@ it('fails before playing if either browser cannot start recording', async () => 
   expect(result.verdict).toBe('fail');
   expect(journey.play).not.toHaveBeenCalled();
   expect(mocks.sideBySide).not.toHaveBeenCalled();
-  expect(readdirSync(result.out).filter((file) => /webm|mp4/u.test(file))).toEqual([]);
+  expect(readdirSync(result.out).filter((file) => /webm|mp4/u.test(file))).toEqual(['failed-player-2.webm']);
 });
 
 it('reports a capture failure when a recorder stalls during finalization', async () => {
@@ -149,13 +151,13 @@ it('reports a capture failure when a recorder stalls during finalization', async
     const result = await Promise.race([run, Promise.resolve(undefined)]);
     expect(result?.verdict).toBe('fail');
     expect(mocks.sideBySide).not.toHaveBeenCalled();
-    expect(readdirSync(result!.out).filter((file) => /webm|mp4/u.test(file))).toEqual([]);
+    expect(readdirSync(result!.out).filter((file) => /webm|mp4/u.test(file))).toEqual(failedClips);
   } finally {
     vi.useRealTimers();
   }
 });
 
-it('keeps no recordings of a match that failed or could not be encoded', async () => {
+it('keeps the clips of a match that failed or could not be encoded, under a name that is never published', async () => {
   const played = vi.fn(async () => ({
     attacks: [attack, attack] as Pair<typeof attack>,
     ended: [true, true] as Pair<boolean>,
@@ -168,12 +170,15 @@ it('keeps no recordings of a match that failed or could not be encoded', async (
     ...options(),
     journey: { install: vi.fn(), play: played },
   });
-  played.mockRejectedValueOnce(new Error('the room closed'));
+  played.mockRejectedValueOnce(
+    new Error('locator.focus: Timeout 90000ms exceeded.\n  waiting for /join/private-token'),
+  );
   const lost = await qaMultiplayer(browserFixture(), { ...options(), journey: { install: vi.fn(), play: played } });
   for (const result of [unencoded, lost]) {
     expect(result.verdict).toBe('fail');
-    expect(readdirSync(result.out).filter((file) => /webm|mp4/u.test(file))).toEqual([]);
+    expect(readdirSync(result.out).filter((file) => /webm|mp4/u.test(file))).toEqual(failedClips);
   }
+  expect(lost.checks.find((check) => check.detail)?.detail).toBe('locator.focus: Timeout 90000ms exceeded');
 });
 
 it('fails when a browser does not close', async () => {

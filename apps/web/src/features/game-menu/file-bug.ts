@@ -1,6 +1,6 @@
 import type { CreateJobRequest } from '@ogm/contracts';
 
-import type { BugCapture, BugReplay } from './bug-capture';
+import { BUG_STILLS, type BugCapture, type BugReplay } from './bug-capture';
 import { editJobRequest } from '../build-chat/edit';
 import { uploadChatAttachment } from '../build-chat/attachments';
 import { api } from '../../lib/api/client';
@@ -61,7 +61,7 @@ export async function fileBug(
     skipRepair: true,
     ...(bug.omitScreenshot ? { omitScreenshot: true } : {}),
     requestKey: `bug-${bug.attempt}`,
-    ...(bug.captures?.length ? { captures: bug.captures.slice(0, 3) } : {}),
+    ...(bug.captures?.length ? { captures: bug.captures.slice(0, BUG_STILLS.length) } : {}),
   });
   bug.signal?.throwIfAborted();
   await attachReportReplay(report, bug.replay);
