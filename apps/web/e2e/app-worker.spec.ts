@@ -261,10 +261,13 @@ test('the deploy check plays a game, and refuses one that comes through the API 
   if (!REAL_GAME) expect(await deployCheck()).toEqual(plays);
   const back = await stack.switchToProductionApi();
   try {
-    // #3723: once the production role lets a game open, expect it to play here too.
+    // Production opens a game only once the studio has stored the design of its live version (#3723).
     await expect(deployCheck('player', 60_000)).rejects.toThrow(
       /the game does not open: .*refused: HTTP 404 \/api\/v1\//u,
     );
+    await stack.system.storePublishedDesigns();
+    expect(await deployCheck()).toEqual(plays);
+    expect(await deployCheck('owner')).toEqual(plays);
   } finally {
     await back();
   }
@@ -274,11 +277,12 @@ test('a published game opens and plays with the API from its Railway image', asy
   // eslint-disable-next-line no-restricted-properties
   test.skip(!process.env.OGM_DELIVERY_DRY_RUN, 'ops/bin/ogm-delivery-dry-run runs this: it builds two images');
   test.setTimeout(900_000);
-  // Both accounts and the published game have to be in the copy of the data.
+  // Both accounts, the published game and its design have to be in the copy of the data.
   await signedIn('owner');
   await signedIn('player');
   await stack.publishGame();
   await stack.uploadGame();
+  await stack.system.storePublishedDesigns();
   const back = await stack.switchToProductionApi(true);
   try {
     await deployCheck('player');
