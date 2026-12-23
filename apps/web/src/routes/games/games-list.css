@@ -243,13 +243,6 @@
   white-space: nowrap;
 }
 
-.games-screen .games-detail-meta {
-  margin: -6px 0 0;
-  color: var(--ogm-ink-muted);
-  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.2 var(--body);
-  font-variant-numeric: tabular-nums;
-}
-
 .games-screen .games-tagline {
   display: -webkit-box;
   flex: none;
@@ -462,6 +455,31 @@
     --cols: 3;
     --cg: 14px;
     --tag-row: 32px;
+  }
+
+  /* Open: the rail scrolls on its own between the top controls and the chat bar (GamesLandscape.dc.html .rail), so no
+     cover sits under the logo or the chat bar. */
+  .games-screen.is-open .games-grid {
+    --rail-bottom: max(var(--pad), var(--executor-chat-clearance, 0px));
+    --tile: calc((100svh - var(--bar) - var(--rail-bottom) - 12px - 2 * 10px) / (2 + var(--rowpeek)));
+    position: fixed;
+    z-index: 4;
+    top: var(--bar);
+    bottom: var(--rail-bottom);
+    left: 0;
+    width: calc(max(var(--pad), var(--safe-l)) + var(--rail));
+    padding: 6px 0 6px max(var(--pad), var(--safe-l));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .games-screen.is-open .games-grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .games-screen.is-open .games-grid [role='gridcell'] {
+    scroll-margin-top: 6px;
   }
 
   .games-screen .games-spotlight h1 {

@@ -224,7 +224,9 @@ for (const size of [
       const copy = element.querySelector('.games-spotlight-copy')!.getBoundingClientRect();
       const heading = element.querySelector('h1')!.getBoundingClientRect();
       const close = element.querySelector('.games-close')!.getBoundingClientRect();
-      const stats = [...element.querySelectorAll('.games-detail-meta')].map((item) => item.getBoundingClientRect());
+      const stats = [...element.querySelectorAll('.games-version-pill, .games-plays-pill')].map((item) =>
+        item.getBoundingClientRect(),
+      );
       // A one-word title must never split mid-word; it shrinks to its column instead.
       const titleRange = document.createRange();
       titleRange.selectNodeContents(element.querySelector('h1')!);

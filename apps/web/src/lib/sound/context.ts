@@ -31,7 +31,6 @@ if (!Number.isFinite(volume)) volume = 1;
 export const master = node(ctx.destination, muted ? 0 : volume);
 const mix = readMix();
 export const musicBus = node(master, 0.5 * mix.music);
-export const trailerBus = node(master, 1);
 export const sfxBus = node(master, 0.6 * mix.effects);
 
 function readMix(): { music: number; effects: number } {

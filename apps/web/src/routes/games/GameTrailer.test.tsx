@@ -63,7 +63,8 @@ it('starts muted when the app is muted, follows sound, and stops on close', asyn
   const pauseCount = pause.mock.calls.length;
   volume = 0.25;
   await act(async () => notify());
-  expect(video.volume).toBe(1);
+  // The element carries the app volume now that its sound no longer passes the app's master gain.
+  expect(video.volume).toBeLessThanOrEqual(0.25);
   expect(play).toHaveBeenCalledTimes(playCount);
   expect(pause).toHaveBeenCalledTimes(pauseCount);
   view.unmount();
@@ -161,23 +162,33 @@ it('marks the video only once it is playing', () => {
   expect(video).toHaveAttribute('data-playing');
 });
 
-it('ramps the menu and trailer gains in opposite directions on select and close', () => {
+it('fades the menu and the trailer element in opposite directions on select and close', () => {
   vi.useFakeTimers();
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
-  const before = FakeAudioContext.last!.gains.length;
   startTrailer({ trailerUrl: '/fade.mp4' });
-  const trailerGain = FakeAudioContext.last!.gains[before]!;
   const video = vi.mocked(HTMLMediaElement.prototype.play).mock.instances.at(-1) as HTMLVideoElement;
-  expect(trailerGain.gain.setTargetAtTime).not.toHaveBeenCalled();
+  expect(video.volume).toBe(0);
   video.dispatchEvent(new Event('playing'));
-  expect(trailerGain.gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.15);
+  vi.advanceTimersByTime(600);
+  expect(video.volume).toBe(1);
   expect(vi.mocked(musicBus.gain.setTargetAtTime)).toHaveBeenLastCalledWith(0, 0, 0.15);
   stopTrailers();
-  expect(trailerGain.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, 0.15);
+  vi.advanceTimersByTime(600);
+  expect(video.volume).toBe(0);
   expect(vi.mocked(musicBus.gain.setTargetAtTime)).toHaveBeenLastCalledWith(0.5, 0, 0.15);
   vi.advanceTimersByTime(800);
   vi.useRealTimers();
+});
+
+// Kevin (iPhone): "watching trailer multiple times on game select starts to de-synced audio further each time". Sound
+// routed through Web Audio drifted from the picture on each loop in WebKit; it must come from the video element.
+it('plays trailer sound from the video element, not through a Web Audio source', () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  const source = vi.fn();
+  (FakeAudioContext.last as unknown as { createMediaElementSource: unknown }).createMediaElementSource = source;
+  startTrailer({ trailerUrl: '/own-sound.mp4' });
+  expect(source).not.toHaveBeenCalled();
 });
 
 it('keeps the first trailer audible while its replacement buffers', () => {

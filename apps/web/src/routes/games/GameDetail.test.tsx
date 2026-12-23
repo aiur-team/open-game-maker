@@ -75,9 +75,14 @@ function shape(element: Element): string {
 }
 
 describe('game detail', () => {
-  it('shows the creator in the selected game detail', () => {
-    detail({ ...blobs, creatorName: 'Uncle Kevin' });
-    expect(screen.getByText('Uncle Kevin')).toBeVisible();
+  // Kevin 2026-12-23 on the opened game: "delete player, move version number to tag on right".
+  it('shows no creator line and the version as a tag in the title row', () => {
+    const { container } = detail({ ...blobs, creatorName: 'Uncle Kevin', stats: { version: '33.43.1' } });
+    expect(screen.queryByText('Uncle Kevin')).toBeNull();
+    const version = screen.getByText('v33.43.1');
+    expect(version.closest('.games-title-row')).not.toBeNull();
+    expect(version).toHaveClass('games-version-pill');
+    expect(container.querySelector('.games-detail-meta')).toBeNull();
   });
   it('focuses the close control without scrolling the page', () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');

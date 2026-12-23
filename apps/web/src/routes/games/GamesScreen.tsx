@@ -519,6 +519,13 @@ function settleGameScroll(cell: HTMLElement): (align?: boolean) => void {
 }
 
 function scrollToGame(cell: HTMLElement) {
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+  // An open landscape rail scrolls on its own, between the top controls and the chat bar.
+  const rail = cell.parentElement;
+  if (rail && getComputedStyle(rail).position === 'fixed') {
+    cell.scrollIntoView({ block: 'nearest', behavior });
+    return;
+  }
   const rect = cell.getBoundingClientRect();
   // The cell's scroll margin keeps it below the top controls' strip.
   const margin = Number.parseFloat(getComputedStyle(cell).scrollMarginTop) || 0;
@@ -527,7 +534,7 @@ function scrollToGame(cell: HTMLElement) {
   const bottom = window.scrollY + rect.bottom - window.innerHeight;
   window.scrollTo({
     top: Math.max(0, Math.min(maxScroll, cell.nextElementSibling && top <= maxScroll ? top : bottom)),
-    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    behavior,
   });
 }
 
