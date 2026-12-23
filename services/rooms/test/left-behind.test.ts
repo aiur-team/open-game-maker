@@ -35,11 +35,12 @@ async function open(room: GameRoom, userId: string) {
   let tick = openedDuringMatch ? 0 : 20;
   let target: Stop | undefined;
   let held = false;
+  let runsPast = 0;
   const reach = () => {
     if (!target || (tick < target.tick && (!draws || held))) return;
     tick = Math.max(tick, target.tick);
     held = true;
-    page.send('net.pause.ack', target);
+    page.send(tick === target.tick ? 'net.pause.ack' : 'net.pause.late', target);
   };
   page.onMessage('net.pause.probe', ({ epoch }: { epoch: string }) => {
     if (alive) page.send('net.pause.position', { epoch, tick });
@@ -56,7 +57,8 @@ async function open(room: GameRoom, userId: string) {
     target = undefined;
     held = true;
   });
-  page.onMessage('net.resume', () => {
+  page.onMessage('net.resume', (stop: Stop) => {
+    if (tick < stop.tick) runsPast = stop.tick + 5;
     target = undefined;
     held = false;
   });
@@ -70,6 +72,7 @@ async function open(room: GameRoom, userId: string) {
     },
     show() {
       draws = true;
+      tick = Math.max(tick, runsPast);
       reach();
     },
     /** The game hangs and the page says nothing about it. */
@@ -205,7 +208,7 @@ describe('a friend who leaves or closes one of his two pages', () => {
   });
 
   it('goes on with the older page when he goes back to it during the countdown', async () => {
-    const { room, host } = await lobby();
+    const { room, host, friend } = await lobby();
     const old = await open(room, 'friend');
     const link = await open(room, 'friend');
     await start(room, host, link);
@@ -216,11 +219,13 @@ describe('a friend who leaves or closes one of his two pages', () => {
     link.resume();
     await goesOn(room);
     await sleep(1_000);
+    old.show();
     link.hide();
     await waitFor(() => room.state.matchResumeAt === 0, 'countdown broken off');
-    old.show();
     old.resume();
     await goesOn(room);
+    expect(friend().connected).toBe(true);
+    await waitFor(() => room.state.matchPausedBy === '' && room.state.pausedAt === 0, 'match goes on', 4_500);
   });
 
   it('plays on when he closes the older page', async () => {
@@ -373,6 +378,39 @@ describe('a player the match cannot wait for', () => {
 
 /* As before this change: guards what must stay. */
 describe('a player with one page', () => {
+  it('hears once that the match goes on, and once that a countdown breaks off', async () => {
+    const { room, host } = await lobby();
+    const page = await open(room, 'friend');
+    await start(room, host, page);
+    const heard = [host, page].map((each) => {
+      const messages: [string, object][] = [];
+      for (const type of ['net.pause', 'net.resume'])
+        each.onMessage(type, (told: object) => messages.push([type, told]));
+      return messages;
+    });
+    host.menu();
+    await paused(room, 'owner');
+    await sleep(100);
+    host.resume();
+    await goesOn(room);
+    const first = room.state.matchResumeAt;
+    page.hide();
+    await waitFor(() => room.state.matchResumeAt === 0, 'countdown broken off');
+    page.show();
+    page.resume();
+    await goesOn(room);
+    const second = room.state.matchResumeAt;
+    await waitFor(() => room.state.matchPausedBy === '', 'match goes on', 4_500);
+    await sleep(100);
+    for (const messages of heard) {
+      expect(messages).toMatchObject([
+        ['net.resume', { at: first }],
+        ['net.pause', {}],
+        ['net.resume', { at: second }],
+      ]);
+    }
+  });
+
   it.each(['menu', 'hide'] as const)('stops the match at once, and holds it until he resumes (%s)', async (how) => {
     const { room, host, friend } = await lobby({ maxPlayers: 3 });
     const page = await open(room, 'friend');

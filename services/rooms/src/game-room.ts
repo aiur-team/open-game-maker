@@ -594,7 +594,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
             startAt: this.state.startAt,
           });
       }
-      if (this.matchUsesBarrier && this.state.matchResumeAt > 0) {
+      if (this.matchUsesBarrier && this.state.matchResumeAt > 0 && seat === undefined) {
         const at = this.state.matchResumeAt;
         client.send('net.resume', {
           epoch: this.state.epoch,
@@ -679,11 +679,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       this.matchResumeRequested = false;
       if (this.matchUsesBarrier) {
         const { epoch, startAt } = this.state;
-        // The countdown has told every page to go on. One that had not stopped yet needs its stop again, not a plain pause.
-        for (const peer of this.clients)
-          if (this.matchPauseAcks.has(peer.sessionId))
-            peer.send('net.pause', { epoch, tick: this.matchPauseTick, startAt });
-          else peer.send('net.pause.prepare', { epoch, tick: this.matchPauseTick });
+        this.sendToStopped('net.pause', { epoch, tick: this.matchPauseTick, startAt });
         this.armMatchAckTimeout();
       }
       this.broadcast('match.pause', { by: this.state.matchPausedBy, name: this.state.matchPauseName });
@@ -900,6 +896,18 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.scheduleMatchResume();
   }
 
+  /**
+   * To all but a player's page that still has to run up to the common tick: one he left behind, or opened during the
+   * countdown. It would forget its stop, run past it while the countdown can still break off, and count as late.
+   */
+  private sendToStopped(type: 'net.pause' | 'net.resume', payload: object): Client[] {
+    const running = (peer: Client) =>
+      this.seatFor(peer)?.forfeited === false && !this.matchPauseAcks.has(peer.sessionId);
+    const stopped = this.clients.filter((peer) => !running(peer));
+    for (const peer of stopped) peer.send(type, payload);
+    return stopped;
+  }
+
   private scheduleMatchResume(): void {
     this.matchProbeTimer?.clear();
     this.matchProbeTimer = undefined;
@@ -907,14 +915,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.state.matchResumeAt = at;
     this.broadcast('match.resume', { at });
     const barrierClock = this.matchUsesBarrier ? resumeAt(this.state, at) : undefined;
-    if (barrierClock) {
-      this.broadcast('net.resume', {
-        epoch: this.state.epoch,
-        tick: this.matchPauseTick,
-        startAt: barrierClock.startAt,
-        at,
-      });
-    }
+    const goOn = { epoch: this.state.epoch, tick: this.matchPauseTick, startAt: barrierClock?.startAt };
+    const told = barrierClock ? this.sendToStopped('net.resume', { ...goOn, at }) : [];
     this.matchResumeTimer = this.clock.setTimeout(() => {
       this.matchResumeTimer = undefined;
       this.state.matchPausedBy = '';
@@ -928,6 +930,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       if (barrierClock) {
         this.state.startAt = barrierClock.startAt;
         this.state.pausedAt = 0;
+        for (const peer of this.clients) if (this.seatFor(peer) && !told.includes(peer)) peer.send('net.resume', goOn);
       } else this.resumeIfReady();
       this.broadcast('match.resumed', {});
     }, 3_000);
