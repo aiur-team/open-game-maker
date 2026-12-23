@@ -2,7 +2,7 @@
 <html data-proto="TicketChat" lang="en">
 <head>
 <meta charset="utf-8">
-<title>Ticket chat</title>
+<title>Task chat</title>
 <script src="./support.js"></script>
 <script src="./proto.js"></script>
 <link rel="stylesheet" href="glass.css">
@@ -13,7 +13,7 @@
 <x-dc>
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
-<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}.ticket-title{display:flex;flex:1;min-width:0;min-height:62px;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding:8px 0}.chat-switch{position:absolute;left:14px;right:14px;top:90px;display:flex;gap:4px;height:46px;padding:4px;border:1px solid var(--rule);border-radius:var(--r-pill);background:rgba(15,14,22,.5);z-index:2}.chat-switch span,.chat-switch a{display:grid;place-items:center;flex:1;border-radius:var(--r-pill);font:700 14px var(--body)}.chat-switch span{background:var(--ink);color:var(--dark)}.chat-switch a{color:var(--muted)}</style>
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}.ticket-title{display:flex;flex:1;min-width:0;min-height:62px;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;padding:8px 0}.chat-switch{position:absolute;left:14px;right:14px;top:90px;display:flex;gap:4px;height:46px;padding:4px;border:1px solid var(--rule);border-radius:var(--r-pill);background:rgba(15,14,22,.5);z-index:2}.chat-switch span,.chat-switch a{display:grid;place-items:center;flex:1;border-radius:var(--r-pill);font:700 14px var(--body)}.chat-switch span{background:var(--ink);color:var(--dark)}.chat-switch a{color:var(--muted)}.tc-thread{justify-content:flex-start!important}.tc-thread>:first-child{margin-top:auto}.tc-thread>*{flex:none}.to-latest{position:absolute;left:50%;bottom:106px;transform:translateX(-50%);z-index:3}.to-latest[hidden]{display:none}</style>
 </helmet>
 <div class="g phone rim chat">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -26,21 +26,39 @@
 <a class="orb sm" href="Conversation.dc.html" aria-label="Open game conversation"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"></path></svg></a>
 <a class="orb sm" href="https://github.com" aria-label="Open the issue"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
 </div>
-<nav class="chat-switch" aria-label="Chat pane view"><span aria-current="page">Messages</span><a href="WorkflowProgress.dc.html#ticket">Ticket</a></nav>
-<div class="thread" style="position:absolute;left:14px;right:14px;top:148px;bottom:96px;overflow:auto;justify-content:flex-end">
+<nav class="chat-switch" aria-label="Chat pane view"><span aria-current="page">Messages</span><a href="WorkflowProgress.dc.html#ticket">Task</a></nav>
+<div class="thread tc-thread" ref="{{thread}}" style="position:absolute;left:14px;right:14px;top:148px;bottom:96px;overflow:auto;justify-content:flex-end">
+<div class="msg a">Round 1 is up.<img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="Forest road round 1" style="height:170px;filter:sepia(.3) saturate(1.25)"></div>
+<div class="msg me">Golden forest</div>
+<div class="msg a">Golden forest it is. Laying the road next.</div>
 <div class="msg a">Round 2 is up.<img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="Forest road round 2" style="height:170px"></div>
 <div class="msg me">Make the bend wider near the camp</div>
 <div class="msg a">I’ll widen the bend and adjust the trees.</div>
 </div>
+<button class="orb sm to-latest" type="button" aria-label="Scroll to latest" ref="{{latest}}" onClick="{{toLatest}}" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"></path></svg></button>
 <div style="position:absolute;left:12px;right:12px;bottom:18px">
 <dc-import name="ChatComposer" placeholder="Message the agent" hint-size="100%,52px"></dc-import>
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"scrolled":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
   renderVals() {
-    return {};
+    var self = this;
+    function sync() {
+      var t = self.threadEl, b = self.latestEl;
+      if (t && b) b.hidden = t.scrollTop + t.clientHeight >= t.scrollHeight - 8;
+    }
+    return {
+      thread: function (el) {
+        if (!el || self.threadEl === el) return;
+        self.threadEl = el;
+        el.addEventListener('scroll', sync);
+        requestAnimationFrame(function () { el.scrollTop = self.props.scrolled === false ? el.scrollHeight : 0; sync(); });
+      },
+      latest: function (el) { if (el) { self.latestEl = el; sync(); } },
+      toLatest: function () { var t = self.threadEl; if (t) t.scrollTo({ top: t.scrollHeight, behavior: 'smooth' }); }
+    };
   }
 }
 </script>
