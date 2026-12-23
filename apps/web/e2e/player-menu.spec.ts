@@ -118,6 +118,14 @@ test('Escape and the Menu button open the pause menu of a game that is still loa
   await page.keyboard.press('Escape');
   await expect(menu.getByRole('button', { name: 'Resume' })).toBeFocused();
   await expect(page.getByRole('dialog')).toHaveCount(1);
+  /* #3406: the pill shows its triangle and its word, and with no room for both the triangle stays. */
+  const resume = menu.getByRole('button', { name: 'Resume' });
+  const triangle = () => resume.locator('svg').evaluate((icon) => icon.getBoundingClientRect().width);
+  await expect(resume.locator('span')).toBeVisible();
+  await expect.poll(triangle).toBe(28);
+  await page.evaluate(() => document.documentElement.style.setProperty('--ogm-text-scale', '2'));
+  await expect.poll(triangle).toBe(28);
+  await expect(resume.locator('span')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await orb.click();

@@ -55,6 +55,7 @@ export function PlayRoot({
         <GlassPlayButton
           ref={resumeRef}
           wide
+          fill
           aria-label="Resume"
           data-part="resume"
           disabled={countdown !== undefined || resumeDisabled}
