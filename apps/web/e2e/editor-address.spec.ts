@@ -52,6 +52,11 @@ test('someone without access to a game reads the same on its long and its short 
     await page.goto(address);
     await expect(page.getByText('You don’t have access to this game.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    const way = page.getByRole('link', { name: 'Your games' });
+    await expect(way).toHaveCSS('text-decoration-line', 'none');
+    const [button, screen] = [(await way.boundingBox())!, page.viewportSize()!];
+    expect(Math.abs(button.x + button.width / 2 - screen.width / 2)).toBeLessThan(2);
+    expect(button.y).toBeGreaterThan(screen.height / 3);
   }
   await page.getByRole('link', { name: 'Your games' }).click();
   await expect(page).toHaveURL(/\/all$/u);

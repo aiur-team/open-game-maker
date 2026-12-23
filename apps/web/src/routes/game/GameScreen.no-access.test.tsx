@@ -26,6 +26,9 @@ it.each([
     const view = open(entry);
     expect(await screen.findByText(words)).toBeVisible();
     expect(screen.getByRole('link', { name: 'Your games' })).toHaveAttribute('href', '/all');
+    /* It stands where the failure's own button stands, and looks like it. */
+    expect(screen.getByRole('link', { name: 'Your games' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
+    expect(screen.getByText(words).parentElement).toHaveClass('screen-error');
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     view.unmount();
   }

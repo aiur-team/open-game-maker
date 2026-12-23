@@ -38,12 +38,7 @@ export function PlayFailure({
     if (held.current && !note) onRetry();
     held.current = note;
   }, [note, onRetry]);
-  if (denial !== 'unavailable')
-    return (
-      <div className="screen-error">
-        <PlayLinkMessage denial={denial} />
-      </div>
-    );
+  if (denial !== 'unavailable') return <PlayLinkMessage denial={denial} />;
   return (
     <div className="screen-error" role="alert">
       {reason ? <p>{reason}</p> : null}
