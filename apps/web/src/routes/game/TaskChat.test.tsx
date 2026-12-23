@@ -120,6 +120,8 @@ it.each([57, null])(
     expect(chat.placeholders()).toEqual([number ? 'Message the agent' : 'Message']);
     expect(chat.line).not.toBeVisible();
     expect(useDock.getState().view).toBe('collapsed');
+    /* Kevin 2026-12-22: "replace message button with menu top right". The panel covers the page's own menu. */
+    expect(screen.getByRole('link', { name: 'Menu' })).toBeVisible();
     /* The task's own header has the one way out. */
     expect(sheet()).toHaveClass('ticket-chat');
     expect(screen.queryByRole('button', { name: 'Minimise' })).toBeNull();

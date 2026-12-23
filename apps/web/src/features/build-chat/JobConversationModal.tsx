@@ -9,8 +9,9 @@ import { useAdminReviewGames } from '../worker-builds/useAdminReviewGames';
 import { GlassDialog } from '../../components/glass';
 import { conversationKey } from '../worker-builds/review-conversation-target';
 import { TicketChatHeader } from '../worker-builds/TicketChatHeader';
-import { useGamePicture } from '../worker-builds/useTaskHeader';
+import { useGamePicture, useRequestsElsewhere } from '../worker-builds/useTaskHeader';
 import { TicketConversation } from '../worker-builds/TicketConversation';
+import { LeaveWindow, useWindowMenu } from '../worker-builds/window-menu';
 import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
 import { conversationJobQueryKey, useConversation } from './conversation';
 import { buildChatTitle } from './edit';
@@ -68,7 +69,7 @@ function JobWindow({ job, creatorId, close }: { job: MemberJob; creatorId?: stri
   // A ticket filed while the plain chat is open leaves it be: swapping windows would drop a half-written message.
   const [ticket] = useState(job.aiurIssueNumber);
   return ticket == null ? (
-    <JobConversation job={job} close={close} />
+    <JobConversation job={job} creatorId={creatorId} close={close} />
   ) : (
     <TicketConversation
       ticket={{ gameId: job.gameId, ticket: String(ticket), title: job.plan.title }}
@@ -80,22 +81,33 @@ function JobWindow({ job, creatorId, close }: { job: MemberJob; creatorId?: stri
 }
 
 /** A job without a task yet has only its chat, under the task window's header. */
-function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
+function JobConversation({ job, creatorId, close }: { job: MemberJob; creatorId?: string; close(): void }) {
   const picture = useGamePicture(job.gameId);
+  const requestsElsewhere = useRequestsElsewhere(undefined, creatorId);
+  const underMenu = useWindowMenu((state) => state.over !== undefined);
   return (
-    <GlassDialog
-      backdropClassName="job-conversation-backdrop"
-      title={job.plan.title}
-      className="conversation-dialog ticket-conversation-dialog ticket-chat job-conversation-models"
-      theme="dark"
-      onClose={close}
-      renderHeading={(_title, id) => (
-        <>
-          <GlowBackdrop presentation="canvas" />
-          <TicketChatHeader title={job.plan.title} titleId={id} {...picture} onBack={close} />
-          <JobChat job={job} title={buildChatTitle(job.branchId, job.plan.title)} onClose={close} />
-        </>
-      )}
-    />
+    <LeaveWindow value={close}>
+      <GlassDialog
+        backdropClassName="job-conversation-backdrop"
+        title={job.plan.title}
+        className="conversation-dialog ticket-conversation-dialog ticket-chat job-conversation-models"
+        inert={underMenu}
+        theme="dark"
+        onClose={close}
+        renderHeading={(_title, id) => (
+          <>
+            <GlowBackdrop presentation="canvas" />
+            <TicketChatHeader
+              title={job.plan.title}
+              titleId={id}
+              {...picture}
+              requestsElsewhere={requestsElsewhere}
+              onBack={close}
+            />
+            <JobChat job={job} title={buildChatTitle(job.branchId, job.plan.title)} onClose={close} />
+          </>
+        )}
+      />
+    </LeaveWindow>
   );
 }

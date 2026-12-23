@@ -8,12 +8,15 @@ import { useGamePicture } from '../worker-builds/useTaskHeader';
 export function ChatHead({
   title,
   gameId,
+  requestsElsewhere,
   onBack,
   heading = true,
   children,
 }: {
   title: string;
   gameId?: string;
+  /** For a chat that covers the page's own menu. */
+  requestsElsewhere?: number;
   onBack(): void;
   heading?: boolean;
   children?: ReactNode;
@@ -21,7 +24,7 @@ export function ChatHead({
   const picture = useGamePicture(heading ? gameId : undefined);
   if (!heading) return children && <div className="build-chat-edit-cost">{children}</div>;
   return (
-    <TicketChatHeader title={title} {...picture} onBack={onBack}>
+    <TicketChatHeader title={title} {...picture} requestsElsewhere={requestsElsewhere} onBack={onBack}>
       {children}
     </TicketChatHeader>
   );

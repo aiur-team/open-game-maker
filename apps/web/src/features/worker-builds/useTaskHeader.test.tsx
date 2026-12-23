@@ -20,7 +20,9 @@ vi.mock('../../lib/api/session', () => ({
 vi.mock('../../routes/games/useGames', () => ({
   useGames: () => ({ data: state.games }),
 }));
-vi.mock('../game-menu/useTasks', () => ({ useTasks: () => ({ tasks: state.tasks }) }));
+vi.mock('../game-menu/useTasks', () => ({
+  useTasks: (owner?: string) => ({ tasks: owner ? state.tasks : [] }),
+}));
 
 const cover = { image: 'https://media.example.test/cover.png' };
 beforeEach(() => {
@@ -136,5 +138,10 @@ it('never uses what the creator uploaded, or a review the viewer may not read', 
 it('counts only the requests that wait outside the task', () => {
   const waiting = (game_id: string, ticket: string) => ({ identity: { source: 'game', game_id, ticket } });
   state.tasks = [waiting('game', '41'), waiting('game', '42'), waiting('other', '41')];
-  expect(renderHook(() => useRequestsElsewhere(task, 'owner'), { wrapper }).result.current).toBe(2);
+  const count = (target: typeof task | undefined, viewer: string) =>
+    renderHook(() => useRequestsElsewhere(target, viewer), { wrapper }).result.current;
+  expect(count(task, 'owner')).toBe(2);
+  // A job still waiting for its task has no requests of its own.
+  expect(count(undefined, 'owner')).toBe(3);
+  expect(count(task, 'someone else')).toBe(0);
 });

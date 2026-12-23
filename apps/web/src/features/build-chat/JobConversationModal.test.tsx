@@ -1,10 +1,11 @@
 import type { AiurComposer } from '@aiur/conversation';
 import { QueryClient } from '@tanstack/react-query';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { calls, jobModal, renderModal, state } from './JobConversationModal.test.fixture';
 import { AIUR_CONVERSATION_TAG } from '../aiur/embed';
+import { leaveWindow, useWindowMenu } from '../worker-builds/window-menu';
 import { useConversation } from './conversation';
 
 describe('JobConversationModal', () => {
@@ -117,6 +118,23 @@ describe('JobConversationModal', () => {
     expect(screen.getByRole('heading', { name: 'Moon gate' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(useConversation.getState().jobId).toBeUndefined();
+  });
+
+  // Kevin 2026-12-22: "replace message button with menu top right". Either window covers the page's own menu.
+  it.each([
+    ['a filed job', 478],
+    ['a job with no task yet', null],
+  ])('opens the menu over %s, and what is chosen there leads away from its chat', (_job, aiurIssueNumber) => {
+    onTestFinished(() => useWindowMenu.setState({ available: false, over: undefined }));
+    useWindowMenu.setState({ available: true });
+    state.jobs = [{ ...state.jobs[0]!, aiurIssueNumber }];
+    useConversation.getState().open('j_1');
+    renderModal();
+    const dialog = screen.getByRole('dialog', { name: 'Moon gate' });
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Menu' }));
+    expect(dialog).toHaveAttribute('inert');
+    act(leaveWindow);
+    expect(dialog).not.toBeInTheDocument();
   });
 
   it('forwards an answer from aiur’s conversation element to the job command route', async () => {

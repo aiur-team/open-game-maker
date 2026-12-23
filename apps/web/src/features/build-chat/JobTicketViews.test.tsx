@@ -14,7 +14,7 @@ vi.mock('../../lib/api/session', () => ({
 }));
 
 const feed = vi.hoisted(() => ({ tasks: [] as object[] }));
-vi.mock('../game-menu/useTasks', () => ({ useTasks: () => feed }));
+vi.mock('../game-menu/useTasks', () => ({ useTasks: (owner?: string) => (owner ? feed : { tasks: [] }) }));
 
 const detail = {
   ticket: '57',
