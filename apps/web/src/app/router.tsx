@@ -127,6 +127,7 @@ function AppChrome({ children }: { children: ReactNode }) {
   const creatorPage =
     matchPath('/new', path) !== null ||
     matchPath('/all/activity', path) !== null ||
+    matchPath('/all/catalogue/*', path) !== null ||
     (matchPath('/g/:gameId', path) !== null && editingGame) ||
     Boolean(
       matchPath('/game/:gameId/review/:commandId', path) ||

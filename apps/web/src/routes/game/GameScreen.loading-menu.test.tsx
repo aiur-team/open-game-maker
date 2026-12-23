@@ -42,6 +42,7 @@ it.each([
   fireEvent.click(within(menu).getByRole('button', { name: 'Restart' }));
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts + 1));
   expect(host.mountGameFrame.mock.lastCall?.[0]).toHaveProperty('startupRestore', expect.any(Function));
+  expect(host.mountGameFrame.mock.lastCall?.[0]).not.toHaveProperty('restart');
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
