@@ -193,6 +193,17 @@ it('takes what is typed or pasted, and shows what a name can keep', () => {
   expect(entry.result).toHaveBeenCalledExactlyOnceWith('Zoe Marigo');
 });
 
+it('says how many letters fit, and how many of them are there', () => {
+  const { gamepads, press } = simulatedPad();
+  const entry = open({ ...NAME, initial: 'Ma' }, { gamepads, input: 'gamepad' });
+  const count = () => entry.field.querySelector('.ogm-text-entry-note')!.lastElementChild!.textContent;
+  expect(count()).toBe('2/10');
+  press(SOUTH);
+  expect(count()).toBe('3/10');
+  entry.type('rigoldstar');
+  expect(count()).toBe('10/10');
+});
+
 it('leaves a word alone while a phone keyboard composes it, and shows what counts', () => {
   const entry = open({ ...NAME, maxLength: 5 }, { input: 'touch' });
   const shown = () => entry.dialog.querySelector('.ogm-text-entry-echo')!.textContent;
