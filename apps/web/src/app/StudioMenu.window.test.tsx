@@ -38,11 +38,13 @@ async function menuOverWindow(page: string) {
       <MemoryRouter initialEntries={[page]}>
         <GameMenuProvider>
           <StudioMenu />
+          <button>On the page</button>
         </GameMenuProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
   await screen.findByRole('button', { name: /^Menu/ });
+  screen.getByRole('button', { name: 'On the page' }).focus();
   act(() => openTask({ gameId: 'g_own', ticket: '57', title: 'Fix door angles' }, 'owner'));
   const chat = await screen.findByRole('dialog', { name: 'Fix door angles' });
   await waitFor(() => composerControls(chat));
@@ -54,13 +56,17 @@ async function menuOverWindow(page: string) {
   };
   return { chat, link, openMenu };
 }
+const beside = () => document.querySelector('.game-menu-shade, .studio-menu-tray')!;
 
 it.each(['/all', '/settings'])('opens over the chat on %s, and every way out of it returns there', async (page) => {
   const { chat, link, openMenu } = await menuOverWindow(page);
   const waysBack = {
     'the X': (menu: HTMLElement) => fireEvent.click(within(menu).getByRole('button', { name: 'Close menu' })),
     Escape: () => fireEvent.keyDown(document.activeElement!, { key: 'Escape' }),
-    'a tap beside it': () => fireEvent.click(document.querySelector('.game-menu-shade, .studio-menu-tray')!),
+    'a tap beside it': () => {
+      fireEvent.pointerDown(beside());
+      fireEvent.click(beside());
+    },
   };
   for (const [name, back] of Object.entries(waysBack)) {
     const menu = openMenu();
@@ -73,6 +79,14 @@ it.each(['/all', '/settings'])('opens over the chat on %s, and every way out of 
     await waitFor(() => expect(link, name).toHaveFocus());
     expect(composerControls(chat).input, name).toHaveValue('Make the gate taller');
   }
+});
+
+// Selecting text in the menu can end beside it, and the browser calls that a click on what is around both ends.
+it.each(['/all', '/settings'])('stays open on %s when a press that began in it ends beside it', async (page) => {
+  const menu = (await menuOverWindow(page)).openMenu();
+  fireEvent.pointerDown(within(menu).getByRole('button', { name: 'Close menu' }));
+  fireEvent.click(beside());
+  expect(screen.getByRole('dialog', { name: 'Menu' })).toBe(menu);
 });
 
 it.each(['/all', '/settings'])('leads from the chat on %s to the requests of every game', async (page) => {
@@ -89,6 +103,8 @@ it('leaves the chat for Activity, which shows in the menu', async () => {
   fireEvent.click(within(menu).getByRole('button', { name: /^Activity/ }));
   expect(chat).not.toBeInTheDocument();
   expect(within(menu).getByRole('region', { name: 'Activity' })).toBeVisible();
+  // The window doesn't hand the focus back to the page, which is under the menu.
+  expect(menu).toContainElement(document.activeElement as HTMLElement);
 });
 
 it('puts a task that is picked in the menu in the place of the one under it', async () => {
@@ -104,10 +120,12 @@ it('stays a link to the requests on a screen without the menu', () => {
   render(<WindowMenuLink count={2} />);
   const link = screen.getByRole('link', { name: 'Menu, 2 requests' });
   expect(link).toHaveAttribute('href', '/all?menu=reviews');
-  link.addEventListener('click', (event) => {
+  const followed = vi.fn((event: Event) => {
     expect(event.defaultPrevented).toBe(false);
     event.preventDefault();
   });
-  expect.assertions(2);
+  // After the link's own handler, which the menu would answer.
+  document.addEventListener('click', followed, { once: true });
   fireEvent.click(link);
+  expect(followed).toHaveBeenCalledOnce();
 });

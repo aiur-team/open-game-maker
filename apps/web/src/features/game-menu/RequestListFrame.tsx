@@ -1,7 +1,7 @@
 import { useId, type FocusEventHandler, type ReactNode, type RefObject } from 'react';
 import { GlassOrb, GlassSheet, GlassPinnedNav, GlassTaskBack, GlassTaskMenu } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import { LeaveWindow } from '../worker-builds/window-menu';
+import { LeaveWindow, useWindowMenu } from '../worker-builds/window-menu';
 import { RequestListHeading } from './RequestListHeading';
 import type { TaskScope } from './taskScopes';
 
@@ -41,9 +41,11 @@ export function RequestListFrame({
   children: ReactNode;
 }) {
   const titleId = useId();
+  const underMenu = useWindowMenu((state) => state.over !== undefined);
   return (
     <GlassSheet
       ref={page}
+      inert={underMenu}
       className="studio-reviews-page g task-screen request-screen"
       modalTitleId={titleId}
       data-task-scope={scope}

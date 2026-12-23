@@ -125,8 +125,9 @@ export function NeedsYou({
     onOpenChange?.(next);
   };
   useEffect(() => {
+    // Leaving a task's window takes its context with it, not the game around the list.
     if ((scope === 'chat' && !scopeContext?.ticket && !scopeContext?.jobId) || (scope === 'game' && !scopeContext))
-      setScope('all');
+      setScope(scopeContext ? 'game' : 'all');
   }, [scope, scopeContext]);
   const [listKind, setListKind] = useState<'tasks' | 'requests'>('requests');
   const [selected, setSelected] = useState<ReviewCard>();

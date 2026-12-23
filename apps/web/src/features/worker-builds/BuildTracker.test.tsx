@@ -1,10 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BuildPanel } from './BuildTracker';
 import { rawControls } from '../../test/library-controls';
 import { pushUpdate, setUpdateOwner } from '../../lib/notify/slice';
+import { useWindowMenu } from './window-menu';
 
 vi.mock('./BuildOrder', () => ({ BuildOrder: () => <div>Build order screen</div> }));
 vi.mock('./MissingMedia', () => ({ MissingMedia: ({ path }: { path: string }) => <span>{path}</span> }));
@@ -15,11 +17,15 @@ vi.mock('./TicketConversation', () => ({
   }: {
     ticket: { gameId: string; ticket: string; title: string };
     initialTab?: string;
-  }) => (
-    <div>
-      Task window: {ticket.title} {ticket.gameId}/{ticket.ticket} on {initialTab}
-    </div>
-  ),
+  }) => {
+    // Like the real one, a window keeps the task it opened with.
+    const [task] = useState(ticket);
+    return (
+      <div>
+        Task window: {task.title} {task.gameId}/{task.ticket} on {initialTab}
+      </div>
+    );
+  },
 }));
 afterEach(() => {
   cleanup();
@@ -137,12 +143,24 @@ describe('build tracker', () => {
     render(
       <BuildPanel
         id="builds"
-        workers={[{ ticket: 'g_1:12', title: 'Forest backdrop', percent: 40, etaSeconds: null }]}
+        workers={[
+          { ticket: 'g_1:12', title: 'Forest backdrop', percent: 40, etaSeconds: null },
+          { ticket: 'g_1:13', title: 'Goblin cellar', percent: 10, etaSeconds: null },
+        ]}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Forest backdrop/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
     expect(screen.getByText('Task window: Forest backdrop g_1/12 on ticket')).toBeVisible();
+
+    // The menu around the list can stand over that window, and the next task takes its place.
+    const leave = vi.fn();
+    useWindowMenu.setState({ over: { leave } });
+    fireEvent.click(screen.getByRole('button', { name: /Goblin cellar/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    expect(leave).toHaveBeenCalledOnce();
+    expect(screen.getByText('Task window: Goblin cellar g_1/13 on ticket')).toBeVisible();
+    expect(screen.queryByText(/Forest backdrop g_1/)).toBeNull();
   });
 });
 

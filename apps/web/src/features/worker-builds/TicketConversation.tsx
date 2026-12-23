@@ -84,6 +84,10 @@ function TaskWindow({
       closeOnBackdrop={desktop}
       inert={covered || underMenu}
       onClose={onClose}
+      // What was chosen in the menu over it has the focus already.
+      returnFocus={(invoker) => {
+        if (!document.activeElement?.closest('.studio-menu-control')) invoker?.focus();
+      }}
       renderHeading={(_title, titleId) => (
         <TicketConversationBody
           ticket={ticket}

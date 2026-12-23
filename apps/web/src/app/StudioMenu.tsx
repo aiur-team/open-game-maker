@@ -15,6 +15,7 @@ import { JOB_STAGE_WORDS, type MemberJob, type QuestionSession as QueuedSession 
 
 import { Icon } from '../components/Icon';
 import { editorRequestEntry } from '../features/game-menu/EditorRequestEntry';
+import { useTapBeside } from '../features/game-menu/useTapBeside';
 import {
   CatalogueIcon,
   GlassActivityBanner,
@@ -114,8 +115,9 @@ export function StudioMenu() {
   const previousGameMenuOpen = useRef(menu.open);
   const { controls, setOpen: setGameMenuOpen, setGlobalOpen, moreHost, pausePanelVisible, hostsPlayMenu } = menu;
   const pathname = location.pathname.replace(/\/+$/, '') || '/';
-  const place = useMenuPlace(pathname);
+  const place = useMenuPlace(pathname, root);
   const { openPath, setOpenPath, open, setOpen, overWindow, close, dismiss, sheet, setSheet } = place;
+  const beside = useTapBeside(dismiss);
   const catalogueGame = matchPath('/g/:gameId/assets', pathname)?.params.gameId;
   const search = new URLSearchParams(location.search);
   const pickerReturn =
@@ -315,13 +317,6 @@ export function StudioMenu() {
   useEffect(() => {
     if (open && listMenu) libraryClose.current?.focus();
   }, [open, listMenu]);
-  useEffect(() => {
-    // The menu may have been open already, under the window.
-    if (overWindow)
-      root.current
-        ?.querySelector<HTMLElement>(':is([aria-label="Close activity"], [aria-label="Close menu"])')
-        ?.focus();
-  }, [overWindow]);
 
   useEffect(() => {
     if (pausePanelVisible) {
@@ -740,7 +735,7 @@ export function StudioMenu() {
       className={`studio-menu-tray${!listMenu && !inPause ? ' is-global' : ''}`}
       data-gm-overlay-allowed
       hidden={!trayOpen}
-      onClick={(event) => event.target === event.currentTarget && dismiss()}
+      {...beside}
     >
       <div className="studio-menu-row" role="group" aria-label="Menu" hidden={listMenu}>
         {renderedCircles.map((circle, index) => (

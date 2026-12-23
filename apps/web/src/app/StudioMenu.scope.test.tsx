@@ -223,8 +223,10 @@ it('shows both games and leaves an unlinked core target out of Tasks', () => {
 it('leaves the requests of the chat on screen out of the number', () => {
   const job = buildChatJob({ id: 'j_helm', gameId: 'g_00000000-0000-4000-8000-000000000001', aiurIssueNumber: 7 });
   workerState.jobs = [job];
+  workerState.questions = [{ ...command(job.gameId, 'Helm gate'), decision_id: 'd_gate', ticket: '8' }];
   useDock.getState().openChat(job.id, [job]);
-  expect(openBuilds('/all').badge).toBe('1');
+  // The other task of its game counts, and so does the other game's.
+  expect(openBuilds('/all').badge).toBe('2');
 });
 
 // In a game the first row holds that game's requests, so a second one leads to the others. Elsewhere the first has all.

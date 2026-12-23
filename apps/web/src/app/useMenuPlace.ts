@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { leaveWindow, useWindowMenu } from '../features/worker-builds/window-menu';
 import './window-menu.css';
 
@@ -10,8 +10,11 @@ const atTop = (sheet?: MenuSheet) => (sheet === 'builds' ? sheet : undefined);
 
 const lower = () => useWindowMenu.setState({ over: undefined });
 
+/** What closes the menu, or leads back from one of its pages: the first of them in sight takes the focus. */
+const menuControls = ['Close activity', 'Close menu', 'Back'].map((label) => `[aria-label="${label}"]`).join();
+
 /** Where the studio menu stands, on its page or over the task's window whose Menu opened it, and what is open in it. */
-export function useMenuPlace(pathname: string) {
+export function useMenuPlace(pathname: string, menu: RefObject<HTMLElement | null>) {
   const overWindow = useWindowMenu((state) => state.over !== undefined);
   const [openPath, setOpenPath] = useState<string>();
   const [sheet, setSheet] = useState<MenuSheet>();
@@ -22,8 +25,12 @@ export function useMenuPlace(pathname: string) {
   // A link can lead to another page without closing the menu first.
   useEffect(() => leaveWindow, [pathname]);
   useEffect(() => {
-    if (overWindow) setSheet(atTop);
-  }, [overWindow]);
+    if (!overWindow) return;
+    setSheet(atTop);
+    // The menu may have been open already, under the window, on one of its pages.
+    const controls = [...(menu.current?.querySelectorAll<HTMLElement>(menuControls) ?? [])];
+    controls.find((control) => !control.closest('[hidden]'))?.focus();
+  }, [overWindow, menu]);
   const actions = useMemo(() => {
     const setOpen = (next: boolean) => {
       setOpenPath(next ? pathname : undefined);

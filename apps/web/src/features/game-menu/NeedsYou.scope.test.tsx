@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { CreatorCommand } from '@ogm/contracts/browser';
+import { useWindowMenu } from '../worker-builds/window-menu';
 import { NeedsYou } from './NeedsYou';
 
 vi.mock('../worker-builds/ReviewInbox', () => ({
@@ -41,7 +42,8 @@ it('keeps a keyboard-focused request focused when its game’s name arrives', ()
   expect(screen.getByRole('button', { name: /^A road/ })).toHaveFocus();
 });
 
-it('expands only decisions in the conversation and records its context', () => {
+/** The list of a chat, with one request there and one in another game. */
+function openOnChat() {
   const make = (game_id: string, ticket: string) =>
     ({
       game_id,
@@ -52,18 +54,17 @@ it('expands only decisions in the conversation and records its context', () => {
       job_id: 'j',
       options: [],
     }) as unknown as CreatorCommand;
-  const first = make('g1', '1');
   const onContextChange = vi.fn();
-  render(
+  const element = (scopeContext: { gameId: string; ticket?: string }) => (
     <NeedsYou
       workers={[]}
       reviews={[]}
       commands={[]}
       targets={[]}
-      decisions={[first, make('g2', '2')]}
+      decisions={[make('g1', '1'), make('g2', '2')]}
       directCommands={[]}
       sessions={[]}
-      scopeContext={{ gameId: 'g1', ticket: '1' }}
+      scopeContext={scopeContext}
       gameTitles={
         new Map([
           ['g1', 'Helm'],
@@ -75,11 +76,32 @@ it('expands only decisions in the conversation and records its context', () => {
       incomplete={false}
       onContextChange={onContextChange}
       onQuestions={vi.fn()}
-    />,
+    />
   );
+  const view = render(element({ gameId: 'g1', ticket: '1' }));
   fireEvent.click(screen.getByRole('button', { name: /Requests, 2 open/ }));
+  return { onContextChange, leaveChat: () => view.rerender(element({ gameId: 'g1' })) };
+}
+
+it('expands only decisions in the conversation and records its context', () => {
+  const { onContextChange } = openOnChat();
   fireEvent.click(screen.getByRole('button', { name: /^Pick g1/ }));
   expect(screen.getByRole('region', { name: 'Review' })).toHaveTextContent('Pick g1');
   expect(screen.getByRole('region', { name: 'Review' })).not.toHaveTextContent('Pick g2');
   expect(onContextChange).toHaveBeenCalledWith({ gameId: 'g1', ticket: '1' });
+});
+
+it('goes on with the requests of its game when the chat it opened on closes', () => {
+  openOnChat().leaveChat();
+  expect(screen.getByRole('dialog', { name: 'Tasks' })).toHaveAttribute('data-task-scope', 'game');
+  expect(screen.getByRole('button', { name: /^Pick g1/ })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Pick g2/ })).toBeNull();
+});
+
+it('is out of reach while the menu stands over a window that it opened', () => {
+  openOnChat();
+  act(() => useWindowMenu.setState({ over: { leave: vi.fn() } }));
+  expect(screen.getByRole('dialog', { name: 'Tasks', hidden: true })).toHaveAttribute('inert');
+  act(() => useWindowMenu.setState({ over: undefined }));
+  expect(screen.getByRole('dialog', { name: 'Tasks' })).not.toHaveAttribute('inert');
 });

@@ -9,7 +9,7 @@
   z-index: calc(var(--ogm-component-overlay-z) - 1) !important;
 }
 
-body:has(.studio-menu-control[data-menu='window']) > .job-conversation-backdrop {
+body:has(.studio-menu-control[data-menu='window']) > .job-conversation-backdrop:has(> [inert]) {
   z-index: calc(var(--ogm-component-overlay-z) - 2);
 }
 

@@ -18,6 +18,7 @@ import { Switch } from './family/SettingsPages';
 import { SoundBlock } from './family/Sound';
 import type { ReviewCard } from './model';
 import { EditMenuTaskRows } from './EditMenuTaskRows';
+import { useTapBeside } from './useTapBeside';
 import './game-menu.css';
 
 /** Links take the library's look: a full-width button, or a list row. */
@@ -114,6 +115,7 @@ export function EditMenu({
 }: EditMenuProps) {
   const first = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
+  const beside = useTapBeside(onDismiss);
   const [view, setView] = useState<'more' | ToolName>();
   const [soundOpen, setSoundOpen] = useState(false);
   const [review, setReview] = useState<ReviewCard>();
@@ -163,10 +165,11 @@ export function EditMenu({
       hidden={!open || suspended}
       onKeyDown={escape}
       onPointerDown={(event) => {
+        beside.onPointerDown(event);
         if (event.target === event.currentTarget && !onDismiss) onClose();
       }}
       // A whole tap, so that its end does not land in the window.
-      onClick={(event) => event.target === event.currentTarget && onDismiss?.()}
+      onClick={beside.onClick}
     >
       <MenuPanel
         label="Menu"
