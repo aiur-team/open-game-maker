@@ -113,6 +113,22 @@ describe('a player whose connection breaks', () => {
     expect(room.state.epoch).toBe(epoch);
   });
 
+  it('leaves the others where they stand, once he is given up after he has closed the page', async () => {
+    const { room, host, guest } = await newMatch();
+    answers(host);
+    const stop = host.waitForMessage('net.pause.prepare', 4_000);
+    // His page asks for a pause and is gone before the room can hear where its game stands.
+    guest.send('match.pause.request', { away: true });
+    await drops(room, guest);
+    await passes(61);
+    // The others stand at tick 60. With a stop a minute ahead their games would run on that long behind the pause card.
+    const target = await stop;
+    expect(target.tick).toBeLessThan(120);
+    host.send('net.pause.ack', target);
+    await waitFor(() => room.state.matchResumeAt > 0, 'countdown');
+    expect(seatOf(room, 'guest')).toMatchObject({ forfeited: true });
+  });
+
   it('can end the match when the host has left it meanwhile, and lets the host in again', async () => {
     const { room, host, guest, epoch } = await newMatch();
     await drops(room, guest);

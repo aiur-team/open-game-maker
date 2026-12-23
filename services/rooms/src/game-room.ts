@@ -821,15 +821,17 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (!seat || seat.forfeited) return;
     const maxRoomTick = tickAt(this.state, Date.now()) + SIM_TICK_HZ;
     this.matchPausePositions.set(client.sessionId, Math.min(tick, maxRoomTick));
-    this.prepareMatchWhenPositionsReady();
+    this.prepareMatchWhenPositionsReady(true);
   }
 
-  private prepareMatchWhenPositionsReady(): void {
+  private prepareMatchWhenPositionsReady(answered = false): void {
     if (!this.matchUsesBarrier || !this.state.matchPausedBy || this.state.pausedAt !== 0) return;
     const players = this.matchPages();
     if (players.length === 0) return;
     if (players.some((peer) => !this.matchPausePositions.has(peer.sessionId))) return;
     if (this.anySeatOffline()) return;
+    // The page it waited for has gone. The games stand still since they answered: counted from then, the stop is far off.
+    if (!answered && Date.now() - this.matchProbeAt > 1_000) return this.probeMatchPositions();
     const leadTicks = Math.max(12, Math.ceil(((Date.now() - this.matchProbeAt) * SIM_TICK_HZ) / 1000) + 6);
     this.matchPauseTick = Math.max(...players.map((peer) => this.matchPausePositions.get(peer.sessionId)!)) + leadTicks;
     this.state.pausedAt = this.state.startAt + Math.ceil((this.matchPauseTick * 1000) / SIM_TICK_HZ);
