@@ -1,0 +1,238 @@
+{
+  "approval": {
+    "version": "783517b5eb1c",
+    "date": "2026-12-09",
+    "words": "Approve",
+    "url": "https://github.com/its-everdred/open-game-maker/issues/2155#issuecomment-7555785022"
+  },
+  "code": [
+    "prototype.html",
+    "menu-family.css",
+    "menu-family.js",
+    "assets/blobs-play-l.png",
+    "assets/blobs-play-p.png",
+    "assets/blobs.jpg",
+    "assets/dusk.jpg",
+    "assets/gm.webp",
+    "assets/goblin-play-l.png",
+    "assets/goblin-play-p.png",
+    "assets/icons.js",
+    "assets/ios-dark.jpg",
+    "assets/ios-light.jpg",
+    "assets/list-blobs-logo.png",
+    "assets/list-dusk-logo.png",
+    "assets/list-goblin-thumb.png",
+    "assets/list-restore-logo.png",
+    "assets/list-restore-thumb.png"
+  ],
+  "pages": [
+    {
+      "name": "play-root-light",
+      "shows": "play root, light",
+      "at": "?screen=play&game=blobs&menu=root&theme=light&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "play-root-dark",
+      "shows": "play root, dark",
+      "at": "?screen=play&game=blobs&menu=root&theme=dark&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390",
+        "820x1180",
+        "1180x820"
+      ]
+    },
+    {
+      "name": "play-sound-light",
+      "shows": "play sound, light",
+      "at": "?screen=play&game=blobs&menu=root&sound=1&theme=light&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "play-sound-dark",
+      "shows": "play sound, dark",
+      "at": "?screen=play&game=blobs&menu=root&sound=1&theme=dark&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390",
+        "820x1180",
+        "1180x820"
+      ]
+    },
+    {
+      "name": "play-more-light",
+      "shows": "play more, light",
+      "at": "?screen=play&game=goblin&menu=more&theme=light&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "play-more-dark",
+      "shows": "play more, dark",
+      "at": "?screen=play&game=goblin&menu=more&theme=dark&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390",
+        "820x1180",
+        "1180x820"
+      ]
+    },
+    {
+      "name": "play-controls-light",
+      "shows": "play controls, light",
+      "at": "?screen=play&game=goblin&menu=controls&theme=light&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "play-controls-dark",
+      "shows": "play controls, dark",
+      "at": "?screen=play&game=goblin&menu=controls&theme=dark&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390",
+        "820x1180",
+        "1180x820"
+      ]
+    },
+    {
+      "name": "play-accessibility-light",
+      "shows": "play accessibility, light",
+      "at": "?screen=play&game=blobs&menu=a11y&theme=light&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "play-accessibility-dark",
+      "shows": "play accessibility, dark",
+      "at": "?screen=play&game=blobs&menu=a11y&theme=dark&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390",
+        "820x1180",
+        "1180x820"
+      ]
+    },
+    {
+      "name": "select-open-light",
+      "shows": "select open, light",
+      "at": "?screen=select&game=goblin&theme=light&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "select-open-dark",
+      "shows": "select open, dark",
+      "at": "?screen=select&game=goblin&theme=dark&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390",
+        "820x1180",
+        "1180x820"
+      ]
+    },
+    {
+      "name": "select-cog-light",
+      "shows": "select cog, light",
+      "at": "?screen=select&game=goblin&cog=1&theme=light&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "select-cog-dark",
+      "shows": "select cog, dark",
+      "at": "?screen=select&game=goblin&cog=1&theme=dark&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390",
+        "820x1180",
+        "1180x820"
+      ]
+    },
+    {
+      "name": "edit-root-light",
+      "shows": "edit root, light",
+      "at": "?screen=edit&game=blobs&menu=root&theme=light&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "edit-root-dark",
+      "shows": "edit root, dark",
+      "at": "?screen=edit&game=blobs&menu=root&theme=dark&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390",
+        "820x1180",
+        "1180x820"
+      ]
+    },
+    {
+      "name": "edit-more-light",
+      "shows": "edit more, light",
+      "at": "?screen=edit&game=blobs&menu=more&theme=light&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "edit-more-dark",
+      "shows": "edit more, dark",
+      "at": "?screen=edit&game=blobs&menu=more&theme=dark&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390",
+        "820x1180",
+        "1180x820"
+      ]
+    },
+    {
+      "name": "edit-versions-light",
+      "shows": "edit versions, light",
+      "at": "?screen=edit&game=blobs&menu=versions&theme=light&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390"
+      ]
+    },
+    {
+      "name": "edit-versions-dark",
+      "shows": "edit versions, dark",
+      "at": "?screen=edit&game=blobs&menu=versions&theme=dark&ui=0",
+      "sizes": [
+        "390x844",
+        "844x390",
+        "820x1180",
+        "1180x820"
+      ]
+    }
+  ],
+  "title": "One menu family: play, edit and game select menus",
+  "ticket": 2155,
+  "source": {
+    "url": "https://claude.ai/artifact/ULfHk9cr6PV9humtkYg9xf"
+  },
+  "date": "2026-12-08",
+  "version": "783517b5eb1c",
+  "note": "Sample people and an email were replaced by invented ones for this public repository; nothing else differs from what he approved."
+}
