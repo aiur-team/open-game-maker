@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, or } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { addInboxLine } from '../executor-thread/inbox.js';
 import type { GameRow } from '../games/games.js';
 import { reviewNumbers } from '../reviews/numbers.js';
 import { routeRepair } from './routes.js';
@@ -165,7 +166,10 @@ function verdictOf(body: CommandAnswerBody): Verdict {
   return liked[0] ?? 'archive';
 }
 
-/** Records the owner's verdict. Only Approve starts an agent: the repair job investigates, writes up and fixes. */
+/**
+ * Records the owner's verdict. Only Approve starts a fix: with an inbox the Executor gets the report's id (#3960),
+ * without one a repair job investigates, writes up and fixes.
+ */
 export async function answerReportApproval(
   deps: AppDeps,
   game: GameRow,
@@ -177,15 +181,24 @@ export async function answerReportApproval(
   const report = findReport(deps.db, decisionId.slice(PREFIX.length));
   if (report.gameId !== game.id) throw new HttpError(404, 'command_not_found');
   const verdict = verdictOf(body);
-  // Archive only takes the report off the owner's list; the player is not told (#3386).
-  const claimed = deps.db
-    .update(schema.reports)
-    .set({ approval: VERDICTS[verdict] })
-    .where(and(eq(schema.reports.id, report.id), eq(schema.reports.approval, 'pending')))
-    .run().changes;
-  if (!claimed) throw new HttpError(409, 'conflict');
+  const toExecutor = verdict === 'approve' && !!deps.config.executorInbox;
+  deps.sqlite
+    .transaction(() => {
+      // Archive only takes the report off the owner's list; the player is not told (#3386).
+      const claimed = deps.db
+        .update(schema.reports)
+        .set({ approval: VERDICTS[verdict] })
+        .where(and(eq(schema.reports.id, report.id), eq(schema.reports.approval, 'pending')))
+        .run().changes;
+      if (!claimed) throw new HttpError(409, 'conflict');
+      // The line comes before the commit: if either fails, the card stays open. A report can reach the inbox twice, but
+      // it is never lost.
+      if (toExecutor && !addInboxLine(deps, `report ${report.id} game ${game.id} approved`))
+        throw new HttpError(503, 'executor_inbox_unavailable');
+    })
+    .immediate();
   let jobId: string | undefined;
-  if (verdict === 'approve') {
+  if (verdict === 'approve' && !toExecutor) {
     const reopen = () =>
       deps.db
         .update(schema.reports)

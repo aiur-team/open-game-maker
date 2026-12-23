@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,7 +12,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigationType } from 'react-router';
 
 import { isDirectRoomEntry } from '../features/room/RoomLayer';
 import type { BugCapture, BugReplay, FileBug } from '../features/game-menu/bug-capture';
@@ -128,11 +129,22 @@ export function useGameMenuControls(controls: GameMenuControls | undefined): voi
 }
 
 /**
- * An invite from the studio menu (opened before the game's pause panel was up) hands the player to the room's lobby; the
- * menu closes with that handoff or it covers the lobby's Ready button (#3393).
+ * What arriving at a page does to the studio menu. An invite from it (opened before the game's pause panel was up) hands
+ * the player to the room's lobby; the menu closes with that handoff or it covers the lobby's Ready button (#3393). Back
+ * from the game's assets opens the menu at the grid they were opened from (#3645); browser history returning to that
+ * page later does not, as the menu was closed since.
  */
-export function useCloseOnLobbyHandoff(playView: boolean, setOpen: (open: boolean) => void): void {
+export function useMenuOnArrival(
+  playView: boolean,
+  gameId: string | undefined,
+  setOpen: (open: boolean) => void,
+): void {
   const { key, search, state } = useLocation();
+  const restored = (state as { restoreCog?: unknown } | null)?.restoreCog;
+  const restoreGrid = useNavigationType() === 'PUSH' && gameId !== undefined && restored === gameId;
+  useLayoutEffect(() => {
+    if (restoreGrid) setOpen(true);
+  }, [restoreGrid, setOpen]);
   const handoff = playView && isDirectRoomEntry(new URLSearchParams(search).get('room') ?? undefined, state);
   useEffect(() => {
     if (handoff) setOpen(false);

@@ -6,6 +6,8 @@ export type ScreenRoute = {
   element: React.ReactNode;
   chrome: 'bare' | 'app';
   auth: 'none' | 'required';
+  /** Shown while the app finds out who is signed in. Without it the page stays empty. */
+  loading?: React.ReactNode;
   children?: { path: string; element: React.ReactNode }[];
 };
 

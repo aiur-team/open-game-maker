@@ -34,7 +34,7 @@ example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
   `GlassSwitch`, items saved later `GlassCheckbox`; a range `GlassSlider`.
 - Progress: `GlassProgress`; a state word: `GlassStatus`; a label: `GlassTag`; a toast: `GlassToast`.
 - Lists: `GlassRow`; members and invitations: `GlassUserList` + `GlassUserRow`; sections of one screen: `GlassSegmented`.
-- Use `Icon name="edit"` for every pencil. Every Edit action is `GlassEditButton`, the yellow create-tone circle (#3406). See `/admin/ui#edit-icon`.
+- Use `Icon name="edit"` for every pencil. Every Edit action is `GlassEditButton`, the yellow create-tone circle (#3406), or with `wide` the filled yellow pill beside Play on the opened game. See `/admin/ui#edit-icon`.
 - **Glass or flat.** Chrome is glass (controls, navigation, the composer, floating buttons, panels). Content is flat
   (chat bubbles, list content, text blocks, pictures): solid fill, no rim, gloss or blur. `GlassChatMessage` is flat.
 - One glass recipe for every shape (circle, pill, panel): frosted fill, a thin rim brightest at top and bottom

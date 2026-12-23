@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { GlassDevAction, GlassDevControlGroup, GlassDevPanelActions } from '../../../components/glass';
 import { useTrackPlayer } from '../../../components/glass/asset-browser/track-player';
@@ -33,6 +33,10 @@ export default function Sound({ subcategory: { controls, actions = [] } }: Edito
   const rowsOf = (slot: ControlContext): SoundRow[] =>
     slotPicks(slot).map(({ id }) => ({ ...tracks.track(id), id: `${slot.control.id} ${id}`, asset: id }));
   const player = useTrackPlayer(slots.flatMap(rowsOf));
+  /* A page over the editor has no button to stop a track with. */
+  useEffect(() => {
+    if (editor.suspendEditorPortals) player.stop();
+  }, [editor.suspendEditorPortals]);
 
   const [picking, setPicking] = useState<{ slot: string; opener: HTMLButtonElement }>();
   const target = slots.find(({ control }) => control.id === picking?.slot);

@@ -62,7 +62,7 @@ import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
 import { AccountRows, MENU_ITEM_LINK } from './AccountRows';
-import { useCloseOnLobbyHandoff, useGameMenu } from './GameMenu';
+import { useGameMenu, useMenuOnArrival } from './GameMenu';
 import { MenuAction } from './MenuAction';
 import { hidesChatBar } from './screen';
 import { VolumeCircle } from './VolumeCircle';
@@ -257,7 +257,7 @@ export function StudioMenu() {
     admin.data?.capability === 'creator' &&
     (controls?.editorGameId === gameId || ownedGames.some((game) => game.id === gameId));
   const isPlayView = !editRequested && Boolean(matchPath('/g/:gameId', location.pathname));
-  useCloseOnLobbyHandoff(isPlayView, setOpen);
+  useMenuOnArrival(isPlayView, gameId, setOpen);
   useEffect(() => {
     if (isEdit && menu.open && !previousGameMenuOpen.current) setOpen(true);
     previousGameMenuOpen.current = menu.open;
