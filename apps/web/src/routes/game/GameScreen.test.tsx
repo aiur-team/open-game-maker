@@ -64,7 +64,7 @@ it('loads the scene selected from the real editor chips into the mounted game', 
 
   expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   await act(async () => finishRead({ doc, rev: 2, author: 'owner', sprites: {} }));
-  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 2 }));
+  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 2 }, expect.any(AbortSignal)));
   expect(editorApi.getEditorScene).toHaveBeenCalledExactlyOnceWith('game', 'new-room', expect.any(AbortSignal));
   expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   await act(async () => finishLoad());
@@ -101,7 +101,7 @@ it('loads ordinary Play in a fresh frame if a scene preview fails', async () => 
   host.controller.loadScene.mockRejectedValueOnce(new Error('scene unavailable'));
   renderGame('/g/game?mode=edit&scene=unavailable-room&rev=1');
   await readyPlayFrame(undefined, false, [], false, true);
-  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 1 }));
+  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 1 }, expect.any(AbortSignal)));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
   const query = new URLSearchParams(screen.getByTestId('location-search').textContent ?? '');
@@ -129,7 +129,7 @@ async function openScenePlaytest() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   renderGame('/g/game?mode=edit&scene=saved-room&rev=2', client);
   await readyPlayFrame(undefined, true, [], false, true);
-  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith(head));
+  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith(head, expect.any(AbortSignal)));
   return { client, head };
 }
 
@@ -182,7 +182,7 @@ it.each(['read', 'load'] as const)('retries a failed scene %s by selecting the s
 
   await waitFor(() => expect(editorApi.getEditorScene).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledTimes(failure === 'read' ? 1 : 2));
-  expect(host.controller.loadScene).toHaveBeenLastCalledWith(head);
+  expect(host.controller.loadScene).toHaveBeenLastCalledWith(head, expect.any(AbortSignal));
 });
 
 it('clears the scene selection when Back returns a scene playtest to the ordinary title', async () => {
@@ -273,7 +273,7 @@ it('loads the already-read head when a saved scene replaces its same-ID scenario
   fireEvent.click(await screen.findByRole('button', { name: 'Room, changed by you, revision 2' }));
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(2));
   await readyPlayFrame(undefined, false, ['select'], false, true);
-  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 2 }));
+  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 2 }, expect.any(AbortSignal)));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Play' }));
   expect(screen.getByTestId('location-search')).toHaveTextContent('mode=play');

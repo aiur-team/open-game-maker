@@ -111,7 +111,7 @@ it('plays an open scene in place, and Edit goes back to it', async () => {
   const mode = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}$`) });
   await waitFor(() => expect(container.querySelector('.map-editor')).toBeVisible());
   await waitFor(() => expect(mode('Play')).toBeEnabled());
-  expect(host.controller.loadScene.mock.calls).toEqual([[{ doc, rev: 3 }]]);
+  expect(host.controller.loadScene.mock.calls).toEqual([[{ doc, rev: 3 }, expect.any(AbortSignal)]]);
   /* The panel lists the scenes, so today's strip over the game would be a second list. */
   expect(container.querySelector('.scene-strip')).toBeNull();
 

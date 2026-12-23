@@ -11,6 +11,7 @@ type Props = {
   status?: RoomSessionSnapshot['status'];
   phase?: RoomSessionSnapshot['phase'];
   inLobby?: boolean;
+  lobby?: 'app' | 'game';
 };
 
 function setup(initial: Props) {
@@ -26,13 +27,13 @@ function setup(initial: Props) {
       ...(paused ? { matchPause: { by: 'u1' } } : {}),
     }) as unknown as RoomSessionSnapshot;
   const hook = renderHook(
-    ({ menuOpen, mode, paused, status, phase, inLobby }: Props) =>
+    ({ menuOpen, mode, paused, status, phase, inLobby, lobby = 'app' }: Props) =>
       useMenuRoomPause({
         menuOpen,
         mode,
         roomId: 'room-1',
         room: { session, snapshot: snapshot(paused, status, phase, inLobby) },
-        location: { state: { joinedRoom: 'room-1' } },
+        lobby,
       }),
     { initialProps: initial },
   );
@@ -49,12 +50,13 @@ afterEach(() => vi.useRealTimers());
 describe('room pause from the game menu', () => {
   /*
    * The host opens the menu to invite players while the lobby is up. A pause there covers every guest's lobby with
-   * the pause menu, so nobody can press Ready (#3370), and nothing lifts it in play mode.
+   * the pause menu, so nobody can press Ready (#3370), and nothing lifts it in play mode. The same holds for a lobby
+   * that the game shows itself (#3865).
    */
-  it('asks for no pause while the match lobby is up, and pauses once the match starts', () => {
-    const { send, rerender } = setup({ menuOpen: true, mode: 'play', paused: false, inLobby: true });
+  it.each(['app', 'game'] as const)('asks for no pause in the %s lobby, and pauses once the match starts', (lobby) => {
+    const { send, rerender } = setup({ menuOpen: true, mode: 'play', paused: false, inLobby: true, lobby });
     expect(send).not.toHaveBeenCalled();
-    rerender({ menuOpen: true, mode: 'play', paused: false, inLobby: false });
+    rerender({ menuOpen: true, mode: 'play', paused: false, inLobby: false, lobby });
     expect(send.mock.calls).toEqual([[{ t: 'match.pause.request' }]]);
   });
 
