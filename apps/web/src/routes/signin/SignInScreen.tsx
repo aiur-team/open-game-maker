@@ -190,7 +190,6 @@ export function SignInScreen() {
   if (fromInvite && !reauth) {
     return (
       <InviteSignIn
-        // A room link and a play invitation's mail are the invitations that open this page; both let a friend play.
         role="player"
         email={email}
         pending={pending}

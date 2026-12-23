@@ -6,7 +6,10 @@ import { Icon } from '../../components/Icon';
 import { TOWN_POSTER } from '../title/TitleTown';
 import './invite-signin.css';
 
-/** What an invitation lets its friend do, as the allow list names it (player, maker, admin). */
+/**
+ * What an invitation lets its friend do, as the allow list names it. Today only a room link and a play invitation's mail
+ * open this page, so SignInScreen passes `player`.
+ */
 export type InviteRole = 'player' | 'maker' | 'admin';
 
 // Kevin, 2026-12-23: the heading names the invite's role; the board's role tags read as confusing and are left out.
