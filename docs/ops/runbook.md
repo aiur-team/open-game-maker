@@ -840,6 +840,17 @@ and New Game preflight. Release checklist cases with no check yet (create, edit 
 the first playable build) are listed as unchecked, and so is the chat of an unfinished task, which is checked by hand
 (see `--open-job` below). Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket for the ticket chat item.
 
+Four items can't run by themselves: `chat-executor` and `voice-executor` belong to the instance owner, `chat-ticket`
+needs a running worker, and `executor-notify` needs the aiur service. When the report lists one as unchecked, a person
+checks it on the preview and records it. The deploy commands refuse the version until then:
+
+```bash
+ops/bin/ogm-qa-hand-record <sha> chat-executor --by <who> --proof <picture, recording or log>
+```
+
+A record holds for that exact SHA and ends with it. The tool refuses while the preview serves another version, and it
+never covers a failed item.
+
 When auto-update is in preview-only mode (`OGM_PREVIEW_ONLY=1`), the same unit also runs
 `ogm-qa-review-hook <have> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game
 visibility every deploy. Changes to matching paths additionally check creator review, creator ticket-chat delivery,
