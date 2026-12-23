@@ -87,6 +87,7 @@ function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
       backdropClassName="job-conversation-backdrop"
       title={job.plan.title}
       className="conversation-dialog ticket-conversation-dialog ticket-chat job-conversation-models"
+      theme="dark"
       onClose={close}
       renderHeading={(_title, id) => (
         <>

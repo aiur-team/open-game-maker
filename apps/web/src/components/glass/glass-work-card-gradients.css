@@ -194,7 +194,8 @@
 }
 
 /* Light themes glow brighter (their own background colours). Resources keeps its dark board in every theme. */
-:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .ogm-work-card-media[data-fallback] {
+:is([data-ogm-theme='light'], [data-ogm-theme='prism'])
+  .ogm-work-card-media[data-fallback]:where(:not([data-ogm-theme='dark'] *)) {
   --ph-pink: color-mix(in oklab, var(--ogm-work-card-glow-1) 72%, var(--ph-light));
   --ph-gold: color-mix(in oklab, var(--ogm-work-card-glow-2) 62%, var(--ph-pink));
   --ph-mint: var(--ogm-work-card-glow-3);
@@ -206,7 +207,7 @@
   --ph-sink: 62%;
   --ph-table-sink: 0%;
 }
-[data-ogm-theme='prism'] .ogm-work-card-media[data-fallback] {
+[data-ogm-theme='prism'] .ogm-work-card-media[data-fallback]:where(:not([data-ogm-theme='dark'] *)) {
   --ph-pink: color-mix(in oklab, var(--ogm-work-card-glow-2) 72%, var(--ph-light));
   --ph-gold: color-mix(in oklab, var(--ogm-role-create) 62%, var(--ph-pink));
 }

@@ -83,6 +83,7 @@ function TaskWindow({
       backdropClassName={`job-conversation-backdrop${desktop ? ' wide history-desk tk-scrim' : ''}`}
       closeOnBackdrop={desktop}
       inert={covered || underMenu}
+      theme="dark"
       onClose={onClose}
       renderHeading={(_title, titleId) => (
         <TicketConversationBody

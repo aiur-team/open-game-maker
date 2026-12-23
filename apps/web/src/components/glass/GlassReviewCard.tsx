@@ -157,7 +157,12 @@ export function GlassReviewFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="history-part ogm-board review-card-root" inert={covered} aria-hidden={covered || undefined}>
+    <div
+      className="history-part ogm-board review-card-root"
+      data-ogm-theme="dark"
+      inert={covered}
+      aria-hidden={covered || undefined}
+    >
       <article
         className={`rv pane strong ${answered ? 'sent' : ''}`}
         aria-label={title}
@@ -258,6 +263,7 @@ export function GlassReviewViewer({
       onClose={onClose}
       placement="fullscreen"
       className="ogm-board history-part review-viewer-root"
+      theme="dark"
       heading={(titleId) => (
         <div className="vw-x">
           <span id={titleId} className="review-visually-hidden">

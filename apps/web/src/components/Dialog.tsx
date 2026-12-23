@@ -23,6 +23,7 @@ export function Dialog({
   heading,
   inline,
   part,
+  theme,
   children,
   closeOnBackdrop = false,
   role = 'dialog',
@@ -41,6 +42,8 @@ export function Dialog({
   /** Keep a dialog inside its overlay host's stacking context. */
   inline?: boolean;
   part?: string;
+  /** `dark` for a dialog whose board is dark in every theme: tokens.css and glass-tokens.css give it their dark values. */
+  theme?: 'dark';
   children?: ReactNode;
   closeOnBackdrop?: boolean;
   /** `alertdialog` for a question that interrupts (a destructive confirm). */
@@ -137,6 +140,7 @@ export function Dialog({
         inert={inert}
         className={className}
         data-part={part}
+        data-ogm-theme={theme}
         role={role}
         tabIndex={-1}
         onKeyDown={onKeyDown}

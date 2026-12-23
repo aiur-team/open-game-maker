@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { linkedRoundTask, taskCommandId, taskItem } from './support/task-fixtures';
+import { expectSameInEveryTheme } from './support/themes';
 
 const helmId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 const cellarId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e70';
@@ -244,6 +245,7 @@ test('uses request scope from the current screen and keeps verdicts with the rig
   await expect(choice).toBeVisible();
   await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   await expect(list.getByText('Other answer')).toHaveCount(0);
+  await expectSameInEveryTheme(page, list);
   await expect(list.getByRole('button', { name: /^Which knight/ })).toHaveCount(0);
   await page.goto(`/g/${helmId}?mode=edit&test`);
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
@@ -348,6 +350,7 @@ test('shows the pending and answered states when a task decision is made', async
   await row.click();
   const decision = tasks.getByRole('article', { name: 'Which forest?' });
   await expect(decision).not.toContainText(forestId);
+  await expectSameInEveryTheme(page, tasks);
   await decision.getByRole('button', { name: 'B, thumbs up' }).click();
   await expect(decision.getByRole('button', { name: 'B, thumbs up' })).toHaveAttribute('aria-pressed', 'true');
   await decision.getByRole('button', { name: 'Send review' }).click();

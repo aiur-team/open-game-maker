@@ -152,7 +152,11 @@ export function BuildChatDock() {
   return (
     <ChatCovered value={covered}>
       <aside className="build-chat-dock" data-state={dock.view}>
-        <GlassPane className={chatOpen ? 'build-chat-panel ticket-chat' : 'build-chat-panel'} strong>
+        <GlassPane
+          className={chatOpen ? 'build-chat-panel ticket-chat' : 'build-chat-panel'}
+          data-ogm-theme={chatOpen ? 'dark' : undefined}
+          strong
+        >
           {chatOpen ? (
             <>
               <GlowBackdrop presentation="canvas" />

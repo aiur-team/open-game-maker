@@ -2,7 +2,8 @@
  * The approved PR 3149 ticket chat, copied from docs/design/ux-canvas/project/TicketChat.dc.html (helmet line 16:
  * .ticket-title, .chat-switch) and WorkflowProgress.dc.html (lines 30-40: .chat-pane, .chat-header, .pane-tabs,
  * .chat-thread, .chat-composer; lines 77 and 82: the 420px pane from 700px up), with chat.css's .ticket-image-nav
- * and .chat .msg fills. `.ticket-chat` marks the host: the Edit chat pane, the in-play chat and the task window.
+ * and .chat .msg fills. `.ticket-chat` marks the host: the Edit chat pane, the in-play chat and the task window. The
+ * boards are dark in every theme, so each host carries data-ogm-theme='dark'.
  */
 .ticket-chat-header {
   position: relative;
@@ -50,10 +51,6 @@
   font: 600 calc(18px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-display);
   text-shadow: none;
 }
-/* The picture is dark in every theme. */
-.ticket-chat-header[data-image] .ticket-chat-title {
-  color: var(--access-art-9);
-}
 .ticket-chat-title > span {
   display: -webkit-box;
   overflow: hidden;
@@ -86,6 +83,7 @@
 
 .ticket-chat {
   isolation: isolate;
+  color: var(--ink);
 }
 
 .ticket-chat > .canvas-glow-backdrop {
@@ -130,13 +128,6 @@
 /* Bubbles are flat like every other card (Kevin 12-18: "remove all grey background gradients from all cards"). */
 .ticket-chat .ogm-message-agent {
   background: var(--ogm-component-voice-card-fill);
-}
-
-/* The board's dark fill is for dark themes: under a light theme's dark words it could not be read. */
-:root:is([data-ogm-theme='light'], [data-ogm-theme='prism'])
-  .ticket-chat
-  :is(.ogm-message-agent, .build-chat-row.media) {
-  background: var(--ogm-component-message-agent-fill);
 }
 
 .ticket-chat .ogm-message-self {

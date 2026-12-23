@@ -5,6 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installBuildRoutes, job, message, openBuildChat } from './support/build-chat-fixtures';
 import { installGameApi } from './support/mock-game-api';
+import { expectSameInEveryTheme } from './support/themes';
 
 // #3662: messages showed through the title, buttons and tabs of a task's chat and of the in-play chat, and both titles
 // began with "Main version". One device pixel per CSS pixel keeps the comparison quick with software rendering.
@@ -41,6 +42,7 @@ test('the in-play chat names the task and keeps messages out of its header', asy
   await openBuildChat(page);
   const chat = page.locator('.build-chat-dock .build-chat-chat');
   await expectClearHeader(chat, '.ticket-chat-header', '.ticket-chat-tabs', job.plan.title);
+  await expectSameInEveryTheme(page, page.locator('.build-chat-panel'));
 });
 
 // Kevin, 2026-12-22: "pin message chats to the bottom in all contexts", and the switch "to take up full width".

@@ -47,6 +47,7 @@ export function RequestListFrame({
       ref={page}
       inert={underMenu}
       className="studio-reviews-page g task-screen request-screen"
+      data-ogm-theme="dark"
       modalTitleId={titleId}
       data-task-scope={scope}
       data-studio-menu-boundary

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
+import { expectSameInEveryTheme } from './support/themes';
 import { gameId, installApi } from './support/ticket-detail-fixtures';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -98,6 +99,23 @@ test('keeps a long review dock usable in landscape', async ({ page, baseURL }, t
   });
   await expect(pending.getByRole('textbox', { name: 'Review note' })).toBeInViewport({ ratio: 1 });
   await expect(fold).toBeInViewport({ ratio: 1 });
+});
+
+test('looks the same in every theme', async ({ page, baseURL }, testInfo) => {
+  if (testInfo.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 900 });
+  await installAuthRoutes(page, { signedIn: true });
+  await installApi(page, { hasFiledJob: false });
+  const { command } = await installAnswerRoutes(page, baseURL);
+  await page.goto(`/all/activity?game=${gameId}`);
+  await page.getByRole('button', { name: 'Timeline' }).click();
+  await page.getByRole('button', { name: /^Forest backdrop,/ }).click();
+  const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
+  const pending = conversation.getByRole('article', { name: command.question });
+  await expect(pending).toBeVisible();
+  await expect(conversation.locator('.past-w').first()).toBeVisible();
+  await expectSameInEveryTheme(page, conversation);
+  await pending.getByRole('button', { name: 'Open A: Blue forest' }).click();
+  await expectSameInEveryTheme(page, page.getByRole('dialog', { name: 'Blue forest' }));
 });
 
 async function installAnswerRoutes(page: Page, baseURL?: string) {

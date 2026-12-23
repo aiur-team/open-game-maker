@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { mockGamesRoutes } from './fixtures/games-routes';
 import { installGameApi } from './support/mock-game-api';
+import { expectSameInEveryTheme } from './support/themes';
 import { bridgeState } from './support/visibility';
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -125,6 +126,7 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
   ).toBe(true);
   // Kevin 2026-12-22: "replace message button with menu top right". The pane covers the page's own menu.
   await expectMenuOverChat(page, chat);
+  await expectSameInEveryTheme(page, chat);
   // The board's Back closes the pane; no chat bubble or X floats over the open ticket chat.
   await expect(page.locator('.edit-workspace-chat-bubble')).toHaveCount(0);
   const bounds = await chat.evaluate((el) => {
