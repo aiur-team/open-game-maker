@@ -367,8 +367,15 @@ Lock the backdrop and each transparent cut-out image as separate assets. Add the
     "portrait": { "fit": "contain", "anchor": [0.5, 0.5] }
   },
   "items": [
-    { "id": "oak-1", "assetId": "oak-cutout", "position": [240, 180, 0], "rotation": [0, 0, 0],
-      "scale": [1, 1, 1], "layer": "mid", "parallax": 0.5 }
+    {
+      "id": "oak-1",
+      "assetId": "oak-cutout",
+      "position": [240, 180, 0],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "layer": "mid",
+      "parallax": 0.5
+    }
   ],
   "terrain": [],
   "lighting": "warm-forest",
@@ -441,8 +448,9 @@ if (initials != null) saveInitials(initials);
 Choose `kind` from `initials`, `name` and `code`, and pass a `maxLength` from 1 to 256 Unicode code points. Initials and
 names use a QWERTY grid with Shift and Space. A typed name keeps its case and can have hyphens and apostrophes; initials
 and codes come in capitals. An accented letter becomes its plain one, and anything else the kind doesn't take is dropped.
-Code entry includes a number row. Pass `charset` to set the available characters and `initial` to prefill the entry. The
-heading says what the kind asks for ("Your name"); pass `title` (up to 60 characters, a longer one is ignored) when the
+Code entry includes a number row. Pass `charset` to set the available characters and `initial` to prefill the entry. A
+set with more than ten letters gets the same QWERTY grid: digits in their own row, Shift when the set has both cases, and
+up to 27 symbols behind a key. A smaller set keeps your order. The heading says what the kind asks for ("Your name"); pass `title` (up to 60 characters, a longer one is ignored) when the
 text is for someone or something else, such as "Your ship's name". Declare the kinds your portable game uses in
 `portable.text`.
 
@@ -463,6 +471,7 @@ panel's `id` and `visible` flag; optional `values` maps declared control IDs to 
 For example, `host.editor.setPanels([{ id: 'tuning', visible: true, values: { 'hero.speed': 4 } }])` shows the
 tuning panel with the restored speed. These values are session display state; persist changes through the design/save
 flow. Undeclared panel and control IDs are ignored, and hidden panels are removed from the editor rail.
+
 # Screen parity parts
 
 Screens compared with an approved design can expose their current visible bounds to capture tools with `reportParts(() => ({ board: { x, y, w, h } }))`. Coordinates are CSS pixels relative to the game frame. Return fresh bounds after layout changes, and call the returned cleanup function when the screen unmounts. Project Three.js objects into the game-frame viewport before reporting their bounds.

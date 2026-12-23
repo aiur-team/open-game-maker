@@ -199,6 +199,7 @@ export const TEXT_ENTRY_CSS = `
   background: var(--te-card-gloss), var(--te-card-fill);
   -webkit-tap-highlight-color: transparent;
 }
+.ogm-handheld-text-entry .ogm-text-entry-key[hidden] { display: none; }
 .ogm-text-entry-field:focus-within,
 .ogm-text-entry-field[data-waiting],
 .ogm-text-entry-cancel:focus-visible,
@@ -295,6 +296,12 @@ export const TEXT_ENTRY_CSS = `
   .ogm-handheld-text-entry { --te-letter: 32px; --te-letter-pad: 14px; }
   .ogm-text-entry-grid { gap: 4px; }
   .ogm-text-entry-footer { gap: 12px; }
+}
+/* On a phone held sideways, a keyboard with a row of digits still fits without scrolling. */
+@media (max-height: 440px) {
+  .ogm-handheld-text-entry .ogm-text-entry-key {
+    height: clamp(30px, calc((100cqh - 194px) / var(--te-rows) - 6px), var(--te-key-height));
+  }
 }
 /* A phone held sideways can have less than two rows left above its keyboard: then everything stands in one. */
 @container ogm-text-entry (max-height: 125px) {

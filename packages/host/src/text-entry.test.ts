@@ -65,11 +65,11 @@ describe('text entry', () => {
     expect(grid.value).toBe('KeV');
   });
 
-  it('navigates to the double-width Done cell from either column above it', () => {
+  it('reaches the wide Done key from every letter above it', () => {
     const grid = createTextEntry({ kind: 'code', maxLength: 4 });
 
-    for (const digit of ['2', '3']) {
-      grid.select(grid.cells.findIndex((cell) => cell.action === 'type' && cell.character === digit));
+    for (const letter of ['Z', 'M']) {
+      grid.select(grid.cells.findIndex((cell) => cell.action === 'type' && cell.character === letter));
       grid.onButton('down');
       expect(grid.cells[grid.selected]?.action).toBe('done');
     }
@@ -91,6 +91,83 @@ describe('text entry', () => {
     expect(grid.onButton('confirm')).toBe('type');
     expect(grid.full).toBe(true);
     expect(grid.value).toBe('𠮷');
+  });
+});
+
+describe("the keyboard for a game's own characters (#3833)", () => {
+  /* What Blobs asks for: its room codes can be whole links. */
+  const link = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_/.:[]';
+  const open = (charset?: string) => createTextEntry({ kind: 'code', maxLength: 256, charset });
+  const rows = (entry: ReturnType<typeof open>, page: 'letters' | 'symbols' = 'letters') => {
+    const shown = entry.cells.filter((cell) => cell.page === undefined || cell.page === page);
+    return [...new Set(shown.map((cell) => cell.row))].sort().map((row) =>
+      shown
+        .filter((cell) => cell.row === row)
+        .sort((one, other) => one.column - other.column)
+        .map((cell) => (cell.action === 'type' ? cell.character : `<${cell.action}>`))
+        .join(''),
+    );
+  };
+  const choose = (entry: ReturnType<typeof open>, key: string) =>
+    entry.select(entry.cells.findIndex((cell) => (cell.action === 'type' ? cell.character : cell.action) === key));
+
+  it('has digits on their own row, QWERTY letters once, and symbols behind a key', () => {
+    const entry = open(link);
+    expect(rows(entry)).toEqual(['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', '<shift>ZXCVBNM<delete>', '<symbols><done>']);
+    expect(rows(entry, 'symbols')).toEqual(['1234567890', '-_/.:[]<delete>', '<symbols><done>']);
+  });
+
+  it('types both cases and the symbols, and comes back to the letters', () => {
+    const entry = open(link);
+    choose(entry, 'K');
+    choose(entry, 'shift');
+    choose(entry, 'K');
+    choose(entry, 'symbols');
+    expect(entry.page).toBe('symbols');
+    choose(entry, '/');
+    choose(entry, 'symbols');
+    expect(entry.page).toBe('letters');
+    choose(entry, '7');
+    expect(entry.value).toBe('Kk/7');
+  });
+
+  it('moves between the keys on the screen, never onto one that is away', () => {
+    const entry = open(link);
+    const at = () => entry.cells[entry.selected]!;
+    choose(entry, 'symbols');
+    entry.onButton('up');
+    expect(at()).toMatchObject({ character: '-', page: 'symbols' });
+    entry.onButton('right');
+    expect(at()).toMatchObject({ character: '_' });
+    // Two rows have no symbol here.
+    entry.onButton('up');
+    expect(at()).toMatchObject({ character: '3' });
+    entry.onButton('down');
+    expect(at()).toMatchObject({ character: '-' });
+  });
+
+  it('shows only what the code can have', () => {
+    expect(rows(open('ABCDEFGHJKMNPQRSTUVWXYZ23456789'))).toEqual([
+      '23456789',
+      'QWERTYUP',
+      'ASDFGHJK',
+      'ZXCVBNM<delete>',
+      '<done>',
+    ]);
+    expect(rows(open('abcdefghijklmnopqrstuvwxyz '))).toEqual([
+      'qwertyuiop',
+      'asdfghjkl',
+      'zxcvbnm<delete>',
+      ' <done>',
+    ]);
+    expect(rows(open())).toEqual(['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM<delete>', '<done>']);
+  });
+
+  it("keeps a small set, and one that a keyboard cannot hold whole, in the game's own order", () => {
+    expect(rows(open('BA1'))).toEqual(['BA1<delete><done>']);
+    const mixed = open('ABCDEFGHIJKLx');
+    expect(mixed.cells.filter((cell) => cell.action === 'type')).toHaveLength(13);
+    expect(mixed.cells.some((cell) => cell.action === 'shift')).toBe(false);
   });
 });
 

@@ -82,6 +82,7 @@ export function mountTextEntry(
     if (effect === 'accept' || effect === 'cancel') return finish(effect === 'accept' ? model.value : null);
     view.showValue(model.value, model.full);
     view.showCase(model.lowercase);
+    view.showPage(model.page);
     view.focusKey(model.selected);
   }
 

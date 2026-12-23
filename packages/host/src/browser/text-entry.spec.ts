@@ -32,7 +32,7 @@ async function pressPad(page: Page, button: keyof typeof PAD) {
 }
 
 interface FixtureOptions {
-  text?: 'initials' | 'name';
+  text?: 'initials' | 'name' | 'code';
   /** The Mini has nothing but its buttons. Everything else follows what the player used last. */
   tier?: 'mini' | 'web';
   /** `script` opens the entry without a press or a tap, as a game does that asks by itself. */
@@ -40,13 +40,13 @@ interface FixtureOptions {
 }
 
 async function openFixture(page: Page, { text = 'initials', tier = 'mini', by = 'mouse' }: FixtureOptions = {}) {
-  await page.goto(`/?template=menu&tier=${tier}&textEntry=${text === 'name' ? 'name' : '1'}`);
+  await page.goto(`/?template=menu&tier=${tier}&textEntry=${text === 'initials' ? '1' : text}`);
   await expect.poll(() => page.evaluate(() => window.__host.ready[0]?.id)).toBe('menu-fixture');
   const game = page.frameLocator('iframe[title="Game"]');
   const play = game.locator('#play[data-gm-focus]');
   const entry = game.getByRole('button', { name: `Enter ${text}` });
   const result = game.locator('#initials-result');
-  const title = text === 'name' ? "Your ship's name" : 'Your initials';
+  const title = { name: "Your ship's name", initials: 'Your initials', code: 'Enter code' }[text];
   const dialog = page.getByRole('dialog', { name: title });
   const open = async (way: FixtureOptions['by']) => {
     if (way === 'mouse') await entry.click();
@@ -149,6 +149,59 @@ test('follows what the player used last, in the middle of a name', async ({ page
   await expect(field).toHaveValue('MarigoldW');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(result).toHaveText('Cancelled');
+});
+
+// Kevin, 2026-12-23, on a room code in Blobs: "onscreen keyboard shown even though on desktop", "not even querty".
+test('takes a room code from the keyboard in a narrow window, and gives a controller a real keyboard', async ({
+  page,
+}, testInfo) => {
+  await injectPad(page);
+  await page.setViewportSize({ width: 420, height: 800 });
+  const { dialog, field, open, result } = await openFixture(page, { text: 'code', tier: 'web' });
+  const key = (name: string) => dialog.getByRole('button', { name, exact: true });
+  const shot = async (name: string) => {
+    const path = testInfo.outputPath(`${name}.png`);
+    await page.screenshot({ path });
+    await testInfo.attach(name, { path, contentType: 'image/png' });
+  };
+  await expect(field).toBeFocused();
+  await expect(key('Q')).toBeHidden();
+  await shot('code-computer-narrow');
+  await page.keyboard.insertText('https://play.test/join/aB_9');
+  await page.keyboard.press('Enter');
+  await expect(result).toHaveText('https://play.test/join/aB_9');
+
+  await pressPad(page, 'up');
+  await open('script');
+  await expect(key('Q')).toBeVisible();
+  await expect(key('q')).toHaveCount(0);
+  for (const [name, width, height] of [
+    ['phone', 390, 844],
+    ['sideways', 844, 390],
+    ['handheld', 640, 480],
+    ['computer', 1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await readable(dialog, height), name).toEqual({ apart: true, inside: true, whole: true });
+    const grid = dialog.getByRole('group', { name: 'Keyboard' });
+    expect(await grid.evaluate((keys) => keys.scrollHeight <= keys.clientHeight), `${name} without scrolling`).toBe(
+      true,
+    );
+    await shot(`code-${name}`);
+  }
+  const press = async (...buttons: (keyof typeof PAD)[]) => {
+    for (const button of buttons) await pressPad(page, button);
+  };
+  // From 1 past Q, A and Shift to the key that brings the symbols, then up to them.
+  await press('down', 'down', 'down', 'down', 'south');
+  await expect(key('Q')).toBeHidden();
+  await expect(key('Letters')).toBeFocused();
+  await shot('code-computer-symbols');
+  await press('up', 'south', 'down', 'south');
+  await expect(key('Symbols')).toBeFocused();
+  await press('up', 'south', 'up', 'up', 'south', 'up', 'south');
+  await pressPad(page, 'start');
+  await expect(result).toHaveText('-q1');
 });
 
 test('returns the result to SDK mount before the game signals Ready', async ({ page }) => {

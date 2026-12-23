@@ -74,6 +74,7 @@ export function createGlassTextEntry(document: Document, options: GlassTextEntry
   root.setAttribute('aria-label', options.title);
   root.setAttribute('aria-modal', 'true');
   root.style.setProperty('--te-slots', String(options.maxLength));
+  root.style.setProperty('--te-rows', String(Math.max(...options.cells.map((cell) => cell.row)) + 1));
 
   const glows = part(document, 'div', 'glows');
   glows.setAttribute('aria-hidden', 'true');
@@ -107,6 +108,7 @@ export function createGlassTextEntry(document: Document, options: GlassTextEntry
     root,
     field,
     showCase: keys.showCase,
+    showPage: keys.showPage,
     focusKey: keys.focus,
     /** The letters for a controller. Fingers and keys get the field alone. */
     showInput(input: ControlInputModality) {

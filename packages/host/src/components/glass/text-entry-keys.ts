@@ -32,8 +32,13 @@ export function createTextEntryKeys(
     key.tabIndex = -1;
     key.style.gridRow = String(cell.row + 1);
     key.style.gridColumn = `${cell.column + 1} / span ${cell.width}`;
-    const drawn = cell.action !== 'type' ? KEYS[cell.action] : cell.character === ' ' ? KEYS.space : undefined;
-    if (drawn) {
+    key.hidden = cell.page === 'symbols';
+    const action = cell.action === 'type' && cell.character === ' ' ? 'space' : cell.action;
+    const drawn = action === 'type' || action === 'symbols' ? undefined : KEYS[action];
+    if (action === 'symbols') {
+      key.textContent = '#+=';
+      key.setAttribute('aria-label', 'Symbols');
+    } else if (drawn) {
       key.innerHTML = drawn.icon;
       key.setAttribute('aria-label', drawn.label);
     } else if (cell.action === 'type') {
@@ -51,8 +56,21 @@ export function createTextEntryKeys(
 
   let selected: HTMLButtonElement | undefined;
   let lowercase = false;
+  let shown: 'letters' | 'symbols' = 'letters';
   return {
     grid,
+    /** Symbols stand in the place of the letters, and the key that brought them brings the letters back. */
+    showPage(page: 'letters' | 'symbols') {
+      if (shown === page) return;
+      shown = page;
+      cells.forEach((cell, index) => {
+        const key = keys[index]!;
+        key.hidden = cell.page !== undefined && cell.page !== page;
+        if (cell.action !== 'symbols') return;
+        key.textContent = page === 'symbols' ? 'ABC' : '#+=';
+        key.setAttribute('aria-label', page === 'symbols' ? 'Letters' : 'Symbols');
+      });
+    },
     showCase(nextLowercase: boolean) {
       if (lowercase === nextLowercase) return;
       lowercase = nextLowercase;
