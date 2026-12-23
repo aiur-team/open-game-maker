@@ -148,6 +148,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private readonly matchAwayHolds = new Map<string, number>();
   private readonly matchPausePositions = new Map<string, number>();
   private matchProbeAt = 0;
+  private matchProbedAgain = false;
   private readonly matchLateUsers = new Set<string>();
   private matchPauseTick = 0;
   private matchResumeRequested = false;
@@ -762,9 +763,10 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   /** Asks every seat for its tick again, so the boundary lead covers only the time since this probe. */
-  private probeMatchPositions(): void {
+  private probeMatchPositions(again = false): void {
     this.matchPausePositions.clear();
     this.matchProbeAt = Date.now();
+    this.matchProbedAgain = again;
     this.broadcast('net.pause.probe', { epoch: this.state.epoch });
     this.matchProbeTimer?.clear();
     this.matchProbeTimer = this.clock.setTimeout(() => this.fallBackFromSilentProbe(), MATCH_PROBE_TIMEOUT_MS);
@@ -817,8 +819,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (epoch === this.state.epoch) client.userData = { ...client.userData, barrier: true };
     if (!this.matchUsesBarrier || !this.state.matchPausedBy || this.state.pausedAt !== 0 || epoch !== this.state.epoch)
       return;
-    const seat = this.seatFor(client);
-    if (!seat || seat.forfeited) return;
+    if (this.seatFor(client)?.forfeited !== false) return;
     const maxRoomTick = tickAt(this.state, Date.now()) + SIM_TICK_HZ;
     this.matchPausePositions.set(client.sessionId, Math.min(tick, maxRoomTick));
     this.prepareMatchWhenPositionsReady(true);
@@ -827,11 +828,12 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private prepareMatchWhenPositionsReady(answered = false): void {
     if (!this.matchUsesBarrier || !this.state.matchPausedBy || this.state.pausedAt !== 0) return;
     const players = this.matchPages();
-    if (players.length === 0) return;
+    if (players.length === 0 || this.anySeatOffline()) return;
     if (players.some((peer) => !this.matchPausePositions.has(peer.sessionId))) return;
-    if (this.anySeatOffline()) return;
-    // The page it waited for has gone. The games stand still since they answered: counted from then, the stop is far off.
-    if (!answered && Date.now() - this.matchProbeAt > 1_000) return this.probeMatchPositions();
+    // The games stand still since they answered, and a stop counted from old answers lies far ahead of them. So the room
+    // asks again, but only once for a late answer: a page can always be this slow (#3352).
+    if (Date.now() - this.matchProbeAt > 1_000 && !(answered && this.matchProbedAgain))
+      return this.probeMatchPositions(answered);
     const leadTicks = Math.max(12, Math.ceil(((Date.now() - this.matchProbeAt) * SIM_TICK_HZ) / 1000) + 6);
     this.matchPauseTick = Math.max(...players.map((peer) => this.matchPausePositions.get(peer.sessionId)!)) + leadTicks;
     this.state.pausedAt = this.state.startAt + Math.ceil((this.matchPauseTick * 1000) / SIM_TICK_HZ);

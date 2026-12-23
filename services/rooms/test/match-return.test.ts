@@ -196,7 +196,7 @@ describe('a page that nobody looks at, but that stays connected', () => {
     await passes(31);
     expect(seatOf(room, 'guest')).toMatchObject({ connected: true, forfeited: false });
     await passes(31);
-    await waitFor(() => seatOf(room, 'guest')?.connected === false, 'sent away');
+    await waitFor(() => seatOf(room, 'guest')?.connected === false, 'sent away', 3_000);
     expect(seatOf(room, 'guest')).toMatchObject({ forfeited: true });
     await waitFor(() => room.state.matchResumeAt > 0, 'countdown for the others');
     expect(await rejectionCode(enter(room, 'guest'))).toBe('ROOM_FULL');
@@ -214,7 +214,7 @@ describe('a page that nobody looks at, but that stays connected', () => {
     unseen.send('match.pause.request', { away: true });
     await sleep(60);
     await passes(31);
-    await waitFor(() => seatOf(room, 'guest')?.connected === false, 'sent away');
+    await waitFor(() => seatOf(room, 'guest')?.connected === false, 'sent away', 3_000);
   });
 
   it('has all of that time from the start of the match on, however long he was away in the lobby before', async () => {
@@ -233,7 +233,7 @@ describe('a page that nobody looks at, but that stays connected', () => {
     await passes(31);
     expect(seatOf(room, 'guest')).toMatchObject({ connected: true, forfeited: false });
     await passes(31);
-    await waitFor(() => seatOf(room, 'guest')?.connected === false, 'sent away');
+    await waitFor(() => seatOf(room, 'guest')?.connected === false, 'sent away', 3_000);
   });
 
   it('keeps its seat when the player resumes just before the room looks who has not stopped yet', async () => {
