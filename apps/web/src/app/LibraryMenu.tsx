@@ -24,14 +24,14 @@ export type LibraryMenuRows = {
 };
 
 type LibraryMenuProps = LibraryMenuRows &
-  Omit<ComponentPropsWithoutRef<'div'>, 'children' | 'role'> & {
-    /** Names the sheet as a dialog of its own. Over a window its shade is the dialog. */
-    label?: string;
+  Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {
     closeRef: Ref<HTMLButtonElement>;
     requests: ReactNode;
     onActivity(): void;
     onDetail(detail: 'energy' | 'bug'): void;
     onDismiss(): void;
+    /** The menu is its own dialog; over a window its shade is one already. */
+    dialog?: boolean;
     /** The detail that shows under the rows. */
     children?: ReactNode;
   };
@@ -47,12 +47,12 @@ export function LibraryMenu({
   onAsk,
   onSignOut,
   close,
-  label,
   closeRef,
   requests,
   onActivity,
   onDetail,
   onDismiss,
+  dialog,
   children,
   ...sheet
 }: LibraryMenuProps) {
@@ -68,8 +68,8 @@ export function LibraryMenu({
   return (
     <div
       {...sheet}
-      role={label ? 'dialog' : undefined}
-      aria-label={label}
+      role={dialog ? 'dialog' : undefined}
+      aria-label={dialog ? 'Menu' : undefined}
       className="studio-menu-sheet studio-library-sheet"
       onKeyDown={activateGlassOnEnter}
     >

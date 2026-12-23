@@ -764,7 +764,7 @@ export function StudioMenu() {
         <LibraryMenu
           {...menuRows}
           id="studio-menu-panel"
-          label="Menu"
+          dialog
           closeRef={libraryClose}
           requests={reviewEntry}
           onActivity={() => {
