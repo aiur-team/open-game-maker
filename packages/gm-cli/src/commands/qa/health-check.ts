@@ -670,7 +670,7 @@ export const command: GmCommand = {
             (!Number.isSafeInteger(afterRevision) || (afterRevision as number) <= (beforeRevision as number))
           )
             throw new Error('game did not acknowledge an input-driven state change');
-          await menu.tap({ timeout: 30_000 });
+          await page.getByRole('button', { name: 'Menu', exact: true }).tap({ timeout: 30_000 });
           await page
             .getByRole('dialog', { name: /^(Paused|Game menu|Menu)$/u })
             .waitFor({ state: 'visible', timeout: 15_000 });
