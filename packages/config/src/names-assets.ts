@@ -24,13 +24,6 @@ export const OGM_ASSET_ENV_NAMES: readonly EnvName[] = [
     doc: 'optional file that gets a line for each build whose CDN upload has to be repeated',
   },
   {
-    name: 'OGM_ASSET_CDN_ROOT',
-    unit: 'api',
-    kind: 'url',
-    prod: true,
-    doc: 'public CDN URL ending in /: promotions read manifests and objects only under it',
-  },
-  {
     name: 'OGM_ASSET_CDN_R2_ANALYTICS_TOKEN',
     unit: 'asset-cdn',
     kind: 'secret',

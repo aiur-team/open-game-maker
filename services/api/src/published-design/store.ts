@@ -5,6 +5,18 @@ import type { AppDeps } from '../app/types.js';
 import { type BaseDocSource, FsBaseDocSource, withBuildWasmRuntime } from '../design/base-doc.js';
 import { publishedSnapshotWithRelease } from '../design/published-snapshot.js';
 
+/** What the studio's design route answers for a build, as prod serves it: the release's own design. */
+export async function releaseDesign(
+  deps: AppDeps,
+  source: BaseDocSource,
+  gameId: string,
+  buildId: string,
+  releaseId: string,
+): Promise<string> {
+  const { design, branchId } = await publishedSnapshotWithRelease(deps, source, gameId, buildId, releaseId);
+  return JSON.stringify(await withBuildWasmRuntime(source, gameId, { ...design, branchId }));
+}
+
 /**
  * Studio: keep the design of every game's live version in the database (#3723). Prod has neither the build folders nor
  * the draft log, so this row is the only design it can answer with. A draft or an older version is never written: the
@@ -20,9 +32,12 @@ export async function storePublishedDesigns(deps: AppDeps, source: BaseDocSource
     .all();
   for (const { gameId, releaseId, buildId } of stale) {
     try {
-      const { design, branchId } = await publishedSnapshotWithRelease(deps, source, gameId, buildId);
-      const answer = await withBuildWasmRuntime(source, gameId, { ...design, branchId });
-      const row = { gameId, releaseId, buildId, designJson: JSON.stringify(answer) };
+      const row = {
+        gameId,
+        releaseId,
+        buildId,
+        designJson: await releaseDesign(deps, source, gameId, buildId, releaseId),
+      };
       deps.db.transaction((tx) => {
         const live = tx.select({ id: schema.games.publishedReleaseId }).from(schema.games);
         if (live.where(eq(schema.games.id, gameId)).get()?.id !== releaseId) return;
