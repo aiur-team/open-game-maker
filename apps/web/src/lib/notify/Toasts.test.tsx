@@ -63,3 +63,23 @@ it('keeps a toast that says how things are for as long as they are so', () => {
   act(() => letGo());
   expect(notifyState().toasts).toEqual([]);
 });
+
+it('never stacks the same words (three failed saves showed three "Save failed" toasts, 12-23)', () => {
+  render(<Toasts />);
+  act(() => {
+    pushToast('Save failed');
+    pushToast('Save failed');
+    pushToast('Save failed');
+    pushToast('Saved on this device; waiting to sync');
+  });
+  expect(notifyState().toasts.map(({ text }) => text)).toEqual([
+    'Save failed',
+    'Saved on this device; waiting to sync',
+  ]);
+  act(() => dismissToast(notifyState().toasts[0]!.id));
+  act(() => pushToast('Save failed'));
+  expect(notifyState().toasts.map(({ text }) => text)).toEqual([
+    'Saved on this device; waiting to sync',
+    'Save failed',
+  ]);
+});

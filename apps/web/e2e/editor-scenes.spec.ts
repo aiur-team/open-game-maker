@@ -126,3 +126,21 @@ test('a creator copies, deletes and goes back in time', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('button', { name: 'Crypt hall' }).click();
   await expect(row('Crypt hall')).toContainText('Draft: empty');
 });
+
+test('a game that starts over beside an open scene gets it again', async ({ page }) => {
+  const { game } = await openSceneEditor(page, ['wall']);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('New scene').click();
+  await page.getByRole('textbox', { name: 'Scene name' }).fill('Crypt hall');
+  await page.keyboard.press('Enter');
+  await expect.poll(game).toMatchObject({ mode: 'edit', shown: 'scene-1' });
+
+  /* The page still knows the scene when it comes back, and asks for it before the new game is in Edit. */
+  await button('Menu').click();
+  await button('More').click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings/u);
+  await page.goBack();
+  await expect.poll(game).toMatchObject({ mode: 'edit', shown: 'scene-1' });
+  await expect(page.locator('.ogm-glass-toast')).toHaveCount(0);
+});
