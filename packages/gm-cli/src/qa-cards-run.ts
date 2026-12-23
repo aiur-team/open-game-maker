@@ -59,6 +59,8 @@ export async function runCardsCheck(page: Page, app: string, run: CardsRun): Pro
   served = body;
   let release = () => {};
   held = new Promise((done) => (release = done));
+  await page.reload({ waitUntil: 'commit', timeout: loadMs });
+  // Listen only from here: the old page can still ask as it goes away, which would start the clock too early (#3652).
   const requested = new Promise<number>((done) => (sent = () => done(Date.now())));
   const { first, inconclusive } = await cachedLook(page, expected, requested, loadMs, shown);
   // From here each new image takes as long as a phone on 4G, so a card that blanks while art changes shows it.
@@ -92,7 +94,7 @@ export async function runCardsCheck(page: Page, app: string, run: CardsRun): Pro
 }
 
 /*
- * Reloads /all and reads the cached cards on screen until every one the stored list names art for shows it, or until
+ * After the reload, reads the cached cards on screen until every one the stored list names art for shows it, or until
  * RELEASE_MS after the app asked for the live list. The stored list keeps no signed media URLs (#3075), so only art it
  * still names can show before the live list. Each step waits on the page, never on a clock started before the reload.
  */
@@ -103,7 +105,6 @@ async function cachedLook(
   loadMs: number,
   shown: (gameId: string, part: 'cover' | 'logo') => Promise<string>,
 ): Promise<{ first: CardPart[]; inconclusive: string | null }> {
-  await page.reload({ waitUntil: 'commit', timeout: loadMs });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const sentAt = await Promise.race([requested, new Promise<null>((done) => (timer = setTimeout(done, loadMs, null)))]);
   clearTimeout(timer);
