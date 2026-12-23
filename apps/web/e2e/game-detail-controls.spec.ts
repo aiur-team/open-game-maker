@@ -436,15 +436,16 @@ test('requests the menu already knows are in the row from its first frame', asyn
   await openBeforeReviews(page, {}, 2);
   const id = 'g_00000000-0000-4000-8000-000000000002';
   const game = { ...fixture.games.find((entry) => entry.id === 'g_2')!, id, canManageAccess: true };
-  // More than one row of games: a single one opens by itself and takes the focus, so Enter would press Close.
-  const games = fixture.games.map((entry) => (entry.id === 'g_2' ? game : entry));
-  await page.route('**/api/v1/games', (route) => route.fulfill({ json: { games } }));
+  await page.route('**/api/v1/games', (route) => route.fulfill({ json: { games: [game] } }));
   const tasks = openReviews(2).map((command) =>
     taskItem({ ...command, options: command.options as never, game_id: id, game_title: 'Goblin Cellar' }),
   );
   await page.route('**/api/v1/me/tasks*', (route) => route.fulfill({ json: { incomplete: false, tasks } }));
+  const loaded = page.waitForResponse('**/api/v1/me/tasks*');
+  // The page must not open the game by itself first: Enter would then press its Close button.
+  await page.addInitScript(() => history.replaceState({ usr: { spotlightDismissed: true }, key: 'grid', idx: 0 }, ''));
   await page.goto('/all?test');
-  await expect(page.locator('#studio-menu-requests')).toHaveText('2 tasks open', { timeout: 30_000 });
+  await loaded;
   await page.locator(`[data-game-id="${id}"] .game-tile`).focus();
   await page.keyboard.press('Enter');
   // The game's own answer never comes in this test: the count is the menu's, and nothing slides.

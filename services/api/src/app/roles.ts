@@ -8,6 +8,7 @@ export type ApiRole = (typeof API_ROLES)[number];
 
 const studio: readonly ApiRole[] = ['studio'];
 const both: readonly ApiRole[] = ['studio', 'prod'];
+const prod: readonly ApiRole[] = ['prod'];
 
 // Every route context under src/ and the roles that mount it. scanRoutes never mounts a context missing here (a stale
 // dist directory, say); test/api-roles.test.ts fails CI when a context in src/ has no entry.
@@ -68,6 +69,8 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   previews: studio,
   'promotion-releases': studio,
   promotions: both,
+  // The studio's design routes answer the same address, from the build folders.
+  'published-design': prod,
   qa: studio,
   releases: both,
   reports: studio,
