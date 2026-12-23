@@ -1,6 +1,34 @@
-import { cardById, isAtlasSpriteId, toCatalogAsset, type CatalogAsset, type CatalogIndex } from '@ogm/asset-cards';
+import {
+  cardById,
+  isAtlasSpriteId,
+  toCatalogAsset,
+  type CatalogAsset,
+  type CatalogIndex,
+  type UsedInEntry,
+} from '@ogm/asset-cards';
+import type { Context } from 'hono';
 
+import { actorFromPrincipal } from '../accounts/actor.js';
+import { requirePrincipal } from '../app/principal.js';
+import type { ApiBindings } from '../app/types.js';
+import { listGames } from '../games/games.js';
 import type { CatalogSource } from './cache.js';
+
+export type ListedUsage = <T extends { usedIn: UsedInEntry[] }>(asset: T) => T;
+
+/** Where an asset is used, in the games of this person's own list. Admins and QA read every game. */
+export function listedUsage(c: Context<ApiBindings>): ListedUsage {
+  const principal = requirePrincipal(c, ['user']);
+  const all = principal.platformRole === 'admin' || principal.platformRole === 'qa';
+  let games: Set<string | null> | undefined;
+  return (asset) => {
+    if (all || asset.usedIn.length === 0) return asset;
+    const listed = (games ??= new Set(
+      listGames(c.get('deps').db, actorFromPrincipal(principal)).map(({ slug }) => slug),
+    ));
+    return { ...asset, usedIn: asset.usedIn.filter(({ game }) => listed.has(game)) };
+  };
+}
 
 type PackUsage = { all: Set<string>; authored: Set<string> };
 const cached = new WeakMap<CatalogIndex, { source: CatalogIndex['usedIn']; packs: Map<string, PackUsage> }>();
