@@ -60,6 +60,7 @@ function addStyle(document: Document): void {
 export interface GlassTextEntryOptions extends Omit<TextEntryFieldOptions, 'label'> {
   title: string;
   cells: readonly TextEntryCell[];
+  maxLength: number;
   confirm: ConfirmPosition;
   onSelect(index: number): void;
   onCancel(): void;

@@ -166,15 +166,13 @@ export const TEXT_ENTRY_CSS = `
 [data-waiting] .ogm-text-entry-echo i { animation: ogm-text-entry-caret 1.1s step-end infinite; }
 @keyframes ogm-text-entry-caret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { [data-waiting] .ogm-text-entry-echo i { animation: none; } }
-.ogm-text-entry-note {
+.ogm-text-entry-tap {
   position: absolute;
   inset: calc(100% + 10px) 0 auto;
-  display: flex;
   font: 700 16px/1.2 var(--te-display);
   color: var(--te-ink-secondary);
 }
-.ogm-text-entry-note :last-child { margin-left: auto; }
-.ogm-text-entry-field:not([data-waiting]) .ogm-text-entry-note :first-child { display: none; }
+.ogm-text-entry-field:not([data-waiting]) .ogm-text-entry-tap { display: none; }
 .ogm-text-entry-grid {
   display: grid;
   grid-template-columns: repeat(var(--te-columns), minmax(0, 1fr));
@@ -298,9 +296,6 @@ export const TEXT_ENTRY_CSS = `
   .ogm-text-entry-grid { gap: 4px; }
   .ogm-text-entry-footer { gap: 12px; }
 }
-/* The line below the field goes where it would lie on the letters, or below what a phone's keyboard leaves free. */
-@container ogm-text-entry (max-height: 420px) { .ogm-text-entry-letters .ogm-text-entry-note { display: none; } }
-@container ogm-text-entry (max-height: 150px) { .ogm-text-entry-note { display: none; } }
 /* A phone held sideways can have less than two rows left above its keyboard: then everything stands in one. */
 @container ogm-text-entry (max-height: 125px) {
   .ogm-text-entry-typing > * {

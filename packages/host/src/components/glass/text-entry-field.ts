@@ -2,7 +2,6 @@ export interface TextEntryFieldOptions {
   label: string;
   /** What a phone's keyboard does with capitals by itself. */
   capitals: 'characters' | 'words' | 'none';
-  maxLength: number;
   onEdit(text: string, caret: number): void;
 }
 
@@ -32,16 +31,12 @@ export function createTextEntryField(document: Document, options: TextEntryField
   line.append(before, document.createElement('i'), after);
   echo.append(line);
 
-  /* Below the field: what to do until a phone's keyboard is there, and how much of the room for letters is used, which
-     the board's empty slots showed. */
-  const note = document.createElement('div');
-  note.className = 'ogm-text-entry-note';
-  note.setAttribute('aria-hidden', 'true');
-  const hint = document.createElement('span');
+  /* Below the field, until a phone's keyboard is there. */
+  const hint = document.createElement('div');
+  hint.className = 'ogm-text-entry-tap';
+  hint.setAttribute('aria-hidden', 'true');
   hint.textContent = 'Tap to type';
-  const count = document.createElement('span');
-  note.append(hint, count);
-  field.append(input, echo, note);
+  field.append(input, echo, hint);
 
   let composing = false;
   const edited = (event: Event) => {
@@ -59,7 +54,6 @@ export function createTextEntryField(document: Document, options: TextEntryField
       before.data = text.slice(0, caret);
       after.data = text.slice(caret);
       echo.toggleAttribute('data-full', full);
-      count.textContent = `${[...text].length}/${options.maxLength}`;
       const differs = input.value !== text;
       /* Some phone keyboards compose a whole word, although the field wants no suggestions. A new value in the middle of
          that makes them type it twice, so the echo shows what counts until the word is done. */
