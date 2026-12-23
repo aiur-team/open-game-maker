@@ -11,7 +11,6 @@ vi.mock('../../lib/api/session', () => ({
 }));
 
 const PATH = '/games/game/tickets/12/stills';
-const HASH = `sha256:${'a'.repeat(64)}`;
 type Media = ComponentProps<typeof VisualUpdates>['media'];
 const Section = ({ media }: { media?: Media }) => (
   <VisualUpdates {...useTaskStills(useTaskRead({ gameId: 'game', ticket: '12' }, 'owner'))} media={media} />
@@ -35,7 +34,7 @@ const still = (id: string, minutesAgo: number, lane: string) => ({
   id,
   at: new Date(Date.now() - minutesAgo * 60_000 - 5_000).toISOString(),
   lane,
-  blobId: HASH,
+  blobId: `sha256:${id.repeat(64)}`,
 });
 
 it('shows each still with its capture time, age and lane, in the feed’s order', async () => {
@@ -62,7 +61,7 @@ it('shows each still with its capture time, age and lane, in the feed’s order'
   expect(time.textContent).toMatch(/^\d{2}:\d{2}$/);
 });
 
-// The files a worker saves on the task are pictures of the same work: one section, each file once.
+// The files a worker saves on the task are pictures of the same work: one section, each picture once.
 it('puts the files saved on the task among the stills, newest first', async () => {
   const file = (id: string, minutesAgo: number, letter: string, caption: string) => ({
     id,
@@ -71,11 +70,16 @@ it('puts the files saved on the task among the stills, newest first', async () =
     caption,
     capturedAt: still(id, minutesAgo, '').at,
   });
-  const media = [file('m1', 1, 'b', 'Title card'), file('m2', 20, 'a', 'The still again')];
+  const media = [
+    { ...file('m0', 0, 'c', 'No date'), capturedAt: 'soon' },
+    file('m1', 20, 'b', 'Title card, saved first'),
+    file('m2', 1, 'b', 'Title card'),
+  ];
   show([() => Response.json({ stills: [still('a', 3, 'Tree clusters')], pending: 0 })], media);
   await screen.findByRole('img', { name: 'Tree clusters still' });
   const names = screen.getAllByRole('img').map((image) => image.getAttribute('alt'));
-  expect(names).toEqual(['Title card', 'Tree clusters still']);
+  expect(names).toEqual(['Title card', 'Tree clusters still', 'No date']);
+  expect(screen.queryByText(/Invalid|NaN/u)).toBeNull();
 });
 
 // Kevin 2026-12-22 on a task's details: "Not too much detail here. We do want to keep it relatively concise".

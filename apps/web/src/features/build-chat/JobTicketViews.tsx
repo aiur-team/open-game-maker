@@ -45,9 +45,9 @@ export function useJobTicketViews(
   const detail = useTaskDetail(read);
   const picture = useTaskPicture(task, creatorId, {
     read,
-    detail: detail.data,
+    detail,
     rows: messages,
-    canRead: data.canReadReviews,
+    canRead: data.loading ? undefined : data.canReadReviews,
   });
   const scope = JSON.stringify([creatorId, session?.session?.id, job?.gameId, job?.aiurIssueNumber, job?.id]);
   const { setReply } = layout;

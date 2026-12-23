@@ -216,8 +216,8 @@
   z-index: -1;
   inset: 0;
   background:
-    var(--ticket-image-shade),
     var(--ticket-logo, none) center bottom 3px / auto 28px no-repeat,
+    var(--ticket-image-shade),
     var(--ticket-image, none) center 52% / cover;
   content: '';
   pointer-events: none;

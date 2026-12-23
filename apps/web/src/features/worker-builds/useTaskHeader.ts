@@ -33,8 +33,9 @@ export function useGamePicture(gameId: string | undefined): HeaderPicture {
 }
 
 /**
- * The picture behind a task's title: the newest its agent took, posted in the chat or asked about. Until there is one
- * the game's own stands in (Kevin 2026-12-22). The creator's own uploads never count.
+ * The picture behind a task's title: the newest its agent took, posted in the chat or asked about. A task without one
+ * has the game's own (Kevin 2026-12-22), which waits until that is known: it would only be swapped a moment later. The
+ * creator's own uploads never count.
  */
 export function useTaskPicture(
   target: ConversationTarget | undefined,
@@ -44,28 +45,40 @@ export function useTaskPicture(
     detail,
     rows,
     canRead,
-  }: { read: TaskRead; detail?: TicketDetailView; rows: readonly StreamedChatMessage[]; canRead: boolean },
+  }: {
+    read: TaskRead;
+    detail: { data?: TicketDetailView; failed: boolean };
+    rows: readonly StreamedChatMessage[];
+    /** Whether the viewer may see the task's reviews; undefined until that is known. */
+    canRead: boolean | undefined;
+  },
 ): HeaderPicture {
   const task = target && !('source' in target) ? target : undefined;
   const game = useGamePicture(creatorId && task?.gameId);
   const stills = useTaskStills(read);
   const rounds = useQuery(ticketRounds(task?.gameId, task?.ticket, creatorId));
+  const asked = (rounds.data?.rounds ?? [])
+    .map((round) => ({ url: roundImage(round), at: round.postedAt }))
+    .filter(({ url }) => url);
   const taken = [
     ...rows.map(({ actor, kind, media, at }) => ({
       url: actor !== 'creator' && kind === 'image' ? blobUrl(media?.id) : undefined,
       at,
     })),
-    ...(detail?.media ?? []).map(({ kind, blobId, capturedAt }) => ({
+    ...(detail.data?.media ?? []).map(({ kind, blobId, capturedAt }) => ({
       url: kind === 'image' ? blobUrl(blobId) : undefined,
       at: capturedAt,
     })),
     ...(stills.data?.stills ?? []).map(({ blobId, at }) => ({ url: blobUrl(blobId), at })),
-    ...(canRead ? (rounds.data?.rounds ?? []) : []).map((round) => ({ url: roundImage(round), at: round.postedAt })),
+    ...(canRead ? asked : []),
   ].filter(({ url }) => url);
   const time = (at: string | null | undefined) => Date.parse(at ?? '') || 0;
   const newest = taken.reduce<(typeof taken)[number] | undefined>(
     (best, picture) => (!best || time(picture.at) >= time(best.at) ? picture : best),
     undefined,
   );
+  const loading = [detail, stills].some(({ data, failed }) => !data && !failed);
+  if (read.enabled && (loading || (!newest && (rounds.isPending || (canRead === undefined && asked.length > 0)))))
+    return {};
   return newest ? { image: newest.url } : game;
 }

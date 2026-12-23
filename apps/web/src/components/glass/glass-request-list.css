@@ -77,8 +77,8 @@
 /* The words stand on the picture's fade, as on Activity's cards (glass-work-card.css). */
 .task-screen .request-card :is(.task-question, .task-meta > span:not(.pill)) {
   text-shadow:
-    0 1px 2px color-mix(in srgb, var(--ogm-ground-night) 90%, transparent),
-    0 0 14px color-mix(in srgb, var(--ogm-ground-night) 85%, transparent);
+    0 1px 2px color-mix(in srgb, var(--night) 90%, transparent),
+    0 0 14px color-mix(in srgb, var(--night) 85%, transparent);
 }
 .task-screen .request-card .request-options {
   position: absolute;

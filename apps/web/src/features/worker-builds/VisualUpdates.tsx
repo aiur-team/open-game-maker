@@ -13,6 +13,8 @@ function age(at: string, readAt: number) {
   return hours < 24 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`;
 }
 
+const time = (at: string) => Date.parse(at) || 0;
+
 type Media = TicketDetailView['media'][number];
 
 function UpdateMedia({ kind, blobId, name }: { kind: Media['kind']; blobId: string; name?: string }) {
@@ -35,15 +37,16 @@ export function VisualUpdates({
   const stills = data?.stills ?? [];
   const updates = [
     ...stills.map(({ lane, ...still }) => ({ ...still, kind: 'image' as const, name: `${lane} still`, label: lane })),
-    ...media
-      .filter(({ blobId }) => !stills.some((still) => still.blobId === blobId))
-      .map(({ caption, capturedAt, ...file }) => ({
-        ...file,
-        at: capturedAt ?? '',
-        name: caption ?? undefined,
-        label: caption,
-      })),
-  ].sort((a, b) => b.at.localeCompare(a.at));
+    ...media.map(({ caption, capturedAt, ...file }) => ({
+      ...file,
+      at: capturedAt ?? '',
+      name: caption ?? undefined,
+      label: caption,
+    })),
+  ]
+    .sort((a, b) => time(b.at) - time(a.at))
+    // A file that was saved again is still one picture.
+    .filter(({ blobId }, index, all) => all.findIndex((other) => other.blobId === blobId) === index);
   if (data && !data.pending && !updates.length) return null;
   return (
     <GlassTaskSection label="Visual updates">
@@ -53,7 +56,7 @@ export function VisualUpdates({
             <figure key={id}>
               <UpdateMedia kind={kind} blobId={blobId} name={name} />
               <figcaption>
-                {at && (
+                {time(at) > 0 && (
                   <>
                     <b>
                       <time dateTime={at} title={new Date(at).toLocaleString()}>

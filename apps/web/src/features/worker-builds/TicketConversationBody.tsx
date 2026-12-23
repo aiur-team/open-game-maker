@@ -55,7 +55,8 @@ export function TicketConversationBody({
   const [rows, setRows] = useState<StreamedChatMessage[]>([]);
   const keepRows = useCallback((_job: string, messages: StreamedChatMessage[]) => setRows(messages), []);
   const count = useRequestsElsewhere(ticket, creatorId);
-  const picture = useTaskPicture(ticket, creatorId, { read, detail: detail.data, rows, canRead: data.canReadReviews });
+  const canRead = data.loading ? undefined : data.canReadReviews;
+  const picture = useTaskPicture(ticket, creatorId, { read, detail, rows, canRead });
   const title = detail.data?.title ?? ticket.title;
   const game = task && `/g/${encodeURIComponent(task.gameId)}`;
   const details = task && (

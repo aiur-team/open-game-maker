@@ -50,6 +50,10 @@
   font: 600 calc(18px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-display);
   text-shadow: none;
 }
+/* The picture is dark in every theme. */
+.ticket-chat-header[data-image] .ticket-chat-title {
+  color: var(--access-art-9);
+}
 .ticket-chat-title > span {
   display: -webkit-box;
   overflow: hidden;
@@ -78,7 +82,6 @@
 
 .ticket-chat-tabs > .ogm-glass-segmented > button[aria-pressed='true'] {
   background: var(--ogm-ink-ink);
-  color: var(--ogm-ink-dark);
 }
 
 .ticket-chat {
