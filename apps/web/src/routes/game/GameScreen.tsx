@@ -489,12 +489,9 @@ export function GameScreen({
   if (updateGate.current.scope !== launchScope) updateGate.current = { scope: launchScope, opened: false };
   const releaseUnchecked =
     publishedSlice && !updateGate.current.opened && (!design.isFetchedAfterMount || design.isError || !publishedBuild);
-  const snapshotCandidate = releaseUnchecked
-    ? undefined
-    : canEdit && !publishedBuild && adopted?.gameId === gameId && adopted.branch === branch
-      ? adopted.snapshot
-      : design.data?.snapshot;
-  const activeSnapshot = useStableLaunchSnapshot(launchScope, snapshotCandidate);
+  const isAdopted = canEdit && !publishedBuild && adopted?.gameId === gameId && adopted.branch === branch;
+  const snapshotCandidate = releaseUnchecked ? undefined : (isAdopted ? adopted : design.data)?.snapshot;
+  const [activeSnapshot, editing] = useStableLaunchSnapshot(launchScope, snapshotCandidate, mode === 'edit');
   if (activeSnapshot && !accessPending && (canInspect || !design.isFetching)) updateGate.current.opened = true;
   const unavailableSliceBuild =
     isSlice &&
@@ -1494,6 +1491,7 @@ export function GameScreen({
     previewOnly: otherBuild ? false : sidePreview,
     source: otherBuild ? undefined : previewSource,
     frameRef,
+    editing,
     setAdopted,
   });
   const lastEdit = useLastEdit(sessionStore, gameId, branch);
@@ -2372,7 +2370,7 @@ export function GameScreen({
     onPlay: playFromEditor,
     playing: previewPlaying,
     onEdit: () => [arena.stop(editorShell), setEditorPlaying(false)],
-    saved: savedLabel(editStartup ?? sessionView?.saved),
+    saved: savedLabel(editStartup === 'retrying' ? sessionView?.saved : (editStartup ?? sessionView?.saved)),
     /* Without a session there is no shell, and the plain bar's Back would cover the Scenes button. */
     onBack: (editorShell ? sessionView : panelEditor) ? () => void navigate('/all') : undefined,
     title: game.data?.title,
@@ -2654,7 +2652,7 @@ function savedLabel(saved: EditorSessionState['saved'] | undefined): string {
     case 'saving':
       return 'Saving…';
     case 'retrying':
-      return 'Not saved, retrying…';
+      return 'Not saved yet';
     case 'not-saved':
       return 'Not saved';
     case 'read-only':
