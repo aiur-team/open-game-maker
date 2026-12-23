@@ -1,4 +1,5 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import sharp from 'sharp';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { openReadyGame } from './support/ready-game';
@@ -120,6 +121,33 @@ const hiddenLinks = (list: Locator) =>
     }).length;
   });
 
+/**
+ * How much the rows change the heading's and the button's own patch of the screen (0 to 255), and whether a press there
+ * would open a row's link.
+ */
+async function rowsBehind(page: Page, panel: Locator, part: Locator) {
+  const { x, y, width, height } = (await part.boundingBox())!;
+  const clip = { x: x - 4, y: y - 4, width: width + 8, height: height + 8 };
+  const rows = panel.locator('.mf-body > *');
+  const pixels = async () =>
+    sharp(await page.screenshot({ clip }))
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+  const link = await page.evaluate(
+    ({ x, y, width, height }) =>
+      [0, 0.25, 0.5, 0.75, 1].some((across) =>
+        [0, 0.5, 1].some((down) => document.elementFromPoint(x + width * across, y + height * down)?.closest('li')),
+      ),
+    clip,
+  );
+  const shown = await pixels();
+  await rows.evaluateAll((all) => all.forEach((row) => ((row as HTMLElement).style.visibility = 'hidden')));
+  const bare = await pixels();
+  await rows.evaluateAll((all) => all.forEach((row) => ((row as HTMLElement).style.visibility = '')));
+  return { link, change: shown.reduce((most, value, index) => Math.max(most, Math.abs(value - bare[index]!)), 0) };
+}
+
 /* #3833, Kevin: "more clearly indicated scrolling via blurred gradient transition", "allow to expand to see more". */
 test('Credits show that they go on, open to the full height and turn page by page', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport itself');
@@ -176,6 +204,18 @@ test('Credits show that they go on, open to the full height and turn page by pag
     await settle(list);
     for (const line of await clearLines(panel)) read.add(line);
     await shot('open', width);
+    /* Wherever the list stands, no name lies behind the heading or the button. */
+    const start = await list.evaluate((element) => element.scrollTop);
+    for (const at of [0, 40, 80, 120]) {
+      await list.evaluate((element, top) => element.scrollTo({ top }), at);
+      await settle(list);
+      for (const part of [panel.getByRole('heading', { name: 'Credits' }), more]) {
+        const { link, change } = await rowsBehind(page, panel, part);
+        expect(link, `a link behind it at ${at}`).toBe(false);
+        expect(change, `rows behind it at ${at}`).toBeLessThan(16);
+      }
+    }
+    await list.evaluate((element, top) => element.scrollTo({ top }), start);
     /* Every press shows new lines and none is skipped, until the last one stands clear of the band. */
     for (let press = 0; press < 8 && (await foot.getAttribute('inert')) === null; press += 1) {
       const before = await list.evaluate((element) => element.scrollTop);

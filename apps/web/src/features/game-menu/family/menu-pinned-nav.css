@@ -28,16 +28,39 @@
 .mf.mf-panel:has(> .is-open) {
   transition: max-height 0.28s var(--m-ease);
 }
-.mf .mf-body.is-long {
-  scroll-padding: 84px 0 96px;
+
+/* Its rows fade out below the heading and above the button, so none lies on either, seen or pressed. */
+@property --mf-foot-clear {
+  inherits: false;
+  initial-value: 0px;
+  syntax: '<length>';
 }
+.mf .mf-body.is-long {
+  --mf-head-clear: 70px;
+  --mf-rows-top: 90px;
+  --mf-rows-fade:
+    linear-gradient(to bottom, transparent var(--mf-head-clear), var(--ogm-ground-night) var(--mf-rows-top)) top / 100%
+      50% no-repeat,
+    linear-gradient(to top, transparent var(--mf-foot-clear), var(--ogm-ground-night) calc(var(--mf-foot-clear) * 1.7))
+      bottom / 100% 50.1% no-repeat;
+  scroll-padding: var(--mf-rows-top) 0 116px;
+  clip-path: inset(var(--mf-head-clear) 0 var(--mf-foot-clear));
+  -webkit-mask: var(--mf-rows-fade);
+  mask: var(--mf-rows-fade);
+  transition: --mf-foot-clear 0.2s;
+}
+.mf .mf-body.is-long:has(+ .mf-foot:not(.is-end)) {
+  --mf-foot-clear: 66px;
+  transition: none;
+}
+
 .mf-foot {
   position: absolute;
   z-index: 1;
   inset: auto 0 0;
   display: grid;
   place-content: end center;
-  height: 96px;
+  height: 116px;
   padding-bottom: 14px;
   transition: opacity 0.2s;
 }
@@ -49,5 +72,9 @@
   .mf .mf-body {
     margin-top: -66px;
     padding: 68px 16px 14px;
+  }
+  .mf .mf-body.is-long {
+    --mf-head-clear: 60px;
+    --mf-rows-top: 74px;
   }
 }
