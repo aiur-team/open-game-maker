@@ -2,6 +2,9 @@ import { randomInt, randomUUID } from 'node:crypto';
 
 import { LIMITS_V2, SIM_TICK_HZ } from '@ogm/contracts';
 
+import { seatsSnapshot } from './seats.js';
+import type { GameRoomState } from './state.js';
+
 /*
  * The epoch and the tick the room can publish without simulating (#497 §3.3, D-N3-4).
  *
@@ -49,4 +52,29 @@ export function privateSeedFor(seed: number, seat: number): number {
   let mixed = (seed ^ Math.imul(seat + 1, 0x9e_37_79_b1)) >>> 0;
   mixed = Math.imul(mixed ^ (mixed >>> 16), 0x85_eb_ca_6b) >>> 0;
   return (mixed ^ (mixed >>> 15)) >>> 0;
+}
+
+/** How far short of a prepared boundary a joining seat starts, so it reaches the boundary by running forward. */
+const PREPARED_JOIN_MARGIN_MS = 1_000;
+
+/**
+ * What a page needs to play the match. `beforePause` places a seat joining a prepared pause short of the boundary, so it
+ * runs up to that tick and acknowledges it like the others instead of starting past it and being sent away as late.
+ * During the resume countdown it gets the resumed clock, which reaches the boundary exactly when every other seat resumes.
+ */
+export function startPayload(state: GameRoomState, mode: string, seat?: number, beforePause = false): object {
+  let startAt = state.startAt;
+  if (beforePause && state.matchResumeAt > 0) startAt = resumeAt(state, state.matchResumeAt).startAt;
+  else if (beforePause) {
+    startAt = resumeAt(state, Math.max(Date.now(), state.pausedAt)).startAt + PREPARED_JOIN_MARGIN_MS;
+  }
+  return {
+    epoch: state.epoch,
+    mode,
+    startAt,
+    seed: state.seed,
+    primarySeat: state.primarySeat,
+    seats: seatsSnapshot(state),
+    ...(seat === undefined ? {} : { privateSeed: privateSeedFor(state.seed, seat) }),
+  };
 }
