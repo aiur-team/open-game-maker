@@ -182,7 +182,8 @@ test('takes a room code from the keyboard in a narrow window, and gives a contro
     ['computer', 1280, 800],
   ] as const) {
     await page.setViewportSize({ width, height });
-    expect(await readable(dialog, height), name).toEqual({ apart: true, inside: true, whole: true });
+    // The entry follows the browser's resize event, which can come after the size itself.
+    await expect.poll(() => readable(dialog, height), name).toEqual({ apart: true, inside: true, whole: true });
     const grid = dialog.getByRole('group', { name: 'Keyboard' });
     expect(await grid.evaluate((keys) => keys.scrollHeight <= keys.clientHeight), `${name} without scrolling`).toBe(
       true,
