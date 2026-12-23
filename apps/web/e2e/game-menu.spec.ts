@@ -97,18 +97,18 @@ for (const viewport of viewports) {
     await installFrameAssetApi(page);
     await openGame(page, 'mode=edit&test', reviewGameId);
 
-    const menu = page.getByRole('button', { name: 'Menu' });
-    await expect(menu.locator('.studio-menu-badge')).toBeVisible();
-    await menu.click();
+    await page.getByRole('button', { name: 'Menu' }).click();
     const dialog = page.getByRole('dialog', { name: 'Menu' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Tasks, 1 open' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Requests, 1 open' })).toBeVisible();
+    // The editor menu badge only counts requests outside the current game.
+    await expect(page.locator('.studio-menu-button .studio-menu-badge')).toHaveCount(0);
     await page.waitForTimeout(800);
     await artifactShot(page, { path: testInfo.outputPath(`edit-menu-${viewport.name}.png`), timeout: 400_000 });
-    await dialog.getByRole('button', { name: 'Tasks, 1 open' }).click();
+    await dialog.getByRole('button', { name: 'Requests, 1 open' }).click();
     const reviews = page.getByRole('dialog', { name: 'Tasks' });
     await expect(reviews).toContainText('Liquid orbs, round 4');
-    await reviews.getByRole('button', { name: 'Back' }).click();
+    await reviews.getByRole('button', { name: 'Close', exact: true }).click();
 
     // Ticket 2155: the game's work and versions open in place; Energy waits in More.
     await dialog.getByRole('button', { name: /^Activity/ }).click();
@@ -203,9 +203,9 @@ for (const viewport of viewports) {
     const tenSeconds = bug.getByRole('button', { name: /^Screenshot 10 seconds ago/i });
     await expect(now).toHaveAttribute('aria-pressed', 'true');
     await expect(fiveSeconds).toHaveAttribute('aria-pressed', 'true');
-    await expect(tenSeconds).toHaveAttribute('aria-pressed', 'false');
+    await expect(tenSeconds).toHaveAttribute('aria-pressed', 'true');
+    await expect(bug.getByRole('button', { name: /^Screenshot 15 seconds ago/i })).toHaveCount(0);
     await fiveSeconds.click();
-    await tenSeconds.click();
 
     const typed = bug.getByRole('textbox', { name: 'Describe the issue' });
     const typeInstead = bug.getByRole('button', { name: 'Type instead' });

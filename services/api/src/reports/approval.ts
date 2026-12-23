@@ -4,12 +4,14 @@ import { and, asc, eq, inArray, or } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { addInboxLine } from '../executor-thread/inbox.js';
 import type { GameRow } from '../games/games.js';
 import { reviewNumbers } from '../reviews/numbers.js';
 import { routeRepair } from './routes.js';
 import { scheduleReportCaptures } from './capture-delivery.js';
 import { hiddenReporters } from './qa-reporters.js';
 import { findReport, setReportRoute, signatureRow } from './store.js';
+import { reportCaptures } from './stills.js';
 import { reportDescription, reportDevice } from './report-display.js';
 import { sessionDisplayName } from '../auth/principal.js';
 
@@ -37,12 +39,23 @@ export function webpSize(bytes: Buffer): { width: number; height: number } | und
   return undefined;
 }
 
-function screenshotMedia(origin: string, report: { id: string; screenshot: string | null }) {
-  if (!report.screenshot) return undefined;
-  const size = webpSize(Buffer.from(report.screenshot.split(',')[1]!, 'base64'));
+function stillMedia(origin: string, reportId: string, path: string, image: string) {
+  // The size sits in the first 30 bytes, so a card list never decodes whole stills.
+  const start = image.indexOf(',') + 1;
+  const size = webpSize(Buffer.from(image.slice(start, start + 40), 'base64'));
   if (!size || size.width === 0 || size.height === 0) return undefined;
-  const url = new URL(`/api/v1/reports/${encodeURIComponent(report.id)}/screenshot`, origin);
+  const url = new URL(`/api/v1/reports/${encodeURIComponent(reportId)}/${path}`, origin);
   return { url: url.href, kind: 'image' as const, ...size };
+}
+
+type StoredStills = { id: string; screenshot: string | null; capturesJson: string | null };
+
+/** Every still the report stored, newest first as the game sent them; the card labels the newest "now". */
+function reportStills(origin: string, report: StoredStills) {
+  return reportCaptures(report).flatMap(({ label, image }, index) => {
+    const media = stillMedia(origin, report.id, `stills/${index}`, image);
+    return media ? [{ ...media, label: label === 'Now' ? 'now' : label }] : [];
+  });
 }
 
 /** The owner's approval cards for a game's pending reports, oldest first, numbered like every review card. */
@@ -86,7 +99,9 @@ export function reportApprovalCommands(deps: AppDeps, game: GameRow, userId: str
     )
     .all();
   const reports = rows.map((report): GameCommand => {
-    const media = screenshotMedia(origin ?? deps.config.publicApiOrigin ?? deps.config.appOrigin, report);
+    const base = origin ?? deps.config.publicApiOrigin ?? deps.config.appOrigin;
+    const media = report.screenshot ? stillMedia(base, report.id, 'screenshot', report.screenshot) : undefined;
+    const stills = reportStills(base, report);
     const description = reportDescription(report.text);
     const mode = description.diagnostics.find(({ key }) => key === 'mode')?.value;
     const device = reportDevice(description.diagnostics.find(({ key }) => key === 'agent')?.value);
@@ -119,6 +134,7 @@ export function reportApprovalCommands(deps: AppDeps, game: GameRow, userId: str
         ...(mode === 'play' || mode === 'edit' ? { mode } : {}),
         ...(device ? { device } : {}),
         ...(media ? { screenshot: media } : {}),
+        ...(stills.length ? { screenshots: stills } : {}),
         diagnostics: [
           { key: 'build', value: report.buildHash },
           ...description.diagnostics.filter(({ key }) => key !== 'build'),
@@ -165,7 +181,10 @@ function verdictOf(body: CommandAnswerBody): Verdict {
   return liked[0] ?? 'archive';
 }
 
-/** Records the owner's verdict. Only Approve starts an agent: the repair job investigates, writes up and fixes. */
+/**
+ * Records the owner's verdict. Only Approve starts a fix: with an inbox the Executor gets the report's id (#3960),
+ * without one a repair job investigates, writes up and fixes.
+ */
 export async function answerReportApproval(
   deps: AppDeps,
   game: GameRow,
@@ -177,15 +196,24 @@ export async function answerReportApproval(
   const report = findReport(deps.db, decisionId.slice(PREFIX.length));
   if (report.gameId !== game.id) throw new HttpError(404, 'command_not_found');
   const verdict = verdictOf(body);
-  // Archive only takes the report off the owner's list; the player is not told (#3386).
-  const claimed = deps.db
-    .update(schema.reports)
-    .set({ approval: VERDICTS[verdict] })
-    .where(and(eq(schema.reports.id, report.id), eq(schema.reports.approval, 'pending')))
-    .run().changes;
-  if (!claimed) throw new HttpError(409, 'conflict');
+  const toExecutor = verdict === 'approve' && !!deps.config.executorInbox;
+  deps.sqlite
+    .transaction(() => {
+      // Archive only takes the report off the owner's list; the player is not told (#3386).
+      const claimed = deps.db
+        .update(schema.reports)
+        .set({ approval: VERDICTS[verdict] })
+        .where(and(eq(schema.reports.id, report.id), eq(schema.reports.approval, 'pending')))
+        .run().changes;
+      if (!claimed) throw new HttpError(409, 'conflict');
+      // The line comes before the commit: if either fails, the card stays open. A report can reach the inbox twice, but
+      // it is never lost.
+      if (toExecutor && !addInboxLine(deps, `report ${report.id} game ${game.id} approved`))
+        throw new HttpError(503, 'executor_inbox_unavailable');
+    })
+    .immediate();
   let jobId: string | undefined;
-  if (verdict === 'approve') {
+  if (verdict === 'approve' && !toExecutor) {
     const reopen = () =>
       deps.db
         .update(schema.reports)

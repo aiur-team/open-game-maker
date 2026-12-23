@@ -411,9 +411,6 @@ body:has(> .studio-activity-banner) .games-screen {
 }
 
 .studio-library-sheet {
-  width: min(560px, 100%);
-  padding: 14px;
-  border-radius: 26px;
   background: var(--surface-card);
   color: var(--ink);
   box-shadow: var(--menu-sheet-shadow);
@@ -435,8 +432,6 @@ body:has(> .studio-activity-banner) .games-screen {
 }
 
 .studio-library-sheet-head > .ogm-glass-orb:last-child {
-  width: 44px;
-  height: 44px;
   margin-inline-start: auto;
 }
 
@@ -669,10 +664,6 @@ button.studio-menu-questions {
 }
 
 /* The games list (ticket 1639): sound, then Builds, then the menu at the far right, as on the title screen. */
-.studio-menu-control:has(> .studio-menu-button[data-library='true']:not([hidden])) .studio-menu-tray {
-  right: 0;
-}
-
 .studio-menu-control:has(> .studio-menu-button[data-library='true']:not([hidden])) .studio-library-volume {
   right: 60px;
 }

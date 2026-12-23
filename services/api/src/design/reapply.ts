@@ -1,5 +1,7 @@
 import {
   builtGameManifestSchema,
+  EntityOverrideSchema,
+  OverrideEntrySchema,
   ReapplyReportSchema,
   type Branch,
   type DesignDoc,
@@ -11,7 +13,7 @@ import {
   type Transaction,
 } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
-import { reduce, reapply, type ReapplyResult } from '@ogm/design-log';
+import { reduce, reapply, type ReapplyInput, type ReapplyResult } from '@ogm/design-log';
 
 import type { BaseDocSource } from './base-doc.js';
 import { EMPTY_BUILD_ID } from './snapshot.js';
@@ -146,6 +148,36 @@ function storeComputedReport(sqlite: Sqlite, result: ReapplyResult, now: Date, b
     .immediate();
 }
 
+type Earlier = NonNullable<ReapplyInput['earlier']>;
+
+/** The edits at each release of a build, the newest first, and which of those another build says it was made from. */
+function releasedEdits(sqlite: Sqlite, branchId: string, buildId: string, toBuildId: string): Earlier {
+  const rows = sqlite
+    .prepare<[string, string, string], { entries_json: string; entity_ops_json: string; source: 0 | 1 | null }>(
+      `SELECT entries_json, entity_ops_json, id = (
+         SELECT r.snapshot_id FROM builds b JOIN releases r ON r.id = json_extract(b.release_notes_json, '$.baseReleaseId')
+         WHERE b.id = ?
+       ) AS source FROM override_snapshots
+       WHERE branch_id = ? AND build_id = ? AND fold_sha IS NOT NULL ORDER BY head_rev DESC, created_at DESC`,
+    )
+    .all(toBuildId, branchId, buildId);
+  const source = rows.findIndex((row) => row.source);
+  return {
+    edits: rows.map((row) => {
+      const entries = OverrideEntrySchema.array().parse(JSON.parse(row.entries_json));
+      const entityOps = EntityOverrideSchema.array().parse(JSON.parse(row.entity_ops_json));
+      return {
+        entries: Object.fromEntries(entries.map((entry) => [entry.key, entry])),
+        entityOps: Object.fromEntries(entityOps.map((operation) => [operation.entityId, operation])),
+      };
+    }),
+    source: source < 0 ? undefined : source,
+  };
+}
+
+const isBuildSwitch = ({ commands }: Transaction) =>
+  commands.some((command) => command.op === 'invoke' && command.command === 'build.switch');
+
 export async function computeReport(
   sqlite: Sqlite,
   source: BaseDocSource,
@@ -184,18 +216,22 @@ export async function computeReport(
     loadManifest(source, branch.gameId, toBuildId),
   ]);
   const transactions = effectiveTransactions(chain);
-  const workingSet = reduce({
-    gameId: branch.gameId,
-    branchId: branch.id,
-    buildId: fromBuildId,
-    baseDoc: fromDoc,
-    baseDocs: { [fromBuildId]: fromDoc, [toBuildId]: toDoc },
-    txs: transactions,
-  });
+  const editsAfter = (txs: Transaction[]) =>
+    reduce({
+      gameId: branch.gameId,
+      branchId: branch.id,
+      buildId: fromBuildId,
+      baseDoc: fromDoc,
+      baseDocs: { [fromBuildId]: fromDoc, [toBuildId]: toDoc },
+      txs,
+    });
+  const arrival = transactions.map(isBuildSwitch).lastIndexOf(true);
+  const released = releasedEdits(sqlite, branch.id, fromBuildId, toBuildId);
   const result = reapply({
     from: { buildId: fromBuildId, baseDoc: fromDoc, manifest: fromManifest },
     to: { buildId: toBuildId, baseDoc: toDoc, manifest: toManifest },
-    workingSet,
+    workingSet: editsAfter(transactions),
+    earlier: { ...released, edits: [...released.edits, editsAfter(transactions.slice(0, arrival + 1))] },
     targetControls: targetControls(sqlite, toManifest),
   });
   storeComputedReport(sqlite, result, options.now ?? new Date(), branch);

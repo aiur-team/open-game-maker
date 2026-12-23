@@ -22,6 +22,7 @@ export const RESERVED_GAME_SLUGS: ReadonlySet<string> = new Set([
   'games',
   'help',
   'hero',
+  'home',
   'icons',
   'internal',
   'join',

@@ -193,12 +193,6 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
     left: calc(max(10px, var(--safe-l)) + 62px);
   }
 }
-/* On a phone the open asset picker puts its Back here, and it has an Undo of its own. */
-@media (max-width: 600px) {
-  body:has(.editor-asset-picker-overlay) .editor-play-zone:not(.editor-top) > .editor-history {
-    visibility: hidden;
-  }
-}
 
 /* Not positioned: the editor's chrome anchors to the workspace, not to this button. */
 .edit-workspace-editor {
@@ -279,6 +273,11 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+/* ChatA.dc.html's `.chat-thread`: bubbles stand 14px from the sides, the lines of a live call too once it is over.
+   A task's thread has its own sides in ticket-chat.css. */
+.edit-workspace-chat .build-chat-messages:not(.history-thread) {
+  padding-inline: 14px;
 }
 
 .edit-workspace-editor .editor-chrome {
@@ -401,14 +400,6 @@ body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
 }
 .library-composer .build-chat-chat {
   background: none;
-}
-/* chat.css .cbox.pane: the board composer's fill is glass.css --glass-fill. */
-.library-composer aiur-composer {
-  --aiur-composer-bg: var(--glass-fill);
-}
-/* chat.css line 27 (.crow .in::placeholder): the board's dark composer placeholder is 0.55, not the token's 0.5. */
-[data-ogm-theme='dark'] .library-composer aiur-composer {
-  --aiur-composer-muted: color-mix(in srgb, var(--ogm-ink-ink) 55%, transparent);
 }
 .library-composer
   :is(.edit-workspace-chat-handle, .build-chat-messages, .build-chat-tabs, .build-chat-edit-cost, .build-chat-paused) {

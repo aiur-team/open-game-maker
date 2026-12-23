@@ -1,0 +1,16 @@
+{
+  "id": "trailer-framing",
+  "date": "2026-12-22",
+  "quote": "make sure future trailers don't dwell on phones or devices, but do incorporate at least a couple vertical clips (ex great for 4 player or showing multiple scenes at once). mostly horizontal though",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3638#issuecomment-7975035170",
+  "scope": "all",
+  "topic": "trailer-framing",
+  "value": "mostly-horizontal-full-frame-no-device-mockups-two-vertical-clips",
+  "owner_ticket": 4011,
+  "compatible_with": ["trailer-arc"],
+  "check": {
+    "kind": "review-only",
+    "reason": "Watch the cut: mostly horizontal, full-frame gameplay; no lingering on phone or device mock-ups around the game; at least two vertical clips where they help (four players at once, several scenes side by side)."
+  },
+  "status": "active"
+}

@@ -1,0 +1,50 @@
+/* A task's details in one column, the same in its window, its Task tab and the editor's. Spacing and headings are the
+   approved page's (WorkflowProgress.dc.html: `.workflow-state`, `.section-title`, `.count`); a list's are capitals. */
+.task-details,
+.task-details .ticket-workflow {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.task-details.task-screen .cap {
+  gap: 6px;
+  color: var(--ogm-ink-ink);
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.task-details.task-screen .task-heading {
+  min-height: 0;
+  padding: 0;
+}
+.task-details.task-screen .task-heading .cnt {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--ogm-ink-muted);
+  font-weight: 700;
+}
+.task-details-requests .task-heading {
+  margin-bottom: 8px;
+}
+.task-details > * {
+  flex: none;
+  min-width: 0;
+}
+.task-details p {
+  margin: 0;
+}
+/* No requests yet: the slot leaves no gap. */
+.task-details-requests:empty {
+  display: none;
+}
+.task-details .ticket-scenes,
+.task-details .ticket-model {
+  margin: 0;
+}
+/* `.ticket-section`: what follows the stages stands 18px apart. */
+.ticket-workflow > .task-section,
+.task-details > .ticket-workflow ~ * {
+  margin-top: 6px;
+}

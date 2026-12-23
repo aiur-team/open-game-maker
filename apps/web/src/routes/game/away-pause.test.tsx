@@ -8,7 +8,8 @@ let focused = true;
 
 /** The stored away note without the leave time every write stamps. */
 function stored(key: string) {
-  const { at: _at, ...note } = JSON.parse(sessionStorage.getItem(key)!) as { at?: number };
+  const note = JSON.parse(sessionStorage.getItem(key)!) as { at?: number };
+  delete note.at;
   return note;
 }
 

@@ -8,6 +8,7 @@ import {
   type AssetBrowserItem,
 } from '../../../../components/glass';
 import { glassActivation } from '../../../../components/glass/activation';
+import { BrowserImage } from '../../../../components/glass/asset-browser/AssetBrowserCards';
 import { TrackWaveform, trackTime, type TrackPlayback } from '../../../../components/glass/asset-browser/track-player';
 import { GlassControlReset } from '../../../../components/glass/GlassForms';
 import { Icon } from '../../../../components/Icon';
@@ -107,7 +108,7 @@ export function SoundCard({
 function Track({ row, player, children }: { row: SoundRow; player: Player; children: ReactNode }) {
   const playback = player.playback?.id === row.id ? player.playback : undefined;
   const playing = playback?.playing === true;
-  const cover = row.image ? <img src={row.image} alt="" loading="lazy" /> : null;
+  const art = <BrowserImage image={row.image ? { src: row.image } : undefined} artKey={row.packId ?? row.asset} />;
   return (
     <GlassEditorTrack
       name={row.name}
@@ -120,19 +121,13 @@ function Track({ row, player, children }: { row: SoundRow; player: Player; child
             aria-pressed={playing}
             onClick={() => player.toggle(row)}
           >
-            {cover}
+            {art}
             <span className="pp">
               {playing ? <CatalogueIcon name="pause" size={20} /> : <EditorIcon name="play" size={20} />}
             </span>
           </GlassBoardButton>
         ) : (
-          <span className="ab-art">
-            {cover ?? (
-              <span className="pp">
-                <EditorIcon name="music-note" size={20} />
-              </span>
-            )}
-          </span>
+          <span className="ab-art">{art}</span>
         )
       }
       action={children}

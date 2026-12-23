@@ -81,7 +81,7 @@ import {
   sendReport,
   setBugContext,
 } from '../../features/bug-report';
-import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/bug-capture';
+import { BUG_STILLS, type BugCapture, type BugReplay, type FileBug } from '../../features/game-menu/bug-capture';
 import { useBugControls } from './use-bug-controls';
 import { bugLog } from '../../features/game-menu/bug-log';
 import { fileBug as fileBugRequest } from '../../features/game-menu/file-bug';
@@ -99,9 +99,10 @@ import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
 import { MapEditor } from '../../features/editor/map/MapEditor';
 import { DiagnosticsOverlay } from '../../net/diagnostics/DiagnosticsOverlay';
-import { isDirectRoomEntry, RoomLayer } from '../../features/room/RoomLayer';
+import { playsWithOthers, RoomLayer, roomLobby } from '../../features/room/RoomLayer';
 import { useRoomRuntime } from '../../features/room/useRoomRuntime';
 import { useMenuRoomPause } from '../../features/room/useMenuRoomPause';
+import { useMatchWait } from '../../features/room/useMatchWait';
 import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
@@ -376,20 +377,6 @@ export function GameScreen({
   const scenePreviewActive = playingScene || playtestHead !== undefined || resetSceneFrame.current;
   const isolatedPlay = isSlice || scenePreviewActive;
   const awaySaveIsolated = Boolean(freshStart || isolatedPlay || snapshotId || scenario);
-  useEarlyAwayHold(
-    mode === 'play' && !isSlice && !pageAlone,
-    !awaySaveIsolated && roomId === undefined ? gameId : '',
-    awayHold,
-    () => {
-      if (scenePreviewActive && roomId === undefined) frameRef.current?.pause();
-      setMenuOpen(true);
-      if (roomId !== undefined) {
-        requestEarlyRoomPause.current();
-        setCloseLocked(true);
-      }
-    },
-    playerId,
-  );
   const entryWasHeld = useRef(holdingList);
   const holdingListRef = useRef(holdingList);
   holdingListRef.current = holdingList;
@@ -1076,11 +1063,28 @@ export function GameScreen({
     if (wasMatchPaused.current && !paused && !awayHold.current) setMenuOpen(false);
     wasMatchPaused.current = paused;
   }, [room.snapshot?.matchPause, setMenuOpen]);
-  const requestRoomPause = useMenuRoomPause({ menuOpen: menuOpen || globalOpen, mode, roomId, room, location });
+  /* The running game knows best; until it has loaded, the API says what its build declares. */
+  const lobby = roomLobby(roomId, location.state, frameState.manifest ?? game.data);
+  const requestRoomPause = useMenuRoomPause({ menuOpen: menuOpen || globalOpen, mode, roomId, room, lobby });
   requestEarlyRoomPause.current = () => requestRoomPause(true);
   useEffect(() => {
     if (roomId !== undefined && awayHold.current && frameState.bridgeState === 'ready') frameController?.pause();
   }, [frameController, frameState.bridgeState, roomId]);
+  const waits = useMatchWait({ room, frame: frameController, frameShown, awayHold, setCloseLocked, setMenuOpen });
+  useEarlyAwayHold(
+    mode === 'play' && !isSlice && !pageAlone && !waits,
+    !awaySaveIsolated && roomId === undefined ? gameId : '',
+    awayHold,
+    () => {
+      if (scenePreviewActive && roomId === undefined) frameRef.current?.pause();
+      setMenuOpen(true);
+      if (roomId !== undefined) {
+        requestEarlyRoomPause.current();
+        setCloseLocked(true);
+      }
+    },
+    playerId,
+  );
   const reportGameLoad = useCallback(
     (measurement: GameLoadMeasurement, result: 'ok' | 'fail') => {
       void postAnalyticsEvent(gameLoadActivity(gameId, measurement, result)).catch(() => undefined);
@@ -1317,7 +1321,7 @@ export function GameScreen({
       room: roomIdRef,
       menu: menuOpenRef,
       awayHold,
-      openMenu: setMenuOpen,
+      openMenu: (open = true) => setMenuOpen(open),
       reportError: reportRestoreError,
       recover: recovery?.options,
       restorePlayer: restoreOnStart,
@@ -1566,9 +1570,10 @@ export function GameScreen({
       setSearchParams,
     ],
   );
+  const inMatch = playsWithOthers(room.snapshot, roomGrant, frameState.manifest);
   const { requestMode, requestRoomMode } = useSaveAwareMode({
     mode,
-    canEdit,
+    canEdit: canEdit && !inMatch,
     openingScene,
     role: room.snapshot?.role,
     phase: room.snapshot?.phase,
@@ -1757,21 +1762,14 @@ export function GameScreen({
       log: details.readBugLog(),
       error: lastReportError(),
     };
-    const requests = [
-      [0, 'Now'],
-      [5_000, '−5 s'],
-      [10_000, '−10 s'],
-    ] as const;
     const images: Awaited<ReturnType<GameFrameController['captureStill']>>[] = frame
-      ? await Promise.all(requests.map(async ([offsetMs]) => frame.captureStill(offsetMs))).catch(() => [])
+      ? await Promise.all(BUG_STILLS.map(async ([offsetMs]) => frame.captureStill(offsetMs))).catch(() => [])
       : [];
     if (allowLegacyScreenshot && !images[0] && frame) {
       const image = await frame.captureReport?.().catch(() => undefined);
       if (image) images[0] = { image };
     }
-    const captures = requests.flatMap((request, index) =>
-      images[index] ? [{ label: request[1], ...images[index]! }] : [],
-    );
+    const captures = BUG_STILLS.flatMap(([, label], index) => (images[index] ? [{ label, ...images[index]! }] : []));
     // The sheet sends back this array (even with no stills) or the screenshots the player kept from it.
     for (const key of [captures, ...captures]) bugOrigins.current.set(key, origin);
     return captures;
@@ -1894,10 +1892,8 @@ export function GameScreen({
                       label: 'Edit',
                       icon: 'edit',
                       onPausePanel: true,
-                      disabled: room.snapshot?.role === 'peer' || !canEdit,
-                      onSelect: (): void => {
-                        void requestMode('edit');
-                      },
+                      disabled: room.snapshot?.role === 'peer' || inMatch,
+                      onSelect: (): void => void requestMode('edit'),
                     },
                   ]
                 : []),
@@ -1939,6 +1935,7 @@ export function GameScreen({
       frameState.bridgeState,
       frameState.hostPauseVisible,
       frameState.back?.enabled,
+      inMatch,
       leaveRoom,
       mode,
       openingScene,
@@ -1991,7 +1988,7 @@ export function GameScreen({
   }, [snapshotId, snapshotLoaded, snapshotRestored]);
   const { onSaveSnapshot, onSavePersisted, resetAway } = useAwayPause({
     /* A slice and a snapshot run keep no away save: reopening either starts from its link again. */
-    frame: mode === 'play' && !isolatedPlay && !snapshotId && !saveUnavailable ? frameController : undefined,
+    frame: mode === 'play' && !isolatedPlay && !snapshotId && !saveUnavailable && !waits ? frameController : undefined,
     gameId: awaySaveIsolated || saveUnavailable ? '' : gameId,
     playerId,
     buildId: isolatedPlay || snapshotId ? undefined : runningBuildId,
@@ -2251,9 +2248,7 @@ export function GameScreen({
             }
             resumeDisabled={roomHeld || checkpointing}
             checkpointing={checkpointing}
-            pauseName={room.snapshot?.matchPause?.name}
-            resumeAt={room.snapshot?.matchPause?.resumeAt}
-            serverOffsetMs={room.snapshot?.serverOffsetMs}
+            room={room.snapshot}
             saveContext={{
               branch: saveBranch ?? branch,
               buildId: runningBuildId ?? frameSnapshot.buildId,
@@ -2303,8 +2298,8 @@ export function GameScreen({
             }
             editDisabled={
               room.snapshot?.role === 'peer' ||
-              !canEdit ||
-              (roomId !== undefined && room.snapshot?.status !== 'connected')
+              (roomId !== undefined && room.snapshot?.status !== 'connected') ||
+              (inMatch && 'after the match')
             }
             playerOnly={
               !verified ||
@@ -2346,14 +2341,12 @@ export function GameScreen({
         ) : null}
         <GameExtras placement="overlay" {...extraProps} />
         <RoomLayer
-          directEntry={isDirectRoomEntry(roomId, location.state)}
+          showLobby={lobby === 'app'}
           session={room.session}
           gameTitle={game.data?.title ?? ''}
           lastSaveAt={lastSaveAt}
           camera={watcherCamera}
-          onCamera={(cameraMode) => {
-            setWatcherCamera(cameraMode);
-          }}
+          onCamera={setWatcherCamera}
           onLeave={() => void leaveRoom()}
           onMode={requestRoomMode}
           onSelection={(ids) => frameRef.current?.select(ids)}
@@ -2395,27 +2388,7 @@ export function GameScreen({
         onAttachAssets={(items) => stageChatAssets(editorAssetDraftKey(gameId, jobBranch), items)}
         manifest={editorManifest}
         editorSearch={searchParams.toString()}
-        onCatalogueNavigate={(path) => navigate(path)}
         suspendEditorPortals={!isGameRoute}
-        requestedAssetSlot={
-          searchParams.has('assetPicker')
-            ? {
-                controlId: searchParams.get('assetPicker') ?? '',
-                entityId: searchParams.get('assetPickerTarget') ?? undefined,
-              }
-            : undefined
-        }
-        onAssetSlotRestored={() =>
-          setSearchParams(
-            (current) => {
-              const next = new URLSearchParams(current);
-              next.delete('assetPicker');
-              next.delete('assetPickerTarget');
-              return next;
-            },
-            { replace: true },
-          )
-        }
         sceneryAssets={scenerySource.data?.assets}
         buildPinnedAssets={!!paletteBuildId && !activePreview && !!scenerySource.data}
         session={sessionView}

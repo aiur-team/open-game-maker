@@ -1,0 +1,15 @@
+{
+  "id": "task-details-only-when-relevant",
+  "date": "2026-12-22",
+  "quote": "We can remove the Pig Forest Road here because the top progress bar indicates it, and we already have the percent in the title. Though, let's move that percent next to the blue progress bar. I'm not sure what's indicated by \"working now.\" Presumably, that we are looking at a ticket view, so having yet a third progress bar is very unnecessary. Workflow stages only need to exist directly embedded in the ticket if the particular ticket either contains a workflow within it or is a workflow among multiple tickets.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7934003874",
+  "scope": "role:ui",
+  "topic": "task-details-only-when-relevant",
+  "value": "one-progress-bar-stages-only-with-a-workflow-waits-on-only-while-blocked",
+  "owner_ticket": 2956,
+  "check": {
+    "kind": "review-only",
+    "reason": "Component tests check the single bar, the stages and Waits on; review that later additions do not repeat progress or show finished blockers."
+  },
+  "status": "active"
+}

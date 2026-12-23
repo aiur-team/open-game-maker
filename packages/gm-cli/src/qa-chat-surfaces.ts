@@ -96,7 +96,8 @@ function chatSurfacePath(target: ChatTarget): string {
 }
 
 async function revealJob(page: Page, target: TerminalChatTarget | OpenTaskTarget): Promise<Locator> {
-  const chat = page.locator('.job-conversation-models .build-chat-chat');
+  // The task window, or the plain chat of a job without a ticket.
+  const chat = page.locator(':is(.ticket-conversation-dialog, .job-conversation-models) .build-chat-chat');
   if (!(await chat.isVisible())) {
     const [groups, { title }] =
       'openJob' in target

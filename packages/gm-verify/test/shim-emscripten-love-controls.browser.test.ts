@@ -19,6 +19,7 @@ import { bundleFixture } from './shim-frame-fixture.js';
 declare global {
   interface Window {
     loveLog: string[];
+    loveResumes: number;
     loveHost: {
       seen: { drawn: boolean; pauses: number; rawKeys: string[]; errors: string[] };
       pause(): void;
@@ -228,6 +229,11 @@ class Player {
 
   log = () => this.game.evaluate(() => [...(window.loveLog ?? [])]);
   clear = () => this.game.evaluate(() => void window.loveLog.splice(0));
+  async resume(): Promise<void> {
+    const before = await this.game.evaluate(() => window.loveResumes);
+    await this.page.evaluate(() => window.loveHost.resume());
+    await expect.poll(() => this.game.evaluate(() => window.loveResumes)).toBe(before + 1);
+  }
   host = () => this.page.evaluate(() => window.loveHost.seen);
   sees = (line: string) => expect.poll(this.log, { timeout: 30_000 }).toContain(line);
 
@@ -332,7 +338,7 @@ test('passes touches on the game beside a held stick, and lets go of them all wh
     await player.clear();
     await player.page.evaluate(() => window.loveHost.pause());
     await player.touches('touchEnd', []);
-    await player.page.evaluate(() => window.loveHost.resume());
+    await player.resume();
     await player.sees('held|0');
     await player.page.waitForTimeout(500);
     const resumed = await player.log();
@@ -353,7 +359,7 @@ test('types on a physical keyboard without pressing bound keys, and keeps Escape
     await player.sees('release|escape');
     await keyboard.press('Escape');
     await expect.poll(async () => (await player.host()).pauses).toBe(1);
-    await player.page.evaluate(() => window.loveHost.resume());
+    await player.resume();
 
     /* The fixture asks for text on Space and stops on Return. */
     await keyboard.press('Space');
@@ -365,7 +371,7 @@ test('types on a physical keyboard without pressing bound keys, and keeps Escape
     await keyboard.press('Backspace');
     await keyboard.press('Escape');
     await expect.poll(async () => (await player.host()).pauses).toBe(2);
-    await player.page.evaluate(() => window.loveHost.resume());
+    await player.resume();
     await keyboard.press('Enter');
     await player.sees('release|return');
     expect(await player.log()).toEqual([
@@ -375,14 +381,14 @@ test('types on a physical keyboard without pressing bound keys, and keeps Escape
     /* The same letter is the player's pause key again. */
     await keyboard.press('KeyP');
     await expect.poll(async () => (await player.host()).pauses).toBe(3);
-    await player.page.evaluate(() => window.loveHost.resume());
+    await player.resume();
 
     /* A key held over the pause is let go, and counts again once it was really released. */
     await player.clear();
     await keyboard.down('ArrowRight');
     await player.sees('held|0,right');
     await player.page.evaluate(() => window.loveHost.pause());
-    await player.page.evaluate(() => window.loveHost.resume());
+    await player.resume();
     await player.sees('held|0');
     await keyboard.up('ArrowRight');
     await keyboard.press('ArrowRight');

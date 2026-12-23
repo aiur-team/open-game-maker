@@ -8,6 +8,7 @@ import type { GameFault } from '@ogm/contracts/browser';
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import type { GameFrameController } from '../../features/editor/frame';
 import { MenuBugReportSheet } from '../../features/game-menu/BugReportSheet';
+import type { RoomSessionSnapshot } from '../../features/room/session';
 import { readyPlayFrame as readyFrame } from './play-frame.testing';
 import type { SaveRecoveryApi } from './save-recovery';
 
@@ -227,6 +228,8 @@ const roomOverride = vi.hoisted(() => ({
   update: (paused: boolean): void => void paused,
   cancel: (): void => undefined,
   setConnected: (connected: boolean): void => void connected,
+  /** What the page knows of the room besides, such as its players. */
+  setRoom: (more: Partial<RoomSessionSnapshot>): void => void more,
   session: { send: vi.fn() },
   handleGameMessage: vi.fn(),
 }));
@@ -240,16 +243,19 @@ vi.mock('../../features/room/useRoomRuntime', async (importOriginal) => {
       roomOverride.cancel = () => options.cancelRoom?.();
       const [paused, setPaused] = React.useState(false);
       const [connected, setConnected] = React.useState(true);
+      const [more, setRoom] = React.useState<Partial<RoomSessionSnapshot>>({});
       roomOverride.update = setPaused;
       roomOverride.setConnected = setConnected;
+      roomOverride.setRoom = setRoom;
       const snapshot = React.useMemo(
         () => ({
           status: connected ? 'connected' : 'connecting',
           phase: 'playing',
           members: {},
           ...(paused ? { matchPause: { by: 'owner', name: 'Owner' } } : {}),
+          ...more,
         }),
-        [paused, connected],
+        [paused, connected, more],
       );
       return {
         session: roomOverride.session,
@@ -285,6 +291,7 @@ import { GameScreen } from './GameScreen';
 export function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }) {
   const { controls, open, setOpen, globalOpen, setGlobalOpen } = useGameMenu();
   const navigate = useNavigate();
+  const { search } = useLocation();
   return (
     <aside data-testid="game-menu-probe">
       {controls ? <span data-testid="menu-controls">{Object.keys(controls).join(',')}</span> : null}
@@ -295,7 +302,11 @@ export function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }
       {showBugComposer && globalOpen && controls?.bug ? (
         <MenuBugReportSheet bug={controls.bug} onBack={() => setGlobalOpen(false)} />
       ) : null}
-      <button type="button" aria-label="Open catalogue" onClick={() => navigate('/g/game/assets?mode=edit')} />
+      <button
+        type="button"
+        aria-label="Open catalogue"
+        onClick={() => navigate({ pathname: '/g/game/assets', search })}
+      />
       {open && controls ? (
         <div role="group" aria-label="Menu">
           {controls.actions.map((action) => (

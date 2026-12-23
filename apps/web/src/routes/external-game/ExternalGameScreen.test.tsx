@@ -116,6 +116,8 @@ it('keeps the selected job when integration finishes', async () => {
   const client = openScreen(available);
   fireEvent.click(await screen.findByRole('button', { name: 'Integrate with an agent' }));
   await screen.findByText('State: running');
+  // The chat's cards are drawn for dark only, the source page follows the theme.
+  expect(screen.getByRole('main')).toHaveAttribute('data-ogm-theme', 'dark');
   fakeJobs[0] = { ...fakeJobs[0]!, state: 'done' };
   await act(async () => {
     await client.invalidateQueries({ queryKey: ['game-jobs', 'g1'] });
@@ -123,6 +125,7 @@ it('keeps the selected job when integration finishes', async () => {
   expect(screen.getByText('Conversation: job-1')).toBeVisible();
   expect(await screen.findByText('State: done')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole('main')).not.toHaveAttribute('data-ogm-theme');
   expect(screen.getByText('Integration finished; source not yet confirmed')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Integrate with an agent' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Review finished integration' })).toBeVisible();

@@ -3,9 +3,8 @@ import { Link } from 'react-router';
 
 import { GlassMenuItem, GlassRow, GlassStatus } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
-import { openConversation } from '../../build-chat/conversation';
+import { openConversation, openTask } from '../../build-chat/conversation';
 import { isTerminal, useMyJobs } from '../../build-chat/jobs';
-import { TicketDetail } from '../../worker-builds/TicketDetail';
 import { usePastTickets } from '../../worker-builds/usePastTickets';
 import type { WorkState } from '../model';
 import { Fold } from './Fold';
@@ -21,7 +20,6 @@ export function ActivityTool({ gameId, onNavigate }: { gameId: string; onNavigat
   const { rows, queued, loading, error, creatorId } = useActivity(gameId);
   const { jobs } = useMyJobs();
   const past = usePastTickets([{ id: gameId }], creatorId);
-  const [detail, setDetail] = useState<{ ticket: string; title: string }>();
   const [open, setOpen] = useState<string>();
   const toggle = (id: string) => () => setOpen((current) => (current === id ? undefined : id));
   const reviews = rows.filter((row) => row.state === 'wait').length;
@@ -50,8 +48,8 @@ export function ActivityTool({ gameId, onNavigate }: { gameId: string; onNavigat
     <GlassMenuItem
       key={item.key}
       onClick={() => {
-        if (item.jobId) openConversation(item.jobId);
-        else if (item.ticket) setDetail({ ticket: item.ticket, title: item.title });
+        if (item.ticket) openTask({ gameId, ticket: item.ticket, title: item.title }, creatorId);
+        else if (item.jobId) openConversation(item.jobId);
       }}
     >
       <span className="mf-grow">{item.title}</span>
@@ -110,15 +108,6 @@ export function ActivityTool({ gameId, onNavigate }: { gameId: string; onNavigat
           <Icon name="caretRight" />
         </Link>
       </div>
-      {detail ? (
-        <TicketDetail
-          gameId={gameId}
-          ticket={detail.ticket}
-          title={detail.title}
-          creatorId={creatorId}
-          onClose={() => setDetail(undefined)}
-        />
-      ) : null}
     </>
   );
 }

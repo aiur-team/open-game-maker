@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ogm-railway-deploy against a fake railway binary and a fake prod (#3323): the staging gate, the deploy sequence,
-# the migration snapshot, the smoke check and the rollback. Also the auto-update hook patch and `usage`.
+# the migration snapshot, the check up to playing one real game (#3308), and the rollback. Also `check`, `usage` and the
+# auto-update hook patch.
 
 set -euo pipefail
 
@@ -39,9 +40,10 @@ side=$(commit side.txt)
 cat > "$OGM_ENV_DIR/railway.env" << 'ENV'
 OGM_RAILWAY_API_ORIGIN=https://api.prod.example
 OGM_RAILWAY_ROOMS_ORIGIN=https://rooms.prod.example
-OGM_RAILWAY_SMOKE_ROOM_ID=room-1
+OGM_RAILWAY_APP_ORIGIN=https://app.prod.example
+OGM_RAILWAY_CHECK_GAME=blobs
+OGM_RAILWAY_CHECK_TAPS=Solo > Easy
 ENV
-printf 'OGM_QA_SESSION_COOKIE_NAME=ogm.session\nOGM_QA_SESSION_COOKIE=cookie-value-xyz\n' > "$OGM_ENV_DIR/railway-qa.env"
 printf 'project-token-abc\n' > "$OGM_RAILWAY_TOKEN_FILE"
 
 # The fake CLI records argv (the up's working directory too) and answers each command the deploy uses.
@@ -50,14 +52,36 @@ cat > "$OGM_RAILWAY_BIN" << FAKE
 [[ \$RAILWAY_TOKEN == project-token-abc ]] || exit 9
 case "\$1 \$2" in
   'deployment list') printf '%s\n' "\$*" >> '$calls'
+    [[ ! -e '$scratch/nothing-deployed' ]] || { echo '[]'; exit 0; }
     printf '[{"id":"dep-%s-new","status":"BUILDING"},{"id":"dep-%s-old","status":"SUCCESS"}]\n' "\$4" "\$4" ;;
   'up --service') printf 'up %s in %s\n' "\$3" "\$(git rev-parse HEAD)" >> '$calls'
     [[ ! -e '$scratch/up-fails' ]] ;;
-  'ssh --service') printf 'ssh %s\n' "\$3" >> '$calls'; last=\${@: -1}
-    [[ -e '$scratch/ssh-silent' ]] || echo "/data/snapshots/pre-deploy-\${last##* }.sqlite3" ;;
   'api mutation'*) printf 'api %s\n' "\${@: -1}" >> '$calls' ;;
   'usage --json') echo '{"currentUsage":{"totalCost":3.456}}' ;;
   *) printf 'unexpected %s\n' "\$*" >> '$calls'; exit 1 ;;
+esac
+FAKE
+# The api container: the relay runs a node module it gets on stdin, which is either the snapshot or the QA session.
+cat > "$scratch/bin/ssh" << FAKE
+#!/usr/bin/env bash
+module=\$(cat)
+if [[ \$module == *mintQaSession* ]]; then
+  [[ ! -e '$scratch/no-session' ]] || { echo 'Permission denied (publickey).' >&2; exit 255; }
+  echo '{"cookie":"ogm.session=cookie-value-xyz","gameId":"g_qa"}'
+else
+  printf 'snapshot over %s\n' "\${*: -2:1}" >> '$calls'
+  [[ -e '$scratch/ssh-silent' ]] || grep -o 'pre-deploy-[0-9a-f]*.sqlite3' <<< "\$module" | sed 's#^#/data/snapshots/#'
+fi
+FAKE
+# The room and the game are checked by scripts with tests of their own; here only what they get and what they answer.
+cat > "$scratch/bin/node" << FAKE
+#!/usr/bin/env bash
+case \$1 in
+  */railway/smoke-client.mjs) printf 'room %s %s\n' "\$2" "\$3" >> '$scratch/checks'
+    [[ ! -e '$scratch/down-room' ]] || { echo 'Error: no welcome within 10 s'; exit 1; } ;;
+  */apps/web/tools/check-game.mjs) printf 'game %s as %s\n' "\${*:2}" "\$OGM_QA_SESSION_COOKIE_NAME" >> '$scratch/checks'
+    [[ ! -e '$scratch/down-game' ]] || { echo 'check: FAIL the game does not open: the app says "Try again"'; exit 1; } ;;
+  *) exec '$(command -v node)' "\$@" ;;
 esac
 FAKE
 # The fake prod: /healthz and the API answer 200 unless a marker file names the endpoint as down.
@@ -73,13 +97,11 @@ name=\${url##*/}
 case \$url in
   */auth/get-session) [[ \$cookie == 'cookie: ogm.session=cookie-value-xyz' ]] && echo '{"user":{"id":"qa"}}' > "\$out" ;;
   */healthz) printf '{"ok":true,"uptimeSec":%s}\n' "\$(cat '$scratch/uptime' 2> /dev/null || echo 0)" > "\$out" ;;
-  */api/v1/rooms/room-1/grant) printf '{"roomId":"room-1","grant":"jwt","roomsUrl":"%s"}\n' \
-    "\$(cat '$scratch/rooms-url' 2> /dev/null || echo https://rooms.prod.example)" > "\$out" ;;
   *) echo '{"ok":true}' > "\$out" ;;
 esac
 printf 200
 FAKE
-chmod +x "$OGM_RAILWAY_BIN" "$scratch/bin/curl"
+chmod +x "$scratch"/bin/*
 export PATH=$scratch/bin:$PATH
 
 run() {
@@ -122,30 +144,55 @@ assert_eq 0 "$code" 'the dry run passes'
 assert_grep 'staging passed' "$scratch/out"
 assert_grep '[dry-run] would snapshot the api database' "$scratch/out"
 assert_grep '[dry-run] would note the current rooms deployment, then: railway up --service rooms --ci' "$scratch/out"
+assert_grep '[dry-run] would check prod, up to playing one real game' "$scratch/out"
 [[ ! -e $calls ]] || fail 'the dry run called the CLI'
+
+# The very first deploy: there is no container to take a snapshot in and nothing to go back to.
+touch "$scratch/nothing-deployed" "$scratch/down-game"
+run "$sha2"
+assert_eq 2 "$code" 'a red first deploy has no way back'
+assert_not_grep 'snapshot' "$calls"
+assert_grep 'api has no earlier deployment to go back to' "$scratch/out"
+rm "$scratch/nothing-deployed" "$scratch/down-game" "$calls" "$scratch/checks" "$OGM_RAILWAY_STATE/failed"
 
 # A snapshot that does not report its file stops the deploy before any up.
 touch "$scratch/ssh-silent"
 run "$sha2"
 assert_eq 1 "$code" 'a silent snapshot stops the deploy'
-assert_eq 'ssh api' "$(cat "$calls")" 'nothing deployed after a silent snapshot'
+assert_not_grep 'up ' "$calls"
 rm "$scratch/ssh-silent" "$calls"
 
-# First deploy: a snapshot (no earlier prod SHA), the rollback targets noted, api then rooms from a clean checkout of
-# the SHA, a green smoke check.
+# After a deploy by hand: the rollback targets noted, a snapshot (no earlier prod SHA), api then rooms from a clean
+# checkout of the SHA, a green check that ends with a real game.
 run "$sha2"
 assert_eq 0 "$code" "a green deploy exits 0: $(cat "$scratch/out")"
 assert_eq "deployment list --service api --json --limit 20
 deployment list --service rooms --json --limit 20
+snapshot over api.prod.example@ssh.railway.com
 up api in $sha2
-up rooms in $sha2" "$(grep -v '^ssh' "$calls")" 'notes deployments, then api before rooms, from the SHA'
-assert_eq 'ssh api' "$(head -n 1 "$calls")" 'the snapshot comes first'
-assert_grep 'smoke: PASS room grant' "$scratch/out"
-assert_grep 'smoke: PASS grant roomsUrl' "$scratch/out"
+up rooms in $sha2" "$(cat "$calls")" 'notes deployments and takes a snapshot, then api before rooms, from the SHA'
+assert_grep "/data/snapshots/pre-deploy-${sha2:0:12}.sqlite3" "$scratch/out"
+assert_eq "room https://api.prod.example https://rooms.prod.example
+game https://app.prod.example blobs --tap Solo > Easy --delivery --picture $OGM_RAILWAY_STATE/failed-check.png as ogm.session" "$(cat "$scratch/checks")"
+assert_grep 'smoke: PASS a room, created and joined over the public addresses' "$scratch/out"
+assert_grep 'smoke: PASS a real game' "$scratch/out"
 assert_eq "$sha2" "$(cat "$OGM_RAILWAY_STATE/deployed")" 'records the prod SHA'
 assert_not_grep 'cookie-value-xyz' "$scratch/out"
 assert_not_grep 'cookie-value-xyz' "$scratch/curl-argv"
 assert_eq '' "$(git -C "$OGM_REPO" worktree list | sed 1d)" 'the clean checkout is removed'
+
+# `check` alone: the same steps on what runs now, however long it has run, and no CLI call.
+rm "$calls"
+echo 99999 > "$scratch/uptime"
+run check
+assert_eq 0 "$code" "a green check exits 0: $(cat "$scratch/out")"
+assert_grep 'smoke: PASS a real game' "$scratch/out"
+touch "$scratch/no-session"
+run check
+assert_eq 1 "$code" 'a check without a QA session fails'
+assert_grep 'smoke: FAIL QA session: Permission denied (publickey).' "$scratch/out"
+rm "$scratch/no-session" "$scratch/uptime"
+[[ ! -e $calls ]] || fail 'the check called the CLI'
 
 # An older SHA than the live one is refused.
 run "$sha1"
@@ -153,50 +200,52 @@ assert_eq 3 "$code" 'an older SHA is refused'
 assert_grep 'is older than the live' "$scratch/out"
 
 # The same SHA again: nothing to do.
-rm "$calls"
 run "$sha2"
 assert_eq 0 "$code" 'a live SHA exits 0'
 assert_grep 'already live' "$scratch/out"
 [[ ! -e $calls ]] || fail 'a live SHA called the CLI'
 
-# Next SHA: no migration in the diff, so no snapshot; a red smoke check rolls both back to the noted deployments.
+# Next SHA: no migration in the diff, so no snapshot. No game opens (#3723), so both services go back to the noted
+# deployments, although everything else answers.
 printf -- '- pass qa-session: -\n' | report "$sha3"
-touch "$scratch/down-games"
+touch "$scratch/down-game"
 run "$sha3"
-assert_eq 1 "$code" 'a red smoke check exits 1 after the rollback'
-assert_grep 'smoke: FAIL games list' "$scratch/out"
-assert_not_grep 'ssh' "$calls"
+assert_eq 1 "$code" 'a game that does not open exits 1 after the rollback'
+assert_grep 'smoke: PASS games list' "$scratch/out"
+assert_grep 'the game does not open: the app says "Try again"' "$scratch/out"
+assert_grep 'smoke: FAIL a real game' "$scratch/out"
+assert_not_grep 'snapshot' "$calls"
 assert_eq 'api id=dep-api-old
 api id=dep-rooms-old' "$(grep '^api' "$calls")" 'rolls api and rooms back to their previous deployments'
+assert_grep 'rollback: api answers from deployment dep-api-old again after' "$scratch/out"
 assert_eq "$sha2" "$(cat "$OGM_RAILWAY_STATE/deployed")" 'the prod SHA stays on the last good one'
 assert_eq "exit=1 railway-deploy" "$(cat "$scratch/last")"
 run "$sha3"
 assert_eq 3 "$code" 'a SHA that failed is not retried on its own'
+rm "$scratch/down-game"
 
 # The old instance still answering /healthz is not the new deployment: the smoke check fails and rolls back.
-rm -f "$scratch/down-games" "$calls"
+rm -f "$calls"
 sed -i "/^$sha3\$/d" "$OGM_RAILWAY_STATE/failed"
 echo 99999 > "$scratch/uptime"
 run "$sha3"
-assert_eq 1 "$code" 'an old instance fails the smoke check'
+assert_eq 2 "$code" 'an old instance fails the check, and a rollback that brings up no new instance is not done'
+assert_grep 'rollback: api went back to deployment dep-api-old but does not answer' "$scratch/out"
 assert_grep 'smoke: FAIL healthz https://api.prod.example' "$scratch/out"
 rm "$scratch/uptime"
 sed -i "/^$sha3\$/d" "$OGM_RAILWAY_STATE/failed"
 
-# A grant that still sends clients to the Funnel /ws/rooms route (OGM_ROOMS_PUBLIC_URL unset) fails and rolls back.
-rm -f "$calls"
-echo 'https://api.prod.example/ws/rooms' > "$scratch/rooms-url"
-run "$sha3"
-assert_eq 1 "$code" 'a grant off the Railway rooms origin fails the smoke check'
-assert_grep 'smoke: FAIL grant roomsUrl' "$scratch/out"
-assert_eq 'api id=dep-api-old
-api id=dep-rooms-old' "$(grep '^api' "$calls")" 'a Funnel roomsUrl rolls both back'
-echo 'https://rooms.prod.example.evil' > "$scratch/rooms-url"
-sed -i "/^$sha3\$/d" "$OGM_RAILWAY_STATE/failed"
-run "$sha3"
-assert_grep 'smoke: FAIL grant roomsUrl' "$scratch/out"
-rm "$scratch/rooms-url"
-sed -i "/^$sha3\$/d" "$OGM_RAILWAY_STATE/failed"
+# Each other red step rolls back too.
+for step in games room; do
+  rm -f "$calls"
+  touch "$scratch/down-$step"
+  run "$sha3"
+  assert_eq 1 "$code" "a red $step step exits 1 after the rollback"
+  assert_grep "smoke: FAIL $step" "$scratch/out"
+  assert_eq 2 "$(grep -c '^api' "$calls")" "a red $step step rolls both back"
+  rm "$scratch/down-$step"
+  sed -i "/^$sha3\$/d" "$OGM_RAILWAY_STATE/failed"
+done
 
 # No earlier deployment to roll back to (after a first deploy): refuse before any up.
 rm -f "$calls"
@@ -207,7 +256,7 @@ assert_not_grep 'up ' "$calls"
 sed -i 's/"status":"FAILED"/"status":"SUCCESS"/' "$OGM_RAILWAY_BIN"
 
 # A failed `railway up` rolls back what it started; a failed rollback exits 2.
-rm -f "$scratch/down-games" "$calls"
+rm -f "$calls"
 sed -i "/^$sha3\$/d" "$OGM_RAILWAY_STATE/failed"
 touch "$scratch/up-fails"
 run "$sha3"
@@ -218,6 +267,26 @@ sed -i "s/'api mutation'\*) /'api mutation'*) exit 1; /" "$OGM_RAILWAY_BIN"
 run "$sha3"
 assert_eq 2 "$code" 'a failed rollback exits 2'
 assert_grep 'FAILED to go back' "$scratch/out"
+
+# rollback by hand: nothing is noted after the first good deploy; after the second one it goes back to the first, and the
+# updater does not bring the second one back.
+sed -i "s/'api mutation'\*) exit 1; /'api mutation'*) /" "$OGM_RAILWAY_BIN"
+rm -f "$scratch/up-fails" "$calls"
+run rollback
+assert_eq 2 "$code" 'no version before the first'
+assert_grep 'no version before this one is noted here' "$scratch/out"
+sed -i "/^$sha3\$/d" "$OGM_RAILWAY_STATE/failed"
+run "$sha3"
+assert_eq 0 "$code" "the second deploy is green: $(cat "$scratch/out")"
+rm "$calls"
+run rollback
+assert_eq 0 "$code" "a rollback exits 0: $(cat "$scratch/out")"
+assert_eq 'api id=dep-api-old
+api id=dep-rooms-old' "$(cat "$calls")"
+assert_grep "back on ${sha2:0:12}" "$scratch/out"
+assert_eq "$sha2" "$(cat "$OGM_RAILWAY_STATE/deployed")"
+run "$sha3"
+assert_eq 3 "$code" 'the version somebody left is not deployed again on its own'
 
 # usage: this month's cost and the live SHA.
 run usage
