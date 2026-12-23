@@ -24,7 +24,7 @@ const HOLD_MS = 150;
 /** Longer than an ordinary pause waits for a hidden page to say that he is away. */
 const SETTLED_MS = 400;
 
-/** A page as the app and the game behave. While nobody looks at it, it draws no frame, so its game reaches no tick. */
+/** A page as the app and the game's SDK behave. While nobody looks at it, it draws no frame, so its game stands still. */
 async function open(room: GameRoom, userId: string) {
   const page = await connect(harness.testServer, room, userId, userId === 'owner' ? 'owner' : 'player');
   const openedDuringMatch = room.state.epoch !== '';
@@ -32,18 +32,33 @@ async function open(room: GameRoom, userId: string) {
   const stops: Stop[] = [];
   let draws = true;
   let alive = true;
+  let tick = openedDuringMatch ? 0 : 20;
+  let target: Stop | undefined;
+  let held = false;
   const reach = () => {
-    const stop = stops.at(-1);
-    if (stop && draws) page.send('net.pause.ack', stop);
+    if (!target || (tick < target.tick && (!draws || held))) return;
+    tick = Math.max(tick, target.tick);
+    held = true;
+    page.send('net.pause.ack', target);
   };
   page.onMessage('net.pause.probe', ({ epoch }: { epoch: string }) => {
-    if (alive) page.send('net.pause.position', { epoch, tick: 20 });
+    if (alive) page.send('net.pause.position', { epoch, tick });
   });
   page.onMessage('net.pause.prepare', (stop: Stop) => {
     /* The app puts its pause over a page that opens during a match, and the game's clock then waits for the next call. */
     if (openedDuringMatch && Date.now() - openedAt < HOLD_MS) return;
     stops.push(stop);
+    target = stop;
     reach();
+  });
+  /* A plain pause holds the game wherever it is, and a resume makes it forget where it had to stop. */
+  page.onMessage('net.pause', () => {
+    target = undefined;
+    held = true;
+  });
+  page.onMessage('net.resume', () => {
+    target = undefined;
+    held = false;
   });
   return Object.assign(page, {
     stops,
@@ -150,6 +165,23 @@ describe('a friend who has opened the link twice', () => {
     /* Only his new page heard again where the match stops. The host's game stands there already. */
     expect(host.stops).toHaveLength(told);
   });
+
+  it('goes on with a match on the link he opens during a countdown that somebody breaks off', async () => {
+    const { room, host } = await lobby();
+    const first = await open(room, 'friend');
+    await start(room, host, first);
+    host.menu();
+    await paused(room, 'owner');
+    host.resume();
+    await goesOn(room);
+    await open(room, 'friend');
+    await sleep(1_000);
+    host.hide();
+    await waitFor(() => room.state.matchResumeAt === 0, 'countdown broken off');
+    host.show();
+    host.resume();
+    await goesOn(room);
+  });
 });
 
 describe('a friend who leaves or closes one of his two pages', () => {
@@ -169,6 +201,25 @@ describe('a friend who leaves or closes one of his two pages', () => {
     const back = which === 'newer' ? link : old;
     back.show();
     back.resume();
+    await goesOn(room);
+  });
+
+  it('goes on with the older page when he goes back to it during the countdown', async () => {
+    const { room, host } = await lobby();
+    const old = await open(room, 'friend');
+    const link = await open(room, 'friend');
+    await start(room, host, link);
+    old.hide();
+    link.menu();
+    await paused(room, 'friend');
+    await sleep(60);
+    link.resume();
+    await goesOn(room);
+    await sleep(1_000);
+    link.hide();
+    await waitFor(() => room.state.matchResumeAt === 0, 'countdown broken off');
+    old.show();
+    old.resume();
     await goesOn(room);
   });
 
