@@ -15,6 +15,18 @@ export const OWN_LEASE = 8;
 export const REFUSED = 'Could not apply this change. Please try again.';
 export const toasts = () => notifyState().toasts.map(({ text }) => text);
 
+/** Makes this change to the creator's overrides. The result takes it back. */
+function override(overrides: Map<string, unknown>, command: EditorCommand): EditorCommand[] {
+  if (command.op === 'invoke') return [];
+  const { control, targets } = command;
+  const before = overrides.has(control)
+    ? { op: 'set' as const, control, targets, value: overrides.get(control) }
+    : { op: 'reset' as const, control, targets };
+  if (command.op === 'set') overrides.set(control, command.value);
+  else overrides.delete(control);
+  return [before];
+}
+
 /**
  * An editor on a server that saves each edit once at most and keeps a log, as the design API does. The server can be
  * `away`, save an edit without its answer arriving (`unheard`) or answer with a status of its own. An `old` one does
@@ -38,19 +50,12 @@ export function open({
     log: [] as Transaction[],
     tries: [] as string[],
     refuses: undefined as string | undefined,
+    /** Happens after the saved design was read, before the answer arrives. */
+    meanwhile: undefined as (() => unknown) | undefined,
   };
   const overrides = new Map<string, unknown>();
   const save = (body: Pick<TransactionBody, 'label' | 'commands' | 'patches' | 'inverse'>, leaseToken: number) => {
-    const inverseCommands = body.commands.flatMap((command): EditorCommand[] => {
-      if (command.op === 'invoke') return [];
-      const { control, targets } = command;
-      const before = overrides.has(control)
-        ? { op: 'set' as const, control, targets, value: overrides.get(control) }
-        : { op: 'reset' as const, control, targets };
-      if (command.op === 'set') overrides.set(control, command.value);
-      else overrides.delete(control);
-      return [before];
-    });
+    const inverseCommands = body.commands.flatMap((command) => override(overrides, command));
     server.doc = apply(server.doc, body.patches);
     server.rev += 1;
     server.log.push({ ...body, rev: server.rev, leaseToken } as Transaction);
@@ -89,7 +94,13 @@ export function open({
     isActive: () => active.now,
     api: {
       postTransaction,
-      getSnapshot: () => reach({ rev: server.rev, buildId, doc: server.doc }),
+      getSnapshot: async () => {
+        const answer = { rev: server.rev, buildId, doc: server.doc };
+        const { meanwhile } = server;
+        server.meanwhile = undefined;
+        await meanwhile?.();
+        return reach(answer);
+      },
       getTransactions: (after) => reach(server.log.filter(({ rev }) => rev > after)),
       resetInstances: () => reach(undefined as never),
       renewLease,

@@ -126,14 +126,23 @@ export class UnsentEdits {
   }
 
   /**
-   * The saved design, once another tab has taken over. It is read again until the server answers with everything that
-   * this page has heard of: the stream brings nothing twice, so what is missing here would stay missing.
+   * The saved design, read again if this page has heard of a newer one meanwhile. The stream brings nothing twice, so a
+   * change that is missing here would stay missing.
    */
+  async read(): Promise<DesignSnapshot> {
+    const { store, options } = this.session;
+    const get = () => withDeadline(undefined, (signal) => options.api.getSnapshot(signal));
+    const isOld = ({ rev }: DesignSnapshot) => rev < Math.max(this.heard, store.getState().headRev);
+    let snapshot = await get();
+    for (let again = 0; again < 3 && isOld(snapshot); again += 1) snapshot = await get();
+    return snapshot;
+  }
+
+  /** The saved design, once another tab has taken over: as soon as the server answers. */
   async newest(): Promise<DesignSnapshot | undefined> {
     for (this.misses = 0; this.session.isActive(); await this.pause()) {
       try {
-        const snapshot = await withDeadline(undefined, (signal) => this.session.options.api.getSnapshot(signal));
-        if (snapshot.rev >= this.heard) return snapshot;
+        return await this.read();
       } catch (error) {
         if (isAllOver(error)) return undefined;
       }

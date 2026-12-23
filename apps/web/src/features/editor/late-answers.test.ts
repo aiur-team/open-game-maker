@@ -162,6 +162,32 @@ describe('a tab that another one has taken over from', () => {
   });
 });
 
+describe('a design that was read before somebody else’s last change', () => {
+  it('does not take that change off the screen after an Undo that came too late', async () => {
+    const { server, store, edit, another } = open();
+    await edit('light', 'night');
+    const first = another('fog', true);
+    server.meanwhile = () => {
+      store.getState().receive(first);
+      store.getState().receive(another('music', 'calm'));
+    };
+    await store.getState().undo();
+    expect(server.doc.globals).toEqual({ light: 'night', fog: true, music: 'calm' });
+    expect(store.getState()).toMatchObject({ saved: 'saved', headRev: 7, doc: server.doc });
+  });
+
+  it('does not take it off the screen when the end of editing is heard of twice', async () => {
+    const { server, store, another } = open();
+    server.meanwhile = async () => {
+      const theirs = another('light', 'cave');
+      await store.getState().loseLease('other-session');
+      store.getState().receive(theirs);
+    };
+    await store.getState().loseLease('other-session');
+    expect(store.getState()).toMatchObject({ saved: 'read-only', headRev: 5, doc: server.doc });
+  });
+});
+
 describe('an answer that gets lost after the stream has brought the change', () => {
   async function streamFirst() {
     const editor = open();

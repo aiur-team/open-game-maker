@@ -184,7 +184,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
             return;
           }
           try {
-            const snapshot = await withDeadline(undefined, (signal) => options.api.getSnapshot(signal));
+            const snapshot = await unsent.read();
             forgetSteps();
             showSnapshot(snapshot, {
               saved: 'saved',
@@ -422,7 +422,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         conflictRetried = true;
         let snapshot: DesignSnapshot;
         try {
-          snapshot = await withDeadline(undefined, (signal) => options.api.getSnapshot(signal));
+          snapshot = await unsent.read();
         } catch {
           if (!isActive() || store.getState().readOnly) return;
           return selectsAsset ? fenceAsset(ASSET_NOT_SAVED) : waitWithAnswer();
