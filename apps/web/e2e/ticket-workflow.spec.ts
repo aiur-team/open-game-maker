@@ -17,9 +17,15 @@ async function routeStills(page: Page) {
           id: `core-12.${index}`,
           at: new Date(now - (3 + index * 40) * 60_000).toISOString(),
           lane,
-          blobId: `sha256:${'a'.repeat(64)}`,
+          blobId: `sha256:${String(index).repeat(64)}`,
         })),
       },
+    }),
+  );
+  await page.route(/\/blobs\/sha256\/[012]{64}$/, (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"/>',
     }),
   );
 }
@@ -27,7 +33,8 @@ async function routeStills(page: Page) {
 async function expectStills(details: Locator) {
   const stills = details.getByRole('region', { name: 'Visual updates' });
   await stills.scrollIntoViewIfNeeded();
-  await expect(stills.getByRole('figure')).toHaveCount(3);
+  // Its three stills, then the three files saved on the task.
+  await expect(stills.getByRole('figure')).toHaveCount(6);
   await expect(stills.getByRole('figure').first()).toContainText('min agoTree clusters');
   const first = stills.getByRole('img', { name: 'Tree clusters still' });
   await expect.poll(() => first.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);

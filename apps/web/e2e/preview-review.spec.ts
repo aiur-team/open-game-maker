@@ -31,10 +31,11 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
   await card.getByRole('button', { name: 'A, thumbs up' }).click();
   await card.getByRole('button', { name: 'Send review' }).click();
   await expect(card).toHaveCount(0);
+  // The server counts a thumbs up with a note as a change request, so the note says what the thumbs up was for.
   expect(state.answer).toEqual({
     buildId: first,
     verdict: 'looks right',
-    note: 'The jump feels good',
+    note: 'The jump feels good\nPlayable build: Thumbs up',
     reReview: false,
   });
   state.buildId = second;

@@ -17,10 +17,11 @@
   position: absolute;
   left: max(14px, var(--safe-l));
   right: max(14px, var(--safe-r));
-  top: calc(var(--safe-t) + 80px);
+  top: calc(var(--safe-t) + 74px);
   bottom: 0;
   max-width: 732px;
   margin: auto;
+  padding-top: 6px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -36,9 +37,10 @@
   flex-direction: column;
   gap: 16px;
   overflow: auto;
-  /* The list scrolls past the column, so the glow of the requests that wait is not cut at the sides. */
-  margin-inline: -14px;
-  padding: 3px 17px 24px;
+  /* The list scrolls past the column, so neither the glow of the requests that wait nor the 44px target of
+     "Past Requests" is cut. */
+  margin: -6px -14px 0;
+  padding: 9px 17px 24px;
 }
 .task-screen .task-list > * {
   flex: none;

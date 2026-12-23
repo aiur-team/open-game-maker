@@ -85,9 +85,9 @@ test('a new game’s parked task shows where it stands, and Build order lists it
   await expect(dialog.getByRole('heading', { name: step })).toBeInViewport();
   await dialog.getByRole('button', { name: 'Task', exact: true }).click();
   const details = dialog.locator('.task-details');
-  // The approved window starts its first card 15px under its tabs (#2956 round 2).
+  // The approved Task page starts its first card 12px under the tabs (#4003, picture 08).
   const tabs = (await dialog.getByRole('group', { name: 'Conversation' }).boundingBox())!;
-  expect(Math.round((await details.boundingBox())!.y - (tabs.y + tabs.height))).toBe(15);
+  expect(Math.round((await details.boundingBox())!.y - (tabs.y + tabs.height))).toBe(12);
   await expect(details.getByText('Parked', { exact: true })).toBeInViewport();
   // The approved window has no place for what the task asks for (Kevin 2026-12-22, #3913).
   for (const line of [...scope.included, ...scope.excluded, ...acceptance])
