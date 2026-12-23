@@ -158,8 +158,8 @@ them; the file list below is where to look for them.
 | `routes/game/LoadingLayer.tsx` | GlassProgress | – |
 | `routes/game/SaveSlotsSheet.tsx` | GlassSaveSheet, GlassSaveSlot, GlassSaveHistory | – |
 | `routes/game/UpdateIndicator.tsx` | GlassButton | – |
-| `routes/game/allowlist/AllowlistScreen.tsx` | GlassOrb, GlassSelect, GlassButton, GlassDialog, GlassRow | – |
-| `routes/game/asset-scope/AssetScopeScreen.tsx` | GlassMenuItem, GlassSegmented, GlassOrb, GlassPane, GlassButton | – |
+| `routes/game/allowlist/AllowlistScreen.tsx` | GlassOrb, GlassButton, GlassDialog, GlassRow | – |
+| `routes/game/asset-scope/AssetScopeScreen.tsx` | GlassSegmented, GlassOrb, GlassButton | – |
 | `routes/game/merge/ConflictCard.tsx` | GlassPane, GlassSegmented, GlassField, GlassInput | – |
 | `routes/game/merge/MergeScreen.tsx` | GlassButton, GlassTag, GlassPane | – |
 | `routes/game/releases/PublishDialog.tsx` | GlassField, GlassTextarea, GlassButton | – |
