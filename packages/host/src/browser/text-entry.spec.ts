@@ -307,7 +307,7 @@ for (const engine of [chromium, webkit]) {
       expect(card.x).toBe(16);
       expect(flat.height).toBe(52);
       expect(done).toMatchObject({ x: flat.x, y: flat.y + flat.height + 12, width: flat.width });
-      await expect(dialog.getByText('Done', { exact: true })).toBeVisible();
+      await expect(dialog.locator('.ogm-text-entry-word')).toBeVisible();
       await shot('phone-waiting');
       await page.touchscreen.tap(195, 600);
       await expect(waiting).toHaveCount(0);
