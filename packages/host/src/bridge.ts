@@ -6,7 +6,7 @@ import {
   type GameToHost,
   type HostToGame,
 } from '@ogm/contracts/bridge';
-import type { SceneOpening } from '@ogm/contracts/browser';
+import type { ReportStillOffset, SceneOpening } from '@ogm/contracts/browser';
 import type { TextEntryOptions } from '@ogm/contracts/game';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import {
@@ -212,14 +212,14 @@ export class HostBridge {
     return result.data.payload.value;
   }
 
-  /** Older and non-SDK games simply produce no still; bug reporting continues with diagnostics only. */
-  async captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined> {
-    if (this.options.ownedData || !this.readyPayload) return undefined;
-    const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: 'capture.still', payload: { offsetMs } });
-    if (!parsed.success) throw new TypeError('invalid capture.still payload');
+  /** Older and non-SDK games produce no still. None is asked for an offset it does not keep: it would never reply. */
+  async captureStill(offsetMs: ReportStillOffset): Promise<{ image: string; fallback?: boolean } | undefined> {
+    const ready = this.readyPayload;
+    if (this.options.ownedData || !ready || offsetMs > (ready.reportStillMaxMs ?? 10_000)) return undefined;
+    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'capture.still', payload: { offsetMs } });
     try {
-      const timeout = this.readyPayload.reportCaptureAsync === true ? 55_000 : 500;
-      const reply = await this.transport.request<Envelope<string, unknown>>(parsed.data, timeout);
+      const timeout = ready.reportCaptureAsync === true ? 55_000 : 500;
+      const reply = await this.transport.request<Envelope<string, unknown>>(request, timeout);
       const result = gameToHostSchema.safeParse(reply);
       if (!result.success || result.data.t !== 'capture.frame') return undefined;
       const { image, fallback } = result.data.payload;
