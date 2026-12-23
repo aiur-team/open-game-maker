@@ -302,6 +302,7 @@ test('checks without an answer cost no change on its way and no half-written mes
       { op: 'set', control: 'combat.damage', value: 1.5 },
       { op: 'set', control: 'combat.hitstop', value: 100 },
     ]);
+  await expect(page.getByText('Not saved')).toHaveCount(0);
   await expect(field).toHaveValue('Make the goblins faster');
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   expect(await instance(page), 'the same game kept running').toBe(running);
@@ -387,6 +388,12 @@ async function converse(page: Page, job: { aiurIssueNumber: number | null }) {
     route.fulfill({ json: { jobs: [{ ...running, ...job, updatedAt: '2026-11-01T09:01:00Z' }] } }),
   );
   await page.route('**/api/v1/games/game/tickets/57/workflow*', (route) => route.fulfill({ json: { workflow: null } }));
+  await page.route('**/api/v1/games/game/tickets/57/detail*', (route) =>
+    route.fulfill({ json: { title: task, status: 'working', media: [], timeline: [] } }),
+  );
+  await page.route('**/api/v1/games/game/tickets/57/conversation*', (route) =>
+    route.fulfill({ json: { messages: [] } }),
+  );
   await page.route('**/api/v1/jobs/j_1/chat*', (route) =>
     route.fulfill({ contentType: 'text/event-stream', body: body.join('') }),
   );

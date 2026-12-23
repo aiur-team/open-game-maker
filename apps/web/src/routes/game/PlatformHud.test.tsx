@@ -82,6 +82,7 @@ afterEach(() => {
 describe('PlatformHud', () => {
   it('shows the pauser and holds the game during the resume countdown', async () => {
     const test = frameHarness();
+    const matchPause = { by: 'u1', name: 'Sam', resumeAt: Date.now() + 3000 };
     const view = render(
       <MemoryRouter>
         <PlatformHud
@@ -90,8 +91,7 @@ describe('PlatformHud', () => {
           gameId="game"
           open
           paused
-          pauseName="Sam"
-          resumeAt={Date.now() + 3000}
+          room={{ status: 'connected', members: {}, matchPause }}
           saveContext={saveContext}
           saves={false}
           onResume={vi.fn()}

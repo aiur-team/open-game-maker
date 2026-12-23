@@ -29,7 +29,7 @@ env:
 jobs:
   changes:
     name: detect changes
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     permissions:
       actions: read
       contents: read
@@ -120,7 +120,7 @@ jobs:
   pr_body:
     # Runs beside the heavy jobs and fails in about 2 minutes, not at the end of the 20-minute workspace job (#1761).
     name: PR body check
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     # Allow the advisory selector's 35-second limit beyond the original 10-minute job budget.
     timeout-minutes: 11
     outputs:
@@ -178,7 +178,7 @@ jobs:
     continue-on-error: true
     permissions:
       contents: read
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -223,7 +223,7 @@ jobs:
     # The quick static checks. The heavy jobs wait for these, so a lint or size failure does not hold their runners (#3025).
     name: gates
     needs: changes
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -276,7 +276,7 @@ jobs:
     # The workspace is built once per run; the workspace, browser and ops jobs unpack this artifact instead of rebuilding (#3027).
     name: build
     needs: gates
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -340,7 +340,7 @@ jobs:
   workspace_apps:
     name: workspace apps
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -408,7 +408,7 @@ jobs:
     if: needs.changes.outputs.game_typecheck == 'true'
     permissions:
       contents: read
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - name: Require a trusted branch and game checkout access
@@ -484,7 +484,7 @@ jobs:
     needs: changes
     # Skipped at job level so an unrelated diff takes no runner. `!= 'false'` runs the job if detection said nothing.
     if: needs.changes.outputs.voice_host != 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -583,7 +583,7 @@ jobs:
       ]
     # Report dependency failures on active runs and let cancelled runs release the concurrency slot.
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     steps:
       - name: Require successful checks
         env:

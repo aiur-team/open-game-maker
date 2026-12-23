@@ -73,13 +73,13 @@ describe('editor session', () => {
     expect(store.getState().saved).toBe('saved');
   });
 
-  it('reports a failed conflict refresh instead of staying on Saving', async () => {
+  it('keeps an edit whose conflict refresh failed and saves it later, instead of staying on Saving', async () => {
     const { store, getSnapshot } = setup([{ ok: false, kind: 'conflict', headRev: 7 }]);
     getSnapshot.mockRejectedValueOnce(new Error('refresh offline'));
 
     await expect(store.getState().submit(intent())).resolves.toBeUndefined();
-
-    expect(store.getState()).toMatchObject({ saved: 'not-saved', error: 'refresh offline' });
+    expect(store.getState().saved).toBe('retrying');
+    await vi.waitFor(() => expect(store.getState()).toMatchObject({ saved: 'saved', headRev: 99, doc: doc(4) }));
   });
 
   it('appends an inverse transaction for undo and preserves redo', async () => {
@@ -370,8 +370,7 @@ it('does not expose unsafe set undo when an older server omits the inverse', asy
   expect(post).toHaveBeenCalledOnce();
 });
 
-it('refreshes without replaying when a retry conflicts after an uncertain write', async () => {
-  const current = snapshot(5, 4);
+it('does not replay an edit that is in the log when a retry conflicts after an uncertain write', async () => {
   const post = vi
     .fn()
     .mockResolvedValueOnce({ ok: false, kind: 'retryable', message: 'offline' })
@@ -381,17 +380,16 @@ it('refreshes without replaying when a retry conflicts after an uncertain write'
     leaseToken: 8,
     snapshot: snapshot(),
     sleep: async () => {},
-    api: { postTransaction: post, getSnapshot: async () => current },
+    api: {
+      postTransaction: post,
+      getSnapshot: async () => snapshot(),
+      getTransactions: async () => [{ rev: 5, leaseToken: 8, patches: intent().patches } as Transaction],
+    },
   });
   await store.getState().submit(intent());
+  await vi.waitFor(() => expect(store.getState().saved).toBe('saved'));
   expect(post).toHaveBeenCalledTimes(2);
-  expect(store.getState()).toMatchObject({
-    headRev: 5,
-    saved: 'saved',
-    canUndo: false,
-    error: expect.stringContaining('could not be confirmed'),
-  });
-  expect(store.getState().doc).toEqual(current.doc);
+  expect(store.getState()).toMatchObject({ headRev: 5, canUndo: false, error: undefined, doc: doc(4) });
 });
 
 it('can undo a structural reset after undoing a later scalar edit', async () => {

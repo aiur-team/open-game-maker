@@ -35,7 +35,6 @@ export type EditMenuAction = {
 
 type EditMenuProps = {
   open: boolean;
-  suspended?: boolean;
   onClose(): void;
   cards: readonly ReviewCard[];
   reviewsEntry?: ReactElement;
@@ -82,7 +81,6 @@ type EditMenuProps = {
  */
 export function EditMenu({
   open,
-  suspended = false,
   onClose,
   cards,
   reviewsEntry,
@@ -111,7 +109,6 @@ export function EditMenu({
 }: EditMenuProps) {
   const first = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
-  const shade = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<'more' | ToolName>();
   const [soundOpen, setSoundOpen] = useState(false);
   const [review, setReview] = useState<ReviewCard>();
@@ -125,13 +122,10 @@ export function EditMenu({
   );
   const gameId = gamePath ? decodeURIComponent(gamePath.slice(3)) : undefined;
   const toolGame = gameId && canCreate ? (game ?? { id: gameId, ownerId: '' }) : undefined;
-  const tools: ToolName[] = [
-    'activity',
-    'versions',
-    'forks',
-    ...(toolGame?.canManageAccess ? (['access'] as const) : []),
-    ...(switches.length ? (['settings'] as const) : []),
-  ];
+  const tools: ToolName[] = ['activity', 'versions', 'forks'];
+  if (toolGame?.canManageAccess) tools.push('access');
+  if (toolGame?.canEdit !== false) tools.push('assets');
+  if (switches.length) tools.push('settings');
   useEffect(() => {
     if (open) {
       // A hidden page drops focus to the document, where Escape would close the whole menu.
@@ -152,36 +146,13 @@ export function EditMenu({
       setView(undefined);
     }
   };
-  useEffect(() => {
-    const container = shade.current;
-    if (!container || !open || suspended) return;
-    const trapTab = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Tab' || event.defaultPrevented) return;
-      const elements = [
-        ...container.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ].filter((element) => !element.closest('[hidden], [inert]') && element.getClientRects().length > 0);
-      const first = elements[0];
-      const last = elements.at(-1);
-      if (!first || !last) return;
-      const active = document.activeElement;
-      if (!container.contains(active) || (event.shiftKey ? active === first : active === last)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      }
-    };
-    container.addEventListener('keydown', trapTab);
-    return () => container.removeEventListener('keydown', trapTab);
-  }, [open, suspended]);
   return (
     <MenuShade
       id="studio-menu-panel"
       label="Menu"
-      ref={shade}
       className="mf mf-shade game-menu-shade"
       data-gm-overlay-allowed
-      hidden={!open || suspended}
+      hidden={!open}
       onKeyDown={escape}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) onClose();

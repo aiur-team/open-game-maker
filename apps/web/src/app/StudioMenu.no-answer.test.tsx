@@ -65,6 +65,9 @@ beforeEach(() => {
       buildChatJob({ ...task, id: 'j_theirs', gameId: theirs.id, creatorId: 'somebody else' }) as object,
     ),
     '/voice/token': says(voiceToken),
+    ...Object.fromEntries(
+      [own, theirs].map(({ id }) => [`/games/${id}/tickets/57/conversation`, says({ messages: [] })]),
+    ),
   };
   vi.stubGlobal(
     'AudioContext',

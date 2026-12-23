@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import { isDirectRoomEntry, showsMatchLobby } from './RoomLayer';
+import { type roomLobby, showsMatchLobby } from './RoomLayer';
 import type { RoomRuntime } from './useRoomRuntime';
 
 /** How long the editor menu's room pause may still land after the menu closed and be lifted. */
@@ -15,17 +15,16 @@ export function useMenuRoomPause({
   mode,
   roomId,
   room,
-  location,
+  lobby,
 }: {
   menuOpen: boolean;
   mode: 'play' | 'edit';
   roomId?: string;
   room: Pick<RoomRuntime, 'session' | 'snapshot'>;
-  /** The route location, whose state marks a direct room entry. */
-  location?: { state?: unknown };
+  lobby?: ReturnType<typeof roomLobby>;
 }): (away?: boolean) => void {
   /* No match runs in the lobby yet, and a pause would cover every player's lobby until someone lifts it (#3370). */
-  const inLobby = showsMatchLobby(room.snapshot, isDirectRoomEntry(roomId, location?.state));
+  const inLobby = showsMatchLobby(room.snapshot, lobby !== undefined);
   const pauseRequested = useRef(false);
   const awayRequested = useRef(false);
   const awayIntent = useRef(false);

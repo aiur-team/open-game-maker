@@ -1,15 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
-import { useId } from 'react';
-
-import { GlassButton } from '../../components/glass';
-import { api } from '../../lib/api/client';
-import { TicketModel } from '../energy/TicketModel';
-import type { TicketDetailView } from './TicketDetail';
-import { TicketTask } from './TicketTask';
-import { VisualUpdates } from './VisualUpdates';
-import { WorkflowProgress, type WorkflowView } from './WorkflowProgress';
-
-type Timeline = { at: string; kind: string; label: string | null; quote: string | null }[];
+import type { ReactNode } from 'react';
+import { GlassButton, GlassTaskSection } from '../../components/glass';
+import type { useTaskWorkflow } from './useTaskReads';
+import { hasWorkflow, WorkflowProgress } from './WorkflowProgress';
 
 const EVENT: Record<string, string> = {
   round_started: 'Round started',
@@ -22,6 +14,16 @@ const EVENT: Record<string, string> = {
   claim_released: 'Paused',
   error: 'Stopped',
   closed: 'Closed',
+};
+const eventLabel = ({ kind, label }: { kind: string; label: string | null }) =>
+  label ?? EVENT[kind] ?? kind.replaceAll('_', ' ');
+
+/* The board's 48px column shows the time. An event from another day shows its day, so a long task reads in order. */
+const eventTime = (at: string) => {
+  const date = new Date(at);
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 };
 
 /* The board bolds the stage an event names: "<b>Prototype</b> approved" (WorkflowProgress.dc.html line 121). */
@@ -41,128 +43,64 @@ function TimelineLabel({ text }: { text: string }) {
   );
 }
 
+/** The task's workflow stages when it has any, then what happened to it, newest first, with its pictures. */
 export function TicketWorkflow({
-  gameId,
-  ticket,
-  creatorId,
-  activity = false,
-  request,
-  title,
-}: {
-  gameId: string;
-  ticket: string;
-  creatorId?: string;
-  activity?: boolean;
-  request?: string;
-  title?: string;
+  stages,
+  timeline,
+  failed,
+  retry,
+  latest,
+  children,
+}: ReturnType<typeof useTaskWorkflow> & {
+  /** What the agent does now, or without its time how its last run ended: the board's newest line. */
+  latest?: { text: string; at?: string };
+  children?: ReactNode;
 }) {
-  const viewId = useId();
-  const base = `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}`;
-  const query = activity ? '?activity=1' : '';
-  const options = {
-    enabled: Boolean(creatorId),
-    staleTime: 0,
-    retry: false as const,
-    refetchOnMount: 'always' as const,
-  };
-  const workflow = useQuery({
-    ...options,
-    queryKey: ['ticket-workflow', creatorId, gameId, ticket, activity, viewId],
-    queryFn: ({ signal }) =>
-      api<{ workflow: WorkflowView | null; source?: 'off' }>(`${base}/workflow${query}`, { signal }),
-    refetchInterval: 30_000,
-  });
-  const detail = useQuery({
-    ...options,
-    queryKey: ['ticket-workflow-timeline', creatorId, gameId, ticket, activity, viewId],
-    queryFn: ({ signal }) => api<{ timeline: Timeline }>(`${base}/timeline${query}`, { signal }),
-    refetchInterval: 30_000,
-  });
-  const loaded = workflow.isFetchedAfterMount && workflow.isSuccess;
-  const failed = workflow.isFetchedAfterMount && workflow.isError;
-  // With aiur off and no workflow recorded, the ticket's own detail says what it asks for and where it stands (#3661).
-  const off = loaded && workflow.data.source === 'off' && !workflow.data.workflow;
-  const taskRead = useQuery({
-    ...options,
-    enabled: options.enabled && off,
-    queryKey: ['ticket-workflow-task', creatorId, gameId, ticket, activity, viewId],
-    queryFn: ({ signal }) => api<TicketDetailView>(`${base}/detail${query}`, { signal }),
-    refetchInterval: 30_000,
-  });
-  const task = off && taskRead.isFetchedAfterMount && taskRead.isSuccess ? taskRead.data : undefined;
-  const taskFailed = off && taskRead.isFetchedAfterMount && taskRead.isError;
-  const history = detail.isFetchedAfterMount && detail.isSuccess ? detail.data.timeline : undefined;
-  // With aiur off a start or a finish is noted only when OGM reads the ticket, so no history is not "no activity".
-  const unrecorded = off && history?.length === 0;
-  if (!creatorId) return <p role="status">Waiting for your session…</p>;
   return (
-    <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
-      {/* WorkflowProgress.dc.html line 102: this ticket's model sits above the workflow. */}
-      <TicketModel gameId={gameId} ticket={ticket} title={title} activity={activity} />
-      {((!loaded && !failed) || (off && !task && !taskFailed)) && (
-        <div className="workflow-state state-loading ogm-glass-pane pane state-message" role="status">
-          Loading workflow…
-        </div>
-      )}
-      {failed && (
-        <div className="workflow-state state-error ogm-glass-pane pane state-message" role="alert">
+    <div className="ticket-workflow">
+      {hasWorkflow(stages) && <WorkflowProgress stages={stages!} />}
+      {failed.workflow && (
+        <div className="ogm-glass-pane pane state-message" role="alert">
           <p>Could not load workflow progress.</p>
-          <GlassButton size="sm" className="btn sm" aria-label="Retry workflow" onClick={() => void workflow.refetch()}>
+          <GlassButton size="sm" className="btn sm" aria-label="Retry workflow" onClick={retry.workflow}>
             Retry
           </GlassButton>
         </div>
       )}
-      {taskFailed && (
-        <div className="workflow-state state-error ogm-glass-pane pane state-message" role="alert">
-          <p>Could not load this ticket.</p>
-          <GlassButton size="sm" className="btn sm" aria-label="Retry ticket" onClick={() => void taskRead.refetch()}>
-            Retry
-          </GlassButton>
-        </div>
+      {/* WorkflowProgress.dc.html line 121: the `.well.timeline` of `.event` rows. */}
+      {(timeline?.length !== 0 || failed.timeline || latest) && (
+        <GlassTaskSection label="Task timeline">
+          {!timeline && !failed.timeline && <p role="status">Loading timeline…</p>}
+          {failed.timeline && (
+            <div role="alert">
+              <p>Could not load the task timeline.</p>
+              <GlassButton size="sm" aria-label="Retry timeline" onClick={retry.timeline}>
+                Retry
+              </GlassButton>
+            </div>
+          )}
+          {(timeline?.length || latest) && (
+            <ol className="well timeline">
+              {latest && (
+                <li className="event latest">
+                  <time dateTime={latest.at}>{latest.at ? eventTime(latest.at) : 'Now'}</time>
+                  <span>{latest.text}</span>
+                </li>
+              )}
+              {[...(timeline ?? [])].reverse().map((entry, index) => (
+                <li key={`${entry.at}:${index}`} className="event">
+                  <time dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>
+                    {eventTime(entry.at)}
+                  </time>
+                  <TimelineLabel text={eventLabel(entry)} />
+                  {entry.quote && <blockquote>{entry.quote}</blockquote>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </GlassTaskSection>
       )}
-      {task && <TicketTask task={task} request={request} />}
-      {loaded &&
-        !off &&
-        (workflow.data.workflow ? (
-          <WorkflowProgress workflow={workflow.data.workflow} request={request} />
-        ) : (
-          <div className="ogm-glass-pane pane state-message">
-            <p>No workflow is available for this ticket yet.</p>
-          </div>
-        ))}
-      {/* WorkflowProgress.dc.html line 121: `.ticket-section` with the `.well.timeline` of `.event` rows. */}
-      <section className="ticket-section" aria-label="Ticket timeline" hidden={unrecorded}>
-        <h3 className="section-title">Ticket timeline</h3>
-        {!detail.isFetchedAfterMount && <p role="status">Loading timeline…</p>}
-        {detail.isFetchedAfterMount && detail.isError && (
-          <div role="alert">
-            <p>Could not load the ticket timeline.</p>
-            <GlassButton size="sm" aria-label="Retry timeline" onClick={() => void detail.refetch()}>
-              Retry
-            </GlassButton>
-          </div>
-        )}
-        {history?.length === 0 && <p>No activity yet.</p>}
-        {history && history.length > 0 && (
-          <ol className="well timeline">
-            {[...history].reverse().map((entry, index) => (
-              <li key={`${entry.at}:${index}`} className="event">
-                {/* The board's 48px column shows the time; the full date stays in the tooltip. */}
-                <time dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>
-                  {new Date(entry.at).toLocaleTimeString(undefined, {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hourCycle: 'h23',
-                  })}
-                </time>
-                <TimelineLabel text={entry.label ?? EVENT[entry.kind] ?? entry.kind.replaceAll('_', ' ')} />
-                {entry.quote && <blockquote>{entry.quote}</blockquote>}
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-      <VisualUpdates path={`${base}/stills${query}`} scope={[creatorId, gameId, ticket, activity]} />
+      {children}
     </div>
   );
 }

@@ -105,6 +105,37 @@ it('shows the room code and shares the URL from a separate user gesture', async 
   expect(onRoomCreated).toHaveBeenCalledWith(created, expect.any(Function));
 });
 
+it('keeps the link open until it is closed, while the page connects to the new room or loses it for a moment', async () => {
+  mockedApi
+    .mockResolvedValueOnce({ roomId: 'room-1', grant: 'memory-only', pin: {}, roomsUrl: 'wss://rooms.test' })
+    .mockResolvedValueOnce({ url: 'https://maker.test/join/one', code: '0123' });
+  const props = { branchId: 'main', buildId: 'build', gameId: 'game', identityScope: 'account-a/room-1' };
+  const view = render(<InviteButton {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
+  const code = await screen.findByText('0123');
+
+  view.rerender(<InviteButton {...props} roomId="room-1" maxPlayers={2} />);
+  expect(code).toBeVisible();
+  view.rerender(<InviteButton {...props} />);
+  view.rerender(<InviteButton {...props} roomId="room-1" maxPlayers={2} />);
+  expect(code).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByText('0123')).not.toBeInTheDocument();
+});
+
+it('takes the link away when the account or the room changes', async () => {
+  mockedApi
+    .mockResolvedValueOnce({ roomId: 'room-1', grant: 'memory-only', pin: {}, roomsUrl: 'wss://rooms.test' })
+    .mockResolvedValueOnce({ url: 'https://maker.test/join/one', code: '0123' });
+  const props = { branchId: 'main', buildId: 'build', gameId: 'game' };
+  const view = render(<InviteButton {...props} identityScope="account-a/room-1" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
+  await screen.findByText('0123');
+
+  view.rerender(<InviteButton {...props} identityScope="account-b/room-1" />);
+  expect(screen.queryByText('0123')).not.toBeInTheDocument();
+});
+
 it('creates a fresh room after the mounted control leaves its old room', async () => {
   const props = { branchId: 'main', buildId: 'build', gameId: 'game', identityScope: 'test-owner' };
   const { rerender } = render(<InviteButton {...props} roomId="old-room" />);
