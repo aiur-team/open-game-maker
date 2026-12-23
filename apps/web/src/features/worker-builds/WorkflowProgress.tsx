@@ -147,9 +147,9 @@ function WorkflowStages({ stages }: { stages: readonly WorkflowStage[] }) {
 /** A task's own workflow (WorkflowProgress.dc.html): its stages, then the review that comes next, until it is a request. */
 export function WorkflowProgress({ stages }: { stages: readonly WorkflowStage[] }) {
   const gates = stages.filter(({ kind }) => kind === 'gate');
-  const next =
-    !gates.some(({ status }) => status === 'waiting') &&
-    gates.find(({ status }) => status === 'pending' || status === 'ready');
+  const next = gates.some(({ status }) => status === 'waiting')
+    ? undefined
+    : gates.find(({ status }) => status === 'pending' || status === 'ready');
   const after = next && stages.find((stage) => stage.kind === 'work' && next.needs.includes(stage.id));
   return (
     <>
