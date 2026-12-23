@@ -13,5 +13,41 @@
   },
   "enabledPlugins": {
     "agent-sprite-forge@agent-sprite-forge": true
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": ".*[Aa]rtifact.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/design/publish-hook.mjs\"",
+            "timeout": 180
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/design/publish-hook.mjs\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/design/publish-hook.mjs\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
   }
 }

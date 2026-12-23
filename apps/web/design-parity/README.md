@@ -8,12 +8,11 @@ inventory entries and selects a screen when its source, a declared resource, or 
 commits from the merge base of the supplied revision and HEAD, not uncommitted files. Add a screen only after its design is approved and its
 fixture and offline resources are reproducible.
 
-The New Game entry uses the approved [Genre canvas](../../../docs/design/ux-canvas/project/NgGenre.dc.html) at
-390×844. Its tracked `support.js` renders the artboard with `glass.css`, `catalogue.css` and the local fonts described
-below. The export includes the “Pick up to 3” label and selection circles. [Kevin's Genre approval in #2551](https://github.com/its-everdred/open-game-maker/issues/2551#issuecomment-7647427195)
+The New Game entry uses the five pictures of the Genre step that [Kevin approved on 2026-12-21](https://github.com/its-everdred/open-game-maker/issues/3366#issuecomment-7919635205),
+in `prototypes/ui/new-game/`. The board `NgGenre` is older.
 
 The fixture signs in a synthetic creator, mocks the app APIs, visits `/new`, and chooses Adventure and RPG as in the
-artboard. Parity compares the header, choices and selection circles. The fixture removes the initial title-screen poster
+approved pictures. The fixture removes the initial title-screen poster
 and its preloads from the served app shell because they require host-local title-town assets and disappear before `/new` is visible. The app's
 JavaScript, CSS and route are otherwise the built app. Unexpected API calls, failed resources, external requests and
 missing parts are errors. Inline image data, including CSS backgrounds, is rejected because it cannot be verified by
@@ -54,9 +53,11 @@ the captured build. Design resources must be committed files. A `pendingDesignUp
 returns 1 for visual differences and tool errors.
 
 Core CI selects app screens against the pull request's base commit. When selection returns at least one screen, the
-**App design parity (advisory)** job builds the app once and compares each selected screen at its declared viewports.
-Look for warnings in the job and download the JSON reports and available comparison sheets from the `app-design-parity` artifact. Parity
-results and job failures are advisory. Pull requests with an empty selection skip the job.
+**Design check** job builds the app once, compares each selected screen at its declared viewports and decides with
+`scripts/design/gate.mjs`. A change to a screen's `own` files must name the design and match it; a change to shared parts
+may keep the differences listed in `known`, but add none. `gate.mode` is the switch: `warn` comments, `block` fails the
+merge. The reports and comparison sheets are in the `app-design-parity` artifact. Pull requests with an empty selection
+and no design change skip the job. An entry with `picture` is compared with the pictures Kevin approved instead of a board.
 
 The plain selection format is `app <screen>`; with `--json` it is an array of `{ "app": true, "screen": "..." }`.
 Without `--app`, selection and parity retain the existing game interface and behavior.

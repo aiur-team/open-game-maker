@@ -59,9 +59,9 @@ const logoBoard: AppFixture = {
   },
   async arrive(page) {
     await page.getByRole('textbox', { name: 'Describe your logo' }).fill(LOGO_MESSAGE);
-    await page.getByRole('button', { name: 'Generate', exact: true }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page
-      .locator('button[aria-label="Logo option 1"][aria-pressed="true"]')
+      .locator('button[aria-label="Logo 1"][aria-pressed="true"]')
       .waitFor({ state: 'visible', timeout: 10_000 });
     await showBoardWordMarks(page);
     await page.mouse.move(0, 0);

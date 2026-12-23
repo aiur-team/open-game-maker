@@ -19,7 +19,8 @@ const BASE_MOCKS: Record<string, unknown> = {
   '/api/v1/me/commands': { commands: [], question_sessions: [] },
   '/api/v1/me/core-commands': { commands: [], targets: [] },
   '/api/v1/me/tasks': { tasks: [], incomplete: false },
-  '/api/v1/me/executor/thread': {},
+  // An ordinary maker: the Executor's chat bar is for the instance owner only.
+  '/api/v1/me/executor/thread': { source: 'off' },
   '/api/v1/me/executor/thread/messages': { messages: [], queued: [], next_after: 0 },
   '/api/v1/notifications': [],
   '/api/v1/budget/status': {

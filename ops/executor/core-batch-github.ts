@@ -56,6 +56,7 @@ const requiredJobs = new Set([
   'workspace',
   'workspace apps',
   'Open Games typecheck',
+  'Design check',
   'ops shell tests',
   'voice host',
   'handheld runtime (x86 + armhf)',

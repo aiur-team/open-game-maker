@@ -1,5 +1,15 @@
 # Open Game Maker: operating notes for coding agents
 
+## App screens: copy the approved design
+
+An approved design is finished code; the build adapts it to production and the picture stays the same. Find the screen
+in `prototypes/ui/<screen>/` (`design.json` names its pages, version and approval); a screen without a folder there has
+its board in `docs/design/ux-canvas/project/` (`prototype-map.md` beside it names the current one). Copy the design's
+markup, layout and CSS. Where the app has the real component (`apps/web/src/components/glass`, catalogue at
+`/admin/ui`), use that component and make it match the design; a part the app lacks joins that library, with the
+design's CSS, in the same pull request. Only a screen with no design is built from the library alone. The steps and the
+comparison are in [design-port.md](skills/gm-core/references/design-port.md).
+
 ## Commands
 
 - For a playable prototype round, run `gm live-build` in the game folder after each change and attach `https://<app-host>/live/<slug>/<ticket>?scenario=<name>` to the round.
@@ -17,10 +27,9 @@ Product code lives in `apps/*`, `packages/*`, `services/*`, `skills/*`, `templat
 (see `docs/plans/ogm-v1-build/architecture.md` §2 on the `research` branch). Package names are `@ogm/<dir>`;
 the engine-side exceptions are `@gm/sdk` and `@gm/host`.
 Setting up a host: `SETUP.md` (generated from `apps/site/content/setup.yaml`; edit the YAML).
-Approved OGM UI: `prototypes/ogm-glass/` (open `index.html`); match it exactly (`skills/gm-glass`).
-UI elements come only from the UI library: read `docs/design/ui-library.md` (catalogue at `/admin/ui`); never write your
-own button, card, modal, form-control or progress CSS. CI's UI library gate (`node apps/web/tools/ui-lint.mjs`) fails
-a PR that adds a raw colour, a box-shadow or backdrop-filter recipe, or a raw control outside the library.
+The UI library's gate (`node apps/web/tools/ui-lint.mjs`) fails a raw colour, a box-shadow or backdrop-filter recipe,
+or a raw control outside `components/glass`, so a design's CSS for such a part goes into the library
+(`docs/design/ui-library.md`); a screen's own stylesheet holds its layout.
 Game-dev direction (how games, reviews, assets and the in-app agents work) lives only in `skills/` and `preferences/`:
 start from `skills/gm-core/SKILL.md`; the in-app agents' entry skills are `gm-new-game` and `gm-editor`.
 Before building anything: 1) check our skills (`gm skills search <words>`); 2) then check `skills/gm-core/references/external-resources.md` for a tool that fits; record in the workpad what you checked.

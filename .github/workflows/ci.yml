@@ -125,6 +125,8 @@ jobs:
     timeout-minutes: 11
     outputs:
       app_parity_screens: ${{ steps.app_parity_scope.outputs.screens }}
+      design_mode: ${{ steps.app_parity_scope.outputs.mode }}
+      design_touches: ${{ steps.app_parity_scope.outputs.touches }}
     steps:
       - name: Pull request?
         if: github.event_name != 'pull_request'
@@ -158,59 +160,67 @@ jobs:
           node packages/gm-cli/dist/index.js work pr-check --body "$RUNNER_TEMP/pr-body.md" --base "$PR_BASE" --pr "$PR_NUMBER" --json
       - name: Select changed app screens with a design source
         id: app_parity_scope
-        # A PR body validation failure still allows advisory parity when the CLI is available.
+        # A PR body validation failure still allows the design check when the CLI is available.
         if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.build_pr_cli.conclusion == 'success' }}
-        continue-on-error: true
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
+          mode=$(jq -r .gate.mode apps/web/design-parity/screens.json)
+          printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
           if ! screens=$(timeout --kill-after=5s 30s node packages/gm-cli/dist/index.js design changed "$PR_BASE" --app --json); then
-            echo "::warning title=App design parity::Could not select changed app screens"
-            exit 1
+            echo "::warning title=Design check::Could not select changed app screens"
+            [[ "$mode" != block ]] || exit 1
+            exit 0
           fi
           printf 'screens=%s\n' "$screens" >> "$GITHUB_OUTPUT"
+          # A design published but not in the repository fails here too, with no screen to compare.
+          if git diff --name-only "$PR_BASE...HEAD" | grep -qE '^(prototypes|docs/design)/'; then
+            echo "touches=true" >> "$GITHUB_OUTPUT"
+          fi
 
   app_parity:
-    name: App design parity (advisory)
+    # Compares every screen the pull request touches with its approved design (#3945). The switch between a comment
+    # and a red check is `gate.mode` in apps/web/design-parity/screens.json.
+    name: Design check
     needs: pr_body
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.pr_body.outputs.app_parity_screens != '' && needs.pr_body.outputs.app_parity_screens != '[]' }}
-    # Advisory per #2154. Keep this job outside required.needs so even setup failures cannot block a PR.
-    continue-on-error: true
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.pr_body.outputs.design_touches == 'true' || (needs.pr_body.outputs.app_parity_screens != '' && needs.pr_body.outputs.app_parity_screens != '[]')) }}
+    continue-on-error: ${{ needs.pr_body.outputs.design_mode != 'block' }}
     permissions:
       contents: read
+      issues: read
+      pull-requests: write
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    env:
+      SCREENS: ${{ needs.pr_body.outputs.app_parity_screens || '[]' }}
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_BASE: ${{ github.event.pull_request.base.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Enable pnpm
-        run: corepack enable || npm i -g pnpm@10.33.0
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @ogm/gm-cli exec tsc -b
-      - name: Build the app for parity
-        run: node packages/gm-cli/dist/index.js design app-build
-      - name: Install Chromium
-        run: pnpm --filter @ogm/gm-verify exec playwright install --with-deps chromium
-      - name: Compare changed app screens
-        env:
-          APP_PARITY_SCREENS: ${{ needs.pr_body.outputs.app_parity_screens }}
+      - name: Build the app and install Chromium
+        if: ${{ env.SCREENS != '[]' }}
         run: |
-          screens=$(jq -r '.[].screen' <<< "$APP_PARITY_SCREENS")
-          while IFS= read -r screen; do
-            viewport_args=()
-            if sizes=$(jq -r --arg screen "$screen" '.screens[$screen].viewports | arrays | join(",")' apps/web/design-parity/screens.json) && [[ -n "$sizes" ]]; then
-              viewport_args=(--sizes "$sizes")
-            fi
-            if ! node packages/gm-cli/dist/index.js design parity --app --screen "$screen" --out "$RUNNER_TEMP/app-parity/$screen" "${viewport_args[@]}"; then
-              echo "::warning title=App design parity::$screen reported differences or a capture error"
-            fi
-          done <<< "$screens"
-      - name: Upload app parity reports
-        if: ${{ !cancelled() }}
+          corepack enable || npm i -g pnpm@10.33.0
+          pnpm install --frozen-lockfile
+          pnpm --filter @ogm/gm-cli exec tsc -b
+          node packages/gm-cli/dist/index.js design app-build
+          pnpm --filter @ogm/gm-verify exec playwright install --with-deps chromium
+      - name: Compare the touched screens with their designs
+        if: ${{ env.SCREENS != '[]' }}
+        run: |
+          for screen in $(jq -r '.[].screen' <<< "$SCREENS"); do
+            sizes=$(jq -r --arg screen "$screen" '.screens[$screen].viewports | join(",")' apps/web/design-parity/screens.json)
+            node packages/gm-cli/dist/index.js design parity --app --screen "$screen" --sizes "$sizes" --out "$RUNNER_TEMP/app-parity/$screen" || true
+          done
+      - name: Upload the comparison
+        if: ${{ !cancelled() && env.SCREENS != '[]' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: app-design-parity
@@ -218,6 +228,23 @@ jobs:
             ${{ runner.temp }}/app-parity/*/parity.json
             ${{ runner.temp }}/app-parity/*/parity-*.png
           if-no-files-found: ignore
+      - name: Decide
+        if: ${{ !cancelled() }}
+        run: |
+          # The current body and not the event's, so a re-run sees an edited `Design:` line.
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
+          code=0
+          node scripts/design/gate.mjs --pr "$RUNNER_TEMP/pr.json" --base "$PR_BASE" --reports "$RUNNER_TEMP/app-parity" \
+            --screens "$SCREENS" --out "$RUNNER_TEMP/design.md" | tee -a "$GITHUB_STEP_SUMMARY" || code=$?
+          if [[ -s "$RUNNER_TEMP/design.md" ]]; then
+            old=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- design-check -->")) | .id][0] // ""')
+            if [[ -n "$old" ]]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$old" -F body=@"$RUNNER_TEMP/design.md" > /dev/null
+            else
+              gh pr comment "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/design.md"
+            fi
+          fi
+          exit "$code"
 
   gates:
     # The quick static checks. The heavy jobs wait for these, so a lint or size failure does not hold their runners (#3025).
@@ -571,6 +598,7 @@ jobs:
       [
         changes,
         pr_body,
+        app_parity,
         gates,
         build,
         workspace,
@@ -589,6 +617,7 @@ jobs:
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           PR_BODY_RESULT: ${{ needs.pr_body.result }}
+          DESIGN_RESULT: ${{ needs.app_parity.result }}
           GATES_RESULT: ${{ needs.gates.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
@@ -613,11 +642,11 @@ jobs:
               [[ "$GAME_TYPECHECK_RESULT" == "skipped" && "$GAME_TYPECHECK_SELECTED" == "false" ]]
           }
 
-          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$BUILD_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$WORKSPACE_APPS_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && browser_ok && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT" && game_typecheck_ok; then
+          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$BUILD_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$WORKSPACE_APPS_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && browser_ok && path_filtered_ok "$DESIGN_RESULT" && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT" && game_typecheck_ok; then
             exit 0
           fi
 
-          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT workspace-apps=$WORKSPACE_APPS_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT game-typecheck=$GAME_TYPECHECK_RESULT" >&2
+          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT design=$DESIGN_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT workspace-apps=$WORKSPACE_APPS_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT game-typecheck=$GAME_TYPECHECK_RESULT" >&2
           exit 1
       - name: Require base-aware merge runner for stacked PRs
         # The legacy drain merges green PRs on any base. Keep its signal red until the Executor cuts over.

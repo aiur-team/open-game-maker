@@ -160,7 +160,7 @@ describe('required', () => {
     .filter(([, value]) => value.includes('.result'))
     .map(([variable, value]) => [variable, /needs\.(\w+)\.result/.exec(value)?.[1] ?? '']);
   const needs: string[] = jobs.required.needs;
-  const skippable = ['voice_host', 'handheld_runtime'];
+  const skippable = ['app_parity', 'voice_host', 'handheld_runtime'];
   const run = (overrides: Record<string, string>, { browserMatrix = someShards, gameTypecheck = 'true' } = {}) => {
     const results = Object.fromEntries(env.map(([variable, job]) => [variable, overrides[job] ?? 'success']));
     return spawnSync('bash', ['-e', '-c', script], {
@@ -173,9 +173,10 @@ describe('required', () => {
     }).status;
   };
 
-  it('waits for every job except the advisory one', () => {
-    expect([...needs, 'app_parity', 'required'].sort()).toEqual(Object.keys(jobs).sort());
-    expect(jobs.app_parity['continue-on-error']).toBe(true);
+  it('waits for every job, the design check included', () => {
+    expect([...needs, 'required'].sort()).toEqual(Object.keys(jobs).sort());
+    expect(run({ app_parity: 'failure' })).toBe(1);
+    expect(run({ app_parity: 'skipped' })).toBe(0);
   });
 
   it('passes when only the path-filtered jobs are skipped', () => {
