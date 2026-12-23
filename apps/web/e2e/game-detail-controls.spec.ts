@@ -442,6 +442,8 @@ test('requests the menu already knows are in the row from its first frame', asyn
   );
   await page.route('**/api/v1/me/tasks*', (route) => route.fulfill({ json: { incomplete: false, tasks } }));
   const loaded = page.waitForResponse('**/api/v1/me/tasks*');
+  // The page must not open the game by itself first: Enter would then press its Close button.
+  await page.addInitScript(() => history.replaceState({ usr: { spotlightDismissed: true }, key: 'grid', idx: 0 }, ''));
   await page.goto('/all?test');
   await loaded;
   await page.locator(`[data-game-id="${id}"] .game-tile`).focus();

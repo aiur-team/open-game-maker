@@ -8,7 +8,7 @@ import { useSession } from '../lib/api/session';
 import { useCapability } from '../lib/api/capability';
 import { Toasts, useNotificationFeed } from '../lib/notify';
 import { AccountGap, SessionGate, useGap } from './AccountGap';
-import { ScreenErrorBoundary } from './ScreenErrorBoundary';
+import { RouteCrash, ScreenErrorBoundary } from './ScreenErrorBoundary';
 import { GameMenuProvider } from './GameMenu';
 import { gameRootMode, type ScreenRoute } from './screen';
 import { StudioBackdrop, StudioLogo } from './StudioChrome';
@@ -60,6 +60,7 @@ export function collectScreenRoutes(routeModules: Record<string, ScreenModule>):
       return {
         path: screen.path,
         element,
+        errorElement: <RouteCrash />,
         children: screen.children?.map((child) => ({
           path: child.path,
           element: child.element,
@@ -138,16 +139,17 @@ function AppChrome({ children }: { children: ReactNode }) {
   const creatorPage =
     matchPath('/new', path) !== null ||
     matchPath('/all/activity', path) !== null ||
-    matchPath('/all/catalogue/*', path) !== null ||
+    matchPath('/all/catalogue', path) !== null ||
+    matchPath('/all/catalogue/asset/:assetId', path) !== null ||
     (matchPath('/g/:gameId', path) !== null && editingGame) ||
     Boolean(
       matchPath('/game/:gameId/review/:commandId', path) ||
-      matchPath('/:slug/review/*', path) ||
+      matchPath('/:slug/review/:number', path) ||
       matchPath('/:slug/review', path) ||
       matchPath('/:slug/edit', path) ||
       matchPath('/g/:gameId/versions', path) ||
       matchPath('/g/:gameId/releases', path) ||
-      matchPath('/g/:gameId/merge/*', path),
+      matchPath('/g/:gameId/merge/:planId?', path),
     );
   if (creatorPage && capability.isPending) return null;
   if (creatorPage && !canCreate) return <Navigate replace to="/all" />;

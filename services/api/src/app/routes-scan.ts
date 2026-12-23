@@ -35,7 +35,7 @@ function mountedRoutePath(prefix: string, routePath: string): string {
 // mounted at `export const prefix` or `/api/v1/<context>`; an optional `setup(deps)` runs first
 // (resolver registration, event subscriptions). Nothing else under a context can mount.
 // With a role, only the contexts roles.ts gives that role mount; prod also refuses byte routes and the writes of
-// read-only contexts. Without one (tests on a temporary root), every context mounts.
+// read-only contexts. Without one (tests on a temporary root), every context but the prod-only ones mounts.
 export async function scanRoutes(
   app: Hono<ApiBindings>,
   opts: { deps: AppDeps; root?: URL; role?: ApiRole },
@@ -56,7 +56,7 @@ export async function scanRoutes(
   for (const context of contexts) {
     const file = `${root}/${context}/routes.${extension}`;
     if (!existsSync(file)) continue;
-    if (opts.role !== undefined && !mountsIn(context, opts.role)) {
+    if (opts.role === undefined ? contextRoles[context]?.includes('studio') === false : !mountsIn(context, opts.role)) {
       if (contextRoles[context] === undefined) opts.deps.log({ event: 'unroled_context', context });
       continue;
     }
