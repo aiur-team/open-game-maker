@@ -25,9 +25,7 @@ import { AGENT_EDITS_REQUIRE_MAIN, editJobRequest } from '../../features/build-c
 import { gameJobsQueryKey, myJobsQueryKey } from '../../features/build-chat/jobs';
 import {
   getBuildDesign,
-  getDesignSnapshot,
   getGame,
-  getOptionalPublished,
   getFallbackPalette,
   getEditorPreviews,
   getEditorStage,
@@ -115,6 +113,7 @@ import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorksp
 import { useEditConversation } from './useEditConversation';
 import { useCreatorPlayEvents } from './creator-play-events';
 import { gameLoadActivity } from './load-analytics';
+import { loadGameDesign } from './load-design';
 import { useLoadingAudio } from './use-loading-audio';
 import { useGamePreferenceActions } from './game-preferences';
 import { useFreshStartAfterEditor, useLastEdit } from './after-editor';
@@ -323,16 +322,7 @@ export function GameScreen({
     isAdmin || (verified && me.data?.platformRole === 'qa'),
     ...(publishedSlice ? ['published-scenario'] : publicPlay && canInspect ? ['public-play'] : []),
   ];
-  const loadDesign = async () => {
-    if (canInspect && !publicPlay) return { snapshot: await getDesignSnapshot(gameId, branch), release: undefined };
-    const release = await getOptionalPublished(gameId);
-    if (!release.available && publishedSlice) throw new Error('not_published');
-    if (canInspect && !release.available) return { snapshot: await getDesignSnapshot(gameId, branch), release };
-    if (!release.available)
-      return { snapshot: { ...(await getDesignSnapshot(gameId, 'main')), legacy: true }, release };
-    if (!release.modified || !release.value.buildId) throw new Error('not_published');
-    return { snapshot: await getBuildDesign(gameId, publicPlay ? release.value : release.value.buildId), release };
-  };
+  const loadDesign = () => loadGameDesign({ gameId, branch, canInspect, publicPlay, publishedSlice, wantsEdit });
   const design = useQuery({
     queryKey: designKey,
     queryFn: loadDesign,
