@@ -24,6 +24,7 @@ export type SavedBrowserPaths = { all: Record<string, SavedPath>; game: Record<s
 
 /** Saved summaries cover category navigation through the set (`visual/pixel/smallscaleint`). */
 export const BROWSER_PATH_DEPTH = '3';
+const BROWSER_SAMPLE_VERSION = '1';
 export const CLASSIFICATION_PROJECTION_VERSION = '2';
 
 /** Older snapshots stay readable, but the host index check rebuilds them so set pages stop scanning. */
@@ -31,6 +32,7 @@ export function currentBrowserPaths(meta: Record<string, string | undefined>): b
   return (
     Boolean(meta.browserPaths) &&
     meta.browserPathDepth === BROWSER_PATH_DEPTH &&
+    meta.browserSampleVersion === BROWSER_SAMPLE_VERSION &&
     meta.classificationProjection === CLASSIFICATION_PROJECTION_VERSION
   );
 }
@@ -134,7 +136,11 @@ export function buildBrowserPaths(
 
 /** The snapshot meta entries for the saved summaries and the depth they cover. */
 export function browserPathsMeta(db: DatabaseSync, assets: readonly CatalogAsset[], packs: readonly CatalogPack[]) {
-  return { browserPaths: JSON.stringify(buildBrowserPaths(db, assets, packs)), browserPathDepth: BROWSER_PATH_DEPTH };
+  return {
+    browserPaths: JSON.stringify(buildBrowserPaths(db, assets, packs)),
+    browserPathDepth: BROWSER_PATH_DEPTH,
+    browserSampleVersion: BROWSER_SAMPLE_VERSION,
+  };
 }
 
 /** Only queries whose filters are represented by the saved summary may skip the row scan. */
@@ -150,14 +156,13 @@ function savedBrowserPath(paths: SavedBrowserPaths | undefined, query: CatalogQu
     return;
   if (use !== undefined && use !== 'in-game') return;
   if (Object.values(filters).some((value) => value !== undefined)) return;
-  if (
-    kinds?.length &&
-    !(browse.path[0] === 'audio' && ['music', 'sfx', 'voice'].every((kind) => kinds.some((value) => value === kind)))
-  )
-    return;
   const scope = paths[use === 'in-game' ? 'game' : 'all'];
   const path = browse.path.join('/');
-  return Object.prototype.hasOwnProperty.call(scope, path) ? scope[path] : undefined;
+  const saved = Object.prototype.hasOwnProperty.call(scope, path) ? scope[path] : undefined;
+  if (!saved || !kinds?.length) return saved;
+  // A kinds filter that hides nothing on this path still matches its summary.
+  const hides = ([kind, count]: [string, number]) => count > 0 && !kinds.some((value) => value === kind);
+  return Object.entries(saved.stats.facets.kind ?? {}).some(hides) ? undefined : saved;
 }
 
 /** Answer a represented browse page from its saved summary; Atlas is still merged live. */

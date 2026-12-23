@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 
 import { judgeScreens, type ScreenResult } from './qa-play-screens.js';
+import type { StateInputChange } from './qa-play-state.js';
 
 /** The fields of a hosted build's `manifest.json` the play check reads. */
 export type PlayManifest = {
@@ -172,43 +173,6 @@ export function gameApiAnswer(input: {
     return { status: 200, body: { rev: input.designRev ?? 1, buildId: input.buildId, doc: input.doc } };
   if (input.path === '/saves') return { status: 200, body: { slots: [] } };
   return { status: 404, body: { error: 'not_found' } };
-}
-
-/** One sample of the game's own state: the shell's replay keyframe (`__ogmHost.game.captureReplay`). */
-export type StateSample = { tick: number; state: unknown };
-
-/** State fields the input changed that no idle sample changed, and the game ticks each side covered. */
-export type StateInputChange = { novel: string[]; idleTicks: number; inputTicks: number };
-
-function stateLeaves(value: unknown, path: string, out: Map<string, string>): Map<string, string> {
-  if (value !== null && typeof value === 'object')
-    for (const [key, child] of Object.entries(value)) stateLeaves(child, path ? `${path}.${key}` : key, out);
-  else out.set(path, JSON.stringify(value));
-  return out;
-}
-
-function changedLeaves(a: unknown, b: unknown): string[] {
-  const [left, right] = [stateLeaves(a, '', new Map()), stateLeaves(b, '', new Map())];
-  return [...new Set([...left.keys(), ...right.keys()])].filter((path) => left.get(path) !== right.get(path));
-}
-
-/**
- * Which state fields one input changed that the game never changed by itself. A frame diff cannot tell a puzzle piece
- * shifting one column from the same piece dropping a row, or from a mascot's idle animation beside a small board
- * (Blobs in landscape, #2143); the game's state can: a drop changes the piece's row in the idle samples too, the key
- * changes its column. `idle` runs oldest first and ends with the sample taken just before the input.
- */
-export function stateInputChange(idle: readonly StateSample[], after: StateSample): StateInputChange | null {
-  const before = idle.at(-1);
-  if (!before || idle.length < 2) return null;
-  const seen = new Set<string>();
-  for (let index = 1; index < idle.length; index += 1)
-    for (const path of changedLeaves(idle[index - 1]!.state, idle[index]!.state)) seen.add(path);
-  return {
-    novel: changedLeaves(before.state, after.state).filter((path) => !seen.has(path)),
-    idleTicks: before.tick - idle[0]!.tick,
-    inputTicks: after.tick - before.tick,
-  };
 }
 
 /**
@@ -521,7 +485,9 @@ export function installPlayTrace(stallMs = 0): void {
   const note = (dir: PlayTraceEntry['dir'], data: unknown): string | undefined => {
     let type: unknown;
     try {
-      type = (typeof data === 'string' ? (JSON.parse(data) as { t?: unknown }) : (data as { t?: unknown } | null))?.t;
+      const message = (typeof data === 'string' ? JSON.parse(data) : data) as Record<string, unknown> | null;
+      /* A save of bytes travels in its own form (packages/iframe-bridge/src/binary-save.ts). */
+      type = message?.kind === 'ogm.save.binary.v1' ? message.type : message?.t;
     } catch {
       return undefined;
     }

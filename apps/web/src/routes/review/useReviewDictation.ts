@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dictation } from '@ogm/voice-client';
 import { connectDictation } from '../../features/build-chat/voice';
 
@@ -15,6 +15,12 @@ export function useReviewDictation(
   const [error, setError] = useState('');
   const transcript = useRef(onTranscript);
   transcript.current = onTranscript;
+  const heard = useRef('');
+  const finish = useCallback(() => {
+    if (heard.current) transcript.current(heard.current);
+    heard.current = '';
+    setPhase('idle');
+  }, []);
   const dictation = useMemo(
     () =>
       creatorId && Dictation.isSupported()
@@ -29,14 +35,13 @@ export function useReviewDictation(
   useEffect(() => {
     if (!dictation) return;
     const offTranscript = dictation.on('transcript', ({ kind, text }) => {
-      if (kind !== 'final') return;
-      const words = text.trim();
-      if (words) transcript.current(words);
-      setPhase('idle');
+      heard.current = text.trim();
+      if (kind === 'final') finish();
     });
-    const offError = dictation.on('error', () => {
-      setError(TRANSCRIPTION_ERROR);
-      setPhase('idle');
+    const offError = dictation.on('error', ({ code }) => {
+      // Something else took the microphone, or the page was hidden: nothing is wrong with the microphone.
+      if (code !== 'dictation_interrupted') setError(TRANSCRIPTION_ERROR);
+      finish();
     });
     const resetWhenHidden = () => {
       if (document.visibilityState === 'hidden') setPhase('idle');
@@ -48,17 +53,17 @@ export function useReviewDictation(
       dictation.cancel();
       document.removeEventListener('visibilitychange', resetWhenHidden);
     };
-  }, [dictation]);
+  }, [dictation, finish]);
 
   useEffect(() => {
     if (phase !== 'transcribing' || !dictation) return;
     const timeout = window.setTimeout(() => {
       dictation.cancel();
       setError(TRANSCRIPTION_ERROR);
-      setPhase('idle');
+      finish();
     }, TRANSCRIPTION_TIMEOUT_MS);
     return () => window.clearTimeout(timeout);
-  }, [dictation, phase]);
+  }, [dictation, finish, phase]);
 
   return {
     available: dictation !== undefined,
@@ -70,6 +75,7 @@ export function useReviewDictation(
         setPhase('transcribing');
         dictation.pressEnd();
       } else {
+        heard.current = '';
         setError('');
         setPhase('recording');
         dictation.pressStart();

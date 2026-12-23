@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { AiurComposer } from './AiurComposer';
 import { ChatSignIn } from './ChatSignIn';
+import { ChatCovered } from './stop-composer-voice';
 import { ChatConfirmationContext, type ChatConfirmation } from './useChatConfirmation';
 import './chat.css';
 
@@ -29,6 +30,7 @@ export function Conversation({
   /** Called when the reader nears the top, or the lines do not fill the view, to load older lines. */
   onNearTop?(): void;
 }) {
+  const covered = useContext(ChatCovered);
   const log = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const top = useRef(0);
@@ -104,7 +106,8 @@ export function Conversation({
               {...composer}
               confirmation={confirmation}
               sendDisabled={composer.sendDisabled || confirmation?.confirming}
-              isVisible={composerVisible}
+              voiceTarget={covered ? undefined : composer.voiceTarget}
+              isVisible={composerVisible && !covered}
             />
           </div>
         )}

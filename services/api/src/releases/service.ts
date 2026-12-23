@@ -30,7 +30,7 @@ import {
   requireReleaseCheck,
   skipSupersededCandidates,
 } from './release-check-store.js';
-import { requireReleaseArtifact } from './artifact.js';
+import { requireReleaseArtifact, uploadReleaseArtifact } from './artifact.js';
 import {
   releaseGateFlags,
   releasePolicyFields,
@@ -159,7 +159,7 @@ export async function updateBuild(
   return buildResponse({ ...existing, status });
 }
 
-async function releaseWorkingSet(deps: AppDeps, runtime: ReleaseRuntime, build: BuildRow) {
+export async function releaseWorkingSet(deps: AppDeps, runtime: ReleaseRuntime, build: BuildRow) {
   const baseDoc = await runtime.source.load(build.gameId, build.id);
   const chain = readChain(deps.sqlite, build.branchId);
   const transactions = chain.flatMap(({ txs }) => txs).filter((tx) => tx.branchId === build.branchId);
@@ -453,10 +453,11 @@ export async function publish(
     }
     throw error;
   }
+  await uploadReleaseArtifact(deps, build);
   return withPublishLock(deps, input.gameId, async () => {
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     requireSamePaidReleasePolicy(deps, paidApisAtValidation);
-    const { prepared } = await preparePublish(deps, input.gameId, input.buildId, input.changelog);
+    const { prepared } = await preparePublish(deps, runtime, input.gameId, input.buildId, input.changelog);
     const snapshot = await prepareSnapshot(deps, runtime, build, gated === true);
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     const version = reserveReleaseVersion(deps, input.gameId, prepared.impact);
@@ -507,13 +508,12 @@ export async function rollback(
   rejectFailedTarget();
   if (build.status !== 'tested') throw new ReleaseError('not_tested', 409);
   /* Paid APIs may have been turned off, and the repo may have gone public, since the restored release was checked. */
-  await requireReleasePolicy(deps, runtime, build, game);
+  await requireReleasePolicy(deps, runtime, build, game).then(() => uploadReleaseArtifact(deps, build));
   const foldSha = snapshot.foldSha;
   const expected = game.publishedReleaseId;
   return withPublishLock(deps, input.gameId, async () => {
     requireCurrentReleasePolicy(deps, game.id, expected, game);
     rejectFailedTarget();
-
     const saves = await affectedSaves(runtime, input.gameId, build);
     const changelog = { summary: `Restores ${target.version}`, items: [] };
     /* Restoring rewrites only this game's folder on main; the tag then points at the commit that did it. */

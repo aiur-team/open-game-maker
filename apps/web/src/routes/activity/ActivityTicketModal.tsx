@@ -8,7 +8,7 @@ import { TicketWorkflow } from '../../features/worker-builds/TicketWorkflow';
 import { api } from '../../lib/api/client';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import { activityWave, relatedEntries } from './activity-order';
-import { ActivityStatus, statusTone, type ActivityEntry } from './ActivityViews';
+import { ActivityStatus, rowLooks, statusTone, type ActivityEntry } from './ActivityViews';
 import './activity-ticket-modal.css';
 
 export type { ConversationTarget };
@@ -160,26 +160,31 @@ function ActivityTicketSide({
   /** The ticket's own stages and timeline, where the board lists its work phases (line 274). */
   workflow: ReactNode;
 }) {
-  const related = (label: string, items: ActivityEntry[]) =>
-    items.length > 0 && (
-      <section className="activity-group" aria-label={label}>
-        <h3 className="activity-caption">{label}</h3>
-        {items.map((item) => (
-          <GlassWorkCard
-            key={item.key}
-            compact
-            title={item.title}
-            image={item.image}
-            fallbackKey={item.ticket ?? item.key}
-            variant="activity"
-            status={<ActivityStatus entry={item} />}
-            onSelect={item.open}
-          />
-        ))}
-      </section>
+  const related = (label: string, items: ActivityEntry[]) => {
+    const looks = rowLooks(items);
+    return (
+      items.length > 0 && (
+        <section className="activity-group" aria-label={label}>
+          <h3 className="activity-caption">{label}</h3>
+          {items.map((item, index) => (
+            <GlassWorkCard
+              key={item.key}
+              compact
+              title={item.title}
+              image={item.image}
+              fallbackKey={item.ticket ?? item.key}
+              fallbackLook={looks[index]}
+              variant="activity"
+              status={<ActivityStatus entry={item} />}
+              onSelect={item.open}
+            />
+          ))}
+        </section>
+      )
     );
+  };
   return (
-    <aside className="activity-ticket-side" aria-label="Ticket progress">
+    <aside className="activity-ticket-side" aria-label="Task progress">
       {entry.percent != null && (
         <GlassProgress
           value={entry.percent}

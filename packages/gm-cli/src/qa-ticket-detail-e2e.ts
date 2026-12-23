@@ -17,17 +17,28 @@ type Locator = ReturnType<Page['locator']>;
 export const RUNNING_TITLE = 'QA running ticket';
 export const CLOSED_TITLE = 'QA closed ticket';
 
-/** The detail's summary line; the verdict quote also starts "QA: ", so text alone matches two elements (#875). */
-export const summary = (dialog: Locator) => dialog.locator('.ticket-detail-summary');
+/** Each ticket's own words from the seed. The task window says what a running one is doing now; builds before it did not. */
+export const NOTES = {
+  [RUNNING_TITLE]: /Capturing stills|QA: building the forest backdrop\./u,
+  [CLOSED_TITLE]: /QA: the forest backdrop shipped\./u,
+};
 
-/** What one ticket's detail must show; the empty list means it passed. */
-export async function detailFailures(dialog: Locator, where: string): Promise<string[]> {
+/**
+ * The line that says where the ticket stands; the verdict quote also starts "QA: ", so text alone matches two elements
+ * (#875). Each pair of selectors here is the task window's, after the one of builds deployed before it.
+ */
+export const summary = (dialog: Locator) => dialog.locator('.ticket-detail-summary, .ogm-task-context-note');
+
+/** What one ticket's detail must show, with `note` on the line that says where it stands; empty means it passed. */
+export async function detailFailures(dialog: Locator, where: string, note: RegExp): Promise<string[]> {
   const failures: string[] = [];
-  if (!(await summary(dialog).count())) failures.push(`${where}: no summary`);
-  if ((await dialog.locator('img, video, audio').count()) !== 3)
+  const said = (await summary(dialog).allTextContents()).map((text) => text.trim());
+  if (!said.some((text) => note.test(text)))
+    failures.push(`${where}: ${said.length ? `says "${said.join(' ')}", not its summary` : 'no summary'}`);
+  if ((await dialog.locator('.ticket-detail-media').locator('img, video, audio').count()) !== 3)
     failures.push(`${where}: not a picture, clip and sound`);
   if (!(await dialog.locator('blockquote').count())) failures.push(`${where}: no verdict quote`);
-  const body = dialog.locator('.ticket-detail-body');
+  const body = dialog.locator('.ticket-detail-body, .task-details');
   if ((await body.count()) && (await body.evaluate((element) => element.scrollWidth > element.clientWidth)))
     failures.push(`${where}: scrolls sideways`);
   return [...failures, ...(await mediaFailures(dialog, where))];
@@ -53,10 +64,16 @@ export async function ticketDetailSteps(page: Page, origin: string, still: (labe
     }
     const dialog = page.getByRole('dialog', { name: title });
     await summary(dialog).waitFor(timeout);
+    // The task window reads the timeline, with the verdict on it, apart from the details.
+    await dialog
+      .locator('blockquote')
+      .first()
+      .waitFor(timeout)
+      .catch(() => undefined);
     await settleMedia(dialog);
     await still(label);
-    failures.push(...(await detailFailures(dialog, `the ${label.replace('ticket-', '')} ticket`)));
-    await dialog.getByRole('button', { name: 'Close' }).click(timeout);
+    failures.push(...(await detailFailures(dialog, `the ${label.replace('ticket-', '')} ticket`, NOTES[title])));
+    await dialog.getByRole('button', { name: /^(?:Close|Back)$/u }).click(timeout);
   }
   if (failures.length) throw new Error(failures.join('; '));
 }

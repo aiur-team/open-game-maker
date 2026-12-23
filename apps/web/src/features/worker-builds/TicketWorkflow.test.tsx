@@ -1,11 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { TicketWorkflow } from './TicketWorkflow';
 
 // The ticket's own model picker has its own tests (energy/TicketModel.test.tsx); these count workflow reads only.
 vi.mock('../energy/TicketModel', () => ({ TicketModel: () => null }));
+// So does the stills feed (VisualUpdates.test.tsx).
+vi.mock('./VisualUpdates', () => ({ VisualUpdates: ({ path }: { path: string }) => <p>Stills from {path}</p> }));
 
 afterEach(() => {
   cleanup();
@@ -20,28 +22,168 @@ function view(client: QueryClient) {
   );
 }
 
+/** An answer the test holds back, to see what the tab shows until it comes. */
+function heldBack() {
+  let answer!: (response: Response) => void;
+  const answered = new Promise<Response>((resolve) => {
+    answer = resolve;
+  });
+  return { answered, answer };
+}
+
+it('ends with the ticket’s stills, read with the same Activity scope as the workflow', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) =>
+      Response.json(String(url).includes('/workflow') ? { workflow: null } : { timeline: [] }),
+    ),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TicketWorkflow gameId="game" ticket="12" creatorId="owner" activity />
+    </QueryClientProvider>,
+  );
+  const stills = screen.getByText('Stills from /games/game/tickets/12/stills?activity=1');
+  expect(screen.getByRole('region', { name: 'Task timeline' }).nextElementSibling).toBe(stills);
+});
+
 it('keeps the timeline available when workflow fails, then retries it', async () => {
+  const { answered, answer } = heldBack();
   let attempts = 0;
+  let timeline = [{ at: '2026-12-16T10:00:00Z', kind: 'round_started', label: 'Started', quote: null }];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
       if (String(url).includes('/workflow')) {
         attempts += 1;
-        return attempts === 1
-          ? Response.json({ error: 'workflow_unavailable' }, { status: 503 })
-          : Response.json({ workflow: null });
+        return attempts === 1 ? Response.json({ error: 'workflow_unavailable' }, { status: 503 }) : answered;
       }
-      return Response.json({
-        timeline: [{ at: '2026-12-16T10:00:00Z', kind: 'round_started', label: 'Started', quote: null }],
-      });
+      return Response.json({ timeline });
     }),
   );
-  view(new QueryClient());
+  const client = new QueryClient();
+  view(client);
   expect(await screen.findByText('Could not load workflow progress.')).toBeVisible();
   expect(await screen.findByText('Started')).toBeVisible();
+  expect(screen.queryByText('Loading workflow…')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry workflow' }));
-  expect(await screen.findByText('No workflow is available for this ticket yet.')).toBeVisible();
+  // The error is gone and the answer is not here yet, so its place would otherwise be empty.
+  expect(await screen.findByText('Loading workflow…')).toBeVisible();
+  answer(Response.json({ workflow: null }));
+  expect(await screen.findByText('No workflow is available for this task yet.')).toBeVisible();
+  // aiur is on here: a ticket it has no workflow for keeps this note, and its detail may not exist (#3661).
+  expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/detail'))).toEqual([]);
+  // aiur records every step itself, so here an empty history does mean no activity.
+  timeline = [];
+  await act(() => client.refetchQueries({ queryKey: ['ticket-workflow-timeline'] }));
+  expect(await screen.findByText('No activity yet.')).toBeVisible();
+});
+
+// #3661: aiur is switched off on purpose and the label queue has no workflow, so the ticket's own detail names the task.
+const ownDetail = (plan: object, title = 'First playable: light five fireflies') => ({
+  ticket: 12,
+  title,
+  status: 'parked',
+  progress: { items: [] },
+  mediaPending: 0,
+  timeline: [],
+  plan,
+});
+const whileOff = (detail: () => Response | Promise<Response>) =>
+  vi.fn(async (url: RequestInfo | URL) => {
+    if (String(url).includes('/workflow')) return Response.json({ workflow: null, source: 'off' });
+    if (String(url).includes('/timeline')) return Response.json({ timeline: [] });
+    return detail();
+  });
+
+it('shows a task’s title and where it stands while aiur is off, and nothing the board does not have', async () => {
+  const plan = {
+    included: ['One forest clearing', 'Five fireflies to light'],
+    excluded: ['A second level'],
+    acceptance: ['All five fireflies light up'],
+  };
+  vi.stubGlobal(
+    'fetch',
+    whileOff(() => Response.json(ownDetail(plan))),
+  );
+  view(new QueryClient());
+  expect(await screen.findByText('First playable: light five fireflies')).toBeVisible();
+  expect(screen.getByText('Parked')).toBeVisible();
+  for (const line of Object.values(plan).flat()) expect(screen.queryByText(line)).toBeNull();
+  expect(screen.queryByRole('heading', { name: /Scope|Not included|Done when/ })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Visual updates' })).toBeNull());
+  expect(screen.queryByText('Loading workflow…')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+});
+
+it('leaves the timeline out while aiur is off until something is recorded', async () => {
+  // OGM notes a start or a finish when it reads the ticket, so this one ran and stopped with no history.
+  const stopped = { ...ownDetail({ included: [], excluded: [], acceptance: [] }), status: 'error' };
+  const answer = whileOff(() => Response.json(stopped));
+  let timeline = () => Response.json({ error: 'ticket_detail_unavailable' }, { status: 503 });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) => (String(url).includes('/timeline') ? timeline() : answer(url))),
+  );
+  const client = new QueryClient();
+  const readAgain = () => act(() => client.refetchQueries({ queryKey: ['ticket-workflow-timeline'] }));
+  view(client);
+  expect(await screen.findByText('Stopped')).toBeVisible();
+  // A read that really failed still says so.
+  expect(await screen.findByText('Could not load the task timeline.')).toBeVisible();
+  timeline = () => Response.json({ timeline: [] });
+  await readAgain();
+  expect(await screen.findByText('No activity yet.')).not.toBeVisible();
+  timeline = () =>
+    Response.json({ timeline: [{ at: '2026-12-22T02:30:00Z', kind: 'closed', label: 'Closed', quote: null }] });
+  await readAgain();
+  expect(await screen.findByText('Closed')).toBeVisible();
+});
+
+it('reports a task it could not read, then retries it', async () => {
+  const { answered, answer } = heldBack();
+  let attempts = 0;
+  vi.stubGlobal(
+    'fetch',
+    whileOff(() =>
+      ++attempts === 1 ? Response.json({ error: 'ticket_detail_unavailable' }, { status: 503 }) : answered,
+    ),
+  );
+  view(new QueryClient());
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this task.');
+  expect(screen.queryByText('Loading workflow…')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry task' }));
+  expect(await screen.findByText('Loading workflow…')).toBeVisible();
+  answer(Response.json({ ...ownDetail({ included: [], excluded: [], acceptance: [] }), status: 'unknown' }));
+  expect(await screen.findByText('First playable: light five fireflies')).toBeVisible();
+  // The API sends this rather than guess when it reads the ticket and not its labels; Build order says the same.
+  expect(screen.getByText('Status unknown')).toBeVisible();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('says it is loading, not nothing, while the connection is lost before the task is read', async () => {
+  const answer = whileOff(() => Response.json(ownDetail({ included: [], excluded: [], acceptance: [] })));
+  let drops = 1;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) => {
+      // The workflow is read again on reconnecting, and that one gets through.
+      if (String(url).includes('/workflow') && drops-- > 0) onlineManager.setOnline(false);
+      return answer(url);
+    }),
+  );
+  const client = new QueryClient();
+  try {
+    view(client);
+    const task = () => client.getQueryCache().find({ queryKey: ['ticket-workflow-task'], exact: false });
+    await waitFor(() => expect(task()?.state.fetchStatus).toBe('paused'));
+    expect(screen.getByText('Loading workflow…')).toBeVisible();
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
+  expect(await screen.findByText('First playable: light five fireflies')).toBeVisible();
 });
 
 it('bolds the stage a timeline event names, as the board does, in a flat well', async () => {

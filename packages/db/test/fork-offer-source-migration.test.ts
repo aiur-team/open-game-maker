@@ -6,6 +6,7 @@ import { expect, it } from 'vitest';
 
 import { MIGRATIONS_DIR, migrate } from '../src/migrate.js';
 import { openDb } from '../src/open.js';
+import { migrationsFrom } from './migration-fixtures.js';
 
 it('preserves existing offers and records both pinned builds without cascading offer deletion', () => {
   const migration = '20261216133619_fork_offer_source.sql';
@@ -29,20 +30,7 @@ it('preserves existing offers and records both pinned builds without cascading o
         target_game_id, title, offered_by, status, created_at)
         VALUES ('offer', 'copy', 'copy-main', 1, 2, 'original', 'Change', 'maker', 'offered', 't');
     `);
-    expect(migrate({ sqlite }).applied).toEqual([
-      migration,
-      '20261218045650_report_archive.sql',
-      '20261218065036_agent_defaults.sql',
-      '20261218195219_game_conversation_turn_answer.sql',
-      '20261218221916_review_task_lifecycle.sql',
-      '20261219023208_work_events.sql',
-      '20261219093150_executor_messages.sql',
-      '20261220074408_game_conversation_uploads.sql',
-      '20261220182749_draft_turn_charges.sql',
-      '20261221021119_new_game_backgrounds.sql',
-      '20261221045427_game_promotions.sql',
-      '20261222065720_published_designs.sql',
-    ]);
+    expect(migrate({ sqlite }).applied).toEqual(migrationsFrom(migration));
     expect(sqlite.prepare('SELECT title, source_build_id, source_base_build_id FROM fork_offers').get()).toEqual({
       title: 'Change',
       source_build_id: null,

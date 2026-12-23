@@ -266,7 +266,7 @@ it('loads the already-read head when a saved scene replaces its same-ID scenario
   renderGame('/g/game?mode=edit&scene=room&scenario=room');
   await readyPlayFrame(undefined, false, ['select'], false, true);
   fireEvent.click(await screen.findByLabelText('Game editor'));
-  fireEvent.click(await screen.findByRole('button', { name: 'select' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }));
   expect(host.controller.loadScene).not.toHaveBeenCalled();
 
   fireEvent.click(await screen.findByRole('button', { name: 'Scenes' }));
@@ -2685,7 +2685,7 @@ describe('GameScreen', () => {
       expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 
       act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.(timeout));
-      expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
+      expect(await screen.findByRole('alert')).toHaveTextContent('The game took too long to start.Try again');
       expect(host.mountGameFrame).toHaveBeenCalledTimes(2);
     },
   );
@@ -3049,7 +3049,7 @@ describe('GameScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(await screen.findByLabelText('Game editor'));
-    fireEvent.click(await screen.findByRole('button', { name: 'select' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Select' }));
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
 
     expect(host.controller.menuResume).toHaveBeenCalledOnce();
@@ -3460,7 +3460,7 @@ describe('GameScreen', () => {
         expect.objectContaining({
           commands: [expect.objectContaining({ op: 'reset', control: 'hero.speed' })],
         }),
-        undefined,
+        expect.any(AbortSignal),
       ),
     );
   });

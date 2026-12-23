@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import type { MediaSigner } from '../build-chat/store.js';
 import { aiurMediaTiming, capped, MAX_AIUR_MEDIA_BYTES } from '../commands/aiur-media.js';
 import { belongsToGame, type ticketScope } from './scope.js';
+import type { TaskPlan } from './task-plan.js';
 
 type Repository = { owner: string; name: string };
 type MediaKind = 'image' | 'video' | 'audio';
@@ -36,6 +37,8 @@ export type TicketDetailView = {
   mediaPending: number;
   mediaFailed?: boolean;
   timeline: { at: string; kind: string; label: string | null; quote: string | null }[];
+  // Scope and acceptance from OGM's own job plan, sent while aiur is off and has no workflow to show (#3661).
+  plan?: TaskPlan;
 };
 
 const KIND: Record<string, MediaKind> = { image: 'image', animated_image: 'image', video: 'video', audio: 'audio' };
@@ -59,11 +62,11 @@ async function slot(runtime: CopyRuntime): Promise<() => void> {
   };
 }
 
-function copied(deps: AppDeps, client: AiurClient, ticket: string, item: TicketDetailMedia): Copy {
+/** Copies one file into the blob store once per `key`, sharing the process-wide slots; a failure is retried later. */
+export function copyOnce(deps: AppDeps, key: string, ticket: string, put: () => Promise<BlobHash>): Copy {
   let runtime = runtimes.get(deps);
   if (runtime === undefined) runtimes.set(deps, (runtime = { byKey: new Map(), active: 0, queue: [] }));
   const { byKey } = runtime;
-  const key = `${client.baseUrl}\n${ticket}\n${item.id}`;
   let copy = byKey.get(key);
   if (copy === undefined) {
     const started: Copy = {
@@ -71,13 +74,7 @@ function copied(deps: AppDeps, client: AiurClient, ticket: string, item: TicketD
       promise: (async () => {
         const release = await slot(runtime);
         try {
-          const file = await client.ticketDetailMedia(
-            ticket,
-            item.url,
-            AbortSignal.timeout(aiurMediaTiming.copyTimeoutMs),
-          );
-          const ref = await deps.blobStore.put(capped(file.body, MAX_AIUR_MEDIA_BYTES), item.mime ?? file.mime);
-          return ref.hash;
+          return await put();
         } finally {
           release();
         }
@@ -98,9 +95,16 @@ function copied(deps: AppDeps, client: AiurClient, ticket: string, item: TicketD
   return copy;
 }
 
+function copied(deps: AppDeps, client: AiurClient, ticket: string, item: TicketDetailMedia): Copy {
+  return copyOnce(deps, `${client.baseUrl}\n${ticket}\n${item.id}`, ticket, async () => {
+    const file = await client.ticketDetailMedia(ticket, item.url, AbortSignal.timeout(aiurMediaTiming.copyTimeoutMs));
+    return (await deps.blobStore.put(capped(file.body, MAX_AIUR_MEDIA_BYTES), item.mime ?? file.mime)).hash;
+  });
+}
+
 // A copy still running after a short wait leaves this read without the file and counts it as pending, so the panel
 // polls again until it lands; a failed copy is left out until its retry window passes.
-async function withinWait(copy: Copy): Promise<BlobHash | 'pending' | 'failed'> {
+export async function withinWait(copy: Copy): Promise<BlobHash | 'pending' | 'failed'> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<'pending'>((resolve) => {
     timer = setTimeout(() => resolve('pending'), aiurMediaTiming.inboxWaitMs);

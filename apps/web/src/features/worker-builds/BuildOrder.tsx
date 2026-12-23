@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { renderReview, STYLES, type BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
-import { GlassButton, GlassOrb, GlassPane, GlassProgress, GlassSelect } from '../../components/glass';
+import { GlassButton, GlassEmptyState, GlassOrb, GlassPane, GlassProgress, GlassSelect } from '../../components/glass';
 import { useBuildOrder } from './useBuildOrder';
 import { BuildOrderConnections } from './BuildOrderConnections';
 import { ActivityBuildOrder, type ActivityBuildMedia } from './ActivityBuildOrder';
@@ -28,7 +28,10 @@ export function BuildOrder({
   onActivityTicket?: (gameId: string, ticket: string, title: string, order: BuildOrderDocument) => void;
 }) {
   const [selected, setSelected] = useState<string>();
-  const { available, feature, document: parsedOrder, loading, error } = useBuildOrder(gameId, creatorId, selected);
+  // Only Activity follows a plan: elsewhere one that dropped its task would close the chat opened below.
+  const live = presentation === 'activity';
+  const build = useBuildOrder(gameId, creatorId, selected, { plan: true, live });
+  const { available, feature, document: parsedOrder, loading, error } = build;
   const [conversation, setConversation] = useState<ConversationTarget>();
   const [detail, setDetail] = useState<ConversationTarget>();
   const sectionRef = useRef<HTMLElement>(null);
@@ -112,7 +115,9 @@ export function BuildOrder({
       )}
       {loading && <p>Loading…</p>}
       {error && <p role="alert">Build order unavailable.</p>}
-      {!loading && !error && available.length === 0 && <p>Build order unavailable.</p>}
+      {!loading && !error && available.length === 0 && (
+        <GlassEmptyState message="No build order yet" icon={<Icon name="activityBuildOrder" />} />
+      )}
       {available.length > 1 && (
         <GlassSelect aria-label="Build order" value={feature} onChange={(event) => setSelected(event.target.value)}>
           {available.map((key) => (

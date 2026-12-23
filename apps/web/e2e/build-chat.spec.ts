@@ -70,7 +70,7 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await expect(tabs).toHaveClass(/ogm-glass-segmented/);
   const selectedTab = tabs.getByRole('button', { name: 'Messages', exact: true });
   await expect(selectedTab).toHaveAttribute('aria-pressed', 'true');
-  await expect(tabs.getByRole('button', { name: 'Ticket', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(tabs.getByRole('button', { name: 'Task', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(selectedTab).toHaveCSS('background-color', 'rgb(242, 234, 214)');
   await expect(selectedTab).toHaveCSS('border-width', '0px');
   await expect(tabs).toHaveCSS('border-radius', '999px');
@@ -125,73 +125,7 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await expect(page.locator('.build-chat-panel')).toHaveCSS('height', '390px');
 });
 
-test('model settings reads daemon routes without losing the phone chat', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await installAuthRoutes(page, { signedIn: true });
-  await installBuildRoutes(page);
-  const requests: string[] = [];
-  await page.route(`**/api/v1/jobs/${jobId}/model-settings`, async (route) => {
-    requests.push(route.request().method());
-    await json(route, {
-      configuredRoutes: [
-        { position: 1, backend: 'codex', model: 'gpt-5.4', effort: 'medium' },
-        { position: 2, backend: 'claude', model: 'sonnet', effort: null },
-      ],
-    });
-  });
-  await page.goto('/all?test');
-  await openBuildChat(page);
-
-  const draft = page.locator('aiur-composer textarea');
-  await draft.fill('Keep my draft.');
-  expect(requests).toEqual([]);
-  const trigger = page.getByRole('button', { name: 'Model and effort settings' });
-  await trigger.click();
-  const settings = page.getByRole('dialog', { name: 'Add the moonlit door model and effort' });
-  await expect(settings.getByText('gpt-5.4', { exact: true })).toBeVisible();
-  await expect(settings.getByText('Unavailable', { exact: true })).toHaveCount(2);
-  await expect(settings.getByRole('progressbar', { name: 'Job reservation used' })).toHaveAttribute(
-    'aria-valuenow',
-    '38',
-  );
-  expect(requests).toEqual(['GET']);
-  await artifactShot(page, { path: testInfo.outputPath('model-settings-phone.png') });
-  await page.keyboard.press('Escape');
-  await expect(settings).toBeHidden();
-  await expect(trigger).toBeFocused();
-  await expect(draft).toHaveValue('Keep my draft.');
-});
-
-test('model settings remains available beside the native conversation with a legacy daemon', async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize({ width: 844, height: 390 });
-  await page.addInitScript(() => {
-    customElements.define('aiur-conversation', class extends HTMLElement {});
-  });
-  await installAuthRoutes(page, { signedIn: true });
-  await installBuildRoutes(page);
-  await page.route(`**/api/v1/jobs/${jobId}/model-settings`, (route) => json(route, { configuredRoutes: null }));
-  await page.goto('/all?test');
-  await openBuildChat(page);
-
-  const native = page.locator('aiur-conversation');
-  await expect(native).toHaveAttribute('data-tickets', '57');
-  const original = await native.elementHandle();
-  const trigger = page.getByRole('button', { name: 'Model and effort settings' });
-  await trigger.click();
-  const settings = page.getByRole('dialog', { name: 'Add the moonlit door model and effort' });
-  await expect(settings.getByText('Configured routes unavailable.')).toBeVisible();
-  await expect(settings.getByText('Unavailable', { exact: true })).toHaveCount(2);
-  await artifactShot(page, { path: testInfo.outputPath('model-settings-native-landscape.png') });
-
-  await settings.getByRole('button', { name: 'Close model settings' }).click();
-  await expect(settings).toBeHidden();
-  await expect(trigger).toBeFocused();
-  expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
-});
-
-// Kevin (#2954 r3): the in-game chat sheet has no sun (model settings) button; the dock and job chats keep theirs.
+// Kevin (#2954 r3): the in-game chat sheet has no sun (model settings) button.
 test('the editor conversation keeps its draft and shows no model settings orb', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await installAuthRoutes(page, { signedIn: true });
@@ -375,7 +309,6 @@ test('asking for a change with no build running starts an edit job and streams i
     streamed.push(new URL(route.request().url()).pathname);
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
   });
-  await page.route(`**/api/v1/jobs/${editJob.id}/model-settings`, (route) => json(route, { configuredRoutes: null }));
   await page.route('**/api/v1/budget/status', (route) => json(route, { unitLabel: 'coins' }));
   await page.route('**/api/v1/voice/token', (route) => json(route, { error: 'unavailable' }, 503));
 
@@ -397,8 +330,6 @@ test('asking for a change with no build running starts an edit job and streams i
   await page.clock.pauseAt(Date.now() + 60_000);
   await pendingPoll;
   const composer = page.locator('#chat-dock-slot aiur-composer');
-  const settingsTrigger = page.locator('#chat-dock-slot').getByRole('button', { name: 'Model and effort settings' });
-  await expect(settingsTrigger).toHaveCount(0);
   await composer.locator('textarea').fill('Make the door glow');
   await composer.getByRole('button', { name: 'Send' }).click();
 
@@ -408,12 +339,6 @@ test('asking for a change with no build running starts an edit job and streams i
   await expect.poll(() => postAdmissionJobRequests).toBeGreaterThan(0);
   await page.clock.resume();
   await expect(page.getByRole('heading', { name: 'Make the door glow' })).toBeVisible();
-  await settingsTrigger.click();
-  const settings = page.getByRole('dialog', { name: 'Make the door glow model and effort' });
-  await expect(settings.getByText('Configured routes unavailable.')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(settings).toBeHidden();
-  await expect(settingsTrigger).toBeFocused();
   await page.getByRole('button', { name: 'Menu' }).click();
   // The editor's Activity tool lists the job (#1326).
   await page
@@ -449,13 +374,13 @@ test('names a blocked microphone and a refused voice token at 390x844', async ({
   const alert = page.locator('.build-chat-panel [role="alert"]');
   const voice = composer.getByRole('button', { name: 'Voice', exact: true });
   await voice.click();
-  await expect(alert).toHaveText(/^Microphone blocked\..*Safari.*\(dictation: mic_denied\)$/);
+  await expect(alert).toHaveText(/^Microphone blocked\..*Safari, Microphone\.$/);
   await artifactShot(page, { path: testInfo.outputPath('mic-denied.png'), scale: 'css' });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'dictation', code: 'mic_denied' }));
 
   await voice.click();
   await composer.getByRole('button', { name: 'Talk live', exact: true }).click();
-  await expect(alert).toHaveText('Voice unavailable. (voice: api_403)');
+  await expect(alert).toHaveText('Voice unavailable.');
   await artifactShot(page, { path: testInfo.outputPath('token-403.png'), scale: 'css' });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'voice', code: 'api_403' }));
 });
@@ -478,7 +403,7 @@ test('names a message the build chat could not send at 390x844', async ({ page }
   const textarea = page.locator('#chat-dock-slot aiur-composer textarea');
   await textarea.fill('Make the door glow');
   await textarea.press('Enter');
-  await expect(page.locator('.build-chat-panel [role="alert"]')).toHaveText('Message not sent. (send: api_500)');
+  await expect(page.locator('.build-chat-panel [role="alert"]')).toHaveText('Message not sent.');
   await artifactShot(page, { path: testInfo.outputPath('send-500.png') });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'send', code: 'api_500' }));
 });

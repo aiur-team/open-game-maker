@@ -2,7 +2,7 @@
   "version": "6",
   "dialect": "sqlite",
   "id": "b9b0d081-3b0a-492a-affb-ae999f7b8e1f",
-  "prevId": "ff679a46-7074-4877-91f8-b0cfe7a4c263",
+  "prevId": "a26a0567-795c-4d3b-9196-53ee1edaa483",
   "tables": {
     "app_meta": {
       "name": "app_meta",
@@ -8179,6 +8179,88 @@
           "value": "\"scene_revisions\".\"rev\" >= 1"
         }
       }
+    },
+    "scene_settings": {
+      "name": "scene_settings",
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scene": {
+          "name": "scene",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fields": {
+          "name": "fields",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'{}'"
+        },
+        "in_pool": {
+          "name": "in_pool",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "checked_rev": {
+          "name": "checked_rev",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refused": {
+          "name": "refused",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "scene_settings_game_id_games_id_fk": {
+          "name": "scene_settings_game_id_games_id_fk",
+          "tableFrom": "scene_settings",
+          "tableTo": "games",
+          "columnsFrom": ["game_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "scene_settings_game_id_scene_pk": {
+          "columns": ["game_id", "scene"],
+          "name": "scene_settings_game_id_scene_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "client_events": {
       "name": "client_events",

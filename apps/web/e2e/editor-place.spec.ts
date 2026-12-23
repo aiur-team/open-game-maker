@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { arenaGame, card, cell, finger, middle, mode, openArena, type Point } from './support/editor-arena';
 
@@ -72,6 +72,41 @@ test('a held model has nothing behind it, and idles', async ({ page }, { project
   await expect(page.locator('.ev .overlay .held')).toHaveCSS('opacity', '1');
 });
 
+test('the game’s own things look like what they were made from, or as the game draws them', async ({ page }, {
+  project,
+}) => {
+  const orc = 't3:game/model/orc';
+  const items = [
+    { id: 'scout', label: 'Goblin Scout', asset: orc, thumbnail: 'media/editor/goblin-scout.png' },
+    { id: 'brute', label: 'Goblin Brute', asset: orc },
+    { id: 'chief', label: 'Goblin Chief', asset: 't3:game/model/drawn' },
+  ];
+  const monsters = { id: 'monsters', label: 'Monsters', icon: 'monster', kind: 'assets', items };
+  const arena = { id: 'arena', label: 'Arena', icon: 'swords-crossed', canvas: 'arena', subcategories: [monsters] };
+  await openArena(page, { editorCategories: [arena] });
+  /* The file it shows, once it has loaded. */
+  const shown = (within: Locator) =>
+    within.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth && image.src.split('/').at(-1));
+  await expect.poll(() => shown(card(page, 'Goblin Scout'))).toBe('goblin-scout.png');
+  await expect.poll(() => shown(card(page, 'Goblin Brute'))).toBe('goblin-brute.png');
+  await expect(card(page, 'Goblin Chief').locator('.more svg')).toBeVisible();
+
+  /* In hand it is the same picture, with nothing behind it. */
+  const from = await middle(card(page, 'Goblin Scout'));
+  const spot = await cell(page, 3, 4);
+  if (project.name === 'phone') {
+    const hand = await finger(page);
+    await hand.down(from);
+    await expect(page.locator('.ev .overlay .held')).toBeVisible();
+    await hand.move(under(spot));
+  } else {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(spot.x, spot.y, { steps: 5 });
+  }
+  await expect.poll(() => shown(page.locator('.ev .overlay .held'))).toBe('goblin-scout.png');
+});
+
 test('a refused spot places nothing', async ({ page }, { project }) => {
   await openArena(page);
   const layout = async () => (await arenaGame(page)).arena?.map(({ position }) => position);
@@ -143,12 +178,16 @@ test('the button beside a placed thing takes it to the chat', async ({ page }) =
   await expect(page.locator('#edit-chat').getByRole('button', { name: 'Remove Goblin Brute' })).toBeVisible();
 });
 
-test('the rest of the catalogue opens over nothing but the game, and gives the editor back', async ({ page }) => {
+test('the rest of the catalogue opens over nothing but the game, and gives the editor back', async ({ page }, {
+  project,
+}) => {
   await openArena(page);
   await card(page, 'More from the catalogue').click();
   await expect(page.getByRole('region', { name: 'Add assets' })).toBeVisible();
-  await expect(mode(page, 'Play')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Hand', exact: true })).toBeHidden();
+  /* A wide screen has room for the editor beside the sheet. */
+  const visible = project.name === 'desktop';
+  await expect(mode(page, 'Play')).toBeVisible({ visible });
+  await expect(page.getByRole('button', { name: 'Hand', exact: true })).toBeVisible({ visible });
   await page.getByRole('button', { name: 'Back to the editor' }).click();
   await expect(card(page, 'More from the catalogue')).toBeFocused();
   await expect(mode(page, 'Play')).toBeVisible();

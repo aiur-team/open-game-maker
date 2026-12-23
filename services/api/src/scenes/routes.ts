@@ -2,37 +2,23 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 
-import {
-  SCENE_MODEL_PACK_ADAPTER,
-  SceneDocSchema,
-  SceneIdSchema,
-  type AssetsLock,
-  type SceneDoc,
-} from '@ogm/contracts';
+import { SceneDocSchema, SceneIdSchema, type AssetsLock, type SceneDoc, type SceneEntry } from '@ogm/contracts';
 import { InvalidSceneError, SceneBaseUnavailableError, sha256Canonical } from '@ogm/design-log';
 
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { authorizedGrantRole } from '../artifacts/authorized-grant.js';
-import { issueGrant } from '../artifacts/grants.js';
-import { servesBuild } from '../artifacts/published.js';
+import { canPlayBuild, issueGrant } from '../artifacts/grants.js';
 import type { ApiBindings } from '../app/types.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
-import { listSceneDocs, readGameLock, readSceneFiles, sceneFilesExist } from '../scenery/source.js';
-import { sceneCheckout, sceneGameSlugs } from './identity.js';
+import { listSceneDocs, readGameLock } from '../scenery/source.js';
+import { editorSceneRoutes } from './editor-routes.js';
+import { sceneGameSlugs } from './identity.js';
 import { publishedScenePool } from './published-pool.js';
-import {
-  creatorAuthor,
-  listSceneHeads,
-  readScene,
-  readSceneHead,
-  SceneAlreadyExistsError,
-  seedRefusal,
-  seedScene,
-  writeScene,
-  type SceneStore,
-} from './store.js';
+import { allSceneSettings, inOwnPool, sentFields } from './settings.js';
+import { assertSceneAbsent, checkoutOf, openableScene, runtimeScene } from './shared.js';
+import { blankScene, creatorAuthor, listSceneHeads, SceneAlreadyExistsError, writeScene } from './store.js';
 
 export const prefix = '/api/v1';
 
@@ -45,102 +31,6 @@ function canReadLiveScenes(
     principal.platformRole !== 'qa' &&
     (principal.platformRole === 'admin' || isCurrentGameEditor(deps, game, principal))
   );
-}
-
-/** The game's main checkout, where scenes committed to the repository are read from on first open. */
-function checkoutOf(c: { get(key: 'deps'): ApiBindings['Variables']['deps'] }, game: GameRow) {
-  return sceneCheckout(c.get('deps').db, game);
-}
-
-/** The shared store for a scene, started from the repository's copy the first time anyone opens it. */
-export async function sharedScene(
-  c: { get(key: 'deps'): ApiBindings['Variables']['deps'] },
-  game: GameRow,
-  scene: string,
-): Promise<SceneStore | undefined> {
-  const db = c.get('deps').db;
-  const stored = readScene(db, game.id, scene);
-  if (stored && stored.head.rev > 0) return stored;
-  const target = checkoutOf(c, game);
-  const files = target ? await readSceneFiles(target.checkout, target.path, scene).catch(() => undefined) : undefined;
-  /* A scene file copied from another game must not become this game's shared scene. */
-  if (
-    files &&
-    sceneGameSlugs(db, game).has(files.head.doc.game) &&
-    !seedRefusal(files, { game: files.head.doc.game, scene })
-  )
-    return seedScene(db, game.id, files, new Date(), { replaceUnsaved: true });
-  if (!stored) return undefined;
-
-  // A blank workspace may continue once the repository is known to have no saved history for this ID.
-  const reserved = await repositorySceneExists(c, game, scene);
-  const current = readScene(db, game.id, scene) ?? stored;
-  if (reserved && current.head.rev === 0) throw new HttpError(503, 'scene_source_unavailable');
-  return current;
-}
-
-/** Runtime reads never seed or change the editor's shared store. */
-async function runtimeScene(c: { get(key: 'deps'): ApiBindings['Variables']['deps'] }, game: GameRow, scene: string) {
-  const stored = readSceneHead(c.get('deps').db, game.id, scene);
-  if (stored && stored.rev > 0) return stored;
-  const target = checkoutOf(c, game);
-  if (!target) throw new HttpError(503, 'scene_source_unavailable');
-  let files: Awaited<ReturnType<typeof readSceneFiles>>;
-  try {
-    files = await readSceneFiles(target.checkout, target.path, scene, {
-      gameSlugs: sceneGameSlugs(c.get('deps').db, game),
-      strict: true,
-    });
-  } catch {
-    throw new HttpError(503, 'scene_source_unavailable');
-  }
-  return files?.head;
-}
-
-async function repositorySceneExists(
-  c: { get(key: 'deps'): ApiBindings['Variables']['deps'] },
-  game: GameRow,
-  scene: string,
-): Promise<boolean> {
-  const target = checkoutOf(c, game);
-  if (!target) throw new HttpError(503, 'scene_source_unavailable');
-  try {
-    return await sceneFilesExist(target.checkout, target.path, scene);
-  } catch {
-    throw new HttpError(503, 'scene_source_unavailable');
-  }
-}
-
-/** A missing or unreadable repository must never be mistaken for a free scene id. */
-async function assertSceneAbsent(
-  c: { get(key: 'deps'): ApiBindings['Variables']['deps'] },
-  game: GameRow,
-  scene: string,
-): Promise<void> {
-  if (readSceneHead(c.get('deps').db, game.id, scene) || (await repositorySceneExists(c, game, scene))) {
-    throw new HttpError(409, 'scene_conflict');
-  }
-}
-
-/** An agent may seed or create only when the repository is known not to contain this scene. */
-export async function sharedSceneForAgent(
-  c: { get(key: 'deps'): ApiBindings['Variables']['deps'] },
-  game: GameRow,
-  scene: string,
-): Promise<SceneStore | undefined> {
-  const store = await sharedScene(c, game, scene);
-  if (store) return store;
-  try {
-    await assertSceneAbsent(c, game, scene);
-  } catch (error) {
-    if (error instanceof HttpError && error.status === 409) {
-      const concurrent = readScene(c.get('deps').db, game.id, scene);
-      if (concurrent) return concurrent;
-      throw new HttpError(503, 'scene_source_unavailable');
-    }
-    throw error;
-  }
-  return undefined;
 }
 
 /**
@@ -189,6 +79,11 @@ function usedAssets(doc: SceneDoc): Set<string> {
   ]);
 }
 
+/** Web tabs from before scene settings hand a pool list to the game as it is, and the game drops one with new keys. */
+function forRequest(entries: readonly SceneEntry[], withFields: boolean): SceneEntry[] {
+  return withFields ? [...entries] : entries.map(({ scene, rev, hash }) => ({ scene, rev, hash }));
+}
+
 const SaveSchema = z.strictObject({
   baseRev: z.number().int().nonnegative(),
   doc: SceneDocSchema,
@@ -196,6 +91,7 @@ const SaveSchema = z.strictObject({
 });
 
 export default new Hono<ApiBindings>()
+  .route('/', editorSceneRoutes)
   .get('/games/:gameId/scene-access', async (c) => {
     const game = authorizedGame(c, 'game.play');
     const principal = requirePrincipal(c, ['user']);
@@ -213,7 +109,7 @@ export default new Hono<ApiBindings>()
       c.header('Cache-Control', 'private, no-store');
       return c.json({ grant });
     }
-    if (!servesBuild(deps, game.id, build)) throw new HttpError(404, 'build_not_found');
+    if (!canPlayBuild(deps, game, principal, build)) throw new HttpError(404, 'build_not_found');
     let complete = false;
     try {
       complete = await isComplete(buildDir(deps.config.gamesRoot, game.id, build));
@@ -228,24 +124,19 @@ export default new Hono<ApiBindings>()
   .get('/games/:gameId/scenes', async (c) => {
     const game = authorizedGame(c, 'game.play');
     const principal = requirePrincipal(c, ['user']);
+    const withFields = c.req.query('fields') === '1';
     c.header('Cache-Control', 'private, no-store');
     if (!canReadLiveScenes(c.get('deps'), game, principal)) {
       const build = c.req.query('build');
-      const pool = await publishedScenePool(
-        c.get('deps'),
-        game,
-        build,
-        principal.userId,
-        c.req.header('x-ogm-scene-grant'),
-      );
+      const pool = await publishedScenePool(c.get('deps'), game, build, principal, c.req.header('x-ogm-scene-grant'));
       const grant =
-        build && servesBuild(c.get('deps'), game.id, build)
+        build && canPlayBuild(c.get('deps'), game, principal, build)
           ? await issueGrant(c.get('deps'), game.id, build, principal.userId, c.req.raw.headers, 'player').catch(
               () => null,
             )
           : null;
       return c.json({
-        scenes: pool.refs,
+        scenes: forRequest(pool.refs, withFields),
         ...(grant ? { grant } : {}),
       });
     }
@@ -266,9 +157,12 @@ export default new Hono<ApiBindings>()
     } catch {
       throw new HttpError(503, 'scene_source_unavailable');
     }
-    const scenes = [...stored, ...files.map(({ id, rev, hash }) => ({ scene: id, rev, hash: hash! }))];
-    scenes.sort((a, b) => a.scene.localeCompare(b.scene));
-    return c.json({ scenes });
+    const settingsOf = allSceneSettings(c.get('deps').db, game.id);
+    const scenes = [...stored, ...files.map(({ id, rev, hash }) => ({ scene: id, rev, hash: hash! }))]
+      .filter(({ scene }) => inOwnPool(settingsOf(scene)))
+      .map((ref) => ({ ...ref, ...sentFields(settingsOf(ref.scene).fields) }))
+      .sort((a, b) => a.scene.localeCompare(b.scene));
+    return c.json({ scenes: forRequest(scenes, withFields) });
   })
   .get('/games/:gameId/scenes/:scene', async (c) => {
     const game = authorizedGame(c, 'game.play');
@@ -290,7 +184,7 @@ export default new Hono<ApiBindings>()
     const build = c.req.query('build');
     const pool = editor
       ? undefined
-      : await publishedScenePool(c.get('deps'), game, build, principal.userId, c.req.header('x-ogm-scene-grant'));
+      : await publishedScenePool(c.get('deps'), game, build, principal, c.req.header('x-ogm-scene-grant'));
     const index = pool?.refs.findIndex((ref) => ref.scene === scene.data) ?? -1;
     const head = editor ? await runtimeScene(c, game, scene.data) : pool?.heads[index];
     if (!head) throw new HttpError(404, 'scene_not_found');
@@ -298,7 +192,7 @@ export default new Hono<ApiBindings>()
       throw new HttpError(409, 'scene_revision_changed');
     c.header('Cache-Control', 'private, no-store');
     const grant =
-      !editor && build && servesBuild(c.get('deps'), game.id, build)
+      !editor && build && canPlayBuild(c.get('deps'), game, principal, build)
         ? await issueGrant(c.get('deps'), game.id, build, principal.userId, c.req.raw.headers, 'player').catch(
             () => null,
           )
@@ -317,20 +211,10 @@ export default new Hono<ApiBindings>()
     const scene = SceneIdSchema.safeParse(c.req.param('scene'));
     if (!scene.success || !game.slug) throw new HttpError(400, 'invalid_request');
     await assertSceneAbsent(c, game, scene.data);
-    const doc: SceneDoc = {
-      schemaVersion: 1,
-      game: game.slug,
-      scene: scene.data,
-      packAdapter: SCENE_MODEL_PACK_ADAPTER,
-      bounds: { width: 16, height: 16 },
-      layers: { objects: { kind: 'objects', order: 0 } },
-      objects: {},
-      hd2d: {},
-    };
     let result;
     try {
       result = writeScene(c.get('deps').db, game.id, {
-        doc,
+        doc: blankScene(game.slug, scene.data),
         baseRev: 0,
         author: creatorAuthor(principal.displayName),
         source: 'editor',
@@ -350,7 +234,7 @@ export default new Hono<ApiBindings>()
     const game = authorizedGame(c, 'game.edit');
     const scene = SceneIdSchema.safeParse(c.req.param('scene'));
     if (!scene.success) throw new HttpError(400, 'invalid_request');
-    const store = await sharedScene(c, game, scene.data);
+    const store = await openableScene(c, game, scene.data);
     if (!store) throw new HttpError(404, 'scene_not_found');
     const target = checkoutOf(c, game);
     let sprites: ReturnType<typeof spriteUrls> = {};
@@ -381,7 +265,7 @@ export default new Hono<ApiBindings>()
     const body = SaveSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!scene.success || !body.success) throw new HttpError(400, 'invalid_request');
     const { doc, baseRev, label } = body.data;
-    const existing = await sharedScene(c, game, scene.data);
+    const existing = await openableScene(c, game, scene.data);
     if (doc.scene !== scene.data || doc.game !== (existing?.head.doc.game ?? game.slug))
       throw new HttpError(400, 'invalid_request');
     if (!existing && baseRev !== 0) throw new HttpError(404, 'scene_not_found');

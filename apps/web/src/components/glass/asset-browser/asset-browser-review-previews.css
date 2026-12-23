@@ -19,6 +19,11 @@
   max-height: 40vh;
   border-radius: var(--ogm-radius-md);
 }
+@media (max-height: 540px) {
+  .asset-browser-review-previews[data-count='one'] > span {
+    max-height: 28vh;
+  }
+}
 .asset-browser-review-previews img {
   display: block;
   width: 100%;

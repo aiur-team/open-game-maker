@@ -1,4 +1,10 @@
-import { gameHelloSchema, gameToHostSchema, type Envelope, type HostToGame } from '@ogm/contracts/bridge';
+import {
+  gameHelloSchema,
+  gameToHostSchema,
+  type Envelope,
+  type GameToHost,
+  type HostToGame,
+} from '@ogm/contracts/bridge';
 import { gameManifestSchema } from '@ogm/contracts/game';
 import { z } from 'zod';
 import type { Role } from './bridge.js';
@@ -17,6 +23,42 @@ export function blocksPrivateHostMessage(type: HostToGame['t'], message: HostToG
     type === 'scene.apply' ||
     (message.t === 'mode.set' && message.payload.mode === 'edit')
   );
+}
+
+export function blocksPrivateGameMessage(type: GameToHost['t']): boolean {
+  return (
+    type === 'event' ||
+    type === 'fault' ||
+    type === 'audio.relay' ||
+    type === 'report.captured' ||
+    type === 'capture.frame' ||
+    type === 'test.result' ||
+    /^(?:net\.|host\.external\.)/u.test(type)
+  );
+}
+
+/** A game that fails on one of these stands still or misses its match: only loading it again helps. */
+export const neededMessages = new Set<HostToGame['t']>([
+  'lifecycle.resume',
+  'mode.set',
+  'net.recovery',
+  'net.resume',
+  'net.start',
+]);
+
+/**
+ * One message was lost, or the game could not handle it, and the game itself runs on. As an error this would put
+ * "Try again" over the running game for good, so the app gets a fault: reported, but nothing covers the game.
+ */
+export function survivedAsFault(message: GameToHost, needed: ReadonlySet<string>): GameToHost {
+  if (message.t !== 'error') return message;
+  const { v, id, replyTo } = message;
+  const { code, message: text } = message.payload;
+  const lost = code === 'dropped';
+  if (!lost && (code !== 'runtime_failed' || replyTo === undefined || needed.has(replyTo))) return message;
+  // Telemetry sends each text once: name the limits that lost messages, without their running counts.
+  const detail = (lost && text.match(/\w+(?==[1-9])/gu)?.join(' ')) || text;
+  return { v, id, t: 'fault', payload: { kind: 'error', message: `${code}: ${detail}`.slice(0, 500) } };
 }
 
 const readyPadEnvelope = z.looseObject({

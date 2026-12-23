@@ -23,7 +23,7 @@ host, run `gm qa drive --url <games-host-build-url> --journey <journey-file> --v
 Use a journey with a `shot` step at the scene shown on the artboard. Take the still from that run's journey folder
 after confirming `journey-result.json` passed for the serving build and viewport.
 
-## Catalogue filter proposal (#2844)
+## Catalogue filter (#2844)
 
 `project/ABCatalogueFilters.dc.html` contains the phone card family, deep breadcrumb, filter sheet and its selected,
 applied, reopened and empty states, plus the allowlist and desktop rail. Its pack counts and assets are the shared
@@ -31,13 +31,25 @@ browser's illustrative fixtures, not a check of the real library. The open sheet
 item images from the current view when a pack has at least two matches, and one image for a single match. The selected
 sheet keeps its single previews. On phone, transparent single previews have no tile background or border; stacks fan
 right with a thin outline around each image. Sub-pack labels omit SSI while it is the parent style in the breadcrumb.
-The desktop rail retains its approved round-3 appearance. The revised phone sheet awaits another look. Counts and stacked
+The desktop rail retains its approved round-3 appearance. Kevin approved the phone sheet in round 6 (2026-12-17). Counts and stacked
 previews reflect the current category, view and allowed-assets scope. A selected pack with no current matches keeps a
 single preview from elsewhere in that pack. Pack previews use existing catalogue item images;
 the fictional Example adventurers and Example monsters packs have no pack images and use the placeholder. The
 pre-opened sheet panels are static reference states; use the unfiltered panel to try the interaction. The board is
-registered in the per-board registry, but the sheet remains a proposal awaiting Kevin's look; the existing `design:approved`
-label is not approval of this sheet. Labelled local stills are in `stills/2844/`.
+registered in the per-board registry. Labelled local stills are in `stills/2844/`.
+
+## Admin costs and emergency stop proposal (#3721)
+
+`project/AdminCosts.dc.html` extends Admin > Resources (`/admin/budgets`) with every provider's cost, limits and the
+emergency stop. It is one component with a `view` and a `layout`; the other 17 `AdminCosts*` boards import it at
+402×874 and 1440×900: normal month, near a limit (`Near`), over a limit (`Over`), confirm stopping one provider
+(`Stop`), everything stopped (`AllStopped`), no reading and an old reading (`Readings`), one provider opened
+(`Provider`), confirm stopping all (`StopAll`) and turning one back on (`TurnOn`). All figures, dates and limits are
+invented samples. Today's build allowances stay on the page, in the Build allowances section; the weekly user budgets and
+the per-account table are unchanged and are not drawn. Awaiting Kevin's look.
+
+These boards are not on the live canvas. On 2026-12-21 version 1797782647-58dc held 512 own files, the canvas's limit, so
+no board can be added until unreferenced files are archived (see "Canvas sync and file budget").
 
 ## Canvas sync and file budget
 

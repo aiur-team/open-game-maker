@@ -1,8 +1,18 @@
 import { QueryClient } from '@tanstack/react-query';
 import { packImportedSave, type SaveSlot } from '@ogm/contracts/browser';
-import { editorApi, host, renderGame, readyPlayFrame, mockPublishedBuild, playerSave } from './GameScreen.test.fixture';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  editorApi,
+  host,
+  mapEditor,
+  renderGame,
+  readyPlayFrame,
+  mockPublishedBuild,
+  playerSave,
+  session,
+} from './GameScreen.test.fixture';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+import type { SaveRecoveryApi } from './save-recovery';
 
 it('opens an unpinned review scenario from the published build for the owner', async () => {
   editorApi.getOptionalPublished.mockResolvedValue({
@@ -227,6 +237,163 @@ it('restores imported saves on a fresh play frame when entering from the editor'
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(editorMounts + 1));
   expect(host.mountGameFrame.mock.calls.at(-1)?.[0]).toHaveProperty('startupRestore', expect.any(Function));
   expect(host.controller.onSaveWrite).not.toHaveBeenCalled();
+});
+
+/** Open the editor, receive a saved change of the design there, then press Play for the editor's own run and to leave. */
+async function editAndLeave(entry: string, saves: boolean) {
+  editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [] } });
+  const stream = { addEventListener: vi.fn(), removeEventListener: vi.fn(), close: vi.fn() };
+  editorApi.openTransactionStream.mockReturnValue(stream);
+  renderGame(entry);
+  await readyPlayFrame(undefined, saves, [], false);
+  if (!entry.includes('mode=edit')) {
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Menu' })).getByRole('button', { name: 'Edit' }));
+  }
+  await waitFor(() => expect(stream.addEventListener).toHaveBeenCalledWith('tx', expect.any(Function)));
+  const change = {
+    ...{ id: 'tx_5', gameId: 'game', branchId: 'main', rev: 5, baseRev: 4, leaseToken: 3, actor: 'owner' },
+    ...{ kind: 'manual', label: 'Speed', baseBuildId: 'build', commands: [], inverse: [] },
+    patches: [{ op: 'add', path: ['globals', 'speed'], value: 9 }],
+    createdAt: '2026-12-22T12:00:00.000Z',
+  };
+  const receive = stream.addEventListener.mock.calls.find(([kind]) => kind === 'tx')![1] as (event: unknown) => void;
+  act(() => receive({ data: JSON.stringify(change) }));
+  const before = {
+    mounts: host.mountGameFrame.mock.calls.length,
+    writers: host.controller.onSaveWrite.mock.calls.length,
+  };
+  fireEvent.click(screen.getByRole('button', { name: /^Play$/ }));
+  expect(host.mountGameFrame).toHaveBeenCalledTimes(before.mounts);
+  fireEvent.click(screen.getByRole('button', { name: /^Play$/ }));
+  await waitFor(() => expect(screen.getByTestId('location-search')).not.toHaveTextContent('mode=edit'));
+  return before;
+}
+
+it.each([
+  ['by its link', '/g/game?mode=edit'],
+  ['from the running game', '/g/game'],
+])('starts afresh with the player’s save and the new design after an editor opened %s', async (_, entry) => {
+  const { mounts, writers } = await editAndLeave(entry, true);
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts + 1));
+  expect(host.mountGameFrame.mock.lastCall?.[0]).toMatchObject({
+    startupRestore: expect.any(Function),
+    design: { rev: 5, doc: { globals: { speed: 9 } } },
+  });
+  // Nothing from the editor's own run was offered to the player's saves.
+  expect(host.controller.onSaveWrite).toHaveBeenCalledTimes(writers);
+});
+
+it('plays a scene test in the editor’s frame, without the player’s save', async () => {
+  mapEditor.real = true;
+  const doc = {
+    schemaVersion: 1,
+    game: 'game',
+    scene: 'room',
+    packAdapter: 'models-3d',
+    layers: {},
+    objects: {},
+    hd2d: {},
+  };
+  editorApi.getEditorScene.mockResolvedValue({ doc, rev: 2, author: 'owner', sprites: {} });
+  renderGame('/g/game?mode=edit&scene=room&rev=2');
+  await readyPlayFrame(undefined, true, [], false, true);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
+  await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent('mode=play'));
+  expect(screen.getByTestId('location-search')).toHaveTextContent('scene=room');
+  expect(host.mountGameFrame).toHaveBeenCalledOnce();
+});
+
+it('changes nothing for a player without a conflict', async () => {
+  session.userId = 'other';
+  editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'owner', canEdit: false });
+  const slot = {
+    userId: 'other',
+    gameId: 'game',
+    slotId: 'auto',
+    kind: 'auto',
+    headRevision: 3,
+    status: 'ok',
+  } as const;
+  editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [slot] } });
+  renderGame('/g/game');
+  await readyPlayFrame(undefined, true);
+  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+  expect(await screen.findByRole('dialog', { name: 'More' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Saves' })).toBeNull();
+  expect(host.mountGameFrame).toHaveBeenCalledOnce();
+  expect(host.mountGameFrame.mock.lastCall?.[0]).toMatchObject({ design: { rev: 4 } });
+});
+
+it('goes on without a new start after the editor when the game keeps no saves', async () => {
+  const { mounts } = await editAndLeave('/g/game', false);
+  await act(async () => {});
+  expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts);
+});
+
+it('forgets the progress this tab remembered once the player loads another save', async () => {
+  const away = 'ogm.away.player.["owner","game"]';
+  const save = (coins: number) => ({ saveSchemaVersion: 1, data: { coins } });
+  const cloud = {
+    userId: 'owner',
+    gameId: 'game',
+    slotId: 'auto',
+    kind: 'auto',
+    headRevision: 1,
+    status: 'ok',
+  } as const;
+  sessionStorage.setItem(away, JSON.stringify({ buildId: 'build', userId: 'owner', branch: 'main', save: save(12) }));
+  playerSave.recovery = {
+    ...({} as SaveRecoveryApi),
+    snapshot: vi.fn().mockResolvedValue({ cloud, local: [], legacy: [] }),
+    read: vi.fn().mockResolvedValue(save(7)),
+    confirmCloud: vi.fn().mockResolvedValue(undefined),
+  };
+  editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [cloud] } });
+  renderGame('/g/game');
+  await readyPlayFrame(undefined, true);
+  const mounts = host.mountGameFrame.mock.calls.length;
+  fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Saves' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Load cloud revision 1' }));
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts + 1));
+  const restarted = host.mountGameFrame.mock.lastCall?.[0];
+  await expect(restarted?.startupRestore?.({ saves: true })).resolves.toEqual(save(7));
+  expect(sessionStorage.getItem(away)).toContain('12');
+  await act(async () => restarted?.onStartupRestoreSuccess?.());
+  expect(sessionStorage.getItem(away)).toBeNull();
+  act(() => window.dispatchEvent(new Event('pagehide')));
+  expect(sessionStorage.getItem(away)).not.toContain('12');
+});
+
+// Players lost their best scores (#3982): without its save the game started empty, and its next write replaced the save.
+it('restarts with the player’s last save and holds the game until it is back', async () => {
+  const save = { saveSchemaVersion: 1, data: { scores: [105, 95] } };
+  const slot: SaveSlot = {
+    userId: 'owner',
+    gameId: 'game',
+    slotId: 'auto',
+    kind: 'auto',
+    headRevision: 61,
+    status: 'ok',
+  };
+  editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [slot] } });
+  editorApi.getSave.mockResolvedValue(save);
+  renderGame('/g/game');
+  await readyPlayFrame(undefined, true);
+  expect(host.mountGameFrame.mock.lastCall?.[0]).not.toHaveProperty('restart');
+  const mounts = host.mountGameFrame.mock.calls.length;
+  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Paused' })).getByRole('button', { name: 'Restart' }));
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts + 1));
+  // A frame that is given a startup restore keeps the game paused, and so unable to write, until the save is back.
+  const restarted = host.mountGameFrame.mock.lastCall?.[0];
+  expect(restarted).toMatchObject({ restart: true, startupRestore: expect.any(Function) });
+  await expect(restarted?.startupRestore?.({ saves: true })).resolves.toEqual(save);
+  expect(restarted?.resumeAfterStartup?.()).toBe(true);
+  expect(editorApi.putSave).not.toHaveBeenCalled();
 });
 
 it('loads a selected imported revision on a fresh held frame before confirming it', async () => {

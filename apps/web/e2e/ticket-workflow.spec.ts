@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { openChat } from '../../../packages/gm-cli/src/qa-voice-e2e';
 import { installAuthRoutes } from './fixtures/auth-routes';
@@ -6,6 +6,37 @@ import { gameId, installApi } from './support/ticket-detail-fixtures';
 import { installTicketModel, pickTicketModel } from './support/ticket-model-fixtures';
 
 test.use({ serviceWorkers: 'block' });
+
+async function routeStills(page: Page) {
+  const now = Date.now();
+  await page.route(`**/api/v1/games/${gameId}/tickets/12/stills*`, (route) =>
+    route.fulfill({
+      json: {
+        pending: 0,
+        stills: ['Tree clusters', 'Road layout', 'Camp props'].map((lane, index) => ({
+          id: `core-12.${index}`,
+          at: new Date(now - (3 + index * 40) * 60_000).toISOString(),
+          lane,
+          blobId: `sha256:${'a'.repeat(64)}`,
+        })),
+      },
+    }),
+  );
+}
+
+async function expectStills(ticket: Locator) {
+  const stills = ticket.getByRole('region', { name: 'Visual updates' });
+  await stills.scrollIntoViewIfNeeded();
+  await expect(stills.getByRole('figure')).toHaveCount(3);
+  await expect(stills.getByRole('figure').first()).toContainText('min agoTree clusters');
+  const first = stills.getByRole('img', { name: 'Tree clusters still' });
+  await expect.poll(() => first.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  // The board's two equal columns of 16:10 frames, whatever shape the still is.
+  const [left, right] = await Promise.all([0, 1].map((index) => stills.getByRole('img').nth(index).boundingBox()));
+  expect(left!.width).toBeCloseTo(right!.width, 0);
+  expect(left!.y).toBeCloseTo(right!.y, 0);
+  expect(left!.width / left!.height).toBeCloseTo(1.6, 1);
+}
 
 test('shows the workflow beside messages at phone, landscape and desktop sizes', async ({ page, baseURL }, info) => {
   test.skip(info.project.name !== 'desktop');
@@ -43,6 +74,7 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
       },
     }),
   );
+  await routeStills(page);
   const picked = await installTicketModel(page);
   // Keep the preview and every fixture local, including redirects and fonts.
   await page.route('**/*', (route) => {
@@ -58,7 +90,7 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     await openChat(page, baseURL!, 'Forest backdrop');
     const dialog = page.getByRole('dialog', { name: 'Forest backdrop' });
     await expect(dialog.getByText('The first forest still is ready.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Ticket' }).click();
+    await dialog.getByRole('button', { name: 'Task' }).click();
     await expect(dialog.getByText('Widen the bend')).toBeVisible();
     await expect(dialog.getByLabel('Build: in progress')).toBeVisible();
     await expect(dialog.getByText('Build started')).toBeVisible();
@@ -80,9 +112,12 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
       expect(bounds!.width).toBeLessThanOrEqual(420);
       expect(bounds!.x).toBeGreaterThanOrEqual(size.width - 450);
     }
-    const ticket = dialog.getByLabel('Ticket details');
+    const ticket = dialog.getByLabel('Task details');
     expect(await ticket.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath(`workflow-${size.width}x${size.height}.png`) });
+    await expectStills(ticket);
+    await ticket.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await page.screenshot({ path: info.outputPath(`stills-${size.width}x${size.height}.png`) });
     if (size.width === 390) await pickTicketModel(dialog, picked);
     await dialog.getByRole('button', { name: 'Messages' }).click();
     await expect(dialog.getByText('The first forest still is ready.')).toBeVisible();

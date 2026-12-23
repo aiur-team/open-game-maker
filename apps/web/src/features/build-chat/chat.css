@@ -38,10 +38,11 @@
 }
 
 .build-chat-tabs {
-  display: flex;
-  align-self: flex-start;
-  align-items: center;
-  gap: 8px;
+  align-self: stretch;
+}
+
+.build-chat-tabs > .ticket-chat-tabs {
+  margin: 4px 0 12px;
 }
 
 /* Paged conversations keep the reader's position themselves when older messages are prepended. */
@@ -62,10 +63,17 @@
   gap: 10px;
 }
 
-/* A task's chat and the in-play chat start below their pinned title and tabs. Messages fade out at that edge, as on
+/* The newest message stands right above the message box in every chat, and the list still scrolls back to the first
+   (TicketChat.dc.html: `justify-content: flex-end`). The -10px takes back the list's gap. */
+.build-chat-messages:not(.build-chat-voice)::before {
+  flex: 1 0 0;
+  margin-bottom: -10px;
+  content: '';
+}
+
+/* The in-play chat starts below its pinned title and tabs. Messages fade out at that edge, as on
    Talk, so nothing shows behind the header. The live voice transcript by the composer keeps its own style. */
-:is(.job-conversation-models, .build-chat-chat:has(> .build-chat-chat-head))
-  .build-chat-messages:not(.build-chat-voice) {
+.build-chat-chat:has(> .build-chat-chat-head) .build-chat-messages:not(.build-chat-voice) {
   min-height: 0;
   -webkit-mask:
     var(--ogm-pinned-nav-fade) top / 100% var(--ogm-space-7) no-repeat,
@@ -78,9 +86,7 @@
 }
 
 /* The first message rests clear of the fade. As padding, this gap would push the composer down on a short screen. */
-:is(.job-conversation-models, .build-chat-chat:has(> .build-chat-chat-head))
-  .build-chat-messages:not(.build-chat-voice)
-  > :first-child {
+.build-chat-chat:has(> .build-chat-chat-head) .build-chat-messages:not(.build-chat-voice) > :first-child {
   margin-top: calc(var(--ogm-space-7) - 8px);
 }
 
@@ -105,7 +111,7 @@
   overflow-wrap: anywhere;
 }
 
-.build-chat-row.text p {
+.build-chat-row.text > p {
   margin: 0;
 }
 
@@ -209,6 +215,16 @@
   width: 100%;
   min-width: 0;
   gap: 8px;
+}
+
+/* What stopped the last try, under the box. It looks like the chat's other notices (.ogm-message-system). */
+.build-chat-composer-stack > [role='alert'] {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-message-system-font);
+  text-align: center;
+  text-wrap: balance;
 }
 
 .build-chat-composer-chrome {

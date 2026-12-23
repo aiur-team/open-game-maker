@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { GlassPlayButton } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
+import { playCheckWords } from './play-check-words';
 
 type Status = { state: 'unchecked' | 'checking' | 'fail' | 'pass'; generation?: string; url?: string };
 
@@ -21,16 +22,26 @@ export function useReviewPlayGate(gameId: string, url: string | undefined) {
   const pending =
     Boolean(url) && (session.isPending || Boolean(sessionId && (query.isPending || query.data?.state === 'checking')));
   const failed = query.isError || query.data?.state === 'fail';
-  if (!url || !sessionId || failed || query.data?.state !== 'pass') return { checked: false as const, pending, failed };
-  const target = new URL(query.data.url ?? url, window.location.origin);
+  if (!url || !sessionId || failed || query.data?.state !== 'pass') {
+    const state = query.data?.state;
+    /* Silent until the first answer: a card that turns out to be checked must not say otherwise first. */
+    if (!url || (pending && !state)) return { checked: false as const, pending, failed, words: undefined };
+    const words = playCheckWords[state === 'checking' || state === 'fail' ? state : 'unchecked'];
+    return { checked: false as const, pending, failed, words };
+  }
+  /* A stored link may name this app's other address, which this device may not reach: open it on the one in use. */
+  const { pathname, search } = new URL(query.data.url ?? url, window.location.origin);
+  const target = new URL(`${window.location.origin}${pathname}${search}`);
   if (target.pathname.startsWith('/live/')) {
-    if (!query.data.generation) return { checked: false as const, pending: false, failed: false };
+    if (!query.data.generation)
+      return { checked: false as const, pending: false, failed: false, words: playCheckWords.unchecked };
     target.searchParams.set('generation', query.data.generation);
   }
-  return { checked: true as const, pending: false, failed: false, url: target.href };
+  return { checked: true as const, pending: false, failed: false, words: undefined, url: target.href };
 }
 
 export function CheckedPlayLink({ gameId, url }: { gameId: string; url: string }) {
   const gate = useReviewPlayGate(gameId, url);
-  return gate.checked ? <GlassPlayButton href={gate.url} /> : <p role="status">Not checked on iPhone</p>;
+  if (gate.checked) return <GlassPlayButton href={gate.url} />;
+  return gate.words ? <p role="status">{gate.words}</p> : null;
 }

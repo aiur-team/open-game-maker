@@ -7,7 +7,7 @@ export const MAX_PATCH_BYTES = 256 * 1024;
 
 export type ValidationError = { path: string; code: string };
 export type ValidationResult = { ok: true } | { ok: false; errors: ValidationError[] };
-export type ValueValidationResult = { ok: true } | { ok: false; reason: 'type' | 'range' | 'option' };
+export type ValueValidationResult = { ok: true } | { ok: false; reason: 'type' | 'range' | 'option' | 'duplicate' };
 
 export class PatchTooLargeError extends RangeError {
   readonly bytes: number;
@@ -50,19 +50,30 @@ export function validateValue(control: ControlDecl, value: unknown): ValueValida
     case 'text':
       if (typeof value !== 'string') return { ok: false, reason: 'type' };
       return value.length <= widget.maxLength ? { ok: true } : { ok: false, reason: 'range' };
-    case 'asset': {
-      if (!isRecord(value) || !lockAssetIdSchema.safeParse(value.id).success) return { ok: false, reason: 'type' };
-      const keys = Object.keys(value);
-      if (keys.some((key) => key !== 'id' && key !== 'clip')) return { ok: false, reason: 'type' };
-      if (widget.assetKind === 'animation')
-        return typeof value.clip === 'string' && value.clip.length > 0 && value.clip.length <= 200
-          ? { ok: true }
-          : { ok: false, reason: 'type' };
-      return value.clip === undefined ? { ok: true } : { ok: false, reason: 'type' };
-    }
+    case 'asset':
+      if (widget.list) {
+        const isPool = Array.isArray(value) && value.every((pick) => isPick(pick, widget.assetKind));
+        if (!isPool) return { ok: false, reason: 'type' };
+        const different = new Set(value.map(({ id, clip }) => JSON.stringify([id, clip])));
+        return different.size === value.length ? { ok: true } : { ok: false, reason: 'duplicate' };
+      }
+      // `null` is a music or effect slot that plays nothing. An animation slot always has a pick.
+      return isPick(value, widget.assetKind) || (value === null && widget.assetKind !== 'animation')
+        ? { ok: true }
+        : { ok: false, reason: 'type' };
     default:
       return { ok: true };
   }
+}
+
+type AssetKind = Extract<ControlDecl['widget'], { kind: 'asset' }>['assetKind'];
+
+/** One catalogue pick: an asset, and for an animation the clip to play. */
+function isPick(value: unknown, kind: AssetKind): boolean {
+  if (!isRecord(value) || !lockAssetIdSchema.safeParse(value.id).success) return false;
+  if (Object.keys(value).some((key) => key !== 'id' && key !== 'clip')) return false;
+  const { clip } = value;
+  return kind === 'animation' ? typeof clip === 'string' && clip.length > 0 && clip.length <= 200 : clip === undefined;
 }
 
 export function validateCommands(

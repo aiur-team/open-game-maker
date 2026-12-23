@@ -124,8 +124,7 @@ test('reviews one asset with its picture and a selection in one window from the 
   await shot('thumbs down with a note');
   await review.getByRole('button', { name: 'Done' }).click();
 
-  for (const name of ['Druid', 'Mage', 'Ranger'])
-    await drawer.getByRole('button', { name: new RegExp(`^${name}(,|$)`, 'u') }).click();
+  for (const name of ['Druid', 'Mage', 'Ranger']) await drawer.getByRole('button', { name: `Select ${name}` }).click();
   await expect(drawer.locator('.catalogue-licence')).toHaveCount(0);
   const bar = drawer.getByRole('group', { name: 'Asset selection' });
   await expect(bar.getByRole('button')).toHaveCount(2);
@@ -143,7 +142,7 @@ test('reviews one asset with its picture and a selection in one window from the 
   await expect(drawer.getByRole('status', { name: '4 thumbs up, 1 thumbs down, 4 notes' })).toBeVisible();
   await shot('selection in the totals');
 
-  await drawer.getByRole('button', { name: /^Engineer(,|$)/u }).click();
+  await drawer.getByRole('button', { name: 'Select Engineer' }).click();
   await bar.getByRole('button', { name: 'Add a note to the selection' }).click();
   await page.getByRole('dialog', { name: '1 selected' }).getByRole('button', { name: 'Done' }).click();
   await expect(drawer).toBeHidden();

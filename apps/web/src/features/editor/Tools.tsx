@@ -1,54 +1,77 @@
+import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
 import type { GameManifest } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassCheckbox, GlassInput } from '../../components/glass';
+import { GlassEditorPicks, GlassOrb } from '../../components/glass';
+import { EditorIcon } from './shell/icons';
 
-import type { SnapPrefs } from './SnapPrefs';
+type Tool = GameManifest['tools'][number];
 
-type ToolsProps = {
-  tools: GameManifest['tools'];
+const TOOLS = {
+  select: { label: 'Select', icon: 'select' },
+  place: { label: 'Place', icon: 'plus' },
+  brush: { label: 'Brush', icon: 'brush' },
+  sculpt: { label: 'Sculpt', icon: 'edit' },
+  erase: { label: 'Erase', icon: 'trash' },
+  path: { label: 'Path', icon: 'route' },
+} as const satisfies Record<Tool, object>;
+
+/** The game's tools, in a bar at the left of the game. `children` are more buttons under them. */
+export function ToolBar({
+  tools,
+  active,
+  onTool,
+  children,
+}: {
+  tools: readonly Tool[];
   active: string;
-  snap: SnapPrefs;
+  onTool(tool: Tool): void;
+  children?: ReactNode;
+}) {
+  if (tools.length === 0 && !children) return null;
+  return (
+    <GlassEditorPicks label="Tools" className="editor-tool-bar">
+      {tools.map((tool) => (
+        <GlassOrb
+          key={tool}
+          className="ogm-editor-pick"
+          aria-label={TOOLS[tool].label}
+          pressed={tool === active}
+          onClick={() => onTool(tool)}
+        >
+          <EditorIcon name={TOOLS[tool].icon} size={20} />
+        </GlassOrb>
+      ))}
+      {children}
+    </GlassEditorPicks>
+  );
+}
+
+/** Undo and Redo, in the place the top bar keeps for them (`EditPlayBar`). */
+export function TopHistory({
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+}: {
   canUndo: boolean;
   canRedo: boolean;
-  onTool(tool: string): void;
-  onSnap(prefs: SnapPrefs): void;
   onUndo(): void;
   onRedo(): void;
-};
-
-export function Tools({ tools, active, snap, canUndo, canRedo, onTool, onSnap, onUndo, onRedo }: ToolsProps) {
-  return (
-    <div className="editor-tools" aria-label="Tools">
-      {tools.map((tool) => (
-        <GlassButton size="sm" key={tool} pressed={tool === active} onClick={() => onTool(tool)}>
-          {tool}
-        </GlassButton>
-      ))}
-      <GlassButton size="sm" disabled={!canUndo} onClick={onUndo}>
-        Undo
-      </GlassButton>
-      <GlassButton size="sm" disabled={!canRedo} onClick={onRedo}>
-        Redo
-      </GlassButton>
-      <GlassCheckbox
-        className="snap-toggle"
-        label="Snap"
-        checked={snap.enabled}
-        onChange={(event) => onSnap({ ...snap, enabled: event.currentTarget.checked })}
-      />
-      <label className="grid-size">
-        Grid
-        <GlassInput
-          type="number"
-          min="0.125"
-          max="1024"
-          step="0.125"
-          value={snap.grid}
-          onChange={(event) => {
-            if (event.currentTarget.valueAsNumber > 0) onSnap({ ...snap, grid: event.currentTarget.valueAsNumber });
-          }}
-        />
-      </label>
-    </div>
+}) {
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setBar(document.getElementById('studio-editor-history')), []);
+  if (!bar) return null;
+  return createPortal(
+    <>
+      <GlassOrb size="sm" aria-label="Undo" disabled={!canUndo} onClick={onUndo}>
+        <EditorIcon name="undo" size={20} />
+      </GlassOrb>
+      <GlassOrb size="sm" aria-label="Redo" disabled={!canRedo} onClick={onRedo}>
+        <EditorIcon name="redo" size={20} />
+      </GlassOrb>
+    </>,
+    bar,
   );
 }

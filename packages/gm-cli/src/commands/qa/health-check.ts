@@ -466,7 +466,7 @@ export const command: GmCommand = {
             httpResponses.push(recorded);
             const deniedUrl = new URL(recorded.url);
             if (
-              (role === 'maker' || role === 'admin') &&
+              role !== 'player' &&
               recorded.method === 'GET' &&
               status === 401 &&
               deniedUrl.origin === app &&

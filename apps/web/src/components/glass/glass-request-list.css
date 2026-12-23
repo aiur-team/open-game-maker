@@ -1,0 +1,252 @@
+/* Approved review-everywhere R2: the Activity row art fades in from the right,
+   with option letters in place of its progress metric. */
+:is(.task-screen .task-list, .task-screen.task-list) .request-card {
+  --request-options-width: 80px;
+  min-height: 92px;
+  border: 0;
+  margin-top: 0;
+  background: var(--card-fill);
+  box-shadow: none;
+}
+:is(.task-screen .task-list, .task-screen.task-list) .request-card::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  content: '';
+}
+:is(.task-screen .task-list, .task-screen.task-list) .request-card::after {
+  padding: 1px;
+  background: var(--ogm-component-work-card-attention-rim);
+  mask:
+    var(--rim-mask) content-box exclude,
+    var(--rim-mask);
+}
+:is(.task-screen .task-list, .task-screen.task-list) .request-card.request-past::after {
+  background: var(--ogm-component-rim);
+}
+:is(.task-screen .task-list, .task-screen.task-list) .request-card.selected::after {
+  background: var(--blue);
+}
+.task-screen .task-list[data-scope] .request-card .task-open,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card .task-open {
+  min-height: 92px;
+  align-items: center;
+  padding: 10px 14px;
+}
+.task-screen .task-list[data-scope] .request-card .task-preview,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card .task-preview {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 46%;
+  height: 100%;
+  border-radius: 0;
+  background: none;
+  mask-image: var(--ogm-component-activity-card-image-mask);
+}
+/* A tall play capture keeps its lower controls visible in the compact row.
+   Earlier requests show the upper portion so their selected artwork is legible. */
+.task-screen .request-card .task-preview img[data-portrait],
+.review-task .ogm-work-card-media[data-portrait] {
+  object-position: 50% 100%;
+}
+.task-screen .request-past .task-preview img[data-portrait],
+.review-task:has(.ogm-work-card-percent[data-tone='done']) .ogm-work-card-media[data-portrait] {
+  object-position: 50% 12%;
+}
+.task-screen .task-list[data-scope] .request-card .task-copy,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card .task-copy {
+  position: relative;
+  max-width: calc(100% - 46% * 0.62);
+  flex: 1;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+}
+.task-screen .task-list[data-scope] .request-card .task-question,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card .task-question {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  text-wrap: wrap;
+  font: 600 calc(17px * var(--ogm-text-scale, 1))/1.2 var(--display);
+  color: var(--ink);
+  text-shadow: 0 1px 2px var(--shadow-color-strong);
+}
+.task-screen .request-card .request-options {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  grid-template-columns: repeat(3, 24px);
+  gap: 4px;
+  justify-content: end;
+}
+.task-screen .request-card:has(.task-dismiss) .request-options {
+  right: 52px;
+}
+.task-screen .task-list[data-scope] .request-card:has(.task-dismiss) .task-copy,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card:has(.task-dismiss) .task-copy {
+  max-width: calc(100% - var(--request-options-width) + 4px);
+}
+.task-screen .request-card:has(.request-options > :only-child) {
+  --request-options-width: 24px;
+}
+.task-screen .request-card:has(.request-options > :nth-child(2):last-child) {
+  --request-options-width: 52px;
+}
+.task-screen .request-card .request-options:has(> :only-child) {
+  grid-template-columns: 24px;
+}
+.task-screen .request-card .request-options:has(> :nth-child(2):last-child) {
+  grid-template-columns: repeat(2, 24px);
+}
+/* From the tenth option on, a fourth column keeps the letters inside the row. */
+.task-screen .request-card:has(.request-options > :nth-child(10)) {
+  --request-options-width: 108px;
+}
+.task-screen .request-card .request-options:has(> :nth-child(10)) {
+  grid-template-columns: repeat(4, 24px);
+}
+.task-screen .task-list[data-scope] .request-card:has(.request-options > :nth-child(10)) .task-copy,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card:has(.request-options > :nth-child(10)) .task-copy {
+  max-width: calc(100% - var(--request-options-width) - 8px);
+}
+.task-screen .request-options > span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--display);
+  color: var(--dark);
+  background: var(--gloss), var(--ink);
+}
+.task-screen .request-options .icon {
+  width: 14px;
+  height: 14px;
+}
+.task-screen .request-card .task-dismiss {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  color: var(--ink);
+  background: var(--glass-fill);
+}
+.task-screen .task-list[data-scope] .request-card .task-meta,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card .task-meta {
+  gap: 8px;
+  color: var(--muted);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.3 var(--body);
+}
+.task-screen .request-card .task-meta .pill.you,
+.task-screen .request-list-switch .cnt {
+  background: var(--orange);
+  color: var(--dark);
+}
+.task-screen .request-list-switch {
+  flex: 1;
+  min-width: 0;
+}
+.task-screen .request-list-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.task-screen .request-list-switch .scope.seg button {
+  font-size: calc(15px * var(--ogm-text-scale, 1));
+}
+.request-screen .task-list {
+  scrollbar-width: none;
+}
+.task-screen .review-request-bar .btn.sm {
+  font: 600 calc(16px * var(--ogm-text-scale, 1))/1 var(--display);
+}
+.request-screen.g:not([data-task-scope='game']) {
+  background: var(--night);
+}
+.request-screen.g:not([data-task-scope='game'])::before {
+  display: none;
+}
+
+/* The editor keeps its game visible behind the approved request sheet. */
+.request-screen.g[data-task-scope='game'] {
+  inset: max(76px, var(--safe-t)) 0 0;
+  width: auto;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--ogm-radius-xl) var(--ogm-radius-xl) 0 0;
+  background: var(--glass-fill-strong);
+}
+.request-screen[data-task-scope='game'] .task-content {
+  position: static;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 14px 0;
+  max-width: none;
+  width: 100%;
+  gap: 12px;
+}
+.request-screen .request-editor-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 4px 18px;
+}
+.request-screen .request-editor-head .h3 {
+  flex: 1;
+}
+.request-screen .request-editor-head .ogm-glass-orb {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (min-width: 1000px) {
+  .request-screen.g[data-task-scope='game'] {
+    inset: max(84px, var(--safe-t)) 16px 84px auto;
+    width: min(392px, calc(100vw - 32px));
+    border-radius: var(--ogm-radius-lg);
+  }
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  body:not(:has(.studio-review-detail)) .request-screen[data-task-scope='all'] .top {
+    left: 50%;
+    right: auto;
+    width: min(760px, 100vw);
+    transform: translateX(-50%);
+  }
+}
+/* The task and request rows use the same Activity card arrangement at all widths. */
+.review-task.ogm-work-card-activity {
+  min-height: 92px;
+  padding-inline: 14px;
+  --ogm-work-card-image-width: 46%;
+}
+.review-task.ogm-work-card-activity.ogm-work-card-illustrated .ogm-work-card-media {
+  inset: 0 0 0 auto;
+}
+.review-task.ogm-work-card-activity.ogm-work-card-illustrated img.ogm-work-card-media {
+  mask-image: var(--ogm-component-activity-card-image-mask);
+}
+/* The light of a row without a picture comes from the right too, as glass-work-card-gradients.css sets it on phones. */
+.review-task.ogm-work-card-activity .ogm-work-card-media[data-fallback] {
+  --ph-pool: var(--ogm-work-card-percent-pool);
+  --ph-shade: color-mix(in oklab, var(--ph-band) var(--ph-sink), transparent);
+  transform: scaleX(-1);
+}
+.review-task.ogm-work-card-activity .ogm-work-card-copy {
+  text-align: start;
+  max-width: calc(100% - var(--ogm-work-card-image-width) * 0.62);
+}
+.review-task.ogm-work-card-activity .ogm-work-card-percent {
+  position: absolute;
+  inset: 50% 16px auto auto;
+  transform: translateY(-50%);
+  font-size: calc(24px * var(--ogm-text-scale, 1));
+}

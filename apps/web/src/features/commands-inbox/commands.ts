@@ -4,6 +4,7 @@ import type { CommandReview, CreatorCommandsPage, GameCommand, GameCommandsPage 
 
 import { queryClient } from '../../app/query';
 import { api, ApiError } from '../../lib/api/client';
+import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { answerJobCommand } from '../build-chat/commands';
@@ -38,10 +39,15 @@ export function useGameCommands(gameId: string | null | undefined) {
     queryKey: [...gameCommandsQueryKey(gameId ?? ''), userId, sessionId],
     enabled: Boolean(gameId && userId),
     queryFn: ({ signal }) =>
-      api<GameCommandsPage>(`/games/${encodeURIComponent(gameId!)}/commands`, {
+      withDeadline(
         signal,
-        headers: { 'x-ogm-expected-user-id': userId! },
-      }),
+        (requestSignal) =>
+          api<GameCommandsPage>(`/games/${encodeURIComponent(gameId!)}/commands`, {
+            signal: requestSignal,
+            headers: { 'x-ogm-expected-user-id': userId! },
+          }),
+        REVIEW_LIST_MS,
+      ),
     refetchInterval: POLL_MS,
     retry: false,
   });

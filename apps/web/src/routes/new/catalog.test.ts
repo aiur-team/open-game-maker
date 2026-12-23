@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   adjustStyleChoices,
   initialVisualPath,
+  lookThumbnail,
   pickedLook,
   pickerFamilies,
   setsForFamily,
@@ -131,6 +132,46 @@ describe('styleChoices', () => {
   it('keeps generated packs and their showcase available', () => {
     const choices = setsForFamily([family], 'isometric-2d');
     expect(choices[0]?.packs).toHaveLength(2);
+  });
+});
+
+// Kevin 2026-12-21 (#3366), Fonts: "have the game image take up only a top corner". No installed pack has a public
+// picture, so without the look's own still that corner stays black.
+describe('lookThumbnail', () => {
+  const look = (id: string, packImage: string | null = null): CatalogFamily => ({
+    id,
+    label: id,
+    views: [],
+    creationChoice: true,
+    thumbnail: { url: `/api/catalog/style-families/${id}/thumbnail`, aiGenerated: false },
+    packs: [{ id: `${id}-pack`, name: id, thumbnailUrl: packImage, aiGenerated: false }],
+    sets: [],
+  });
+  const withSet = (family: CatalogFamily): CatalogFamily => ({
+    ...family,
+    packs: [],
+    sets: [{ id: `${family.id}-set`, label: 'Set', pickerFamilies: [], vendors: [], traits: {}, packs: family.packs }],
+  });
+
+  it('shows the chosen look, whether it is a whole look or one of its sets', () => {
+    const choices = styleChoices([look('isometric-2d'), look('sketch'), withSet(look('pixel-art'))]);
+    const chosen = (id: string) => choices.find((choice) => choice.id === id);
+
+    expect(lookThumbnail([chosen('sketch'), ...choices])).toBe('/api/catalog/style-families/sketch/thumbnail');
+    expect(lookThumbnail([chosen('pixel-art-set'), ...choices])).toBe(
+      '/api/catalog/style-families/pixel-art/thumbnail',
+    );
+  });
+
+  it('shows the first look when none was chosen', () => {
+    expect(lookThumbnail([undefined, ...styleChoices([look('isometric-2d'), look('sketch')])])).toBe(
+      '/api/catalog/style-families/isometric-2d/thumbnail',
+    );
+    expect(lookThumbnail([undefined])).toBeUndefined();
+  });
+
+  it('prefers a picture from the chosen packs', () => {
+    expect(lookThumbnail(styleChoices([look('sketch', '/blobs/sketch.webp')]))).toBe('/blobs/sketch.webp');
   });
 });
 

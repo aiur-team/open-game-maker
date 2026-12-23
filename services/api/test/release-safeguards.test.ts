@@ -3,7 +3,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ids, insertBuild, insertManualTransaction, publish, setup } from './release-fixtures.js';
+import { ids, insertBuild, insertManualTransaction, publish, setGravity, setup } from './release-fixtures.js';
 import { asUser, makeApp } from './helpers.js';
 import { publish as publishAutomatically } from '../src/releases/service.js';
 import { createVersionCounts } from '../src/branches/version-counts.js';
@@ -160,20 +160,19 @@ describe('release safeguards', () => {
     expect(deps.db.select().from(schema.releases).all()).toHaveLength(1);
   });
 
-  // An unchanged effective design at a later revision still advances the changelog boundary,
-  // so labels already published are not listed again (the fold itself is reused).
-  it('does not repeat published labels when the effective design is unchanged', async () => {
+  // Changes already published are not listed again, and the fold itself is reused.
+  it('does not repeat published changes when the effective design is unchanged', async () => {
     const { deps, source, operations } = setup();
     insertBuild(deps, source);
     const { app } = await makeApp(deps);
     await publish(app);
-    insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'Tried a change' });
+    insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'world.gravity', ...setGravity(3) });
     const second = (await (await publish(app)).json()) as { changelog: { items: { text: string }[] } };
     const third = (await (await publish(app)).json()) as { changelog: { items: { text: string }[] } };
 
-    expect(second.changelog.items.map(({ text }) => text)).toEqual(['Tried a change']);
+    expect(second.changelog.items.map(({ text }) => text)).toEqual(['Gravity']);
     expect(third.changelog.items).toEqual([]);
-    expect(operations.filter(({ kind }) => kind === 'fold_design')).toHaveLength(0);
+    expect(operations.filter(({ kind }) => kind === 'fold_design')).toHaveLength(1);
   });
 });
 

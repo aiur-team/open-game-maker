@@ -39,11 +39,13 @@ for (const size of [portrait, landscape, desktop]) {
 
 for (const size of [portrait, landscape, desktop]) {
   for (const design of ['with its design', 'without its design']) {
-    test(`Scenes opens its strip in the editor, clear of Back, ${design} at ${size.width}x${size.height} (#3658)`, async ({
+    test(`Scenes opens its list in the editor, clear of Back, ${design} at ${size.width}x${size.height} (#3658)`, async ({
       page,
     }) => {
       await page.setViewportSize(size);
-      const scenes = ['cellar', 'crypt', 'kitchen', 'yard', 'tower'].map((id) => ({ id, rev: 1, author: 'agent:12' }));
+      const listed = { rev: 1, author: 'agent:12', updatedAt: '2026-12-21T12:00:00.000Z' };
+      const pool = { agents: {}, fields: {}, inPool: false, checked: false };
+      const scenes = ['cellar', 'crypt', 'kitchen', 'yard', 'tower'].map((id) => ({ id, ...listed, ...pool }));
       const failed = { status: 500, json: { error: 'internal' } };
       await openShell(page, 'Goblin Cellar', {
         routes: async () => {
@@ -55,14 +57,15 @@ for (const size of [portrait, landscape, desktop]) {
       await showGameBack(page);
       await page.getByRole('button', { name: 'Map', exact: true }).click();
       if (size === portrait) await page.getByRole('button', { name: /show the tools$/ }).click();
-      const strip = page.locator('.scene-strip');
+      const crypt = page.getByRole('region', { name: 'Draft scenes' }).getByRole('button', { name: /^Crypt/ });
       await page.getByRole('button', { name: 'Floors & walls', exact: true }).click();
-      await expect(strip).toHaveCSS('opacity', '0');
+      await expect(crypt).toBeHidden();
       await expectClear(page, size);
       await page.getByRole('button', { name: 'Scenes', exact: true }).click();
-      await expect(strip).toHaveCSS('opacity', '1');
+      await expect(crypt).toBeVisible();
+      await expect(page.locator('.scene-strip')).toHaveCount(0);
       await expectClear(page, size);
-      await strip.getByRole('button', { name: /^Crypt/ }).click();
+      await crypt.click();
       await expect(page).toHaveURL(/\/g\/game\?mode=edit.*scene=crypt/);
       await expect(page.locator('.ogm-board.ev')).toBeVisible();
     });
@@ -112,6 +115,27 @@ for (const size of [portrait, landscape, desktop]) {
     });
   }
 }
+
+test('a message bar that is off says why in full on a phone (#3791)', async ({ page }) => {
+  await page.setViewportSize(portrait);
+  await openShell(page, 'Goblin Cellar', {
+    /* The mock knows the main version only, so another one gets its answers. */
+    routes: () =>
+      page.route('**/api/v1/games/game/branches/other/**', (route) =>
+        route.fallback({ url: route.request().url().replace('/branches/other/', '/branches/main/') }),
+      ),
+  });
+  await page.goto('/g/game?mode=edit&v=other&test');
+  const field = page.locator('#edit-chat aiur-composer textarea');
+  await expect(field).toHaveAttribute('placeholder', 'Agent edits are only available on the main version.');
+  await expect(field).toBeDisabled();
+  const cut = await field.evaluate((node: HTMLTextAreaElement) => {
+    const room = node.clientHeight;
+    node.value = node.placeholder;
+    return node.scrollHeight - room;
+  });
+  expect(cut, 'pixels missing for the whole sentence').toBe(0);
+});
 
 for (const size of [{ width: 1280, height: 720 }, desktop]) {
   test(`a picked thing’s settings leave the cards in view at ${size.width}x${size.height}`, async ({ page }) => {
@@ -217,8 +241,70 @@ test('the message bar is the conversation itself: its draft stays while the chat
   await expect(navs(page)).toHaveCount(3);
 
   await field.press('Enter');
-  await expect(page.locator('#edit-chat [role="alert"]')).toHaveText('Message not sent. (send: api_500)');
+  await expect(page.locator('#edit-chat [role="alert"]')).toHaveText('Message not sent.');
   await expect(field).toHaveValue('Make the goblins faster');
+  expect(await instance(page), 'the same game kept running').toBe(running);
+});
+
+test('looks the same in every theme', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await openShell(page, 'Goblin Cellar');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reset layout' })).toBeVisible();
+  const colours = () =>
+    page.locator('.edit-workspace').evaluate((workspace) =>
+      [...workspace.querySelectorAll('.ev *, #edit-chat, #edit-chat *')].map((element) => {
+        const { color, backgroundColor, backgroundImage, borderTopColor } = getComputedStyle(element);
+        return [element.className.toString(), color, backgroundColor, backgroundImage, borderTopColor].join(' | ');
+      }),
+    );
+  const dark = await colours();
+  for (const theme of ['light', 'prism']) {
+    await page.evaluate((name) => void (document.documentElement.dataset.ogmTheme = name), theme);
+    await expect.poll(colours, theme).toEqual(dark);
+  }
+});
+
+/* The app asks every 30 seconds whether the account may still edit. */
+test('checks without an answer cost no change on its way and no half-written message (#3656)', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await page.clock.install();
+  let answerSaves = () => {};
+  const slow = new Promise<void>((resolve) => (answerSaves = resolve));
+  const api = await openShell(page, 'Goblin Cellar', {
+    routes: () =>
+      page.route('**/api/v1/games/game/branches/main/transactions', async (route) => {
+        if (route.request().method() === 'POST') await slow;
+        await route.fallback();
+      }),
+  });
+  const running = await instance(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('slider', { name: 'Damage' }).fill('1.5');
+  await page.getByRole('slider', { name: 'Hit-stop' }).fill('100');
+  const field = page.locator('#edit-chat aiur-composer textarea');
+  await field.fill('Make the goblins faster');
+
+  let unanswered = 0;
+  await page.route('**/api/v1/me', (route) => {
+    unanswered += 1;
+    return route.abort('connectionfailed');
+  });
+  /* A check, its second try, and the check after them: by then the app has given up on the first. */
+  for (const request of [1, 2, 3]) {
+    await page.clock.fastForward(30_000);
+    await expect.poll(() => unanswered).toBeGreaterThanOrEqual(request);
+  }
+  answerSaves();
+  await expect
+    .poll(() => api.transactions.flatMap(({ commands }) => commands))
+    .toMatchObject([
+      { op: 'set', control: 'combat.damage', value: 1.5 },
+      { op: 'set', control: 'combat.hitstop', value: 100 },
+    ]);
+  await expect(page.getByText('Not saved')).toHaveCount(0);
+  await expect(field).toHaveValue('Make the goblins faster');
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   expect(await instance(page), 'the same game kept running').toBe(running);
 });
 
@@ -254,14 +340,14 @@ test('a controller’s shoulder buttons step through the navs', async ({ page })
   expect([...seen]).toEqual(expect.arrayContaining(['editor-bar', 'editor-rail', 'editor-palette']));
 });
 
-test('a game whose places are not all filled keeps today’s editor', async ({ page }) => {
+test('a game whose places are all filled has this editor without the preview switch', async ({ page }) => {
   await page.setViewportSize(portrait);
   await openShell(page, 'Goblin Cellar');
   /* A player's browser has no preview switch. */
   await page.addInitScript(() => localStorage.removeItem('ogm.editor.shell'));
   await page.reload();
-  await expect(page.locator('summary[aria-label="Game editor"]')).toBeVisible();
-  await expect(page.locator('.ogm-board.ev')).toHaveCount(0);
+  await expect(page.locator('.ogm-board.ev')).toBeVisible();
+  await expect(page.locator('summary[aria-label="Game editor"]')).toHaveCount(0);
 });
 
 const folds = ['Collapse the categories', 'Collapse the tools', 'Collapse the panel'];

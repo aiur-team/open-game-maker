@@ -183,9 +183,9 @@ it('serves the last release while a broken build is checked, then restores it if
   expect(recentlySupersededBuild(deps, ids.game, third.buildId, Date.parse(now))).toBe(false);
 });
 
-it('backfills changed design on the same build and rehearses the effective player snapshot', async () => {
+it('backfills a private game’s changed design on the same build and rehearses the effective player snapshot', async () => {
   const { deps, source } = setup();
-  deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
+  deps.db.insert(schema.gameEarlyAccess).values({ gameId: ids.game, userId: 'u-player' }).run();
   insertBuild(deps, source);
   deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
   const design = join(deps.config.gamesRoot, ids.game, ids.build, 'design');

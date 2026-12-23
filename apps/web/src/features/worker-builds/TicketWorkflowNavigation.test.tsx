@@ -46,7 +46,7 @@ it('opens the Ticket view outside messages with the board header and no Reviews 
                     { ticket: '12', decision_id: 'dec_other', opened_at: '2026-01-02T00:00:00Z' },
                   ],
                 }
-              : { rounds: [], reviews: [], previews: [] };
+              : { rounds: [], reviews: [], previews: [], stills: [], pending: 0 };
       return Response.json(body);
     }),
   );
@@ -61,7 +61,7 @@ it('opens the Ticket view outside messages with the board header and no Reviews 
   );
   expect(await screen.findByText('A chat message')).toBeVisible();
   const navigation = screen.getByRole('group', { name: 'Conversation' });
-  fireEvent.click(within(navigation).getByRole('button', { name: 'Ticket' }));
+  fireEvent.click(within(navigation).getByRole('button', { name: 'Task' }));
   // The board bolds the stage name: <b>Build</b> started.
   expect(
     await screen.findByText((_, node) => node?.textContent === 'Build started' && node.tagName === 'SPAN'),

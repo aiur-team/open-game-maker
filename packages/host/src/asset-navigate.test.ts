@@ -32,7 +32,7 @@ it('posts a private proof after the initial blank load', async () => {
   frame.dispatchEvent(new Event('load'));
   await vi.waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toEqual({
-    action: 'https://games.example.test/frame-bootstrap/game/build/index.html?seed=42',
+    action: 'https://games.example.test/frame-bootstrap/game/build/index.html?seed=42&appRuntime=1',
     target: frame.name,
     method: 'post',
     proof: expect.stringMatching(/^[0-9a-f]{32}$/u),

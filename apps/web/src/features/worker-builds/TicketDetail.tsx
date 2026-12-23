@@ -40,6 +40,7 @@ const STATUS: Record<string, string> = {
   blocked: 'Blocked',
   error: 'Stopped',
   done: 'Done',
+  unknown: 'Status unknown',
 };
 const CI: Record<string, string> = { passed: 'Checks passed', failed: 'Checks failed', pending: 'Checks running' };
 const EVENT: Record<string, string> = {
@@ -56,6 +57,7 @@ const EVENT: Record<string, string> = {
 };
 
 const words = (value: string) => value.replaceAll('_', ' ').replace(/^./, (first) => first.toUpperCase());
+export const statusText = (status: string) => STATUS[status] ?? words(status);
 const when = (at: string) =>
   new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -96,11 +98,11 @@ export function TicketDetail({
       </GlassOrb>
       <div className="ticket-detail-body">
         {detail.isLoading && <p>Loading…</p>}
-        {detail.isError && <p role="alert">Could not load this ticket.</p>}
+        {detail.isError && <p role="alert">Could not load this task.</p>}
         {data && (
           <>
             <p className="ticket-detail-chips">
-              <GlassTag>{STATUS[data.status] ?? words(data.status)}</GlassTag>
+              <GlassTag>{statusText(data.status)}</GlassTag>
               {data.phase && <GlassTag>{words(data.phase)}</GlassTag>}
               {data.pr && (
                 <a href={data.pr.url} target="_blank" rel="noreferrer">
@@ -109,7 +111,7 @@ export function TicketDetail({
               )}
               {data.pr?.ci && <GlassTag>{CI[data.pr.ci] ?? words(data.pr.ci)}</GlassTag>}
               {data.issueUrl && (
-                <a href={data.issueUrl} target="_blank" rel="noreferrer" aria-label="Ticket">
+                <a href={data.issueUrl} target="_blank" rel="noreferrer" aria-label="Task">
                   <Icon name="link" />
                 </a>
               )}

@@ -1,5 +1,5 @@
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassPinnedNav } from '../../components/glass';
+import { GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { applicableOverrideKeys, useEditorBaseline } from '../../features/editor/useEditorBaseline';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -49,6 +49,7 @@ import { defaultSaveInstruction } from '../../features/editor/default-save';
 import { parseAchievementUpdate, type GameEventKind } from '../../features/editor/hud/achievements';
 import { persistAchievement } from '../../features/editor/hud/achievements-api';
 import { loadGameSettings } from '../../features/settings/useGameSettings';
+import { openInGame } from '../../features/editor/scenes/open-in-game';
 import { SceneStrip } from '../../features/editor/scenes/SceneStrip';
 import { Hd2dPanel } from '../../features/editor/hd2d/Hd2dPanel';
 import type { Hd2dDoc } from '../../features/editor/hd2d/controls';
@@ -85,7 +86,6 @@ import { useBugControls } from './use-bug-controls';
 import { bugLog } from '../../features/game-menu/bug-log';
 import { fileBug as fileBugRequest } from '../../features/game-menu/file-bug';
 import { useSession } from '../../lib/api/session';
-import { useAdminMe } from '../admin/api';
 import { energyRefusalText } from '../../features/energy/api';
 import type { SnapPrefs } from '../../features/editor/SnapPrefs';
 import {
@@ -106,7 +106,8 @@ import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
 import { LoadingLayer } from './LoadingLayer';
-import { gameUncreated, NoEditorStage, untilFirstBuild, untilCreated } from './no-editor';
+import { gameUncreated, NoEditorStage, untilFirstBuild } from './no-editor';
+import { useAccessChecks } from './access-checks';
 import { useEntryHold } from './entry-hold';
 import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorkspace';
 import { useEditConversation } from './useEditConversation';
@@ -114,8 +115,10 @@ import { useCreatorPlayEvents } from './creator-play-events';
 import { gameLoadActivity } from './load-analytics';
 import { useLoadingAudio } from './use-loading-audio';
 import { useGamePreferenceActions } from './game-preferences';
+import { useFreshStartAfterEditor, useLastEdit } from './after-editor';
 import { useAwayPause, useEarlyAwayHold } from './away-pause';
 import { PlatformHud } from './PlatformHud';
+import { PlayFailure } from './PlayFailure';
 import { frameSaveScope, playSaveScope, useSaveBranchScope } from './save-branch';
 import { usePlayerSaves } from './use-player-saves';
 import { useImportedSaveRestart } from './use-imported-save-restart';
@@ -129,14 +132,14 @@ import { selectStartupSave, type StartupSaveOptions } from './startup-save';
 import { captureSnapshot, failSnapshotOpen, markSnapshotOpen } from './play-snapshot';
 import { useSnapshotShareAction } from './use-snapshot-share-action';
 import { usePlayTelemetry } from './play-telemetry';
-import { useStableLaunchSnapshot } from './launch-snapshot';
+import { restartSnapshot, useStableLaunchSnapshot } from './launch-snapshot';
 import { getRunningReleaseId } from './published-release';
 import { useReadyBuild } from './use-ready-build';
 import { UpdateIndicator } from './UpdateIndicator';
 import { GameExtras, gameExtraElements, type GameExtraProps } from './extras';
 import './game.css';
 import './game-prototype.css';
-import { useCapability, useCreatorCapability } from '../../lib/api/capability';
+import { useCreatorCapability } from '../../lib/api/capability';
 
 const initialFrameState: GameFrameState = { bridgeState: 'connecting', dropped: 0 };
 
@@ -172,7 +175,6 @@ export function GameScreen({
   onEntryReady,
 }: { holdingList?: boolean; onEntryReady?: (result: 'ready' | 'denied') => void } = {}) {
   const creatorCapability = useCreatorCapability();
-  const account = useCapability();
   const queryClient = useQueryClient();
   const { gameId = '' } = useParams();
   const { pathname } = useLocation();
@@ -225,14 +227,7 @@ export function GameScreen({
   const playerId = session?.user?.id ?? '';
   /* Set once the coming-soon decision is made below; only that page polls for the creation and the first build. */
   const awaitingEditor = useRef(false);
-  const game = useQuery({
-    queryKey: ['game', gameId, session?.user?.id, session?.session?.id],
-    queryFn: () => getGame(gameId),
-    enabled: gameId !== '',
-    // Entry waits for fresh access data even when the last visit left a fresh cache entry.
-    refetchOnMount: 'always',
-    refetchInterval: (query) => untilCreated(awaitingEditor.current, query.state.data),
-  });
+  const { account, game, me } = useAccessChecks(gameId, awaitingEditor);
   // A loading-art refresh can fail without changing the active frame's access or build.
   const hasPendingLogo = game.isFetchedAfterMount && !game.isError && game.data?.logoStatus === 'pending';
   const loadingArt = useQuery({
@@ -246,7 +241,6 @@ export function GameScreen({
     refetchInterval: ({ state }) =>
       !state.data || state.data.logoStatus === 'pending' ? LOADING_LOGO_REFRESH_MS : false,
   });
-  const me = useAdminMe(Boolean(session));
   const canCreate = creatorCapability && me.data?.capability === 'creator';
   const verified =
     Boolean(session?.user?.id) && !me.isError && me.attested !== false && me.data?.user?.id === session?.user?.id;
@@ -362,7 +356,6 @@ export function GameScreen({
   const frameCapture = useRef<
     { frame: GameFrameController; permit?: string; scenario?: { name: string; seed?: number } } | undefined
   >(undefined);
-  const frameMountedInEditor = useRef<GameFrameController | undefined>(undefined);
   useEffect(
     () => registerReportCapture(gameId, () => frameRef.current?.captureReport?.() ?? Promise.resolve(undefined)),
     [gameId],
@@ -433,7 +426,7 @@ export function GameScreen({
   const snapshotGeneration = useRef(0);
   const snapshotResumeGeneration = useRef<number | undefined>(undefined);
   const [audioStartedAttempt, setAudioStartedAttempt] = useState<number | null>(null);
-  const skipRestore = useRef(false);
+  const restarting = useRef(false);
   const menuOpenRef = useRef(menuOpen);
   const editMenuOpen = menuOpen || globalOpen;
   const editMenuOpenRef = useRef(editMenuOpen);
@@ -493,12 +486,9 @@ export function GameScreen({
   if (updateGate.current.scope !== launchScope) updateGate.current = { scope: launchScope, opened: false };
   const releaseUnchecked =
     publishedSlice && !updateGate.current.opened && (!design.isFetchedAfterMount || design.isError || !publishedBuild);
-  const snapshotCandidate = releaseUnchecked
-    ? undefined
-    : canEdit && !publishedBuild && adopted?.gameId === gameId && adopted.branch === branch
-      ? adopted.snapshot
-      : design.data?.snapshot;
-  const activeSnapshot = useStableLaunchSnapshot(launchScope, snapshotCandidate);
+  const isAdopted = canEdit && !publishedBuild && adopted?.gameId === gameId && adopted.branch === branch;
+  const snapshotCandidate = releaseUnchecked ? undefined : (isAdopted ? adopted : design.data)?.snapshot;
+  const [activeSnapshot, editing] = useStableLaunchSnapshot(launchScope, snapshotCandidate, mode === 'edit');
   if (activeSnapshot && !accessPending && (canInspect || !design.isFetching)) updateGate.current.opened = true;
   const unavailableSliceBuild =
     isSlice &&
@@ -507,7 +497,8 @@ export function GameScreen({
     activeSnapshot !== undefined &&
     activeSnapshot.buildId !== requestedBuild;
   const noBuild = !pinnedSnapshot && activeSnapshot?.buildId === NO_BUILD_ID;
-  const designLoadFailed = !pinnedSnapshot && design.isError && activeSnapshot === undefined;
+  /* The design request has no time limit, so a failed account check must end the loading screen too (#3767). */
+  const designLoadFailed = !pinnedSnapshot && (design.isError || !!me.error) && activeSnapshot === undefined;
   const openingScene =
     mode === 'edit' &&
     sceneSelection !== null &&
@@ -579,6 +570,7 @@ export function GameScreen({
     canRestart: verified && mode === 'play' && !wantsEdit && !scenePreviewActive && !freshStart,
     onRestart: () => setFrameAttempt((attempt) => attempt + 1),
     onRestored: () => {
+      resetAway();
       if (document.visibilityState === 'hidden') return;
       suppressMenuStart.current = true;
       awayHold.current = menuOpenRef.current = false;
@@ -586,19 +578,12 @@ export function GameScreen({
       setMenuOpen(false);
     },
   });
-  const needsImportedSaveRestore =
-    mode === 'play' &&
-    roomId === undefined &&
-    !freshStart &&
-    frameScope.saves !== undefined &&
-    frameController !== undefined &&
-    frameMountedInEditor.current === frameController &&
-    frameState.manifest?.saves === true &&
-    frameState.manifest.importedSave !== undefined;
-  useLayoutEffect(() => {
-    // An editor frame booted without a player save. Restore it on a fresh play frame before attaching the HUD.
-    if (needsImportedSaveRestore) setFrameAttempt((attempt) => attempt + 1);
-  }, [needsImportedSaveRestore]);
+  const { frameUsedInEditor, needsSaveRestore } = useFreshStartAfterEditor({
+    mode,
+    frame: frameController,
+    keepsSaves: !isolatedPlay && !roomId && !!frameScope.saves && frameState.manifest?.saves === true,
+    setFrameAttempt,
+  });
   const shippedDesign = useQuery({
     queryKey: ['build-design', gameId, runningBuildId],
     queryFn: () => getBuildDesign(gameId, runningBuildId!),
@@ -628,9 +613,7 @@ export function GameScreen({
     setFrameState(initialFrameState);
     setAudioStartedAttempt(null);
   }, [gameId, branch, frameSnapshot, linkedSnapshot, activePreview?.buildId, frameAttempt]);
-  /*
-   * Retry once if the entry module, assets, or first-frame observer stalled on a busy host.
-   */
+  /* Retry once if the entry module, assets, or first-frame observer stalled on a busy host. */
   const [autoRetried, setAutoRetried] = useState(false);
   const autoRetrying =
     ['ready-timeout', 'first-frame-stalled', 'load-stalled'].includes(frameState.errorCode ?? '') && !autoRetried;
@@ -719,7 +702,7 @@ export function GameScreen({
     const id = playRequest.current?.id ?? takeReloadedPlayId() ?? crypto.randomUUID();
     playRequest.current = { gameId: playGameId, controller, id, untrack: trackPlayDocument(playGameId, id) };
     void recordPlay(playGameId, controller.signal, id)
-      .then(() => queryClient.invalidateQueries({ queryKey: ['games'] }))
+      .then(() => queryClient.invalidateQueries({ queryKey: ['games'], refetchType: 'none' })) // read when next shown
       .catch(() => {});
   }, [playGameId, playDocumentPending, queryClient]);
   const requestOnlySnapshot = useMemo(
@@ -1141,7 +1124,7 @@ export function GameScreen({
       return;
     }
     if (otherBuild && linkedSnapshot === undefined) return;
-    const snapshot = linkedSnapshot ?? frameSnapshot;
+    const snapshot = linkedSnapshot ?? restartSnapshot(frameSnapshot, (mode === 'play' || editorShell) && lastEdit());
     if (snapshot === undefined) return;
     /* A linked build plays as it was built: no request-only preview, stage or scenery stands in for it. */
     const framePreview = linkedSnapshot ? undefined : activePreview;
@@ -1264,7 +1247,7 @@ export function GameScreen({
     cancelRecovery?: () => void,
   ) => {
     if (mode === 'edit') {
-      frameMountedInEditor.current = controller;
+      frameUsedInEditor.current = controller;
       controller.setEditorMusicMuted?.(true, loadGameSettings(gameId));
     }
     frameRef.current = controller;
@@ -1296,7 +1279,7 @@ export function GameScreen({
       setSceneFrame((current) => (current?.frame === controller ? undefined : current));
       if (frameCapture.current?.frame === controller) frameCapture.current = undefined;
       setMountedFrame((current) => (current?.controller === controller ? undefined : current));
-      if (frameMountedInEditor.current === controller) frameMountedInEditor.current = undefined;
+      if (frameUsedInEditor.current === controller) frameUsedInEditor.current = undefined;
     };
   };
 
@@ -1327,7 +1310,6 @@ export function GameScreen({
       snapshotId === undefined &&
       roomId === undefined &&
       !framePreview &&
-      !skipRestore.current &&
       !freshStart;
     const openSnapshot =
       isolatedSnapshot && playtestHead === undefined && !framePreview && !snapshotRun.current.restarted
@@ -1342,6 +1324,7 @@ export function GameScreen({
       reportError: reportRestoreError,
       recover: recovery?.options,
       restorePlayer: restoreOnStart,
+      restart: restarting.current,
       snapshotId: openSnapshot,
       onSnapshotRestored: (id) => {
         if (snapshotGeneration.current !== generation) return;
@@ -1349,7 +1332,7 @@ export function GameScreen({
         setSnapshotLoaded({ id, generation });
       },
     });
-    skipRestore.current = false;
+    restarting.current = false;
     let controller: GameFrameController;
     try {
       controller = createFrame(prepared, faults, startup);
@@ -1505,8 +1488,10 @@ export function GameScreen({
     previewOnly: otherBuild ? false : sidePreview,
     source: otherBuild ? undefined : previewSource,
     frameRef,
+    editing,
     setAdopted,
   });
+  const lastEdit = useLastEdit(sessionStore, gameId, branch);
 
   const propertyBaseline = useEditorBaseline(
     gameId,
@@ -1601,14 +1586,17 @@ export function GameScreen({
     scopePending: playScope.pending,
     freezeScope: playScope.freeze ? freezeSaveScope : undefined,
   });
+  const usesShell = useMemo(() => usesEditorShell(frameState.manifest), [frameState.manifest]);
   const playFromEditor = useCallback(() => {
     const currentArena = arenaRef.current;
     if (currentArena.pending > 0 || currentArena.recoveryRequired) return;
-    if (currentArena.active && !currentArena.playing) currentArena.play(usesEditorShell(frameState.manifest));
+    if (currentArena.active && !currentArena.playing) currentArena.play(usesShell);
+    /* Editor v2 plays an open scene where it is, so Edit goes straight back to it. */
+    else if (sceneSelection !== null && usesShell) setEditorPlaying(true);
     else if (editorPlaying || (sceneSelection !== null && (sceneLoading || scenePreviewFailed)))
       void requestMode('play');
     else setEditorPlaying(true);
-  }, [editorPlaying, frameState.manifest, requestMode, sceneLoading, scenePreviewFailed, sceneSelection]);
+  }, [editorPlaying, requestMode, sceneLoading, scenePreviewFailed, sceneSelection, usesShell]);
   const leaveRoom = useLeaveRoom(persistNativeBeforeClose, room.session, frameRef, navigate, finishNativeClose);
   const ownsGame = Boolean(canCreate && session && game.data && game.data.ownerId === session.user?.id);
   const filesBugAsOwner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
@@ -1973,7 +1961,7 @@ export function GameScreen({
 
   const hudShown =
     mode === 'play' &&
-    !needsImportedSaveRestore &&
+    !needsSaveRestore &&
     frameRef.current !== undefined &&
     frameState.manifest !== undefined &&
     frameSnapshot !== undefined;
@@ -2032,26 +2020,24 @@ export function GameScreen({
   useEffect(() => {
     if (sceneLoading && liveHead === null) pushToast('Could not read scene');
     if (!sceneLoading || !liveHead || !frameController?.loadScene || frameRef.current !== frameController) return;
-    let current = true;
+    const opening = new AbortController();
     // Isolate the frame from player saves as soon as a load can change the live game.
     setSceneFrame({ frame: frameController, head: liveHead, status: 'loading' });
-    void frameController.loadScene(liveHead).then(
+    void openInGame({ client: queryClient, frame: frameController, gameId, signal: opening.signal }, liveHead).then(
       () => {
-        if (current && frameRef.current === frameController) {
+        if (!opening.signal.aborted && frameRef.current === frameController) {
           setSceneFrame({ frame: frameController, head: liveHead, status: 'loaded' });
         }
       },
       () => {
-        if (current && frameRef.current === frameController) {
+        if (!opening.signal.aborted && frameRef.current === frameController) {
           setSceneFrame({ frame: frameController, head: liveHead, status: 'failed' });
           pushToast('Could not open scene in the game');
         }
       },
     );
-    return () => {
-      current = false;
-    };
-  }, [frameController, liveHead, sceneLoading]);
+    return () => opening.abort();
+  }, [frameController, gameId, liveHead, queryClient, sceneLoading]);
   useEffect(() => {
     if (!playtestHead || frameRef.current !== frameController) return;
     const unsupported = frameState.bridgeState === 'ready' && !sceneLoading;
@@ -2111,10 +2097,12 @@ export function GameScreen({
     (room.snapshot?.matchPause !== undefined || awayHold.current);
   const hasDesign = !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
   const panelEditor = !!frameState.manifest?.editorPanels?.length && hasDesign;
-  const editorShell = useMemo(
-    () => mode === 'edit' && usesEditorShell(frameState.manifest),
-    [mode, frameState.manifest],
-  );
+  const editorShell = mode === 'edit' && usesShell;
+  const hasBuild = !noBuild || activePreview !== undefined || linkedSnapshot !== undefined;
+  const gameLoads = !designLoadFailed && !linkedDesignUnavailable && hasBuild && frameState.bridgeState !== 'error';
+  /* A game says which editor it has once it runs. Until then neither shows its tools, except over an open scene. */
+  const v1Tools = mode === 'edit' && !editorShell && !!(frameState.manifest || !gameLoads || openScene);
+  const sceneStrip = v1Tools || (editorShell && !sessionView);
   const mapPanel = editorShell || !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map');
   const requestEdit = (instruction: string) =>
     submitEditRequest(
@@ -2161,7 +2149,7 @@ export function GameScreen({
   );
   const gameStage = (
     <div className="game-stage-area" data-edit-frame={mode === 'edit' ? '' : undefined}>
-      {mode === 'edit' && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
+      {sceneStrip && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
         <SceneStrip
           gameId={gameId}
           dimension={frameState.manifest?.dimension}
@@ -2177,10 +2165,10 @@ export function GameScreen({
           build={runningBuildId}
           scenarios={frameState.manifest?.scenarios}
           panelOpen={mapPanel ? panelMapOpen : undefined}
-          hideToggle={editorShell ? !!sessionView : mapPanel && hasDesign}
+          hideToggle={!editorShell && mapPanel && hasDesign}
         />
       )}
-      {mode === 'edit' && !editorShell && !mapOpen && (
+      {v1Tools && !mapOpen && (
         <Hd2dPanel
           report={frameState.hd2d}
           apply={frameController?.applyHd2d}
@@ -2189,8 +2177,8 @@ export function GameScreen({
         />
       )}
       <div className="game-stage" ref={setStageElement}>
-        {mode === 'edit' && !editorShell && <GlassPinnedNav className="editor-scroll-edge" aria-hidden="true" />}
-        {mode === 'edit' && !panelEditor && !editorShell && !snapshotsUnavailable && frameController?.seekReplay ? (
+        {v1Tools && <GlassPinnedNav className="editor-scroll-edge" aria-hidden="true" />}
+        {v1Tools && !panelEditor && !snapshotsUnavailable && frameController?.seekReplay ? (
           <ReplayControls frame={frameController} open={replayViewerOpen} onOpenChange={setReplayViewerOpen} />
         ) : null}
         {frameState.bridgeState === 'ready' &&
@@ -2210,12 +2198,10 @@ export function GameScreen({
           </GlassOrb>
         ) : null}
         <div className="game-frame" ref={containerRef} />
-        {mode === 'edit' &&
-          !editorShell &&
-          !mapOpen &&
-          !externalGame &&
-          !frameState.manifest?.palette?.items.length && <AssetLibrary gameId={gameId} />}
-        {mode === 'edit' && !externalEmptyEditor && openScene ? (
+        {v1Tools && !mapOpen && !externalGame && !frameState.manifest?.palette?.items.length && (
+          <AssetLibrary gameId={gameId} />
+        )}
+        {mode === 'edit' && !externalEmptyEditor && openScene && !(editorShell && (editorPlaying || arena.active)) ? (
           <MapEditor
             key={`${gameId}/${openScene}/${sceneReadAttempt}`}
             gameId={gameId}
@@ -2234,10 +2220,7 @@ export function GameScreen({
             transport={() => ({ rttMs: room.snapshot?.rttMs })}
           />
         ) : null}
-        {!designLoadFailed &&
-        !linkedDesignUnavailable &&
-        (!noBuild || activePreview !== undefined || linkedSnapshot !== undefined) &&
-        frameState.bridgeState !== 'error' ? (
+        {gameLoads ? (
           <LoadingLayer
             key={`${linkedSnapshot?.buildId ?? activePreview?.buildId ?? activeSnapshot?.buildId ?? 'pending'}-${frameAttempt}`}
             game={(hasPendingLogo ? loadingArt.data : null) ?? game.data ?? listedGame ?? { title: '' }}
@@ -2306,7 +2289,7 @@ export function GameScreen({
                       resetAway();
                       resetSaveScope();
                       if (isolatedSnapshot) snapshotRun.current.restarted = true;
-                      else skipRestore.current = true;
+                      else restarting.current = true;
                       setFrameAttempt((attempt) => attempt + 1);
                     })
                 : undefined
@@ -2394,8 +2377,8 @@ export function GameScreen({
     onRetryArenaClose: arena.recoveryRequired ? () => arena.close(true) : undefined,
     onPlay: playFromEditor,
     playing: previewPlaying,
-    onEdit: () => [editorShell && arena.playing ? arena.reset() : arena.close(), setEditorPlaying(false)],
-    saved: savedLabel(editStartup ?? sessionView?.saved),
+    onEdit: () => [arena.stop(editorShell), setEditorPlaying(false)],
+    saved: savedLabel(editStartup === 'retrying' ? sessionView?.saved : (editStartup ?? sessionView?.saved)),
     /* Without a session there is no shell, and the plain bar's Back would cover the Scenes button. */
     onBack: (editorShell ? sessionView : panelEditor) ? () => void navigate('/all') : undefined,
     title: game.data?.title,
@@ -2587,7 +2570,7 @@ export function GameScreen({
         {mode === 'edit' && !noEditor && !(editorShell && editorChrome) ? <EditPlayBar {...editorBar} /> : null}
         <GameEditWorkspace
           editing={mode === 'edit'}
-          chatDisabledReason={agentEditDisabledReason}
+          chatDisabledReason={askChange.reason}
           suspendEditorPortals={!isGameRoute}
           onPanelMap={() => setPanelMapOpen((value) => !value)}
           onPanelMapClose={() => setPanelMapOpen(false)}
@@ -2611,29 +2594,19 @@ export function GameScreen({
       {playFailed &&
       (isGameRoute || isScopeRoute || accessFailed) &&
       !(isScopeRoute && verified && !me.isError && !account.isError) ? (
-        <div className="screen-error" role="alert">
-          {frameState.errorCode === 'runtime-unsupported' ? (
-            <p>This game isn’t available to play here yet.</p>
-          ) : frameState.errorCode === 'runtime-out-of-memory' ? (
-            <p>This device doesn’t have enough memory to run this game.</p>
-          ) : (
-            <GlassButton
-              tone="go"
-              onClick={() => {
-                if (game.isError) void game.refetch();
-                if (me.isError) void me.refetch();
-                if (account.isError) void account.refetch();
-                if (designLoadFailed) void design.refetch();
-                if (activeSnapshot?.buildId === NO_BUILD_ID) void scenerySource.refetch();
-                if (linkedDesignUnavailable) void linkedDesign.refetch();
-                if (snapshotAccessUnavailable) void snapshotAccess.refetch();
-                setFrameAttempt((attempt) => attempt + 1);
-              }}
-            >
-              Try again
-            </GlassButton>
-          )}
-        </div>
+        <PlayFailure
+          code={frameState.errorCode}
+          onRetry={() => {
+            if (game.isError) void game.refetch();
+            if (me.error) void me.refetch();
+            if (account.isError) void account.refetch();
+            if (designLoadFailed && design.isError) void design.refetch();
+            if (activeSnapshot?.buildId === NO_BUILD_ID) void scenerySource.refetch();
+            if (linkedDesignUnavailable) void linkedDesign.refetch();
+            if (snapshotAccessUnavailable) void snapshotAccess.refetch();
+            setFrameAttempt((attempt) => attempt + 1);
+          }}
+        />
       ) : null}
       {canEdit && pendingBuild ? (
         <div style={{ display: 'contents', visibility: isGameRoute ? 'visible' : 'hidden' }} inert={!isGameRoute}>
@@ -2679,7 +2652,7 @@ function savedLabel(saved: EditorSessionState['saved'] | undefined): string {
     case 'saving':
       return 'Saving…';
     case 'retrying':
-      return 'Not saved, retrying…';
+      return 'Not saved yet';
     case 'not-saved':
       return 'Not saved';
     case 'read-only':

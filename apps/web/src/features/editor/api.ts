@@ -18,6 +18,7 @@ import { PatchTooLargeError, validatePatches } from '@ogm/design-log/browser';
 import { api, ApiError, apiFetch, optionalApi, sse, type OptionalCapability } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { saveAccountHeaders } from './save-api';
+import type { ListedScene } from './scenes/scene-api';
 
 export function requestArtifactAccess(
   gameId: string,
@@ -169,19 +170,7 @@ export function getScenerySource(gameId: string, branch = 'main', buildId?: stri
 }
 
 /** The game's scene documents, each with who wrote its head revision. */
-export function getEditorScenes(
-  gameId: string,
-  signal?: AbortSignal,
-): Promise<{
-  scenes: {
-    id: string;
-    rev: number;
-    author: string;
-    updatedAt: string;
-    ticket?: string;
-    agents: Record<string, number>;
-  }[];
-}> {
+export function getEditorScenes(gameId: string, signal?: AbortSignal): Promise<{ scenes: ListedScene[] }> {
   return api(`/games/${segment(gameId)}/editor/scenes`, { signal });
 }
 
@@ -249,10 +238,12 @@ export async function heartbeatLease(
   branch: string,
   sessionId: string,
   token: number,
+  signal?: AbortSignal,
 ): Promise<LeaseResult> {
   return leaseCall(branchPath(gameId, branch, '/lease/heartbeat'), {
     method: 'POST',
     json: { sessionId, token },
+    signal,
   });
 }
 
@@ -280,21 +271,17 @@ export async function postTransaction(
       if (!validation.ok) return { ok: false, kind: 'invalid', reason: 'invalid_patches' };
     }
   } catch (error) {
-    if (error instanceof PatchTooLargeError) return { ok: false, kind: 'invalid', reason: 'patch_too_large' };
-    throw error;
+    const reason = error instanceof PatchTooLargeError ? 'patch_too_large' : 'invalid_patches';
+    return { ok: false, kind: 'invalid', reason };
   }
 
   try {
-    return await api<{ rev: number; inverseCommands?: EditorCommand[] }>(branchPath(gameId, branch, '/transactions'), {
-      method: 'POST',
-      json: body,
-      signal,
-      headers: { 'x-ogm-asset-lock-recovery': 'snapshot-v1' },
-    }).then(({ rev, inverseCommands }) => ({
-      ok: true as const,
-      rev,
-      ...(inverseCommands ? { inverseCommands } : {}),
-    }));
+    const { rev, inverseCommands } = await api<{ rev: number; inverseCommands?: EditorCommand[] }>(
+      branchPath(gameId, branch, '/transactions'),
+      { method: 'POST', json: body, signal, headers: { 'x-ogm-asset-lock-recovery': 'snapshot-v1' } },
+    );
+    if (typeof rev !== 'number') throw new Error('not an answer of the design API');
+    return { ok: true, rev, ...(inverseCommands ? { inverseCommands } : {}) };
   } catch (error) {
     if (error instanceof ApiError && error.status === 409) {
       return { ok: false, kind: 'conflict', headRev: numberField(error.body, 'headRev') };
@@ -310,7 +297,7 @@ export async function postTransaction(
       return {
         ok: false,
         kind: 'asset-unavailable',
-        message: 'This asset could not be added. Choose another or report it, then retry your changes.',
+        message: "Nothing was changed: the game can't use one of the picked assets. Pick another or report it.",
       };
     }
     if (
@@ -342,8 +329,9 @@ export function resetInstanceCount(
   gameId: string,
   branch: string,
   body: InstanceResetRequest,
+  signal?: AbortSignal,
 ): Promise<{ transaction: Transaction; doc: DesignDoc; inverseCommands: EditorCommand[] }> {
-  return api(branchPath(gameId, branch, '/editor/instance-count/reset'), { method: 'POST', json: body });
+  return api(branchPath(gameId, branch, '/editor/instance-count/reset'), { method: 'POST', json: body, signal });
 }
 
 export function openTransactionStream(gameId: string, branch: string, after: number): EventSource {

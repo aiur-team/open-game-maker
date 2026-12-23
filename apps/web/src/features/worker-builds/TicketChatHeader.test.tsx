@@ -19,7 +19,7 @@ it('draws the PR 3149 board header: back, title, progress, issue link over the r
   expect(header.style.getPropertyValue('--ticket-image')).toBe('url("/blobs/sha256/abc")');
   expect(screen.getByRole('heading', { name: 'Forest road' })).toBeVisible();
   expect(screen.getByText('55%')).toBeVisible();
-  expect(screen.getByRole('progressbar', { name: 'Ticket progress' })).toBeVisible();
+  expect(screen.getByRole('progressbar', { name: 'Task progress' })).toBeVisible();
   expect(screen.getByRole('link', { name: 'Open the issue' })).toHaveAttribute(
     'href',
     'https://github.com/o/r/issues/1',

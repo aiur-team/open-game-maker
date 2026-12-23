@@ -644,7 +644,7 @@ describe('BuildChatDock', () => {
     expect(api).not.toHaveBeenCalledWith('/jobs', expect.anything());
   });
 
-  it('keeps finished build settings without a direct-admission quote in the dock header', async () => {
+  it('shows a finished build no model settings and no direct-admission quote in the dock header', async () => {
     const finished = buildChatJob({ id: 'j_old', branchId: 'main', state: 'done', aiurIssueNumber: null });
     jobState.jobs = [finished];
     const { container } = renderDock();
@@ -653,7 +653,7 @@ describe('BuildChatDock', () => {
     const composer = container.querySelector<ComposerElement>('aiur-composer')!;
     enterDraft(composer, draftText);
 
-    expect(screen.getByRole('button', { name: 'Model and effort settings' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Model and effort settings' })).toBeNull();
     expect(estimateApi).not.toHaveBeenCalled();
   });
 
@@ -835,7 +835,7 @@ describe('BuildChatDock', () => {
 
     act(() => useDock.getState().startEdit({ gameId: 'g_1', branchId: 'main', title: 'Goblin Cellar' }));
     await send('Make the door glow');
-    expect(await screen.findByText('Message not sent. (send: TypeError)')).toBeInTheDocument();
+    expect(await screen.findByText('Message not sent.')).toBeInTheDocument();
     await send('Make the door glow');
 
     await waitFor(() => expect(chatListeners.has('j_new')).toBe(true));

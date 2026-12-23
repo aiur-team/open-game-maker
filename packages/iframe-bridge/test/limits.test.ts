@@ -26,7 +26,7 @@ describe('bridge limits', () => {
     expect(onMessage).toHaveBeenCalledTimes(1);
   });
 
-  it('accepts 120 messages, drops the 121st, then refills after one second', async () => {
+  it('accepts a second of messages, drops the next one, then refills after one second', async () => {
     const [local, peer] = ports();
     opened.push(local, peer);
     let now = 0;

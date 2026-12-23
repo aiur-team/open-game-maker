@@ -1,16 +1,15 @@
 import type { AiurComposer } from '@aiur/conversation';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AIUR_CONVERSATION_TAG } from '../aiur/embed';
 import { JobConversationModal } from './JobConversationModal';
 import { useConversation } from './conversation';
-import type { JobModelSettings, MemberJob } from '@ogm/contracts';
+import type { MemberJob } from '@ogm/contracts';
 
 const state = vi.hoisted(() => ({
   canAdmin: true,
-  modelSettings: { configuredRoutes: null } as JobModelSettings,
   jobs: [] as Array<{
     id: string;
     gameId: string;
@@ -58,7 +57,6 @@ beforeEach(() => {
   localStorage.clear();
   calls.length = 0;
   state.canAdmin = true;
-  state.modelSettings = { configuredRoutes: null };
   state.jobs = [
     {
       id: 'j_1',
@@ -79,11 +77,7 @@ beforeEach(() => {
         body: init?.body === undefined ? undefined : JSON.parse(String(init.body)),
       });
       const url = String(input);
-      const body = url.endsWith('/jobs')
-        ? { jobId: 'j_new', state: 'admitted' }
-        : url.endsWith('/model-settings')
-          ? state.modelSettings
-          : { status: 'answered' };
+      const body = url.endsWith('/jobs') ? { jobId: 'j_new', state: 'admitted' } : { status: 'answered' };
       return new Response(JSON.stringify(body), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -109,7 +103,7 @@ describe('JobConversationModal', () => {
   it('opens the job conversation with the aiur composer', () => {
     useConversation.getState().open('j_1');
     renderModal();
-    expect(screen.getByRole('dialog', { name: 'Moon gate · Main version' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Moon gate' })).toBeVisible();
     expect(document.querySelector('aiur-composer')).not.toBeNull();
   });
 
@@ -120,88 +114,12 @@ describe('JobConversationModal', () => {
     renderModal();
 
     const title = 'Moon gate · Main version';
-    const dialog = screen.getByRole('dialog', { name: title });
-    expect(screen.getByRole('heading', { name: title })).toBeVisible();
+    const dialog = screen.getByRole('dialog', { name: 'Moon gate' });
+    expect(screen.getByRole('heading', { name: 'Moon gate' })).toBeVisible();
     expect(screen.getByRole('region', { name: `${title} build chat` })).toBeInTheDocument();
     const composer = dialog.querySelector<AiurComposer>('aiur-composer')!;
     await expect(composer.onSend!('Why did this task fail?', [])).rejects.toThrow();
     expect(calls.filter(({ method }) => method === 'POST')).toEqual([]);
-  });
-
-  it('opens truthful per-chat settings over the fallback and presents only verified daemon configuration', async () => {
-    state.jobs = [{ ...state.jobs[0]!, reservationUnits: 0.1, usageUnits: 0.1, reservationUsedPercent: 43 }];
-    state.modelSettings = {
-      configuredRoutes: [
-        { position: 1, backend: 'codex', model: 'First model', effort: 'high' },
-        { position: 2, backend: 'claude', model: 'Second model', effort: null },
-      ],
-    };
-    useConversation.getState().open('j_1');
-    renderModal();
-    const composer = document.querySelector('aiur-composer');
-    const trigger = screen.getByRole('button', {
-      name: 'Model and effort settings',
-    });
-    expect(calls.some(({ url }) => url.endsWith('/model-settings'))).toBe(false);
-    trigger.focus();
-    fireEvent.click(trigger);
-    const drawer = screen.getByRole('dialog', {
-      name: 'Moon gate model and effort',
-    });
-    const model = within(drawer).getByRole('region', { name: 'Model order' });
-    const effort = within(drawer).getByRole('region', { name: 'Effort' });
-    expect(within(model).getByText('Unavailable')).toBeVisible();
-    expect(within(effort).getByText('Unavailable')).toBeVisible();
-    expect(within(effort).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(drawer).queryByText('In use')).not.toBeInTheDocument();
-    expect(await within(model).findByText('First model')).toBeVisible();
-    const routeRows = within(model).getAllByRole('listitem');
-    expect(within(routeRows[0]!).getByText('First model')).toBeVisible();
-    expect(within(routeRows[1]!).getByText('Second model')).toBeVisible();
-    expect(within(drawer).getByRole('progressbar', { name: 'Job reservation used' })).toHaveAttribute(
-      'aria-valuenow',
-      '43',
-    );
-    expect(document.querySelector('aiur-composer')).toBe(composer);
-    expect(composer?.closest('[inert]')).not.toBeNull();
-    const closeSettings = within(drawer).getByRole('button', { name: 'Close model settings' });
-    expect(closeSettings).toHaveFocus();
-    expect(fireEvent.mouseDown(drawer.parentElement!)).toBe(false);
-    expect(closeSettings).toHaveFocus();
-    fireEvent.keyDown(closeSettings, { key: 'Escape' });
-    expect(drawer).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
-    expect(useConversation.getState().jobId).toBe('j_1');
-    expect(calls.filter(({ url }) => url.endsWith('/model-settings'))).toEqual([
-      {
-        url: '/api/v1/jobs/j_1/model-settings',
-        method: 'GET',
-        body: undefined,
-      },
-    ]);
-  });
-
-  it('restores focus to the settings trigger after a pointer click that leaves focus elsewhere', () => {
-    useConversation.getState().open('j_1');
-    renderModal();
-    const trigger = screen.getByRole('button', { name: 'Model and effort settings' });
-    screen.getByRole('button', { name: 'Close' }).focus();
-
-    fireEvent.click(trigger);
-    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Moon gate model and effort' }), { key: 'Escape' });
-
-    expect(trigger).toHaveFocus();
-  });
-
-  it('shows configured routes as unavailable when opening settings offline', () => {
-    onlineManager.setOnline(false);
-    useConversation.getState().open('j_1');
-    renderModal();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Model and effort settings' }));
-
-    expect(screen.getByText('Configured routes unavailable.')).toBeVisible();
-    expect(calls.some(({ url }) => url.endsWith('/model-settings'))).toBe(false);
   });
 
   it.each([
@@ -215,20 +133,22 @@ describe('JobConversationModal', () => {
     expect(screen.getByRole('status')).toHaveTextContent(label);
   });
 
-  it('draws the conversation as a glass dialog with an orb close and segmented tabs (core 2423)', () => {
+  it('draws the conversation as a glass dialog with an orb back, full-width tabs and no model settings (core 2423)', () => {
     useConversation.getState().open('j_1');
     renderModal();
-    const dialog = screen.getByRole('dialog', { name: 'Moon gate · Main version' });
+    const dialog = screen.getByRole('dialog', { name: 'Moon gate' });
     expect(dialog).toHaveClass('ogm-glass-sheet', 'conversation-dialog');
     // The studio menu treats this backdrop as inside it, so a press in the conversation never closes the menu.
     expect(dialog.parentElement).toHaveClass('job-conversation-backdrop');
-    expect(screen.getByRole('button', { name: 'Close' })).toHaveClass('ogm-glass-orb');
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
     const tabs = screen.getByRole('group', { name: 'Conversation' });
     expect(tabs).toHaveClass('ogm-glass-segmented');
     expect(screen.getByRole('button', { name: 'Messages' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
-    expect(screen.getByRole('button', { name: 'Ticket' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Task' }));
+    expect(screen.getByRole('button', { name: 'Task' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Model and effort settings' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open game conversation' })).toHaveAttribute('href', '/g/g_1?mode=edit');
   });
 
   it('loads an authorized job outside the creator’s own job list', async () => {
@@ -286,17 +206,17 @@ describe('JobConversationModal', () => {
     });
   });
 
-  it('closes on Escape and on the close button', () => {
+  it('closes on Escape and on the back button', () => {
     useConversation.getState().open('j_1');
     renderModal();
-    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Moon gate · Main version' }), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Moon gate' }), { key: 'Escape' });
     expect(useConversation.getState().jobId).toBeUndefined();
   });
 
-  it('closes when the close button is pressed', () => {
+  it('closes when the back button is pressed', () => {
     useConversation.getState().open('j_1');
     renderModal();
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(useConversation.getState().jobId).toBeUndefined();
   });
 
@@ -319,23 +239,17 @@ describe('JobConversationModal', () => {
     );
   });
 
-  it('keeps a native Aiur conversation mounted when an older daemon cannot supply configured routes', async () => {
+  it('names the task and keeps a way out above aiur’s own conversation element', () => {
     if (!customElements.get(AIUR_CONVERSATION_TAG))
       customElements.define(AIUR_CONVERSATION_TAG, class extends HTMLElement {});
     useConversation.getState().open('j_1');
     renderModal();
-    const embedded = document.querySelector(AIUR_CONVERSATION_TAG);
-    expect(embedded).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Model and effort settings' }));
-    const drawer = screen.getByRole('dialog', {
-      name: 'Moon gate model and effort',
-    });
-    expect(await within(drawer).findByText('Configured routes unavailable.')).toBeVisible();
-    expect(document.querySelector(AIUR_CONVERSATION_TAG)).toBe(embedded);
-    fireEvent.click(within(drawer).getByRole('button', { name: 'Close model settings' }));
-    expect(drawer).not.toBeInTheDocument();
-    expect(embedded?.closest('[inert]')).toBeNull();
+    expect(document.querySelector(AIUR_CONVERSATION_TAG)).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'Moon gate' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(useConversation.getState().jobId).toBeUndefined();
   });
+
   it('uses the private conversation for a finished task even with the old embed registered', async () => {
     vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
     if (!customElements.get(AIUR_CONVERSATION_TAG))
@@ -369,7 +283,7 @@ describe('JobConversationModal', () => {
     useConversation.getState().open('j_1');
     renderModal();
     expect(document.querySelector(AIUR_CONVERSATION_TAG)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Ticket' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Task' })).toBeVisible();
     const composer = document.querySelector<AiurComposer>('aiur-composer')!;
     await act(async () => {
       await composer.onSend!('Why did this task fail?', []);

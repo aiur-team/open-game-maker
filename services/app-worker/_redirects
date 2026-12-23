@@ -1,0 +1,6 @@
+# Folder addresses that are pages. Every other file is served at its exact path (html_handling in wrangler.toml).
+/ /index.html 200
+/_threaded /_threaded/index.html 200
+/_threaded/ /_threaded/index.html 200
+/proto /proto/index.html 200
+/proto/ /proto/index.html 200

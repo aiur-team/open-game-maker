@@ -16,6 +16,7 @@ export function workRunnerIntake(
   issues: IssuesClient,
   request: GitHubRequest,
   queueRepo: string,
+  wakeWorker: () => Promise<void> = async () => undefined,
 ): Pick<IntakeDeps, 'fleet' | 'aiurForGame' | 'issues'> {
   // The plan's order reaches the launcher only as GitHub dependencies: it holds a ticket with an open blocker.
   async function linkBlockers(repo: string, issue: number): Promise<void> {
@@ -58,7 +59,8 @@ export function workRunnerIntake(
       },
     },
     async aiurForGame() {
-      return { setSpendCap: async () => undefined, refresh: async () => undefined };
+      // A New Game's child is queued while its request still blocks it, so the start's own wake finds it held.
+      return { setSpendCap: async () => undefined, refresh: wakeWorker };
     },
     issues: {
       ...issues,

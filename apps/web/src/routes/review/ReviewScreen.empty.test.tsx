@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -75,9 +75,11 @@ function renderAt(entry: string) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   resetReviewDrafts();
   mockedApi.mockReset();
@@ -117,6 +119,48 @@ it('offers Retry, not the empty copy, when the game’s reviews fail to load', a
   expect(await screen.findByText('Reviews could not be loaded.')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
   expect(screen.queryByText('No reviews right now.')).not.toBeInTheDocument();
+});
+
+// An answer can get lost, as when a phone sleeps in the middle of it. The page must not stay empty for good (#3724).
+it.each([
+  ['previews', 'Previews could not be loaded.'],
+  ['review-rounds', 'Previews could not be loaded.'],
+  ['commands', 'Reviews could not be loaded.'],
+])('says so when the answer for the %s never comes, and asks again', async (list, message) => {
+  vi.useFakeTimers();
+  serve([]);
+  const answer = mockedApi.getMockImplementation()!;
+  let lost = true;
+  mockedApi.mockImplementation((path, init) =>
+    lost && path === `/games/${game.id}/${list}` ? new Promise(() => {}) : answer(path, init),
+  );
+  renderAt('/blobs/review');
+  await act(() => vi.advanceTimersByTimeAsync(21_000));
+  expect(screen.getByRole('alert')).toHaveTextContent(message);
+
+  lost = false;
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.getByText('No reviews right now.')).toBeVisible();
+});
+
+// The browser asks for the link again when somebody comes back to the tab, often before the connection is back (#3825).
+it('keeps an open review while its link gets no answer, until the link is refused', async () => {
+  serve([report]);
+  const client = renderAt('/blobs/review/1');
+  const review = await screen.findByText(/The door is stuck/);
+  const askAgain = async (error: Error) => {
+    mockedApi.mockRejectedValue(error);
+    await act(() => client.refetchQueries({ queryKey: ['play-link'] }));
+    // The screen hears of the answer a moment after the request ends.
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+  };
+  await askAgain(new TypeError('Failed to fetch'));
+  expect(review).toBeVisible();
+  await askAgain(new ApiError(404, null));
+  expect(review).not.toBeInTheDocument();
+  await askAgain(new TypeError('Failed to fetch'));
+  expect(screen.queryByText(/The door is stuck/)).not.toBeInTheDocument();
 });
 
 // The list follows the same rule: a list this account may not see is not a load failure to retry.

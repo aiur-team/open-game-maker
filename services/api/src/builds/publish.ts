@@ -30,11 +30,11 @@ import { makeDisplayImages, type DisplayImage } from './display-images.js';
 import {
   LegacyAssetRightsFailure,
   legacyAssetRightsFailure,
+  prepareBuildArchive,
   readJson,
-  validateBuildArchive,
 } from './build-validation.js';
 import { readStagedRelease } from './release-notes.js';
-import { PublishFailure, uploadBuildObjects } from './publish-failure.js';
+import { PublishFailure, uploadOrServeLocally } from './publish-failure.js';
 
 // Jobs whose merged PR must become a playable build before the job is done; a scope job ships no build.
 export const BUILD_KINDS = ['new_game', 'feature', 'repair'] as const;
@@ -159,7 +159,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     if (deps.config.gameReleaseCheck && !deps.config.artifactReleaseGate)
       throw new PublishFailure('artifact_release_gate_required');
     const { staged, files, releaseNotes } = await readStagedRelease(deps, job, stagedDir(deps, jobId));
-    const manifest = await validateBuildArchive(deps, files);
+    const manifest = await prepareBuildArchive(deps, job.gameId, files);
     const saveSchemaVersion = (manifest as Record<string, unknown>).saveSchemaVersion;
     const achievements = await readFile(join(files, 'achievements.json')).catch(() => Buffer.alloc(0));
     const published = await withArtifactMutation(async () => {
@@ -193,7 +193,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         privateAssets: true,
         uiLibrary: manifest.uiLibrary,
       });
-      await uploadBuildObjects(deps, files, job.gameId, build.id).then(() => rename(files, buildTarget));
+      await uploadOrServeLocally(deps, files, job.gameId, build.id).then(() => rename(files, buildTarget));
       await writeFile(
         join(buildTarget, '.ogm-display.json'),
         JSON.stringify({

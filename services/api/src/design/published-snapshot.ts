@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
-import { currentPublishedBuild, publishedBuilds } from '../artifacts/published.js';
+import { currentPublishedBuild } from '../artifacts/published.js';
 import type { GameRow } from '../games/games.js';
 import { releaseFailed } from '../releases/release-check-store.js';
 import type { BaseDocSource } from './base-doc.js';
@@ -56,14 +56,10 @@ export async function publishedSnapshotWithRelease(
 
 /** Only the live version may be opened by its release: an older, failed or unknown one is a 404. */
 export function requirePlayableRelease(deps: AppDeps, game: GameRow, buildId: string, releaseId: string): void {
-  if (game.publishedReleaseId !== releaseId || releaseFailed(deps, releaseId))
-    throw new HttpError(404, 'build_not_found');
-  const canFollowRelease =
-    deps.config.artifactReleaseGate || (game.visibility === 'listed' && game.releaseState === 'released');
   if (
-    currentPublishedBuild(deps, game.id) !== buildId &&
-    (!canFollowRelease ||
-      !publishedBuilds(deps).some((build) => build.game_id === game.id && build.build_id === buildId))
+    game.publishedReleaseId !== releaseId ||
+    releaseFailed(deps, releaseId) ||
+    currentPublishedBuild(deps, game.id) !== buildId
   )
     throw new HttpError(404, 'build_not_found');
 }

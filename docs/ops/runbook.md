@@ -102,11 +102,25 @@ canonical is open (setup-site plan, open question 3) until Kevin answers.
 ### App work while Aiur is paused
 
 The Executor's `ogm-fleet-tick.timer` runs every ten minutes. In GitHub work runner mode, the tick discovers runnable
-app tickets with `gm work ingest --ready-only --json` after processing fleet requeues and gives them first place in the
-launch queue. Creator work may launch up to the tick's own pause limit (load15 85), with the existing worker cap, freeze,
-ownership, dependency, memory and Zomboid checks. Discovery-created rows carry the reserved `--app-intake` marker, which
-the tick strips before launch and uses to recheck eligibility across ticks. Manual rows and PR requeues keep their
-existing options.
+app tickets with `gm work ingest --state <file> --json` after processing fleet requeues and gives them first place in the
+launch queue. App work starts past the PR brake, a freeze and the load limit, and may use two worker places over the cap
+(#3756). The ownership, dependency, memory and Zomboid checks still hold it. Discovery-created rows carry the reserved
+`--app-intake` marker, which the tick strips before launch and uses to recheck eligibility across ticks. Manual rows and
+PR requeues keep their existing options.
+
+App work doesn't wait for that tick (#3313). When the API queues a ticket or posts a message to one, it writes
+`$OGM_RUN_LOGS_DIR/app-wake`. `ogm-app-wake.path` watches for that file in `~/.local/state/ogm/codex-driver` and starts
+`fleet-tick.sh --app`: one launch pass over app work only, under the tick's lock and with the same checks. Fleet rows
+stay in the queue for the tick. If every worker place is taken or memory is low, the pass checks the host every
+15 seconds and starts the work when there is room; after nine minutes the tick takes over.
+
+A creator's "needs changes" answer reaches an open ticket as an app message. Discovery turns new messages into an
+`--app-message` row, which starts the ticket's worker again with them, ahead of new work. The row stays queued while the
+ticket is running or on hold. It is dropped once a worker has read the messages. If three launches fail, or another
+coordinator owns the ticket, the row is dropped and `exec-attention.txt` gets an `app-message` line. `work-ingest.json`
+in the scratch directory records the messages already queued.
+
+The load pause rule skips workers for app requests (#3756).
 
 After a New Game's plan, its children (`ogm:planner-child`) start by themselves, in the order they were filed and within
 the worker limit. The app links each child to the request issue as blocked and removes the link when it gives the child a
@@ -120,15 +134,16 @@ The API decides who may ask before a ticket exists. It files work only for the g
 a platform operator, and a player's bug report waits for the owner's approval. The tick trusts the `source:app` label,
 which only repository collaborators can set, and drops a ticket another coordinator claimed with an `own:` label.
 
-After the core deploy, verify the host's `gm help work ingest` lists `--ready-only`. From the trusted core checkout,
-apply the [fleet tick integration patch](../../ops/patches/fleet-tick-app-intake.patch) once. The timer's Python script
-lives in the Executor's scratch directory. Stop the timer and acquire the tick's lock to let in-flight work finish before
-changing the file. If the dry run says the patch was previously applied, it is already installed. If it fails for another
-reason, reconcile the patch with the current host script before installing it.
+After the core deploy, apply the [app intake patch](../../ops/patches/fleet-tick-app-intake.patch) and then the
+[app wake patch](../../ops/patches/fleet-tick-app-wake.patch) from the trusted core checkout, once each. The timer's
+Python script lives in the Executor's scratch directory. Stop the timer and acquire the tick's lock to let in-flight work
+finish before changing the file. If the dry run says a patch was previously applied, it is already installed. If it fails
+for another reason, reconcile the patch with the current host script before installing it. The commands below install the
+second; set `fleet_patch` to the first on a host without it.
 
 ```sh
 fleet_state="$HOME/.local/state/ogm/scratch"
-fleet_patch="$PWD/ops/patches/fleet-tick-app-intake.patch"
+fleet_patch="$PWD/ops/patches/fleet-tick-app-wake.patch"
 systemctl --user stop ogm-fleet-tick.timer
 flock "$fleet_state/fleet-tick.lock" bash -s -- "$fleet_state" "$fleet_patch" <<'SH'
 set -eu
@@ -138,20 +153,35 @@ SH
 systemctl --user start ogm-fleet-tick.timer
 ```
 
+Then install the wake units with the tick's own environment, after the patch: without it, a wake runs a whole tick.
+`ops/bin/ogm-host-setup.sh` installs them too, but on a host that runs only some OGM units it would enable the rest.
+
+```sh
+user_units="$HOME/.config/systemd/user"
+grep '^Environment=' "$user_units/ogm-fleet-tick.service" |
+  sed '/^\[Service\]$/r /dev/stdin' ops/systemd/ogm-app-wake.service > "$user_units/ogm-app-wake.service"
+cp ops/systemd/ogm-app-wake.path "$user_units/"
+systemctl --user daemon-reload
+systemctl --user enable --now ogm-app-wake.path
+touch "$HOME/.local/state/ogm/codex-driver/app-wake"
+```
+
+Within a minute `fleet-tick.log` has an `app wake: launched=` line.
+
 Run `gm work ingest --ready-only --json` to inspect pending app work without changing state. On the next tick, check
 `fleet-tick.log` in the scratch directory for `APP INTAKE prioritized` and a launch or a held queue line before regular
 fleet work. From the signed-in preview as a QA maker, complete New Game through Make the plan. Confirm the planner gets
 a worker without a queue edit, closes, leaves its children `agent:parked`, and adds the Build Order to the request parent.
 File an editor-chat change and verify that the new ticket reaches a worker without a queue edit.
 
-To roll back the patch, stop the timer and repeat the locked patch commands with `--reverse` in place of `--forward`.
+To roll back, run `systemctl --user disable --now ogm-app-wake.path`, stop the timer and repeat the locked patch commands with `--reverse` in place of `--forward`.
 After the reverse patch succeeds, remove discovery-created rows inside the same locked block before restarting the timer.
-Their GitHub tickets remain available for future intake. Preserve every manual and requeue row.
+The tickets stay available for future intake, but a removed `--app-message` row needs a manual `--resume` row. Preserve every manual and requeue row.
 
 ```sh
 queue="$1/nuc-launch-queue.txt"
 if [ -f "$queue" ]; then
-  sed -i -E '/^(og|core) [1-9][0-9]* --app-intake$/d' "$queue"
+  sed -i -E '/^(og|core) [1-9][0-9]* (--app-intake|--resume --app-message)$/d' "$queue"
 fi
 ```
 
@@ -262,7 +292,7 @@ fallback when it is blank.
 
 | Unit file        | Fill                                                                                                                                                                                                                                                                                                                                                                     | Optional                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_ASSET_ORIGIN` ([public app origins](api-own-origin.md)), `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` (left empty), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_WORK_RUNNER` (`github` default, or `aiur`), `OGM_RUN_LOGS_DIR` (the worker launcher's per-ticket state folder; the owner's task chats read each run's history from it), `OGM_CHAT_POLL_MS`, `OGM_GAME_CONVERSATION`, `OGM_GAME_CONVERSATION_BACKENDS`, `OGM_GAME_CONVERSATION_DAILY_TURNS`, `OGM_EXECUTOR_INBOX`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
+| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_ASSET_ORIGIN` ([public app origins](api-own-origin.md)), `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` (left empty), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_WORK_RUNNER` (`github` default, or `aiur`), `OGM_RUN_LOGS_DIR` (the worker launcher's per-ticket state folder; the owner's task chats read each run's history from it, and the Ticket tab its [stills](worker-stills.md)), `OGM_CHAT_POLL_MS`, `OGM_GAME_CONVERSATION`, `OGM_GAME_CONVERSATION_BACKENDS`, `OGM_GAME_CONVERSATION_DAILY_TURNS`, `OGM_EXECUTOR_INBOX`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
 | `rooms.env`      | `OGM_ROOMS_PORT`, `OGM_GAMES_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `games.env`      | `OGM_GAMES_PORT`, `OGM_GAMES_ROOT`, `OGM_APP_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                                     | `OGM_GAMES_SW` (defaults to the workspace's built `packages/host/dist/game-cache.js`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `voice-host.env` | `OGM_VOICE_PORT`, `OGM_VOICE_INTERNAL_PORT`, `OGM_API_INTERNAL_URL`, `OGM_VOICE_PROVIDER` (`fake`)                                                                                                                                                                                                                                                                       | Live ElevenLabs only: `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `OGM_VOICE_LLM`, `OGM_VOICE_CLEANUP_ROOT`; tuning: `OGM_VOICE_MAX_SESSIONS`, `OGM_VOICE_RENDER_DIR`, `OGM_VOICE_NARRATION_ENABLED`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -399,8 +429,8 @@ OGM_BACKUP_TARGET=ssh:<backup-host>:~/ogm-backups      # or local:<absolute path
 
 Each run writes, under `<target path>/ogm-backups/`:
 
-- `db-<STAMP>.sqlite`: a `VACUUM INTO` snapshot of `$OGM_DATA_DIR/ogm.db`, safe while the API writes. Skipped (with
-  `no database yet`) until the database exists.
+- `db-<STAMP>.sqlite`: a `VACUUM INTO` snapshot of `$OGM_DATA_DIR/ogm.sqlite3`, safe while the API writes. Without that
+  file the run still ships the blobs, then fails.
 - `blobs-<STAMP>.tar.zst`: every blob and sidecar changed since the last verified run (the first run takes them all).
   Blobs never change, so this is an exact delta. The blob store also holds every game's tier-3 assets (agent-made or
   edited; game repos keep only their sha in `assets.lock.json`), so this backup is their only copy off the host.
@@ -788,10 +818,11 @@ operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 Each new automatic preview build (`ogm-web-preview ensure`) queues `ops/bin/ogm-qa-mvp <sha>` as the transient unit
 `ogm-qa-mvp-<sha12>` in `ogm-games.slice`, capped at 4 GB. It runs against the tailnet preview only and covers the QA
 session, catalogue browse, Blobs and Goblin Cellar play (iPhone WebKit and Android Chromium), chat replies on the
-Executor, editor and ticket surfaces, dictation and Talk in Chromium and WebKit, two-way voice to the isolated Executor,
-and New Game preflight. Release checklist cases with no check yet (create, edit and play; a delayed chat reply; Blobs
-online after reconnect; the first playable build) are listed as unchecked. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
-for the ticket chat item.
+Executor, editor, game menu, finished task, ticket and New Game Talk surfaces, an editor reply slower than the public
+app's 26-second proxy limit, dictation and Talk in Chromium and WebKit, two-way voice to the isolated Executor,
+and New Game preflight. Release checklist cases with no check yet (create, edit and play; Blobs online after reconnect;
+the first playable build) are listed as unchecked, and so is the chat of an unfinished task, which is checked by hand
+(see `--open-job` below). Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket for the ticket chat item.
 
 When auto-update is in preview-only mode (`OGM_PREVIEW_ONLY=1`), the same unit also runs
 `ogm-qa-review-hook <have> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game
@@ -820,7 +851,7 @@ passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings
   (api from `api.env`, rooms from `rooms.env`, shared names to both). It prints names only and skips a blank value.
   Ports, paths, NUC URLs and `OGM_API_ROLE` are not flagged: the container config (#3320) sets those.
 - `ops/bin/ogm-railway-deploy <sha> [--dry-run]` refuses unless the SHA is on `origin/main` and its MVP preview report
-  has no failure (only the items with no automated check may stay unchecked). It snapshots the database on the api
+  has no failure (only the items no deploy checks by itself may stay unchecked). It snapshots the database on the api
   volume when the diff since the last prod SHA adds a migration, notes each service's current deployment, runs
   `railway up` for api and then rooms from a clean checkout, and smoke-checks prod: both `/healthz`, the QA session,
   the games list and a room grant. A red check rolls each deployed service back to its noted deployment. A failed SHA
@@ -833,6 +864,10 @@ passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings
   `~/.config/ogm/railway.token` exists. Apply it after `ogm-auto-update-web-preview.patch`, the same way as the other
   updater patches.
 - `ogm-status` has a `railway` section with this month's usage (`ogm-railway-deploy usage`) and the prod SHA.
+- `ops/bin/ogm-app-deploy <sha>` ships the app itself to Cloudflare Workers, by hand, after the API
+  ([web deploy runbook](web-deploy.md#cloudflare-workers)).
+- `ops/bin/ogm-games-upload` copies every live game to Cloudflare, and `ops/bin/ogm-games-cdn-deploy <sha>` ships the
+  Worker that serves them, both by hand ([asset CDN](asset-cdn.md#published-games-from-the-cdn-3324)).
 
 Host setup, after Kevin installs the project token: put `OGM_RAILWAY_API_ORIGIN`, `OGM_RAILWAY_ROOMS_ORIGIN` and
 `OGM_RAILWAY_SMOKE_ROOM_ID` (a room the QA account owns on prod) in `railway.env`. Put the QA account's prod session
@@ -958,7 +993,8 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
 
    Every app deploy also runs `gm qa app-routes` with the fresh QA session. It opens `/all/activity`,
    `/settings/energy` and the QA game's review inbox, requires their reads and loaded screen states, and fails the hook for
-   an error or incomplete screen. Its log is `~/.local/state/ogm/qa/app-routes-e2e/<sha>.log`.
+   an error or incomplete screen. A screen that did not finish names what it waited for and the requests that were
+   still open. Its log is `~/.local/state/ogm/qa/app-routes-e2e/<sha>.log`.
 
    Changes to room entry, the shared room shell or the rooms service run `ops/bin/ogm-qa-rooms.ts`.
    Two signed-in iPhone WebKit contexts use the QA creator and `qa-health-player.env` sessions. Both
@@ -1054,8 +1090,9 @@ conversation from Activity. The check replaces the microphone with recorded spee
 2. In the QA ticket conversation, repeat those steps. Both messages go to QA fixtures.
 3. Tap Voice, then Talk live, which opens Live voice. Play "Hello, can you hear me?" once the call is listening. The
    check looks for the final transcript and the reply's audio on the live socket and matches it to the audio the app
-   played. It checks both captions in Live voice, mutes and unmutes, returns to chat, reopens Live voice and ends the
-   call. Both captions remain in chat.
+   played. It waits for the reply to end. It fails if the app played less of it than arrived, if far too little arrived
+   for its caption, or if the call dropped. It checks both captions in Live voice, mutes and unmutes, returns to chat,
+   reopens Live voice and ends the call. Both captions remain in chat.
 
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
 deletes the build and its chat, and saves stills, a silent `voice-e2e.webm` clip, and `voice-e2e.json` (SHA, browser,
@@ -1118,41 +1155,78 @@ ticket chat (`apps/web/src/features/worker-builds/`, the composer, the API's `wo
 `commands` routes, or `packages/aiur-client/`), logs to `~/.local/state/ogm/qa/ticket-chat/<sha>.log`, and appends a
 `qa-ticket-chat-creator failed` line to the attention file when it fails.
 
+## Check the whole editor on the preview
+
+Run this on the API host from the repository root, whose approved boards it compares with. `ops/bin/ogm-qa-session` renews
+the QA maker's session in `qa.env`; the game must be one that account may edit, and nobody else may have it open.
+
+```sh
+gm qa editor --game <qa-game-id>
+```
+
+Every change is undone after its step, also when the step fails or the run is stopped with Ctrl+C. `before.json` in the
+output folder holds the design as it was, should a machine crash in between. Three traces stay: the game's history has
+the saves and their undos, the scenes that the check made stay deleted, and a catalogue pick and a rating each leave
+commits in the game's repository (the picked asset stays in its asset list). Use a QA game, not one that people play.
+
+On a map with scenes, a card goes onto a map scene, because the level may take no pieces where the game stands. The level
+itself is then "not covered". The check makes a draft scene for each chip and deletes it again, so no scene of the game
+changes. A card can only stand in a scene when the game's checkout has its asset.
+
+The game must open in the new editor by itself: the check sets no preview switch. A failure is the editor's or the
+check's to fix. What a game's manifest or the editor is known to lack is "not covered"
+with its ticket: chips that only the board has (its-everdred/open-games#2089) and saved arena layouts (#3717).
+
 ## Check real chat replies on the preview
 
 Run the WebKit text checks against the private shared preview as the fixed QA maker on its own QA Review game.
 `ops/bin/ogm-qa-session` renews that account's session. `ops/bin/ogm-qa-chat-session` derives a mode-0600
 `qa-chat.env` from the current QA session and host preview/API configuration. The MVP post-deploy check runs
 both scripts automatically. For a manual check, run both before invoking `gm qa chat-e2e`. The host needs read
-access to its configured trackers through `gh`, WebKit and ffmpeg. The ticket check needs either an existing QA
-ticket with a worker listening for messages or a finished QA job. The pinned Executor chat requires instance ownership; a refused QA
+access to its configured trackers through `gh`, WebKit and ffmpeg. The ticket check needs an existing QA ticket with a
+worker listening for messages, a finished QA job or an unfinished one. The pinned Executor chat requires instance ownership; a refused QA
 session is reported as unchecked, as is a game conversation whose answerer is explicitly unavailable.
 
 ```sh
 gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
-gm qa chat-e2e editor --voice --sha <deployed-sha> --game <qa-game-id>
 gm qa chat-e2e game --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e executor --sha <deployed-sha>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
-gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --terminal-job <job-id>
+gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --terminal-job <job-id|latest>
+gm qa chat-e2e ticket --sha <deployed-sha> --open-job <job-id|latest>
+gm qa chat-e2e new-game --sha <deployed-sha>
+gm qa chat-e2e editor --slow-reply --sha <deployed-sha> --game <qa-game-id>
+gm qa chat-e2e editor --voice --sha <deployed-sha> --game <qa-game-id>
+gm qa chat-e2e game --voice --sha <deployed-sha> --game <published-qa-game-id>
+gm qa chat-e2e ticket --voice --sha <deployed-sha> --game <qa-game-id> --terminal-job <job-id|latest>
 ```
 
 The checks open the editor's Chat drawer, the published game's Menu → Ask for a change (without switching to edit),
 the pinned Executor chat on Games, and the ticket conversation permalink in Activity. The game menu opens the same
 main-branch conversation as the editor. `--terminal-job` opens the actual completed, failed or cancelled Activity
 card, verifies the job belongs to the QA maker and game, and reopens that card after refresh. It checks the task's
-own conversation on its original branch, including jobs with no tracker issue. Each sends one question, waits up to
-60 seconds for the unique answer in its thread, and refreshes the
-page to check that the question and answer persist. For game and ticket conversations, the work audit compares
+own conversation on its original branch, including jobs with no tracker issue. `latest` picks the QA maker's newest
+finished job with no tracker issue and is unchecked when there is none. `--open-job` does the same for a task that has
+not finished, in any of the QA maker's games: `latest` picks the newest and is unchecked when there is none. Its question
+also goes to the task's worker and starts one when none is running, so no deploy runs it by itself. Each sends one
+question, waits up to 60 seconds for the unique answer in the visible part of its thread, and refreshes the page to
+check that the question and answer persist. For game and ticket conversations, the work audit compares
 SQLite job IDs and tracker issues associated with the QA game before opening the chat and after recording it,
 including closed issues. An unexpected browser write, failed read, changed deployment or new work on the QA game
 fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
 
-The editor `--voice` check uses the same signed-in QA maker and work audit at 390×844 in WebKit. Open Chat, tap Voice
-and Talk live, and play the prerecorded question into the microphone. The check waits for the private conversation's
-saved reply and the browser to finish speaking that reply, ends the call, and reloads to verify the spoken turn persists.
-Run with aiur stopped on the deployed preview SHA. Physical microphone input and audible playback still require the
-owner's iPhone check in the editor chat.
+`new-game` opens Talk with no picks, waits for the agent's greeting, asks its question and checks that a refresh keeps
+the same conversation. It compares the QA maker's games, jobs and tickets, then closes the draft it opened. The
+`--slow-reply` check sends the question to the API 24 seconds after Send and gives the browser a 504 two seconds later,
+or a second after a busy API has stored it, as the public app's proxy does to a slow answer. The reply must still reach
+the same turn, and the app must not call the message lost while the agent is answering.
+
+`--voice` checks a live call in the editor's chat, the chat opened while playing, or a finished task's chat, with the
+same signed-in QA maker and work audit at 390×844 in WebKit. It opens that chat, taps Voice and Talk live, and plays the
+prerecorded question into the microphone. The check waits for the private conversation's saved reply and the browser to
+finish speaking that reply, ends the call, and reloads to verify the spoken turn persists. Each run spends ElevenLabs
+credits. Run with aiur stopped on the deployed preview SHA. Physical microphone input and audible playback still require
+the owner's iPhone check in the editor chat.
 
 Each run writes `chat-e2e.json`, reply and history stills, and an MP4 under
 `assets-local/review/app/chat-e2e/<sha>/<run>/`.
@@ -1215,6 +1289,8 @@ Deploy the code with both switches unset. Take a database backup and preserve th
    visibility and release state. Resolve any missing artifact, unexpected release or publish refusal before
    continuing. Rerun the read-only command and confirm `ready: true` and that every playable row names the same
    build ID on both sides of the switch.
+   A public game already plays its live release with the gate off. For such a game this step also publishes a newer
+   build and the design changes its owner saved but did not publish, so agree those rows with the owner first.
 3. Run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --rehearse`. This rechecks the inventory and plays each
    exact backfilled build with the production candidate checker without changing a pointer or filing an issue.
    Require exit 0. In a separate rehearsal deployment, enable the artifact flag in both services and verify the
@@ -1258,13 +1334,17 @@ it again a minute later. An API that never answers, or that has been up since be
 The report records every HTTP error URL with grants and query strings redacted. A request that fails without a
 response is recorded with its Chromium `net::ERR_*` code or as `cancelled`, `timeout`, `connection`, `other` or
 `unknown`, never with the browser's error text. Expected read-only denials for
-player, maker and admin sessions remain in the report without failing the check; unexpected errors still fail it.
+owner, player, maker and admin sessions remain in the report without failing the check; unexpected errors still fail it.
+For the owner, maker and admin these include `401 fresh_sign_in_required` on the background reads that need agent proof,
+which no health session has. A plain `401 unauthenticated` on the same reads still fails.
 An explicit missing game grant for an authenticated, verified player, maker or admin session is reported once per game as
 `skipped (no QA invite)` and leaves the matrix incomplete (exit 3), without repeatedly alerting or holding the queue.
 The notice rearms after all player, maker and admin legs pass. Unrelated failures and unverified identities are still reported;
 a 404 alone does not establish a missing invite.
 Canvas-only title controls can use `@x,y` in the tap path, where each coordinate is a fraction from 0 to 1 of the
-visible canvas (for example, `@0.5,0.8`).
+visible canvas (for example, `@0.5,0.8`). A game that asks for a name adds `host:done` after the step that opens OGM's
+keyboard, with `type:<text>` in between to type something. The same path works for an account whose save shows Continue
+instead (see the [CLI reference](../reference/cli.md)).
 Signed-in game-list media uses the app's API origin, which forwards media to the games host with its existing grant.
 The game frame remains on the separate games origin.
 
@@ -1354,7 +1434,10 @@ from its hosted `manifest.json` (the first mode's `tap`, else `playArea.tap`), a
 host's move stick, else a key bound to `move.right`, else a swipe. It fails when the bridge is not ready, the shell
 shows Try again, no first frame arrives, a tap never appears, the frame is blank, or the input changes the frame no
 more than waiting does (it needs 2% more of the frame, or at least 0.5% and four times the most any of three idle
-windows changed, so one small puzzle piece moving counts but a piece falling on its own does not, #2131). A missing or empty tap path is unchecked. Games that start in play can declare
+windows changed, so one small puzzle piece moving counts but a piece falling on its own does not, #2131). The frame is
+measured without OGM's own buttons and stick. A game that reports its state must change that too. The frame alone decides
+for a game that reports none or only its save as one string (#3727), and after OGM's keyboard was open, which ends the
+replay that the state is read from. A missing or empty tap path is unchecked. Games that start in play can declare
 `playArea.directToPlay: true`; they must still pass the frame and input checks. An uncaught page error fails. A swipe
 that moves nothing is reported as unchecked instead, unless the host should have drawn the game's declared `move`
 stick. One game plays at a time, in the capture slot, and

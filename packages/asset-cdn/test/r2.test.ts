@@ -12,6 +12,7 @@ type Stored = { bytes: Buffer; headers: Record<string, string> };
 
 /**
  * An in-memory R2 that checks what R2 checks: the SigV4 signature, the signed payload hash and the SHA-256 checksum.
+ * Like R2 it answers a text object compressed, without its size, unless the request refuses that.
  * `checksumOnHead: false` mimics an object HEAD that carries no checksum header.
  */
 function fakeR2(options: { failStatus?: (method: string) => number | undefined; checksumOnHead?: boolean } = {}) {
@@ -23,7 +24,8 @@ function fakeR2(options: { failStatus?: (method: string) => number | undefined; 
     const headers = Object.fromEntries(Object.entries(init.headers as Record<string, string>));
     requests.push({ method, url, headers });
     expect(init.signal).toBeInstanceOf(AbortSignal);
-    const { authorization, ...signed } = headers;
+    // A proxy may rewrite accept-encoding on the way, so it must stay out of the signature.
+    const { authorization, 'accept-encoding': encoding, ...signed } = headers;
     const query = Object.fromEntries(url.searchParams);
     const path = decodeURIComponent(url.pathname);
     const expected = signV4({
@@ -51,7 +53,9 @@ function fakeR2(options: { failStatus?: (method: string) => number | undefined; 
       const object = objects.get(key);
       if (!object) return new Response(null, { status: 404 });
       const reply: Record<string, string> = {
-        'content-length': String(object.bytes.length),
+        ...(encoding !== 'identity' && /\.(?:css|html|js|json|wasm)$/u.test(key)
+          ? { 'content-encoding': 'gzip' }
+          : { 'content-length': String(object.bytes.length) }),
         'x-amz-meta-sha256': object.headers['x-amz-meta-sha256']!,
       };
       if (options.checksumOnHead !== false && headers['x-amz-checksum-mode'] === 'ENABLED') {
@@ -80,7 +84,13 @@ function fakeR2(options: { failStatus?: (method: string) => number | undefined; 
 }
 
 const target = (fake: ReturnType<typeof fakeR2>) =>
-  new R2CdnTarget({ accountId: 'acct', bucket: 'ogm-assets', ...CREDENTIALS, fetch: fake.fetch });
+  new R2CdnTarget({
+    accountId: 'acct',
+    bucket: 'ogm-assets',
+    ...CREDENTIALS,
+    fetch: fake.fetch,
+    retryDelaysMs: [0, 0, 0],
+  });
 
 const object = (text: string, extension = 'png') => {
   const bytes = Buffer.from(text);
@@ -114,6 +124,13 @@ describe('signV4', () => {
 });
 
 describe('R2CdnTarget', () => {
+  it.each(['js', 'json', 'css', 'html', 'wasm'])('verifies the size of a stored .%s object', async (extension) => {
+    const fake = fakeR2();
+    const text = object('const answer = 42;', extension);
+    await target(fake).put(text.key, text.bytesValue);
+    expect(await target(fake).head(text.key)).toEqual({ bytes: text.bytes, sha256: text.sha256 });
+  });
+
   it('stores an object with its checked SHA-256, type and immutable cache header, and HEADs it back', async () => {
     const fake = fakeR2();
     const store = target(fake);
@@ -140,7 +157,36 @@ describe('R2CdnTarget', () => {
     expect(await store.head(missing.key)).toEqual({ bytes: missing.bytes, sha256: missing.sha256 });
   });
 
-  it('fails the publish when R2 refuses the upload or the HEAD, so the old build stays live', async () => {
+  it.each([429, 500, 503, 'network error'])('repeats a HEAD and a PUT that end in %s', async (fault) => {
+    const stored = object('one lost request must not cost a publish');
+    let lost = 0;
+    const fake = fakeR2({
+      failStatus: () => {
+        if (lost++ % 4 === 3) return undefined;
+        if (typeof fault === 'number') return fault;
+        throw new TypeError('fetch failed');
+      },
+    });
+    const store = target(fake);
+    await store.put(stored.key, stored.bytesValue);
+    expect(await store.head(stored.key)).toEqual({ bytes: stored.bytes, sha256: stored.sha256 });
+    expect(fake.requests.map(({ method }) => method)).toEqual([...Array(4).fill('PUT'), ...Array(4).fill('HEAD')]);
+  });
+
+  it('gives up after three repeats, and does not repeat an answer that will not change', async () => {
+    const stored = object('refused');
+    const down = fakeR2({ failStatus: () => 503 });
+    await expect(target(down).head(stored.key)).rejects.toThrow('503');
+    expect(down.requests).toHaveLength(4);
+    const refused = fakeR2({ failStatus: () => 403 });
+    await expect(target(refused).put(stored.key, stored.bytesValue)).rejects.toThrow('403');
+    expect(refused.requests).toHaveLength(1);
+    const empty = fakeR2();
+    expect(await target(empty).head(stored.key)).toBeNull();
+    expect(empty.requests).toHaveLength(1);
+  });
+
+  it('reports an upload or a HEAD that R2 keeps refusing', async () => {
     const entry = object('asset');
     const { mkdtemp, writeFile } = await import('node:fs/promises');
     const dir = await mkdtemp(`${(await import('node:os')).tmpdir()}/r2-`);
