@@ -321,6 +321,8 @@ test('asking for a change with no build running starts an edit job and streams i
   // Open the editor from the play menu before asking for a change.
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Edit', exact: true }).click();
+  // The menu of the play screen closes when the editor arrives, so wait for the editor's own.
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Ask for a change' }).first().click();
   await expect(page.getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
