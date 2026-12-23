@@ -1,11 +1,12 @@
 import { loadEnv, withPlatformPort } from '@ogm/config';
+import { LIMITS_V2 } from '@ogm/contracts';
 
 import { roomTimings, type RoomTimings } from './lifecycle.js';
 
 const SPEC = {
   OGM_ROOMS_PORT: { kind: 'port' },
   OGM_LISTEN_HOST: { kind: 'string', default: '127.0.0.1' },
-  OGM_ROOMS_SEAT_RECONNECT_SEC: { kind: 'int', default: '30' },
+  OGM_ROOMS_SEAT_RECONNECT_SEC: { kind: 'int', default: String(LIMITS_V2.seatReconnectSec) },
   OGM_WS_TOKEN_SECRET: { kind: 'secret' },
   OGM_ROOMS_INTERNAL_SECRET: { kind: 'secret' },
   OGM_API_INTERNAL_URL: { kind: 'url' },

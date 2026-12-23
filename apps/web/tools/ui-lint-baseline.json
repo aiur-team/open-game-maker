@@ -10,9 +10,6 @@
   "apps/site/src/page/copy.ts": {
     "own-input": 1
   },
-  "apps/site/src/page/factory.ts": {
-    "raw-colour": 17
-  },
   "apps/site/src/render/html.ts": {
     "own-button": 2,
     "own-checkbox": 1,
@@ -49,7 +46,7 @@
     "own-button": 1
   },
   "apps/web/src/features/commands-inbox/review-deck.css": {
-    "box-shadow": 2
+    "box-shadow": 1
   },
   "apps/web/src/features/commands-inbox/review-glass.css": {
     "box-shadow": 3
@@ -89,9 +86,6 @@
   "apps/web/src/features/energy/EnergyButton.tsx": {
     "own-progress-bar": 1
   },
-  "apps/web/src/features/game-menu/NeedsYou.tsx": {
-    "own-modal-sheet": 1
-  },
   "apps/web/src/features/game-menu/family/SettingsPages.tsx": {
     "own-button": 1
   },
@@ -107,15 +101,6 @@
   },
   "apps/web/src/features/worker-builds/BuildTracker.tsx": {
     "own-progress-bar": 1
-  },
-  "apps/web/src/features/worker-builds/CommandReviewCard.tsx": {
-    "own-button": 1
-  },
-  "apps/web/src/features/worker-builds/ReviewInbox.tsx": {
-    "own-modal-sheet": 1
-  },
-  "apps/web/src/features/worker-builds/ReviewMatrix.tsx": {
-    "own-button": 1
   },
   "apps/web/src/features/worker-builds/build-tracker.css": {
     "backdrop-filter": 1,

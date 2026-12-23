@@ -1,0 +1,293 @@
+/* ---------- phone ----------
+   The design drew 1440 and 390 wide. Its two-column layout needs about 1100 px; below that the page uses the
+   design's phone layout, so a phone held sideways or a tablet never squeezes a column to one word a line. */
+@container (max-width: 1100px) {
+  .ow {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .ow-sec {
+    padding: 80px 0;
+  }
+  .ow-wrap {
+    padding: 0 20px;
+  }
+  .ow-nav {
+    left: 12px;
+    right: 12px;
+    transform: none;
+    justify-content: space-between;
+    padding: 6px 6px 6px 12px;
+  }
+  .ow-nav a.in {
+    display: none;
+  }
+  .ow-nav a.in.doc {
+    display: block;
+  }
+  .ow-nav img {
+    height: 28px;
+    margin-right: auto;
+  }
+  .s-top {
+    min-height: 0;
+    padding-top: 104px;
+  }
+  .ow-cover {
+    gap: 16px;
+  }
+  .ow-cover > img {
+    width: 300px;
+  }
+  .ow-cover h1 {
+    font-size: 36px;
+    line-height: 40px;
+  }
+  .ow-cover .sub {
+    font-size: 20px;
+    line-height: 28px;
+  }
+  .ow-line {
+    height: 200px;
+    margin-top: 40px;
+  }
+  .ow-stages {
+    padding: 0 12px;
+  }
+  .ow-stages li {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .ow-stages li span {
+    padding: 2px 6px;
+    border-width: 1.5px;
+  }
+  .ow-stages li::after {
+    height: 16px;
+  }
+  .ow-belt {
+    height: 120px;
+  }
+  .ow-belt .row {
+    gap: 32px;
+    bottom: 32px;
+  }
+  .ow-belt .row img {
+    height: 64px;
+  }
+  .ow-belt .row img.px {
+    height: 48px;
+  }
+  .ow-belt .track {
+    height: 32px;
+    background-size: 32px 32px;
+    background-image: radial-gradient(circle at 16px 16px, #3a3942 5px, transparent 6px);
+  }
+  .ow-head {
+    gap: 12px;
+  }
+  .ow-num {
+    font-size: 72px;
+    line-height: 56px;
+  }
+  .ow-head h2 {
+    font-size: 36px;
+    line-height: 40px;
+    padding-top: 0;
+  }
+  .ow-head .lead {
+    font-size: 16px;
+    line-height: 24px;
+    margin-top: 8px;
+  }
+  .ow-parts {
+    padding: 16px;
+    gap: 12px;
+    border-radius: 20px;
+  }
+  .ow-parts li {
+    font-size: 16px;
+    line-height: 24px;
+    gap: 12px;
+  }
+  .ow-ic {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+  .c-grid,
+  .a-grid,
+  .d-grid,
+  .f-top,
+  .r-top,
+  .l-top,
+  .x-top {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .c-styles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    margin: 32px 0 16px;
+  }
+  .c-styles li {
+    border-radius: 12px;
+    padding: 4px;
+    font-size: 10px;
+    line-height: 12px;
+    gap: 6px;
+  }
+  .c-styles li svg {
+    width: 22px;
+    height: 22px;
+  }
+  .c-row {
+    grid-template-columns: 1fr;
+  }
+  .c-phone {
+    margin: 8px auto -160px;
+    width: 300px;
+  }
+  .s-assets {
+    padding-top: 200px;
+  }
+  .a-grid .dv-lap {
+    order: 2;
+  }
+  .a-grid .ow-parts {
+    margin-top: 24px;
+  }
+  .g-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .g-grid .dv-phone {
+    width: 300px;
+    margin: 0 auto;
+    transform: none;
+  }
+  .g-grid .ow-parts {
+    margin-top: 24px;
+  }
+  .a-grid .ow-pbox,
+  .d-grid .ow-pbox,
+  .g-grid .ow-pbox {
+    margin-top: 56px;
+  }
+  .ow-buddy {
+    height: 56px;
+    top: -44px;
+    right: 16px;
+  }
+  .ow-buddy.px {
+    height: 44px;
+    top: -36px;
+  }
+  .e-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 32px;
+    margin-bottom: 40px;
+  }
+  .e-top .ow-parts {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .e-top .ow-parts li {
+    flex-direction: row;
+    align-items: center;
+  }
+  .e-lap {
+    margin-bottom: -120px;
+  }
+  .s-editor {
+    padding-top: 180px;
+  }
+  .d-grid .dv-lap {
+    order: 2;
+  }
+  .d-grid .ow-parts {
+    margin-top: 24px;
+  }
+  .d-tag {
+    margin-top: 64px;
+    font-size: 48px;
+    line-height: 48px;
+  }
+  .f-board {
+    grid-template-columns: repeat(2, 1fr);
+    border-radius: 20px;
+    padding: 8px;
+    gap: 8px;
+  }
+  .f-st {
+    min-height: 120px;
+    padding: 12px;
+  }
+  .f-st img {
+    height: 44px !important;
+    width: auto !important;
+    aspect-ratio: var(--fa);
+  }
+  .f-st.q {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .f-notes {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-top: 32px;
+  }
+  .r-opts {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .r-opt.on {
+    transform: none;
+  }
+  .l-phones {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    padding: 0;
+  }
+  .l-phones::before {
+    display: none;
+  }
+  .l-phones .dv-phone {
+    border-radius: 28px;
+    padding: 4px;
+  }
+  .l-phones .dv-phone img {
+    border-radius: 24px;
+  }
+  .l-phones .dv-phone:nth-child(odd),
+  .l-phones .dv-phone:nth-child(even) {
+    transform: none;
+  }
+  .l-phones .dv-phone:nth-child(even) {
+    transform: translateY(32px);
+  }
+  .l-link {
+    width: 52px;
+    height: 52px;
+  }
+  .x-acts {
+    margin-top: 24px;
+  }
+  .x-dev {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .x-dev .dv-lap {
+    width: 100%;
+  }
+  .x-dev .dv-tab {
+    width: 150px;
+  }
+  .x-dev .dv-phone {
+    width: 84px;
+  }
+  .x-dev .wide {
+    width: 100%;
+  }
+}

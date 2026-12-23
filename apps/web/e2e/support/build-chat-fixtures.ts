@@ -89,6 +89,16 @@ export async function installBuildRoutes(page: Page, options: { brokenPicker?: b
   );
   await page.route('**/api/v1/jobs?gameId=*', (route) => json(route, { jobs: [job] }));
   await page.route('**/api/v1/jobs?state=active', (route) => json(route, { jobs: [] }));
+  // The chat shows its task's own messages, reviews and pictures too: none here.
+  for (const [path, body] of [
+    ['tickets/*/conversation', { messages: [] }],
+    ['tickets/*/stills', { stills: [], pending: 0 }],
+    ['commands', { commands: [] }],
+    ['reviews', { reviews: [] }],
+    ['review-rounds?*', { rounds: [] }],
+    ['previews', { previews: [] }],
+  ] as const)
+    await page.route(`**/api/v1/games/*/${path}`, (route) => json(route, body));
   await page.route('**/api/v1/budget/status', (route) => json(route, { unitLabel: 'coins' }));
   await page.route('**/api/v1/voice/token', (route) => json(route, { error: 'unavailable' }, 503));
   await page.route('**/api/v1/notifications/stream', (route) =>

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { GlassNoteField, GlassPictureChoice } from '../../components/glass';
 import { apiMediaProps, apiResourceUrl } from '../../lib/api/origin';
-import { ReReviewCheckbox } from '../worker-builds/ReReviewCheckbox';
+import { ReviewAgainToggle } from '../worker-builds/ReviewAgainToggle';
 import { mediaKindOf, withoutLinks } from './review';
 
 // A Command's options as tap targets: the game's inbox and the menu's decision deck answer a Command without media
@@ -52,7 +52,7 @@ export function CommandOptions({
           onChange={(event) => setNote(event.target.value)}
           maxLength={2000}
         >
-          <ReReviewCheckbox checked={reReview} disabled={disabled} onChange={setReReview} />
+          <ReviewAgainToggle checked={reReview} disabled={disabled} onChange={setReReview} />
         </GlassNoteField>
       )}
       {command.options.map((option) => (

@@ -12,11 +12,7 @@ export function AdminTools({ activeAgents }: { activeAgents?: number }) {
   const count = !isError && unopened ? (unopened === 50 ? '50+' : String(unopened)) : null;
   return (
     <nav ref={tools} className="admin-tool-links" aria-label="Admin tools">
-      <Link
-        className="ogm-glass-row ogm-glass-pane ogm-surface-card glass-users-agents"
-        to="/all/activity"
-        state={{ fromAdmin: true }}
-      >
+      <Link className="ogm-glass-row glass-users-agents" to="/all/activity" state={{ fromAdmin: true }}>
         <Icon name="activity" />
         <strong>All agents</strong>
         {activeAgents !== undefined && <span className="glass-users-count">{activeAgents}</span>}

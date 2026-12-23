@@ -1,21 +1,18 @@
-import { useCallback, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 
 import type { EditorField } from '@ogm/contracts/browser';
 
-import { GlassBoardButton, type EditorAssetSelection } from '../../../components/glass';
-import { editorAssetCatalogueUrl } from '../asset-picker-navigation';
-import { EditorAssetPicker, useEditorAssets } from '../EditorAssetPicker';
-import { EditorAssetPickerOverlay, useCloseWhenAssetSlotUnavailable } from '../EditorAssetPickerOverlay';
-import { readable } from '../hd2d/controls';
-import { useEditorShell } from '../shell';
+import { useAllowlist } from '../../../components/asset-browser/use-allowlist';
+import { GlassBoardButton } from '../../../components/glass';
+import { clipTitle } from '../../../components/glass/catalogue/clip-title';
+import { nameFromId, slotPicks, type SlotPick } from '../asset-slots';
+import { EditorIcon, useEditorShell } from '../shell';
+import { SlotBrowser } from '../SlotBrowser';
 import { fieldContext } from './field-context';
 
-const isPick = (value: unknown): value is EditorAssetSelection =>
-  typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string';
-
 /**
- * A catalogue pick, or for a `list` field several. A button opens the editor's asset picker on one of them; Undo there
- * takes the pick away again, and without one the game plays its own.
+ * A catalogue pick, or for a `list` field several. A button opens the asset browser to fill it. Without a pick the game
+ * plays its own.
  */
 export function AssetField({
   field,
@@ -29,50 +26,63 @@ export function AssetField({
   disabled?: boolean;
 }) {
   const { gameId, editor } = useEditorShell();
-  const { session, onCatalogueNavigate, editorSearch = '', suspendEditorPortals = false } = editor;
-  const picks = (field.list && Array.isArray(value) ? value : [value]).filter(isPick);
-  const [open, setOpen] = useState<{ index: number; opener: HTMLButtonElement }>();
-  const close = useCallback(() => setOpen(undefined), []);
-  useCloseWhenAssetSlotUnavailable(suspendEditorPortals ? undefined : open?.opener, close);
-  const known = useEditorAssets(gameId, picks.length > 0).data?.assets;
-  const nameOf = ({ id, clip }: EditorAssetSelection) =>
-    clip === undefined
-      ? (known?.find((entry) => entry.id === id)?.asset?.title ??
-        readable(id.slice(id.lastIndexOf('/') + 1).replace(/@.*$/u, '')))
-      : readable(clip);
+  const slot = fieldContext(field, value);
+  const picks = slotPicks(slot);
+  const [opener, setOpener] = useState<HTMLButtonElement>();
+  const close = () => setOpener(undefined);
+  // Without edit access the browser closes, and stays closed when that comes back.
+  if (opener && disabled) close();
+  const buttons = useRef<HTMLDivElement>(null);
+  const known = useAllowlist(gameId, picks.length > 0).data?.assets;
+  const nameOf = ({ id, clip }: SlotPick) =>
+    clip === undefined ? (known?.find((entry) => entry.id === id)?.asset?.title ?? nameFromId(id)) : clipTitle(clip);
 
-  /* A list without picks is no value at all, as one pick taken away is. */
-  const swap = (index: number, pick?: EditorAssetSelection) => {
-    const next = [...picks.slice(0, index), ...(pick ? [pick] : []), ...picks.slice(index + 1)];
-    onChange(field.list && next.length ? next : next[0]);
-    close();
-  };
+  function remove(index: number) {
+    // This button goes away, so a keyboard or a controller goes on from the first one.
+    buttons.current?.querySelector('button')?.focus();
+    const rest = picks.filter((_, at) => at !== index);
+    // A list without picks is no value at all, as one pick taken away is.
+    onChange(rest.length ? rest : undefined);
+  }
   const slots = field.list || !picks.length ? [...picks, undefined] : picks;
-  const context = open && fieldContext(field, picks[open.index] ?? { id: '' });
+  // Where the field has a value of its own, such as a setting, its Reset brings that back.
+  const removable = field.list || field.default === undefined;
   return (
-    <div className="tags">
+    <div className="tags" ref={buttons}>
       {slots.map((pick, index) => (
-        <GlassBoardButton
-          key={index}
-          className="gb"
-          disabled={disabled}
-          aria-label={`${field.label}: ${pick ? nameOf(pick) : 'choose'}`}
-          onClick={(event) => setOpen({ index, opener: event.currentTarget })}
-        >
-          <span>{pick ? nameOf(pick) : 'Choose'}</span>
-        </GlassBoardButton>
+        <Fragment key={index}>
+          <GlassBoardButton
+            className="gb"
+            disabled={disabled}
+            aria-label={`${field.label}: ${pick ? nameOf(pick) : 'choose'}`}
+            onClick={(event) => setOpener(event.currentTarget)}
+          >
+            <span>{pick ? nameOf(pick) : 'Choose'}</span>
+          </GlassBoardButton>
+          {pick && removable ? (
+            <GlassBoardButton
+              className="gb round"
+              disabled={disabled}
+              aria-label={`Remove ${nameOf(pick)}`}
+              onClick={() => remove(index)}
+            >
+              <EditorIcon name="minus" size={18} stroke={2.4} />
+            </GlassBoardButton>
+          ) : null}
+        </Fragment>
       ))}
-      {open && context && !suspendEditorPortals ? (
-        <EditorAssetPickerOverlay opener={open.opener} host={document.body} onClose={close}>
-          <EditorAssetPicker
-            gameId={gameId}
-            context={context}
-            addDisabled={!onCatalogueNavigate || session.ephemeral || session.saved !== 'saved'}
-            onAdd={() => onCatalogueNavigate?.(editorAssetCatalogueUrl(gameId, context, undefined, editorSearch))}
-            onUndo={() => swap(open.index)}
-            onSwap={(pick) => swap(open.index, pick)}
-          />
-        </EditorAssetPickerOverlay>
+      {opener && !editor.suspendEditorPortals ? (
+        <SlotBrowser
+          slot={slot}
+          gameId={gameId}
+          game={editor.game}
+          opener={opener}
+          onClose={close}
+          onPick={(_, next) => {
+            onChange(next);
+            close();
+          }}
+        />
       ) : null}
     </div>
   );

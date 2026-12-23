@@ -37,7 +37,7 @@ async function json(route: Route, body: unknown) {
   await route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
 }
 
-// #2158: a maker sets the model, class and effort their next ticket runs on, under Settings > New tickets.
+// #2158: a maker sets the model, class and effort their next ticket runs on, under Settings > New tasks.
 test('a maker picks the account-wide model, class and effort in Settings', async ({ page }, testInfo) => {
   let value: unknown = { backend: 'codex', model: 'gpt-6.1-terra', effort: 'medium' };
   const saved: unknown[] = [];
@@ -55,7 +55,7 @@ test('a maker picks the account-wide model, class and effort in Settings', async
   });
 
   await page.goto('/settings');
-  const section = page.getByRole('region', { name: 'New tickets' });
+  const section = page.getByRole('region', { name: 'New tasks' });
   await expect(section.getByText('Codex gpt-6.1-terra · medium')).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Minerals left' })).toHaveAttribute('aria-valuenow', '62');
   await expect(page.getByRole('progressbar', { name: 'Gas left' })).toHaveAttribute('aria-valuenow', '40');

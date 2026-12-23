@@ -5,8 +5,9 @@ export { envelope, inputFrameSchema, type Envelope, type InputFrame } from './br
 
 import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
-import { REPORT_CAPTURE_MAX_CHARS } from './reports.js';
+import { REPORT_CAPTURE_MAX_CHARS, REPORT_STILL_OFFSETS_MS } from './reports.js';
 export { REPORT_CAPTURE_MAX_CHARS, REPORT_CAPTURE_MAX_DIMENSION } from './reports.js';
+export { REPORT_STILL_OFFSETS_MS, type ReportStillOffset } from './reports.js';
 import {
   arenaPlacementSchema,
   builtGameManifestSchema,
@@ -117,10 +118,7 @@ export const hostToGameSchema = z
     envelope('host.textEntry.result', z.looseObject({ value: textEntryValueSchema.nullable() })).extend({
       replyTo: messageId,
     }),
-    envelope(
-      'capture.still',
-      z.looseObject({ offsetMs: z.union([z.literal(0), z.literal(5_000), z.literal(10_000)]) }),
-    ),
+    envelope('capture.still', z.looseObject({ offsetMs: z.literal(REPORT_STILL_OFFSETS_MS) })),
     envelope('lifecycle.dispose', empty),
     envelope('net.room.detached', empty),
     envelope(
@@ -350,6 +348,8 @@ export const gameToHostSchema = z
         marks: z.array(z.tuple([z.string(), z.number()])),
         firstFrameSignal: z.boolean().optional(),
         reportCaptureAsync: z.boolean().optional(),
+        /** The oldest `capture.still` offset this build answers; builds without it stop at 10 s. */
+        reportStillMaxMs: z.number().int().nonnegative().optional(),
         manualAutoSave: z.boolean().optional(),
         startupHold: z.boolean().optional(),
         sceneLoading: z.boolean().optional(),

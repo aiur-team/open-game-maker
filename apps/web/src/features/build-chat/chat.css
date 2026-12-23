@@ -1,11 +1,3 @@
-.build-chat-chat-head:has(.glass-composer-cost-pills) {
-  flex-wrap: wrap;
-}
-
-.build-chat-chat-head:has(.glass-composer-cost-pills) h3 {
-  flex: 1 1 6rem;
-}
-
 .build-chat-edit-cost:has(.glass-composer-cost-pills) {
   padding-inline: 8px;
   flex: none;
@@ -69,25 +61,6 @@
   flex: 1 0 0;
   margin-bottom: -10px;
   content: '';
-}
-
-/* The in-play chat starts below its pinned title and tabs. Messages fade out at that edge, as on
-   Talk, so nothing shows behind the header. The live voice transcript by the composer keeps its own style. */
-.build-chat-chat:has(> .build-chat-chat-head) .build-chat-messages:not(.build-chat-voice) {
-  min-height: 0;
-  -webkit-mask:
-    var(--ogm-pinned-nav-fade) top / 100% var(--ogm-space-7) no-repeat,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-pinned-nav-fade) top / 100% var(--ogm-space-7) no-repeat,
-    var(--ogm-component-mask-gradient);
-  mask-composite: exclude;
-}
-
-/* The first message rests clear of the fade. As padding, this gap would push the composer down on a short screen. */
-.build-chat-chat:has(> .build-chat-chat-head) .build-chat-messages:not(.build-chat-voice) > :first-child {
-  margin-top: calc(var(--ogm-space-7) - 8px);
 }
 
 /* Stays at the bottom centre of the message list while the reader is scrolled above the latest message. */

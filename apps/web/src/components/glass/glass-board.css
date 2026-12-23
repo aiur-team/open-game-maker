@@ -3,8 +3,10 @@
 /* Board ports (skills/gm-core/references/design-port.md): docs/design/ux-canvas/project/glass.css, the canvas's own glass
    parts, for a screen copied from its board. Scoped to .ogm-board; colours from app tokens (glass-board-tokens.css, generated
    from tokens.json's board group, for values with no app token). First ported for Resources (ticket 3050): only the parts
-   that board uses. */
-.ogm-board {
+   that board uses. On an element that stays dark in every theme, `:not(html)` lifts its palette just over the one
+   tokens.css gives to `data-ogm-theme`. */
+.ogm-board,
+.ogm-board:where([data-ogm-theme]):not(html) {
   --night: var(--access-art-6);
   --night-2: var(--access-art-7);
   --night-3: var(--access-art-8);

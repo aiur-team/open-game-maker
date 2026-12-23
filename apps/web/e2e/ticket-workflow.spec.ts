@@ -17,17 +17,24 @@ async function routeStills(page: Page) {
           id: `core-12.${index}`,
           at: new Date(now - (3 + index * 40) * 60_000).toISOString(),
           lane,
-          blobId: `sha256:${'a'.repeat(64)}`,
+          blobId: `sha256:${String(index).repeat(64)}`,
         })),
       },
     }),
   );
+  await page.route(/\/blobs\/sha256\/[012]{64}$/, (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"/>',
+    }),
+  );
 }
 
-async function expectStills(ticket: Locator) {
-  const stills = ticket.getByRole('region', { name: 'Visual updates' });
+async function expectStills(details: Locator) {
+  const stills = details.getByRole('region', { name: 'Visual updates' });
   await stills.scrollIntoViewIfNeeded();
-  await expect(stills.getByRole('figure')).toHaveCount(3);
+  // Its three stills, then the three files saved on the task.
+  await expect(stills.getByRole('figure')).toHaveCount(6);
   await expect(stills.getByRole('figure').first()).toContainText('min agoTree clusters');
   const first = stills.getByRole('img', { name: 'Tree clusters still' });
   await expect.poll(() => first.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
@@ -90,8 +97,16 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     await openChat(page, baseURL!, 'Forest backdrop');
     const dialog = page.getByRole('dialog', { name: 'Forest backdrop' });
     await expect(dialog.getByText('The first forest still is ready.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Task' }).click();
-    await expect(dialog.getByText('Widen the bend')).toBeVisible();
+    if (size.width >= 1000) {
+      // The task window keeps the task and its requests beside the chat, with no tabs.
+      await expect(dialog.getByRole('button', { name: 'Task', exact: true })).toHaveCount(0);
+      await expect(dialog.getByLabel('Build: in progress')).toBeVisible();
+      await expect(dialog.getByText('Build started')).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`workflow-${size.width}x${size.height}.png`) });
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+      continue;
+    }
+    await dialog.getByRole('button', { name: 'Task', exact: true }).click();
     await expect(dialog.getByLabel('Build: in progress')).toBeVisible();
     await expect(dialog.getByText('Build started')).toBeVisible();
     await expect(dialog.locator('[data-part="ticket-summary"]')).toContainText(
@@ -103,20 +118,15 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     });
     const bounds = await dialog.boundingBox();
     expect(bounds).not.toBeNull();
-    if (size.width < 700) {
-      expect(bounds!.x).toBeCloseTo(0, 2);
-      expect(bounds!.y).toBeCloseTo(0, 2);
-      expect(bounds!.width).toBeCloseTo(size.width, 2);
-      expect(bounds!.height).toBeCloseTo(size.height, 2);
-    } else {
-      expect(bounds!.width).toBeLessThanOrEqual(420);
-      expect(bounds!.x).toBeGreaterThanOrEqual(size.width - 450);
-    }
-    const ticket = dialog.getByLabel('Task details');
-    expect(await ticket.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    // The task window fills the viewport below its 1000px desktop breakpoint.
+    expect(bounds!.x).toBeCloseTo(0, 2);
+    expect(bounds!.y).toBeCloseTo(0, 2);
+    expect(bounds!.width).toBeCloseTo(size.width, 2);
+    expect(bounds!.height).toBeCloseTo(size.height, 2);
+    const details = dialog.locator('.task-details');
+    expect(await details.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath(`workflow-${size.width}x${size.height}.png`) });
-    await expectStills(ticket);
-    await ticket.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await expectStills(details);
     await page.screenshot({ path: info.outputPath(`stills-${size.width}x${size.height}.png`) });
     if (size.width === 390) await pickTicketModel(dialog, picked);
     await dialog.getByRole('button', { name: 'Messages' }).click();
