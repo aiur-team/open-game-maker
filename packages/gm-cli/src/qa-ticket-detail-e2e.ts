@@ -35,7 +35,7 @@ export async function detailFailures(dialog: Locator, where: string, note: RegEx
   const said = (await summary(dialog).allTextContents()).map((text) => text.trim());
   if (!said.some((text) => note.test(text)))
     failures.push(`${where}: ${said.length ? `says "${said.join(' ')}", not its summary` : 'no summary'}`);
-  if ((await dialog.locator('.ticket-detail-media').locator('img, video, audio').count()) !== 3)
+  if ((await dialog.locator('.ticket-detail-media, .feed-grid').locator('img, video, audio').count()) !== 3)
     failures.push(`${where}: not a picture, clip and sound`);
   if (!(await dialog.locator('blockquote').count())) failures.push(`${where}: no verdict quote`);
   const body = dialog.locator('.ticket-detail-body, .task-details');
