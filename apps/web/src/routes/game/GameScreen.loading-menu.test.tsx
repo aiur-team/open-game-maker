@@ -57,6 +57,7 @@ it('keeps the progress of a tab the phone closed when a stuck load starts again'
   fireEvent.click(restart);
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts + 1));
   expect(sessionStorage.getItem(key)).toBe(kept);
+  await expect(host.mountGameFrame.mock.lastCall?.[0]?.startupRestore?.({ saves: true })).resolves.toEqual(save);
 });
 
 it('goes to the editor before the game has loaded', async () => {

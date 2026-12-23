@@ -176,6 +176,7 @@ vi.mock('./player-saves', async (importOriginal) => ({
       return playerSave.recovery;
     }
     local = async () => undefined;
+    protectUnversioned = async () => undefined;
     cloudList = (query: unknown) => editorApi.getOptionalSaves(this.scope.gameId, query, this.scope.userId);
     list = (_game: string, query: unknown) => this.cloudList(query);
     read = (_game: string, slot: string, revision?: number) =>

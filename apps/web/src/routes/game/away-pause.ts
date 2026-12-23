@@ -159,8 +159,7 @@ export function useAwayPause({
       away.current = false;
       releaseHold?.();
       restoredSave.current = undefined;
-      // A menu can close before the game is there to read what this tab kept for it.
-      if (frame && !awaitingPersistence.current) clearAway(key);
+      if (frame && !awaitingPersistence.current) clearAway(key); // Without a frame no game has read it yet.
     }
     wasOpen.current = menuOpen;
   }, [frame, key, menuOpen, releaseHold]);

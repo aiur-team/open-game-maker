@@ -11,7 +11,7 @@ import {
   playerSave,
   session,
 } from './GameScreen.test.fixture';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { SaveRecoveryApi } from './save-recovery';
 
