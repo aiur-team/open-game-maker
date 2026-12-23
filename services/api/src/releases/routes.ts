@@ -35,7 +35,6 @@ import {
 } from './service.js';
 import { publishPreview, rollbackPreview } from './preview.js';
 import { musicAdded } from './music-added.js';
-import { scenesWaiting } from './scenes-waiting.js';
 import { listCheckRecords } from '../builds/check-records.js';
 
 export const prefix = '/';
@@ -234,8 +233,7 @@ const routes = new Hono<ApiBindings>()
         const input = { gameId: c.req.param('gameId'), buildId: query.buildId };
         const preview = await publishPreview(c.get('deps'), runtime(c), input);
         const music = await musicAdded(c.get('deps'), runtime(c), input);
-        const waiting = await scenesWaiting(c.get('deps'), runtime(c), input);
-        return { ...preview, ...(music ? { music } : {}), ...(waiting ? { scenesWaiting: true } : {}) };
+        return { ...preview, ...(music ? { music } : {}) };
       },
       200,
     );

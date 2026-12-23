@@ -73,9 +73,6 @@ export function PublishDialog({
           />
         </GlassField>
         {preview.data?.music ? <p className="release-public-note">{musicText(preview.data.music)}</p> : null}
-        {preview.data?.scenesWaiting ? (
-          <p className="release-public-note">New scenes reach players with the next build, not this one.</p>
-        ) : null}
         {publicRepo ? <p className="release-public-note">These words will be public.</p> : null}
         <div className="versioning-dialog-actions">
           <GlassButton disabled={busy} onClick={onClose}>

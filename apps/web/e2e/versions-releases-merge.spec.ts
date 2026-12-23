@@ -54,21 +54,6 @@ test('publishes edited preview text from main', async ({ page }, testInfo) => {
   await expect(page).toHaveURL(/\/g\/game\?v=main$/);
 });
 
-test('says in the publish window that new scenes wait, and still fits a phone in landscape', async ({ page }) => {
-  await installVersioningRoutes(page);
-  await installAuthRoutes(page, { signedIn: true });
-  const preview = { version: '2.2.0', changelog: { summary: 'Door puzzles', items: [] }, scenesWaiting: true };
-  await page.route('**/api/v1/games/game/publish-preview?*', (route) => route.fulfill({ json: preview }));
-  await page.setViewportSize({ width: 844, height: 390 });
-  await page.goto('/g/game/releases?v=main');
-  await page.getByRole('button', { name: 'Publish' }).click();
-
-  const dialog = page.getByRole('dialog', { name: 'Publish 2.2.0' });
-  await expect(dialog.getByText('New scenes reach players with the next build, not this one.')).toBeVisible();
-  for (const part of [dialog.getByRole('heading'), dialog.getByRole('button', { name: 'Publish 2.2.0' })])
-    await expect(part).toBeInViewport({ ratio: 1 });
-});
-
 test('does not offer publishing on a derived version', async ({ page }) => {
   await installVersioningRoutes(page);
   await installAuthRoutes(page, { signedIn: true });
