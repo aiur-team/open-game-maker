@@ -1,18 +1,55 @@
 {
+  "key": "pr-look-core-3999-name-and-credits",
+  "kind": "pr-look",
+  "round": 2,
   "repo": "its-everdred/open-game-maker",
   "ticket": 3833,
   "pr": 3999,
   "title": "Typing a name, and longer credits",
   "summary": "You type a name into one field, with your phone's or computer's own keyboard. Our letters only come with a controller, at the bottom. Long credits fade out at the bottom, and a round arrow opens them to the full height.",
-  "note": "The grey block stands for the phone's own keyboard. All names are made up. There is a design only for the controller picture.",
+  "note": "One text is new: \"Tap to type\". An iPhone opens its keyboard only after a tap, and without the hint the page looked empty. The grey block stands for the phone's own keyboard. All names are made up. Only the controller picture has a design; the credits have none.",
+  "options": [
+    "Approve look",
+    "Needs changes"
+  ],
   "media": [
-    "1-phone-type-a-name.png",
-    "2-phone-credits.png",
-    "3-controller-type-a-name.png",
-    "4-computer-type-a-name.png"
+    {
+      "path": "1-phone-type-a-name.png",
+      "label": "A name on a phone: today, when it opens, after a tap"
+    },
+    {
+      "path": "2-phone-credits.png",
+      "label": "Credits on a phone: today, when they open, after one press"
+    },
+    {
+      "path": "3-phone-credits-end.png",
+      "label": "The end of the credits: today and new"
+    },
+    {
+      "path": "4-controller-type-a-name.png",
+      "label": "A name with a controller: design, today, new"
+    },
+    {
+      "path": "5-computer-type-a-name.png",
+      "label": "A name on a computer: today and new"
+    }
   ],
   "design_board": "docs/design/ux-canvas/project/Player.dc.html",
-  "preview": "needs the NUC: preview build of the pull request's head 298ebe08da91491aa2d4744995d085ecf65fff35",
+  "design_check": {
+    "design": "check/design.png",
+    "today": "check/today.png",
+    "new": "check/new.png",
+    "board": "docs/design/ux-canvas/project/PlayerName.dc.html",
+    "size": "752x560"
+  },
+  "ui_library": {
+    "components": [
+      "GlassButton",
+      "GlassOrb"
+    ],
+    "outside_library": []
+  },
+  "preview": "no preview yet; pictures from a build of 59fe40177cff3eca6d6ca22cabb93a8146e51217",
   "creator_feedback": {
     "source": "https://github.com/its-everdred/open-game-maker/issues/3833#issuecomment-7963444801",
     "answers": [
@@ -22,8 +59,9 @@
       },
       {
         "quote": "more clearly indicated scrolling via blurred gradient transition on button. akso allow to expand to see more on credits",
-        "response": "Long credits fade out at the bottom under a round arrow. The first press opens them to the full height, the next ones scroll on."
+        "response": "Long credits fade out above a round arrow. The first press opens them to the full height, the next ones scroll on."
       }
     ]
-  }
+  },
+  "question": "Long credits open smaller than today and need one press for the full height. Keep it so? Recommended: yes, because you asked to be able to expand them."
 }
