@@ -1,0 +1,20 @@
+{
+  "id": "text-entry-owned-by-ogm",
+  "date": "2026-12-23",
+  "quote": "remember all keyboard and controller context should be owned by OGM, not something a game needs to worry about other than maybe define an input field so OGM knows when to use device keyboard etc",
+  "source": "https://github.com/aiur-team/open-game-maker/issues/3638",
+  "scope": "all",
+  "topic": "text-entry.owned-by-ogm",
+  "value": "the app owns the keyboard and controller: focus after Play, the phone's keyboard, a computer's keys and the controller letters; a game at most declares an input field (host.textEntry) so the app knows when to use which, and never handles focus or keys for text itself",
+  "owner_ticket": 3833,
+  "check": {
+    "kind": "review-only",
+    "reason": "Tests can show a game asks the app for its text, but only a real phone and computer show which input the player gets."
+  },
+  "status": "active",
+  "compatible_with": [
+    "text-entry-letters-controller-only",
+    "single-text-field",
+    "keyboard-never-covers"
+  ]
+}
