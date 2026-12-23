@@ -1,6 +1,5 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { loadEnv } from '@ogm/config';
 
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
@@ -10,7 +9,7 @@ import { findGrantableBuild } from '../artifacts/authorized-grant.js';
 import { canAccessDraft } from '../artifacts/grants.js';
 import { recentlySupersededBuild, servesBuild } from '../artifacts/published.js';
 import { authorizedGame } from '../games/authorize.js';
-import { heldPlayToken, signPlayToken } from './token.js';
+import { heldPlayToken, playTokenSecret, signPlayToken } from './token.js';
 
 export const prefix = '/api/v1/games';
 const bodySchema = z
@@ -26,11 +25,8 @@ const bodySchema = z
 const routes = new Hono<ApiBindings>().post('/:gameId/play-token', async (c) => {
   const principal = requirePrincipal(c, ['user']);
   const deps = c.get('deps');
-  const secret =
-    deps.config.playTokenSecret ??
-    loadEnv('api', { OGM_PLAY_TOKEN_SECRET: { kind: 'secret', required: false } }).OGM_PLAY_TOKEN_SECRET;
-  // The games Worker shares this HMAC key; a short one could be guessed offline from any token.
-  if (!secret || Buffer.byteLength(secret) < 32) throw new HttpError(503, 'play_token_unavailable');
+  const secret = playTokenSecret(deps);
+  if (!secret) throw new HttpError(503, 'play_token_unavailable');
   const { buildId, held } = await parseBody(c, bodySchema);
   const game = authorizedGame(c, 'game.play');
   const player = { gameId: game.id, buildId, userId: principal.userId };

@@ -1,6 +1,9 @@
 import { createHmac } from 'node:crypto';
 
+import { loadEnv } from '@ogm/config';
+
 import { sameSecret } from '../app/internal-auth.js';
+import type { AppDeps } from '../app/types.js';
 
 /**
  * How long a play token lets a frame read its build from the CDN. The Worker cannot ask whether access still stands, so
@@ -9,6 +12,14 @@ import { sameSecret } from '../app/internal-auth.js';
 export const PLAY_TOKEN_TTL_SECONDS = 10 * 60;
 
 type Player = { gameId: string; buildId: string; userId: string };
+
+/** The HMAC key shared with the games Worker. A short one could be guessed offline from any token, so it is none. */
+export function playTokenSecret(deps: Pick<AppDeps, 'config'>): string | undefined {
+  const secret =
+    deps.config.playTokenSecret ??
+    loadEnv('api', { OGM_PLAY_TOKEN_SECRET: { kind: 'secret', required: false } }).OGM_PLAY_TOKEN_SECRET;
+  return secret && Buffer.byteLength(secret) >= 32 ? secret : undefined;
+}
 
 const hmac = (secret: string, text: string) => createHmac('sha256', secret).update(text).digest('base64url');
 const userCode = (secret: string, userId: string) => hmac(secret, `user\n${userId}`).slice(0, 22);

@@ -34,9 +34,9 @@ for (const count of [0, 1]) {
 }
 
 test('places the games grid behind the floating controls', async ({ page }, testInfo) => {
-  await page.setViewportSize(
-    testInfo.project.name === 'phone' ? { width: 390, height: 844 } : { width: 1180, height: 820 },
-  );
+  const phone = testInfo.project.name === 'phone';
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1180, height: 820 });
+  await page.addInitScript(() => history.replaceState({ usr: { spotlightDismissed: true }, key: 'grid', idx: 0 }, ''));
   await page.goto('/all?test', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.games-spotlight')).toHaveCount(0);
   await expect

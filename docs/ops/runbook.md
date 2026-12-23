@@ -918,6 +918,25 @@ Rooms (#3309): grants send players to `OGM_ROOMS_PUBLIC_URL`, which the sync set
 Railway only: the studio API keeps creating rooms on the NUC, on the Funnel route `<OGM_PUBLIC_ORIGIN>/ws/rooms`. Rooms
 verify grants with the shared `OGM_WS_TOKEN_SECRET` and need nothing from the NUC.
 
+### Bring a new version of a game to production
+
+`gm publish` makes a version live on the studio and puts its files on the games Worker. Players get it with
+`gm promote <game>`, and `gm promote <game> --rollback` goes back to what production served before
+([command](../reference/cli.md#promote-a-game-version-to-prod)). A version that came with the copied database was never
+promoted: go back to it with `--version <v>`. Production looks for the version's files on the Worker first and then changes
+everything in one step. What players saved stays.
+
+Set it up once, when the API runs on Railway:
+
+1. `systemctl --user enable --now ogm-prod-tunnel` opens this host's way to production's private routes: a port of its own
+   that ends there over SSH, with the key from [the setup](#set-up-railway).
+2. In `api.env`: `OGM_PROD_API_URL=http://127.0.0.1:14300`, `OGM_IDENTITY_SOURCE=prod` and an `OGM_PROMOTION_TOKEN`, which
+   `ogm-railway-env sync` sends to Railway too. Then restart the API here and deploy there.
+
+From then on the studio also sends production its list of games, at most a minute after a change: titles, who sees a game and
+"coming soon". A new game shows up with its first promoted version. `game_listing_not_sent` in the studio's log says why a
+list did not arrive.
+
 ### Rehearse the whole delivery
 
 `ops/bin/ogm-delivery-dry-run` runs production's delivery on one machine, with stand-ins for Cloudflare and Railway: a
@@ -930,9 +949,9 @@ Published designs (#3723): a game starts with the design of its live version. Pr
 keeps that design in the `published_designs` table: at start and every minute it writes the row of each game whose live
 version changed, also after a restore. Prod answers `/api/v1/games/:id/builds/:build/design?release=<release>` from it, for
 the same people as the studio, and never serves a draft. Let the studio run for a minute before `ogm-db cutover`, so the
-copy holds every row. A promotion has to bring the row in the same transaction that makes the version live. Two log
-events name a game that prod can't open: `published_design_failed` (studio: the design could not be read; it tries again
-each minute) and `published_design_missing` (prod: no row for the live version).
+copy holds every row. A promotion brings its row in the same step that makes the version live. Two log events name a game
+that prod can't open: `published_design_failed` (studio: the design could not be read; it tries again each minute) and
+`published_design_missing` (prod: no row for the live version).
 
 ## Check New Game on the tailnet preview
 

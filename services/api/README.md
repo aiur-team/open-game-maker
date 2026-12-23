@@ -28,11 +28,10 @@ its volume at `/data`, and `ops/bin/ogm-railway-env` sets its variables, ports a
 `OGM_API_ROLE=prod`, listens on `::`, serves the public listener on `PORT` (8080) and keeps `OGM_API_PORT` private, reached
 by rooms at `http://api.railway.internal:4300`. The blob root and VAPID key live on the volume too. The image starts as
 root only to hand the `/data` mount to `node`, then runs the
-API as `node`. The public listener 404s every `/internal/*` path, so the studio's calls to prod (`/internal/promotions`,
-`/internal/sync/identities`, #3321/#3322) go to the private listener: give the API service a second Railway domain
-whose target port is `OGM_API_PORT`, and keep it secret-gated (`/internal/*` checks `x-ogm-internal` against
-`OGM_INTERNAL_TOKEN`). That domain is internet-reachable, unlike the loopback listener on the NUC, so the token is the
-only gate. Set `OGM_ASSET_CDN_ROOT` (#3584) in the prod service env once that change lands.
+API as `node`. The public listener 404s every `/internal/*` path. The studio's calls to prod (`/internal/promotions`,
+`/internal/sync/identities`, #3321/#3322) reach the private listener through `ogm-prod-tunnel.service`, an SSH tunnel to
+Railway: set `OGM_PROD_API_URL=http://127.0.0.1:14300` on the studio. Railway gives a service only one address of its own,
+and `/internal` stays off the internet.
 `ops/railway/compose-test.sh` is the local two-container check.
 Prod serves only what `src/app/roles.ts` lists. Of the admin's pages that is the account list, invitations and early access.
 A bug report filed on prod is stored there with its replay and starts nothing: the inbox, agents and repair jobs are on the
