@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { schema } from '@ogm/db';
 import { buildDir, markComplete, precompressBuild } from '@ogm/games-host/layout';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 
 import { budgetDefaults } from '../budget/accounts.js';
 import type { AppDeps } from '../app/types.js';
@@ -245,6 +245,14 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       .from(schema.branches)
       .where(eq(schema.branches.id, published.branchId))
       .get();
+    // The games list shows the record's title: a tested main build carries the game's own name from its manifest. The
+    // slug stays, so links and `gm publish <slug>` keep working (a renamed Blobs stayed "Blobs" for days, 2026-12-23).
+    if (checkId && branch?.name === 'main')
+      deps.db
+        .update(schema.games)
+        .set({ title: manifest.title })
+        .where(and(eq(schema.games.id, job.gameId), ne(schema.games.title, manifest.title)))
+        .run();
     let publishResult: 'pending' | 'published' | 'skipped' | 'skipped_private' | 'failed' =
       checkId &&
       game?.visibility === 'private' &&
