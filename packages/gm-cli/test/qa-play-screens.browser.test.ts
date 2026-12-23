@@ -95,8 +95,12 @@ it('does not pass a screen it could not reach or had no time for', async () => {
     reload,
     deadline: Date.now() + 60_000,
     timeoutMs: 1_000,
+    titleMs: 1_000,
   });
-  expect(judgeScreens({ screens: missing }).failures).toEqual(['screen "shop" was not reached: could not tap "Shop"']);
+  /* No Shop button: the walk stops at the title wait, before any tap. */
+  expect(judgeScreens({ screens: missing }).failures).toEqual([
+    'screen "shop" was not reached: the title did not appear',
+  ]);
   const late = await walkBackScreens(page, [{ id: 'shop', tap: ['Shop'] }], {
     reload,
     deadline: 0,

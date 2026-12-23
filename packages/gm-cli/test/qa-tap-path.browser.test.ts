@@ -183,7 +183,7 @@ it("looks for Back on the screen after Done or a game's own button, not behind t
     { id: 'named', tap: ['host:confirm', 'host:done'] },
     { id: 'shot', tap: ['host:a'] },
   ];
-  const options = { reload: () => start(page, {}), deadline: Date.now() + 60_000, timeoutMs: 10_000 };
+  const options = { reload: () => start(page, {}), deadline: Date.now() + 60_000, timeoutMs: 10_000, titleMs: 10_000 };
   expect(await walkBackScreens(page, screens, options)).toEqual([
     { id: 'named', back: true },
     { id: 'shot', back: true },
