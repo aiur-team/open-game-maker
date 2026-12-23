@@ -141,7 +141,7 @@
     "box-shadow": 1
   },
   "apps/web/src/routes/game/game-prototype.css": {
-    "box-shadow": 8
+    "box-shadow": 6
   },
   "apps/web/src/routes/game/game.css": {
     "backdrop-filter": 2,

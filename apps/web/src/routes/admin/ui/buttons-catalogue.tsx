@@ -16,7 +16,7 @@ import {
   LookTile,
 } from '../../../components/glass';
 import type { Collection } from './catalogue';
-import { EDIT_PENCIL_ENTRY } from './edit-pencil-entry';
+import { EDIT_PENCIL_ENTRY, REQUEST_BUTTON_ENTRY } from './edit-pencil-entry';
 
 function ScreenshotButtonDemo() {
   const [included, setIncluded] = useState(true);
@@ -242,6 +242,7 @@ export const BUTTONS_COLLECTION: Collection = {
       ),
     },
     EDIT_PENCIL_ENTRY,
+    REQUEST_BUTTON_ENTRY,
     {
       id: 'glass-board-button',
       name: 'GlassBoardButton',

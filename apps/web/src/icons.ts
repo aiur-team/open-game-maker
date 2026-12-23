@@ -281,7 +281,7 @@ const artwork: Record<string, string> = {
   decisions: line(
     '<path d="M44 56h168v112H120l-48 40v-40H44Z"/><path d="M108 96a20 20 0 1 1 28 18c-6 3-8 7-8 14M128 148v2"/>',
   ),
-  /* What waits for the creator's answer, wherever it stands (Kevin 2026-12-22; GamesOpenRequest.dc.html). */
+  /* What waits for the creator's answer, wherever it stands: the warning triangle (Kevin 2026-12-22). */
   request: mock('<path d="M12 3.6 21.4 20H2.6Z"/><path d="M12 9.8v4.4M12 17v.01"/>', 2.2),
   chat: line(
     '<path d="M44 56h168v112H120l-48 40v-40H44Z"/><path d="M92 112h.01M128 112h.01M164 112h.01" stroke-width="24"/>',

@@ -1137,19 +1137,20 @@ describe('GamesScreen', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  // The game-level Commands inbox (M3) sits in the spotlight for the selected game, not on every tile.
-  it('links the selected game’s open Command in its spotlight to the shared review', async () => {
+  // Kevin 2026-12-22: one orange button beside Play stands for the opened game's requests; its list answers them.
+  it('leads from the selected game’s request button to its open requests', async () => {
     commandsResponse = [commandFixture({ job_id: 'j_1', title: 'Moon gate' })];
     setGridColumns(3);
     renderGames('/games?test&spotlight=g_1');
 
-    const spotlight = await screen.findByRole('region', { name: /Midnight Crumbs spotlight/ });
-    const request = await within(spotlight).findByRole('link', { name: /Moon gate/ }, { timeout: 15_000 });
-    expect(request).toHaveAttribute('href', '/game/g_1/review/m_3');
-
-    fireEvent.click(request);
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/game/g_1/review/m_3'));
-    // The shared deck owns the explicit answer flow (covered by CommandsInbox.test.tsx).
-    expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).endsWith('/commands/m_3/answer'))).toBe(false);
+    const requests = await screen.findByRole(
+      'button',
+      { name: '1 review waiting for Midnight Crumbs' },
+      { timeout: 3000 },
+    );
+    expect(screen.getByRole('region', { name: /Midnight Crumbs spotlight/ })).toContainElement(requests);
+    expect(screen.queryByText('Which gate should the courtyard use?')).toBeNull();
+    fireEvent.click(requests);
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/\/review$/));
   });
 });
