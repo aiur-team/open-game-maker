@@ -199,23 +199,30 @@ test("an asset's window stays clear of the owner's chat bar, however tall the pa
   }
 });
 
-test("an asset's window makes room for a chat bar that comes later", async ({ page }) => {
-  await page.setViewportSize({ width: 1180, height: 820 });
-  await installCatalogue(page, { chatBar: true, copies: 8 });
-  let answer!: () => void;
-  const answered = new Promise<void>((resolve) => (answer = resolve));
-  await page.route('**/api/v1/me/executor/thread', async (route) => {
-    await answered;
-    await route.fulfill({ json: {} });
+// At 820 px the window moves up. At 480 px it is already at the top of the browser, so it gets shorter.
+for (const height of [820, 480])
+  test(`an asset's window makes room for a chat bar that comes later at ${height} px`, async ({ page }) => {
+    await page.setViewportSize({ width: 1180, height });
+    await installCatalogue(page, { chatBar: true, copies: 8 });
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/api/v1/me/executor/thread', async (route) => {
+      await answered;
+      await route.fulfill({ json: {} });
+    });
+    // The app reports these as crashes, also the browser's own about sizes that change while it reports others.
+    await page.addInitScript(() =>
+      addEventListener('error', ({ message }) => document.documentElement.setAttribute('data-error', message)),
+    );
+    await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+    const review = await openFirstCard(page);
+    const before = await bottomOf(review);
+    answer();
+    const bar = (await ownerBar(page).boundingBox())!.y;
+    expect(before).toBeGreaterThan(bar);
+    await expect.poll(() => bottomOf(review)).toBeLessThanOrEqual(bar);
+    await expect(page.locator('html')).not.toHaveAttribute('data-error');
   });
-  await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
-  const review = await openFirstCard(page);
-  const before = await bottomOf(review);
-  answer();
-  const bar = (await ownerBar(page).boundingBox())!.y;
-  expect(before).toBeGreaterThan(bar);
-  await expect.poll(() => bottomOf(review)).toBeLessThanOrEqual(bar);
-});
 
 test("phone: an asset's window starts at the top of the browser when it fits on neither side of its card", async ({
   page,

@@ -53,9 +53,14 @@ export function useAnchoredDialog(
       dialog.style.top = `${Math.max(topEdge, Math.min(bottomEdge - height, top))}px`;
     };
     position();
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(position);
+    // The chat bar can come or go while the dialog is open. The dialog follows a frame later: if it changed its own size
+    // while the browser still reports the page's, that would count as an error, which the app reports as a crash.
+    const resized = (entries: readonly ResizeObserverEntry[]) => {
+      if (entries.some(({ target }) => target === page)) requestAnimationFrame(position);
+      else position();
+    };
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(resized);
     observer?.observe(dialog);
-    // The chat bar can come, or grow, while the dialog is open.
     if (page) observer?.observe(page);
     window.addEventListener('resize', position);
     return () => {
