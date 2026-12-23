@@ -302,6 +302,7 @@ test('checks without an answer cost no change on its way and no half-written mes
       { op: 'set', control: 'combat.damage', value: 1.5 },
       { op: 'set', control: 'combat.hitstop', value: 100 },
     ]);
+  await expect(page.getByText('Not saved')).toHaveCount(0);
   await expect(field).toHaveValue('Make the goblins faster');
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   expect(await instance(page), 'the same game kept running').toBe(running);

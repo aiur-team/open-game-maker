@@ -1,11 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { Toasts } from './Toasts';
-import { dismissToast, notifyState, pushToast } from './slice';
+import { dismissToast, holdToast, notifyState, pushToast } from './slice';
 
 afterEach(() => {
+  vi.useRealTimers();
   for (const toast of notifyState().toasts) dismissToast(toast.id);
   cleanup();
 });
@@ -47,4 +48,18 @@ it('announces a build without adding a Play control over an active game', () => 
   act(() => pushToast('Forest road is ready to try', { gameId: 'g_forest', title: 'Forest road' }));
   expect(screen.getByRole('status')).toHaveTextContent('Forest road is ready to try');
   expect(screen.queryByRole('button', { name: 'Play Forest road' })).toBeNull();
+});
+
+it('keeps a toast that says how things are for as long as they are so', () => {
+  vi.useFakeTimers();
+  render(<Toasts />);
+  let letGo!: () => void;
+  act(() => {
+    letGo = holdToast('Not saved yet');
+    pushToast('Refused');
+  });
+  act(() => vi.advanceTimersByTime(60_000));
+  expect(notifyState().toasts.map(({ text }) => text)).toEqual(['Not saved yet']);
+  act(() => letGo());
+  expect(notifyState().toasts).toEqual([]);
 });
