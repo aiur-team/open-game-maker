@@ -43,6 +43,11 @@ function saveOrder(save: SaveData<unknown>): SaveOrder | undefined {
 
 /** Said at every start and failed upload until the player chooses. */
 export const SAVE_CONFLICT = 'Device and cloud saves differ. Choose one: Menu > More > Saves';
+/** Said once when a save stays on this device because the same account plays this game on another one. */
+export const SAVE_ELSEWHERE = 'Playing on another device. Progress here stays on this device for now';
+
+/** The page the player is looking at is the device they are using. */
+const inUse = () => typeof document === 'undefined' || document.visibilityState === 'visible';
 
 /** The player's account-bound outbox. Each upload reacquires the ordinary play lease before replay. */
 export class PlayerSaves {
@@ -61,6 +66,8 @@ export class PlayerSaves {
   private durableFrameRank = 0;
   private checkpointBarrier: Promise<void> = Promise.resolve();
   private notifiedOffline = false;
+  private notifiedElsewhere = false;
+  private watchingUse = false;
   private manifest?: SaveManifest;
   private keepsCopies = false;
   private releaseId?: string;
@@ -133,7 +140,7 @@ export class PlayerSaves {
           if (state === 'queued' && !this.notifiedOffline) {
             this.notifiedOffline = true;
             pushToast('Saved on this device; waiting to sync');
-          } else if (state === 'saved_cloud') this.notifiedOffline = false;
+          } else if (state === 'saved_cloud') this.notifiedOffline = this.notifiedElsewhere = false;
           else if (state === 'quota') pushToast('Save storage is full');
           else if (state === 'conflict') {
             this.keepsCopies = true;
@@ -157,7 +164,14 @@ export class PlayerSaves {
         headers: { 'content-type': 'application/json', 'x-save-user': this.scope.userId },
         body: JSON.stringify({ deviceId, tabId }),
       });
-      if (lease.status === 409) return new Response(lease.body, { status: 423, headers: lease.headers });
+      if (lease.status === 409) {
+        // The save stays queued on this device and goes up once this device holds the lease again.
+        if (!this.notifiedElsewhere) {
+          this.notifiedElsewhere = true;
+          pushToast(SAVE_ELSEWHERE);
+        }
+        return new Response(lease.body, { status: 423, headers: lease.headers });
+      }
       if (!lease.ok) return lease;
     }
     return fetch(path, { ...init, credentials: 'include' });
@@ -170,8 +184,23 @@ export class PlayerSaves {
     const client = await this.client();
     if (this.closed || this.suspended || activation !== this.activation) return;
     client.resume();
-    void client.lease(false).catch(() => undefined);
+    // Opening the game on this device takes the save lease over from a device left open elsewhere.
+    void client.lease(inUse()).catch(() => undefined);
+    this.watchUse();
     await client.start();
+  }
+
+  /** The device the player comes back to (tab shown, window focused) takes the save lease over. */
+  private readonly takeOver = () => {
+    if (this.closed || this.suspended || !inUse()) return;
+    void this.clientPromise?.then((client) => client.lease(true)).catch(() => undefined);
+  };
+
+  private watchUse(): void {
+    if (this.watchingUse || typeof window === 'undefined') return;
+    this.watchingUse = true;
+    document.addEventListener('visibilitychange', this.takeOver);
+    window.addEventListener('focus', this.takeOver);
   }
 
   async local(slotId: SaveSlotId) {
@@ -359,12 +388,10 @@ export class PlayerSaves {
             : {}),
         },
       );
+      // `read_only` is not a failure: the save is queued on this device while another device holds the lease.
       if (
         !acceptDurableLocal &&
-        (result.state === 'conflict' ||
-          result.state === 'read_only' ||
-          result.state === 'quota' ||
-          result.state === 'invalid')
+        (result.state === 'conflict' || result.state === 'quota' || result.state === 'invalid')
       )
         throw new Error(`save ${result.state}`);
       return result;
@@ -487,6 +514,11 @@ export class PlayerSaves {
   dispose(): void {
     this.activation += 1;
     this.closed = true;
+    if (this.watchingUse) {
+      this.watchingUse = false;
+      document.removeEventListener('visibilitychange', this.takeOver);
+      window.removeEventListener('focus', this.takeOver);
+    }
     queueMicrotask(() => this.closeIfIdle());
   }
 }
