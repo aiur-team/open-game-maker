@@ -10,6 +10,7 @@ import { buildId, doc, entityId, intent } from './session-test-fixtures';
 import { createIntent, deleteEntityIntent } from './transactions';
 
 const FULL = 'The cellar is too small for that';
+const NOT_APPLIED = 'Could not apply this change. Please try again.';
 const speedIn = (design: DesignDoc) => design.entities[entityId]?.props['enemy.speed'];
 const tooFast = (design: DesignDoc) => (Number(speedIn(design)) > 5 ? FULL : undefined);
 
@@ -19,7 +20,7 @@ afterEach(() => {
 
 /**
  * A session with a server that keeps what is saved, and a game that stays on its last design when it refuses one. The
- * server fails when `save` is false; when it is 'unheard', it saves and its answer gets lost.
+ * server refuses an edit when `save` is false; when it is 'unheard', it saves and its answer gets lost.
  */
 function open(refuses: (design: DesignDoc) => string | undefined, save: () => boolean | 'unheard' = () => true) {
   const posts: string[] = [];
@@ -38,7 +39,7 @@ function open(refuses: (design: DesignDoc) => string | undefined, save: () => bo
         posts.push(body.label);
         if (body.baseRev !== rev) return { ok: false, kind: 'conflict', headRev: rev };
         const saves = save();
-        if (!saves) return { ok: false, kind: 'failure', status: 500, message: 'Not saved' };
+        if (!saves) return { ok: false, kind: 'failure', status: 422, message: 'Not saved' };
         const inverseCommands = body.commands.map(
           (command) => ({ ...command, value: speedIn(saved) }) as typeof command,
         );
@@ -137,13 +138,13 @@ it('keeps an edit the game already runs when it refuses only the saved copy of i
   expect(toasts()).toEqual([]);
 });
 
-it('drops a refused edit that could not be saved either, so the next one works', async () => {
+it('drops a refused edit that the server refuses too, so the next one works', async () => {
   const save = vi.fn(() => true).mockReturnValueOnce(false);
   const editor = open(tooFast, save);
   await editor.setSpeed(9);
   await editor.answer();
   expect(speedIn(editor.session.getState().doc)).toBe(1);
-  expect(editor.session.getState()).toMatchObject({ saved: 'not-saved', error: 'Not saved' });
+  expect(editor.session.getState()).toMatchObject({ saved: 'saved', error: NOT_APPLIED });
   await editor.setSpeed(3);
   await editor.answer();
   expect(editor.posts).toEqual(['Change speed', 'Change speed']);
@@ -153,13 +154,13 @@ it('drops a refused edit that could not be saved either, so the next one works',
 it.each([
   ['neither', [false, false]],
   ['only the second', [false, true]],
-])('drops two refused edits when %s could be saved, so the next one works', async (_which, answers) => {
+])('does not make an edit on one that the server refused, when %s could be saved', async (_which, answers) => {
   const editor = open(tooFast, () => answers.shift() ?? true);
   await editor.setSpeed(9);
   await editor.darken();
   await editor.answer();
-  expect(editor.session.getState().doc).toEqual(doc());
-  expect(toasts()).toEqual([FULL]);
+  expect(editor.session.getState().doc).toEqual(editor.saved());
+  expect(new Set(toasts())).toEqual(new Set([NOT_APPLIED]));
 
   await editor.darken();
   await editor.answer();
@@ -187,8 +188,8 @@ it('keeps the design as saved when taking an edit back fails, and tries again wi
   await editor.darken();
   await editor.answer();
   expect(editor.savedSpeed()).toBe(9);
-  expect(editor.session.getState()).toMatchObject({ doc: editor.saved(), error: 'Not saved', canUndo: true });
-  expect(toasts()).toEqual([FULL]);
+  expect(editor.session.getState()).toMatchObject({ doc: editor.saved(), error: NOT_APPLIED, canUndo: true });
+  expect(new Set(toasts())).toEqual(new Set([FULL, NOT_APPLIED]));
 
   await editor.setSpeed(8);
   await editor.answer();

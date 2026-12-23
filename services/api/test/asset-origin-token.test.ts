@@ -17,6 +17,9 @@ const buildId = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 
 afterEach(() => vi.unstubAllGlobals());
 
+// Always changes the signature: a fixed ending like "AA" is the real one once in 1024 runs.
+const tampered = (token: string) => `${token.slice(0, -2)}${token.at(-2) === 'A' ? 'B' : 'A'}${token.at(-1)}`;
+
 async function fixture() {
   const { deps, source } = setup();
   insertBuild(deps, source, { id: buildId });
@@ -97,7 +100,7 @@ it('serves frame bytes on the asset origin from the frame binding alone, never a
   for (const headers of [
     { origin: appOrigin, 'sec-fetch-site': 'cross-site', 'x-ogm-artifact-request': '1', cookie: 'session=owner' },
     { ...broker, origin: 'https://evil.example.test' },
-    { ...broker, 'x-ogm-frame-binding': `${binding.slice(0, -2)}AA` },
+    { ...broker, 'x-ogm-frame-binding': tampered(binding) },
   ])
     expect((await app.request(url, { headers })).status).toBe(404);
 
@@ -117,7 +120,7 @@ it('serves blobs on the asset origin only with a live, unexpired asset pass', as
   await response.body?.cancel();
 
   expect((await app.request(blobUrl, { headers: { ...image, cookie: 'session=owner' } })).status).toBe(401);
-  expect((await app.request(`${withPass.slice(0, -2)}AA`, { headers: image })).status).toBe(401);
+  expect((await app.request(tampered(withPass), { headers: image })).status).toBe(401);
   // The pass is only honoured on the asset origin, not on any other host the API answers.
   const elsewhere = withPass.replace(assetOrigin, 'https://assets.example.test:8444');
   expect((await app.request(elsewhere, { headers: image })).status).toBe(401);

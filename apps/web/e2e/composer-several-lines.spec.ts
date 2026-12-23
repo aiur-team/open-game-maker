@@ -66,8 +66,8 @@ for (const [width, height] of [
     await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeInViewport({ ratio: 1 });
   });
 
-// ChatComposer.dc.html: `.cbox.pane` has the plain glass fill, and `.rim .orb` one blended ring instead of a border. The
-// board clips that ring on Send (`.vx`).
+// ChatComposer.dc.html: `.cbox.pane` is flat (field fill, even 1px rule line, no glass rim), and `.rim .orb` keeps one
+// blended ring instead of a border on the buttons. The board clips that ring on Send (`.vx`).
 test('the box, its buttons and its icons are drawn as on the approved board', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true });
@@ -79,15 +79,25 @@ test('the box, its buttons and its icons are drawn as on the approved board', as
   const look = await composer.evaluate((element) => {
     const part = (name: string) => element.shadowRoot!.querySelector(`[part="${name}"]`)!;
     const card = getComputedStyle(part('card'));
-    const rim = getComputedStyle(part('card'), '::before').backgroundImage;
+    const probe = document.createElement('i');
+    element.parentElement!.append(probe);
+    probe.style.backgroundImage = 'var(--ogm-component-rim)';
+    probe.style.boxShadow = 'inset 0 0 0 1px var(--ogm-ink-rule)';
+    const expected = {
+      rim: getComputedStyle(probe).backgroundImage,
+      line: getComputedStyle(probe).boxShadow,
+    };
+    probe.remove();
     const button = (name: string) => ({
       border: getComputedStyle(part(name)).borderTopColor,
-      ring: getComputedStyle(part(name), '::after').backgroundImage === rim,
+      ring: getComputedStyle(part(name), '::after').backgroundImage === expected.rim,
       stroke: getComputedStyle(part(name).querySelector('svg')!).strokeWidth,
     });
     return {
       fill: [card.backgroundColor, card.backgroundImage],
-      rim: rim.startsWith('linear-gradient('),
+      line: card.boxShadow === expected.line,
+      rim: getComputedStyle(part('card'), '::before').backgroundImage,
+      orbRim: expected.rim.startsWith('linear-gradient('),
       attach: button('attach'),
       mic: button('mic'),
       send: button('send'),
@@ -95,8 +105,10 @@ test('the box, its buttons and its icons are drawn as on the approved board', as
   });
   const border = 'rgba(0, 0, 0, 0)';
   expect(look).toEqual({
-    fill: ['rgba(24, 22, 32, 0.55)', 'none'],
-    rim: true,
+    fill: ['rgba(15, 14, 22, 0.45)', 'none'],
+    line: true,
+    rim: 'none',
+    orbRim: true,
     attach: { border, ring: true, stroke: '2.2px' },
     mic: { border, ring: true, stroke: '2px' },
     send: { border, ring: false, stroke: '2.4px' },

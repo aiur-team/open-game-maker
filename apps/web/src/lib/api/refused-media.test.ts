@@ -128,3 +128,57 @@ it('tells the component when there is no pass to be had, and at once about a fil
   refuse(other.media);
   expect(other.failed).toHaveBeenCalledOnce();
 });
+
+/* Kevin's first visit on a new browser (12-23): his computer is on the servers' private network, so the browser held
+   the games host back until he allowed it. Every card picture asked for before that stayed empty until a reload. */
+it('tries one of our files again a few times when it failed for a reason a pass does not fix', async () => {
+  const refresh = await start(async () => pass('p.q'));
+  await refresh();
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  try {
+    const address = `${files}/api/v1/artifacts/media/d/g/b/media/logo.webp?ogm_pass=p.q`;
+    const { media, failed } = draw(`<img src="${address}">`);
+    const set = vi.spyOn(media, 'setAttribute');
+    const tried = () => set.mock.calls.filter(([name, value]) => name === 'src' && value === address).length;
+    for (const [wait, count] of [
+      [2_000, 1],
+      [8_000, 2],
+      [30_000, 3],
+    ] as const) {
+      refuse(media);
+      vi.advanceTimersByTime(wait - 1);
+      expect(tried()).toBe(count - 1);
+      vi.advanceTimersByTime(1);
+      expect(tried()).toBe(count);
+    }
+    /* The component hears of each failure, so it can show what it shows for a missing file meanwhile. */
+    expect(failed).toHaveBeenCalledTimes(3);
+    /* A file that is really missing is not asked for on and on. */
+    refuse(media);
+    vi.advanceTimersByTime(60_000);
+    expect(tried()).toBe(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('does not try again a file of another site, or a picture that shows another file by then', async () => {
+  const refresh = await start(async () => pass('p.q'));
+  await refresh();
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  try {
+    const other = draw('<img src="https://elsewhere.example.test/picture.png">');
+    const otherSet = vi.spyOn(other.media, 'setAttribute');
+    refuse(other.media);
+    vi.advanceTimersByTime(60_000);
+    expect(otherSet).not.toHaveBeenCalled();
+    const ours = draw(`<img src="${files}/api/v1/artifacts/media/d/g/b/media/a.webp?ogm_pass=p.q">`);
+    refuse(ours.media);
+    ours.media.setAttribute('src', '/other.png');
+    const set = vi.spyOn(ours.media, 'setAttribute');
+    vi.advanceTimersByTime(60_000);
+    expect(set).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});

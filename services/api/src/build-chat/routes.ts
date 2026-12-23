@@ -31,6 +31,7 @@ import {
   listSince,
   newMessageId,
   shownInChat,
+  shownText,
   toMessage,
   type ChatRow,
 } from './store.js';
@@ -150,7 +151,7 @@ function allow(window: Map<string, number[]>, key: string, limit: number, now = 
 // Creator rows carry their attachments; other rows never do, so they skip the lookup.
 function messageOf(deps: AppDeps, row: ChatRow, origin: string) {
   const attachments = row.actor === 'creator' ? messageAttachments(deps.sqlite, row.id).map(toChatAttachment) : [];
-  return toMessage(row, origin, attachments);
+  return toMessage({ ...row, text: shownText(deps.sqlite, row) }, origin, attachments);
 }
 
 function chatStream(c: Context<ApiBindings>, job: ChatJob, since: number) {

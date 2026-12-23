@@ -1,8 +1,50 @@
 import { expect, it } from 'vitest';
 import { answerRound, postRound } from '../../src/review-rounds/store.js';
 import roundRoutes from '../../src/review-rounds/routes.js';
+import { linkObservedReviewCommand } from '../../src/review-rounds/task-links.js';
 import { asUser, installUsers } from '../helpers.js';
 import { ids, world } from '../builds/fixtures.js';
+
+// A saved answer names only its Command, so this is how the app finds the round and the pictures it was about.
+it('names the Commands that asked for a round beside the design decisions it lists', async () => {
+  const { deps, app } = world();
+  installUsers(deps, [
+    { kind: 'user', userId: ids.user, platformRole: 'none', capability: 'creator', email: 'creator@example.test' },
+  ]);
+  app.route('/api/v1', roundRoutes);
+  for (const [id, round] of [
+    ['asked', 1],
+    ['other', 2],
+  ] as const)
+    postRound(deps.db, {
+      id,
+      gameId: ids.game,
+      track: 'art',
+      phase: 'mock',
+      category: 'art',
+      round,
+      ticket: '12',
+      sha: 'a'.repeat(40),
+      media: '[]',
+      decisionIds: JSON.stringify(['enemy-lineup']),
+      postedAt: '2026-11-01T00:00:00Z',
+    });
+  linkObservedReviewCommand(deps.db, ids.game, 'owner/repo', 'daemon', {
+    ticket: '12',
+    review_round_id: 'asked',
+    decision_id: 'dec_0123456789abcdef',
+    version: 1,
+  });
+  const read = await app.request(`http://example.test/api/v1/games/${ids.game}/review-rounds?activity=1`, {
+    headers: asUser(ids.user),
+  });
+  const { rounds } = (await read.json()) as { rounds: { id: string }[] };
+  expect(rounds.find(({ id }) => id === 'asked')).toMatchObject({
+    decisionIds: ['enemy-lineup'],
+    commandIds: ['dec_0123456789abcdef'],
+  });
+  expect(rounds.find(({ id }) => id === 'other')).toMatchObject({ commandIds: [] });
+});
 
 it('limits the activity artifact history to the owner and administrators, including answered rounds', async () => {
   const { deps, app } = world();

@@ -95,8 +95,11 @@ const workCardGradients = Object.entries(tokens.workCardGradients)
 const audioArt = Object.entries(tokens.audioArt)
   .filter(([name]) => !name.startsWith('$'))
   .map(([name, value]) => `  --ogm-audio-art-${name}: ${value};`);
+const requestLight = Object.entries(tokens.requestLight)
+  .filter(([name]) => !name.startsWith('$'))
+  .map(([name, value]) => `  --ogm-request-light-${name}: ${value};`);
 /* Board ports keep the board's one value per line (prettier would wrap each gradient over many lines). */
-const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n/* prettier-ignore */\n.ogm-board {\n${boardProperties.join('\n')}\n}\n/* prettier-ignore */\n:is(.ogm-work-card-media, .wk-img)[data-fallback] {\n${workCardGradients.join('\n')}\n}\n/* prettier-ignore */\n.asset-browser-audio-art {\n${audioArt.join('\n')}\n}\n`;
+const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n/* prettier-ignore */\n.ogm-board {\n${boardProperties.join('\n')}\n}\n/* prettier-ignore */\n:is(.ogm-work-card-media, .wk-img)[data-fallback] {\n${workCardGradients.join('\n')}\n}\n/* prettier-ignore */\n.asset-browser-audio-art {\n${audioArt.join('\n')}\n}\n/* prettier-ignore */\n.ogm-request-light {\n${requestLight.join('\n')}\n}\n`;
 const output = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root,\n[data-ogm-theme='dark'] {\n  color-scheme: dark;\n${properties.join('\n')}\n}\n` +
     themeBlocks.join('') +

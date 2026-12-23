@@ -3,8 +3,15 @@ import type { JoinRejection } from '@ogm/contracts';
 import { GlassButton, GlassPane } from '../../components/glass';
 
 import type { RoomStatus } from '../../net/room-store';
+import type { RoomSessionSnapshot } from './session';
 
 type RejectionAction = { message: string; label: string; reload: boolean };
+
+const matchRunning: RejectionAction = {
+  message: 'A match is running. You join when it ends.',
+  label: 'Back to games',
+  reload: false,
+};
 
 export function rejectionAction(rejection: JoinRejection): RejectionAction {
   switch (rejection.code) {
@@ -27,6 +34,28 @@ export function rejectionAction(rejection: JoinRejection): RejectionAction {
   }
 }
 
+/** What a player reads who is refused or has to wait, with his way out. */
+function entryAction(status: RoomStatus, rejection: JoinRejection | undefined): RejectionAction | undefined {
+  if (status === 'waiting') return matchRunning;
+  return status === 'rejected' && rejection !== undefined ? rejectionAction(rejection) : undefined;
+}
+
+/** What a player reads who is not in the room, or not yet. */
+function entryMessage(status: RoomStatus, rejection: JoinRejection | undefined, gameTitle: string): string | undefined {
+  if (status === 'connected' || status === 'ended' || status === 'idle') return undefined;
+  const action = entryAction(status, rejection);
+  if (action !== undefined) return action.message;
+  if (status === 'reconnecting') return 'Reconnecting…';
+  return status === 'desynced' ? 'Catching up…' : `Joining ${gameTitle}…`;
+}
+
+/** The line above Resume. The pause menu opens when a player leaves the page, and covers what the room says there. */
+export function roomNote(room: RoomSessionSnapshot | undefined, gameTitle: string): string | undefined {
+  if (room === undefined) return undefined;
+  const pausedBy = room.matchPause && `Paused by ${room.matchPause.name}`;
+  return entryMessage(room.status, room.rejection, gameTitle) ?? pausedBy;
+}
+
 type RoomEntryProps = {
   gameTitle: string;
   onLeave(): void;
@@ -42,14 +71,15 @@ export function RoomEntry({
   rejection,
   status,
 }: RoomEntryProps) {
-  if (status === 'connected' || status === 'ended' || status === 'idle') return null;
+  const message = entryMessage(status, rejection, gameTitle);
+  if (message === undefined) return null;
 
-  if (status === 'rejected' && rejection !== undefined) {
-    const action = rejectionAction(rejection);
+  const action = entryAction(status, rejection);
+  if (action !== undefined) {
     return (
       <div className="room-entry" role="status" aria-live="polite">
         <GlassPane strong className="room-phase-card">
-          <p>{action.message}</p>
+          <p>{message}</p>
           <GlassButton tone="go" size="lg" onClick={action.reload ? onReload : onLeave}>
             {action.label}
           </GlassButton>
@@ -58,8 +88,6 @@ export function RoomEntry({
     );
   }
 
-  const message =
-    status === 'reconnecting' ? 'Reconnecting…' : status === 'desynced' ? 'Catching up…' : `Joining ${gameTitle}…`;
   return (
     <div className="room-entry" role="status" aria-live="polite">
       <div className="room-phase-card">{message}</div>

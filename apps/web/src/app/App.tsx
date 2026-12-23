@@ -1,7 +1,8 @@
 import { flushSync } from 'react-dom';
-import { RouterProvider } from 'react-router';
+import { isRouteErrorResponse, RouterProvider } from 'react-router';
 
 import type { AppRouter } from './router';
+import { captureError } from '../features/bug-report';
 import { ControllerKeyboard } from '../lib/input/ControllerKeyboard';
 
 function flushRouterUpdate(callback: () => unknown): undefined {
@@ -12,7 +13,15 @@ function flushRouterUpdate(callback: () => unknown): undefined {
 export function App({ router }: { router: AppRouter }) {
   return (
     <>
-      <RouterProvider router={router} flushSync={flushRouterUpdate} />
+      <RouterProvider
+        router={router}
+        flushSync={flushRouterUpdate}
+        onError={(error, { location, params }) => {
+          // The router's own 404 is an unknown address, not a crash.
+          if (isRouteErrorResponse(error)) return;
+          captureError(error, { route: location.pathname, gameId: params.gameId });
+        }}
+      />
       <ControllerKeyboard />
     </>
   );

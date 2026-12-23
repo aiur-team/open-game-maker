@@ -14,9 +14,9 @@ import {
   uiLibraryPathSchema,
   wasmRuntimeSchema,
 } from './game-manifest-fields.js';
-import { MAX_PLAYERS, viewIdSchema } from './input.js';
+import { viewIdSchema } from './input.js';
 import { gameInputSchema } from './game-input.js';
-import { netManifestSchema } from './net.js';
+import { roomManifestFields } from './net.js';
 import { importedSaveManifestFields } from './imported-saves.js';
 import { ownedDataSchema } from './owned-data.js';
 import { portableManifestSchema } from './portable.js';
@@ -175,10 +175,7 @@ export const gameManifestSchema = z.looseObject({
   saveSchema: z.number().int().nonnegative().optional(),
   migratesFrom: z.number().int().nonnegative().optional(),
   ...importedSaveManifestFields,
-  /** Netcode v2 (`net.ts`). Absent means host authority, which is every build written before v2. */
-  net: netManifestSchema.optional(),
-  /** Maximum player count declared by the game. */
-  maxPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
+  ...roomManifestFields,
   assetBudgets: assetBudgetsSchema.nullish(),
   portable: portableManifestSchema.optional(),
   overrides: z.looseObject({
@@ -195,6 +192,7 @@ export const builtGameManifestSchema = gameManifestSchema.extend({
   editorCategories: compatibleManifestField(gameManifestSchema.shape.editorCategories),
   credits: compatibleManifestField(gameManifestSchema.shape.credits),
   maxPlayers: compatibleManifestField(gameManifestSchema.shape.maxPlayers),
+  lobbyInGame: compatibleManifestField(gameManifestSchema.shape.lobbyInGame),
   assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
   portable: compatibleManifestField(gameManifestSchema.shape.portable),
 });

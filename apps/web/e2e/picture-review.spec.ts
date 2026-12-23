@@ -33,7 +33,9 @@ function command(number: number, title: string, question: string): GameCommand {
 
 test.use({ serviceWorkers: 'block' });
 
-test('keeps a picture-review draft across reload and Skip, then sends the selected picture', async ({ page }) => {
+test('keeps a picture-review draft across reload and another request, then sends the selected picture', async ({
+  page,
+}) => {
   await installAuthRoutes(page, { signedIn: true });
   const first = command(1, 'Dusk and torch', 'Warmer torch or cooler dusk?');
   const second = command(2, 'The far path', 'Which path should lead into the woods?');
@@ -84,47 +86,43 @@ test('keeps a picture-review draft across reload and Skip, then sends the select
     return host === '127.0.0.1' || host === 'localhost' ? route.fallback() : route.abort();
   });
   await page.goto('/dusk-helm/review/1');
-  await expect(page.getByRole('heading', { name: first.question })).toBeVisible();
-  await expect(page.locator('.picture-review-question')).toHaveCSS('border-top-color', 'rgb(255, 145, 51)');
-  await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
-  const cooler = page.getByRole('button', { name: 'B, cooler dusk' });
+  const card = page.getByRole('article', { name: first.question });
+  const cooler = card.getByRole('button', { name: 'B, thumbs up' });
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Send review' })).toHaveCount(0);
   await cooler.focus();
   await expect(cooler).toBeFocused();
   await cooler.press('Enter');
   await expect(cooler).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'Send B' })).toHaveCSS('box-shadow', /0px 12px 30px -10px/);
-  await page.getByRole('textbox', { name: 'Note (optional)' }).fill('Keep the torch readable.');
-  await page.getByRole('checkbox', { name: 'Re-review' }).check();
+  await card.getByRole('textbox', { name: 'Review note' }).fill('Keep the torch readable.');
+  await card.getByRole('button', { name: 'Ask for another round' }).click();
   await expect
     .poll(() => drafts.get('review-1:1'))
-    .toEqual({ picture: 'dusk', note: 'Keep the torch readable.', reReview: true, cards: [] });
+    .toEqual({
+      note: 'Keep the torch readable.',
+      reReview: true,
+      cards: [{ option_id: 'dusk', verdict: 'like' }],
+    });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: first.question })).toBeVisible({ timeout: 15_000 });
+  await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(cooler).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('Keep the torch readable.');
-  await expect(page.getByRole('checkbox', { name: 'Re-review' })).toBeChecked();
-  await page.getByRole('button', { name: 'Open conversation' }).click();
-  const conversation = page.getByRole('dialog', { name: first.title });
-  await expect(conversation.getByText('The dusk pass is ready.')).toBeVisible();
-  await conversation.getByRole('button', { name: 'Back', exact: true }).click();
-
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await expect(page.getByRole('heading', { name: second.question })).toBeVisible();
-  await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('');
+  await expect(card.getByRole('textbox', { name: 'Review note' })).toHaveValue('Keep the torch readable.');
+  await expect(card.getByRole('button', { name: 'Ask for another round' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('link', { name: 'The far path, open' }).click();
+  const other = page.getByRole('article', { name: second.question });
+  await expect(other).toBeVisible();
+  await expect(other.getByRole('textbox', { name: 'Review note' })).toHaveValue('');
   expect(answers).toHaveLength(0);
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('link', { name: 'Dusk and torch, draft' }).click();
-  await expect(page.getByRole('button', { name: 'B, cooler dusk' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue('Keep the torch readable.');
-  await expect(page.getByRole('checkbox', { name: 'Re-review' })).toBeChecked();
-
-  await page.getByRole('button', { name: 'Send B' }).click();
-  await expect(page.getByRole('alert')).toHaveText('The review did not send. Try again.');
-  await page.getByRole('button', { name: 'Send B' }).click();
+  await expect(cooler).toHaveAttribute('aria-pressed', 'true');
+  await expect(card.getByRole('textbox', { name: 'Review note' })).toHaveValue('Keep the torch readable.');
+  await expect(card.getByRole('button', { name: 'Ask for another round' })).toHaveAttribute('aria-pressed', 'true');
+  await card.getByRole('button', { name: 'Send review' }).click();
+  await expect(card.getByRole('alert')).toHaveText('That answer did not send. Try again.');
+  await card.getByRole('button', { name: 'Send review' }).click();
   await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
-  await expect(page.getByText('cooler dusk', { exact: true })).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   expect(answers).toEqual(
     Array.from({ length: 2 }, () => ({
       option_id: 'dusk',

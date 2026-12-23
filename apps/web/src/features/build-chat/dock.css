@@ -25,34 +25,42 @@
   overflow: hidden;
 }
 
-/* The message box stands at the bottom, however few the messages. */
-.build-chat-dock[data-state='chat'] :is(.build-chat-chat-layout, .build-chat-chat) {
+/* An open chat is the task window's (ticket-chat.css): its header's picture reaches the panel's edges. */
+.build-chat-panel.ticket-chat {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 1px solid var(--ogm-ink-rule);
+}
+
+.build-chat-panel > .canvas-glow-backdrop {
+  position: absolute;
+  display: none;
+}
+
+/* The app's Menu button ends the header, as big as Back and level with it (TicketChat.dc.html lines 21-26). */
+.app-chrome:has(.build-chat-dock > .ticket-chat) > div.studio-menu-control {
+  top: calc(var(--safe-t) + 27px);
+  right: calc(max(16px, var(--safe-r)) + 15px);
+  width: var(--ogm-orb-sm);
+  height: var(--ogm-orb-sm);
+}
+
+.app-chrome:has(.build-chat-dock > .ticket-chat) > .studio-menu-control > .studio-menu-button {
+  width: 100%;
   height: 100%;
 }
 
-.build-chat-dock[data-state='chat'] .build-chat-messages:not(.build-chat-voice) {
-  flex: 1;
-  max-height: none;
-}
-
 .build-chat-panel-head,
-.build-chat-chat-head,
 .build-chat-queued-actions {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.build-chat-panel-head,
-.build-chat-chat-head {
+.build-chat-panel-head {
   justify-content: space-between;
   margin-bottom: 8px;
-}
-
-.build-chat-chat-head.ogm-pinned-nav {
-  position: sticky;
-  top: 0;
-  z-index: 2;
 }
 
 .build-chat-tabs,
@@ -61,25 +69,15 @@
   z-index: 2;
 }
 
-.build-chat-panel h3,
-.build-chat-chat-head h3 {
+.build-chat-panel-head h3 {
   margin: 0;
   font: 700 calc(17px * var(--ogm-text-scale, 1)) var(--display);
 }
 
 .build-chat-native-conversation {
+  flex: 1;
   min-width: 0;
-}
-
-.build-chat-dock[data-state='chat'] .build-chat-chat-head {
-  padding-right: 124px;
-}
-
-.build-chat-chat-head h3 {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-height: 0;
 }
 
 .build-chat-summary {
@@ -175,10 +173,6 @@
   margin-inline: -2px;
 }
 
-.build-chat-landscape-list {
-  display: none;
-}
-
 /* Isolate the root scroll view from iOS Safari's scroll-edge chrome while the
    chat fills the viewport. Messages continue to scroll inside the dock. */
 @supports (-webkit-touch-callout: none) {
@@ -202,7 +196,7 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 600px), (orientation: landscape) and (max-height: 540px) {
   .app-chrome:has(.build-chat-dock[data-state='chat']) .studio-logo {
     display: none;
   }
@@ -222,51 +216,25 @@
     border-radius: 0;
   }
 
+  .build-chat-dock[data-state='chat'] .build-chat-panel.ticket-chat {
+    padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+    background: var(--ogm-ground-night);
+  }
+
+  .build-chat-panel > .canvas-glow-backdrop {
+    display: block;
+  }
+
+  .app-chrome:has(.build-chat-dock > .ticket-chat) > div.studio-menu-control {
+    top: calc(var(--safe-t) + 14px);
+    right: calc(var(--safe-r) + 14px);
+  }
+}
+
+@media (max-width: 600px) {
   .build-chat-messages {
     max-height: none;
     flex: 1;
-  }
-}
-
-@media (max-width: 440px) {
-  .build-chat-dock[data-state='chat'] .build-chat-chat-head:has(.glass-composer-cost.warn) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto 124px;
-    padding-right: 0;
-  }
-
-  .build-chat-dock .build-chat-chat-head .glass-composer-cost-pills {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (orientation: landscape) and (max-height: 540px) {
-  .build-chat-dock[data-state='chat'] {
-    inset: 0;
-    align-items: stretch;
-  }
-
-  .build-chat-dock[data-state='chat'] .build-chat-panel {
-    width: 100%;
-    max-width: none;
-    height: 100svh;
-    max-height: none;
-    padding: max(12px, var(--safe-t)) max(12px, var(--safe-r)) max(12px, var(--safe-b)) max(12px, var(--safe-l));
-    border: 0;
-    border-radius: 0;
-  }
-
-  .build-chat-chat-layout {
-    height: 100%;
-    display: grid;
-    grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.4fr);
-    gap: 12px;
-  }
-
-  .build-chat-landscape-list {
-    min-height: 0;
-    display: block;
-    overflow-y: auto;
   }
 }
 

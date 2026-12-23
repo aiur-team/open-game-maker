@@ -54,6 +54,16 @@ export async function publishedSnapshotWithRelease(
   }
 }
 
+/** Only the live version may be opened by its release: an older, failed or unknown one is a 404. */
+export function requirePlayableRelease(deps: AppDeps, game: GameRow, buildId: string, releaseId: string): void {
+  if (
+    game.publishedReleaseId !== releaseId ||
+    releaseFailed(deps, releaseId) ||
+    currentPublishedBuild(deps, game.id) !== buildId
+  )
+    throw new HttpError(404, 'build_not_found');
+}
+
 export async function publishedSnapshotForPlay(
   deps: AppDeps,
   source: BaseDocSource,
@@ -61,12 +71,7 @@ export async function publishedSnapshotForPlay(
   buildId: string,
   releaseId: string,
 ) {
-  if (
-    game.publishedReleaseId !== releaseId ||
-    releaseFailed(deps, releaseId) ||
-    currentPublishedBuild(deps, game.id) !== buildId
-  )
-    throw new HttpError(404, 'build_not_found');
+  requirePlayableRelease(deps, game, buildId, releaseId);
   const snapshot = await publishedSnapshotWithRelease(deps, source, game.id, buildId);
   if (snapshot.releaseId !== releaseId) throw new HttpError(404, 'build_not_found');
   return snapshot;

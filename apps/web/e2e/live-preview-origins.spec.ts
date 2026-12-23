@@ -140,18 +140,19 @@ async function expectGame(page: Page, place: Page | Locator | FrameLocator, stac
 }
 
 const UNREACHABLE = 'This only works on the private preview.';
-const previewCard = (page: Page) => page.getByRole('region', { name: 'Preview for ticket 77' });
-const publishedCard = (page: Page) => page.getByRole('region', { name: 'Review for ticket publish' });
-const play = (place: Page | FrameLocator, timeout?: number) =>
-  place.getByRole('button', { name: 'Play', exact: true }).click({ timeout });
+const previewCard = (page: Page) => page.getByRole('region', { name: 'Preview for task 77' });
+const publishedCard = (page: Page) => page.getByRole('region', { name: 'Review for task publish' });
+const play = (place: Page | Locator | FrameLocator) => place.getByRole('button', { name: 'Play', exact: true }).click();
+/** A review's published build plays once its option is opened large. */
 async function playPublished(page: Page) {
-  const slice = publishedCard(page).locator('iframe.review-slice');
-  /* The cards above can still grow and push this one out of view, and a click inside a frame doesn't scroll the page. */
-  await expect(async () => {
-    await slice.scrollIntoViewIfNeeded();
-    await play(slice.contentFrame(), 2_000);
-  }).toPass();
-  return slice.contentFrame();
+  await publishedCard(page)
+    .getByRole('button', { name: /^Open .: Playable build$/u })
+    .click();
+  const viewer = page.getByRole('dialog', { name: 'Playable build' });
+  await play(viewer);
+  const slice = viewer.locator('iframe.review-slice').contentFrame();
+  await play(slice);
+  return slice;
 }
 const naturalWidth = (image: Element) => (image as HTMLImageElement).naturalWidth;
 /** Seconds of a clip that were really played. In WebKit on Linux, `currentTime` can stay 0 once a short clip starts over. */
@@ -160,6 +161,13 @@ const played = (clip: Element) => {
   return parts.length > 0 ? parts.end(parts.length - 1) : 0;
 };
 const answer = (json: unknown) => (route: Route) => route.fulfill({ json });
+
+/** A review's clip plays once its option is opened large. */
+async function openClip(page: Page) {
+  const round = page.getByRole('region', { name: 'Review for task 78' });
+  await round.getByRole('button', { name: 'Open B: Option B' }).click();
+  return page.getByRole('dialog', { name: 'Option B' }).locator('video');
+}
 
 /** The agents' own server isn't part of this stack. It only names the task here; the preview itself is real. */
 async function agentsNameTheTask(page: Page, { stack, game }: World) {
@@ -224,6 +232,7 @@ test('a preview plays in the review list, behind its picture until then', async 
   });
   const answered = [stack.gamesOrigin, stack.assetOrigin].map((origin) => page.waitForResponse(`${origin}/healthz`));
   await page.goto(`${stack.appOrigin}/test-game/review`);
+  await play(previewCard(page));
   await Promise.all(answered);
   const cover = previewCard(page).locator('.frame-cover');
   await expect.poll(() => cover.locator('img').evaluate(naturalWidth)).toBeGreaterThan(0);
@@ -238,22 +247,24 @@ test('a preview plays for an admin who does not own the game', async ({ world: {
   try {
     const page = await device('peer');
     await page.goto(`${stack.appOrigin}/test-game/review`);
+    await play(previewCard(page));
     await expectGame(page, previewCard(page), stack);
   } finally {
     stack.system.setAccountRole('peer@example.test', 'player');
   }
 });
 
-test('a preview plays under Tasks', async ({ world, device }) => {
+test('a preview plays under Requests', async ({ world, device }) => {
   const page = await device();
   await agentsNameTheTask(page, world);
   await page.goto(`${world.stack.appOrigin}/all`);
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('button', { name: /^Tasks, .* open$/u }).click();
+  await page.getByRole('button', { name: /^Requests, .* open$/u }).click();
   await page
     .getByRole('dialog', { name: 'Tasks' })
-    .getByRole('button', { name: /ticket 77/u })
+    .getByRole('button', { name: /task 77/u })
     .click();
+  await play(previewCard(page));
   await expectGame(page, previewCard(page), world.stack);
 });
 
@@ -263,6 +274,7 @@ test('a preview plays in the chat of its task', async ({ world, device }) => {
   await page.goto(`${world.stack.appOrigin}/all/activity?game=${world.game.gameId}`);
   await page.getByRole('button', { name: /Forest road/u }).click();
   await expect(page.getByRole('dialog', { name: 'Forest road' })).toBeVisible();
+  await play(previewCard(page));
   await expectGame(page, previewCard(page), world.stack);
 });
 
@@ -273,6 +285,8 @@ test('a playable option plays in its review card', async ({ world: { stack }, de
     { id: 'fast', label: 'Fast', playable: { scenario: 'speed=fast', seconds: 30 } },
   ]);
   await page.goto(`${stack.appOrigin}/test-game/review/1`);
+  await page.getByRole('button', { name: 'Open A: Slow' }).click();
+  await play(page.getByRole('dialog', { name: 'Slow' }));
   await expectGame(page, page, stack, cloudflare(stack));
 });
 
@@ -300,10 +314,9 @@ test('a link to one preview and a live build play on their pages', async ({ worl
 test('the pictures and clips of a review load', async ({ world: { stack, media }, device }) => {
   const page = await device();
   await page.goto(`${stack.appOrigin}/test-game/review`);
-  const round = page.getByRole('region', { name: 'Review for ticket 78' });
+  const round = page.getByRole('region', { name: 'Review for task 78' });
   await expect.poll(() => round.locator('img').first().evaluate(naturalWidth)).toBeGreaterThan(0);
-  const clip = round.locator('video');
-  await clip.scrollIntoViewIfNeeded();
+  const clip = await openClip(page);
   await expect.poll(() => clip.evaluate(played)).toBeGreaterThan(0);
   /* An iPhone asks for a clip in parts, and plays none from a server that sends the whole file each time. Other
      browsers may start with the whole file, so the test asks for a part itself. */
@@ -341,14 +354,14 @@ test('pictures and clips load even when the pass for them comes late', async ({ 
   const files = `${stack.assetOrigin}/api/v1/artifacts/media/`;
   const asked = page.waitForRequest((request) => request.url().startsWith(files));
   await page.goto(`${stack.appOrigin}/test-game/review`);
+  await play(previewCard(page));
   expect((await asked).url()).not.toContain('ogm_pass=');
   release();
   /* A picture that counts as broken makes room for the one of the games' server, for good. */
   const picture = previewCard(page).locator('.frame-cover img');
   await expect.poll(() => picture.evaluate(naturalWidth)).toBeGreaterThan(0);
   expect(await picture.getAttribute('src')).toMatch(new RegExp(`^${files}.*[?&]ogm_pass=`, 'u'));
-  const clip = page.getByRole('region', { name: 'Review for ticket 78' }).locator('video');
-  await clip.scrollIntoViewIfNeeded();
+  const clip = await openClip(page);
   await expect.poll(() => clip.evaluate(played)).toBeGreaterThan(0);
 });
 
@@ -362,14 +375,17 @@ for (const [server, how, name] of [
     try {
       const page = await device();
       await page.goto(`${stack.appOrigin}/test-game/review`);
+      /* The card says it before anyone presses Play. */
+      await expect(previewCard(page).getByText(UNREACHABLE)).toBeVisible({ timeout: 20_000 });
+      await play(previewCard(page));
       const cover = previewCard(page).locator('.frame-cover');
       /* The frame itself gives up only after 10 to 35 seconds. */
-      await expect(cover).toHaveText(UNREACHABLE, { timeout: 20_000 });
+      await expect(cover).toHaveText(UNREACHABLE, { timeout: 5_000 });
       /* Each of the two servers has the still, so losing one leaves it in place. */
       await expect.poll(() => cover.locator('img').evaluate(naturalWidth)).toBeGreaterThan(0);
       /* A published build comes from Cloudflare (#3324). It needs neither of the two, so its card gives no such reason. */
-      await expectGame(page, await playPublished(page), stack, cloudflare(stack));
       await expect(publishedCard(page).getByText(UNREACHABLE)).toHaveCount(0);
+      await expectGame(page, await playPublished(page), stack, cloudflare(stack));
     } finally {
       cutOff.clear();
     }
@@ -405,6 +421,7 @@ test('someone without access gets no preview and none of its files', async ({ wo
     files.set(url.href, response.request().method());
   });
   await owner.goto(`${stack.appOrigin}/test-game/review`);
+  await play(previewCard(owner));
   await expectGame(owner, previewCard(owner), stack);
   await owner.goto(live);
   await expectGame(owner, owner, stack);

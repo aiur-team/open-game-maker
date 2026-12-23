@@ -6,12 +6,13 @@ import {
   heartbeatLease,
   NO_BUILD_ID,
   postTransaction,
-  resetInstanceCount,
   releaseLease,
   type DesignSnapshot,
   type ScenerySource,
 } from './api';
+import { designApi } from './design-api';
 import type { GameFrameController } from './frame';
+import { showDesign } from './frame-designs';
 import { LeaseController } from './lease';
 import { bootstrapScenery } from './scenery-bootstrap';
 import { editorSfx } from './sfx';
@@ -30,6 +31,8 @@ type Options = {
   previewOnly?: boolean;
   source?: ScenerySource;
   frameRef: RefObject<GameFrameController | undefined>;
+  /** Holds the session that runs. */
+  editing: RefObject<StoreApi<EditorSessionState> | undefined>;
   setAdopted: Dispatch<SetStateAction<Adoption | undefined>>;
 };
 
@@ -43,6 +46,7 @@ export function useEditorSession({
   previewOnly = false,
   source,
   frameRef,
+  editing,
   setAdopted,
 }: Options) {
   const [sessionStore, setSessionStore] = useState<StoreApi<EditorSessionState>>();
@@ -57,7 +61,7 @@ export function useEditorSession({
         if (!active) return;
         const initial = intent ? { ...requestOnlySnapshot, doc: intent.doc } : requestOnlySnapshot;
         if (source) frameRef.current?.applyDesign(initial.rev, initial.doc, []);
-        const editor = createSession(gameId, branch, 'preview', 0, initial, frameRef, previewOnly, () => active);
+        const editor = createSession(gameId, branch, 'preview', null, initial, frameRef, previewOnly, () => active);
         if (!previewOnly) editor.setState({ readOnly: true });
         setSessionStore(editor);
       })().catch(() => {
@@ -88,7 +92,7 @@ export function useEditorSession({
     const lease = new LeaseController({
       api: {
         acquire: () => acquireLease(gameId, branch, sessionId),
-        heartbeat: (token) => heartbeatLease(gameId, branch, sessionId, token),
+        heartbeat: (token, signal) => heartbeatLease(gameId, branch, sessionId, token, signal),
         release: (token) => releaseLease(gameId, branch, sessionId, token),
       },
       onLost: (holder) => {
@@ -99,8 +103,7 @@ export function useEditorSession({
         }
       },
       onError: () => {
-        if (!active) return;
-        setEditStartup(editor === undefined ? 'not-saved' : 'retrying');
+        if (active) setEditStartup(editor === undefined ? 'not-saved' : 'retrying');
       },
       onRecovered: () => {
         if (active && editor !== undefined) setEditStartup(undefined);
@@ -140,7 +143,7 @@ export function useEditorSession({
         }
         if (!active) return;
         frameRef.current?.applyDesign(initial.rev, initial.doc, []);
-        editor = createSession(gameId, branch, sessionId, result.lease.token, initial, frameRef, false, () => active);
+        editor = createSession(gameId, branch, sessionId, lease, initial, frameRef, false, () => active);
         setSessionStore(editor);
         setEditStartup(undefined);
         stream = connectTransactionStream({
@@ -158,19 +161,17 @@ export function useEditorSession({
     return () => {
       active = false;
       stream?.close();
+      editor?.getState().leave();
       void lease.stop();
       setSessionStore(undefined);
     };
   }, [activeSnapshot, requestOnlySnapshot, previewOnly, branch, gameId, mode, role, source, frameRef, setAdopted]);
 
   useEffect(() => {
-    if (sessionStore === undefined) {
-      setSessionView(undefined);
-      return;
-    }
-    setSessionView(sessionStore.getState());
-    return sessionStore.subscribe((state) => setSessionView(state));
-  }, [sessionStore]);
+    editing.current = sessionStore;
+    setSessionView(sessionStore?.getState());
+    return sessionStore?.subscribe((state) => setSessionView(state));
+  }, [editing, sessionStore]);
 
   return { sessionStore, sessionView, editStartup };
 }
@@ -179,7 +180,7 @@ function createSession(
   gameId: string,
   branch: string,
   sessionId: string,
-  leaseToken: number,
+  lease: LeaseController | null,
   snapshot: DesignSnapshot,
   frameRef: RefObject<GameFrameController | undefined>,
   previewOnly = false,
@@ -188,20 +189,18 @@ function createSession(
   let previewRev = snapshot.rev;
   return createEditorSession({
     sessionId,
-    leaseToken,
+    leaseToken: lease?.token ?? 0,
     snapshot,
     ephemeral: previewOnly,
     isActive,
-    api: {
-      postTransaction: (body, signal) =>
-        previewOnly
-          ? Promise.resolve({ ok: true as const, rev: ++previewRev })
-          : postTransaction(gameId, branch, body, signal),
-      getSnapshot: (signal) => getDesignSnapshot(gameId, branch, signal),
-      resetInstances: previewOnly ? undefined : (body) => resetInstanceCount(gameId, branch, body),
-    },
+    api: lease
+      ? designApi(gameId, branch, lease)
+      : {
+          postTransaction: async () => ({ ok: true, rev: ++previewRev }),
+          getSnapshot: (signal) => getDesignSnapshot(gameId, branch, signal),
+        },
     applyDesign: (doc, patches, rev, refused) => {
-      if (isActive?.() !== false) frameRef.current?.applyDesign(rev, doc, patches, refused);
+      if (isActive?.() !== false) showDesign(frameRef.current, rev, doc, patches, refused);
     },
     sound: editorSfx,
   });

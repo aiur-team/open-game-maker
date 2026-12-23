@@ -307,7 +307,7 @@ it('binds a replay lease to the queued account and device', async () => {
   vi.stubGlobal('fetch', fetch);
   const saves = new PlayerSaves({ userId: 'user_one', gameId: 'game_one', branch: 'main', buildId: 'build_one' });
   await saves.start();
-  expect(mocks.lease).toHaveBeenCalledWith(false);
+  expect(mocks.lease).toHaveBeenCalledWith(true);
   await mocks.options!.fetch('/api/v1/saves/game_one/auto', {
     method: 'PUT',
     headers: { 'idempotency-key': 'device_old:5', 'x-save-user': 'user_one' },

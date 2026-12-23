@@ -193,12 +193,6 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
     left: calc(max(10px, var(--safe-l)) + 62px);
   }
 }
-/* On a phone the open asset picker puts its Back here, and it has an Undo of its own. */
-@media (max-width: 600px) {
-  body:has(.editor-asset-picker-overlay) .editor-play-zone:not(.editor-top) > .editor-history {
-    visibility: hidden;
-  }
-}
 
 /* Not positioned: the editor's chrome anchors to the workspace, not to this button. */
 .edit-workspace-editor {
@@ -275,12 +269,15 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   color: var(--surface-deep);
 }
 
-/* ChatA.dc.html's `.chat-thread`: bubbles stand 14px from the sides, the lines of a live call too once it is over. */
 .edit-workspace-chat .build-chat-messages {
   flex: 1;
   min-height: 0;
-  padding-inline: 14px;
   overflow-y: auto;
+}
+/* ChatA.dc.html's `.chat-thread`: bubbles stand 14px from the sides, the lines of a live call too once it is over.
+   A task's thread has its own sides in ticket-chat.css. */
+.edit-workspace-chat .build-chat-messages:not(.history-thread) {
+  padding-inline: 14px;
 }
 
 .edit-workspace-editor .editor-chrome {

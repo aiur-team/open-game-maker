@@ -1,0 +1,58 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { GameTool } from './GameTools';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const owner = { email: 'owner@example.test', name: 'Owner', userId: 'owner', role: 'admin', access: 'edit' };
+const added = { email: 'added@example.test', name: null, userId: null, role: 'player', access: 'play' };
+
+function openAccess(invited: string[] | undefined) {
+  const list = { users: [owner, added], ...(invited && { invited }) };
+  const fetcher = vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === '/api/v1/invites' && init?.method === 'POST')
+      list.invited = [...(list.invited ?? []), (JSON.parse(String(init.body)) as { email: string }).email];
+    return new Response(JSON.stringify(path === '/api/v1/invites' ? {} : list), {
+      headers: { 'content-type': 'application/json' },
+    });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <GameTool tool="access" game={{ id: 'g1', ownerId: 'owner', canManageAccess: true }} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+/* #3967: the host sent an invite and could not find it in the game. */
+it('shows a friend under Invited as soon as the invitation is sent', async () => {
+  openAccess([]);
+  const before = await screen.findByRole('list', { name: 'Invited' });
+  expect(within(before).getAllByRole('listitem')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Invite by email' }));
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'friend@example.test' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
+
+  const row = await screen.findByText('friend@example.test');
+  const invited = screen.getByRole('list', { name: 'Invited' });
+  expect(invited).toContainElement(row);
+  expect(row.closest('li')).toHaveTextContent('Invited · Player');
+  expect(screen.getByText('Invited', { selector: '.mf-access-section' })).toHaveTextContent('Invited 2');
+  // The switch would change nothing before the friend has opened the email.
+  expect(within(row.closest('li')!).queryByRole('group')).toBeNull();
+  expect(within(invited).getByRole('group', { name: 'added@example.test access' })).toBeVisible();
+});
+
+it('works with a server that names no invitations yet', async () => {
+  openAccess(undefined);
+  await waitFor(() => expect(screen.getByRole('list', { name: 'Invited' })).toBeVisible());
+  expect(within(screen.getByRole('list', { name: 'Invited' })).getAllByRole('listitem')).toHaveLength(1);
+});

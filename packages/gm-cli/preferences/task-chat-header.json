@@ -1,0 +1,15 @@
+{
+  "id": "task-chat-header",
+  "date": "2026-12-22",
+  "quote": "if we load the logo in the header, we can remove the text game name. once an agent chat has established a preview screenshot, either defined in the ticket or by the agent, replace the game logo with the preview screenshot relevant to the work of the ticket. Add the concise ticket title like \"Fix door angles\" so the user knows which chat theyre talking to.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7933650007",
+  "scope": "role:ui",
+  "topic": "task-chat-header",
+  "value": "task-title-over-the-task-screenshot-no-game-name",
+  "owner_ticket": 2956,
+  "check": {
+    "kind": "review-only",
+    "reason": "Choosing a picture that shows the work, and a title that stays readable over it, needs a look; compare task chats with and without a screenshot at each viewport."
+  },
+  "status": "active"
+}
