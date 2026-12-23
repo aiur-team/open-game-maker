@@ -100,7 +100,7 @@ async function watch(page) {
 }
 
 /** Opens the game's page and waits until the game runs. Returns how long that took. */
-async function openGame(page, address, openMs, failure) {
+export async function openGame(page, address, openMs, failure) {
   const failed = page.getByRole('button', { name: 'Try again' }).or(page.getByText(/^This game isn’t available/u));
   const started = Date.now();
   await page.goto(address, { waitUntil: 'domcontentloaded' });
