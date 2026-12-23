@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 vi.mock('../features/bug-report', () => ({ captureError: vi.fn() }));
 
+import { captureError } from '../features/bug-report';
 import { ScreenErrorBoundary } from './ScreenErrorBoundary';
 
 function Crash(): never {
@@ -70,4 +71,68 @@ it('opens the editor again after its Resources crashed', () => {
   expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
   fireEvent.click(screen.getByRole('link', { name: 'Back' }));
   expect(screen.getByText('Editor')).toBeVisible();
+});
+
+it('reopens a crashed Games screen from "Your games", and offers Try again if it crashes once more', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  let broken = true;
+  function Games() {
+    if (broken) throw new Error('boom');
+    return <p>Library</p>;
+  }
+  render(
+    <MemoryRouter initialEntries={['/all']}>
+      <ScreenErrorBoundary>
+        <Games />
+      </ScreenErrorBoundary>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('link', { name: 'Your games' }));
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  broken = false;
+  fireEvent.click(screen.getByRole('link', { name: 'Your games' }));
+  expect(screen.getByText('Library')).toBeVisible();
+});
+
+it('leads from a crash to the Games screen without its first game, which may be what crashed', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  // Like the real screen in a wide window, this opens its first game by itself unless it is told not to.
+  function Games() {
+    const state = useLocation().state as { spotlightDismissed?: boolean } | null;
+    if (!state?.spotlightDismissed) throw new Error('boom');
+    return <p>Library</p>;
+  }
+  render(
+    <MemoryRouter initialEntries={['/all']}>
+      <ScreenErrorBoundary>
+        <Games />
+      </ScreenErrorBoundary>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('link', { name: 'Your games' }));
+  expect(screen.getByText('Library')).toBeVisible();
+});
+
+it('reports a crash that a navigation caused once, and waits to be asked before trying again', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.mocked(captureError).mockClear();
+  let broken = true;
+  function Games() {
+    if (useLocation().search && broken) throw new Error('boom');
+    return <p>Library</p>;
+  }
+  render(
+    <MemoryRouter initialEntries={['/all']}>
+      <Link to="/all?spotlight=g_1">Spotlight</Link>
+      <ScreenErrorBoundary>
+        <Games />
+      </ScreenErrorBoundary>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('link', { name: 'Spotlight' }));
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  expect(captureError).toHaveBeenCalledTimes(1);
+  broken = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(screen.getByText('Library')).toBeVisible();
 });

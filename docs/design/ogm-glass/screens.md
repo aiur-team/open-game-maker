@@ -74,6 +74,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Home desktop / landscape | [HomeDesktop](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-HomeDesktop), [HomeLandscape](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-HomeLandscape) | existing | `/all` | #1419 |
 | Editor desktop / landscape | [EditorDesktop](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-EditorDesktop), [EditorLandscape](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-EditorLandscape) | existing + Monday chat | EditWorkspace | #1420, #1450 |
 | Pause landscape | [PauseLandscape](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseLandscape) | existing | game-menu/family | #1420, #2155 |
+| Unknown address, no access, crashed screen | none; one line, "Your games" and, after a crash, "Try again" | existing | `routes/play/DeadEnd.tsx`: the `/*` route, links without access, `ScreenErrorBoundary` inside the app chrome and each route's `errorElement` outside it | #3652, #3894 |
 
 Instance users have a Player, Maker, or Admin type. An owner sets Hide, Play, or Edit for each user on each game;
 Player users cannot receive Edit access. Maker type permits creating games but does not itself grant access to
