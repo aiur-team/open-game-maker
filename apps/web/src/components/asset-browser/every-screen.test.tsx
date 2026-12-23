@@ -44,7 +44,7 @@ const music = {
 const pictures = packAssets('Knight', 'sprite', 3);
 const sounds = packAssets('Rain', 'music', 3, { source: '/api/catalog/media/rain.ogg' });
 const screens: [name: string, assets: typeof pictures, open: () => void][] = [
-  ['New Game’s look step', pictures, () => openStep('visual', 'pixel')],
+  ['New Game’s assets step', pictures, () => openStep('visual', 'pixel')],
   ['New Game’s sound step', sounds, () => openStep('audio', 'music')],
   ['the catalogue', pictures, () => open(<CatalogueScreen />, '/all/catalogue?game=game&browse=visual&browse=pixel')],
   [
@@ -113,7 +113,7 @@ it.each(screens)(
   },
 );
 
-// New Game's look step has no search field: Kevin approved it that way (#3366).
+// New Game's assets step has no search field: Kevin approved it that way (#3366).
 it.each(screens.slice(1))(
   'searches the assets in %s as on every other screen',
   { timeout: 30_000 },
