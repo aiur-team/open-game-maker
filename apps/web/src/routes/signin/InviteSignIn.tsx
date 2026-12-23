@@ -1,16 +1,27 @@
 import type { FormEvent } from 'react';
 
 import { InstanceLogo } from '../../app/InstanceLogo';
-import { GlassBoardButton, GlassBoardInput, GlassTag } from '../../components/glass';
+import { GlassBoardButton, GlassBoardInput } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { TOWN_POSTER } from '../title/TitleTown';
 import './invite-signin.css';
+
+/** What an invitation lets its friend do, as the allow list names it (player, maker, admin). */
+export type InviteRole = 'player' | 'maker' | 'admin';
+
+// Kevin, 2026-12-23: the heading names the invite's role; the board's role tags read as confusing and are left out.
+const heading: Record<InviteRole, string> = {
+  player: 'You’re invited to play',
+  maker: 'You’re invited to make games',
+  admin: 'You’re invited as an admin',
+};
 
 /**
  * Sign-in for somebody who opened an invite (Join.dc.html, #3946). It only draws: SignInScreen sends the same link and
  * starts the same passkey sign-in as on its own card.
  */
 export function InviteSignIn({
+  role,
   email,
   pending,
   error,
@@ -18,6 +29,7 @@ export function InviteSignIn({
   onSubmit,
   onPasskey,
 }: {
+  role: InviteRole;
   email: string;
   pending: 'magic-link' | 'passkey' | 'google' | null;
   error: string;
@@ -40,15 +52,7 @@ export function InviteSignIn({
           height="554"
         />
         <form className="pane ji-card" onSubmit={onSubmit}>
-          <h1>You’re invited</h1>
-          <div>
-            <GlassTag className="ji-tag">
-              <svg viewBox="0 0 24 24" width={16} height={16} aria-hidden="true">
-                <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
-              </svg>
-              Play
-            </GlassTag>
-          </div>
+          <h1>{heading[role]}</h1>
           <div className="field">
             <label htmlFor="signin-email">Email</label>
             <GlassBoardInput

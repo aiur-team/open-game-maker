@@ -11,6 +11,7 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock('../../lib/api/auth', () => auth);
 
+import { InviteSignIn } from './InviteSignIn';
 import { SignInScreen } from './SignInScreen';
 
 beforeEach(() => {
@@ -38,10 +39,10 @@ it.each([
   ['an emailed invite', '/welcome?invite=invite-1'],
 ])('welcomes a friend from %s and signs them in as the plain page does', async (_what, next) => {
   open(next);
-  expect(await screen.findByRole('heading', { name: 'You’re invited' })).toBeVisible();
+  // Kevin, 2026-12-23: the heading says what the invite is for, and no role tag sits under it.
+  expect(await screen.findByRole('heading', { name: 'You’re invited to play' })).toBeVisible();
   expect(screen.queryByText(/Access is by invitation/)).toBeNull();
-  // Invites only let people play, so the board's "Make games" is left out.
-  expect(screen.getByText('Play')).toBeVisible();
+  expect(screen.queryByText('Play')).toBeNull();
   expect(screen.queryByText('Make games')).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Join with a passkey' }));
@@ -55,6 +56,16 @@ it.each([
   expect(auth.authClient.signIn.magicLink.mock.calls[0]![0].email).toBe('kim@example.com');
   expect(callback.pathname).toBe('/signin');
   expect(Object.fromEntries(callback.searchParams)).toEqual({ next, magic: '1' });
+});
+
+// Each allow-list role gets its own words, so a maker or an admin knows what they were asked to do.
+it.each([
+  ['player', 'You’re invited to play'],
+  ['maker', 'You’re invited to make games'],
+  ['admin', 'You’re invited as an admin'],
+] as const)('names the %s role in the heading', (role, words) => {
+  render(<InviteSignIn role={role} email="" pending={null} error="" onEmail={vi.fn()} onSubmit={vi.fn()} />);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(words);
 });
 
 it('says what went wrong and lets the friend try again', async () => {

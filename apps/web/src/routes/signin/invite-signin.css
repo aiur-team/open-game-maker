@@ -42,12 +42,6 @@
   font: 700 calc(30px * var(--ogm-text-scale, 1)) / 1.1 var(--display);
   letter-spacing: 0.005em;
 }
-.ji-card .ji-tag {
-  background: var(--card-fill-hi);
-}
-.ji-tag svg {
-  color: var(--green);
-}
 /* The board's buttons here take the page's own text (glass.css:19). */
 .ji-card .btn {
   font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--body);
