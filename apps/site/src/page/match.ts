@@ -1,7 +1,7 @@
 // "Play together, live": one film holds the four screens side by side, so the phones always stay in step. It loads when
 // the section comes near, stops when it leaves, and never starts when motion is reduced: then the stills stay.
 const section = document.getElementById('live')!;
-const shots = [...section.querySelectorAll<HTMLElement>('.hv-shot')];
+const shots = [...section.querySelectorAll<HTMLElement>('.dv-phone')];
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (!still && 'requestVideoFrameCallback' in HTMLVideoElement.prototype) {

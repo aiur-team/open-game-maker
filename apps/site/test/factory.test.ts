@@ -6,16 +6,16 @@ import { describe, expect, it } from 'vitest';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const page = new JSDOM(readFileSync(`${dist}/index.html`, 'utf8')).window.document;
-const sections = [...page.querySelectorAll('.hv-sec')];
-const items = (id: string) => [...page.querySelectorAll(`#${id} li`)].map((item) => item.textContent?.trim());
+const sections = [...page.querySelectorAll('.ow-sec')];
+const items = (id: string) => [...page.querySelectorAll(`#${id} .ow-parts li`)].map((item) => item.textContent?.trim());
 
 describe('home page', () => {
   it('tells the story in the order the creator asked for (#3747)', () => {
     expect([...page.querySelectorAll('h1')].map((title) => title.textContent)).toEqual([
       'Game Factory that Supports Humans',
     ]);
-    expect(page.querySelector('#top .hv-sub')?.textContent).toBe('Humans bring art, agents bring code');
-    expect(page.querySelector('#top .hv-wrap > img')?.getAttribute('alt')).toBe('Open Game Maker');
+    expect(page.querySelector('#top .sub')?.textContent).toBe('Humans bring art, agents bring code');
+    expect(page.querySelector('#top .ow-cover > img')?.getAttribute('alt')).toBe('Open Game Maker');
     expect(sections.map((section) => [section.id, section.querySelector('h1, h2')?.textContent])).toEqual([
       ['top', 'Game Factory that Supports Humans'],
       ['create', 'Create a game'],
@@ -25,7 +25,7 @@ describe('home page', () => {
       ['editor', 'Get your hands dirty'],
       ['factory', 'Oversee the Software Factory'],
       ['review', 'Continuous review'],
-      ['live', 'Play\u00a0together, live'],
+      ['live', 'Play together, live'],
       ['devices', 'Every screen'],
     ]);
   });
@@ -34,18 +34,17 @@ describe('home page', () => {
     expect(items('assets')).toContain('Generate assets that match the rest of your game.');
     expect(items('games')).toContain('Import an open source game into the engine and play it from the launcher.');
     expect(items('games')).toContain('Play your games on Steam Deck.');
-    for (const list of page.querySelectorAll('.hv-copy ul:not(.hv-styles), .hv-more ul'))
-      expect(list.children.length).toBeLessThanOrEqual(3);
+    for (const list of page.querySelectorAll('.ow-parts')) expect(list.children.length).toBeLessThanOrEqual(3);
   });
 
   it('shows one device per section, four for the four player match, and several in Every screen', () => {
-    expect(sections.map((section) => section.querySelectorAll('.hv-dev').length)).toEqual([
+    expect(sections.map((section) => section.querySelectorAll('.dv-phone, .dv-lap, .dv-tab, .wide').length)).toEqual([
       0, 1, 1, 1, 1, 1, 0, 0, 4, 4,
     ]);
   });
 
   it('gives every picture words, sizes and lazy loading, and ships each size', () => {
-    const pictures = [...page.querySelectorAll('.hv-shot img, .hv-options img')];
+    const pictures = [...page.querySelectorAll('.dv-phone img, .dv-lap img, .dv-tab img, .wide img, .r-opt img')];
     expect(pictures).toHaveLength(16);
     for (const picture of pictures) {
       expect(picture.getAttribute('alt')).toMatch(/\S/);
@@ -70,7 +69,7 @@ describe('home page', () => {
   it('ends in Every screen, with the two ways in', () => {
     expect(page.querySelector('main')!.lastElementChild!.id).toBe('devices');
     expect(
-      [...page.querySelectorAll('#devices .hv-acts a')].map((link) => [
+      [...page.querySelectorAll('#devices .x-acts a')].map((link) => [
         link.textContent?.trim(),
         link.getAttribute('href'),
       ]),
@@ -81,11 +80,13 @@ describe('home page', () => {
   });
 
   it('gives each section a colour of its own in both modes, the whole rainbow down the page', () => {
-    const css = readFileSync(`${dist}/home/home.css`, 'utf8');
-    const names = ['top', 'talk', 'assets', 'games', 'edit', 'hands', 'factory', 'review', 'live', 'screens'];
-    for (const name of names) {
-      const colours = [...css.matchAll(new RegExp(`--hv-${name}: (#[0-9a-f]{6});`, 'g'))].map(([, colour]) => colour);
-      expect(new Set(colours).size, name).toBe(2);
-    }
+    const css = readFileSync(`${dist}/home/home-v4.css`, 'utf8');
+    const names = ['top', 'create', 'assets', 'games', 'edit', 'editor', 'factory', 'review', 'live', 'screens'];
+    const colour = (pattern: string) => names.map((name) => css.match(new RegExp(pattern.replace('NAME', name)))?.[1]);
+    const light = colour('\\.s-NAME \\{\\s*--base: (#[0-9a-f]{6});');
+    const dark = colour("\\.ow\\[data-theme='dark'\\] \\.s-NAME \\{\\s*--deep: (#[0-9a-f]{6});");
+    expect(new Set(light).size).toBe(names.length);
+    expect(new Set(dark).size).toBe(names.length);
+    expect(sections.map((section) => section.classList[1])).toEqual(names.map((name) => `s-${name}`));
   });
 });

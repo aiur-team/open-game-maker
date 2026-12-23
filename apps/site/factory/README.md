@@ -1,14 +1,15 @@
 # Home page
 
-`index.html` is the page at `/`; the build versions its logo URL. Its stylesheet is `public/home/home.css`, with the
-device frames in `devices.css` and the sections about how games get made in `factory.css`; its only script plays the
-four player film (`src/page/match.ts`). The design is the page "Home page v3" on the "makeopen.games website" canvas:
-its boards, light and dark, are generated from these two files, and sizes follow the `.hv` container, so a board and a phone of the same
-width lay out the same.
+`index.html` is the page at `/`; the build versions its logo URL. Its stylesheet is `public/home/home-v4.css`, the
+design's own file (formatted by prettier, otherwise unchanged). The design is the page "Home page v4" on the home page design canvas (boards
+HomeV4Desktop and HomeV4Phone, light and dark), approved in round 8; the markup is the boards' markup. The page adds
+only what a live site needs: the font, a skip link, picture sizes with lazy loading, the moon button's script
+(`src/page/theme.ts`) and the four player film (`src/page/match.ts`). Sizes follow the `.ow` container, so a board and a
+phone of the same width lay out the same.
 
 Every picture is a capture of the running app or game, in several widths, listed in `screenshots.json`.
 
-A recording takes the place of a still without moving the page: it goes over the still in the same `.hv-shot` box, loads
+A recording takes the place of a still without moving the page: it goes over the still inside the same phone frame (`.dv-phone`), loads
 when the box comes near, and stays away when motion is reduced. `match.ts` does this for the four player match; core
 #3769 and #3770 are still to come.
 
