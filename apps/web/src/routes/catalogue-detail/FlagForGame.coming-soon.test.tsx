@@ -24,7 +24,7 @@ it('marks only a coming-soon logo fallback in the game picker', () => {
   });
   render(
     <QueryClientProvider client={client}>
-      <FlagForGame asset={{ id: 'a', title: 'Sword', pack: 'Pack' }} onClose={vi.fn()} />
+      <FlagForGame asset={{ id: 'a', name: 'Sword', pack: 'Pack' }} onClose={vi.fn()} />
     </QueryClientProvider>,
   );
 

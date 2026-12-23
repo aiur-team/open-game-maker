@@ -157,6 +157,32 @@ describe('the settings of a category', () => {
     await wait(100);
     expect(slider('Speed').value).toBe('1');
   });
+
+  it('follows an Undo while the change waits for the server', async () => {
+    const { sessionStore, update, onCommand } = openSettings();
+    move('Speed', 3);
+    fireEvent.blur(slider('Speed'));
+    expect(onCommand).toHaveBeenCalledOnce();
+    act(() => sessionStore.setState({ saved: 'retrying' }));
+    update();
+    await wait(100);
+    expect(slider('Speed').value).toBe('3');
+    act(() => sessionStore.setState({ doc: { ...sessionStore.getState().doc, globals: {} } }));
+    update();
+    expect(slider('Speed').value).toBe('1');
+  });
+
+  it('goes back when the change is refused while others wait for the server', async () => {
+    const { sessionStore, update } = openSettings({ onCommand: vi.fn(), session: { saved: 'retrying' } });
+    move('Speed', 3);
+    fireEvent.blur(slider('Speed'));
+    await wait(100);
+    expect(slider('Speed').value).toBe('3');
+    act(() => sessionStore.setState({ error: 'Could not apply this change. Please try again.' }));
+    update();
+    await wait(100);
+    expect(slider('Speed').value).toBe('1');
+  });
 });
 
 describe('a setting the running game has another value for than the design', () => {

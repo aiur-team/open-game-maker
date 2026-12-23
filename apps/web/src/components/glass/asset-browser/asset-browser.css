@@ -24,9 +24,19 @@
 
 .asset-browser-context {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 0 14px 10px;
+}
+/* Under the game's name on a phone, beside it where there is room. */
+.asset-browser-context .catalogue-search {
+  order: 1;
+  flex: 1 0 100%;
+}
+/* Inside the field, because the browser's edge would cut off a ring around it. */
+.asset-browser-context .catalogue-search:has(input:focus-visible) {
+  outline-offset: calc(-1 * var(--ogm-component-focus-width));
 }
 .asset-browser-game {
   display: inline-flex;
@@ -308,68 +318,21 @@
   color: var(--ogm-ink-muted);
 }
 .asset-browser-asset[data-asset-state='disliked'] .catalogue-image,
-.catalogue-scope-tile[data-scope-state='excluded'] .catalogue-image,
 .asset-browser-track[data-asset-state='disliked'] {
   box-shadow:
     0 0 0 3px var(--ogm-role-danger),
     var(--ogm-component-shadow-soft);
 }
 .asset-browser-asset[data-asset-state='disliked'] img,
-.catalogue-scope-tile[data-scope-state='excluded'] img,
 .asset-browser-track[data-asset-state='disliked'] .asset-browser-track-player img {
   opacity: 0.55;
 }
-.asset-browser-asset[data-selected='true'] .catalogue-image,
-.catalogue-scope-tile[aria-pressed='true'] .catalogue-image {
+.asset-browser-asset[data-selected='true'] .catalogue-image {
   background: color-mix(in srgb, var(--asset-browser-accent) 20%, var(--ogm-ground-night-2));
   box-shadow:
     0 0 0 3px var(--asset-browser-accent),
     var(--ogm-component-shadow-soft);
 }
-.asset-browser-marker {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  border-radius: var(--ogm-radius-xs);
-  color: transparent;
-  background: var(--ogm-component-progress-track);
-  box-shadow: inset 0 0 0 2px var(--ogm-ink-muted);
-}
-.asset-browser-marker.is-disliked,
-.asset-browser-marker.is-selected {
-  color: var(--ogm-ink-dark);
-  box-shadow: none;
-}
-.asset-browser-marker.is-disliked {
-  border-radius: 50%;
-  background: var(--ogm-role-danger);
-  box-shadow: var(--ogm-component-shadow-soft);
-}
-.asset-browser-marker.is-selected {
-  background: var(--asset-browser-accent);
-}
-.catalogue-scope-tile {
-  --asset-browser-accent: var(--blue-b);
-}
-.catalogue-scope-tile .catalogue-image {
-  aspect-ratio: 4 / 3;
-  border-color: var(--ogm-ink-rule) var(--catalogue-flag-border-dark);
-}
-.catalogue-scope-tile .asset-browser-marker.is-selected {
-  color: var(--catalogue-on-blue);
-}
-.catalogue-scope-tile .catalogue-name {
-  font-size: calc(15px * var(--ogm-text-scale, 1));
-}
-.catalogue-scope-tile .catalogue-pack {
-  margin-top: -3px;
-  font-size: calc(12px * var(--ogm-text-scale, 1));
-}
-
 .asset-browser-tracks {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -667,6 +630,10 @@
 }
 
 @container (min-width: 650px) {
+  .asset-browser-game ~ .catalogue-search {
+    order: 0;
+    flex: 1 1 0;
+  }
   .asset-browser-results:has(.asset-browser-audio-rail) {
     display: grid;
     grid-template-columns: clamp(234px, 22cqw, 300px) minmax(0, 1fr);
@@ -733,101 +700,9 @@
   }
 }
 
-.asset-browser-dislike-scrim.ogm-glass-scrim {
-  z-index: calc(var(--ogm-component-overlay-z) + 1);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.asset-browser-dislike-sheet.ogm-dialog {
-  inset: auto 0 0;
-  gap: 12px;
-  width: 100%;
-  max-height: calc(100% - 20px);
-  padding: 22px 16px 16px;
-  border-radius: var(--ogm-radius-xl) var(--ogm-radius-xl) 0 0;
-}
-.asset-browser-dislike-sheet.ogm-dialog > h2 {
-  padding: 0;
-}
-.asset-browser-dislike-sheet h2::before {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  width: 44px;
-  height: 5px;
-  border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-component-button-edge);
-  translate: -50% 0;
-  content: '';
-}
-.asset-browser-dislike-heading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.asset-browser-dislike-heading small {
-  display: block;
-  margin-top: 3px;
-  color: var(--ogm-ink-muted);
-  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-}
-.asset-browser-dislike-image {
-  width: 72px;
-  height: 72px;
-  flex: none;
-  overflow: hidden;
-  border-radius: var(--ogm-radius-md);
-  background: var(--ogm-ground-night-2);
-  box-shadow: 0 0 0 3px var(--ogm-role-danger);
-}
-.asset-browser-dislike-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.asset-browser-dislike-image .asset-browser-image-pixel {
-  image-rendering: pixelated;
-}
-.asset-browser-dislike-facts {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--ogm-radius-md);
-  background: var(--card-fill, var(--ogm-component-card-fill-fallback));
-}
-.asset-browser-dislike-facts > div {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font: 700 calc(14px * var(--ogm-text-scale, 1))/1.35 var(--ogm-font-body);
-}
-.asset-browser-dislike-facts svg {
-  flex: none;
-  color: var(--ogm-ink-muted);
-}
-.asset-browser-dislike-facts q {
-  font-style: italic;
-}
-.asset-browser-dislike-actions {
-  display: flex;
-  gap: 8px;
-}
-.asset-browser-dislike-actions .ogm-glass-button {
-  flex: 1;
-}
-
 @container (min-width: 700px) {
   .asset-browser-grid {
     --asset-browser-tile: 160px;
     gap: 16px;
-  }
-}
-
-@media (min-width: 700px) {
-  .asset-browser-dislike-sheet.ogm-dialog {
-    inset: auto 24px 24px auto;
-    width: 420px;
-    border-radius: var(--ogm-radius-xl);
   }
 }

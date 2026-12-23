@@ -11,7 +11,7 @@ import { parseBody } from '../app/validate.js';
 import { authorizedActivityGame, authorizedCreatorReviewGame, authorizedReviewGame } from '../games/authorize.js';
 import { editorBuildUrl, sliceUrl } from '../games/editor-url.js';
 import { answerRound, getRound, latestPublishedPrototypeRound, latestRoundForTicket } from './store.js';
-import { bindReviewEpisode, markReviewAnswered, readReviewEpisode } from './answer-guard.js';
+import { bindReviewEpisode, markReviewAnswered, readReviewEpisode, roundDecisions } from './answer-guard.js';
 import { captureRoundTrack } from './capture-track.js';
 import { logReviewFeedRefresh } from './feed-log.js';
 import { requireCommandOwner } from '../commands/owner.js';
@@ -214,7 +214,7 @@ export default new Hono<ApiBindings>()
           question: round.question,
           works: JSON.parse(round.works) as string[],
           limitations: JSON.parse(round.limitations) as string[],
-          decisionIds: JSON.parse(round.decisionIds) as string[],
+          ...roundDecisions(deps.db, round),
           clipStatus: round.clipStatus,
           sourceTickets: JSON.parse(round.sourceTickets) as string[],
           ...checkedLinks({ candidatePlay, checkedPlay, checkPlay, candidateSlice, checkSlice }),

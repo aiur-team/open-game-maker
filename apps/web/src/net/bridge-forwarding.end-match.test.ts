@@ -1,5 +1,5 @@
-import { gameToHostSchema, type NetServerMessage } from '@ogm/contracts';
-import { expect, it, vi } from 'vitest';
+import { gameToHostSchema, type NetServerMessage, type RoomState } from '@ogm/contracts';
+import { describe, expect, it, vi } from 'vitest';
 
 import { attachBridgeForwarding } from './bridge-forwarding';
 import { createRoomStore } from './room-store';
@@ -35,4 +35,64 @@ it('passes the timing seats tell each other on in both directions', () => {
 
   expect(client.send.mock.calls).toEqual([[{ t: 'net.timing', ...payload }]]);
   expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'net.timing', payload }));
+});
+
+describe('a page that comes back to its room', () => {
+  const room: RoomState = {
+    protocol: 2,
+    pin: { gameId: 'game', branchId: 'main', buildId: 'build' },
+    ownerId: 'host',
+    editorSessionId: 'host-session',
+    phase: 'playing',
+    phaseAt: 1,
+    playRev: 0,
+    lastRev: 0,
+    maxPlayers: 4,
+    members: {},
+    presence: { selection: [], privateMode: false },
+  };
+  const seat = { userId: 'guest', name: 'Guest', team: 0, connected: true, ready: true, forfeited: false };
+  const start: NetServerMessage = {
+    t: 'net.start',
+    epoch: 'epoch-1',
+    mode: 'per-seat',
+    seed: 1,
+    startAt: 1_000,
+    primarySeat: 0,
+    seats: [{ ...seat, seat: 1, spectator: false }],
+  };
+  /** The guest was in seat 1 when the match started, and comes back to seat 2. */
+  const messagesOnReturn = (runningNow: string) => {
+    let play: (message: NetServerMessage) => void = () => undefined;
+    const client = {
+      send: vi.fn(),
+      subscribe: () => () => undefined,
+      subscribeNet: (listener: typeof play) => {
+        play = listener;
+        return () => undefined;
+      },
+    };
+    const bridge = { send: vi.fn() };
+    const store = createRoomStore();
+    attachBridgeForwarding({ bridge, client, store });
+    store.getState().welcome({ userId: 'guest', playerIndex: 1, sessionId: 'before' }, room, '');
+    play(start);
+    bridge.send.mockClear();
+    store.getState().connection('reconnecting');
+    store.getState().welcome({ userId: 'guest', playerIndex: 2, sessionId: 'after' }, room, runningNow);
+    return bridge.send.mock.calls.map(([{ t, payload }]) => [t, payload]);
+  };
+
+  it.each([
+    ['ended', ''],
+    ['made way for another', 'epoch-2'],
+  ])('takes its game out of a match that %s in the meantime, before the game hears of its seat', (_case, now) => {
+    const heard = messagesOnReturn(now);
+    expect(heard.map(([t]) => t)).toEqual(['net.resume', 'net.epoch.end', 'net.players']);
+    expect(heard[1]).toEqual(['net.epoch.end', { epoch: 'epoch-1', tick: 0 }]);
+  });
+
+  it('leaves its game in a match that still runs', () => {
+    expect(messagesOnReturn('epoch-1').map(([t]) => t)).toEqual(['net.players']);
+  });
 });

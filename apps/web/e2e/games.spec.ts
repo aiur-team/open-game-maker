@@ -155,7 +155,7 @@ test('aligns the last game with the bottom of the phone viewport', async ({ page
     .toBeLessThan(2);
 });
 
-test('keeps the last game aligned when its initial content grows', async ({ page }) => {
+test('keeps the last game aligned when its request button arrives', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   let release!: () => void;
   const responseReady = new Promise<void>((resolve) => {
@@ -173,7 +173,7 @@ test('keeps the last game aligned when its initial content grows', async ({ page
   await page.keyboard.press('Enter');
   await expect(cells.last()).toHaveClass(/is-selected/);
   release();
-  await expect(cells.last().getByText('Which gate should the courtyard use?')).toBeVisible({ timeout: 30_000 });
+  await expect(cells.last().getByRole('button', { name: /^1 review waiting for / })).toBeVisible({ timeout: 30_000 });
   await expect
     .poll(
       async () => {
@@ -261,7 +261,7 @@ test('keeps spotlight actions and close control touch sized on a phone', async (
   const editBox = (await edit.boundingBox())!;
   expect(playBox.height).toBeGreaterThanOrEqual(50);
   expect(playBox.width).toBeGreaterThan(playBox.height);
-  expect(editBox.width).toBe(editBox.height); // Kevin 12-18: Edit is a circle and Play takes the rest of the row.
+  expect(editBox.width).toBeCloseTo(playBox.width, 1); // GamesOpen.dc.html: Play and Edit share the row equally.
   expect(editBox.height).toBe(playBox.height);
   expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(40);
   await close.click();
@@ -318,12 +318,11 @@ test('fits the spotlight actions at maximum text size with a landscape safe-area
   const settings = page.getByRole('button', { name: 'Goblin Cellar settings' });
   await expect(play).toBeEnabled();
   await Promise.all([expect(edit).toBeVisible(), expect(settings).toBeVisible()]);
-  await expect(play.locator('.ogm-play-label')).toBeHidden(); // Kevin 12-18: just the triangle when "Play" cannot fit.
   await page.evaluate(() => document.fonts.ready);
   const playBox = (await play.boundingBox())!;
   const editBox = (await edit.boundingBox())!;
   expect(playBox.width).toBeGreaterThanOrEqual(44);
-  expect(editBox.width).toBe(editBox.height);
+  expect(editBox.width).toBeCloseTo(playBox.width, 1);
   expect(editBox).toMatchObject({ height: playBox.height, y: playBox.y });
   const { button, text } = await play.evaluate((element) => {
     const range = document.createRange();
@@ -449,10 +448,10 @@ test('wraps landscape tags without replacing the game actions', async ({ page })
   const edit = page.getByRole('button', { name: 'Edit', exact: true });
   await expect(play.locator('svg')).toBeVisible();
   await expect(edit.locator('svg')).toBeVisible();
-  await expect(play.getByText('Play', { exact: true })).toBeVisible(); // Kevin 12-18: a "▶ Play" pill.
+  await expect(play.getByText('Play', { exact: true })).toBeVisible(); // Kevin 12-22: the word wherever it has room.
   await expect(edit.getByText('Edit', { exact: true })).toHaveCount(0);
   await expect(play).toHaveCSS('box-shadow', /0px 12px 30px -10px/);
-  await expect(edit).toHaveCSS('background-color', 'rgb(255, 191, 50)'); // Kevin 12-18: Edit is yellow.
+  await expect(edit).toHaveCSS('background-color', 'rgb(255, 191, 50)'); // Kevin 12-22: "standard bright" yellow.
 
   await page.setViewportSize({ width: 844, height: 390 });
   const tags = page.getByRole('list', { name: 'Tags' });

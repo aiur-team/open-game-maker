@@ -44,7 +44,7 @@ import {
 } from './reapply.js';
 import { addedSlotAssets, containsCatalogueId, createSlotAssetLocker, type SlotAssetLocker } from './slot-assets.js';
 import { snapshotAt } from './snapshot.js';
-import { inverseCommandsForControls } from './inverse-commands.js';
+import { answerAgain, inverseCommandsAt } from './repeats.js';
 import { publishedSnapshotForPlay, publishedSnapshotWithRelease } from './published-snapshot.js';
 import { capturedSnapshotDesign, isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
 import { issueSnapshotPermit } from '../snapshots/permit.js';
@@ -479,21 +479,14 @@ const routes = new Hono<ApiBindings>()
       }
       return c.json({ holder: 'read-only mode; reload to continue' }, 423);
     }
-    if (branch.headRev !== body.baseRev) return c.json({ headRev: branch.headRev }, 409);
     const runtime = getDesignRuntime(deps);
+    const stale = async (headRev: number) => {
+      const answer = await answerAgain(deps.sqlite, runtime.source, branch, body);
+      return answer ? c.json(answer) : c.json({ headRev }, 409);
+    };
+    if (branch.headRev !== body.baseRev) return stale(branch.headRev);
     const { controls, doc } = await validateTransaction(deps, runtime, branch, body, inspectPatches);
-    let inverseCommands;
-    if (branch.latestBuildId && body.commands.length && body.commands.every((command) => command.op !== 'invoke')) {
-      const baseDoc = await runtime.source.load(gameId, branch.latestBuildId);
-      const prior = reduce({
-        gameId,
-        branchId: branch.id,
-        buildId: branch.latestBuildId,
-        baseDoc,
-        txs: effectiveTransactions(readChain(deps.sqlite, branch.id)),
-      });
-      inverseCommands = inverseCommandsForControls(body.commands, prior);
-    }
+    const inverseCommands = await inverseCommandsAt(deps.sqlite, runtime.source, branch, body);
 
     let slotIds: string[] = [];
     if (doc && branch.latestBuildId && controls.some((control) => control.widget.kind === 'asset')) {
@@ -567,7 +560,7 @@ const routes = new Hono<ApiBindings>()
       ) {
         deps.log({ event: 'design.slot_assets_not_attached', gameId, ids: slotIds, reason: error.name });
       }
-      if (error instanceof StaleBaseRev) return c.json({ headRev: error.headRev }, 409);
+      if (error instanceof StaleBaseRev) return stale(error.headRev);
       if (error instanceof LeaseMismatch) return c.json({ holder: 'other-session' }, 423);
       if (error instanceof BranchArchived) return c.json({ error: 'branch_archived' }, 409);
       throw error;

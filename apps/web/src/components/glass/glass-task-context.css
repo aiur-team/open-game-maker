@@ -1,74 +1,40 @@
-/* The task's card at the top of its details: state, one bar with its percent, and the last thing that happened. It keeps
-   the 92px of a request row while it loads, so the requests under it do not move. */
+/* `.task-context` of WorkflowProgress.dc.html. It keeps its height while it loads, so the requests under it do not move. */
 .ogm-task-context {
-  position: relative;
+  --ogm-component-rim: var(--access-pane-edge);
+
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 10px;
-  min-height: 92px;
+  min-height: 78px;
   padding: 12px 14px;
-  border-radius: var(--ogm-component-row-radius);
-  background: var(--ogm-glass-card-fill);
   color: var(--ogm-ink-ink);
 }
-.ogm-task-context::after {
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  background: var(--ogm-component-rim);
-  pointer-events: none;
-  content: '';
-  mask:
-    var(--rim-mask) content-box exclude,
-    var(--rim-mask);
+.ogm-task-context-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
 }
 .ogm-task-context-facts {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  color: var(--ogm-ink-ink-2);
-  font: var(--ogm-component-row-detail-font);
+  gap: 2px 0;
+  color: var(--ogm-ink-muted);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1.3 var(--ogm-font-body);
+}
+.ogm-task-context-facts > span + span::before {
+  margin: 0 6px;
+  content: '·';
 }
 .ogm-task-context-progress {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 .ogm-task-context-progress > .ogm-glass-progress {
   flex: 1;
-  height: 8px;
 }
 .ogm-task-context-progress > b {
   color: var(--ogm-role-working);
-  font: 700 calc(20px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
-  font-variant-numeric: tabular-nums;
-}
-.ogm-task-context-progress > b[data-tone='you'] {
-  color: var(--ogm-role-needs-you);
-}
-.ogm-task-context-progress > b[data-tone='done'] {
-  color: var(--ogm-role-go);
-}
-.ogm-task-context-note {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin: 0;
-  font: 600 calc(14px * var(--ogm-text-scale, 1)) / 1.3 var(--ogm-font-body);
-}
-.ogm-task-context-note > span:first-child {
-  display: -webkit-box;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-}
-.ogm-task-context-note > span:last-child:not(:first-child) {
-  flex: none;
-  color: var(--ogm-ink-muted);
+  font: 700 calc(16px * var(--ogm-text-scale, 1)) / 1.25 var(--ogm-font-display);
 }

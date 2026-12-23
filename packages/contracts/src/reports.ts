@@ -5,6 +5,9 @@ import { Id, IsoTime } from './api.js';
 /** A report frame stays below the bridge message limit, including its envelope. */
 export const REPORT_CAPTURE_MAX_CHARS = 3_145_728;
 export const REPORT_CAPTURE_MAX_DIMENSION = 3072;
+/** The moments a game keeps for a bug report, newest first: now, then 5, 10 and 15 s earlier. */
+export const REPORT_STILL_OFFSETS_MS = [0, 5_000, 10_000, 15_000] as const;
+export type ReportStillOffset = (typeof REPORT_STILL_OFFSETS_MS)[number];
 
 export const ReportFrame = z.object({
   file: z.string().max(300),
@@ -43,7 +46,7 @@ const reportFields = z.object({
           .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/u),
       }),
     )
-    .max(3)
+    .max(REPORT_STILL_OFFSETS_MS.length)
     .optional(),
   bundleKey: z.string().max(200).optional(),
 });
@@ -54,7 +57,7 @@ export const CreateReport = z.union([
 export const ReportRoute = z.enum(['game_repair', 'platform', 'editor_hint', 'stored']);
 export const CreateReportResponse = z.object({
   reportId: Id,
-  capturesStored: z.number().int().min(0).max(3).optional(),
+  capturesStored: z.number().int().min(0).max(REPORT_STILL_OFFSETS_MS.length).optional(),
   signature: z.string().length(64),
   route: ReportRoute,
   jobId: Id.optional(),

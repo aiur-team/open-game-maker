@@ -80,7 +80,6 @@ const circles: [string, string][] = [
   ['review-deck-undo', 'review-screen'],
   ['review-deck-thumb', 'build-review-dialog'],
   ['review-deck-undo', 'build-review-dialog'],
-  ['commands-inbox-open', ''],
 ];
 
 /* Icon-only buttons whose drawing is its own SVG component. */

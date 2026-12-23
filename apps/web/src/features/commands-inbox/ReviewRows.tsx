@@ -59,7 +59,7 @@ function ReviewRow({
   );
 }
 
-// One question's row on its own, for a list that already holds it (the games spotlight's requests).
+// One question's row on its own, for a list that already holds it.
 export function ReviewRowLink({ command, href, canvas }: { command: GameCommand; href: string; canvas?: boolean }) {
   const draft = useReviewDraft(command);
   const state = draftState(draft);

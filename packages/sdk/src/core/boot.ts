@@ -34,7 +34,7 @@ import {
   snapshotReportFrame,
   thumbnailFromFrame,
 } from '../saves/thumbnail.js';
-import { createReportFrameRing } from '../saves/report-frame-ring.js';
+import { createReportFrameRing, REPORT_STILL_MAX_MS } from '../saves/report-frame-ring.js';
 import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-encoding.js';
 import { onDrawnFrame } from '../three/drawn-frame.js';
 import { installQa } from './qa.js';
@@ -449,7 +449,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       manifest: readyManifest(module, instance, scenario !== undefined),
       marks,
       firstFrameSignal: true,
-      ...(!isMini ? { reportCaptureAsync: canCaptureFrames } : {}),
+      ...(!isMini ? { reportCaptureAsync: canCaptureFrames, reportStillMaxMs: REPORT_STILL_MAX_MS } : {}),
       manualAutoSave: true,
       ...sceneSupport(instance),
       ...(instance.worldToScreen ? { screenTracking: true } : {}),
