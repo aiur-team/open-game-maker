@@ -13,7 +13,8 @@ const calls = vi.hoisted(() => ({
   session: null as { user: { id: string } } | null,
 }));
 vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: calls.session }) }));
-vi.mock('../../../features/build-chat/asset-draft', () => ({
+vi.mock('../../../features/build-chat/asset-draft', async (original) => ({
+  ...(await original<object>()),
   editorAssetDraftKey: (game: string, branch: string) => `edit:${game}:${branch}`,
   stageChatAssets: calls.stage,
 }));

@@ -20,6 +20,8 @@ export type AssetBrowserItem = {
   categoryPath?: readonly string[];
   note?: string;
   review?: AssetBrowserVote | null;
+  /** Where `review` is kept, so that a chat can follow it. */
+  ratedIn?: string;
   state?: 'allowed' | 'unallowed' | 'disliked';
   audio?: { src?: string; waveform?: readonly number[]; waveformUrl?: string; duration?: number };
 };
