@@ -74,7 +74,10 @@ it.each([
   expect(screen.getByText(destination)).toBeInTheDocument();
 });
 
-it('has its final shape at once when the menu already loaded the requests', () => {
+it.each([
+  [500, 1],
+  [403, 0],
+])('has its final shape at once from what the menu knows; after a %i it shows %i', async (status, left) => {
   const client = new QueryClient();
   const task = (id: string, command = {}) => ({
     identity: { source: 'game', game_id: id },
@@ -87,4 +90,7 @@ it('has its final shape at once when the menu already loaded the requests', () =
   show({}, client);
   const button = screen.getByRole('button', { name: '1 review waiting for Blobs' });
   expect(button.closest('.games-request')).not.toHaveClass('is-late');
+  answer(new Response('{"error":"no"}', { status, headers: { 'content-type': 'application/json' } }));
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  await waitFor(() => expect(screen.queryAllByRole('button')).toHaveLength(left));
 });
