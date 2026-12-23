@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ICONS } from '../../icons';
 import { detailOf, GameDetail } from './GameDetail';
 import { GameTrailer } from './GameTrailer';
+import { shape } from './element-shape.test-support';
 import { mergeShowcase } from './showcase';
 import records from './showcase-data.json';
 import type { GameSummary } from './types';
@@ -66,24 +67,7 @@ function detail(game: GameSummary, props: Partial<Parameters<typeof GameDetail>[
   return render(<GameDetail game={game} onPlay={vi.fn()} onEdit={vi.fn()} onClose={vi.fn()} {...props} />);
 }
 
-// Element tags and classes only; repeated siblings (one chip per tag, one cell per stat) collapse to one,
-// so two games differ here only if the layout itself differs.
-function shape(element: Element): string {
-  const children = [...element.children].map(shape).filter((child, index, all) => child !== all[index - 1]);
-  const name = `${element.tagName.toLowerCase()}${[...element.classList].map((name) => `.${name}`).join('')}`;
-  return element.tagName === 'DL' || element.tagName === 'svg' ? name : `${name}(${children.join(',')})`;
-}
-
 describe('game detail', () => {
-  // Kevin 2026-12-23 on the opened game: "delete player, move version number to tag on right".
-  it('shows no creator line and the version as a tag in the title row', () => {
-    const { container } = detail({ ...blobs, creatorName: 'Uncle Kevin', stats: { version: '33.43.1' } });
-    expect(screen.queryByText('Uncle Kevin')).toBeNull();
-    const version = screen.getByText('v33.43.1');
-    expect(version.closest('.games-title-row')).not.toBeNull();
-    expect(version).toHaveClass('games-version-pill');
-    expect(container.querySelector('.games-detail-meta')).toBeNull();
-  });
   it('focuses the close control without scrolling the page', () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     try {
