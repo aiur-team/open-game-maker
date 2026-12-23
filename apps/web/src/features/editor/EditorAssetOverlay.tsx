@@ -34,18 +34,16 @@ export function useCloseWhenAssetSlotUnavailable(opener: HTMLButtonElement | und
   }, [opener, onClose]);
 }
 
-export function EditorAssetPickerOverlay({
+/** Holds the asset browser's sheet over everything else, with a way back to the editor. A controller stays on it. */
+export function EditorAssetOverlay({
   opener,
   host,
   onClose,
-  browser = false,
   children,
 }: {
   opener?: HTMLButtonElement;
   host: HTMLElement;
   onClose(): void;
-  /** `EditorAssetBrowser`: a taller sheet of its own over everything else. A controller stays on it. */
-  browser?: boolean;
   children: ReactNode;
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -84,7 +82,7 @@ export function EditorAssetPickerOverlay({
   );
 
   useEffect(() => {
-    // The editor stays interactive while the picker is open, so focus can leave the portal.
+    // The editor stays interactive while the sheet is open, so focus can leave the portal.
     window.addEventListener('keydown', dismissOnEscape);
     return () => window.removeEventListener('keydown', dismissOnEscape);
   }, [dismissOnEscape]);
@@ -92,20 +90,15 @@ export function EditorAssetPickerOverlay({
   return createPortal(
     <div
       ref={overlayRef}
-      className={browser ? 'editor-asset-browser-overlay' : 'editor-asset-picker-overlay'}
+      className="editor-asset-browser-overlay"
       data-editor-asset-overlay
-      data-controller-focus-scope={browser || undefined}
+      data-controller-focus-scope
       onKeyDown={dismissOnEscape}
     >
-      <GlassOrb
-        ref={backRef}
-        className={browser ? 'editor-asset-browser-back' : 'ogm-editor-picker-back'}
-        aria-label="Back to the editor"
-        onClick={dismiss}
-      >
-        <CatalogueIcon name="back" size={browser ? 18 : 20} />
+      <GlassOrb ref={backRef} className="editor-asset-browser-back" aria-label="Back to the editor" onClick={dismiss}>
+        <CatalogueIcon name="back" size={18} />
       </GlassOrb>
-      {browser ? children : <div className="editor-asset-picker">{children}</div>}
+      {children}
     </div>,
     host,
   );

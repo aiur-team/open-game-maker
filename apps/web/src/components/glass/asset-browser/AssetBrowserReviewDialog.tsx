@@ -30,7 +30,8 @@ export function AssetBrowserReviewDialog({
     if (focusReturn && document.activeElement === focusReturn.dialog && focusReturn.control.isConnected)
       focusReturn.control.focus({ preventScroll: true });
   }, [focusReturn]);
-  useAnchoredDialog(form, anchor, { maxWidth: 280 });
+  useAnchoredDialog(form, anchor, { maxWidth: review.media ? 440 : 280 });
+  const takesNote = !review.noteOnDislike || vote === 'avoid';
   const toggle = (next: AssetBrowserVote) => setVote((current) => (current === next ? undefined : next));
   const complete = async (apply: () => void | boolean | Promise<boolean>, onSuccess = onClose) => {
     if (busy) return;
@@ -70,7 +71,7 @@ export function AssetBrowserReviewDialog({
           event.preventDefault();
           if (review.readOnly) return;
           const nextVote = vote !== review.vote ? (vote ?? null) : undefined;
-          const nextNote = note.trim() !== (review.note ?? '') ? note.trim() : undefined;
+          const nextNote = takesNote && note.trim() !== (review.note ?? '') ? note.trim() : undefined;
           if (nextVote !== undefined || nextNote !== undefined) void complete(() => review.onApply(nextVote, nextNote));
           else {
             review.onDoneUnchanged?.();
@@ -78,7 +79,8 @@ export function AssetBrowserReviewDialog({
           }
         }}
       >
-        {!!review.previews?.length && (
+        {review.media}
+        {!review.media && !!review.previews?.length && (
           <div className="asset-browser-review-previews" data-count={review.previews.length > 1 ? 'many' : 'one'}>
             {review.previews.map(({ id, image, icon, artKey }) => (
               <span key={id}>
@@ -151,6 +153,7 @@ export function AssetBrowserReviewDialog({
           className="asset-browser-review-note"
           value={note}
           maxLength={500}
+          disabled={!takesNote}
           readOnly={busy || review.readOnly}
           onChange={(event) => setNote(event.target.value)}
         />

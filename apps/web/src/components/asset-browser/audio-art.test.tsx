@@ -40,7 +40,7 @@ it('keeps the picture of an album that is rated as one thing', { timeout: 30_000
 
 it('shows a real cover wherever there is one', { timeout: 30_000 }, async () => {
   const cover = '/api/catalog/assets/chip/media/tile';
-  stubCatalogue([...packAssets('Beats', 'music', 2), ...packAssets('Chip', 'music', 2, cover)]);
+  stubCatalogue([...packAssets('Beats', 'music', 2), ...packAssets('Chip', 'music', 2, { thumb: cover })]);
   openStep('audio', 'music', 'chiptune');
   const album = await screen.findByRole('group', { name: 'Chip' }, { timeout: 5000 });
   expect(art(album)).toEqual([]);

@@ -28,7 +28,6 @@ import {
 } from '../components/glass';
 import { MenuRing } from '../components/MenuCircle';
 import { BugButton, BugSheet, useBugDraft } from '../features/bug-report';
-import { editorAssetReturnUrl } from '../features/editor/asset-picker-navigation';
 import { EnergyButton, EnergyDetail } from '../features/energy/EnergyButton';
 import { JobConversationModal } from '../features/build-chat/JobConversationModal';
 import { resetChatAssetDrafts } from '../features/build-chat/asset-draft';
@@ -118,18 +117,10 @@ export function StudioMenu() {
   const pathname = location.pathname.replace(/\/+$/, '') || '/';
   const [openPath, setOpenPath] = useState<string>();
   const open = openPath === pathname;
-  const catalogueGame = matchPath('/g/:gameId/assets', pathname)?.params.gameId;
-  const search = new URLSearchParams(location.search);
-  const pickerReturn =
-    catalogueGame && search.get('add') === '1'
-      ? editorAssetReturnUrl(catalogueGame, search.get('returnTo'))
-      : undefined;
-  // Keep the inspector mounted on its current page while its picker visits the same game's catalogue.
-  const suspendEditorMenu = openPath !== undefined && pickerReturn?.startsWith(`${openPath}?`) === true;
   const setOpen = useCallback((next: boolean) => setOpenPath(next ? pathname : undefined), [pathname]);
   useEffect(() => {
-    if (!open && !suspendEditorMenu) setOpenPath(undefined);
-  }, [open, suspendEditorMenu]);
+    if (!open) setOpenPath(undefined);
+  }, [open]);
   // Before paint, so the tray never shows a frame in the place it just left.
   useLayoutEffect(() => {
     const destination = moreHost ?? traySlot.current;
@@ -332,7 +323,7 @@ export function StudioMenu() {
     }
   }, [pausePanelVisible, setOpen]);
   useEffect(() => {
-    if (wasOpen.current && !open && !suspendEditorMenu) {
+    if (wasOpen.current && !open) {
       setSheet(undefined);
       if (!pausePanelVisible) {
         const soundTrigger =
@@ -345,7 +336,7 @@ export function StudioMenu() {
       }
     }
     if (open) wasOpen.current = true;
-  }, [hasStudioHeader, open, sheet, pausePanelVisible, suspendEditorMenu]);
+  }, [hasStudioHeader, open, sheet, pausePanelVisible]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -931,8 +922,7 @@ export function StudioMenu() {
       {!inPause && fullMenu && !libraryMenu ? (
         <EditMenu
           key={reviewPrincipal ? reviewViewKey : 'no-review'}
-          open={open || suspendEditorMenu}
-          suspended={suspendEditorMenu}
+          open={open}
           onClose={close}
           reviewsEntry={editorRequestEntry(open && canCreate, gameId ? badge : 0, close, reviewEntry)}
           cards={editCards}
