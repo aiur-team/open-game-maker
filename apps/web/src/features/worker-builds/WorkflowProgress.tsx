@@ -182,7 +182,7 @@ export function WorkflowProgress({ stages }: { stages: readonly WorkflowStage[] 
     : gates.find(({ status }) => status === 'pending' || status === 'ready');
   const after = next && stages.find((stage) => stage.kind === 'work' && next.needs.includes(stage.id));
   return (
-    <>
+    <div className="workflow-state">
       <WorkflowStages stages={stages} />
       <FinishedLanes stages={stages} />
       {next && (
@@ -193,6 +193,6 @@ export function WorkflowProgress({ stages }: { stages: readonly WorkflowStage[] 
           </span>
         </div>
       )}
-    </>
+    </div>
   );
 }

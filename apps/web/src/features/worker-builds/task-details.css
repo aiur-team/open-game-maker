@@ -43,3 +43,8 @@
 .task-details .ticket-model {
   margin: 0;
 }
+/* `.ticket-section`: what follows the stages stands 18px apart. */
+.ticket-workflow > .task-section,
+.task-details > .ticket-workflow ~ * {
+  margin-top: 6px;
+}

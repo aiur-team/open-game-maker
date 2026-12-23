@@ -300,12 +300,13 @@
 .tkm-chat .chat-signin {
   padding-inline: 16px;
 }
-/* The gutter is padding, so the glow of the requests that wait is not cut at the sides. */
+/* WorkflowProgress.dc.html `.ticket-scroll`: 14px in. The gutter is padding, so the glow of the requests that wait is not
+   cut at the sides. */
 :is(.ticket-chat, .build-chat-chat) .tab-list {
   flex: 1;
   overflow: auto;
   min-height: 0;
-  padding: 3px 17px 24px;
+  padding: 0 14px 24px;
 }
 .task-details .ticket-request-list {
   display: flex;

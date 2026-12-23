@@ -20,7 +20,7 @@ const listRow = ({ key, group, node }: GlassTaskListRow) => (
 
 /**
  * Rows that follow each other are one card with divided rows, as in Activity. `attention` marks rows that wait on the
- * creator: orange behind the whole list, on its rim and in its glow. An opened row stands on its own between them.
+ * creator: the whole list has an orange frame and glow. An opened row stands on its own between them.
  */
 export function GlassTaskRows({ attention, rows }: { attention?: boolean; rows: readonly GlassTaskListRow[] }) {
   const runs: { key: string; rows: GlassTaskListRow[] }[] = [];
@@ -75,8 +75,8 @@ export function GlassTaskSection({
           {label} {count ? <span className={attention ? 'cnt ask' : 'cnt'}>{count}</span> : null}
         </h2>
         {hasPast && !past.below && (
-          <button type="button" className="past-toggle" {...toggle}>
-            {past.label} <span className="cnt">{past.count}</span>
+          <button type="button" className="past-toggle" aria-label={`${past.label} ${past.count}`} {...toggle}>
+            {past.label}
             <Icon name="caretUp" />
           </button>
         )}

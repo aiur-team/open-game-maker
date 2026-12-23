@@ -1,8 +1,8 @@
 /*
  * A task's workflow and timeline, copied from docs/design/ux-canvas/project/WorkflowProgress.dc.html (helmet lines
- * 40-61: .stages, .stage-*, .review-gate, .lanes, .lane, .lane-head, .next-review, .timeline, .event, .state-message)
- * and glass.css (tokens lines 5-15, .g line 18, .pane lines 45-50, .well line 53, .bar.thin line 94). Scoped so the
- * board's tokens and type apply only here.
+ * 40-61: .workflow-state, .stages, .stage-*, .review-gate, .lanes, .lane, .lane-head, .next-review, .timeline, .event,
+ * .state-message) and glass.css (tokens lines 5-15, .g line 18, .pane lines 45-50, .well line 53, .bar.thin line 94).
+ * Scoped so the board's tokens and type apply only here.
  */
 .ticket-workflow {
   --night: var(--ogm-ground-night);
@@ -165,11 +165,16 @@
   background: var(--gloss), var(--orange);
   color: var(--dark);
 }
+.ticket-workflow .workflow-state {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 .ticket-workflow .lanes {
   display: grid;
   gap: 7px;
 }
-.ticket-workflow .lane {
+.ticket-workflow .lanes > .lane {
   padding: 9px 12px;
 }
 .ticket-workflow .lane-head {
@@ -182,10 +187,10 @@
   flex: 1;
   font: 600 calc(14px * var(--ogm-text-scale, 1)) var(--display);
 }
-.ticket-workflow .lane .ogm-glass-status {
+.ticket-workflow .lanes .ogm-glass-status {
   font-size: calc(10px * var(--ogm-text-scale, 1));
 }
-.ticket-workflow .lane .ogm-glass-progress {
+.ticket-workflow .lanes .ogm-glass-progress {
   height: 6px;
 }
 .ticket-workflow .next-review {
