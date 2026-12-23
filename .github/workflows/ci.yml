@@ -29,7 +29,7 @@ env:
 jobs:
   changes:
     name: detect changes
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     permissions:
       actions: read
       contents: read
@@ -120,7 +120,7 @@ jobs:
   pr_body:
     # Runs beside the heavy jobs and fails in about 2 minutes, not at the end of the 20-minute workspace job (#1761).
     name: PR body check
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     # Allow the advisory selector's 35-second limit beyond the original 10-minute job budget.
     timeout-minutes: 11
     outputs:
@@ -583,7 +583,7 @@ jobs:
       ]
     # Report dependency failures on active runs and let cancelled runs release the concurrency slot.
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     steps:
       - name: Require successful checks
         env:
