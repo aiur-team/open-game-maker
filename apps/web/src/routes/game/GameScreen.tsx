@@ -107,6 +107,7 @@ import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
 import { requireAdmin } from '../admin/guard';
 import { LoadingMenu, type PlayMenuProps } from './LoadingMenu';
+import { GameLoading, LoadingLine } from './GameLoading';
 import { LoadingLayer } from './LoadingLayer';
 import { gameUncreated, NoEditorStage, untilFirstBuild } from './no-editor';
 import { useAccessChecks } from './access-checks';
@@ -123,6 +124,7 @@ import { useAwayPause, useEarlyAwayHold } from './away-pause';
 import { PlatformHud } from './PlatformHud';
 import { PlayFailure } from './PlayFailure';
 import { frameSaveScope, playSaveScope, useSaveBranchScope } from './save-branch';
+import { usePlayOnly } from './play-only';
 import { usePlayerSaves } from './use-player-saves';
 import { useImportedSaveRestart } from './use-imported-save-restart';
 import { useFinalNativeCheckpoint, useLeaveRoom, useReloadWhenSolo, useReturnToRoot } from './leave-save';
@@ -275,23 +277,16 @@ export function GameScreen({
     canEdit && roomId === undefined && scenario === null && searchParams.get('scenes') !== 'fixture' ? openScene : null;
   const modeRef = useRef(mode);
   modeRef.current = mode;
-  useEffect(() => {
-    if (holdingList || accessFailed) return;
-    if (!wantsEdit || !game.data || accessPending || canEdit || roomPeer) return;
-    const next = new URLSearchParams(searchParams);
-    next.set('mode', 'play');
-    setSearchParams(next, { replace: true });
-  }, [
-    holdingList,
-    accessFailed,
-    wantsEdit,
-    game.data,
-    accessPending,
-    canEdit,
-    roomPeer,
-    searchParams,
-    setSearchParams,
-  ]);
+  const opensPages = canEdit || (verified && (me.data?.platformRole === 'qa' || (isScopeRoute && !accessPending)));
+  usePlayOnly(
+    gameId,
+    !holdingList &&
+      !accessFailed &&
+      !accessPending &&
+      !!game.data &&
+      !roomPeer &&
+      (isGameRoute ? wantsEdit && !canEdit : !opensPages),
+  );
   const loadedGameId = game.data?.id;
   const publishedSlice = isSlice && requestedBuild === undefined && !!scenario && enteredForPlay.current && !wantsEdit;
   /* Switching phases in an attached room must keep using the same design query and running iframe. */
@@ -2546,7 +2541,7 @@ export function GameScreen({
     ) : null;
 
   if (searchParams.get('mode') === 'edit' && accessPending) {
-    return <section className="game-screen" aria-label="Play and edit" />;
+    return <GameLoading />;
   }
 
   return (
@@ -2588,6 +2583,7 @@ export function GameScreen({
       !(isScopeRoute && verified && !me.isError && !account.isError) ? (
         <PlayFailure
           code={frameState.errorCode}
+          accessError={game.isError ? game.error : undefined}
           onRetry={() => {
             if (game.isError) void game.refetch();
             if (me.error) void me.refetch();
@@ -2623,8 +2619,8 @@ export function GameScreen({
           />
         </div>
       ) : null}
-      {(!isScopeRoute || (!me.isError && !account.isError)) &&
-      (canEdit || (verified && (me.data?.platformRole === 'qa' || (isScopeRoute && !accessPending)))) ? (
+      {!isGameRoute && accessPending && !playFailed ? <LoadingLine /> : null}
+      {(!isScopeRoute || (!me.isError && !account.isError)) && opensPages ? (
         <Outlet
           context={{
             readOnly: !canEdit,
