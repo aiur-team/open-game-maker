@@ -438,6 +438,31 @@ test('counts the open decisions and walks through each one from the menu', async
   await capturePhone(page, testInfo, 'decisions-done');
 });
 
+test('gives the menu of the games list the sizes and colours of its approved board (#2956)', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true });
+  await stubBrandArt(page);
+  await installGamesMenuApi(page, blobsDecisions());
+  await page.goto('/all');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  const requests = menu.getByRole('button', { name: 'Requests, 3 open' });
+  const { width: screen } = page.viewportSize()!;
+  const width = Math.min(380, screen - 20);
+  await expect.poll(() => menu.boundingBox()).toMatchObject({ x: screen - 10 - width, y: 10, width });
+  expect(await menu.getByRole('button', { name: 'Close menu' }).boundingBox()).toMatchObject({ width: 48, height: 48 });
+  expect(await requests.boundingBox()).toMatchObject({ width: width - 28, height: 68 });
+  await expect(requests.locator('strong')).toHaveCSS('font-size', '20px');
+  await expect(requests).toHaveCSS('background-image', /^linear-gradient\(.*0\.16.*0\.06/);
+  const bug = menu.getByRole('button', { name: 'Report a bug' });
+  const signOut = menu.getByRole('button', { name: 'Sign out' });
+  const red = 'rgb(255, 155, 143)';
+  await expect(bug.locator('.icon')).toHaveCSS('color', red);
+  await expect(bug).not.toHaveCSS('color', red);
+  await expect(signOut).not.toHaveCSS('color', red);
+  expect(await signOut.boundingBox()).toMatchObject({ height: 52 });
+});
+
 test('rings Energy in the menu and opens its windows, then Resources for all games', async ({ page }, testInfo) => {
   testInfo.setTimeout(90_000);
   await installAuthRoutes(page, { signedIn: true });

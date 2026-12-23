@@ -234,6 +234,8 @@
   --editor-paper-image: url('/proto/demo/assets/img/paper-bg.png');
   --shadow-color: rgba(0, 0, 0, 0.35);
   --menu-sheet-shadow: 0 20px 60px rgb(0 0 0 / 40%);
+  --menu-requests-edge: rgba(255, 145, 51, 0.55);
+  --menu-requests-fill: linear-gradient(180deg, rgba(255, 145, 51, 0.16), rgba(255, 145, 51, 0.06));
   --menu-sheet-backdrop: rgb(0 0 0 / 50%);
   --shadow-color-strong: rgba(0, 0, 0, 0.6);
   --option-media-fill: rgba(0, 0, 0, 0.2);

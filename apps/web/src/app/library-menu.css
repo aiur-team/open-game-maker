@@ -1,0 +1,73 @@
+/* The menu of the games list, at the sizes and colours of ticket 2956's approved board. */
+.studio-menu-tray:has(> .studio-library-sheet) {
+  --menu-edge: 10px;
+  position: fixed;
+  top: max(var(--menu-edge), var(--safe-t));
+  right: max(var(--menu-edge), var(--safe-r));
+  width: calc(100vw - max(var(--menu-edge), var(--safe-l)) - max(var(--menu-edge), var(--safe-r)));
+  max-height: calc(100svh - max(var(--menu-edge), var(--safe-t)) - max(var(--menu-edge), var(--safe-b)));
+}
+
+.studio-library-sheet {
+  gap: 12px;
+  width: min(380px, 100%);
+  padding: 13px 13px 15px;
+  border-radius: var(--ogm-radius-xl);
+}
+
+.studio-library-sheet-head {
+  margin-bottom: 2px;
+  padding-left: 2px;
+}
+
+.studio-library-sheet-head > .ogm-glass-resources {
+  align-self: center;
+}
+
+.studio-library-sheet-head > .ogm-glass-orb:last-child {
+  width: 48px;
+  height: 48px;
+}
+
+.studio-library-sheet-head > .ogm-glass-orb:last-child svg {
+  width: 20px;
+  height: 20px;
+}
+
+.studio-library-places > .ogm-studio-menu-item {
+  min-height: 52px;
+}
+
+.ogm-studio-menu-item > .is-bug {
+  color: var(--ogm-role-danger-ink);
+}
+
+.studio-library-sheet .studio-reviews-entry {
+  padding: 10px 14px;
+  border-color: var(--menu-requests-edge);
+  background: var(--menu-requests-fill);
+}
+
+.studio-library-sheet .studio-reviews-entry .studio-reviews-entry-icon {
+  margin-right: 0;
+}
+
+.studio-library-sheet .studio-reviews-entry-icon .icon,
+.studio-library-sheet .studio-reviews-entry-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.studio-library-sheet .studio-reviews-entry strong {
+  font: 600 calc(20px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+}
+
+.studio-library-sheet .studio-reviews-entry .ogm-glass-status {
+  display: grid;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 9px;
+  place-items: center;
+  border-radius: 14px;
+  font: 800 calc(15px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+}
