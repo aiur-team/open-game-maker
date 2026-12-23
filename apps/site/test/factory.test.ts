@@ -80,7 +80,9 @@ describe('home page', () => {
   });
 
   it('gives each section a colour of its own in both modes, the whole rainbow down the page', () => {
-    const css = readFileSync(`${dist}/home/home-v4.css`, 'utf8');
+    const css = ['1-base', '2-cover-to-edit', '3-editor-to-screens', '4-phone']
+      .map((part) => readFileSync(`${dist}/home/home-v4-${part}.css`, 'utf8'))
+      .join('\n');
     const names = ['top', 'create', 'assets', 'games', 'edit', 'editor', 'factory', 'review', 'live', 'screens'];
     const colour = (pattern: string) => names.map((name) => css.match(new RegExp(pattern.replace('NAME', name)))?.[1]);
     const light = colour('\\.s-NAME \\{\\s*--base: (#[0-9a-f]{6});');

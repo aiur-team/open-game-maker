@@ -1,7 +1,8 @@
 # Home page
 
-`index.html` is the page at `/`; the build versions its logo URL. Its stylesheet is `public/home/home-v4.css`, the
-design's own file (formatted by prettier, otherwise unchanged). The design is the page "Home page v4" on the home page design canvas (boards
+`index.html` is the page at `/`; the build versions its logo URL. Its stylesheet is the design's own `home-v4.css`
+(formatted by prettier, otherwise unchanged), split in cascade order into `public/home/home-v4-1-base.css`,
+`-2-cover-to-edit.css`, `-3-editor-to-screens.css` and `-4-phone.css` to stay under the 500-line file limit. The design is the page "Home page v4" on the home page design canvas (boards
 HomeV4Desktop and HomeV4Phone, light and dark), approved in round 8; the markup is the boards' markup. The page adds
 only what a live site needs: the font, a skip link, picture sizes with lazy loading, the moon button's script
 (`src/page/theme.ts`) and the four player film (`src/page/match.ts`). Sizes follow the `.ow` container, so a board and a
