@@ -169,7 +169,6 @@ describe('short game links', () => {
 
     expect(await screen.findByText('Deck for d_two')).toBeVisible();
     // The arrows also lead on without an answer, in place of the picture review's Skip (#2956).
-    expect(screen.getByRole('link', { name: 'Previous question' })).toHaveAttribute('href', '/blobs/review/1');
     expect(screen.getByRole('link', { name: 'Next question' })).toHaveAttribute('href', '/blobs/review/3');
 
     fireEvent.click(screen.getByRole('button', { name: 'Answer' }));

@@ -30,6 +30,8 @@ type LibraryMenuProps = LibraryMenuRows &
     onActivity(): void;
     onDetail(detail: 'energy' | 'bug'): void;
     onDismiss(): void;
+    /** The menu is its own dialog; over a window its shade is one already. */
+    dialog?: boolean;
     /** The detail that shows under the rows. */
     children?: ReactNode;
   };
@@ -50,6 +52,7 @@ export function LibraryMenu({
   onActivity,
   onDetail,
   onDismiss,
+  dialog,
   children,
   ...sheet
 }: LibraryMenuProps) {
@@ -63,7 +66,13 @@ export function LibraryMenu({
     />
   );
   return (
-    <div {...sheet} className="studio-menu-sheet studio-library-sheet" onKeyDown={activateGlassOnEnter}>
+    <div
+      {...sheet}
+      role={dialog ? 'dialog' : undefined}
+      aria-label={dialog ? 'Menu' : undefined}
+      className="studio-menu-sheet studio-library-sheet"
+      onKeyDown={activateGlassOnEnter}
+    >
       <header className="studio-library-sheet-head">
         {canCreate ? <ResourceChip onToggle={() => onDetail('energy')} /> : null}
         <GlassOrb ref={closeRef} size="sm" aria-label="Close menu" onClick={onDismiss}>
