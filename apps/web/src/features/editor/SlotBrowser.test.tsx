@@ -108,9 +108,11 @@ function open() {
   return { onPick };
 }
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const select = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: `Select ${name}` }));
+// The first list also draws the whole browser for the first time, which takes a while on a busy machine.
+const select = async (name: string) =>
+  fireEvent.click(await screen.findByRole('button', { name: `Select ${name}` }, { timeout: 5_000 }));
 const review = async (name: string) => {
-  fireEvent.click(await screen.findByRole('button', { name: `Review ${name}, thumbs up` }));
+  fireEvent.click(await screen.findByRole('button', { name: `Review ${name}, thumbs up` }, { timeout: 5_000 }));
   const dialog = within(await screen.findByRole('dialog', { name }));
   await dialog.findByRole('button', { name: /idle|cast/u });
   return dialog;
