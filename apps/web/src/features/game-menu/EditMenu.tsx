@@ -35,7 +35,6 @@ export type EditMenuAction = {
 
 type EditMenuProps = {
   open: boolean;
-  suspended?: boolean;
   onClose(): void;
   cards: readonly ReviewCard[];
   reviewsEntry?: ReactElement;
@@ -82,7 +81,6 @@ type EditMenuProps = {
  */
 export function EditMenu({
   open,
-  suspended = false,
   onClose,
   cards,
   reviewsEntry,
@@ -151,7 +149,7 @@ export function EditMenu({
   };
   useEffect(() => {
     const container = shade.current;
-    if (!container || !open || suspended) return;
+    if (!container || !open) return;
     const trapTab = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Tab' || event.defaultPrevented) return;
       const elements = [
@@ -170,7 +168,7 @@ export function EditMenu({
     };
     container.addEventListener('keydown', trapTab);
     return () => container.removeEventListener('keydown', trapTab);
-  }, [open, suspended]);
+  }, [open]);
   return (
     <MenuShade
       id="studio-menu-panel"
@@ -178,7 +176,7 @@ export function EditMenu({
       ref={shade}
       className="mf mf-shade game-menu-shade"
       data-gm-overlay-allowed
-      hidden={!open || suspended}
+      hidden={!open}
       onKeyDown={escape}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) onClose();

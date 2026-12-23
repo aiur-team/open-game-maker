@@ -157,6 +157,9 @@ describe('the cards', () => {
     expect(names('Hurt')).toEqual(['Hurt']);
     expect(card('Hurt').queryByRole('button', { name: /^Play/u })).toBeNull();
     expect(card('Hurt').getByRole('button', { name: 'Remove Hurt' })).toBeEnabled();
+    // It has no album art, so it gets the same kind as in the asset browser.
+    expect(region('Hurt').querySelector('.asset-browser-audio-art')).toBeVisible();
+    expect(region('Sword').querySelector('.asset-browser-audio-art')).toBeNull();
   });
 });
 
@@ -306,6 +309,18 @@ describe('when nothing can change', () => {
     expect(screen.queryByRole('region', { name: 'Add to Floors' })).toBeNull();
     press(card('Floors'), 'Play Dark Whispers');
     expect(sounding()).toEqual([media('dark-whispers')]);
+  });
+
+  it('closes the asset browser for good when edit access is lost', async () => {
+    const { store, postTransaction } = open('Goblin Cellar');
+    await browse('Floors', 'Add to Floors');
+    const browser = () => screen.queryByRole('region', { name: 'Add to Floors' });
+    expect(browser()).toBeVisible();
+    act(() => store.setState({ readOnly: true }));
+    expect(browser()).toBeNull();
+    act(() => store.setState({ readOnly: false }));
+    expect(browser()).toBeNull();
+    expect(postTransaction).not.toHaveBeenCalled();
   });
 
   it('puts the tracks back and says why when the server refuses one', async () => {

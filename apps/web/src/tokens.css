@@ -97,9 +97,6 @@
   --catalogue-border-light: rgba(255, 255, 255, 0.3);
   --catalogue-control-fill: rgba(40, 36, 52, 0.62);
   --catalogue-panel-fill: rgba(28, 25, 38, 0.72);
-  --catalogue-marker-fill: rgba(15, 14, 22, 0.78);
-  --catalogue-marker-border: rgba(242, 234, 214, 0.7);
-  --catalogue-marker-empty: rgba(15, 14, 22, 0.4);
   --catalogue-flag-scrim: rgba(15, 14, 22, 0.5);
   --catalogue-flag-border-dark: rgba(0, 0, 0, 0.42);
   --catalogue-flag-shadow: rgba(0, 0, 0, 0.3);

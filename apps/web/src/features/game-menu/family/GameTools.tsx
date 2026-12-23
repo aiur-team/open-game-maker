@@ -59,7 +59,7 @@ export const gameAccessKey = (gameId: string) => ['game-access', gameId] as cons
 const useAccess = (gameId: string, enabled: boolean) =>
   useQuery({
     queryKey: gameAccessKey(gameId),
-    queryFn: () => api<{ users: User[] }>(accessPath(gameId)),
+    queryFn: () => api<{ users: User[]; invited?: string[] }>(accessPath(gameId)),
     retry: false,
     enabled,
   });
@@ -131,6 +131,7 @@ function InviteByEmail({ gameId }: { gameId: string }) {
     onSuccess: () => {
       setOpen(false);
       void queryClient.invalidateQueries({ queryKey: adminKeys.invites() });
+      void queryClient.invalidateQueries({ queryKey: gameAccessKey(gameId) });
     },
   });
 
@@ -201,6 +202,8 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
   const owner = people.find((user) => user.userId === ownerId);
   const members = people.filter((user) => user.userId !== null && user.userId !== ownerId);
   const invited = people.filter((user) => user.userId === null);
+  /* Their email waits unopened: nobody has an account or access to change yet (#3967). */
+  const unopened = users.data?.invited ?? [];
 
   function accessRow(user: User) {
     const name = user.name || user.email;
@@ -248,12 +251,17 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
           <GlassUserList label="Users">{members.map(accessRow)}</GlassUserList>
         </section>
       ) : null}
-      {invited.length > 0 ? (
+      {invited.length + unopened.length > 0 ? (
         <section>
           <div className="mf-access-section">
-            Invited <GlassTag>{invited.length}</GlassTag>
+            Invited <GlassTag>{invited.length + unopened.length}</GlassTag>
           </div>
-          <GlassUserList label="Invited">{invited.map(accessRow)}</GlassUserList>
+          <GlassUserList label="Invited">
+            {invited.map(accessRow)}
+            {unopened.map((email) => (
+              <GlassUserRow key={email} name={email} role="invited" detail="Invited · Player" />
+            ))}
+          </GlassUserList>
         </section>
       ) : null}
       {users.isSuccess ? <InviteByEmail key={gameId} gameId={gameId} /> : null}

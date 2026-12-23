@@ -24,7 +24,7 @@ it('takes the microphone for a dictated note, and gives it up when something els
   takeMicrophone(endCall);
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <FlagForGame asset={{ id: 'a', title: 'Sword', pack: 'Pack' }} onClose={vi.fn()} />
+      <FlagForGame asset={{ id: 'a', name: 'Sword', pack: 'Pack' }} onClose={vi.fn()} />
     </QueryClientProvider>,
   );
 

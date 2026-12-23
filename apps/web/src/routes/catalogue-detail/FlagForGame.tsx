@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { takeMicrophone } from '@ogm/voice-client';
 import { useEffect, useRef, useState } from 'react';
 import { GlassAssetFlag } from '../../components/glass';
+import type { AssetBrowserItem } from '../../components/glass/asset-browser/types';
 import { api } from '../../lib/api/client';
 import type { GameSummary } from '../games/types';
-import { flagText, sendFlag, type FlaggedAsset } from './flag';
+import { flagText, sendFlag } from './flag';
 
 type Recognition = {
   continuous: boolean;
@@ -22,7 +23,7 @@ function recognition(): RecognitionCtor | undefined {
 }
 
 /** The catalogue's flag-for-a-game flow: pick one of the creator's games, write a note, send it to that game's agent. */
-export function FlagForGame({ asset, image, onClose }: { asset: FlaggedAsset; image?: string; onClose(): void }) {
+export function FlagForGame({ asset, onClose }: { asset: AssetBrowserItem; onClose(): void }) {
   const games = useQuery({ queryKey: ['games'], queryFn: () => api<{ games: GameSummary[] }>('/games') });
   const [note, setNote] = useState('');
   const [file, setFile] = useState<File>();
@@ -80,7 +81,7 @@ export function FlagForGame({ asset, image, onClose }: { asset: FlaggedAsset; im
     <>
       <div className="ogm-asset-flag-scrim" aria-hidden="true" onClick={onClose} />
       <GlassAssetFlag
-        asset={{ title: asset.title, pack: asset.pack, image: image ?? '' }}
+        asset={asset}
         games={editable.map((game) => ({
           id: game.id,
           title: game.title,
