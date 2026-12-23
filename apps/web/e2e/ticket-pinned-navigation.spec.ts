@@ -57,6 +57,7 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
   await expect(dialog.getByText('Ticket message 19')).toBeVisible();
   await log.evaluate((el) => (el.scrollTop = 180));
   expect(await log.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expectMenuOverChat(page, dialog);
   if (info.project.name === 'desktop') {
     // The task window keeps the thread below its header, with the task's details beside it.
     await expectBelow(log, header);
@@ -201,6 +202,23 @@ for (const state of [
     expect(percent.x).toBeGreaterThanOrEqual(bar.x + bar.width);
     expect(Math.abs(percent.y + percent.height / 2 - bar.y - bar.height / 2)).toBeLessThanOrEqual(2);
   });
+}
+
+/** Menu opens the app's own menu with nothing of the chat on top of it, and Escape leads back to the chat. */
+async function expectMenuOverChat(page: Page, chat: Locator) {
+  const link = chat.getByRole('link', { name: /^Menu/ });
+  await link.click();
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  await expect(menu).toBeVisible();
+  const onTop = () =>
+    menu.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    });
+  await expect.poll(onTop).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(link).toBeFocused();
 }
 
 async function expectBelow(lower: Locator, upper: Locator) {
