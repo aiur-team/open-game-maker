@@ -52,6 +52,9 @@ const artwork: Record<string, string> = {
   games: line(
     '<rect x="40" y="40" width="72" height="72" rx="12"/><rect x="144" y="40" width="72" height="72" rx="12"/><rect x="40" y="144" width="72" height="72" rx="12"/><rect x="144" y="144" width="72" height="72" rx="12"/>',
   ),
+  assets: newGame(
+    '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  ),
   edit: mock('<path d="M3.5 15.5 15.5 3.5 20.5 8.5 8.5 20.5h-5zM12 7l5 5"/>', 2.5),
   credits: line(
     '<path d="M32 48h72a32 32 0 0 1 32 32v136H64a32 32 0 0 0-32 32Zm192 0h-72a32 32 0 0 0-32 32v136h72a32 32 0 0 1 32 32Z"/>',
@@ -280,9 +283,8 @@ const artwork: Record<string, string> = {
   decisions: line(
     '<path d="M44 56h168v112H120l-48 40v-40H44Z"/><path d="M108 96a20 20 0 1 1 28 18c-6 3-8 7-8 14M128 148v2"/>',
   ),
-  reviews: line(
-    '<rect x="32" y="75" width="139" height="149" rx="27"/><path d="M85 37h112a27 27 0 0 1 27 27v117M69 149l27 27 43-53"/>',
-  ),
+  /* What waits for the creator's answer, wherever it stands: the warning triangle (Kevin 2026-12-22). */
+  request: mock('<path d="M12 3.6 21.4 20H2.6Z"/><path d="M12 9.8v4.4M12 17v.01"/>', 2.2),
   chat: line(
     '<path d="M44 56h168v112H120l-48 40v-40H44Z"/><path d="M92 112h.01M128 112h.01M164 112h.01" stroke-width="24"/>',
   ),
