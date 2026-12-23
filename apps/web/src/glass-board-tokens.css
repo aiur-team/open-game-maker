@@ -84,3 +84,8 @@
   --ogm-audio-art-gradient-10: linear-gradient(105deg, color-mix(in srgb, var(--ogm-role-danger) 76%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-component-work-card-pink) 66%, var(--ogm-ground-night)) 48%, color-mix(in srgb, var(--ogm-role-agents) 56%, var(--ogm-ground-night)));
   --ogm-audio-art-gradient-11: radial-gradient(90% 120% at 18% 84%, color-mix(in srgb, var(--ogm-role-focus) 84%, var(--ogm-ground-night)), transparent 62%), radial-gradient(100% 130% at 86% 22%, color-mix(in srgb, var(--ogm-component-work-card-pink) 80%, var(--ogm-ground-night)), transparent 66%), color-mix(in srgb, var(--ogm-role-agents) 34%, var(--ogm-ground-night));
 }
+/* prettier-ignore */
+.ogm-request-light {
+  --ogm-request-light-fill: radial-gradient(38% 46% at 34% 50%, color-mix(in srgb, var(--ogm-role-needs-you) 95%, transparent), transparent 72%), radial-gradient(40% 50% at 68% 50%, color-mix(in srgb, var(--ogm-role-create) 70%, transparent), transparent 72%);
+  --ogm-request-light-mask: linear-gradient(0deg, transparent, #000 14px);
+}
