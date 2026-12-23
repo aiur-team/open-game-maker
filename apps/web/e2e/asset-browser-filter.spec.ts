@@ -169,6 +169,19 @@ test("phone: the sheet's buttons stay clear of the owner's chat bar", async ({ p
   await expect(cards(page)).toHaveCount(2);
 });
 
+test("tablet: an asset's window stays clear of the owner's chat bar", async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await installCatalogue(page, { chatBar: true });
+  await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+  const bar = page.locator('.executor-chat-bar');
+  await expect(bar).toBeVisible();
+  await page.getByRole('button', { name: 'Review Spearman' }).click();
+  const review = page.getByRole('dialog', { name: 'Spearman' });
+  await expect
+    .poll(async () => (await review.boundingBox())!.y + (await review.boundingBox())!.height)
+    .toBeLessThanOrEqual((await bar.boundingBox())!.y);
+});
+
 test('turning the phone swaps the open sheet for the rail', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installCatalogue(page);
