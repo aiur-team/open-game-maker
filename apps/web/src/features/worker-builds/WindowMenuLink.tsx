@@ -12,8 +12,7 @@ export function WindowMenuLink({ count, compact }: { count: number; compact?: bo
   useEffect(() => {
     if (over || !opened.current) return;
     opened.current = false;
-    // The closing menu puts the focus on its own button first.
-    requestAnimationFrame(() => link.current?.focus());
+    link.current?.focus();
   }, [over]);
   useEffect(
     () => () => {
@@ -30,7 +29,7 @@ export function WindowMenuLink({ count, compact }: { count: number; compact?: bo
         if (!available) return;
         event.preventDefault();
         opened.current = true;
-        useWindowMenu.setState({ over: { leave } });
+        useWindowMenu.setState({ over: { leave, count } });
       }}
     />
   );

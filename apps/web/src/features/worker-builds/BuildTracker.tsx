@@ -2,9 +2,7 @@ import { apiMediaProps } from '../../lib/api/origin';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { commandSource, type ReviewCommand } from './review-command';
-import { conversationKey } from './review-conversation-target';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
-import { leaveWindow } from './window-menu';
 import { BuildOrder } from './BuildOrder';
 import { GlassButton, GlassDialog, GlassMenuItem, GlassOrb, GlassPane } from '../../components/glass';
 import type { PastTicket } from './usePastTickets';
@@ -66,11 +64,6 @@ export function BuildPanel({
   const [modal, setModal] = useState<'completed' | undefined>();
   const [expandedWorker, setExpandedWorker] = useState<string>();
   const [conversation, setConversation] = useState<ConversationTarget>();
-  // The menu around this list can stand over the window it opened before.
-  const openTask = (task: ConversationTarget) => {
-    leaveWindow();
-    setConversation(task);
-  };
   const [showBuildOrder, setShowBuildOrder] = useState(false);
   if (showBuildOrder && gameId)
     return (
@@ -152,7 +145,10 @@ export function BuildPanel({
               onToggle={() => setExpandedWorker(expandedWorker === worker.ticket ? undefined : worker.ticket)}
             />
             {expandedWorker === worker.ticket && splitTicket(worker.ticket) && (
-              <GlassButton size="sm" onClick={() => openTask({ ...splitTicket(worker.ticket)!, title: worker.title })}>
+              <GlassButton
+                size="sm"
+                onClick={() => setConversation({ ...splitTicket(worker.ticket)!, title: worker.title })}
+              >
                 Details
               </GlassButton>
             )}
@@ -198,7 +194,7 @@ export function BuildPanel({
                 <GlassMenuItem
                   onClick={() => {
                     setModal(undefined);
-                    openTask({ gameId: ticket.gameId, ticket: ticket.ticket, title: ticket.title });
+                    setConversation({ gameId: ticket.gameId, ticket: ticket.ticket, title: ticket.title });
                   }}
                 >
                   {ticket.title} · {ticket.outcome}
@@ -210,7 +206,6 @@ export function BuildPanel({
       )}
       {conversation && (
         <TicketConversation
-          key={conversationKey(conversation)}
           creatorId={creatorId}
           ticket={conversation}
           initialTab="ticket"

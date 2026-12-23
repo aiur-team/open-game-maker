@@ -4,9 +4,7 @@ import { GlassEmptyState, GlassOrb, GlassSelect } from '../../components/glass';
 import { useBuildOrder } from './useBuildOrder';
 import { BuildOrderConnections } from './BuildOrderConnections';
 import { ActivityBuildOrder, type ActivityBuildMedia } from './ActivityBuildOrder';
-import { conversationKey } from './review-conversation-target';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
-import { leaveWindow } from './window-menu';
 import './build-order.css';
 import { Icon } from '../../components/Icon';
 
@@ -135,8 +133,6 @@ export function BuildOrder({
             const ticket = parsedOrder?.tickets.find((row) => String(row.number) === number);
             if (ticket) {
               event.preventDefault();
-              // The menu around this order can stand over the window it opened before.
-              leaveWindow();
               setConversation({ gameId, ticket: number!, title: ticket.title });
             }
           }}
@@ -164,12 +160,7 @@ export function BuildOrder({
       {conversation &&
         feature &&
         parsedOrder?.tickets.some((ticket) => String(ticket.number) === conversation.ticket) && (
-          <TicketConversation
-            key={conversationKey(conversation)}
-            creatorId={creatorId}
-            ticket={conversation}
-            onClose={() => setConversation(undefined)}
-          />
+          <TicketConversation creatorId={creatorId} ticket={conversation} onClose={() => setConversation(undefined)} />
         )}
     </section>
   );

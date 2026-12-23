@@ -100,8 +100,32 @@ it('goes on with the requests of its game when the chat it opened on closes', ()
 
 it('is out of reach while the menu stands over a window that it opened', () => {
   openOnChat();
-  act(() => useWindowMenu.setState({ over: { leave: vi.fn() } }));
+  act(() => useWindowMenu.setState({ over: { leave: vi.fn(), count: 0 } }));
   expect(screen.getByRole('dialog', { name: 'Tasks', hidden: true })).toHaveAttribute('inert');
   act(() => useWindowMenu.setState({ over: undefined }));
   expect(screen.getByRole('dialog', { name: 'Tasks' })).not.toHaveAttribute('inert');
+});
+
+it('opens for a link that comes while the menu is open', () => {
+  const list = (initialOpen: boolean) => (
+    <NeedsYou
+      workers={[]}
+      reviews={[]}
+      commands={[]}
+      targets={[]}
+      decisions={[]}
+      directCommands={[]}
+      sessions={[]}
+      gameTitles={new Map()}
+      readOnlyReviewGames={[]}
+      error={false}
+      incomplete={false}
+      initialOpen={initialOpen}
+      onQuestions={vi.fn()}
+    />
+  );
+  const { rerender } = render(list(false));
+  expect(screen.queryByRole('dialog', { name: 'Tasks' })).toBeNull();
+  rerender(list(true));
+  expect(screen.getByRole('dialog', { name: 'Tasks' })).toBeVisible();
 });

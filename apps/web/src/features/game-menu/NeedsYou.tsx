@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
-import { GlassMenuItem, GlassStatus, GlassTaskLoading, GlassTaskMessage, GlassTaskToast } from '../../components/glass';
-import { Icon } from '../../components/Icon';
+import { GlassTaskLoading, GlassTaskMessage, GlassTaskToast } from '../../components/glass';
 import { sameRequest, taskCardMatches, taskDecisionMatches, taskQuestionSession } from './taskFeedRows';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import { TicketConversation, type ConversationTarget } from '../worker-builds/TicketConversation';
@@ -17,6 +16,7 @@ import { firstQuestion, reviewCards, type ReviewCard } from './model';
 import { useReviewDismissal } from './useReviewDismissal';
 import { RequestListRows, ScopedRequestRows } from './RequestListRows';
 import { RequestListFrame } from './RequestListFrame';
+import { RequestsEntry } from './RequestsEntry';
 import {
   groupRequests,
   picturedTickets,
@@ -53,7 +53,6 @@ export function NeedsYou({
   creatorId,
   initialOpen = false,
   initialCard,
-  onEnter,
   onOpenChange,
   onCardLinked,
   scopeContext,
@@ -93,8 +92,6 @@ export function NeedsYou({
   /** A link opened the list (#2275): it starts open, and `initialCard` (a card key or its last part) opens once loaded. */
   initialOpen?: boolean;
   initialCard?: string;
-  /** The menu's row is about to open the list. */
-  onEnter?(): void;
   onOpenChange?(open: boolean): void;
   /** The linked card was opened, or is not in the list. */
   onCardLinked?(): void;
@@ -124,6 +121,10 @@ export function NeedsYou({
     setOpenState(next);
     onOpenChange?.(next);
   };
+  // The link can come while the menu is open, with its list closed.
+  useEffect(() => {
+    if (initialOpen && !open) setOpen(true);
+  }, [initialOpen]);
   useEffect(() => {
     // Leaving a task's window takes its context with it, not the game around the list.
     if ((scope === 'chat' && !scopeContext?.ticket && !scopeContext?.jobId) || (scope === 'game' && !scopeContext))
@@ -488,22 +489,7 @@ export function NeedsYou({
   };
   return (
     <section className="game-menu-sec studio-needs-you" aria-label="Tasks">
-      <GlassMenuItem
-        ref={entry}
-        className="studio-reviews-entry"
-        aria-label={`Requests, ${totalCount} open`}
-        onClick={() => {
-          onEnter?.();
-          setOpen(true);
-        }}
-      >
-        <span className="studio-reviews-entry-icon">
-          <Icon name="request" />
-        </span>
-        <strong>Requests</strong>
-        <GlassStatus tone="you">{totalCount}</GlassStatus>
-        <Icon name="caretRight" />
-      </GlassMenuItem>
+      <RequestsEntry ref={entry} count={totalCount} onClick={() => setOpen(true)} />
       {open &&
         createPortal(
           <ReviewDrafts value={drafts}>

@@ -4,8 +4,8 @@ import { create } from 'zustand';
 type WindowMenu = {
   /** The studio menu is on this screen, so a task's window can open it over itself. */
   available: boolean;
-  /** The task's window that the menu stands over, with the way out of it. */
-  over?: { leave(): void };
+  /** The task's window that the menu stands over: the way out of it, and how many requests wait elsewhere. */
+  over?: { leave(): void; count: number };
 };
 
 export const useWindowMenu = create<WindowMenu>()(() => ({ available: false }));

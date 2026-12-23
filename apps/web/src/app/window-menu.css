@@ -1,28 +1,19 @@
-/* The studio menu over a task's window. An open menu also shows on a page that hides its button. */
-.studio-menu-control[data-menu] {
+/* An open menu also shows on a page that hides its button. */
+.studio-menu-control[data-menu='page'] {
   display: block !important;
   visibility: visible !important;
 }
 
-/* Above the window and under the dialogs that open from the menu itself. */
+/* The menu over a task's window stands under the dialogs that open from the menu itself. */
 .studio-menu-control[data-menu='window'] {
-  z-index: calc(var(--ogm-component-overlay-z) - 1) !important;
+  z-index: calc(var(--ogm-component-overlay-z) - 1);
 }
 
 body:has(.studio-menu-control[data-menu='window']) > .job-conversation-backdrop:has(> [inert]) {
   z-index: calc(var(--ogm-component-overlay-z) - 2);
 }
 
-.studio-menu-control[data-menu='window'] > .studio-menu-button {
-  visibility: hidden;
-}
-
 /* A tap beside the menu closes it and never reaches the window. */
 .studio-menu-control[data-menu='window'] .studio-menu-tray::before {
-  pointer-events: auto;
-}
-
-.studio-menu-control[data-menu='window'] .mf-shade.game-menu-shade:not([hidden]) {
-  visibility: visible;
   pointer-events: auto;
 }

@@ -18,7 +18,6 @@ import { Switch } from './family/SettingsPages';
 import { SoundBlock } from './family/Sound';
 import type { ReviewCard } from './model';
 import { EditMenuTaskRows } from './EditMenuTaskRows';
-import { useTapBeside } from './useTapBeside';
 import './game-menu.css';
 
 /** Links take the library's look: a full-width button, or a list row. */
@@ -38,8 +37,6 @@ type EditMenuProps = {
   open: boolean;
   suspended?: boolean;
   onClose(): void;
-  /** The menu stands over a task's window: its X and a tap beside it go back there. */
-  onDismiss?(): void;
   cards: readonly ReviewCard[];
   reviewsEntry?: ReactElement;
   sessions: readonly QuestionSession[];
@@ -87,7 +84,6 @@ export function EditMenu({
   open,
   suspended = false,
   onClose,
-  onDismiss,
   cards,
   reviewsEntry,
   sessions,
@@ -115,7 +111,6 @@ export function EditMenu({
 }: EditMenuProps) {
   const first = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
-  const beside = useTapBeside(onDismiss);
   const [view, setView] = useState<'more' | ToolName>();
   const [soundOpen, setSoundOpen] = useState(false);
   const [review, setReview] = useState<ReviewCard>();
@@ -165,11 +160,8 @@ export function EditMenu({
       hidden={!open || suspended}
       onKeyDown={escape}
       onPointerDown={(event) => {
-        beside.onPointerDown(event);
-        if (event.target === event.currentTarget && !onDismiss) onClose();
+        if (event.target === event.currentTarget) onClose();
       }}
-      // A whole tap, so that its end does not land in the window.
-      onClick={beside.onClick}
     >
       <MenuPanel
         label="Menu"
@@ -182,7 +174,7 @@ export function EditMenu({
       >
         {sheet ? <div className="mf-body">{sheet}</div> : null}
         <div className="mf-root" hidden={Boolean(sheet || view)}>
-          <GlassOrb ref={first} size="sm" className="mf-close" aria-label="Close menu" onClick={onDismiss ?? onClose}>
+          <GlassOrb ref={first} size="sm" className="mf-close" aria-label="Close menu" onClick={onClose}>
             <Icon name="close" />
           </GlassOrb>
           <MenuActions play={play} games={games} onClose={onClose} />
