@@ -1,8 +1,6 @@
 import { apiMediaProps } from '../../lib/api/origin';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
-import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
 import { GlassEditButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
@@ -15,6 +13,7 @@ import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet'
 import { GameModerationActions } from './GameModerationActions';
 import type { ModerationScope } from './useModerationDirectory';
 import { GameTrailer } from './GameTrailer';
+import { RequestButton } from './RequestButton';
 import { DetailTagIcon } from './DetailIcons';
 import { gameGenres, gameTags, genreIcon, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
@@ -205,7 +204,7 @@ export function GameDetail({
         </span>
       </div>
       <GlassOrb ref={close} className="games-close" aria-label="Close game" onClick={onClose}>
-        <Icon name="close" />
+        <Icon name="canvasClose" size={18} />
       </GlassOrb>
       <div className="games-spotlight-copy">
         <div className="games-title-row">
@@ -246,7 +245,21 @@ export function GameDetail({
             disabled={editLoading || !onPlay || game.canPlay === false}
           />
           {edit && (
-            <GlassEditButton className="games-edit" onClick={onEdit} disabled={editLoading} aria-busy={editLoading} />
+            <GlassEditButton
+              wide
+              className="games-edit"
+              onClick={onEdit}
+              disabled={editLoading}
+              aria-busy={editLoading}
+            />
+          )}
+          {!game.delistedAt && !game.id.startsWith('showcase:') && (
+            <RequestButton
+              game={game}
+              disabled={editLoading}
+              onInitialSettled={onInitialContentSettled}
+              initialSelectionKey={initialContentKey}
+            />
           )}
           {settings && (
             <GlassOrb
@@ -307,16 +320,6 @@ export function GameDetail({
             </div>,
             document.body,
           )}
-        {/* Decisions sit under the actions so Play and Edit keep their place however many are waiting. */}
-        {!game.delistedAt && !game.id.startsWith('showcase:') && (
-          <CommandsInbox
-            gameId={game.id}
-            slug={game.slug}
-            onOpenJob={openConversation}
-            onInitialSettled={onInitialContentSettled}
-            initialSelectionKey={initialContentKey}
-          />
-        )}
       </div>
     </section>
   );
