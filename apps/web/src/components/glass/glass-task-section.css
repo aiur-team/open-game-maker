@@ -1,5 +1,6 @@
 /* Kevin 2026-12-22: rows of one list are one card, like Activity's line items (Activity.dc.html lines 111-119). Rows that
-   wait on the creator sit on orange inside an orange rim, over the glow a chosen option has. */
+   wait on the creator sit on orange in the frame of AppTaskScopes.dc.html's `.line-list.hot`, over the glow a chosen
+   option has. */
 .task-rows {
   position: relative;
   display: flex;
@@ -26,7 +27,13 @@
   box-shadow: var(--ogm-component-choice-shadow);
 }
 .task-rows.attention::after {
-  background: var(--ogm-component-work-card-attention-rim);
+  padding: 2px;
+  background: var(--ogm-role-needs-you);
+}
+/* The names of the games in it (`.line-game`). */
+.task-screen .task-rows > .cap {
+  margin: 0;
+  padding: 12px 14px 2px;
 }
 .task-screen .task-rows > :is(.task-card, .ogm-work-card, .past):nth-child(n) {
   margin: 0;
@@ -34,7 +41,8 @@
   border-radius: 0;
   background: transparent;
 }
-.task-screen .task-rows > :is(.task-card, .ogm-work-card, .past):nth-child(n):not(:first-child) {
+.task-screen .task-rows > .cap:not(:first-child),
+.task-screen .task-rows > :not(.cap) + :is(.task-card, .ogm-work-card, .past):nth-child(n) {
   border-top: 1px solid var(--ogm-component-row-edge);
 }
 .task-screen .task-rows > :is(.task-card, .ogm-work-card, .past):nth-child(n):first-child {
@@ -94,6 +102,13 @@
 }
 .task-screen .past-toggle[aria-expanded='false'] .icon {
   transform: rotate(180deg);
+}
+.task-screen .task-heading .cnt {
+  margin: 0;
+}
+.task-screen .past-below {
+  align-self: flex-start;
+  gap: 8px;
 }
 .task-screen .task-past {
   display: flex;

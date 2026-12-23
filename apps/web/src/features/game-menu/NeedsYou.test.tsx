@@ -279,8 +279,8 @@ it('opens grouped reviews from the counted menu entry', async () => {
   expect(within(list).getByRole('button', { name: 'Back to menu' })).toHaveFocus();
   fireEvent.keyDown(within(list).getByRole('button', { name: 'Back to menu' }), { key: 'Tab', shiftKey: true });
   expect(within(list).getByRole('button', { name: /Menu prototype/ })).toHaveFocus();
-  expect(within(list).getByRole('region', { name: 'Blobs' })).toHaveTextContent('Blobs');
-  expect(within(list).getByRole('region', { name: 'Blobs' })).toHaveTextContent('4 questions');
+  expect(within(list).getByRole('heading', { name: 'Blobs' })).toBeVisible();
+  expect(within(list).getByRole('region', { name: 'Requests' })).toHaveTextContent('4 questions');
   fireEvent.click(within(list).getByRole('button', { name: /Menu prototype/ }));
   expect(screen.getByText('Opened Menu prototype')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Close detail' }));

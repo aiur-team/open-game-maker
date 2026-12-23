@@ -189,8 +189,9 @@ it('shows a task’s messages, details and requests side by side on desktop', as
   expect(await side.findByText('Link copied')).toBeInTheDocument();
   expect(writeText).toHaveBeenCalledWith(`${location.origin}/all/activity?ticket=g%2341`);
   const context = within(side.getByRole('region', { name: 'Task' }));
-  for (const fact of ['Working', 'Running 2 h 10 min', 'Wave 2', '~4 h', '55%', 'Placing tree clusters'])
+  for (const fact of ['Working', 'Build', 'Running 2 h 10 min', '55%'])
     expect(await context.findByText(fact)).toBeVisible();
+  expect(await side.findByText('Placing tree clusters')).toBeVisible();
   // Kevin 2026-12-22, looking at the third one: "having yet a third progress bar is very unnecessary".
   expect(side.getAllByRole('progressbar')).toHaveLength(1);
   const stages = within(await side.findByRole('list', { name: 'Workflow stages' }));

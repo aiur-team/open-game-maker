@@ -44,9 +44,38 @@ it('keeps finished rows behind a button and opens them in line, under the open o
   expect(screen.queryByText('Done')).toBeNull();
 });
 
+// WorkflowProgress.dc.html, approved 2026-12-23: on a task's own page the button stands under the request.
+it('puts the button under the open rows when asked', () => {
+  render(
+    <GlassTaskSection label="Requests" past={{ label: 'Past Requests', count: 1, rows: [row('Done')], below: true }}>
+      <GlassTaskRows rows={[row('Open')]} />
+    </GlassTaskSection>,
+  );
+  const past = screen.getByRole('button', { name: 'Past Requests 1' });
+  expect(screen.getByText('Open').compareDocumentPosition(past)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  fireEvent.click(past);
+  expect(past.compareDocumentPosition(screen.getByText('Done'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
 it('has no button when nothing is finished', () => {
   render(<GlassTaskSection label="Requests" count={0} past={{ label: 'Past Requests', count: 0, rows: [] }} />);
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+// AppTaskScopes.dc.html, which Kevin called correct on 2026-12-23: one list for every game, named by game inside.
+it('names a group above its first row, also when that row is open', () => {
+  const rows = [{ ...row('A'), group: 'Helm' }, { ...row('B', true), group: 'Cellar' }, row('C')];
+  const { container } = render(<GlassTaskRows attention rows={rows} />);
+  expect([...container.children].map((part) => [part.className, part.textContent])).toEqual([
+    ['task-rows attention', 'HelmA'],
+    ['cap', 'Cellar'],
+    ['', 'B'],
+    ['task-rows attention', 'C'],
+  ]);
+  expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+    'Helm',
+    'Cellar',
+  ]);
 });
 
 it('stands an opened request on its own between the lists that wait', () => {

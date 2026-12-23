@@ -1,8 +1,22 @@
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { Icon } from '../Icon';
+import { GlassButton } from './Glass';
 import './glass-task-section.css';
 
-export type GlassTaskListRow = { key: string; open?: boolean; node: ReactNode };
+export type GlassTaskListRow = {
+  key: string;
+  open?: boolean;
+  /** Names the rows from this one on: their game, in a list of every game's. */
+  group?: string;
+  node: ReactNode;
+};
+
+const listRow = ({ key, group, node }: GlassTaskListRow) => (
+  <Fragment key={key}>
+    {group && <h3 className="cap">{group}</h3>}
+    {node}
+  </Fragment>
+);
 
 /**
  * Rows that follow each other are one card with divided rows, as in Activity. `attention` marks rows that wait on the
@@ -18,61 +32,61 @@ export function GlassTaskRows({ attention, rows }: { attention?: boolean; rows: 
   }
   return runs.map((run) =>
     run.rows[0]!.open ? (
-      <Fragment key={run.key}>{run.rows[0]!.node}</Fragment>
+      listRow(run.rows[0]!)
     ) : (
       <div key={run.key} className={attention ? 'task-rows attention' : 'task-rows'}>
-        {run.rows.map(({ key, node }) => (
-          <Fragment key={key}>{node}</Fragment>
-        ))}
+        {run.rows.map(listRow)}
       </div>
     ),
   );
 }
 
 /**
- * One list of requests or tasks: its heading and count, the rows still open, then the finished rows behind a button
- * that opens them in line underneath. A list whose groups carry their own headings leaves `heading` out.
+ * One list of requests or tasks: its heading and count, the rows still open, and the finished rows, which a button in
+ * the heading's row opens in line underneath.
  */
 export function GlassTaskSection({
   label,
-  heading = true,
+  attention,
   count,
   past,
   children,
 }: {
   label: string;
-  heading?: boolean;
+  /** The rows wait on the creator: their count is orange. */
+  attention?: boolean;
   count?: number;
-  past?: { label: string; count: number; rows: readonly GlassTaskListRow[] };
+  /** `below` puts the button under the open rows, as on a task's own page. */
+  past?: { label: string; count: number; rows: readonly GlassTaskListRow[]; below?: boolean };
   children?: ReactNode;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const hasPast = past !== undefined && past.count > 0;
+  const toggle = {
+    'aria-expanded': open,
+    'aria-controls': open ? id : undefined,
+    onClick: () => setOpen(!open),
+  };
   return (
     <section className="task-section" aria-label={label}>
-      {(heading || hasPast) && (
-        <div className="task-heading">
-          {heading && (
-            <h2 className="cap">
-              {label} {count ? <span className="cnt">{count}</span> : null}
-            </h2>
-          )}
-          {hasPast && (
-            <button
-              type="button"
-              className="past-toggle"
-              aria-expanded={open}
-              aria-controls={open ? id : undefined}
-              onClick={() => setOpen(!open)}
-            >
-              {past.label} <span className="cnt">{past.count}</span>
-              <Icon name="caretUp" />
-            </button>
-          )}
-        </div>
-      )}
+      <div className="task-heading">
+        <h2 className="cap">
+          {label} {count ? <span className={attention ? 'cnt ask' : 'cnt'}>{count}</span> : null}
+        </h2>
+        {hasPast && !past.below && (
+          <button type="button" className="past-toggle" {...toggle}>
+            {past.label} <span className="cnt">{past.count}</span>
+            <Icon name="caretUp" />
+          </button>
+        )}
+      </div>
       {children}
+      {hasPast && past.below && (
+        <GlassButton tone="ghost" size="sm" className="past-below" {...toggle}>
+          {past.label} <span className="cnt">{past.count}</span>
+        </GlassButton>
+      )}
       {open && hasPast && (
         <div id={id} className="task-past" role="group" aria-label={past.label}>
           <GlassTaskRows rows={past.rows} />

@@ -87,6 +87,9 @@
 .ticket-workflow .stages {
   padding: 14px 12px;
 }
+.ticket-workflow .stages > .cap {
+  margin: 0 0 8px;
+}
 .ticket-workflow .stage-rail {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));

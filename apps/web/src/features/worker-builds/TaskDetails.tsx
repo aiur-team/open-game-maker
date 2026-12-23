@@ -11,7 +11,6 @@ import {
   type GlassTicketTone,
 } from '../../components/glass';
 import { TicketModel } from '../energy/TicketModel';
-import { reviewAge } from '../game-menu/review-age';
 import { useTaskImages } from '../game-menu/useTaskImages';
 import { buildStatus } from './ActivityBuildOrder';
 import type { ConversationTarget } from './review-conversation-target';
@@ -19,7 +18,7 @@ import { taskFacts, taskNeighbours, taskPercent, taskStatus } from './task-overv
 import type { TicketDetailView } from './TicketDetail';
 import { useReviewLayout } from './TicketReviewLayout';
 import { TicketScenes } from './TicketScenes';
-import { eventLabel, TicketWorkflow } from './TicketWorkflow';
+import { TicketWorkflow } from './TicketWorkflow';
 import { useTaskOrder } from './useBuildOrder';
 import { useTaskStills, useTaskWorkflow, type useTaskDetail, type TaskRead } from './useTaskReads';
 import { useWorkers } from './useWorkers';
@@ -82,13 +81,14 @@ export function TaskDetails({
           status={data && taskStatus(data.status)}
           facts={data ? contextFacts(data, taskFacts(facts)) : ['Loading task…']}
           percent={data && taskPercent(facts)}
-          {...(data && latest(data))}
         />
       )}
       {refused && <p role="alert">Could not load requests.</p>}
       <div ref={layout?.setList} className="task-details-requests" />
       <RelatedTasks label="Waits on" tasks={waitsOn} {...related} />
-      <TicketWorkflow {...workflow}>{creatorId && <VisualUpdates {...stills} media={data?.media} />}</TicketWorkflow>
+      <TicketWorkflow {...workflow} latest={data && latest(data)}>
+        {creatorId && <VisualUpdates {...stills} media={data?.media} />}
+      </TicketWorkflow>
       <RelatedTasks label="Unblocks" tasks={unblocks} {...related} />
       {data && <TicketScenes gameId={gameId} ticket={ticket} />}
       {creatorId && <TicketModel gameId={gameId} ticket={ticket} title={data?.title ?? task.title} read={read} />}
@@ -100,11 +100,11 @@ export function TaskDetails({
 const contextFacts = (detail: TicketDetailView, facts: string[]) =>
   detail.status !== 'done' && detail.pr?.ci === 'failed' ? [...facts, 'Checks failed'] : facts;
 
-/** What the agent is doing now, else how the last run ended and when. */
+/** What the agent is doing now, else how its last run ended. */
 function latest({ running, activity, summary, timeline }: TicketDetailView) {
-  if (running && activity) return { note: activity };
-  const last = timeline.at(-1);
-  return { note: summary ?? (last && eventLabel(last)), age: reviewAge(last?.at) };
+  if (running && activity) return { text: activity };
+  const at = timeline.at(-1)?.at;
+  return summary && at ? { text: summary, at } : undefined;
 }
 
 function RelatedTasks({

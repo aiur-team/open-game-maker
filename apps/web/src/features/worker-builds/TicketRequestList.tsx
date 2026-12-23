@@ -80,6 +80,7 @@ export function TicketRequestList(rows: Rows) {
         label="Requests"
         count={open.length}
         past={{
+          below: true,
           label: 'Past Requests',
           count: past.length,
           rows: past.map((entry) => {

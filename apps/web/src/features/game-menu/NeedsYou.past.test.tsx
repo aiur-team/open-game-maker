@@ -214,19 +214,21 @@ it('opens a past request in place, then the chat of the task it was asked on', (
   expect(past.getByRole('button', { name: 'Open past request: Question old' })).toBeVisible();
 });
 
-it('lists every game’s waiting requests under its own name, with all their past ones after them', () => {
+// AppTaskScopes.dc.html, of which Kevin said on 2026-12-23: "The list item portion of this is correct".
+it('lists every game’s waiting requests as one orange list, each game named above its own', () => {
   answered.savedCommands = [saved('old')];
   show({
     scopeContext: undefined,
     reviews: [review('1', 'Which road?'), review('5', 'Which cave?', 'g2')],
   });
-  expect(section('Helm').getByRole('heading', { name: 'Helm 1' })).toBeVisible();
-  expect(section('Cellar').getByRole('button', { name: /^Which cave\?/u })).toBeVisible();
-  const past = section('Past Requests');
-  expect(past.queryByRole('heading')).toBeNull();
-  fireEvent.click(past.getByRole('button', { name: 'Past Requests 1' }));
-  // Rows from different games name theirs.
-  expect(past.getByRole('button', { name: 'Open past request: Question old' })).toHaveTextContent('Helm');
+  const requests = section('Requests');
+  expect(requests.getByRole('heading', { name: 'Requests 2' })).toBeVisible();
+  const list = requests.getByRole('button', { name: /^Which road\?/u }).closest('.task-rows');
+  expect(list).toHaveClass('attention');
+  expect(list).toHaveTextContent(/^Helm.*Which road\?.*Cellar.*Which cave\?/u);
+  fireEvent.click(requests.getByRole('button', { name: 'Past Requests 1' }));
+  // Past rows from different games name theirs.
+  expect(requests.getByRole('button', { name: 'Open past request: Question old' })).toHaveTextContent('Helm');
 });
 
 it('says so when nothing waits across the games, and still offers the past ones', () => {

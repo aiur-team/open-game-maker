@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { WorkWorkflow, WorkWorkflowStage, WorkStageStatus } from '@ogm/contracts';
 
-import { GlassTaskSection } from '../../components/glass';
 import './workflow-progress.css';
 
 /* The board's own inline SVGs (WorkflowProgress.dc.html line 105): the tick, Build's house and the review eye. */
@@ -85,11 +84,26 @@ function reviewFor(stage: WorkflowStage, stages: readonly WorkflowStage[]) {
   return gates.find((gate) => gate.status === 'waiting') ?? gates[0];
 }
 
+const finished = ({ id }: WorkflowStage) => `${name(id)} ${id === 'verification' || id === 'ci' ? 'passed' : 'done'}`;
+
+/** The step a task is at, in the words of its card: "Build", "Build done" while its review waits, "Check passed". */
+export function currentStep(stages: readonly WorkflowStage[] = [], phase?: string | null) {
+  const lane = requestLane(stages);
+  const work = stages.filter((stage) => stage.kind === 'work' && stage.lane === lane);
+  const reviewed = work.find((stage) => reviewFor(stage, stages)?.status === 'waiting');
+  if (reviewed) return finished(reviewed);
+  const active = work.find(({ status }) => NODE[status] === 'current');
+  if (active) return name(active.id);
+  const last = work.filter(({ status }) => status === 'completed').at(-1);
+  return last ? finished(last) : phase ? name(phase) : '';
+}
+
 /* WorkflowProgress.dc.html line 105: `.pane.stages` with the `.stage-rail` of stage pairs. */
 function WorkflowStages({ stages }: { stages: readonly WorkflowStage[] }) {
   const lane = requestLane(stages);
   return (
-    <div className="ogm-glass-pane pane stages">
+    <section className="ogm-glass-pane pane stages" aria-label="Workflow stages">
+      <h2 className="cap">Workflow stages</h2>
       <div className="stage-rail" role="list" aria-label="Workflow stages">
         {stages
           .filter((stage) => stage.kind === 'work' && stage.lane === lane)
@@ -124,31 +138,28 @@ function WorkflowStages({ stages }: { stages: readonly WorkflowStage[] }) {
             );
           })}
       </div>
-    </div>
+    </section>
   );
 }
 
-/** A task's own workflow (WorkflowProgress.dc.html lines 105-107): its stages and the review that comes next. */
+/** A task's own workflow (WorkflowProgress.dc.html): its stages, then the review that comes next, until it is a request. */
 export function WorkflowProgress({ stages }: { stages: readonly WorkflowStage[] }) {
-  const counted = stages.filter((stage) => stage.status !== 'skipped');
-  const finished = counted.length > 0 && counted.every((stage) => stage.status === 'completed');
-  const waiting = stages.find((stage) => stage.kind === 'gate' && stage.status === 'waiting');
+  const gates = stages.filter(({ kind }) => kind === 'gate');
   const next =
-    waiting ??
-    stages.find((stage) => stage.kind === 'gate' && (stage.status === 'pending' || stage.status === 'ready'));
+    !gates.some(({ status }) => status === 'waiting') &&
+    gates.find(({ status }) => status === 'pending' || status === 'ready');
   const after = next && stages.find((stage) => stage.kind === 'work' && next.needs.includes(stage.id));
   return (
-    <GlassTaskSection label="Workflow stages">
+    <>
       <WorkflowStages stages={stages} />
-      {!finished && next && (
-        /* The board's `--k` tint: orange when the round waits on the creator, purple before it. */
-        <div className={`ogm-glass-pane pane tint next-review ${waiting ? 'ogm-accent-warn' : 'ogm-accent-live'}`}>
+      {next && (
+        <div className="ogm-glass-pane pane tint next-review ogm-accent-live">
           <span>
             <b>{next.round ? `Round ${next.round}` : `${name(after?.id ?? next.id)} review`}</b>
-            <small>{waiting ? 'Ready for your review' : after ? `After ${name(after.id)}` : 'Next review'}</small>
+            <small>{after ? `After ${name(after.id)}` : 'Next review'}</small>
           </span>
         </div>
       )}
-    </GlassTaskSection>
+    </>
   );
 }

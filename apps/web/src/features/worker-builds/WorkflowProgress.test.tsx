@@ -31,7 +31,8 @@ const stages: WorkflowStage[] = [
 const change = (changes: Record<string, Partial<WorkflowStage>>) =>
   stages.map((stage) => ({ ...stage, ...changes[stage.id] }));
 
-it('shows real stages and the waiting review as the board’s eye and round card, without inventing a link', () => {
+// The approved page (WorkflowProgress.dc.html, state-review): the round itself is the request above the stages.
+it('shows real stages and a waiting review as the board’s eye alone, without inventing a link', () => {
   render(<WorkflowProgress stages={stages} />);
   const rail = screen.getByRole('list', { name: 'Workflow stages' });
   expect(within(rail).getByLabelText('Mock: complete')).toBeVisible();
@@ -41,9 +42,7 @@ it('shows real stages and the waiting review as the board’s eye and round card
   expect(within(rail).getByLabelText('Build review waiting')).toHaveClass('review-gate', 'waiting');
   expect(within(rail).queryByRole('link')).toBeNull();
   expect(within(rail).queryByRole('button')).toBeNull();
-  const next = screen.getByText('Round 2').closest('.next-review')!;
-  expect(next).toHaveClass('ogm-accent-warn');
-  expect(within(next as HTMLElement).getByText('Ready for your review')).toBeVisible();
+  expect(document.querySelector('.next-review')).toBeNull();
 });
 
 it('names the next review after its stage in the board’s purple card while work runs', () => {

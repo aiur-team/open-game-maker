@@ -75,26 +75,14 @@ export function RequestListRows({
       node: <TaskSessionRow {...rowShared} session={session} onOpen={onQuestions} onDismiss={dismissSession} />,
     })),
   ];
-  const lists = groups.map((group) => ({ title: group.title, rows: waiting(group) }));
-  const nothing = lists.length === 0 && (scope === 'all' || past.count === 0) && empty;
-  if (scope === 'all')
-    return (
-      <>
-        {lists.map(({ title, rows }) => (
-          <GlassTaskSection key={title} label={title} count={rows.length}>
-            <GlassTaskRows attention rows={rows} />
-          </GlassTaskSection>
-        ))}
-        {nothing}
-        {past.count > 0 && <GlassTaskSection label={past.label} heading={false} past={past} />}
-      </>
-    );
-  // A game's or a chat's requests are one group.
-  const rows = lists[0]?.rows ?? [];
-  if (!rows.length && !past.count) return nothing || null;
+  // Every game's requests are one list, with the games' names between its rows (AppTaskScopes.dc.html, Kevin 2026-12-23).
+  const rows = groups.flatMap((group) =>
+    waiting(group).map((item, index) => (scope === 'all' && index === 0 ? { ...item, group: group.title } : item)),
+  );
+  if (!rows.length && !past.count) return empty || null;
   return (
-    <GlassTaskSection label="Requests" count={scope === 'chat' ? undefined : rows.length} past={past}>
-      <GlassTaskRows attention rows={rows} />
+    <GlassTaskSection label="Requests" attention count={scope === 'chat' ? undefined : rows.length} past={past}>
+      {rows.length > 0 || scope !== 'all' ? <GlassTaskRows attention rows={rows} /> : empty}
     </GlassTaskSection>
   );
 }

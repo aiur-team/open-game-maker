@@ -2,13 +2,13 @@ import type { BuildOrderDocument, BuildOrderTicket } from '../../../vendor/aiur-
 import type { GlassTicketTone } from '../../components/glass';
 import type { WorkerBuild } from './BuildTracker';
 import type { TicketDetailView } from './TicketDetail';
-import { hasWorkflow, workflowPercent, type WorkflowStage } from './WorkflowProgress';
+import { currentStep, workflowPercent, type WorkflowStage } from './WorkflowProgress';
 
 /** What the task's feeds say about it. Each is absent until its own read succeeds. */
 export type TaskFacts = {
-  detail?: Pick<TicketDetailView, 'status' | 'phase' | 'running'>;
+  detail?: Pick<TicketDetailView, 'status' | 'phase' | 'running'> & Partial<Pick<TicketDetailView, 'timeline'>>;
   worker?: Pick<WorkerBuild, 'percent' | 'startedAt' | 'elapsedSeconds'>;
-  item?: Pick<BuildOrderTicket, 'wave' | 'estimate_hours' | 'progress_percent'>;
+  item?: Pick<BuildOrderTicket, 'progress_percent'>;
   stages?: readonly WorkflowStage[];
   etaSeconds?: number | null;
   /** Whether the reads that could know the percent are still on their way, or gave no answer. */
@@ -19,7 +19,7 @@ const STATUS: Record<string, { tone: GlassTicketTone; label: string }> = {
   queued: { tone: 'wait', label: 'Queued' },
   working: { tone: 'work', label: 'Working' },
   ci_wait: { tone: 'wait', label: 'Waiting for checks' },
-  waiting_on_creator: { tone: 'you', label: 'Needs review' },
+  waiting_on_creator: { tone: 'you', label: 'In review' },
   human_review: { tone: 'wait', label: 'In review' },
   rework: { tone: 'work', label: 'Reworking' },
   blocked: { tone: 'fail', label: 'Blocked' },
@@ -27,7 +27,7 @@ const STATUS: Record<string, { tone: GlassTicketTone; label: string }> = {
   done: { tone: 'done', label: 'Done' },
   unknown: { tone: 'wait', label: 'Status unknown' },
 };
-export const words = (value: string) => value.replaceAll('_', ' ').replace(/^./, (first) => first.toUpperCase());
+const words = (value: string) => value.replaceAll('_', ' ').replace(/^./, (first) => first.toUpperCase());
 export const taskStatus = (status: string) => STATUS[status] ?? { tone: 'wait' as const, label: words(status) };
 
 /** "35 min", "2 h 10 min" or "1 d 3 h". */
@@ -49,19 +49,29 @@ function timeLeft({ detail, stages = [], etaSeconds }: TaskFacts) {
   return `About ${duration(Math.ceil(etaSeconds / 60) * 60)} left`;
 }
 
-/**
- * The short facts beside a task's state. A workflow draws its own stages, so its phase is not repeated here, and the
- * plan's estimate gives way to the time the runner says is left.
- */
-export function taskFacts({ detail, worker, item, stages, etaSeconds }: TaskFacts, now = Date.now()) {
-  const started = Date.parse(worker?.startedAt ?? '');
-  const elapsed = worker?.elapsedSeconds ?? (Number.isFinite(started) ? (now - started) / 1000 : undefined);
+/** A task in review still runs: only its agent waits. */
+const REVIEW = new Set(['waiting_on_creator', 'human_review']);
+
+/** How long the task has run, or took from its first event to its last. */
+function timeSpent({ detail, worker }: TaskFacts, now: number) {
+  const between = (from?: string, to = now) => (to - Date.parse(from ?? '')) / 1000;
+  const done = detail?.status === 'done';
+  if (!done && !detail?.running && !REVIEW.has(detail?.status ?? '')) return undefined;
+  const events = detail?.timeline ?? [];
+  const seconds = done
+    ? between(events[0]?.at, Date.parse(events.at(-1)?.at ?? ''))
+    : (worker?.elapsedSeconds ?? between(worker?.startedAt));
+  return seconds > 0 ? `${done ? 'Took' : 'Running'} ${duration(seconds)}` : undefined;
+}
+
+/** The facts beside a task's state, those of the approved card: its step, how long it has run and the time left. */
+export function taskFacts({ detail, worker, stages, etaSeconds }: TaskFacts, now = Date.now()) {
+  const done = detail?.status === 'done';
   return [
-    !hasWorkflow(stages) && detail?.phase ? words(detail.phase) : '',
-    detail?.running && elapsed !== undefined && elapsed >= 0 ? `Running ${duration(elapsed)}` : '',
-    item?.wave == null ? '' : `Wave ${item.wave}`,
-    timeLeft({ detail, stages, etaSeconds }) ?? (item?.estimate_hours == null ? '' : `~${item.estimate_hours} h`),
-  ].filter(Boolean);
+    done ? currentStep(stages?.filter(({ status }) => status === 'completed')) : currentStep(stages, detail?.phase),
+    timeSpent({ detail, worker }, now),
+    timeLeft({ detail, stages, etaSeconds }),
+  ].filter((fact): fact is string => Boolean(fact));
 }
 
 /**

@@ -15,7 +15,7 @@ const EVENT: Record<string, string> = {
   error: 'Stopped',
   closed: 'Closed',
 };
-export const eventLabel = ({ kind, label }: { kind: string; label: string | null }) =>
+const eventLabel = ({ kind, label }: { kind: string; label: string | null }) =>
   label ?? EVENT[kind] ?? kind.replaceAll('_', ' ');
 
 /* The board's 48px column shows the time. An event from another day shows its day, so a long task reads in order. */
@@ -49,8 +49,13 @@ export function TicketWorkflow({
   timeline,
   failed,
   retry,
+  latest,
   children,
-}: ReturnType<typeof useTaskWorkflow> & { children?: ReactNode }) {
+}: ReturnType<typeof useTaskWorkflow> & {
+  /** What the agent does now, or without its time how its last run ended: the board's newest line. */
+  latest?: { text: string; at?: string };
+  children?: ReactNode;
+}) {
   return (
     <div className="ticket-workflow">
       {hasWorkflow(stages) && <WorkflowProgress stages={stages!} />}
@@ -63,7 +68,7 @@ export function TicketWorkflow({
         </div>
       )}
       {/* WorkflowProgress.dc.html line 121: the `.well.timeline` of `.event` rows. */}
-      {(timeline?.length !== 0 || failed.timeline) && (
+      {(timeline?.length !== 0 || failed.timeline || latest) && (
         <GlassTaskSection label="Task timeline">
           {!timeline && !failed.timeline && <p role="status">Loading timeline…</p>}
           {failed.timeline && (
@@ -74,9 +79,15 @@ export function TicketWorkflow({
               </GlassButton>
             </div>
           )}
-          {timeline && timeline.length > 0 && (
+          {(timeline?.length || latest) && (
             <ol className="well timeline">
-              {[...timeline].reverse().map((entry, index) => (
+              {latest && (
+                <li className="event">
+                  <time dateTime={latest.at}>{latest.at ? eventTime(latest.at) : 'Now'}</time>
+                  <span>{latest.text}</span>
+                </li>
+              )}
+              {[...(timeline ?? [])].reverse().map((entry, index) => (
                 <li key={`${entry.at}:${index}`} className="event">
                   <time dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>
                     {eventTime(entry.at)}

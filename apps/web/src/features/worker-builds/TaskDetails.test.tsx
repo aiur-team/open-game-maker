@@ -109,9 +109,8 @@ function show(activity?: boolean) {
 // The creator taps a task and sees where it stands and the media its worker made (#873).
 it('shows where the task stands, and its media among the visual updates', async () => {
   const context = await show();
-  expect(await within(context).findByText('Needs review')).toHaveClass('ogm-glass-status');
+  expect(await within(context).findByText('In review')).toHaveClass('ogm-glass-status');
   expect(within(context).getByText('Playtesting and verification')).toBeVisible();
-  expect(within(context).getByText(view.summary!)).toBeVisible();
   const updates = screen.getByRole('region', { name: 'Visual updates' });
   expect(within(updates).getByRole('img', { name: 'Title card' })).toHaveAttribute(
     'src',
@@ -121,11 +120,15 @@ it('shows where the task stands, and its media among the visual updates', async 
   expect(updates.querySelector('audio')).toHaveAttribute('src', `/blobs/sha256/${'c'.repeat(64)}`);
 });
 
-it('says what the agent is doing while it runs', async () => {
+// The approved card has no room for it; the board's timeline starts with it ("14:02 Placing tree clusters").
+it('starts the timeline with what the agent does now, else with how its last run ended', async () => {
+  const newest = async () =>
+    (await within(await show()).findByText('In review')) && screen.getAllByRole('listitem')[0]!;
+  expect(await newest()).toHaveTextContent(view.summary!);
+  cleanup();
   answers.detail = () => Response.json({ ...view, running: true, activity: 'Capturing the 16:9 cut' });
-  const context = await show();
-  expect(await within(context).findByText('Capturing the 16:9 cut')).toBeVisible();
-  expect(within(context).queryByText(view.summary!)).toBeNull();
+  expect(await newest()).toHaveTextContent('NowCapturing the 16:9 cut');
+  expect(screen.queryByText(view.summary!)).toBeNull();
 });
 
 it.each([
@@ -135,7 +138,7 @@ it.each([
 ])('flags failed checks on a $status task: $failed', async ({ status, failed }) => {
   answers.detail = () => Response.json({ ...view, status, pr: { ...view.pr!, ci: 'failed' } });
   const context = await show();
-  await within(context).findByText(view.summary!);
+  await screen.findByText(view.summary!);
   expect(within(context).queryAllByText('Checks failed')).toHaveLength(failed ? 1 : 0);
 });
 
@@ -218,7 +221,7 @@ it('says so when the task cannot load, keeps its timeline and actions, and reads
   expect(screen.getByRole('link', { name: 'Play' })).toBeVisible();
   answers.detail = () => Response.json(view);
   fireEvent.click(screen.getByRole('button', { name: 'Retry task' }));
-  expect(await screen.findByText('Needs review')).toBeVisible();
+  expect(await screen.findByText('In review')).toBeVisible();
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
@@ -229,7 +232,7 @@ it('says it is loading, not nothing, until the task is read', async () => {
   expect(within(context).getByText('Loading task…')).toBeVisible();
   await waitFor(() => expect(answer).toBeDefined());
   answer(Response.json(view));
-  expect(await within(context).findByText('Needs review')).toBeVisible();
+  expect(await within(context).findByText('In review')).toBeVisible();
   expect(screen.queryByText('Loading task…')).toBeNull();
 });
 

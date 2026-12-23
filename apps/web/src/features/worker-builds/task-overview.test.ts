@@ -11,19 +11,44 @@ const stage = (id: string, status: WorkflowStage['status']): WorkflowStage => ({
   status,
   round: 1,
 });
+const gate = (needs: string, status: WorkflowStage['status']): WorkflowStage => ({
+  ...stage(`${needs}_review`, status),
+  needs: [needs],
+  kind: 'gate',
+});
 const detail = { status: 'working', phase: 'implementation', running: true };
-const plan = { wave: null, estimate_hours: null, progress_percent: null };
+const plan = { progress_percent: null };
 
 describe('task facts', () => {
-  // Kevin 2026-12-22: "it could potentially be how long the ticket's been running or the state, if it's in review".
-  it('says how long the agent has run and what the plan expects', () => {
-    const item = { ...plan, wave: 2, estimate_hours: 4 };
-    expect(taskFacts({ detail, worker: { percent: 55, elapsedSeconds: 7_800 }, item })).toEqual([
-      'Implementation',
-      'Running 2 h 10 min',
-      'Wave 2',
-      '~4 h',
-    ]);
+  // The three states of the card Kevin approved on 2026-12-23 (WorkflowProgress.dc.html), word for word.
+  it('says the step, how long the task has run and what is left, as the approved card does', () => {
+    const before = [stage('mock', 'completed'), gate('mock', 'completed'), stage('prototype', 'completed')];
+    const facts = (status: string, stages: WorkflowStage[], more: Partial<Parameters<typeof taskFacts>[0]>) =>
+      taskFacts({ detail: { ...detail, status, running: status === 'working' }, stages, ...more });
+    expect(
+      facts('working', [...before, stage('implementation', 'running'), stage('verification', 'pending')], {
+        worker: { percent: 55, elapsedSeconds: 8_040 },
+        etaSeconds: 7_200,
+      }),
+    ).toEqual(['Build', 'Running 2 h 14 min', 'About 2 h left']);
+    expect(
+      facts(
+        'waiting_on_creator',
+        [...before, stage('implementation', 'completed'), gate('implementation', 'waiting')],
+        { worker: { percent: 80, elapsedSeconds: 9_600 }, etaSeconds: 7_200 },
+      ),
+    ).toEqual(['Build done', 'Running 2 h 40 min']);
+    const event = (at: string) => ({ at, kind: 'ci', label: null, quote: null });
+    expect(
+      taskFacts({
+        detail: {
+          ...detail,
+          status: 'done',
+          timeline: ['10:55', '12:36', '14:00'].map((at) => event(`2026-12-22T${at}:00Z`)),
+        },
+        stages: [...before, stage('verification', 'completed')],
+      }),
+    ).toEqual(['Check passed', 'Took 3 h 5 min']);
   });
 
   it('counts from the start time when the worker sends no elapsed time', () => {
@@ -33,34 +58,35 @@ describe('task facts', () => {
     );
   });
 
-  it('gives no running time to a task that is not running', () => {
-    const waiting = { ...detail, running: false };
-    expect(taskFacts({ detail: waiting, worker: { percent: 100, elapsedSeconds: 7_800 } })).toEqual(['Implementation']);
+  it('gives no running time to a task whose agent has stopped', () => {
+    const stopped = { ...detail, status: 'error', running: false };
+    expect(taskFacts({ detail: stopped, worker: { percent: 60, elapsedSeconds: 7_800 } })).toEqual(['Build']);
   });
 
-  it('leaves the phase to the stages when the task has a workflow', () => {
-    expect(taskFacts({ detail, stages: [stage('mock', 'completed'), stage('implementation', 'running')] })).toEqual([]);
+  it('takes the step from the stages, and from the phase only without them', () => {
+    expect(taskFacts({ detail, stages: [stage('mock', 'returned'), stage('implementation', 'pending')] })).toEqual([
+      'Mock',
+    ]);
+    expect(taskFacts({ detail, stages: [stage('mock', 'completed'), stage('implementation', 'pending')] })).toEqual([
+      'Mock done',
+    ]);
+    expect(taskFacts({ detail })).toEqual(['Build']);
+    // Finished work is at no step, whatever phase its last run left behind.
+    expect(taskFacts({ detail: { ...detail, status: 'done' } })).toEqual([]);
   });
 
-  // #2954: the runner's own remaining time. It replaces the plan's guess, and goes when the runner no longer gives one.
+  // #2954: the runner's own remaining time, gone when the runner no longer gives one.
   it('says how long is left while the runner reports it and the work goes on', () => {
     const building = [stage('implementation', 'running')];
     const facts = (etaSeconds?: number | null, stages: WorkflowStage[] = building, status = 'working') =>
-      taskFacts({
-        detail: { status, phase: null, running: false },
-        item: { ...plan, estimate_hours: 4 },
-        stages,
-        etaSeconds,
-      });
-    expect(facts(7_200)).toEqual(['About 2 h left']);
-    expect(facts(185)).toEqual(['About 4 min left']);
-    for (const missing of [undefined, null, -1, Number.NaN]) expect(facts(missing)).toEqual(['~4 h']);
+      taskFacts({ detail: { status, phase: null, running: false }, stages, etaSeconds });
+    expect(facts(7_200)).toEqual(['Build', 'About 2 h left']);
+    expect(facts(185)).toEqual(['Build', 'About 4 min left']);
+    for (const missing of [undefined, null, -1, Number.NaN]) expect(facts(missing)).toEqual(['Build']);
     // A review waits on the creator, not on the clock, and finished work has nothing left.
-    expect(facts(7_200, [...building, { ...stage('implementation_review', 'waiting'), kind: 'gate' }])).toEqual([
-      '~4 h',
-    ]);
-    expect(facts(7_200, [stage('implementation', 'completed')])).toEqual(['~4 h']);
-    expect(facts(7_200, building, 'done')).toEqual(['~4 h']);
+    expect(facts(7_200, [...building, gate('mock', 'waiting')])).toEqual(['Build']);
+    expect(facts(7_200, [stage('implementation', 'completed')])).toEqual(['Build done']);
+    expect(facts(7_200, building, 'done')).toEqual([]);
   });
 
   it.each([
@@ -72,7 +98,7 @@ describe('task facts', () => {
   ])('writes %i seconds as %s', (seconds, text) => expect(duration(seconds)).toBe(text));
 
   it('gives an unknown state its own words, never a blank', () => {
-    expect(taskStatus('waiting_on_creator')).toEqual({ tone: 'you', label: 'Needs review' });
+    expect(taskStatus('waiting_on_creator')).toEqual({ tone: 'you', label: 'In review' });
     expect(taskStatus('new_state')).toEqual({ tone: 'wait', label: 'New state' });
     // The API sends this rather than guess when it reads a task and not its labels (#3661).
     expect(taskStatus('unknown').label).toBe('Status unknown');
