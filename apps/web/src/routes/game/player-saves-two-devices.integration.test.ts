@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Outbox } from '@gm/sdk/saves';
 
 /*
  * One account plays one game on two devices (Kevin 12-23, iPhone Safari): a desktop tab left open held the save lease,
@@ -84,8 +85,13 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => {
-  for (const saves of devices.splice(0)) saves.dispose();
+afterEach(async () => {
+  const closed = vi.spyOn(Outbox.prototype, 'close');
+  const open = devices.splice(0);
+  for (const saves of open) saves.dispose();
+  // Each device's storage closes after its last write settles; keep the stubs until then.
+  await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(open.length));
+  closed.mockRestore();
   vi.unstubAllGlobals();
   pushToast.mockClear();
 });
