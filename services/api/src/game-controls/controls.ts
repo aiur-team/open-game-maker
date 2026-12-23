@@ -13,6 +13,7 @@ import type { AppDeps } from '../app/types.js';
 import { canAccessDraft } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import { gameMediaBuilds, readDisplayFile } from '../games/media.js';
+import { storedCards } from '../games/published-card.js';
 
 const actionsSchema = z.record(z.string().min(1).max(32), z.enum(['button', 'axis', 'stick']));
 const iconsSchema = z.record(z.string().min(1).max(32), hostTouchIconSchema);
@@ -38,16 +39,20 @@ export async function gameControls(
   game: typeof schema.games.$inferSelect,
   principal: Extract<Principal, { kind: 'user' }>,
 ): Promise<GameControls | undefined> {
+  if (deps.config.production) return storedCards(deps.db, [game.id]).get(game.id)?.controls;
   const buildId = canAccessDraft(deps, game, principal)
     ? gameMediaBuilds(deps, [game.id])[0]?.draftBuildId
     : currentPublishedBuild(deps, game.id);
   if (!buildId) return undefined;
-  let directory: string;
   try {
-    directory = buildDir(deps.config.gamesRoot, game.id, buildId);
+    return await buildControls(buildDir(deps.config.gamesRoot, game.id, buildId));
   } catch {
     return undefined;
   }
+}
+
+/** The touch inputs that a build's manifest declares. */
+export async function buildControls(directory: string): Promise<GameControls | undefined> {
   if (!(await isComplete(directory))) return undefined;
   const inputs = (await readDisplayFile(join(directory, 'manifest.json')))?.inputs as
     Record<string, unknown> | null | undefined;

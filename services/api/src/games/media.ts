@@ -1,7 +1,7 @@
 import { access, open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { schema } from '@ogm/db';
-import { ImageSlots, uiLibraryPathSchema, type SlotId, type ViewportId } from '@ogm/contracts';
+import { ImageSlots, uiLibraryPathSchema, type Principal, type SlotId, type ViewportId } from '@ogm/contracts';
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
@@ -10,8 +10,8 @@ import { hasDeclaredUiLibrary } from '../builds/ui-library.js';
 import { findGrantableBuild } from '../artifacts/authorized-grant.js';
 import { canAccessDraft } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
-import type { Principal } from '@ogm/contracts';
 import { completeBuildTrailerFile } from './main-trailer.js';
+import { publishedMedia } from './published-card.js';
 
 const exists = async (path: string) =>
   access(path).then(
@@ -194,7 +194,7 @@ export async function gameMedia(
   operatorHeaders?: Headers,
   branches = gameMediaBuilds(deps, gameIds),
 ): Promise<Map<string, GameMedia>> {
-  if (!gameIds.length) return new Map();
+  if (deps.config.production) return publishedMedia(deps, gameIds);
   const entries: Array<readonly [string, GameMedia]> = [];
   for (let index = 0; index < branches.length; index += 8) {
     entries.push(

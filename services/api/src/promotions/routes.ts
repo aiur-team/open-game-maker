@@ -88,9 +88,9 @@ export default new Hono<ApiBindings>()
   })
   .put('/internal/sync/games', async (c) => {
     requirePromotionToken(c);
-    const { games } = await parseBody(c, ListingBody);
-    c.get('deps').db.transaction((tx) => applyListing(tx as unknown as Db, games));
-    return c.json({ games: games.length });
+    const listing = await parseBody(c, ListingBody);
+    c.get('deps').db.transaction((tx) => applyListing(tx as unknown as Db, listing));
+    return c.json({ games: listing.games.length });
   })
   .get('/internal/promotions', (c) => {
     requirePromotionToken(c);

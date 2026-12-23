@@ -10,8 +10,9 @@ export function isPublicApiRequest(config: AppDeps['config'], requestUrl: string
   return !!config.publicApiOrigin && new URL(requestUrl).host === new URL(config.publicApiOrigin).host;
 }
 
+/** What goes before the path of a picture. Prod serves none itself: its addresses are complete (#3723). */
 export function publicResourceRoot(config: AppDeps['config'], request: Request): string {
-  return isPublicApiRequest(config, request.url) ? config.publicApiOrigin! : '';
+  return !config.production && isPublicApiRequest(config, request.url) ? config.publicApiOrigin! : '';
 }
 
 /** Preserve the origin of the same-origin preview proxy in absolute media links. */

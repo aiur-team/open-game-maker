@@ -43,6 +43,7 @@ export async function scanRoutes(
   const root = fileURLToPath(opts.root ?? new URL('../', import.meta.url));
   const mounted: { prefix: string; file: string }[] = [];
   const mountedRoutes = new Map<string, string>();
+  opts.deps.config.production = opts.role === 'prod';
   // Hono answers with the first matching handler, so these registrations win over any context's route.
   if (opts.role === 'prod') for (const path of byteRoutes) app.all(path, bytesNotServedHere);
   else if (opts.deps.config.identitySource === 'prod')

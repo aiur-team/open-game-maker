@@ -6,10 +6,12 @@ export { verifyPlayToken, type PlayClaims } from './token.js';
 export type BucketObject = {
   body: ReadableStream<Uint8Array>;
   size: number;
+  /** The part that `body` holds, when the request asked for one. */
+  range?: { offset?: number; length?: number; suffix?: number };
   httpMetadata?: { contentType?: string };
   text(): Promise<string>;
 };
-export type Bucket = { get(key: string): Promise<BucketObject | null> };
+export type Bucket = { get(key: string, options?: { range?: Headers }): Promise<BucketObject | null> };
 export type Env = { BUCKET: Bucket; PLAY_TOKEN_SECRET: string; APP_ORIGINS: string };
 
 /** Written by the publish step (packages/asset-cdn/src/frame.ts). */
@@ -17,6 +19,7 @@ type BuildRef = { gameId: string; buildId: string; files: string; entry: string 
 
 const BUILD_PATH =
   /^\/g\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})\/(index\.html|files\.json|[0-9a-f]{64}\.[a-z0-9]{1,12})$/u;
+const CARD_PATH = /^\/card\/([0-9a-f]{64}\.[a-z0-9]{1,12})$/u;
 const CACHE_LIMIT = 512;
 // A build uploaded again, with a newer runtime for example, gets a new ref.
 const REF_SECONDS = 60;
@@ -133,6 +136,32 @@ async function serve(bucket: Bucket, key: string, head: boolean, headers: Record
 }
 
 /**
+ * `/card/<sha256>.<ext>`: a picture or the trailer of a game's card (#3723). Its pass opens this one file, is the same for
+ * everybody who may see the card, and changes once a week, so that a browser can keep the file. Safari plays a video only
+ * from a server that sends it in parts.
+ */
+async function serveCard(request: Request, env: Env, key: string, now: number): Promise<Response> {
+  const pass = new URL(request.url).searchParams.get('t') ?? '';
+  const claims = await verifyPlayToken(pass, env.PLAY_TOKEN_SECRET, now);
+  if (claims?.g !== 'card' || claims.v !== key) return refusal(403);
+  const asked = request.headers.has('range');
+  const object = await env.BUCKET.get(key, asked ? { range: request.headers } : undefined);
+  if (!object) return refusal(404);
+  const headers = new Headers({
+    ...fileHeaders('private, max-age=31536000, immutable'),
+    'Accept-Ranges': 'bytes',
+    'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
+  });
+  const offset = object.range?.offset ?? object.size - (object.range?.suffix ?? object.size);
+  const length = object.range?.length ?? object.size - offset;
+  headers.set('Content-Length', String(length));
+  if (asked && object.range) headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`);
+  const head = request.method === 'HEAD';
+  if (head) await object.body.cancel();
+  return new Response(head ? null : object.body, { status: asked && object.range ? 206 : 200, headers });
+}
+
+/**
  * Below `/g/<game>/<build>/`, `index.html` is the frame's entry, `files.json` says which object answers which path of
  * the build, and `<sha256>.<ext>` is one of those objects. All of it needs `?t=<play token>` for that game and build,
  * a listed game's too: its files hold paid packs, and the games host gives them to nobody without access either.
@@ -145,6 +174,8 @@ export async function handle(
   if (request.method !== 'GET' && request.method !== 'HEAD') return refusal(405);
   const head = request.method === 'HEAD';
   const url = new URL(request.url);
+  const card = CARD_PATH.exec(url.pathname)?.[1];
+  if (card) return serveCard(request, env, card, nowSeconds);
   const match = BUILD_PATH.exec(url.pathname);
   if (!match) return refusal(404);
   const [, gameId, buildId, name] = match as unknown as [string, string, string, string];

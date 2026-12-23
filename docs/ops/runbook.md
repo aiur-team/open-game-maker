@@ -936,6 +936,12 @@ From then on the studio also sends production its list of games, at most a minut
 "coming soon". A new game shows up with its first promoted version. `game_listing_not_sent` in the studio's log says why a
 list did not arrive.
 
+The list also brings each game's card: pictures, trailer and touch controls (#3723). Production has no build folders, so
+the studio makes the cards of all live and "coming soon" games (`published-card:<game>` in `app_meta`) and puts the
+pictures on the games Worker. [Deploy the Worker](asset-cdn.md#deploy-the-games-worker) before the API that first sends
+cards, or production lists pictures that the Worker does not know. `published_card_failed` in the studio's log names a game
+whose card could not be made.
+
 ### Rehearse the whole delivery
 
 `ops/bin/ogm-delivery-dry-run` runs production's delivery on one machine, with stand-ins for Cloudflare and Railway: a
