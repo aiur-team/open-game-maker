@@ -71,8 +71,8 @@ test('uses the full action row beside the cog for players of a published game', 
   await page.goto('/all?test&spotlight=g_2');
 
   const detail = page.getByRole('region', { name: 'Goblin Cellar spotlight' });
-  await expect(detail.getByText('Dungeon Maker')).toBeVisible();
   await expect(detail.getByText('v2.0.0')).toBeVisible();
+  await expect(detail.getByText('Dungeon Maker')).toHaveCount(0);
   await expect(detail.getByText('42 plays')).toBeVisible();
   await expect(detail.getByText('Build a dungeon full of goblins.')).toBeVisible();
   await expect(detail.getByRole('list', { name: 'Tags' })).toContainText('Dungeon');
