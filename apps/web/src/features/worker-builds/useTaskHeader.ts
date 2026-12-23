@@ -12,12 +12,12 @@ import { ticketRounds } from './ticket-rounds';
 import { useTaskStills, type TaskRead } from './useTaskReads';
 
 /** How many requests wait on the creator outside this task, from the menu's own feed. */
-export function useRequestsElsewhere(target: ConversationTarget, creatorId?: string) {
+export function useRequestsElsewhere(target: ConversationTarget | undefined, creatorId?: string) {
   const { data: session } = useSession();
   const owner = creatorId && session?.user?.id === creatorId ? creatorId : undefined;
   const { tasks } = useTasks(owner, session?.session?.id);
   return tasks.filter(({ identity }) => {
-    if (identity.ticket !== target.ticket) return true;
+    if (identity.ticket !== target?.ticket) return true;
     return 'source' in target
       ? identity.source !== 'core' || identity.daemon !== (target.daemon ?? 'core')
       : identity.source !== 'game' || identity.game_id !== target.gameId;

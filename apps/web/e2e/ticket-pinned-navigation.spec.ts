@@ -123,6 +123,8 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
       return !hit?.closest('.editor-play-zone, .studio-menu-control');
     }),
   ).toBe(true);
+  // Kevin 2026-12-22: "replace message button with menu top right". The pane covers the page's own menu.
+  await expectMenuOverChat(page, chat);
   // The board's Back closes the pane; no chat bubble or X floats over the open ticket chat.
   await expect(page.locator('.edit-workspace-chat-bubble')).toHaveCount(0);
   const bounds = await chat.evaluate((el) => {
@@ -137,6 +139,8 @@ test('editor chat keeps its controls above scrolling messages', async ({ page },
   });
   expect(bounds.left).toBeLessThanOrEqual(bounds.first);
   expect(bounds.right).toBeGreaterThanOrEqual(bounds.last);
+  // On a phone the messages start where the switch does, as in the task's window.
+  if (info.project.name === 'phone') expect(bounds.first).toBeCloseTo(bounds.left, 0);
   if (info.project.name === 'desktop') {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => {

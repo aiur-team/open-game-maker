@@ -8,7 +8,7 @@ import './ticket-chat.css';
 
 /**
  * A task's chat header (TicketChat.dc.html lines 20-28; Kevin 2026-12-22): back, the task's title in the middle over the
- * picture of its work and, outside the editor, the menu with the requests that wait elsewhere.
+ * picture of its work and, where the chat covers the page's own menu, the menu with the requests that wait elsewhere.
  */
 export function TicketChatHeader({
   title,

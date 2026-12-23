@@ -9,7 +9,7 @@ import { TaskLinks } from '../worker-builds/TaskLinks';
 import { useTaskThread, type TaskThreadData } from '../worker-builds/TaskScope';
 import { TicketChatHeader, TicketChatTabs } from '../worker-builds/TicketChatHeader';
 import { useReviewLayout, useTicketReviewLayout, type TaskTab } from '../worker-builds/TicketReviewLayout';
-import { useTaskPicture } from '../worker-builds/useTaskHeader';
+import { useRequestsElsewhere, useTaskPicture } from '../worker-builds/useTaskHeader';
 import { useTaskDetail, useTaskRead } from '../worker-builds/useTaskReads';
 import { useTicketConversationData } from '../worker-builds/useTicketConversationData';
 import { openTask } from './conversation';
@@ -49,6 +49,9 @@ export function useJobTicketViews(
     rows: messages,
     canRead: data.loading ? undefined : data.canReadReviews,
   });
+  // The editor's panel covers the page's own menu.
+  const menu = Boolean(task && editorHeader);
+  const count = useRequestsElsewhere(task, menu ? creatorId : undefined);
   const scope = JSON.stringify([creatorId, session?.session?.id, job?.gameId, job?.aiurIssueNumber, job?.id]);
   const { setReply } = layout;
   useEffect(() => {
@@ -62,7 +65,12 @@ export function useJobTicketViews(
   const named = task && (heading || editorHeader);
   const navigation = named ? (
     <>
-      <TicketChatHeader title={detail.data?.title ?? task.title} {...picture} onBack={heading ? onBack : closeChat} />
+      <TicketChatHeader
+        title={detail.data?.title ?? task.title}
+        {...picture}
+        requestsElsewhere={menu ? count : undefined}
+        onBack={heading ? onBack : closeChat}
+      />
       {tabs}
     </>
   ) : (

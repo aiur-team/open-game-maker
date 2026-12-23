@@ -120,14 +120,10 @@
   backdrop-filter: none;
 }
 
-/* WorkflowProgress.dc.html's pane thread also carries chat.css's `.chat-thread` padding (TicketChat.dc.html's
-   phone thread does not), so the Edit pane always has it and the Activity dialog has it from 700px up. */
-.edit-workspace-chat.ticket-chat .build-chat-messages {
-  padding: 4px 28px 10px;
-}
-
+/* WorkflowProgress.dc.html's pane thread, from 700px up, also carries chat.css's `.chat-thread` padding
+   (TicketChat.dc.html's phone thread does not). */
 @media (min-width: 700px) {
-  .ticket-conversation-dialog.ticket-chat .build-chat-messages {
+  :is(.edit-workspace-chat, .ticket-conversation-dialog).ticket-chat .build-chat-messages {
     padding: 4px 28px 10px;
   }
 }

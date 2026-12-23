@@ -13,6 +13,9 @@ vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: auth.userId }, session: { id: auth.sessionId } } }),
 }));
 
+const feed = vi.hoisted(() => ({ tasks: [] as object[] }));
+vi.mock('../game-menu/useTasks', () => ({ useTasks: () => feed }));
+
 const detail = {
   ticket: '57',
   title: 'Fix door angles',
@@ -65,6 +68,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   auth.userId = 'viewer';
   auth.sessionId = 'session-1';
+  feed.tasks = [];
 });
 
 function Example({ inPlay = false, visible = true, onBack = () => {} }: ExampleProps) {
@@ -100,7 +104,18 @@ it('heads the editor chat with the task’s title over the picture of its work',
   expect(await screen.findByRole('heading', { name: 'Fix door angles' })).toBeVisible();
   expect(picture()).toBe(true);
   expect(screen.queryByRole('progressbar')).toBeNull();
-  // The editor's own menu is on screen beside this pane.
+});
+
+// Kevin 2026-12-22: "replace message button with menu top right". The editor's panel covers the page's own menu, which
+// stands over the chat while playing.
+it('has the menu in the editor chat, with the requests that wait elsewhere', () => {
+  const waiting = (ticket: string) => ({ identity: { source: 'game', game_id: buildChatJob().gameId, ticket } });
+  feed.tasks = [waiting('57'), waiting('58')];
+  show();
+  expect(screen.getByRole('link', { name: 'Menu, 1 request' })).toBeVisible();
+  cleanup();
+  show({ inPlay: true });
+  expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
   expect(screen.queryByRole('link', { name: /^Menu/u })).toBeNull();
 });
 
