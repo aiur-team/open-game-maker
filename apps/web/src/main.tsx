@@ -25,6 +25,7 @@ import './app/chrome.css';
 import './app/menu-orb.css';
 import './app/pinned-chrome.css';
 import './app/reviews.css';
+import './app/library-menu.css';
 
 if (!preparePlayDocument()) {
   applyHashRedirect();

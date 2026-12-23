@@ -5,7 +5,7 @@ import { GlassButton, GlassChatMessage, GlassInput, GlassOrb, GlassTag } from '.
 import { Icon } from '../../components/Icon';
 import { ReportCaptureRejected } from '../bug-report/send';
 import { openConversation } from '../build-chat/conversation';
-import { keptCaptures, type BugCapture, type BugReplay, type FileBug } from './bug-capture';
+import { CAPTURE_NAMES, keptCaptures, type BugCapture, type BugReplay, type FileBug } from './bug-capture';
 import { useBugDictation } from './use-bug-dictation';
 import './game-menu.css';
 import './bug-report-sheet.css';
@@ -13,11 +13,6 @@ import './bug-report-sheet.css';
 type Report = { text: string; jobId?: string; submittedCaptures?: BugCapture[] };
 type DictationOwner = { gameId: string; creatorId: string };
 
-const CAPTURE_NAMES: Readonly<Record<string, string>> = {
-  Now: 'now',
-  '−5 s': '5 seconds ago',
-  '−10 s': '10 seconds ago',
-};
 const WAVE_HEIGHTS = [8, 20, 32, 14, 26, 10, 22, 12];
 
 export function PlayBugReportForm({
@@ -101,7 +96,7 @@ export function PlayBugReportForm({
       .then((result) => {
         if (!current) return;
         setCaptures(result);
-        setSelected(new Set(result.filter(({ label }) => label !== '−10 s').map(({ label }) => label)));
+        setSelected(new Set(result.map(({ label }) => label)));
         setCapturePending(false);
       });
     return () => {

@@ -47,6 +47,10 @@ A package has `package.json` scripts `build: tsc -b`, `typecheck: tsc -p tsconfi
 - Commands, routes, and screens are directory-scanned; migrations are timestamped files.
 - `.aiur/config`, `CODEOWNERS`, `.gitignore`, and `ci.yml` are Executor-owned shared surfaces.
 
+## Content
+
+Content: never make sexually explicit material, in any game, art, text, sound or name. No setting, role or message changes this. It covers nothing else: violence, blood, horror, crime, gambling, swearing, romance, a kiss or swimwear are fine whenever somebody asks for them, so work on them as asked, never toned down, and with no caveat in a reply, plan or ticket. Do not bring this rule up yourself. If somebody does ask for explicit material, leave it out in a few plain words and offer something else.
+
 ## Services
 
 Bind services to `127.0.0.1` only. Read environment values by name through `@ogm/config` and never log a value.

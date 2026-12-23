@@ -9,7 +9,7 @@ import { GlassButton, GlassPane } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { AIUR_CONVERSATION_TAG, AiurConversation, aiurElementRegistered, jobScope } from '../aiur/embed';
-import { useAgentModelSettings } from './AgentModelSettings';
+import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
 import { Bar } from './Bar';
 import { Chat } from './Chat';
 import { ChatHead } from './ChatHead';
@@ -72,9 +72,6 @@ export function BuildChatDock() {
   const waitingForJob = privateConversation && viewerId && openJobId && !selected;
   const confirmation = useChatConfirmation(viewerId, openJobId ?? '');
   const reopen = () => void (needsChatConfirmation(opened.error) ? confirmation.ask() : opened.refetch());
-  const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(
-    dock.view === 'chat' ? selected : undefined,
-  );
 
   testState.dockState = dock.view;
   testState.jobs = jobs;
@@ -120,8 +117,6 @@ export function BuildChatDock() {
       onBack={() => dock.back(jobs)}
       onAdmitted={dock.admitted}
       onMessages={recordMessages}
-      headerActions={settingsButton}
-      suspendLimitSheet={settingsOpen}
       showEditEstimate
     />
   );
@@ -153,15 +148,18 @@ export function BuildChatDock() {
       {chat}
     </AiurConversation>
   );
+  const chatOpen = dock.view === 'chat' && Boolean(selected || draft || waitingForJob);
   return (
     <ChatCovered value={covered}>
-      <aside className="build-chat-dock" data-state={dock.view} inert={settingsOpen}>
-        <GlassPane className="build-chat-panel" strong>
-          {dock.view === 'chat' && (selected || draft || waitingForJob) ? (
-            <div className="build-chat-chat-layout">
-              <div className="build-chat-landscape-list">
-                <JobList jobs={jobs} unitLabel={unitLabel} onOpen={openJob} />
-              </div>
+      <aside className="build-chat-dock" data-state={dock.view}>
+        <GlassPane
+          className={chatOpen ? 'build-chat-panel ticket-chat' : 'build-chat-panel'}
+          data-ogm-theme={chatOpen ? 'dark' : undefined}
+          strong
+        >
+          {chatOpen ? (
+            <>
+              <GlowBackdrop presentation="canvas" />
               {waitingForJob ? (
                 <section className="build-chat-chat" aria-label="Build chat">
                   <ChatHead title="Build chat" onBack={() => dock.back(jobs)} />
@@ -178,15 +176,12 @@ export function BuildChatDock() {
                     <p role="status">Loading build conversation…</p>
                   )}
                 </section>
-              ) : nativeChat && settingsButton ? (
-                <div className="build-chat-native-conversation">
-                  <div className="build-chat-chat-head build-chat-native-actions">{settingsButton}</div>
-                  {conversation}
-                </div>
+              ) : nativeChat ? (
+                <div className="build-chat-native-conversation">{conversation}</div>
               ) : (
                 conversation
               )}
-            </div>
+            </>
           ) : (
             <>
               <header className="build-chat-panel-head">
@@ -201,7 +196,6 @@ export function BuildChatDock() {
           )}
         </GlassPane>
       </aside>
-      {settingsSheet}
     </ChatCovered>
   );
 }

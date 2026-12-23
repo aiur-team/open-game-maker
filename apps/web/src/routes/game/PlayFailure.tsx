@@ -1,4 +1,9 @@
+import { useEffect, useRef } from 'react';
+
 import { GlassButton } from '../../components/glass';
+import { useLocalNetworkWords } from '../../features/live-preview/local-network';
+import { PlayLinkMessage } from '../play/PlayScreen';
+import { playLinkDenial } from '../play/api';
 import './play-failure.css';
 
 /** What stopped the game, by the frame's error code. A refused change says so beside its setting. */
@@ -14,11 +19,30 @@ const REASONS: Record<string, string | undefined> = {
 const FINAL = new Set(['runtime-unsupported', 'runtime-out-of-memory']);
 
 /** Stands in for a game that did not start or stopped, with what happened in plain words and a way on. */
-export function PlayFailure({ code = '', onRetry }: { code?: string; onRetry(): void }) {
+export function PlayFailure({
+  code = '',
+  accessError,
+  onRetry,
+}: {
+  code?: string;
+  /** Why the server did not hand over the game. A refusal reads as on the game's short address. */
+  accessError?: unknown;
+  onRetry(): void;
+}) {
+  const denial = playLinkDenial(accessError);
   const reason = code in REASONS ? REASONS[code] : 'The game could not load.';
+  /* What only the player can change. Once he has, the game starts by itself. */
+  const note = useLocalNetworkWords(denial === 'unavailable' && !FINAL.has(code), 0);
+  const held = useRef(note);
+  useEffect(() => {
+    if (held.current && !note) onRetry();
+    held.current = note;
+  }, [note, onRetry]);
+  if (denial !== 'unavailable') return <PlayLinkMessage denial={denial} />;
   return (
     <div className="screen-error" role="alert">
       {reason ? <p>{reason}</p> : null}
+      {note ? <p>{note}</p> : null}
       {FINAL.has(code) ? null : (
         <GlassButton tone="go" onClick={onRetry}>
           Try again

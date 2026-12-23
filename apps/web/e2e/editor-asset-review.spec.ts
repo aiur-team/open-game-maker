@@ -127,8 +127,10 @@ test('reviews one asset with its picture and a selection in one window from the 
   for (const name of ['Druid', 'Mage', 'Ranger']) await drawer.getByRole('button', { name: `Select ${name}` }).click();
   await expect(drawer.locator('.catalogue-licence')).toHaveCount(0);
   const bar = drawer.getByRole('group', { name: 'Asset selection' });
-  await expect(bar.getByRole('button')).toHaveCount(2);
-  await expect(bar.getByRole('button', { name: 'Clear the selection' })).toBeVisible();
+  // The same bar as on every other screen.
+  for (const name of ['Clear', 'Thumbs up on', 'Thumbs down on', 'Add a note to'])
+    await expect(bar.getByRole('button', { name: `${name} the selection` })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Attach to chat' })).toBeVisible();
   await shot('several selected');
 
   await bar.getByRole('button', { name: 'Add a note to the selection' }).click();

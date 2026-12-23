@@ -1,0 +1,16 @@
+{
+  "id": "review-alert-icon",
+  "date": "2026-12-22",
+  "quote": "maybe  ⚠️ not just !. include in any context of a review alert; dont put the number in this button, only top right menu",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3893#issuecomment-7969765560",
+  "scope": "role:ui",
+  "topic": "review-alert-icon",
+  "value": "warning-triangle-number-only-on-menu-button",
+  "owner_ticket": 3893,
+  "compatible_with": ["request-button"],
+  "check": {
+    "kind": "review-only",
+    "reason": "The shared `request` icon in apps/web/src/icons.ts is the triangle. Review every surface that announces a waiting review for it, and that only the menu button carries the number."
+  },
+  "status": "active"
+}

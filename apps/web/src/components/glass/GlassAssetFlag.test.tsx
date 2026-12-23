@@ -15,7 +15,7 @@ it('selects a game and sends its note, while preventing an empty or duplicate su
   const onSend = vi.fn();
   const onClose = vi.fn();
   const props = {
-    asset: { title: 'Sword attack', pack: 'Quaternius UAL', image: '/sword.png' },
+    asset: { id: 'sword', name: 'Sword attack', pack: 'Quaternius UAL', image: '/sword.png' },
     games: [
       { id: 'dusk', title: 'Dusk Helm', image: '/dusk.png' },
       { id: 'blobs', title: 'Blobs', image: '/blobs.png' },
@@ -43,7 +43,7 @@ it('forwards attachment and dictation actions to the host', () => {
   const onDictate = vi.fn();
   render(
     <Hosted
-      asset={{ title: 'Sword attack', pack: 'Quaternius UAL', image: '/sword.png' }}
+      asset={{ id: 'sword', name: 'Sword attack', pack: 'Quaternius UAL', image: '/sword.png' }}
       games={[]}
       onSend={vi.fn()}
       onClose={vi.fn()}
@@ -60,7 +60,7 @@ it('forwards attachment and dictation actions to the host', () => {
 it('hides dictation where the browser cannot transcribe', () => {
   render(
     <Hosted
-      asset={{ title: 'Sword attack', pack: 'Quaternius UAL', image: '/sword.png' }}
+      asset={{ id: 'sword', name: 'Sword attack', pack: 'Quaternius UAL', image: '/sword.png' }}
       games={[]}
       canDictate={false}
       onSend={vi.fn()}
@@ -70,4 +70,18 @@ it('hides dictation where the browser cannot transcribe', () => {
     />,
   );
   expect(screen.queryByRole('button', { name: 'Dictate' })).toBeNull();
+});
+
+it('shows generated art for a track without a cover, as the browser does', () => {
+  const { container } = render(
+    <Hosted
+      asset={{ id: 'loop', name: 'Loop', kind: 'music', pack: 'Loops', packId: 'loops', audio: {} }}
+      games={[]}
+      onSend={vi.fn()}
+      onClose={vi.fn()}
+      onAttach={vi.fn()}
+      onDictate={vi.fn()}
+    />,
+  );
+  expect(container.querySelector('.ogm-asset-flag-header .asset-browser-audio-art')).toBeInTheDocument();
 });

@@ -1,19 +1,20 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
 import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
-import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
-import { GlassButton, GlassPlayButton, GlassStatus } from '../../components/glass';
-import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
-import { RoundMedia } from './RoundMedia';
+import { ReviewCard } from '../../features/worker-builds/ReviewCard';
+import { useReviewDictationTarget } from '../../features/worker-builds/useReviewDictationTarget';
+import { legacyRoundAnswer, OUTCOME_CHOICE, roundCardItems } from './round-card-adapter';
+import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
 import { usePromotionStep } from './usePromotionStep';
 import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { answerCommand } from '../../features/commands-inbox/commands';
 import { playCheckWords } from '../../features/commands-inbox/play-check-words';
 import { UnreachableLine } from '../../features/live-preview/FrameCover';
+import './round-media.css';
 
 export type Round = {
   category?: 'art' | 'gameplay' | 'sound';
@@ -21,7 +22,9 @@ export type Round = {
   track?: string;
   works?: string[];
   limitations?: string[];
+  /** The design decisions the round names, and the Commands that asked for it. */
   decisionIds?: string[];
+  commandIds?: string[];
   sourceTickets?: string[];
   clipStatus?: 'captured' | 'unchecked' | null;
   playUrl?: string | null;
@@ -105,37 +108,41 @@ export function RoundCard({
   gameId,
   round,
   onAnswered,
-  swipe = false,
   onPendingChange,
   onPlay,
   isNew = false,
   readOnly = false,
   creatorId,
   taskCommand,
+  actions,
+  collapsed,
+  onToggleCollapsed,
+  pendingCount,
+  initialDraft,
+  onDraftChange,
+  disabled,
 }: {
   gameId: string;
   round: Round;
   onAnswered?(choice?: string): void;
-  swipe?: boolean;
   onPendingChange?(pending: boolean): void;
   onPlay?(): void;
   isNew?: boolean;
   readOnly?: boolean;
   creatorId?: string;
   taskCommand?: CreatorCommand;
+  actions?: ReactNode;
+  collapsed?: boolean;
+  onToggleCollapsed?(): void;
+  pendingCount?: number;
+  initialDraft?: Partial<import('../../features/worker-builds/ReviewCard').ReviewCardDraft>;
+  onDraftChange?(draft: import('../../features/worker-builds/ReviewCard').ReviewCardDraft): void;
+  disabled?: boolean;
 }) {
-  const [note, setNote] = useState('');
-  const [reReview, setReReview] = useState(false);
+  const [saved, setSaved] = useState<import('../../features/worker-builds/ReviewCard').ReviewCardDraft>();
+  const dictationTarget = useReviewDictationTarget(gameId, creatorId);
   const answer = useMutation({
-    mutationFn: ({
-      verdict,
-      note: answerNote,
-      reReview: requested,
-    }: {
-      verdict: 'approved' | 'needs_work';
-      note: string;
-      reReview?: boolean;
-    }) =>
+    mutationFn: ({ verdict, note: answerNote, reReview: requested }: ReturnType<typeof legacyRoundAnswer>) =>
       taskCommand
         ? answerCommand(
             gameId,
@@ -145,9 +152,7 @@ export function RoundCard({
               likes: [verdict],
               dislikes: [],
               ...(answerNote.trim() ? { notes: answerNote } : {}),
-              ...(verdict === 'needs_work' || answerNote.trim() || requested === true
-                ? { reReview: requested ?? false }
-                : {}),
+              ...(verdict === 'needs_work' || answerNote.trim() || requested ? { reReview: requested } : {}),
             },
             creatorId,
           )
@@ -157,9 +162,7 @@ export function RoundCard({
             ...(creatorId ? { expectedUserId: creatorId } : {}),
             json: {
               verdict,
-              ...(verdict === 'needs_work' || answerNote.trim() || requested === true
-                ? { reReview: requested ?? false }
-                : {}),
+              ...(verdict === 'needs_work' || answerNote.trim() || requested ? { reReview: requested } : {}),
               ...(answerNote.trim() ? { note: answerNote } : {}),
             },
           }),
@@ -169,7 +172,7 @@ export function RoundCard({
         queryClient.invalidateQueries({ queryKey: ['creator-commands'] }),
       ]);
       await queryClient.invalidateQueries({ queryKey: key(gameId) });
-      onAnswered?.(variables.verdict === 'approved' ? 'Looks right' : 'Needs work');
+      onAnswered?.(OUTCOME_CHOICE[variables.outcome]);
     },
   });
   const delivery = useQuery({
@@ -185,56 +188,58 @@ export function RoundCard({
   const promotion = usePromotionStep(gameId, round.id, answer.isSuccess && answer.variables.verdict === 'approved');
   const needsPreview =
     Boolean(round.buildId) && round.track !== 'prototype-publish' && round.buildId !== `live-${round.id}`;
-  const media = (
-    <>
-      <RoundMedia media={round.media} />
-      {round.sliceUrl ? (
+  const items = roundCardItems(round.media);
+  if (round.sliceUrl) {
+    items.push({
+      id: 'play',
+      label: 'Playable build',
+      playable: (
         <div className="review-deck-playable">
           <iframe
             allow="autoplay; fullscreen; gamepad"
             className="review-slice"
-            loading="lazy"
             src={inAppPath(round.sliceUrl)}
-            title={`Play the build for ticket ${round.ticket}`}
+            title={`Play the build for task ${round.ticket}`}
           />
         </div>
-      ) : null}
-      {round.question ? <p>{round.question}</p> : null}
-      {taskCommand?.ticket && <p>Ticket {taskCommand.ticket}</p>}
-      {round.playUrl ? (
-        <p>
-          {/* The build opens in the game's editor inside the app; a new tab would take a home-screen app to the browser. */}
-          <GlassPlayButton to={inAppPath(round.playUrl)} onClick={onPlay} />
-        </p>
-      ) : null}
-      {round.sliceUrl || round.playUrl ? <UnreachableLine published={round.track === 'prototype-publish'} /> : null}
-      {round.playUnchecked ? (
-        <p role="status">{playCheckWords[round.playCheck ?? 'unchecked']}</p>
-      ) : (
-        round.buildId && !round.playUrl && <p role="alert">The playable review is unavailable. Try again later.</p>
-      )}
-      {round.clipStatus === 'unchecked' ? <p>Clip: unchecked</p> : null}
-      {round.works?.length ? (
-        <p>
-          <strong>Works now:</strong> {round.works.join('; ')}
-        </p>
-      ) : null}
-      {round.limitations?.length ? (
-        <p>
-          <strong>Known limitations:</strong> {round.limitations.join('; ')}
-        </p>
-      ) : null}
-      {round.decisionIds?.length ? (
-        <p>
-          <strong>Weigh in on:</strong> {round.decisionIds.join(', ')}
-        </p>
-      ) : null}
-    </>
-  );
+      ),
+    });
+  }
+  if (!items.length) items.push({ id: 'round', label: 'Review this round' });
+  const stored =
+    !taskCommand && round.verdict && round.verdict !== 'dismissed'
+      ? {
+          votes: Object.fromEntries(
+            items
+              .filter((item) => !item.original)
+              .map((item) => [
+                item.id,
+                round.verdict === 'approved'
+                  ? ('up' as const)
+                  : round.verdict === 'kill'
+                    ? ('down' as const)
+                    : ('changes' as const),
+              ]),
+          ),
+          note: '',
+          notes: {},
+          again: round.reReview ?? false,
+        }
+      : undefined;
+  const submit = async (draft: import('../../features/worker-builds/ReviewCard').ReviewCardDraft) => {
+    const data = legacyRoundAnswer(draft, items, taskCommand?.options);
+    onPendingChange?.(true);
+    try {
+      await answer.mutateAsync(data);
+      setSaved(draft);
+    } finally {
+      onPendingChange?.(false);
+    }
+  };
   return (
     <section
       className="review-deck"
-      aria-label={`Review for ticket ${round.ticket}`}
+      aria-label={`Review for task ${round.ticket}`}
       data-decision-pending={!readOnly && !answer.isSuccess ? '' : undefined}
     >
       {isNew ? (
@@ -242,63 +247,56 @@ export function RoundCard({
           New round
         </p>
       ) : null}
-      {readOnly ? (
-        media
-      ) : swipe ? (
-        <SwipeVerdict
-          disabled={answer.isPending || answer.isSuccess || needsPreview}
-          onPendingChange={onPendingChange}
-          onSend={async (verdict, answerNote, requested) => {
-            await answer.mutateAsync({ verdict, note: answerNote, reReview: requested });
-          }}
-        >
-          {media}
-        </SwipeVerdict>
-      ) : (
-        <>
-          {media}
-          <ReviewNoteField
-            disabled={answer.isPending || answer.isSuccess || needsPreview}
-            value={note}
-            maxLength={3900}
-            onChange={setNote}
-          >
-            <ReReviewCheckbox
-              checked={reReview}
-              disabled={answer.isPending || answer.isSuccess || needsPreview}
-              onChange={setReReview}
-            />
-          </ReviewNoteField>
-          <div className="review-deck-actions">
-            <GlassButton
-              disabled={answer.isPending || answer.isSuccess || needsPreview}
-              onClick={() => answer.mutate({ verdict: 'approved', note, reReview })}
-            >
-              Looks right
-            </GlassButton>
-            <GlassButton
-              disabled={answer.isPending || answer.isSuccess || needsPreview}
-              onClick={() => answer.mutate({ verdict: 'needs_work', note, reReview })}
-            >
-              Needs work
-            </GlassButton>
-          </div>
-        </>
-      )}
+      <ReviewCard
+        title={round.question || `Review for task ${round.ticket}`}
+        round={round.round}
+        items={items}
+        answer={saved ?? stored}
+        onSubmit={readOnly ? undefined : submit}
+        actions={actions}
+        collapsed={collapsed}
+        onToggleCollapsed={onToggleCollapsed}
+        pendingCount={pendingCount}
+        initialDraft={initialDraft}
+        onDraftChange={onDraftChange}
+        dictationTarget={dictationTarget}
+        disabled={disabled || answer.isPending || needsPreview}
+        playUrl={round.playUrl ? inAppPath(round.playUrl) : undefined}
+        onPlay={round.playUrl ? onPlay : undefined}
+      >
+        {(round.sliceUrl || round.playUrl) && <UnreachableLine published={round.track === 'prototype-publish'} />}
+        {round.playUnchecked && <p role="status">{playCheckWords[round.playCheck ?? 'unchecked']}</p>}
+        {round.buildId && !round.playUrl && !round.sliceUrl && !round.playUnchecked && (
+          <p role="alert">The playable review is unavailable. Try again later.</p>
+        )}
+        {round.clipStatus === 'unchecked' && <p>Clip: unchecked</p>}
+        {round.works?.length ? (
+          <p>
+            <strong>Works now:</strong> {round.works.join('; ')}
+          </p>
+        ) : null}
+        {round.limitations?.length ? (
+          <p>
+            <strong>Known limitations:</strong> {round.limitations.join('; ')}
+          </p>
+        ) : null}
+        {round.decisionIds?.length ? (
+          <p>
+            <strong>Weigh in on:</strong> {round.decisionIds.join(', ')}
+          </p>
+        ) : null}
+      </ReviewCard>
       {answer.isSuccess && (
         <p role="status">
-          <GlassStatus tone="done">
-            {answer.variables.verdict === 'approved' ? 'Looks right' : 'Needs work'}
-          </GlassStatus>{' '}
-          Saved · {delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
+          <GlassReviewOutcome verdict={answer.variables.outcome} /> Saved ·{' '}
+          {delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
           {delivery.data?.newRound ? ' · New round ready' : ''}
           {delivery.data?.nextPhase
-            ? ` · Next phase: ${delivery.data.nextPhase.phase} (ticket ${delivery.data.nextPhase.ticket})`
+            ? ` · Next phase: ${delivery.data.nextPhase.phase} (task ${delivery.data.nextPhase.ticket})`
             : ''}
           {promotion ? ` · ${promotion}` : ''}
         </p>
       )}
-      {answer.isError ? <p role="alert">The review may not have sent. Tap the same verdict to retry.</p> : null}
     </section>
   );
 }

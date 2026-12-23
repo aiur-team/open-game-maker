@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { MemberJob } from '@ogm/contracts';
 import { api } from '../../lib/api/client';
@@ -5,23 +6,24 @@ import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../../routes/admin/api';
 import { saysNow, untilAnswered, useLastAnswer } from '../../routes/admin/last-answer';
 import { useAdminReviewGames } from '../worker-builds/useAdminReviewGames';
-import { GlassDialog, GlassOrb, GlassPinnedNav } from '../../components/glass';
-import { AiurConversation, jobScope, type AiurCommandAnswer } from '../aiur/embed';
-import { useAgentModelSettings } from './AgentModelSettings';
-import { Chat } from './Chat';
-import { answerJobCommand } from './commands';
+import { GlassDialog } from '../../components/glass';
+import { conversationKey } from '../worker-builds/review-conversation-target';
+import { TicketChatHeader } from '../worker-builds/TicketChatHeader';
+import { useGamePicture, useRequestsElsewhere } from '../worker-builds/useTaskHeader';
+import { TicketConversation } from '../worker-builds/TicketConversation';
+import { LeaveWindow, useWindowMenu } from '../worker-builds/window-menu';
+import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
 import { conversationJobQueryKey, useConversation } from './conversation';
 import { buildChatTitle } from './edit';
-import { isTerminal, useMyJobs } from './jobs';
+import { JobChat } from './JobChat';
+import { useMyJobs } from './jobs';
 import { needsChatConfirmation } from './useChatConfirmation';
 import './conversation-modal.css';
-import { Icon } from '../../components/Icon';
 
-// A job's conversation over the current screen (M2, A2b). When aiur ships the embeddable conversation the element
-// replaces the markup below it; until then the build chat's own stream and composer render inside the same dialog.
+// A conversation over the current screen (M2, A2b): the task window, or a plain chat for a job that has no ticket yet.
+// When aiur ships the embeddable conversation the element replaces the chat inside; until then it is the build chat.
 export function JobConversationModal() {
-  const jobId = useConversation((state) => state.jobId);
-  const close = useConversation((state) => state.close);
+  const { jobId, task, taskOwner, taskTab, close } = useConversation();
   const { jobs } = useMyJobs();
   const { data: session } = useSession();
   const principal = useAdminMe(Boolean(session?.user?.id));
@@ -48,56 +50,64 @@ export function JobConversationModal() {
     (mayReadOther && stands && other.data && reviewGames.data?.games.some((game) => game.id === other.data?.gameId)
       ? other.data
       : undefined);
+  const creatorId = session?.user?.id;
+  if (task && creatorId && taskOwner === creatorId)
+    return (
+      <TicketConversation
+        key={conversationKey(task)}
+        ticket={task}
+        creatorId={creatorId}
+        initialTab={taskTab}
+        onClose={close}
+      />
+    );
   if (!job) return null;
-
-  return <JobConversation key={job.id} job={job} close={close} />;
+  return <JobWindow key={job.id} job={job} creatorId={creatorId} close={close} />;
 }
 
-function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
-  const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(job);
-  const title = buildChatTitle(job.branchId, job.plan.title);
-  const answer = (detail: AiurCommandAnswer) => {
-    if (detail.job_id !== job.id) return;
-    void answerJobCommand(detail.job_id, detail.command_id, detail.option_id, detail.review);
-  };
+function JobWindow({ job, creatorId, close }: { job: MemberJob; creatorId?: string; close(): void }) {
+  // A ticket filed while the plain chat is open leaves it be: swapping windows would drop a half-written message.
+  const [ticket] = useState(job.aiurIssueNumber);
+  return ticket == null ? (
+    <JobConversation job={job} creatorId={creatorId} close={close} />
+  ) : (
+    <TicketConversation
+      ticket={{ gameId: job.gameId, ticket: String(ticket), title: job.plan.title }}
+      creatorId={creatorId}
+      jobs={[job]}
+      onClose={close}
+    />
+  );
+}
 
+/** A job without a task yet has only its chat, under the task window's header. */
+function JobConversation({ job, creatorId, close }: { job: MemberJob; creatorId?: string; close(): void }) {
+  const picture = useGamePicture(job.gameId);
+  const requestsElsewhere = useRequestsElsewhere(undefined, creatorId);
+  const underMenu = useWindowMenu((state) => state.over !== undefined);
   return (
-    <>
+    <LeaveWindow value={close}>
       <GlassDialog
         backdropClassName="job-conversation-backdrop"
-        title={title}
-        className="conversation-dialog job-conversation-models"
+        title={job.plan.title}
+        className="conversation-dialog ticket-conversation-dialog ticket-chat job-conversation-models"
+        inert={underMenu}
+        theme="dark"
         onClose={close}
-        inert={settingsOpen}
-        renderHeading={(heading, id) => (
-          <GlassPinnedNav className="conversation-dialog-head">
-            <h2 id={id}>{heading}</h2>
-          </GlassPinnedNav>
+        renderHeading={(_title, id) => (
+          <>
+            <GlowBackdrop presentation="canvas" />
+            <TicketChatHeader
+              title={job.plan.title}
+              titleId={id}
+              {...picture}
+              requestsElsewhere={requestsElsewhere}
+              onBack={close}
+            />
+            <JobChat job={job} title={buildChatTitle(job.branchId, job.plan.title)} onClose={close} />
+          </>
         )}
-      >
-        <div className="job-conversation-actions">
-          {settingsButton}
-          <GlassOrb size="sm" aria-label="Close" onClick={close}>
-            <Icon name="close" />
-          </GlassOrb>
-        </div>
-        <AiurConversation
-          enabled={!isTerminal(job.state)}
-          scope={jobScope(job.gameId, job.id, job.aiurIssueNumber === null ? null : String(job.aiurIssueNumber))}
-          title={title}
-          onAnswer={answer}
-        >
-          <Chat
-            jobId={job.id}
-            job={job}
-            onBack={close}
-            heading={false}
-            conversationTitle={title}
-            suspendLimitSheet={settingsOpen}
-          />
-        </AiurConversation>
-      </GlassDialog>
-      {settingsSheet}
-    </>
+      />
+    </LeaveWindow>
   );
 }

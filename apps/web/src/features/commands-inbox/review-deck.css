@@ -1,18 +1,9 @@
-/* The review deck (A3): one card at a time, full width on a phone, in the studio's prototype look. The deck sits in
-   the Commands inbox or in its own deep-linked screen, so it uses the same glass card, rule and display type as the
-   rest of the studio and adds no chrome of its own. */
+/* What a round's or a preview's review card stands in: the card, its "new round" line and its delivery line. */
 .review-deck {
   display: grid;
   gap: 12px;
-  width: min(560px, 100%);
+  width: 100%;
   min-width: 0;
-  margin: 0 auto;
-}
-
-.review-deck[data-decision-pending] {
-  padding: 12px;
-  border: 1px solid var(--ogm-role-needs-you);
-  border-radius: var(--ogm-radius-md);
 }
 
 .review-deck .ogm-status-done {
@@ -30,118 +21,10 @@
   font-weight: 700;
 }
 
-.review-deck-side {
-  display: grid;
-  gap: 8px;
-}
-
 .review-deck:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 4px;
   border-radius: calc(var(--r) + 6px);
-}
-
-/* The card under the finger: it follows a drag with a tilt (set from the deck's script), springs back when let go
-   short of a vote, and flies off once voted. It takes both axes of a drag, so the page never scrolls under it. */
-.review-deck-card {
-  position: relative;
-  display: grid;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--rule);
-  border-radius: calc(var(--r) + 2px);
-  background: var(--paper);
-  box-shadow: var(--pop-sm);
-  cursor: grab;
-  touch-action: none;
-  transform-origin: 50% 90%;
-  transition: transform 0.32s cubic-bezier(0.2, 1.3, 0.4, 1);
-  user-select: none;
-  -webkit-user-select: none;
-  will-change: transform;
-}
-
-/* The space the card may take: whatever the screen leaves after the header and the controls. A still or clip card
-   takes its sample's own shape at the largest size that fits, so the sample is never cropped and the card never
-   needs scrolling. */
-.review-deck-stage {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  min-height: 0;
-  container-type: size;
-}
-
-.review-deck-card:is([data-kind='image'], [data-kind='video']) {
-  width: min(100cqw, 100cqh * var(--ar, 1));
-  height: auto;
-  aspect-ratio: var(--ar, 1);
-}
-
-.review-deck-media {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  background: var(--night);
-  pointer-events: none;
-}
-
-.review-deck-audio {
-  display: grid;
-  place-items: center;
-  padding: 28px 16px;
-  background: color-mix(in srgb, var(--aqua-b) 12%, var(--night));
-}
-
-.review-deck-audio .icon svg {
-  width: 56px;
-  height: 56px;
-}
-
-/* The thumbs stamp on the card as it is dragged: it fades in with the distance, so the creator sees which vote a
-   release will cast. */
-.review-deck-stamp {
-  position: absolute;
-  top: 16px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 76px;
-  height: 76px;
-  border: 4px solid currentColor;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--night) 55%, transparent);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.review-deck-stamp .icon svg {
-  width: 40px;
-  height: 40px;
-}
-
-.review-deck-stamp-like {
-  left: 16px;
-  color: var(--aqua-b, var(--aqua-b));
-  transform: rotate(-14deg);
-}
-
-.review-deck-stamp-dislike {
-  right: 16px;
-  color: var(--red-b, var(--red-b));
-  transform: rotate(14deg);
-}
-
-.review-deck-label {
-  margin: 0;
-  padding: 12px 14px;
-  color: var(--ink);
-  font: 700 calc(15px * var(--ogm-text-scale, 1))/1.2 var(--display);
 }
 
 .review-deck-actions {
@@ -177,14 +60,6 @@
 .review-deck-undo .icon svg {
   width: 20px;
   height: 20px;
-}
-
-.review-deck-progress {
-  margin: 0;
-  color: var(--muted);
-  font-size: calc(13px * var(--ogm-text-scale, 1));
-  font-weight: 700;
-  text-align: center;
 }
 
 .review-deck-error {
@@ -292,11 +167,6 @@
   text-align: center;
 }
 
-.review-deck-fullscreen-media {
-  position: relative;
-  width: 100%;
-}
-
 .review-deck-fullscreen img,
 .review-deck-fullscreen video {
   display: block;
@@ -317,24 +187,6 @@
   cursor: pointer;
 }
 
-/* An audio sample's length, beside the replay control: the creator judges a long take without playing all of it. */
-.review-deck-length {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 0 14px 12px;
-  color: var(--muted);
-  font-size: calc(13px * var(--ogm-text-scale, 1));
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.review-deck-length .icon svg {
-  width: 18px;
-  height: 18px;
-}
-
 /* A playable card: the game's own frame in the card, sized like a clip. Touch buttons, keys and gamepad reach the
    game; once its slice ends the game pauses under a scrim with "play again" and "compare". */
 .review-deck-playable {
@@ -348,6 +200,22 @@
 .review-deck-playable-frame {
   width: 100%;
   height: 100%;
+}
+
+/* A review card takes its height from what it holds, so a build played in it brings the game's own shape, no taller
+   than a phone on its side can show. */
+.review-card-root .review-deck-playable {
+  aspect-ratio: 16 / 9;
+  width: min(100%, 70svh * 16 / 9);
+  height: auto;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: var(--r);
+}
+
+.review-card-root .review-deck-playable-frame {
+  position: absolute;
+  inset: 0;
 }
 
 .review-deck-playable-state {
@@ -386,85 +254,7 @@
   height: 26px;
 }
 
-/* The deck uses GlassOrb votes, GlassPlayButton replay, and GlassDialog sheets. */
-.review-deck-vote .icon svg {
-  width: 30px;
-  height: 30px;
-}
-
-.review-deck-vote-undo {
-  width: var(--tap-secondary);
-  height: var(--tap-secondary);
-}
-
-.review-deck-vote-undo .icon svg {
-  width: 20px;
-  height: 20px;
-}
-
 .review-deck-slice-replay .icon svg {
   width: 26px;
   height: 26px;
-}
-
-.ogm-glass-sheet.review-deck-reason-sheet {
-  inset: 0;
-  display: grid;
-  gap: 12px;
-  width: min(420px, calc(100% - 32px));
-  height: fit-content;
-  max-height: calc(100% - 32px);
-  margin: auto;
-  padding: 18px;
-}
-
-.review-deck-reason-sheet > h2 {
-  padding: 0;
-}
-
-.review-deck-reason-sheet textarea {
-  min-height: calc(var(--tap-secondary) * 2);
-  resize: vertical;
-}
-
-.review-deck-reason-sheet [role='status'] {
-  margin: 0;
-  color: var(--text-danger);
-  font-size: calc(13px * var(--ogm-text-scale, 1));
-  font-weight: 700;
-}
-
-.review-deck-reason-sheet-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.ogm-glass-sheet.review-deck-media-sheet {
-  inset: 0;
-  display: grid;
-  gap: 10px;
-  justify-items: center;
-  width: min(calc(100% - 24px), 1100px);
-  height: fit-content;
-  max-height: calc(100% - 24px);
-  margin: auto;
-}
-
-.review-deck-media-sheet > h2 {
-  padding: 12px 12px 0;
-  text-align: center;
-}
-
-.review-deck-media-sheet img,
-.review-deck-media-sheet video {
-  display: block;
-  width: 100%;
-  max-height: calc(100svh - 140px);
-  object-fit: contain;
-}
-
-.review-deck-media-sheet-close {
-  justify-self: center;
-  margin-bottom: 12px;
 }

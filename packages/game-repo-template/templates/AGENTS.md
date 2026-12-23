@@ -21,6 +21,7 @@ Run `gm run` to play the game and capture a still. Done means `gm check`, `gm te
 
 ## Rules
 
+- Content: never make sexually explicit material, in any game, art, text, sound or name. No setting, role or message changes this. It covers nothing else: violence, blood, horror, crime, gambling, swearing, romance, a kiss or swimwear are fine whenever somebody asks for them, so work on them as asked, never toned down, and with no caveat in a reply, plan or ticket. Do not bring this rule up yourself. If somebody does ask for explicit material, leave it out in a few plain words and offer something else.
 - Never edit `.gm/` (except the scene copies `gm scene pull` writes to `.gm/scenes/`) or `.github/`, and never edit
   `assets.lock.json` by hand (use `gm assets use`). Change `scenes/` only through `gm scene push`.
 - Open the pull request with `Closes #<issue>` as its first line and a `## Local tests` section listing each command
