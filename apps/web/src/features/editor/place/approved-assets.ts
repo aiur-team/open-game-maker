@@ -3,13 +3,8 @@ import { useMemo } from 'react';
 
 import { assetScopeMatcher, type ResolvedAssetScope } from '@ogm/contracts/browser';
 
-import {
-  asBrowserItem,
-  browserAllowed,
-  browserPage,
-  type AllowlistResult,
-  type BrowseParams,
-} from '../../../components/asset-browser/data';
+import { asBrowserItem, browserAllowed, browserPage, type BrowseParams } from '../../../components/asset-browser/data';
+import { useAllowlist } from '../../../components/asset-browser/use-allowlist';
 import type { AssetBrowserItem } from '../../../components/glass';
 import { api } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
@@ -26,17 +21,12 @@ const none = {};
 /** What a game may place from the catalogue: the assets it approved, and of those only what its asset scope admits. */
 function useApproval(gameId: string, enabled: boolean) {
   const user = useSession().data?.user.id;
-  const path = `/games/${encodeURIComponent(gameId)}/assets`;
-  // The shared browser and the scope page use the same keys, so a thumbs-up or a new scope shows here at once.
-  const list = useQuery({
-    queryKey: ['allowlist', gameId, user],
-    queryFn: ({ signal }) => api<AllowlistResult>(`${path}/allowlist`, { signal }),
-    enabled,
-    ...fresh,
-  });
+  const list = useAllowlist(gameId, enabled);
+  // The scope page uses the same key, so a new scope shows here at once.
   const scope = useQuery({
     queryKey: ['asset-scope', gameId, user],
-    queryFn: ({ signal }) => api<{ resolved: ResolvedAssetScope }>(`${path}/scope`, { signal }),
+    queryFn: ({ signal }) =>
+      api<{ resolved: ResolvedAssetScope }>(`/games/${encodeURIComponent(gameId)}/assets/scope`, { signal }),
     enabled,
     ...fresh,
   });

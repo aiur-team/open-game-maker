@@ -1,17 +1,33 @@
-import { useId, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { create } from 'zustand';
 
-import { api } from '../../lib/api/client';
 import type { AssetBrowserItem, AssetBrowserVote } from '../glass/asset-browser/types';
 
-export type LocalReview = { item: AssetBrowserItem; vote?: AssetBrowserVote | null; note?: string; pending: boolean };
+export type LocalReview = {
+  item: AssetBrowserItem;
+  /** `null` takes away the rating that the game has. */
+  vote?: AssetBrowserVote | null;
+  note?: string;
+  at: string;
+  pending: boolean;
+};
 type Reviews = Readonly<Record<string, LocalReview>>;
+type Draft = {
+  reviews: Reviews;
+  /** The assets whose reviews are on their way. Two browsers on one draft, or a double tap, must not send them twice. */
+  sending?: ReadonlySet<string>;
+  /** The last send failed, and nothing was rated since. */
+  failed?: boolean;
+};
 
-const none: Reviews = {};
-// Unsent thumbs and notes outlive the drawer that shows the browser; each lives under its chat draft's key.
-const drafts = create<Record<string, Reviews>>()(() => ({}));
-// Sends in flight, by draft: two mounted browsers on one draft, or a double tap, must not send one batch twice.
-const sendingDrafts = new Set<string>();
+/** What the game has on record for an asset. */
+export type SavedRating = { vote?: AssetBrowserVote; note?: string };
+/** What the game did not take: only the note of some assets, and all about others, which have left the catalogue. */
+export type Refused = { notes: readonly string[]; assets: readonly string[] };
+
+const empty: Draft = { reviews: {} };
+// Unsent thumbs and notes outlive the browser they were given in, which closes with its sheet or drawer.
+const drafts = create<Record<string, Draft>>()(() => ({}));
 
 export function resetLocalReviewDrafts(): void {
   drafts.setState({}, true);
@@ -27,45 +43,80 @@ export function shared<T>(values: readonly T[]): T | undefined {
   return values.every((value) => value === values[0]) ? values[0] : undefined;
 }
 
-type SendOptions = {
-  /** The game's allowlist route; without one the reviews go to chat only. */
-  allowlistPath?: string;
-  source: string;
-  /** Picks that join the reviews in the same message. */
-  picks?: readonly AssetBrowserItem[];
-  attach(items: readonly AssetBrowserItem[]): void;
-  saved(): Promise<unknown>;
+/** What is left when a creator takes back the thumb on an asset. `null` removes it from the game. */
+function takenBack(before: LocalReview | undefined, inGame: SavedRating, sending: boolean): null | undefined {
+  if (sending) return null;
+  // Without a thumb there is nothing to take back, and a removal that waits goes on waiting.
+  if (!before?.vote) return before?.vote === null || inGame.vote ? null : undefined;
+  // The game's own thumb shows again behind one that it does not have yet.
+  return before.pending && before.vote !== inGame.vote ? undefined : null;
+}
+
+const waiting = (reviews: Reviews) => Object.values(reviews).filter((review) => review.pending);
+
+type Options = {
+  draftKey: string;
+  /** The most reviews that can wait at once. */
+  limit: number;
+  saved(item: AssetBrowserItem): SavedRating;
+  /** Whether what is sent goes to a game, and not only to an agent. */
+  hasGame?: boolean;
 };
 
-/** A browser's local thumbs and notes, kept per draft key when one is given. */
-export function useLocalReviews(draftKey: string | undefined, limit: number) {
-  const [own, setOwn] = useState(none);
-  const stored = drafts((state) => (draftKey ? state[draftKey] : undefined));
-  const reviews = draftKey ? (stored ?? none) : own;
-  const [sending, setSending] = useState(false);
-  const instance = useId();
-  const lock = draftKey ?? instance;
-  const update = (change: (previous: Reviews) => Reviews) => {
-    if (draftKey) drafts.setState((state) => ({ [draftKey]: change(state[draftKey] ?? none) }));
-    else setOwn(change);
-  };
-  const pending = Object.values(reviews).filter((review) => review.pending);
+/** A browser's thumbs and notes, from the tap until they are sent. */
+export function useLocalReviews({ draftKey, limit, saved, hasGame }: Options) {
+  const { reviews, sending, failed } = drafts((state) => state[draftKey]) ?? empty;
+  const read = () => drafts.getState()[draftKey] ?? empty;
+  const write = (draft: Draft) => drafts.setState({ [draftKey]: draft });
+  // An open review window keeps the functions it was opened with, and the game's ratings can change meanwhile.
+  const latestSaved = useRef(saved);
+  latestSaved.current = saved;
+
+  useEffect(() => {
+    const draft = drafts.getState()[draftKey];
+    if (!hasGame || !draft) return;
+    // The game can have changed a rating since it was sent there. The rating of a category only went to the agent.
+    const kept = Object.entries(draft.reviews).filter(([, { pending, item }]) => pending || item.categoryPath);
+    drafts.setState({ [draftKey]: { ...draft, reviews: Object.fromEntries(kept) } });
+  }, [draftKey, hasGame]);
 
   /** False when the edit would hold more than `limit` unsent reviews. */
   function apply(items: readonly AssetBrowserItem[], vote: AssetBrowserVote | null | undefined, note?: string) {
-    const newCount = items.filter((item) => !reviews[item.id]?.pending && (vote || note)).length;
-    if (pending.length + newCount > limit) return false;
-    update((previous) => {
-      const next = { ...previous };
-      for (const item of items) {
-        const editedVote = vote === undefined ? next[item.id]?.vote : vote;
-        const editedNote = note === undefined ? next[item.id]?.note : note;
-        if (editedVote || editedNote) next[item.id] = { item, vote: editedVote, note: editedNote, pending: true };
-        // An empty review would hide the rating the game already has.
-        else delete next[item.id];
-      }
-      return next;
-    });
+    const draft = read();
+    const next = { ...draft.reviews };
+    const at = new Date().toISOString();
+    for (const item of items) {
+      const before = next[item.id];
+      const inGame = latestSaved.current(item);
+      let editedVote = vote ?? before?.vote;
+      // The rating of a category, or any rating without a game, only went to the agent.
+      if (vote === null)
+        editedVote =
+          hasGame && !item.categoryPath ? takenBack(before, inGame, !!draft.sending?.has(item.id)) : undefined;
+      // A thumb leaves the note as it is. The game's own goes along, because a rating without it would erase it.
+      const editedNote = note ?? before?.note ?? (editedVote === null ? '' : editedVote && inGame.note);
+      // Removing a thumb together with its note says nothing about the note that the game has.
+      const newNote =
+        editedNote !== undefined && editedNote !== (inGame.note ?? '') && !(vote === null && editedNote === '');
+      // The game has a note only on its thumbs-down, so a new note goes there with that.
+      if (newNote && editedVote === undefined && inGame.vote === 'avoid') editedVote = 'avoid';
+      if (newNote || editedVote !== undefined)
+        next[item.id] = { item, vote: editedVote, note: editedNote, at, pending: true };
+      // A review that says nothing new would hide the rating the game already has.
+      else delete next[item.id];
+    }
+    if (waiting(next).length > limit) return false;
+    write({ reviews: next, sending: draft.sending });
+    return true;
+  }
+
+  /** Drops the unsent review of an asset. False when there is none, or when it is already on its way. */
+  function forget({ id }: AssetBrowserItem) {
+    const draft = read();
+    if (!draft.reviews[id]?.pending || draft.sending?.has(id)) return false;
+    const reviews = { ...draft.reviews };
+    delete reviews[id];
+    write({ ...draft, reviews });
     return true;
   }
 
@@ -75,53 +126,30 @@ export function useLocalReviews(draftKey: string | undefined, limit: number) {
     return review?.pending ? { ...item, review: review.vote, note: review.note } : item;
   };
 
-  /** Save the unsent reviews to the game, then attach them with any picks as one message. */
-  async function send({ allowlistPath, source, picks = [], attach, saved }: SendOptions) {
-    if (sendingDrafts.has(lock) || !pending.length) return 'idle' as const;
-    const batch = pending;
-    sendingDrafts.add(lock);
-    setSending(true);
+  /** Hands the unsent reviews to `deliver`. They stay unsent when that fails. */
+  async function send(deliver: (batch: readonly LocalReview[]) => Promise<Refused>) {
+    const draft = read();
+    const batch = waiting(draft.reviews);
+    if (draft.sending || !batch.length) return 'idle' as const;
+    write({ reviews: draft.reviews, sending: new Set(batch.map(({ item }) => item.id)) });
+    let refused: Refused;
     try {
-      if (allowlistPath) await save(allowlistPath, source, batch, saved);
-      const reviewed = new Set(batch.map(({ item }) => item.id));
-      attach([
-        ...batch.map(({ item, vote, note }) => ({ ...item, review: vote, note })),
-        ...picks.filter(({ id }) => !reviewed.has(id)).map(withReview),
-      ]);
-      // Sent reviews stay for display, but only pending ones count and ride along with later picks.
-      update((current) => {
-        const next = { ...current };
-        for (const review of batch) {
-          if (current[review.item.id] === review) next[review.item.id] = { ...review, pending: false };
-        }
-        return next;
-      });
-      return 'sent' as const;
+      refused = await deliver(batch);
     } catch {
+      write({ reviews: read().reviews, failed: true });
       return 'failed' as const;
-    } finally {
-      sendingDrafts.delete(lock);
-      setSending(false);
     }
+    // Sent reviews stay for display, but only pending ones count and ride along with later picks.
+    const reviews = { ...read().reviews };
+    for (const review of batch) {
+      const { id } = review.item;
+      if (reviews[id] !== review) continue;
+      if (refused.assets.includes(id)) delete reviews[id];
+      else reviews[id] = { ...review, note: refused.notes.includes(id) ? '' : review.note, pending: false };
+    }
+    write({ reviews });
+    return 'sent' as const;
   }
 
-  return { reviews, pending, sending, apply, withReview, send };
-}
-
-async function save(path: string, source: string, batch: readonly LocalReview[], saved: () => Promise<unknown>) {
-  const accepted: string[] = [];
-  const disliked = new Map<string, string[]>();
-  for (const { item, vote, note } of batch) {
-    if (item.categoryPath) continue;
-    if (vote === 'want') accepted.push(item.id);
-    if (vote === 'avoid') {
-      const reason = note?.trim() || 'Thumbs down';
-      const ids = disliked.get(reason) ?? [];
-      ids.push(item.id);
-      disliked.set(reason, ids);
-    }
-  }
-  if (accepted.length) await api(path, { method: 'POST', json: { ids: accepted } });
-  for (const [note, ids] of disliked) await api(`${path}/dislikes`, { method: 'POST', json: { ids, note, source } });
-  if (accepted.length || disliked.size) await saved();
+  return { reviews, pending: waiting(reviews), sending: !!sending, failed: !!failed, apply, forget, withReview, send };
 }

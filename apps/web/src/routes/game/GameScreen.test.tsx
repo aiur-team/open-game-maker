@@ -389,7 +389,7 @@ describe('GameScreen', () => {
   });
   it('offers retry when account verification fails in the editor catalogue', async () => {
     session.meError = true;
-    renderGame('/g/game/assets?mode=edit&add=1');
+    renderGame('/g/game/assets?mode=edit');
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
     expect(screen.queryByTestId('catalogue-child')).toBeNull();
   });
@@ -1934,16 +1934,9 @@ describe('GameScreen', () => {
     expect(container.querySelector('.game-stage .game-frame')).not.toBeNull();
   });
 
-  it('restores a returned asset picker and consumes only its navigation parameters', async () => {
+  it('keeps the editor as it was while another page of the game covers it', async () => {
     mockPublishedBuild();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: string | URL | Request) => {
-        if (String(input).endsWith('/assets/allowlist')) return Response.json({ assets: [] });
-        return Response.json({});
-      }),
-    );
-    renderGame('/g/game?mode=edit&v=main&scene=map&assetPicker=scene.music');
+    renderGame('/g/game?mode=edit&v=main&scene=map');
     await waitFor(() =>
       expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'published' })),
     );
@@ -1985,23 +1978,10 @@ describe('GameScreen', () => {
           gizmos: {},
           saves: false,
           overrides: { aliases: {}, retired: [] },
-          controls: [
-            {
-              id: 'scene.music',
-              label: 'Music',
-              scope: 'global',
-              path: '/globals/scene.music',
-              widget: { kind: 'asset', assetKind: 'music' },
-              default: { id: 't3:game/default' },
-            },
-          ],
         },
       });
     });
-    await waitFor(() => expect(document.querySelector('.ogm-editor-picker[aria-label="Music"]')).not.toBeNull());
-    expect(screen.getByTestId('location-search')).toHaveTextContent('?mode=edit&v=main&scene=map');
-    expect(screen.getByTestId('location-search')).not.toHaveTextContent('assetPicker');
-    fireEvent.click(screen.getByRole('button', { name: 'Lighting' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Lighting' }));
     const lightingDraft = screen.getByRole('slider', { name: 'Brightness' });
     fireEvent.change(lightingDraft, { target: { value: '0.6' } });
     const mapDraft = screen.getByRole('textbox', { name: 'Map draft' });
@@ -2013,14 +1993,11 @@ describe('GameScreen', () => {
     host.controller.resume.mockClear();
     const editorUnderlay = document.querySelector('[data-game-underlay]')!;
     expect(editorUnderlay).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open catalogue' }));
     expect(await screen.findByTestId('catalogue-child')).toBeVisible();
-    expect(document.querySelector('.editor-asset-picker')).toBeNull();
     expect(document.querySelector('[data-game-underlay]')).toHaveAttribute('inert');
     expect(editorUnderlay).not.toBeVisible();
     expect(document.querySelector('.game-screen.is-editing')).not.toBeNull();
-    expect(screen.getByTestId('location-search')).toHaveTextContent('mode=edit');
-    expect(screen.getByTestId('location-search')).toHaveTextContent('v=main');
     expect(lightingDraft).toHaveValue('0.6');
     expect(mapDraft).toHaveValue('unsaved map');
     expect(host.controller.setMode).toHaveBeenLastCalledWith('edit');

@@ -193,12 +193,6 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
     left: calc(max(10px, var(--safe-l)) + 62px);
   }
 }
-/* On a phone the open asset picker puts its Back here, and it has an Undo of its own. */
-@media (max-width: 600px) {
-  body:has(.editor-asset-picker-overlay) .editor-play-zone:not(.editor-top) > .editor-history {
-    visibility: hidden;
-  }
-}
 
 /* Not positioned: the editor's chrome anchors to the workspace, not to this button. */
 .edit-workspace-editor {
