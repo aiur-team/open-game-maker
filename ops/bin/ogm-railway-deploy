@@ -2,21 +2,30 @@
 # Railway prod deploy (#3323): ships one main SHA that passed staging to the Railway services api and rooms.
 #
 # usage: ogm-railway-deploy <sha> [--dry-run]
+#        ogm-railway-deploy check
+#        ogm-railway-deploy rollback
 #        ogm-railway-deploy usage
 #
 #   1. refuse unless <sha> is on origin/main and the preview's MVP check (ops/bin/ogm-qa-mvp) passed for it;
 #   2. a clean detached checkout of <sha>;
-#   3. a DB snapshot on the api volume when the diff since the last prod SHA adds a migration (#3319);
-#   4. `railway up` for api, then rooms, after noting each service's current deployment;
-#   5. a prod smoke check: both /healthz, the QA session, the games list and a room grant that names the rooms origin;
-#   6. a red smoke check rolls each deployed service back to the deployment noted in step 4.
-# --dry-run runs the read-only checks and prints the rest. `usage` prints this month's Railway usage and the prod SHA.
+#   3. note each service's current deployment, and snapshot the database on the api volume when the diff since the last
+#      prod SHA adds a migration (#3319);
+#   4. `railway up` for api, then rooms;
+#   5. the check: both /healthz, a QA session made in the api container, the games list, a room that is created and
+#      joined over the public addresses, and one real game opened and played in the app (apps/web/tools/check-game.mjs);
+#   6. a red check rolls each deployed service back to the deployment noted in step 3.
+# --dry-run runs the read-only checks and prints the rest. `check` runs step 5 alone, on what runs now. `rollback` goes
+# back to what ran before the last good deploy; Railway keeps that image for 72 hours on the Hobby plan. `usage` prints
+# this month's Railway usage and the prod SHA.
 #
-# Config, never printed: $OGM_ENV_DIR/railway.env holds OGM_RAILWAY_API_ORIGIN and OGM_RAILWAY_ROOMS_ORIGIN (public
-# https origins), OGM_RAILWAY_SMOKE_ROOM_ID (a room the QA account owns) and optional OGM_RAILWAY_API_SERVICE /
-# OGM_RAILWAY_ROOMS_SERVICE (default api / rooms); $OGM_ENV_DIR/railway-qa.env holds the QA account's prod session,
-# OGM_QA_SESSION_COOKIE_NAME and OGM_QA_SESSION_COOKIE. The project token is ~/.config/ogm/railway.token
-# (OGM_RAILWAY_TOKEN_FILE). State: ~/.local/state/ogm/railway (OGM_RAILWAY_STATE).
+# Config, never printed: $OGM_ENV_DIR/railway.env holds
+#   OGM_RAILWAY_API_ORIGIN, OGM_RAILWAY_ROOMS_ORIGIN   the services' public addresses (ogm-railway-setup prints them)
+#   OGM_RAILWAY_APP_ORIGIN                             an address of the app whose /api is this API
+#   OGM_RAILWAY_CHECK_GAME                             id or slug of a listed game to play there
+#   OGM_RAILWAY_CHECK_TAPS                             optional: the buttons from its title into play, `Solo > Easy`
+#   OGM_RAILWAY_API_SERVICE, OGM_RAILWAY_ROOMS_SERVICE optional (default api, rooms)
+# The project token is ~/.config/ogm/railway.token (OGM_RAILWAY_TOKEN_FILE). Commands in the container go over SSH with
+# the key ~/.config/ogm/railway_ssh (ops/railway/remote.sh). State: ~/.local/state/ogm/railway (OGM_RAILWAY_STATE).
 # A SHA that failed is recorded in $state/failed and never retried on its own.
 # exit 0 deployed, already live, or dry run; 1 failed and rolled back (or nothing changed); 2 rollback failed or
 # impossible; 3 refused (not on main, staging not passed); 64 bad usage; 65 missing config or token.
@@ -40,8 +49,10 @@ finish() {
 say() { printf 'railway-deploy: %s\n' "$*"; }
 # shellcheck source=deploy-checks.sh
 source "$bin_dir/deploy-checks.sh"
+# shellcheck source=../railway/remote.sh
+source "$bin_dir/../railway/remote.sh"
 usage() {
-  sed -n '4,5p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
+  sed -n '4,7p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
   finish 64
 }
 
@@ -54,18 +65,12 @@ rw() { RAILWAY_TOKEN=$token "$railway_bin" "$@"; }
 
 # last_success <service>: id of the newest SUCCESS deployment, the rollback target.
 last_success() {
-  # ponytail: assumes `deployment list --json` is an array (or {deployments: [...]}) of {id, status}; the first real
-  # deploy and rollback drill (Executor host step) confirms the shape.
-  rw deployment list --service "$1" --json --limit 20 2> /dev/null | node -e '
-    let text = ""; process.stdin.on("data", (d) => (text += d)).on("end", () => {
-      try { const j = JSON.parse(text); const list = Array.isArray(j) ? j : j.deployments ?? [];
-        const hit = list.find((d) => String(d.status).toUpperCase() === "SUCCESS");
-        if (hit?.id) process.stdout.write(String(hit.id)); } catch {}
-    });'
+  rw deployment list --service "$1" --json --limit 20 2> /dev/null |
+    jq -r 'map(select(.status == "SUCCESS"))[0].id // empty' 2> /dev/null
 }
 
 rollback() {
-  local service id bad=0
+  local service id origin since=$SECONDS bad=0
   for service in "${deployed[@]}"; do
     id=${previous[$service]:-}
     if [[ -z $id ]]; then
@@ -74,14 +79,33 @@ rollback() {
       continue
     fi
     # `railway redeploy` only redeploys the latest deployment, so the previous one goes through the public API.
-    if rw api 'mutation($id: String!) { deploymentRollback(id: $id) }' --raw-var "id=$id" > /dev/null 2>&1; then
-      say "rollback: $service back to deployment $id"
-    else
+    if ! rw api 'mutation($id: String!) { deploymentRollback(id: $id) }' --raw-var "id=$id" > /dev/null 2>&1; then
       say "rollback: $service FAILED to go back to deployment $id"
+      bad=1
+      continue
+    fi
+    [[ $service == "${services[0]}" ]] && origin=OGM_RAILWAY_API_ORIGIN || origin=OGM_RAILWAY_ROOMS_ORIGIN
+    if healthy "$(value "$env_dir/railway.env" "$origin")" "$since"; then
+      say "rollback: $service answers from deployment $id again after $((SECONDS - since)) s"
+    else
+      say "rollback: $service went back to deployment $id but does not answer"
       bad=1
     fi
   done
   return "$bad"
+}
+
+# healthy <origin> <since>: its /healthz answers, from an instance that started after <since> ($SECONDS; empty: any).
+# Railway keeps the old deployment serving until the new one is healthy, so an older instance proves nothing.
+healthy() {
+  local start=$SECONDS uptime
+  while ((SECONDS - start < smoke_wait)); do
+    uptime=$(http healthz "${1%/}/healthz" | node -e 'let t = ""; process.stdin.on("data", (d) => (t += d)).on("end",
+      () => { try { const u = JSON.parse(t).uptimeSec; if (Number.isInteger(u)) process.stdout.write(String(u)); } catch {} });')
+    [[ -n $uptime ]] && { [[ -z $2 ]] || ((uptime <= SECONDS - $2)); } && return 0
+    sleep "${OGM_RAILWAY_SMOKE_POLL_SEC:-5}"
+  done
+  return 1
 }
 
 # http <name> <url> [cookie]: prints the body of a 2xx answer; anything else fails without printing the body.
@@ -96,48 +120,50 @@ http() {
   [[ $code == 2?? ]] && cat -- "$body"
 }
 
+# in_api: a node module on stdin, run in the api container as the user the API runs as.
+in_api() { api_run 'cd /app/services/api && exec setpriv --reuid=node --regid=node --init-groups node --input-type=module -'; }
+
 smoke() {
-  local api_origin rooms_origin room cookie_name cookie start ok uptime grant rooms_url
+  local api_origin rooms_origin app_origin cookie
   api_origin=$(value "$env_dir/railway.env" OGM_RAILWAY_API_ORIGIN)
   rooms_origin=$(value "$env_dir/railway.env" OGM_RAILWAY_ROOMS_ORIGIN)
-  room=$(value "$env_dir/railway.env" OGM_RAILWAY_SMOKE_ROOM_ID)
-  cookie_name=$(value "$env_dir/railway-qa.env" OGM_QA_SESSION_COOKIE_NAME)
-  cookie=$(value "$env_dir/railway-qa.env" OGM_QA_SESSION_COOKIE)
-  # Railway keeps the old deployment serving until the new one is healthy, so only an instance that started after
-  # `railway up` began counts (its /healthz uptimeSec is below the time since then).
+  app_origin=$(value "$env_dir/railway.env" OGM_RAILWAY_APP_ORIGIN)
   for origin in "$api_origin" "$rooms_origin"; do
-    start=$SECONDS ok=0
-    while ((SECONDS - start < smoke_wait)); do
-      uptime=$(http healthz "${origin%/}/healthz" | node -e 'let t = ""; process.stdin.on("data", (d) => (t += d)).on("end",
-        () => { try { const u = JSON.parse(t).uptimeSec; if (Number.isInteger(u)) process.stdout.write(String(u)); } catch {} });')
-      [[ -n $uptime ]] && ((uptime <= SECONDS - up_started)) && { ok=1; break; }
-      sleep "${OGM_RAILWAY_SMOKE_POLL_SEC:-5}"
-    done
-    ((ok)) || { say "smoke: FAIL healthz $origin"; return 1; }
+    healthy "$origin" "$up_started" || { say "smoke: FAIL healthz $origin"; return 1; }
     say "smoke: PASS healthz $origin"
   done
-  http session "${api_origin%/}/auth/get-session" "$cookie_name=$cookie" | grep -q '"user":{' ||
+  # A QA session ends after a day (services/api/src/auth/qa-accounts.ts), so each check makes its own.
+  (umask 077; in_api < "$bin_dir/../railway/smoke-seed.mjs" > "$work/qa.json" 2> "$work/qa.err")
+  cookie=$(node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).cookie)' \
+    "$work/qa.json" 2> /dev/null)
+  [[ $cookie == *=* ]] || { say "smoke: FAIL QA session: $(tail -n 1 "$work/qa.err")"; return 1; }
+  http session "${api_origin%/}/auth/get-session" "$cookie" | grep -q '"user":{' ||
     { say 'smoke: FAIL QA sign-in'; return 1; }
   say 'smoke: PASS QA sign-in'
-  http games "${api_origin%/}/api/v1/games" "$cookie_name=$cookie" > /dev/null || { say 'smoke: FAIL games list'; return 1; }
+  http games "${api_origin%/}/api/v1/games" "$cookie" > /dev/null || { say 'smoke: FAIL games list'; return 1; }
   say 'smoke: PASS games list'
-  grant=$(http grant "${api_origin%/}/api/v1/rooms/$room/grant" "$cookie_name=$cookie")
-  grep -q '"grant":"' <<< "$grant" || { say 'smoke: FAIL room grant'; return 1; }
-  say 'smoke: PASS room grant'
-  # Clients must reach the Railway rooms service, not the NUC's Funnel /ws/rooms route (#3309).
-  rooms_url=$(sed -n 's/.*"roomsUrl":"\([^"]*\)".*/\1/p' <<< "$grant")
-  [[ $rooms_url == "${rooms_origin%/}" || $rooms_url == "${rooms_origin%/}"/* ]] ||
-    { say 'smoke: FAIL grant roomsUrl is not the Railway rooms origin (set OGM_ROOMS_PUBLIC_URL on api)'; return 1; }
-  say 'smoke: PASS grant roomsUrl'
+  node "$bin_dir/../railway/smoke-client.mjs" "${api_origin%/}" "${rooms_origin%/}" < "$work/qa.json" > "$work/room.log" 2>&1 ||
+    { say "smoke: FAIL room: $(grep -m 1 'Error' "$work/room.log")"; return 1; }
+  say 'smoke: PASS a room, created and joined over the public addresses'
+  OGM_QA_SESSION_COOKIE_NAME=${cookie%%=*} OGM_QA_SESSION_COOKIE=${cookie#*=} \
+    node "$bin_dir/../../apps/web/tools/check-game.mjs" "$app_origin" \
+    "$(value "$env_dir/railway.env" OGM_RAILWAY_CHECK_GAME)" \
+    --tap "$(value "$env_dir/railway.env" OGM_RAILWAY_CHECK_TAPS)" --delivery --picture "$state/failed-check.png" ||
+    { say "smoke: FAIL a real game; what the page showed is in $state/failed-check.png"; return 1; }
+  say 'smoke: PASS a real game'
 }
 
 # The snapshot runs inside the api container with node:sqlite (Node 24), next to the database on the volume.
-snapshot_script='import { mkdirSync } from "node:fs"; import { backup, DatabaseSync } from "node:sqlite";
-const dir = process.env.OGM_DATA_DIR; const out = `${dir}/snapshots/pre-deploy-${process.argv[2]}.sqlite3`;
+# The newest five stay: the volume holds 5 GB.
+snapshot_script='import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { backup, DatabaseSync } from "node:sqlite";
+const dir = process.env.OGM_DATA_DIR; const out = `${dir}/snapshots/pre-deploy-SHA.sqlite3`;
 mkdirSync(`${dir}/snapshots`, { recursive: true, mode: 0o700 });
 const db = new DatabaseSync(`${dir}/ogm.sqlite3`, { readOnly: true }); await backup(db, out); db.close();
 const check = new DatabaseSync(out, { readOnly: true }).prepare("PRAGMA integrity_check").get();
 if (check.integrity_check !== "ok") { console.error("snapshot failed integrity_check"); process.exit(1); }
+const old = readdirSync(`${dir}/snapshots`).map((name) => `${dir}/snapshots/${name}`);
+for (const path of old.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs).slice(5)) rmSync(path);
 console.log(out);'
 
 report_usage() {
@@ -162,19 +188,42 @@ sha=$1
 dry_run=0
 [[ $# -eq 2 && $2 == --dry-run ]] && dry_run=1
 [[ $# -eq 1 || $dry_run == 1 ]] || usage
-[[ $sha =~ ^[0-9a-f]{40}$ ]] || usage
+[[ $sha =~ ^[0-9a-f]{40}$ || "$*" =~ ^(check|rollback)$ ]] || usage
 
 mkdir -p "$state" || finish 65
 exec 9> "$state/.lock"
 flock -n 9 || { say 'another deploy is running'; finish 3; }
-((dry_run)) || load_token
-for name in OGM_RAILWAY_API_ORIGIN OGM_RAILWAY_ROOMS_ORIGIN OGM_RAILWAY_SMOKE_ROOM_ID; do
+for name in OGM_RAILWAY_API_ORIGIN OGM_RAILWAY_ROOMS_ORIGIN OGM_RAILWAY_APP_ORIGIN OGM_RAILWAY_CHECK_GAME; do
   [[ -n $(value "$env_dir/railway.env" "$name") ]] || { say "set $name in $env_dir/railway.env"; finish 65; }
 done
+if [[ $sha == check ]]; then
+  work=$(mktemp -d "${TMPDIR:-/tmp}/ogm-railway-deploy.XXXXXX") || finish 1
+  trap 'rm -rf -- "$work"' EXIT
+  up_started=
+  smoke && finish 0
+  finish 1
+fi
+((dry_run)) || load_token
 api=$(value "$env_dir/railway.env" OGM_RAILWAY_API_SERVICE)
 rooms=$(value "$env_dir/railway.env" OGM_RAILWAY_ROOMS_SERVICE)
 services=("${api:-api}" "${rooms:-rooms}")
 last=$(cat "$state/deployed" 2> /dev/null || true)
+declare -A previous=()
+deployed=()
+if [[ $sha == rollback ]]; then
+  work=$(mktemp -d "${TMPDIR:-/tmp}/ogm-railway-deploy.XXXXXX") || finish 1
+  trap 'rm -rf -- "$work"' EXIT
+  { read -r before && while read -r service id; do previous[$service]=$id deployed+=("$service"); done; } \
+    2> /dev/null < "$state/previous"
+  ((${#deployed[@]})) || { say 'no version before this one is noted here; choose one in the dashboard'; finish 2; }
+  rollback || finish 2
+  # The auto-updater must not bring the version back that somebody just left.
+  printf '%s\n' "$last" >> "$state/failed"
+  printf '%s\n' "$before" > "$state/deployed"
+  rm -f -- "$state/previous"
+  say "back on ${before:0:12}"
+  finish 0
+fi
 if [[ $last == "$sha" ]]; then
   say "${sha:0:12} is already live on Railway"
   finish 0
@@ -207,25 +256,10 @@ migrations=${migrations//$'\n'/ }
 if ((dry_run)); then
   [[ -n $migrations ]] && say "[dry-run] would snapshot the api database: $migrations"
   for service in "${services[@]}"; do say "[dry-run] would note the current $service deployment, then: railway up --service $service --ci"; done
-  say '[dry-run] would smoke-check prod and roll back on a red check'
+  say '[dry-run] would check prod, up to playing one real game, and roll back on a red check'
   finish 0
 fi
 
-if [[ -n $migrations ]]; then
-  say "migrations: $migrations"
-  encoded=$(printf '%s' "$snapshot_script" | base64 -w0)
-  if ! snapshot=$(rw ssh --service "${services[0]}" -- sh -c "echo $encoded | base64 -d > /tmp/ogm-snapshot.mjs && node /tmp/ogm-snapshot.mjs ${sha:0:12}" 2>&1); then
-    say "snapshot failed; nothing deployed: ${snapshot##*$'\n'}"
-    finish 1
-  fi
-  snapshot=${snapshot##*$'\n'}
-  [[ $snapshot == */snapshots/pre-deploy-${sha:0:12}.sqlite3 ]] ||
-    { say "snapshot did not report its file; nothing deployed: $snapshot"; finish 1; }
-  say "snapshot: $snapshot (restore it with ogm-db restore if a rollback needs the old schema)"
-fi
-
-declare -A previous=()
-deployed=()
 for service in "${services[@]}"; do
   previous[$service]=$(last_success "$service")
   say "$service: current deployment ${previous[$service]:-none}"
@@ -235,6 +269,20 @@ for service in "${services[@]}"; do
     finish 2
   fi
 done
+
+# Before the first deployment there is no container to ask, and no database to lose.
+if [[ -n $migrations && -n ${previous[${services[0]}]} ]]; then
+  say "migrations: $migrations"
+  if ! snapshot=$(in_api <<< "${snapshot_script/pre-deploy-SHA/pre-deploy-${sha:0:12}}" 2>&1); then
+    say "snapshot failed; nothing deployed: ${snapshot##*$'\n'}"
+    finish 1
+  fi
+  snapshot=${snapshot##*$'\n'}
+  [[ $snapshot == */snapshots/pre-deploy-${sha:0:12}.sqlite3 ]] ||
+    { say "snapshot did not report its file; nothing deployed: $snapshot"; finish 1; }
+  say "snapshot: $snapshot on the volume; move it to /data/incoming/ogm.sqlite3 and restart if a rollback needs it"
+fi
+
 up_started=$SECONDS
 for service in "${services[@]}"; do
   deployed+=("$service")
@@ -252,6 +300,9 @@ if ! smoke; then
   rollback && finish 1
   finish 2
 fi
+{ printf '%s\n' "$last"; for service in "${services[@]}"; do printf '%s %s\n' "$service" "${previous[$service]}"; done; } \
+  > "$state/previous"
+[[ -n $last ]] || rm -f -- "$state/previous"
 printf '%s\n' "$sha" > "$state/deployed"
 printf '%s %s\n' "$(date -u +%FT%TZ)" "$sha" >> "$state/history"
 say "${sha:0:12} is live on Railway"
