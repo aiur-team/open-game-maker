@@ -221,7 +221,6 @@
   --build-stripes: repeating-linear-gradient(-45deg, var(--yellow-b) 0 8px, var(--orange-b) 8px 16px);
   --showcase-shade: linear-gradient(to top, rgba(11, 10, 7, 0.94) 0%, rgba(11, 10, 7, 0.4) 34%, transparent 60%);
   --rating-empty: #d5c4a1;
-  --build-badge: #eca2b8;
   --editor-panel: #fffaf0;
   --editor-tile: #fdf1d8;
   --editor-selected: #ffd9b8;
@@ -234,7 +233,6 @@
   --editor-paper-image: url('/proto/demo/assets/img/paper-bg.png');
   --shadow-color: rgba(0, 0, 0, 0.35);
   --menu-sheet-shadow: 0 20px 60px rgb(0 0 0 / 40%);
-  --menu-requests-edge: rgba(255, 145, 51, 0.55);
   --menu-requests-fill: linear-gradient(180deg, rgba(255, 145, 51, 0.16), rgba(255, 145, 51, 0.06));
   --menu-sheet-backdrop: rgb(0 0 0 / 50%);
   --shadow-color-strong: rgba(0, 0, 0, 0.6);

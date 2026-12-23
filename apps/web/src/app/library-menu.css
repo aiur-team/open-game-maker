@@ -44,7 +44,7 @@
 
 .studio-library-sheet .studio-reviews-entry {
   padding: 10px 14px;
-  border-color: var(--menu-requests-edge);
+  border-color: color-mix(in srgb, var(--ogm-role-needs-you) 55%, transparent);
   background: var(--menu-requests-fill);
 }
 
