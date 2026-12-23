@@ -67,6 +67,17 @@ it('draws the task’s own stages only, with no progress bar of its own', () => 
   expect(screen.queryByText('Trees')).toBeNull();
 });
 
+// The page Kevin approved on 2026-12-23 lists it as "Finished", under the stages.
+it('lists the work beside the request once it is finished', () => {
+  const road: WorkflowStage = { id: 'road', lane: 'road_layout', needs: [], kind: 'work', status: 'running', round: 1 };
+  render(<WorkflowProgress stages={[...change({ trees: { status: 'completed' } }), road]} />);
+  const finished = screen.getByRole('region', { name: 'Finished' });
+  expect(within(finished).getByRole('heading', { name: 'Finished 1' })).toBeVisible();
+  expect(within(finished).getByText('Art')).toBeVisible();
+  expect(within(finished).getByText('Done')).toBeVisible();
+  expect(screen.queryByText('Road layout')).toBeNull();
+});
+
 it('names no next review once every stage that applies is complete', () => {
   render(
     <WorkflowProgress

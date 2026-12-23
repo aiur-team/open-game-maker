@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { WorkWorkflow, WorkWorkflowStage, WorkStageStatus } from '@ogm/contracts';
 
+import { GlassProgress, GlassStatus, GlassTaskSection } from '../../components/glass';
 import './workflow-progress.css';
 
 /* The board's own inline SVGs (WorkflowProgress.dc.html line 105): the tick, Build's house and the review eye. */
@@ -144,7 +145,36 @@ function WorkflowStages({ stages }: { stages: readonly WorkflowStage[] }) {
   );
 }
 
-/** A task's own workflow (WorkflowProgress.dc.html): its stages, then the review that comes next, until it is a request. */
+/* WorkflowProgress.dc.html line 106: the `.lanes` of `.lane.well` rows, for work done beside the task's own request. The
+   board has "Working now" there while it runs, which Kevin took out: "yet a third progress bar" (2026-12-22). */
+function FinishedLanes({ stages }: { stages: readonly WorkflowStage[] }) {
+  const own = requestLane(stages);
+  const beside = stages.filter(({ lane, status }) => lane !== own && status !== 'skipped');
+  const lanes = [...new Set(beside.map(({ lane }) => lane))].filter((lane) =>
+    beside.every((stage) => stage.lane !== lane || stage.status === 'completed'),
+  );
+  if (!lanes.length) return null;
+  return (
+    <GlassTaskSection label="Finished" count={lanes.length}>
+      <div className="lanes">
+        {lanes.map((lane) => (
+          <div key={lane} className="lane well">
+            <div className="lane-head">
+              <b>{name(lane)}</b>
+              <GlassStatus tone="work">Done</GlassStatus>
+            </div>
+            <GlassProgress value={100} label={`${name(lane)} progress`} />
+          </div>
+        ))}
+      </div>
+    </GlassTaskSection>
+  );
+}
+
+/**
+ * A task's own workflow (WorkflowProgress.dc.html): its stages, what is finished beside them, then the review that comes
+ * next, until it is a request.
+ */
 export function WorkflowProgress({ stages }: { stages: readonly WorkflowStage[] }) {
   const gates = stages.filter(({ kind }) => kind === 'gate');
   const next = gates.some(({ status }) => status === 'waiting')
@@ -154,6 +184,7 @@ export function WorkflowProgress({ stages }: { stages: readonly WorkflowStage[] 
   return (
     <>
       <WorkflowStages stages={stages} />
+      <FinishedLanes stages={stages} />
       {next && (
         <div className="ogm-glass-pane pane tint next-review ogm-accent-live">
           <span>
