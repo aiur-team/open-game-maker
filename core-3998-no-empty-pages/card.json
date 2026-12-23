@@ -1,0 +1,17 @@
+{
+  "repo": "its-everdred/open-game-maker",
+  "ticket": 3894,
+  "pr": 3998,
+  "title": "No more empty pages",
+  "summary": "A slow page now says \"Loading…\" instead of staying empty. If you have no access to a game, the page says so and has a button to your games. If your answer to the builder gets lost, a line under the question tells you.",
+  "note": "There is no design for these moments. \"Bridge fixture\" is the test game; \"Saves unavailable\" belongs to the test.",
+  "media": [
+    "1-phone-no-access.png",
+    "2-phone-empty-pages.png",
+    "3-phone-answer-not-sent.png",
+    "4-computer-no-access.png"
+  ],
+  "design_board": null,
+  "preview": "needs the NUC: preview build of ce42e62dbfa6e96fe974d32b3cf8579265c25eec",
+  "question": "A player who opens the list of versions lands in the game, without a word. Keep it so? Recommended: yes, the game is what they can use."
+}

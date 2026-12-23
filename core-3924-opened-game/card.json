@@ -1,0 +1,45 @@
+{
+  "repo": "its-everdred/open-game-maker",
+  "ticket": 3893,
+  "pr": 3924,
+  "title": "The opened game, with your changes",
+  "summary": "A game that waits for you has a glowing orange button in the row with Play. Edit is bright yellow and as wide as Play. The long list of reviews under the buttons is gone; a tap on the orange button opens it.",
+  "note": "The grey areas are the games' pictures, left out here on purpose. The menu shows its number in the app; this test data has none.",
+  "media": [
+    "1-phone-reviews-waiting.png",
+    "2-phone-nothing-waiting.png",
+    "3-phone-player.png",
+    "4-computer-reviews-waiting.png"
+  ],
+  "design_board": "docs/design/ux-canvas/project/GamesOpenRequest.dc.html",
+  "preview": "needs the NUC: preview build of 6e41ef3c4a72e9904615d83df81f99e90cd6f210",
+  "creator_feedback": {
+    "source": "https://github.com/its-everdred/open-game-maker/issues/3893#issuecomment-7969765560",
+    "answers": [
+      {
+        "quote": "Keep wide button A",
+        "response": "The orange button is as wide as Play and Edit."
+      },
+      {
+        "quote": "maybe  ⚠️ not just !. include in any context of a review alert",
+        "response": "The triangle is on the button and on every other review alert."
+      },
+      {
+        "quote": "dont put the number in this button, only top right menu",
+        "response": "No number in the button; it stands on the menu."
+      }
+    ]
+  },
+  "more_feedback": [
+    {
+      "source": "https://github.com/its-everdred/open-game-maker/issues/3893#issuecomment-7969781113",
+      "quote": "keep buttons fulled in color, yellow edit should be standard bright",
+      "response": "Edit is filled with the standard bright yellow."
+    },
+    {
+      "source": "https://github.com/its-everdred/open-game-maker/issues/3893#issuecomment-7970154829",
+      "quote": "see notes with cloud gm about alert icon. word place shows when there is enough room, otherwise jsut triangle",
+      "response": "With three buttons on a phone Play is the triangle alone; with room it reads Play."
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "repo": "its-everdred/open-game-maker",
+  "ticket": 3791,
+  "pr": 4000,
+  "title": "The message box grows upwards",
+  "summary": "With several lines the text grows up, and + and the arrow stay in the bottom corners. The box looks as in the design in every chat. You have no message limit any more.",
+  "note": "The design shows several lines only while you dictate, so its text and its lower buttons are another moment than in the app's pictures.",
+  "question": "Do the words of a long message stay between the two buttons (recommended, as built), or stand above them at the full width?",
+  "media": [
+    "1-phone-editor.png",
+    "2-phone-chat.png",
+    "3-phone-every-chat.png",
+    "4-computer-editor.png"
+  ],
+  "design_board": "docs/design/ux-canvas/project/ChatComposer.dc.html",
+  "preview": "needs the NUC: preview build of 3d169a6e26556366f63eb3e45d00dd77a1e9f8ba",
+  "creator_feedback": {
+    "source": "https://github.com/its-everdred/open-game-maker/issues/3791#issuecomment-7962712552",
+    "answers": [
+      {
+        "quote": "also when input is multi line, leave the + and up at bottom corners and expand the text area up",
+        "response": "Built so in every chat."
+      },
+      {
+        "quote": "message limit?  remove this limitation",
+        "response": "No limit for you and your admins. A page that sends by itself pauses after 20 messages in one minute."
+      }
+    ]
+  }
+}

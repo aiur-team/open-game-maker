@@ -1,0 +1,16 @@
+{
+  "repo": "its-everdred/open-game-maker",
+  "ticket": 3958,
+  "pr": 3997,
+  "title": "Friends you invite know what to do next",
+  "summary": "You now see a friend in the list as soon as you invite them, not only after they open the email. A friend who has not opened the email yet is told to do that. After ten wrong room codes, the page says to use the invite link.",
+  "note": "Also for tickets 3963 and 3967. Three names on the design are greyed out. The people and addresses in the other pictures are test data. There is no design for the two pages with a message.",
+  "media": [
+    "1-phone-who-is-invited.png",
+    "2-phone-room-link-first.png",
+    "3-phone-ten-wrong-codes.png",
+    "4-computer-who-is-invited.png"
+  ],
+  "design_board": "docs/design/ux-canvas/project/Users.dc.html",
+  "preview": "needs the NUC: preview build of the pull request's head 1248ca342f51c39a39bcaf4fddf35f9ed4e04eab"
+}

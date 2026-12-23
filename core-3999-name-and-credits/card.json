@@ -1,0 +1,29 @@
+{
+  "repo": "its-everdred/open-game-maker",
+  "ticket": 3833,
+  "pr": 3999,
+  "title": "Typing a name, and longer credits",
+  "summary": "You type a name into one field, with your phone's or computer's own keyboard. Our letters only come with a controller, at the bottom. Long credits fade out at the bottom, and a round arrow opens them to the full height.",
+  "note": "The grey block stands for the phone's own keyboard. All names are made up. There is a design only for the controller picture.",
+  "media": [
+    "1-phone-type-a-name.png",
+    "2-phone-credits.png",
+    "3-controller-type-a-name.png",
+    "4-computer-type-a-name.png"
+  ],
+  "design_board": "docs/design/ux-canvas/project/Player.dc.html",
+  "preview": "needs the NUC: preview build of the pull request's head 298ebe08da91491aa2d4744995d085ecf65fff35",
+  "creator_feedback": {
+    "source": "https://github.com/its-everdred/open-game-maker/issues/3833#issuecomment-7963444801",
+    "answers": [
+      {
+        "quote": "this should only occur on controller, never when a real keyboard or OS mobile keyboard exists. but regardless the written text should be in a single input, the keyboard should stay pinned bottom",
+        "response": "Our letters only come with a controller and stand at the bottom. The name is in one field everywhere."
+      },
+      {
+        "quote": "more clearly indicated scrolling via blurred gradient transition on button. akso allow to expand to see more on credits",
+        "response": "Long credits fade out at the bottom under a round arrow. The first press opens them to the full height, the next ones scroll on."
+      }
+    ]
+  }
+}

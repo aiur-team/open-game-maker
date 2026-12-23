@@ -1,0 +1,17 @@
+{
+  "repo": "its-everdred/open-game-maker",
+  "ticket": 3949,
+  "pr": 4001,
+  "title": "Map scenes: no wrong error, and an honest publish window",
+  "summary": "When you leave an open scene and come back, it opens again instead of showing an error. The publish window says when a scene you just painted reaches players only with the next build.",
+  "note": "Also for ticket 3973. There is no design for the publish window. The pieces are plain boxes because the real models aren't on the test machine.",
+  "question": "Keep the new sentence in the publish window? Recommended: yes, or you'd think players already have the scene.",
+  "media": [
+    "1-phone-publish.png",
+    "2-phone-back-to-scene.png",
+    "3-computer-publish.png",
+    "4-computer-back-to-scene.png"
+  ],
+  "design_board": null,
+  "preview": "needs the NUC: preview build of d046799963c4fdfbf12f9d67565048a6b9aa5968"
+}
