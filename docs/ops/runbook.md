@@ -250,6 +250,11 @@ as `<UTC> chat <pos> <text> [Sent from Open Game Maker: …] [attachments: sha25
 The Executor replies into the thread with `POST /internal/executor-thread/messages` on the private API port, header
 `x-ogm-internal: <OGM_INTERNAL_TOKEN>`, body `{"text": "…", "reply_to": <pos>}`.
 
+With `OGM_EXECUTOR_INBOX` set, a player's bug report that the owner approves is appended to the same file as
+`<UTC> report <report id> game <game id> approved`, and no repair job starts. The line holds no player name or text; the
+Executor opens the report by its id. If the file cannot be written, the card stays open and the owner sees that the answer
+did not send. After a failed database commit the same report can be there twice.
+
 Deploy the API, commit service, CLI and builder hook template together before enabling a private audience.
 The API refreshes fleet-managed hooks at startup. Install the updated hook and its matching asset stager for
 separately registered publishers so they use `assetVisibility` and pin all three asset inventories. Set

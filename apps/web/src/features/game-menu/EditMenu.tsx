@@ -125,13 +125,10 @@ export function EditMenu({
   );
   const gameId = gamePath ? decodeURIComponent(gamePath.slice(3)) : undefined;
   const toolGame = gameId && canCreate ? (game ?? { id: gameId, ownerId: '' }) : undefined;
-  const tools: ToolName[] = [
-    'activity',
-    'versions',
-    'forks',
-    ...(toolGame?.canManageAccess ? (['access'] as const) : []),
-    ...(switches.length ? (['settings'] as const) : []),
-  ];
+  const tools: ToolName[] = ['activity', 'versions', 'forks'];
+  if (toolGame?.canManageAccess) tools.push('access');
+  if (toolGame?.canEdit !== false) tools.push('assets');
+  if (switches.length) tools.push('settings');
   useEffect(() => {
     if (open) {
       // A hidden page drops focus to the document, where Escape would close the whole menu.
