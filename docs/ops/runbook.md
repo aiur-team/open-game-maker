@@ -861,8 +861,8 @@ deleting that SHA's report. Follow a run with
 ## Deploy main to Railway prod
 
 Prod's API and rooms run on Railway (#3323). Railway's GitHub auto-deploy stays off, so prod gets only builds that
-passed staging. **Prod opens the game versions in the copied database. A version published on the NUC after the copy does
-not reach it yet (#3723).**
+passed staging. Prod has the game versions of the copied database; a newer one
+[needs `gm promote`](#bring-a-new-version-of-a-game-to-production).
 
 - `ops/bin/ogm-railway-deploy <sha> [--dry-run]` refuses unless the SHA is on `origin/main` and its MVP preview report
   has no failure (only the items no deploy checks by itself may stay unchecked). It notes each service's current
