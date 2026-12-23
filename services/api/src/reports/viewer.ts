@@ -1,5 +1,5 @@
 import type { Principal } from '@ogm/contracts';
-import { authorize } from '@ogm/policy';
+import { authorize, type Actor } from '@ogm/policy';
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
@@ -18,4 +18,10 @@ export function playableReportGame(deps: AppDeps, gameId: string, principal: Ext
     }),
   );
   return game;
+}
+
+/** A game's reports are open to its owner and to platform admins. */
+export function requireViewer(actor: Actor, game: { ownerId: string }): void {
+  if (game.ownerId === actor.userId) return;
+  requireAuthorization(authorize(actor, 'report.view', {}));
 }

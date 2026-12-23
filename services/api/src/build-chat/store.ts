@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { BlobHash } from '@ogm/blob-store';
 import { BuildChatMessage, type ChatAttachment, type ChatCommand } from '@ogm/contracts';
+import { withoutVoiceDirections } from '@ogm/contracts/voice-directions';
 import type { Sqlite } from '@ogm/db';
 
 export type ChatActor = BuildChatMessage['actor'];
@@ -172,6 +173,19 @@ export function shownInChat(row: ChatRow): boolean {
     return false;
   // A product question (#612) waits for a voice session, so the chat leaves its row out.
   return parseCommand(row)?.text_only !== true;
+}
+
+// Spoken replies saved before #3654 still hold the voice's directions. Only the shape of their id sets them apart from
+// written replies. A task's reply, which has its turn's id, can have the same shape, and so can one New Game reply in
+// 256. The date leaves time for #3654 to go live: no spoken reply saved after it needs this.
+const SPOKEN_REPLY_ID = /^m_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/u;
+const SAVED_WITHOUT_DIRECTIONS_SINCE = '2027-01-01';
+
+export function shownText(sqlite: Sqlite, { id, at, actor, kind, text }: ChatRow): string | null {
+  const spoken = actor === 'agent' && kind === 'text' && SPOKEN_REPLY_ID.test(id);
+  if (!spoken || !text?.includes('[') || at >= SAVED_WITHOUT_DIRECTIONS_SINCE) return text;
+  const written = sqlite.prepare('SELECT 1 FROM game_conversation_turns WHERE id = ?').get(id.slice(2));
+  return written ? text : withoutVoiceDirections(text);
 }
 
 export function listSince(sqlite: Sqlite, jobId: string, since: number, limit = 200): ChatRow[] {

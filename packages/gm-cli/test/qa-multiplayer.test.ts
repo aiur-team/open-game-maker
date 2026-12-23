@@ -73,4 +73,23 @@ it('counts console errors and names only the failed route', () => {
     count: 4,
     seen: ['script error', '403 /api/v1/me/executor/thread', '403 /join/*', '403 /api/v1/rooms/*/invites'],
   });
+
+  /* The app covers a game with "Try again" and reports the cause: the cause is kept, anything that could be private is not. */
+  const events = [
+    { kind: 'heartbeat' },
+    { kind: 'crash', crash: 'try_again', message: 'dropped: tooLarge=0 rateLimited=1 invalid=0' },
+    { kind: 'crash', crash: 'try_again', message: 'apply_failed: globals.presentation: expected number' },
+    { kind: 'crash', crash: 'app_error', message: 'TypeError: could not open https://preview.test/join/secret' },
+  ];
+  handlers.get('request')?.({
+    method: () => 'POST',
+    url: () => 'https://preview.test:8444/api/v1/telemetry/client-events',
+    postData: () => JSON.stringify({ events }),
+  });
+  expect(errors.count).toBe(7);
+  expect(errors.seen.slice(4)).toEqual([
+    'app: try_again dropped: tooLarge=0 rateLimited=1 invalid=0',
+    'app: try_again apply_failed: globals.presentation: expected number',
+    'app: app_error',
+  ]);
 });

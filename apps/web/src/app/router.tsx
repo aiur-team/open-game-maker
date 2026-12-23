@@ -3,10 +3,11 @@ import { createBrowserRouter, matchPath, Navigate, useLocation, type RouteObject
 
 import { BuildChatDock } from '../features/build-chat/BuildChatDock';
 import { NameForm } from '../features/account/NameForm';
-import { GlassButton, GlassPane } from '../components/glass/Glass';
+import { GlassPane } from '../components/glass/Glass';
 import { useSession } from '../lib/api/session';
 import { useCapability } from '../lib/api/capability';
 import { Toasts, useNotificationFeed } from '../lib/notify';
+import { AccountGap, SessionGate, useGap } from './AccountGap';
 import { ScreenErrorBoundary } from './ScreenErrorBoundary';
 import { GameMenuProvider } from './GameMenu';
 import { gameRootMode, type ScreenRoute } from './screen';
@@ -46,9 +47,13 @@ export function collectScreenRoutes(routeModules: Record<string, ScreenModule>):
         );
       }
       if (screen.auth === 'required') {
-        element = <RequireSession>{element}</RequireSession>;
+        element = <RequireSession loading={screen.loading}>{element}</RequireSession>;
       } else if (screen.path === '/' || screen.path === '/play/:ref') {
         element = <RequireNameIfSignedIn>{element}</RequireNameIfSignedIn>;
+      }
+      // The title page needs no account, so it shows without an answer.
+      if (screen.auth === 'required' || screen.path === '/play/:ref' || screen.path === '/signin') {
+        element = <SessionGate>{element}</SessionGate>;
       }
       element = <GameMenuProvider>{element}</GameMenuProvider>;
 
@@ -63,17 +68,28 @@ export function collectScreenRoutes(routeModules: Record<string, ScreenModule>):
     });
 }
 
-function RequireSession({ children }: { children: ReactNode }) {
+function RequireSession({ loading = null, children }: { loading?: ReactNode; children: ReactNode }) {
   const { data: session, isPending } = useSession();
   const location = useLocation();
 
-  if (isPending) return null;
+  if (isPending) return loading;
   if (session === null) {
     const next = encodeURIComponent(sessionReturnPath(location.pathname, location.search));
     return <Navigate replace to={`/signin?next=${next}`} />;
   }
 
-  return <RequireName>{children}</RequireName>;
+  return (
+    <>
+      <FirstAccountCheck>{loading}</FirstAccountCheck>
+      <RequireName>{children}</RequireName>
+    </>
+  );
+}
+
+/** Fills the page while `RequireName` waits for the first answer. After a failed check that screen speaks for itself. */
+function FirstAccountCheck({ children }: { children: ReactNode }) {
+  const account = useCapability();
+  return account.isPending && !account.errorUpdateCount ? children : null;
 }
 
 function RequireNameIfSignedIn({ children }: { children: ReactNode }) {
@@ -84,16 +100,9 @@ function RequireNameIfSignedIn({ children }: { children: ReactNode }) {
 
 function RequireName({ children }: { children: ReactNode }) {
   const account = useCapability();
+  const gap = useGap(!account.data && account.isError, account.isPending);
+  if (gap) return <AccountGap ask={account.refetch} />;
   if (account.isPending) return null;
-  if (!account.data && account.isError)
-    return (
-      <div role="alert">
-        Could not load your account.{' '}
-        <GlassButton size="sm" onClick={() => void account.refetch()}>
-          Try again
-        </GlassButton>
-      </div>
-    );
   if (account.data?.nameSetupRequired)
     return (
       <main className="auth-screen signin-screen">
@@ -129,6 +138,7 @@ function AppChrome({ children }: { children: ReactNode }) {
   const creatorPage =
     matchPath('/new', path) !== null ||
     matchPath('/all/activity', path) !== null ||
+    matchPath('/all/catalogue/*', path) !== null ||
     (matchPath('/g/:gameId', path) !== null && editingGame) ||
     Boolean(
       matchPath('/game/:gameId/review/:commandId', path) ||

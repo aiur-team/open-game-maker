@@ -22,5 +22,4 @@ COPY --from=build /repo ./
 WORKDIR /app/services/api
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-# Railway mounts its /data volume owned by root, so start as root, hand /data to node, then run the API as node.
-CMD ["sh", "-c", "mkdir -p \"$OGM_DATA_DIR\" && chown node:node \"$OGM_DATA_DIR\" && exec setpriv --reuid=node --regid=node --init-groups node dist/main.js"]
+CMD ["./docker-start.sh"]

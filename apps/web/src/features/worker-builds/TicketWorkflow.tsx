@@ -80,7 +80,7 @@ export function TicketWorkflow({
   });
   const loaded = workflow.isFetchedAfterMount && workflow.isSuccess;
   const failed = workflow.isFetchedAfterMount && workflow.isError;
-  // With aiur off and no workflow recorded, the ticket's own detail says what it asks for and where it stands (#3661).
+  // With aiur off and no workflow recorded, the ticket's own detail says where it stands (#3661).
   const off = loaded && workflow.data.source === 'off' && !workflow.data.workflow;
   const taskRead = useQuery({
     ...options,
@@ -96,7 +96,7 @@ export function TicketWorkflow({
   const unrecorded = off && history?.length === 0;
   if (!creatorId) return <p role="status">Waiting for your session…</p>;
   return (
-    <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
+    <div className="ticket-workflow ticket-scroll" aria-label="Task details">
       {/* WorkflowProgress.dc.html line 102: this ticket's model sits above the workflow. */}
       <TicketModel gameId={gameId} ticket={ticket} title={title} activity={activity} />
       {((!loaded && !failed) || (off && !task && !taskFailed)) && (
@@ -114,29 +114,29 @@ export function TicketWorkflow({
       )}
       {taskFailed && (
         <div className="workflow-state state-error ogm-glass-pane pane state-message" role="alert">
-          <p>Could not load this ticket.</p>
-          <GlassButton size="sm" className="btn sm" aria-label="Retry ticket" onClick={() => void taskRead.refetch()}>
+          <p>Could not load this task.</p>
+          <GlassButton size="sm" className="btn sm" aria-label="Retry task" onClick={() => void taskRead.refetch()}>
             Retry
           </GlassButton>
         </div>
       )}
-      {task && <TicketTask task={task} request={request} />}
+      {task && <TicketTask task={task} />}
       {loaded &&
         !off &&
         (workflow.data.workflow ? (
           <WorkflowProgress workflow={workflow.data.workflow} request={request} />
         ) : (
           <div className="ogm-glass-pane pane state-message">
-            <p>No workflow is available for this ticket yet.</p>
+            <p>No workflow is available for this task yet.</p>
           </div>
         ))}
       {/* WorkflowProgress.dc.html line 121: `.ticket-section` with the `.well.timeline` of `.event` rows. */}
-      <section className="ticket-section" aria-label="Ticket timeline" hidden={unrecorded}>
-        <h3 className="section-title">Ticket timeline</h3>
+      <section className="ticket-section" aria-label="Task timeline" hidden={unrecorded}>
+        <h3 className="section-title">Task timeline</h3>
         {!detail.isFetchedAfterMount && <p role="status">Loading timeline…</p>}
         {detail.isFetchedAfterMount && detail.isError && (
           <div role="alert">
-            <p>Could not load the ticket timeline.</p>
+            <p>Could not load the task timeline.</p>
             <GlassButton size="sm" aria-label="Retry timeline" onClick={() => void detail.refetch()}>
               Retry
             </GlassButton>

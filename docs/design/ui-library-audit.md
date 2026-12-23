@@ -40,7 +40,6 @@ them; the file list below is where to look for them.
 | `components/asset-browser/AssetBrowser.tsx` | GlassButton | – |
 | `features/account/NameForm.tsx` | GlassField, GlassInput, GlassButton | – |
 | `features/bug-report/BugButton.tsx` | GlassOrb, GlassTextarea, GlassButton | progress bar: 19 |
-| `features/build-chat/AgentModelSettings.tsx` | GlassOrb, GlassDialog, GlassRow, GlassStatus, GlassProgress | – |
 | `features/build-chat/AiurComposer.tsx` | GlassComposerChrome | – |
 | `features/build-chat/Bar.tsx` | GlassMenuItem, GlassProgress | – |
 | `features/build-chat/BuildChatDock.tsx` | GlassPane, GlassButton | – |

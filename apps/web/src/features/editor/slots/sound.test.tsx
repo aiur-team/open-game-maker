@@ -94,13 +94,14 @@ function open(game: string, { chip = 'Music', ...props }: EditorProps & { chip?:
     },
     ...props,
   });
-  const show = () => update({ session: { ...store.getState(), ...props.session } });
+  const show = (next?: Parameters<typeof update>[0]) =>
+    update({ session: { ...store.getState(), ...props.session }, ...next });
   show();
   store.subscribe(() => act(show));
   fireEvent.click(within(screen.getByRole('group', { name: 'Subcategories' })).getByText(chip));
   /** What the running game was told to play there last. */
   const gamePlays = (control: string) => (server.applyDesign.mock.lastCall![0] as DesignDoc).globals[control];
-  return { ...server, shell, gamePlays };
+  return { ...server, shell, gamePlays, show };
 }
 
 const region = (name: string) => screen.getByRole('region', { name });
@@ -175,6 +176,15 @@ describe('playing', () => {
     press(card('Boss floor'), 'Play Cursed Kingdoms');
     await browse('Floors', 'Add to Floors');
     expect(sounding()).toEqual([]);
+  });
+
+  it('stops when a page opens over the editor, which stays mounted behind it', async () => {
+    const { show } = open('Goblin Cellar');
+    await screen.findByText('Dark Whispers');
+    press(card('Floors'), 'Play Dark Whispers');
+    show({ suspendEditorPortals: true });
+    expect(sounding()).toEqual([]);
+    expect(card('Floors').getByRole('button', { name: 'Play Dark Whispers' })).toBeEnabled();
   });
 
   it('marks only the row that plays when two places have the same track', async () => {

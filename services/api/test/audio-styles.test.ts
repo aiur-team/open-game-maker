@@ -74,16 +74,20 @@ describe('audioStyleSample', () => {
 describe('GET /api/catalog/audio-styles', () => {
   it('needs no principal and is cached with an ETag', async () => {
     const { app } = appWith(library({ 'chiptune-playful.mp3': 'a' }));
-    const response = await app.request('/api/catalog/audio-styles');
+    const response = await app.request('/api/catalog/audio-styles', { headers: asUser(CREATOR.userId) });
     expect(response.status).toBe(200);
-    expect(response.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(response.headers.get('cache-control')).toBe('private, max-age=300');
     const body = (await response.json()) as { families: Array<{ id: string; styles: unknown[] }> };
     expect(body.families).toHaveLength(1);
     expect(body.families[0]?.styles).toHaveLength(1);
     const etag = response.headers.get('etag');
     expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
     expect(
-      (await app.request('/api/catalog/audio-styles', { headers: { 'if-none-match': etag as string } })).status,
+      (
+        await app.request('/api/catalog/audio-styles', {
+          headers: { ...asUser(CREATOR.userId), 'if-none-match': etag as string },
+        })
+      ).status,
     ).toBe(304);
   });
 

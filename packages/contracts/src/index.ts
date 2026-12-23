@@ -93,3 +93,4 @@ export * from './agent-defaults.js';
 export * from './asset-provenance.js';
 export * from './work.js';
 export * from './controller.js';
+export * from './content-rule.js';

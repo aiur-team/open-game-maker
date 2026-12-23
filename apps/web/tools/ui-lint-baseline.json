@@ -10,9 +10,6 @@
   "apps/site/src/page/copy.ts": {
     "own-input": 1
   },
-  "apps/site/src/page/factory.ts": {
-    "raw-colour": 17
-  },
   "apps/site/src/render/html.ts": {
     "own-button": 2,
     "own-checkbox": 1,
@@ -153,7 +150,7 @@
     "box-shadow": 1
   },
   "apps/web/src/routes/game/game-prototype.css": {
-    "box-shadow": 8
+    "box-shadow": 6
   },
   "apps/web/src/routes/game/game.css": {
     "backdrop-filter": 2,
