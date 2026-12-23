@@ -150,7 +150,7 @@ afterEach(() => {
   useDock.getState().reset();
 });
 
-function openBuilds(path: string) {
+function show(path: string) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
@@ -160,6 +160,10 @@ function openBuilds(path: string) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+function openBuilds(path: string) {
+  show(path);
   const menu = screen.getByRole('button', { name: 'Menu' });
   const badge = menu.querySelector('.studio-menu-badge')?.textContent;
   fireEvent.click(menu);
@@ -170,15 +174,7 @@ function openBuilds(path: string) {
 }
 
 function openEditor(path: string) {
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={[path]}>
-        <GameMenuProvider>
-          <StudioMenu />
-        </GameMenuProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  show(path);
   const menu = screen.getByRole('button', { name: 'Menu' });
   const badge = menu.querySelector('.studio-menu-badge')?.textContent;
   fireEvent.click(menu);
@@ -299,15 +295,7 @@ it('counts a review-only core command on the global menu', () => {
       options: [],
     },
   ];
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/all']}>
-        <GameMenuProvider>
-          <StudioMenu />
-        </GameMenuProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  show('/all');
   const trigger = screen.getByRole('button', { name: 'Menu' });
   // Two game Commands and one core Command; the unlinked core target stays out.
   expect(trigger.querySelector('.studio-menu-badge')).toHaveTextContent('3');
@@ -319,15 +307,7 @@ it('counts each queued question as a Command, not as a grouped session', () => {
     { ...command('g_00000000-0000-4000-8000-000000000002', 'Below threshold'), decision_id: 'below', text_only: true },
   ];
   workerState.sessions = [{ game_id: 'g_00000000-0000-4000-8000-000000000001', game_title: 'Dusk Helm', count: 5 }];
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/all']}>
-        <GameMenuProvider>
-          <StudioMenu />
-        </GameMenuProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  show('/all');
   const trigger = screen.getByRole('button', { name: 'Menu' });
   expect(trigger.querySelector('.studio-menu-badge')).toHaveTextContent('4');
   fireEvent.click(trigger);
@@ -342,15 +322,7 @@ it('acknowledges finished builds when Activity is opened', () => {
   workerState.dismiss.mockImplementation(() => {
     workerState.finished = [];
   });
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/all']}>
-        <GameMenuProvider>
-          <StudioMenu />
-        </GameMenuProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  show('/all');
   const initialCount = screen.getByRole('button', { name: 'Menu' }).querySelector('.studio-menu-badge')?.textContent;
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
   fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
@@ -365,15 +337,7 @@ it('acknowledges finished builds when Activity is opened', () => {
 it('shows a completed ticket once when its finish is acknowledged again', () => {
   workerState.finished = [{ ticket: 'g_00000000-0000-4000-8000-000000000001:42', title: 'Finished scene' }];
   workerState.dismiss.mockImplementation(() => {});
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/all']}>
-        <GameMenuProvider>
-          <StudioMenu />
-        </GameMenuProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  show('/all');
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
   fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
   expect(within(screen.getByRole('region', { name: 'Activity' })).getAllByText('Finished scene is ready')).toHaveLength(
