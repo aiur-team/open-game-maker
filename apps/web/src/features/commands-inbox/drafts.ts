@@ -118,6 +118,11 @@ export function useIsSent(command: GameCommand | undefined): boolean {
   return useDraftStore((store) => (command === undefined ? false : (store.drafts[draftKey(command)]?.sent ?? false)));
 }
 
+/** How many of these questions still wait for an answer: one this tab already sent stays listed until aiur marks it. */
+export function useWaitingCount(commands: readonly GameCommand[]): number {
+  return useDraftStore((store) => commands.filter((command) => !store.drafts[draftKey(command)]?.sent).length);
+}
+
 export function useSentChoice(command: GameCommand | undefined): string | undefined {
   return useDraftStore((store) => (command ? store.drafts[draftKey(command)]?.sentChoice : undefined));
 }

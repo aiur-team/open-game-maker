@@ -1,6 +1,7 @@
-import { Navigate, Outlet, useLocation, useParams } from 'react-router';
+import { Navigate, Outlet, useLocation, useMatch, useParams } from 'react-router';
 
 import type { ScreenRoute } from '../../app/screen';
+import { GameLoading } from '../game/GameLoading';
 import { PlayLinkMessage } from '../play/PlayScreen';
 import { playLinkDenial, playTarget, usePlayLink } from '../play/api';
 import { ShortReviewScreen } from '../review/ReviewScreen';
@@ -15,7 +16,7 @@ function GameLink({ to }: { to: 'page' | 'play' | 'edit' }) {
   const link = usePlayLink(slug);
 
   if (link.isError) return <PlayLinkMessage denial={playLinkDenial(link.error)} />;
-  if (!link.data) return null;
+  if (!link.data) return <GameLinkLoading />;
   const game = link.data;
   if (to === 'play') return <Navigate replace to={playTarget(game.id, game, location.search)} />;
   if (to === 'edit') {
@@ -26,9 +27,15 @@ function GameLink({ to }: { to: 'page' | 'play' | 'edit' }) {
   return <Navigate replace to={`/all?spotlight=${encodeURIComponent(game.id)}`} />;
 }
 
+/** `/<slug>/edit` waits as the editor does. The other links wait on the screen they came from. */
+function GameLinkLoading() {
+  return useMatch('/:slug/edit') ? <GameLoading /> : null;
+}
+
 export const route: ScreenRoute = {
   path: '/:slug',
   element: <Outlet />,
+  loading: <GameLinkLoading />,
   chrome: 'app',
   auth: 'required',
   children: [
