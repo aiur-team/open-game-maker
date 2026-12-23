@@ -105,6 +105,7 @@ import { useMenuRoomPause } from '../../features/room/useMenuRoomPause';
 import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
+import { GameLoading, LoadingLine } from './GameLoading';
 import { LoadingLayer } from './LoadingLayer';
 import { gameUncreated, NoEditorStage, untilFirstBuild } from './no-editor';
 import { useAccessChecks } from './access-checks';
@@ -120,6 +121,7 @@ import { useAwayPause, useEarlyAwayHold } from './away-pause';
 import { PlatformHud } from './PlatformHud';
 import { PlayFailure } from './PlayFailure';
 import { frameSaveScope, playSaveScope, useSaveBranchScope } from './save-branch';
+import { usePlayOnly } from './play-only';
 import { usePlayerSaves } from './use-player-saves';
 import { useImportedSaveRestart } from './use-imported-save-restart';
 import { useFinalNativeCheckpoint, useLeaveRoom, useReloadWhenSolo, useReturnToRoot } from './leave-save';
@@ -272,23 +274,16 @@ export function GameScreen({
     canEdit && roomId === undefined && scenario === null && searchParams.get('scenes') !== 'fixture' ? openScene : null;
   const modeRef = useRef(mode);
   modeRef.current = mode;
-  useEffect(() => {
-    if (holdingList || accessFailed) return;
-    if (!wantsEdit || !game.data || accessPending || canEdit || roomPeer) return;
-    const next = new URLSearchParams(searchParams);
-    next.set('mode', 'play');
-    setSearchParams(next, { replace: true });
-  }, [
-    holdingList,
-    accessFailed,
-    wantsEdit,
-    game.data,
-    accessPending,
-    canEdit,
-    roomPeer,
-    searchParams,
-    setSearchParams,
-  ]);
+  const opensPages = canEdit || (verified && (me.data?.platformRole === 'qa' || (isScopeRoute && !accessPending)));
+  usePlayOnly(
+    gameId,
+    !holdingList &&
+      !accessFailed &&
+      !accessPending &&
+      !!game.data &&
+      !roomPeer &&
+      (isGameRoute ? wantsEdit && !canEdit : !opensPages),
+  );
   const loadedGameId = game.data?.id;
   const publishedSlice = isSlice && requestedBuild === undefined && !!scenario && enteredForPlay.current && !wantsEdit;
   /* Switching phases in an attached room must keep using the same design query and running iframe. */
@@ -486,12 +481,9 @@ export function GameScreen({
   if (updateGate.current.scope !== launchScope) updateGate.current = { scope: launchScope, opened: false };
   const releaseUnchecked =
     publishedSlice && !updateGate.current.opened && (!design.isFetchedAfterMount || design.isError || !publishedBuild);
-  const snapshotCandidate = releaseUnchecked
-    ? undefined
-    : canEdit && !publishedBuild && adopted?.gameId === gameId && adopted.branch === branch
-      ? adopted.snapshot
-      : design.data?.snapshot;
-  const activeSnapshot = useStableLaunchSnapshot(launchScope, snapshotCandidate);
+  const isAdopted = canEdit && !publishedBuild && adopted?.gameId === gameId && adopted.branch === branch;
+  const snapshotCandidate = releaseUnchecked ? undefined : (isAdopted ? adopted : design.data)?.snapshot;
+  const [activeSnapshot, editing] = useStableLaunchSnapshot(launchScope, snapshotCandidate, mode === 'edit');
   if (activeSnapshot && !accessPending && (canInspect || !design.isFetching)) updateGate.current.opened = true;
   const unavailableSliceBuild =
     isSlice &&
@@ -1491,6 +1483,7 @@ export function GameScreen({
     previewOnly: otherBuild ? false : sidePreview,
     source: otherBuild ? undefined : previewSource,
     frameRef,
+    editing,
     setAdopted,
   });
   const lastEdit = useLastEdit(sessionStore, gameId, branch);
@@ -2380,7 +2373,7 @@ export function GameScreen({
     onPlay: playFromEditor,
     playing: previewPlaying,
     onEdit: () => [arena.stop(editorShell), setEditorPlaying(false)],
-    saved: savedLabel(editStartup ?? sessionView?.saved),
+    saved: savedLabel(editStartup === 'retrying' ? sessionView?.saved : (editStartup ?? sessionView?.saved)),
     /* Without a session there is no shell, and the plain bar's Back would cover the Scenes button. */
     onBack: (editorShell ? sessionView : panelEditor) ? () => void navigate('/all') : undefined,
     title: game.data?.title,
@@ -2556,7 +2549,7 @@ export function GameScreen({
     ) : null;
 
   if (searchParams.get('mode') === 'edit' && accessPending) {
-    return <section className="game-screen" aria-label="Play and edit" />;
+    return <GameLoading />;
   }
 
   return (
@@ -2598,6 +2591,7 @@ export function GameScreen({
       !(isScopeRoute && verified && !me.isError && !account.isError) ? (
         <PlayFailure
           code={frameState.errorCode}
+          accessError={game.isError ? game.error : undefined}
           onRetry={() => {
             if (game.isError) void game.refetch();
             if (me.error) void me.refetch();
@@ -2625,8 +2619,8 @@ export function GameScreen({
           />
         </div>
       ) : null}
-      {(!isScopeRoute || (!me.isError && !account.isError)) &&
-      (canEdit || (verified && (me.data?.platformRole === 'qa' || (isScopeRoute && !accessPending)))) ? (
+      {!isGameRoute && accessPending && !playFailed ? <LoadingLine /> : null}
+      {(!isScopeRoute || (!me.isError && !account.isError)) && opensPages ? (
         <Outlet
           context={{
             readOnly: !canEdit,
@@ -2654,7 +2648,7 @@ function savedLabel(saved: EditorSessionState['saved'] | undefined): string {
     case 'saving':
       return 'Saving…';
     case 'retrying':
-      return 'Not saved, retrying…';
+      return 'Not saved yet';
     case 'not-saved':
       return 'Not saved';
     case 'read-only':

@@ -65,7 +65,7 @@ export function ActivityTool({ gameId, onNavigate }: { gameId: string; onNavigat
       {reviews > 0 ? (
         <div className="mf-rows">
           <Link className={ROW_LINK} to={`/${encodeURIComponent(gameId)}/review`} onClick={onNavigate}>
-            <Icon name="reviews" />
+            <Icon name="request" />
             <span className="mf-grow">Reviews</span>
             <GlassStatus tone="you">{reviews}</GlassStatus>
           </Link>

@@ -101,9 +101,9 @@ export function GameToolTiles({
 export const toolLabel = (tool: ToolName) => TOOLS[tool].label;
 
 const ACCESS = [
-  { value: 'hide', icon: 'eyeOff', label: 'Hide' },
-  { value: 'play', icon: 'play', label: 'Play' },
-  { value: 'edit', icon: 'edit', label: 'Edit' },
+  { value: 'hide', label: 'Hide' },
+  { value: 'play', label: 'Play' },
+  { value: 'edit', label: 'Edit' },
 ] as const;
 const ROLE_LABELS: Record<User['role'], string> = { admin: 'Admin', maker: 'Maker', player: 'Player' };
 
@@ -202,12 +202,12 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
           <div className="mf-seg">
             <GlassSegmented
               label={`${name} access`}
+              tone="info"
+              variant="flat"
               value={user.access}
               disabled={pending}
               options={ACCESS.map((option) => ({
-                value: option.value,
-                label: <Icon name={option.icon} />,
-                ariaLabel: option.label,
+                ...option,
                 disabled: option.value === 'edit' && user.role === 'player',
               }))}
               onValueChange={(access) => update.mutate({ email: user.email, access: access as User['access'] })}

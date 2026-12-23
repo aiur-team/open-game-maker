@@ -1,0 +1,20 @@
+/* The same place and look as a game that could not load (../game/play-failure.css), with a link for its button. */
+.screen-error.dead-end {
+  /* A page outside a game has no height of its own, so the screen holds it. */
+  position: fixed;
+  background: none;
+  align-content: center;
+  gap: 16px;
+  padding-inline: 24px;
+  text-align: center;
+  color: var(--ogm-ink-ink);
+}
+.game-screen > .screen-error.dead-end {
+  background: var(--night);
+}
+.dead-end > p {
+  margin: 0;
+}
+.dead-end > a {
+  text-decoration: none;
+}

@@ -33,10 +33,10 @@ function ToastLine({ toast, playActions }: { toast: Toast; playActions: boolean 
   const [focused, setFocused] = useState(false);
   const play = playActions ? toast.play : undefined;
   useEffect(() => {
-    if (play && (hovered || focused)) return;
+    if (toast.stays || (play && (hovered || focused))) return;
     const timer = setTimeout(() => dismissToast(toast.id), SHOW_MS);
     return () => clearTimeout(timer);
-  }, [toast.id, play, hovered, focused]);
+  }, [toast.id, toast.stays, play, hovered, focused]);
   return play ? (
     <GlassToast
       announce={false}
@@ -51,7 +51,9 @@ function ToastLine({ toast, playActions }: { toast: Toast; playActions: boolean 
       {toast.text}
     </GlassToast>
   ) : (
-    <GlassToast announce={false}>{toast.text}</GlassToast>
+    <GlassToast announce={false} className={toast.stays ? 'notify-stays' : undefined}>
+      {toast.text}
+    </GlassToast>
   );
 }
 

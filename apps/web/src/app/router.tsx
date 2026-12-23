@@ -47,7 +47,7 @@ export function collectScreenRoutes(routeModules: Record<string, ScreenModule>):
         );
       }
       if (screen.auth === 'required') {
-        element = <RequireSession>{element}</RequireSession>;
+        element = <RequireSession loading={screen.loading}>{element}</RequireSession>;
       } else if (screen.path === '/' || screen.path === '/play/:ref') {
         element = <RequireNameIfSignedIn>{element}</RequireNameIfSignedIn>;
       }
@@ -68,17 +68,28 @@ export function collectScreenRoutes(routeModules: Record<string, ScreenModule>):
     });
 }
 
-function RequireSession({ children }: { children: ReactNode }) {
+function RequireSession({ loading = null, children }: { loading?: ReactNode; children: ReactNode }) {
   const { data: session, isPending } = useSession();
   const location = useLocation();
 
-  if (isPending) return null;
+  if (isPending) return loading;
   if (session === null) {
     const next = encodeURIComponent(sessionReturnPath(location.pathname, location.search));
     return <Navigate replace to={`/signin?next=${next}`} />;
   }
 
-  return <RequireName>{children}</RequireName>;
+  return (
+    <>
+      <FirstAccountCheck>{loading}</FirstAccountCheck>
+      <RequireName>{children}</RequireName>
+    </>
+  );
+}
+
+/** Fills the page while `RequireName` waits for the first answer. After a failed check that screen speaks for itself. */
+function FirstAccountCheck({ children }: { children: ReactNode }) {
+  const account = useCapability();
+  return account.isPending && !account.errorUpdateCount ? children : null;
 }
 
 function RequireNameIfSignedIn({ children }: { children: ReactNode }) {
