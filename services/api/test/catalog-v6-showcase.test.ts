@@ -87,7 +87,7 @@ afterEach(() => {
 describe('GET /api/catalog/style-families v6 showcase', () => {
   it('exposes eight seek stops and serves every shared-track media file', async () => {
     const app = appWith(await libraryWithV6Showcase());
-    const response = await app.request('/api/catalog/style-families');
+    const response = await app.request('/api/catalog/style-families', { headers: asUser(CREATOR.userId) });
     const families = (await response.json()) as StyleFamilyApi[];
     const selected = families
       .find((family) => family.id === 'isometric-2d')

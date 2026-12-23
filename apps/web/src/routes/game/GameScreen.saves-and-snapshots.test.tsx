@@ -368,6 +368,34 @@ it('forgets the progress this tab remembered once the player loads another save'
   expect(sessionStorage.getItem(away)).not.toContain('12');
 });
 
+// Players lost their best scores (#3982): without its save the game started empty, and its next write replaced the save.
+it('restarts with the player’s last save and holds the game until it is back', async () => {
+  const save = { saveSchemaVersion: 1, data: { scores: [105, 95] } };
+  const slot: SaveSlot = {
+    userId: 'owner',
+    gameId: 'game',
+    slotId: 'auto',
+    kind: 'auto',
+    headRevision: 61,
+    status: 'ok',
+  };
+  editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [slot] } });
+  editorApi.getSave.mockResolvedValue(save);
+  renderGame('/g/game');
+  await readyPlayFrame(undefined, true);
+  expect(host.mountGameFrame.mock.lastCall?.[0]).not.toHaveProperty('restart');
+  const mounts = host.mountGameFrame.mock.calls.length;
+  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Paused' })).getByRole('button', { name: 'Restart' }));
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts + 1));
+  // A frame that is given a startup restore keeps the game paused, and so unable to write, until the save is back.
+  const restarted = host.mountGameFrame.mock.lastCall?.[0];
+  expect(restarted).toMatchObject({ restart: true, startupRestore: expect.any(Function) });
+  await expect(restarted?.startupRestore?.({ saves: true })).resolves.toEqual(save);
+  expect(restarted?.resumeAfterStartup?.()).toBe(true);
+  expect(editorApi.putSave).not.toHaveBeenCalled();
+});
+
 it('loads a selected imported revision on a fresh held frame before confirming it', async () => {
   mockPublishedBuild();
   const importedSave = {

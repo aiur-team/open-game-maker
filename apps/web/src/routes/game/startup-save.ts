@@ -17,6 +17,7 @@ export type StartupSaveOptions = Pick<
   | 'onStartupRestored'
   | 'resumeAfterStartup'
   | 'failStartupOnRestoreError'
+  | 'restart'
 >;
 
 type StartupScope = {
@@ -38,6 +39,7 @@ export function selectStartupSave({
   reportError,
   recover,
   restorePlayer,
+  restart = false,
   snapshotId,
   onSnapshotRestored,
 }: {
@@ -49,6 +51,7 @@ export function selectStartupSave({
   reportError(error: unknown): void;
   recover?: StartupSaveOptions;
   restorePlayer: boolean;
+  restart?: boolean;
   snapshotId?: string;
   onSnapshotRestored(id: string): void;
 }): StartupSaveOptions {
@@ -67,7 +70,8 @@ export function selectStartupSave({
       awayHold.current = true;
       openMenu();
     }
-    return saveOptions(gameId, room, menu, away, awayHold, reportError, saves, playerId);
+    const options = saveOptions(gameId, room, menu, away, awayHold, reportError, saves, playerId);
+    return restart ? { ...options, restart } : options;
   }
   return snapshotId === undefined
     ? {}
