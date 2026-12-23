@@ -2,6 +2,9 @@ import type { AddressInfo } from 'node:net';
 
 import { serve } from '@hono/node-server';
 
+import { FsBaseDocSource } from '../src/design/base-doc.js';
+import { storePublishedDesigns } from '../src/published-design/store.js';
+
 import { SESSION_SECRET } from './browser-system-env.js';
 import { makeDeps } from './helpers.js';
 
@@ -27,6 +30,8 @@ export const browserSystemProduction = (
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     return { origin, close: () => closeServer(server) };
   },
+  /** The studio does this every minute. Production opens a game only with the design it stored (#3723). */
+  storePublishedDesigns: () => storePublishedDesigns(deps, new FsBaseDocSource(deps.config.gamesRoot)),
   saveDatabase: (file: string) => void deps.sqlite.prepare('VACUUM INTO ?').run(file),
   /** The secrets behind what a player already holds. Another API on the same data has to share them. */
   playerSecrets: () => ({
