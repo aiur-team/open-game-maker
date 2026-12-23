@@ -71,8 +71,8 @@ test('uses the full action row beside the cog for players of a published game', 
   await page.goto('/all?test&spotlight=g_2');
 
   const detail = page.getByRole('region', { name: 'Goblin Cellar spotlight' });
-  await expect(detail.getByText('Dungeon Maker')).toBeVisible();
   await expect(detail.getByText('v2.0.0')).toBeVisible();
+  await expect(detail.getByText('Dungeon Maker')).toHaveCount(0);
   await expect(detail.getByText('42 plays')).toBeVisible();
   await expect(detail.getByText('Build a dungeon full of goblins.')).toBeVisible();
   await expect(detail.getByRole('list', { name: 'Tags' })).toContainText('Dungeon');
@@ -224,7 +224,9 @@ for (const size of [
       const copy = element.querySelector('.games-spotlight-copy')!.getBoundingClientRect();
       const heading = element.querySelector('h1')!.getBoundingClientRect();
       const close = element.querySelector('.games-close')!.getBoundingClientRect();
-      const stats = [...element.querySelectorAll('.games-detail-meta')].map((item) => item.getBoundingClientRect());
+      const stats = [...element.querySelectorAll('.games-version-pill, .games-plays-pill')].map((item) =>
+        item.getBoundingClientRect(),
+      );
       // A one-word title must never split mid-word; it shrinks to its column instead.
       const titleRange = document.createRange();
       titleRange.selectNodeContents(element.querySelector('h1')!);

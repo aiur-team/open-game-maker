@@ -243,13 +243,6 @@
   white-space: nowrap;
 }
 
-.games-screen .games-detail-meta {
-  margin: -6px 0 0;
-  color: var(--ogm-ink-muted);
-  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.2 var(--body);
-  font-variant-numeric: tabular-nums;
-}
-
 .games-screen .games-tagline {
   display: -webkit-box;
   flex: none;
