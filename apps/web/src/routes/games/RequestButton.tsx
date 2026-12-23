@@ -39,9 +39,10 @@ export function RequestButton({
 }) {
   const navigate = useNavigate();
   const creator = useCapability().data?.capability === 'creator';
-  const { commands, isPending, isFetching } = useGameCommands(game.id);
+  const { commands, data, accessDenied, isPending, isFetching } = useGameCommands(game.id);
   const known = useKnownRequests(game.id);
-  const count = useWaitingCount(isPending ? known : commands);
+  /* A read that fails or takes too long is no answer: what the menu knows stays. A refusal is one. */
+  const count = useWaitingCount(data || accessDenied ? commands : known);
   /* Requests that were not known on the first frame slide in, so Play and Edit give way instead of jumping. */
   const [late] = useState(count === 0);
   const notified = useRef<string | null>(null);
