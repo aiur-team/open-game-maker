@@ -51,6 +51,21 @@ export const rejoinWaitMs = (timings: RoomTimings, match: { epoch: string; start
 export const awayTooLong = (timings: RoomTimings, startAt: number, since?: number): boolean =>
   since === undefined || Date.now() - Math.max(since, startAt) >= timings.seatReconnectSec * 1_000;
 
+/**
+ * Whom a Resume goes on without: the others who are away, once each of them has been for as long as a lost connection may
+ * last (#3929). Until somebody presses it, the match waits for them.
+ */
+export function awayToGiveUp(
+  timings: RoomTimings,
+  match: { epoch: string; pausedAt: number; startAt: number },
+  holds: ReadonlyMap<string, number>,
+  resumer: string,
+): string[] {
+  const away = [...holds].filter(([userId]) => userId !== resumer);
+  if (match.epoch === '' || match.pausedAt === 0) return [];
+  return away.every(([, since]) => awayTooLong(timings, match.startAt, since)) ? away.map(([userId]) => userId) : [];
+}
+
 export async function postEnded(input: {
   apiInternalUrl: string;
   fetchFn: typeof fetch;
