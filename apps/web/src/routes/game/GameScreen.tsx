@@ -1321,6 +1321,12 @@ export function GameScreen({
       menu: menuOpenRef,
       awayHold,
       openMenu: () => setMenuOpen(true),
+      releaseAway: () => {
+        resetAway();
+        awayHold.current = menuOpenRef.current = false;
+        setCloseLocked(false);
+        setMenuOpen(false);
+      },
       reportError: reportRestoreError,
       recover: recovery?.options,
       restorePlayer: restoreOnStart,

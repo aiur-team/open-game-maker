@@ -5,6 +5,7 @@ import { editorPanelSchema, gamePaletteSchema } from './game-editor.js';
 import {
   assetBudgetsSchema,
   compatibleManifestField,
+  gameComeBackSchema,
   gameCreditsSchema,
   gameMenusSchema,
   gameModesSchema,
@@ -167,6 +168,8 @@ export const gameManifestSchema = z.looseObject({
   saves: z.boolean(),
   /** Enables player-selected manual save slots in addition to the automatic save. */
   manualSaveSlots: z.boolean().optional(),
+  /** Which save fields are the game in progress, and how long a player may come back into it. */
+  comeBack: gameComeBackSchema.optional(),
   /**
    * The save schema version this build writes and, when the game migrates, the one older version it still reads.
    * The SDK fills both from the mounted instance in its `ready` handshake, so a build's `manifest.json` need not
@@ -197,6 +200,7 @@ export const builtGameManifestSchema = gameManifestSchema.extend({
   maxPlayers: compatibleManifestField(gameManifestSchema.shape.maxPlayers),
   assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
   portable: compatibleManifestField(gameManifestSchema.shape.portable),
+  comeBack: compatibleManifestField(gameManifestSchema.shape.comeBack),
 });
 
 export const gameSchemas = {

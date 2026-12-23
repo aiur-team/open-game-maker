@@ -1,5 +1,6 @@
 import type { GameManifest } from '@ogm/contracts/browser';
 import { readAway, type AwaySnapshot } from './away-pause';
+import { comeBackSave } from './come-back';
 
 import { getOptionalSaves, getSave } from '../../features/editor/api';
 import { saveSlotLoadable } from '../../features/editor/hud/saves';
@@ -42,6 +43,7 @@ export function selectStartupSave({
   restart = false,
   snapshotId,
   onSnapshotRestored,
+  releaseAway,
 }: {
   scope: StartupScope;
   room: { current: string | undefined };
@@ -54,6 +56,8 @@ export function selectStartupSave({
   restart?: boolean;
   snapshotId?: string;
   onSnapshotRestored(id: string): void;
+  /** Drop the away pause: a game that names its run decides from the save it gets whether it was in play. */
+  releaseAway?(): void;
 }): StartupSaveOptions {
   if (recover) {
     return {
@@ -70,7 +74,7 @@ export function selectStartupSave({
       awayHold.current = true;
       openMenu();
     }
-    const options = saveOptions(gameId, room, menu, away, awayHold, reportError, saves, playerId);
+    const options = saveOptions(gameId, room, menu, away, awayHold, reportError, saves, playerId, releaseAway);
     return restart ? { ...options, restart } : options;
   }
   return snapshotId === undefined
@@ -101,17 +105,22 @@ export function saveOptions(
   onRestoreError?: (error: unknown) => void,
   playerSaves?: PlayerSaves,
   expectedUserId?: string,
+  releaseAway?: () => void,
 ) {
   return {
     startupRestore: async (manifest: GameManifest) => {
+      // OGM's coming-back rule (core 3985): a game that names its run never opens paused from the host's away note;
+      // it gets its run only while that is recent, and pauses itself when the run it restores is still going.
+      if (manifest.comeBack && away) releaseAway?.();
       if (!manifest.saves || room.current !== undefined) return undefined;
       playerSaves?.forManifest(manifest);
       const local = await playerSaves?.local('auto');
       if (away?.save && !manifest.importedSave) {
+        const save = comeBackSave(manifest, away.save, away.at ?? Date.now());
         if (local && JSON.stringify(local.save) === JSON.stringify(away.save))
-          return room.current === undefined ? local.save : undefined;
+          return room.current === undefined ? comeBackSave(manifest, local.save, away.at ?? Date.now()) : undefined;
         await playerSaves?.protectUnversioned('auto');
-        return room.current === undefined ? away.save : undefined;
+        return room.current === undefined ? save : undefined;
       }
       const useLocal = async () => {
         if (!local) return undefined;
@@ -120,7 +129,7 @@ export function saveOptions(
           throw new Error('local save incompatible');
         await assertImportedSaveCompatible(local.save, manifest);
         if (local.state === 'conflict') pushToast(SAVE_CONFLICT);
-        return room.current === undefined ? local.save : undefined;
+        return room.current === undefined ? comeBackSave(manifest, local.save, away?.at) : undefined;
       };
       if (local && local.state !== 'cached') return useLocal();
       const query =
@@ -150,7 +159,8 @@ export function saveOptions(
         ? await playerSaves.read(gameId, 'auto')
         : await getSave(gameId, 'auto', undefined, expectedUserId);
       if (!playerSaves) await assertImportedSaveCompatible(save, manifest);
-      return room.current === undefined ? save : undefined;
+      const savedAt = slot.savedAt === undefined ? undefined : Date.parse(slot.savedAt);
+      return room.current === undefined ? comeBackSave(manifest, save, savedAt) : undefined;
     },
     onStartupRestoreError: (error: unknown) => {
       pushToast('Could not restore save; saving is off');

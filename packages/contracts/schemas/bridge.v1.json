@@ -6268,6 +6268,7 @@
                     "manualSaveSlots": {
                       "type": "boolean"
                     },
+                    "comeBack": {},
                     "saveSchema": {
                       "type": "integer",
                       "minimum": 0,
