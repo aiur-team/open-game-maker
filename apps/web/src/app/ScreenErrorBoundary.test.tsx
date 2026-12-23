@@ -28,7 +28,7 @@ it('offers Try again as a library button after a screen crashes (core #2423)', (
   expect(screen.getByRole('button', { name: 'Try again' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
 });
 
-it('keeps a game’s editor as it was behind its Resources, and starts any other screen afresh', () => {
+it('keeps a game’s editor as it was behind its Resources and its assets, and starts any other screen afresh', () => {
   function Counter() {
     const [count, setCount] = useState(0);
     return <button onClick={() => setCount(count + 1)}>{count}</button>;
@@ -36,6 +36,8 @@ it('keeps a game’s editor as it was behind its Resources, and starts any other
   render(
     <MemoryRouter initialEntries={['/g/cellar?mode=edit']}>
       <Link to="/g/cellar/resources?mode=edit">Resources</Link>
+      <Link to="/g/cellar/assets?mode=edit">Assets</Link>
+      <Link to="/g/cellar/assets/scope?mode=edit">Asset scope</Link>
       <Link to="/g/cellar/versions">Versions</Link>
       <ScreenErrorBoundary>
         <Counter />
@@ -43,8 +45,10 @@ it('keeps a game’s editor as it was behind its Resources, and starts any other
     </MemoryRouter>,
   );
   fireEvent.click(screen.getByRole('button'));
-  fireEvent.click(screen.getByRole('link', { name: 'Resources' }));
-  expect(screen.getByRole('button')).toHaveTextContent('1');
+  for (const page of ['Resources', 'Assets', 'Asset scope']) {
+    fireEvent.click(screen.getByRole('link', { name: page }));
+    expect(screen.getByRole('button'), page).toHaveTextContent('1');
+  }
   fireEvent.click(screen.getByRole('link', { name: 'Versions' }));
   expect(screen.getByRole('button')).toHaveTextContent('0');
 });
