@@ -40,6 +40,28 @@ function showReviews(jobId?: string) {
   return client;
 }
 
+/** The same reviews in the layout of a task's window. */
+function showWindow(tab: 'chat' | 'ticket' = 'chat') {
+  function Window() {
+    const layout = useTicketReviewLayout(tab, () => {});
+    return (
+      <ReviewLayoutContext.Provider value={layout}>
+        <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
+        <div ref={layout.setList} />
+        <div ref={layout.setDock} />
+      </ReviewLayoutContext.Provider>
+    );
+  }
+  const client = new QueryClient();
+  const element = () => (
+    <QueryClientProvider client={client}>
+      <Window />
+    </QueryClientProvider>
+  );
+  const view = render(element());
+  return { client, update: () => view.rerender(element()) };
+}
+
 const oldAnswer = {
   id: 'old',
   game_id: 'g',
@@ -174,28 +196,35 @@ it.each(['chat', 'ticket'] as const)('keeps the opened request open at its newer
   api.mockImplementation((path: string) =>
     path.includes('/commands') ? { commands } : path.includes('/reviews') ? { reviews: [] } : { rounds: [] },
   );
-  function Window() {
-    const layout = useTicketReviewLayout(tab, () => {});
-    return (
-      <ReviewLayoutContext.Provider value={layout}>
-        <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
-        <div ref={layout.setList} />
-        <div ref={layout.setDock} />
-      </ReviewLayoutContext.Provider>
-    );
-  }
-  const client = new QueryClient();
-  render(
-    <QueryClientProvider client={client}>
-      <Window />
-    </QueryClientProvider>,
-  );
+  const { client } = showWindow(tab);
   fireEvent.click(await screen.findByRole('button', { name: 'Open request: Which doors?' }));
   expect(screen.getByRole('article', { name: 'Which doors?' })).toBeVisible();
   commands = [command, { ...doors, version: 3 }];
   await act(() => client.refetchQueries({ queryKey: ['conversation-commands', 'owner', 'g'] }));
   await waitFor(() => expect(client.getQueryData(['conversation-commands', 'owner', 'g'])).toEqual({ commands }));
   expect(screen.getByRole('article', { name: 'Which doors?' })).toBeVisible();
+});
+
+// A request is known by its round until its Command loads, and what was chosen by then is still the creator's.
+it('keeps a half-made review when the Command of its round arrives', async () => {
+  const media = ['a', 'b'].map((id) => ({ id, kind: 'still' as const, url: `/${id}.png` }));
+  active.reviews = [{ kind: 'round', gameId: 'g', round: { id: 'r', ticket: '12', question: 'Which?', media } }];
+  const verdicts = ['approved', 'needs_work'].map((id) => ({ id, label: id }));
+  let commands: object[] = [];
+  api.mockImplementation((path: string) =>
+    path.includes('/commands') ? { commands } : path.includes('/reviews') ? { reviews: [] } : { rounds: [] },
+  );
+  const { client } = showWindow();
+  fireEvent.click(await screen.findByRole('button', { name: 'B, thumbs up' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Review note' }), { target: { value: 'Wider' } });
+  commands = [{ ...command, job_id: null, review_round_id: 'r', options: verdicts }];
+  await act(() => client.refetchQueries({ queryKey: ['conversation-commands', 'owner', 'g'] }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  const sent = () => api.mock.calls.filter(([path]) => path.endsWith('/answer'));
+  await waitFor(() => expect(sent()).toHaveLength(1));
+  // It goes to the Command that asked, with what was chosen on the round.
+  expect(sent()[0]![0]).toContain('/commands/d/');
+  expect(JSON.stringify(sent()[0])).toMatch(/Wider.*B: Thumbs up/u);
 });
 
 it('releases both send locks when a history review fails and can be retried', async () => {
@@ -395,10 +424,12 @@ it('keeps a game decision with missing media pending without answer controls', a
 it('shows one row for a round whose verdict came from its own ledger answer', async () => {
   const round = {
     id: 'r',
+    round: 2,
     ticket: '12',
     question: 'Same question',
     media: [],
-    decisionIds: ['d'],
+    commandIds: ['d'],
+    decisionIds: ['forest-mood'],
     verdict: 'approved',
     postedAt: '2025-12-31T00:00:00Z',
     verdictAt: '2026-01-01T00:00:05Z',
@@ -411,6 +442,7 @@ it('shows one row for a round whose verdict came from its own ledger answer', as
         : { reviews: [oldAnswer] },
   );
   showReviews();
-  expect(await screen.findByText('First', { selector: '.pill.done' })).toBeVisible();
+  const answer = await screen.findByText('First', { selector: '.pill.done' });
+  await waitFor(() => expect(answer.closest('.past')).toHaveTextContent('Round 2'));
   expect(screen.queryByText('Same question')).toBeNull();
 });

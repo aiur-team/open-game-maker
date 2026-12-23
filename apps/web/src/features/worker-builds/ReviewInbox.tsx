@@ -29,7 +29,7 @@ import {
   sentSummary,
 } from './ReviewInboxAnswers';
 import { useSharedReviewDraft } from './review-drafts';
-import { commandReviewKey, workerReviewKey } from './review-row-key';
+import { commandReviewKey, ownReviewKey, workerReviewKey } from './review-row-key';
 import { shownReviewKey } from './shown-review-key';
 import { useMissingReviewMedia } from './MissingMedia';
 import { commandMediaPath, roundMediaPath } from './task-media-path';
@@ -139,7 +139,10 @@ export function ReviewInbox({
   ];
   const answerRows = buildAnswerRows(answeredReviews, answeredCommands, savedCommands, sessionAnsweredCommands);
   const activeKey = shownReviewKey(current, command, target);
-  const draft = useSharedReviewDraft(current ? workerReviewKey(current) : command && commandReviewKey(command));
+  const draft = useSharedReviewDraft(
+    current ? workerReviewKey(current) : command && commandReviewKey(command),
+    current && ownReviewKey(current),
+  );
   // Inline cards mount independently; the modal queue requests all missing media once.
   const missingStatus = useMissingReviewMedia(
     inline ? queue.filter((entry) => entry.key === activeKey) : queue,

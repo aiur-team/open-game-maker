@@ -5,7 +5,7 @@ import { GlassReviewOutcome, ReviewGlyph } from '../../components/glass/GlassRev
 import { RequestChatButton } from './request-row-actions';
 import { GlassReplyButton } from '../../components/glass/GlassReviewThread';
 import { useReviewLayout } from './TicketReviewLayout';
-import { isOpenReview, reviewRowKey, sameRequestKey } from './review-row-key';
+import { isOpenReview, ownReviewKey, reviewRowKey, sameRequestKey } from './review-row-key';
 import { RoundCard, type Round } from '../../routes/review/RoundReviews';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import type { PreviewChange, TaskHistoryItem } from '../game-menu/taskHistory';
@@ -15,6 +15,7 @@ import { choiceLabel } from './decision-choice';
 import { HistoricalReviewCard } from './HistoricalReviewCard';
 import { HistoryCommandCard } from './HistoryCommandCard';
 import type { RecentTicketAnswer } from './review-conversation-target';
+import { roundAsks } from './ticket-rounds';
 import { decisionImage, optionImage, roundImage, type MessageEntry } from './ticket-thread';
 import type { TicketMessage } from './TicketConversationMessages';
 import type { SentReview, SessionAnsweredCommand } from './useAnsweredReviews';
@@ -215,7 +216,7 @@ function ConversationReviewRow({
 }: Omit<RowProps, 'entries'> & { entry: ConversationReviewEntry; cover?: string }) {
   const layout = useReviewLayout();
   const roundOf = (decisionId?: string) =>
-    decisionId ? rounds.find((round) => round.decisionIds?.includes(decisionId)) : undefined;
+    decisionId ? rounds.find((round) => roundAsks(round, decisionId)) : undefined;
   const rowKey = reviewRowKey(entry);
   const inList = mode === 'list';
   const openKey = inList ? layout?.expandedList : layout?.expandedPast;
@@ -358,7 +359,7 @@ function ConversationReviewRow({
     );
   const review = entry.item;
   const controls = {
-    ...layout?.draftProps(scopeKey, rowKey),
+    ...layout?.draftProps(scopeKey, rowKey, ownReviewKey(review)),
     ...layout?.sendingProps(scopeKey, rowKey),
     collapsed: mode === 'dock' ? layout?.collapsed : false,
     onToggleCollapsed: layout
@@ -405,7 +406,7 @@ function ConversationReviewRow({
 function historyRound(rounds: readonly Round[], item: TaskHistoryItem, saved?: SessionAnsweredCommand) {
   const linked = rounds.find((round) => round.id === saved?.command.review_round_id);
   if (linked) return linked;
-  const candidates = item.decisionId ? rounds.filter((round) => round.decisionIds?.includes(item.decisionId!)) : [];
+  const candidates = item.decisionId ? rounds.filter((round) => roundAsks(round, item.decisionId!)) : [];
   if (candidates.length === 1) return candidates[0];
   return candidates
     .filter((round) => round.postedAt && round.postedAt <= item.at)

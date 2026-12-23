@@ -9,12 +9,12 @@ const unversioned = (key?: string) => key?.replace(/^(command:.*):\d+$/u, '$1');
 /** A newer version of a decision is still the request the creator opened. */
 export const sameRequestKey = (key: string | undefined, other: string) => unversioned(key) === unversioned(other);
 
+/** A round's or build's own key, which it has until its decision loads. */
+export const ownReviewKey = (review: WorkerReview) =>
+  review.kind === 'standalone-preview' ? `preview:${review.preview.buildId}` : `round:${review.round.id}`;
+
 export const workerReviewKey = (review: WorkerReview) =>
-  review.taskCommand
-    ? commandReviewKey(review.taskCommand)
-    : review.kind === 'standalone-preview'
-      ? `preview:${review.preview.buildId}`
-      : `round:${review.round.id}`;
+  review.taskCommand ? commandReviewKey(review.taskCommand) : ownReviewKey(review);
 
 export function reviewRowKey(entry: ConversationReviewEntry) {
   if (entry.kind === 'message') return `message:${entry.key}`;

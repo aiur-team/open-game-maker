@@ -23,12 +23,13 @@ function useReviewDraftStore() {
   const drafts = useRef(new Map<string, ReviewCardDraft>());
   const shared = useContext(ReviewDrafts);
   const [sendingKeys, setSendingKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const draftProps = (scope: string, key: string) => {
-    const scoped = JSON.stringify([scope, key]);
+  const draftProps = (scope: string, key: string, earlier?: string) => {
+    const scoped = (name: string) => JSON.stringify([scope, name]);
+    const read = (name: string) => drafts.current.get(scoped(name)) ?? shared?.get(name);
     return {
-      initialDraft: drafts.current.get(scoped) ?? shared?.get(key),
+      initialDraft: read(key) ?? (earlier ? read(earlier) : undefined),
       onDraftChange: (draft: ReviewCardDraft) => {
-        drafts.current.set(scoped, draft);
+        drafts.current.set(scoped(key), draft);
         shared?.set(key, draft);
       },
     };
