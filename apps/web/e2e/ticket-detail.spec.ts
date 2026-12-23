@@ -36,8 +36,11 @@ test('opens a build conversation through the voice check path', async ({ page, b
   await expect(conversation.getByText('Build message 19')).toBeVisible();
   const log = conversation.getByRole('log');
   await log.evaluate((el) => (el.scrollTop = 150));
-  const header = (await conversation.locator('.ticket-chat-header, .tkm-h').boundingBox())!;
-  expect((await log.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+  // Both are measured again while the window still slides in.
+  await expect(async () => {
+    const header = (await conversation.locator('.ticket-chat-header, .tkm-h').boundingBox())!;
+    expect((await log.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+  }).toPass({ timeout: 10_000 });
   const tab = conversation.getByRole('button', { name: 'Task', exact: true });
   if (await tab.count()) await tab.click();
   await expect(conversation.getByRole('button', { name: 'Model and effort settings' })).toHaveCount(0);
