@@ -163,6 +163,8 @@ export function ConversationReviews({
   const entries = orderThread(messages, [
     ...commandEntries.filter(({ item }) => !linkedCommands.has(item)),
     ...linkedReviews
+      // Until the first read of the Commands is back, their round would show as another card.
+      .filter((item) => !(commands.isLoading && item.kind !== 'standalone-preview' && item.round.commandIds?.length))
       .filter((item) => item.taskCommand || !askedByCommand(item, asked))
       .filter((item) => (item.kind === 'standalone-preview' ? item.preview.ticket : item.round.ticket) === ticket)
       .filter((item) =>
@@ -214,6 +216,8 @@ export function ConversationReviews({
       item,
     })),
     ...(history.data?.rounds ?? [])
+      // And an answer of this session would show twice before the saved answers are.
+      .filter((round) => !(ledger.isLoading && round.commandIds?.length))
       .filter((round) =>
         showsRound(round, answered, !reviews.loading && !reviews.error && !!creatorId, reviews.reviews),
       )

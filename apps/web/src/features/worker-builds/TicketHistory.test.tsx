@@ -99,6 +99,20 @@ it('shows a route without ids whole, and starts over for another ticket', () => 
   expect(result.current.hasOlder).toBe(true);
 });
 
+it('shows the first page in the render that brings it', () => {
+  const seen: string[] = [];
+  const { rerender } = renderHook(
+    ({ latest }: { latest?: TicketConversationPage }) => {
+      const { messages, hasOlder } = useTicketHistory('/games/game/tickets/12/conversation', latest);
+      seen.push(`${messages.map(({ text }) => text).join()} ${hasOlder}`);
+    },
+    { initialProps: {} },
+  );
+  rerender({ latest: { messages: [line(1), line(2)], older: 'page-1', workerUnavailable: false } });
+  // An empty list in between would say "No messages yet." about a chat that has some.
+  expect(new Set(seen.slice(1))).toEqual(new Set(['Message 1,Message 2 true']));
+});
+
 it('waits before reading an earlier page again after a failed read', async () => {
   const fetcher = vi.fn(async () => new Response('', { status: 503 }));
   vi.stubGlobal('fetch', fetcher);
