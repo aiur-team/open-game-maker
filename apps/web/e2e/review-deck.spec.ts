@@ -232,6 +232,12 @@ test('judges nine image options with the keyboard and sends once', async ({ page
   await capture(page, testInfo, 'image-deck-fullscreen');
   await viewer.getByRole('button', { name: 'Close' }).click();
   await expect(viewer).toHaveCount(0);
+  /* On a narrow phone the pictures are small, and a tap on the middle of one still opens it instead of voting. */
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 740 });
+  await first.click();
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await page.setViewportSize(size);
   for (const letter of ['A', 'B', 'C', 'D']) {
     await deck.getByRole('button', { name: `${letter}, thumbs up` }).press('Enter');
   }

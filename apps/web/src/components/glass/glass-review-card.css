@@ -95,7 +95,7 @@
 .review-card-root button.k::after {
   content: '';
   position: absolute;
-  inset: -8px;
+  inset: -8px 0 0 -8px; /* 44px into the corner: a tap on the middle of a small picture opens it. */
 }
 .review-card-root .cell > button.k {
   font: 700 calc(18px * var(--ogm-text-scale, 1)) var(--display);
