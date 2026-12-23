@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { api, type ApiInit } from '../../lib/api/client';
-import { isTransientAdminError } from '../admin/AdminError';
+import { hasAdminError, isTransientAdminError } from '../admin/AdminError';
 
 let visits = 0;
 
@@ -21,7 +21,8 @@ export function useInvite<T>(path: string | undefined, init?: ApiInit, navigatio
       try {
         return { accepted: await api<T>(path!, { ...init, signal: AbortSignal.timeout(15_000) }) };
       } catch (error) {
-        if (isTransientAdminError(error)) throw error;
+        // After ten wrong room codes only the link helps (#3958), so asking again by itself is of no use.
+        if (isTransientAdminError(error) && !hasAdminError(error, 429, 'rate_limited')) throw error;
         return { refused: error };
       }
     },
