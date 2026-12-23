@@ -104,7 +104,7 @@ steps:
           # OGM_ROOMS_PORT=4302, OGM_GAMES_PORT=<unused-loopback-port>,
           # OGM_VOICE_PORT=40400, and OGM_VOICE_INTERNAL_PORT=40401.
           # Set OGM_API_INTERNAL_URL=http://127.0.0.1:4300 in games.env.
-          # Optional: OGM_ROOMS_SEAT_RECONNECT_SEC=60 in rooms.env (default 30).
+          # Optional: OGM_ROOMS_SEAT_RECONNECT_SEC=30 in rooms.env (default 60).
           # Fill OGM_DATA_DIR=~/.local/share/ogm/data,
           # OGM_BLOB_ROOT=~/.local/share/ogm/blobs,
           # OGM_GAMES_ROOT=~/.local/share/ogm/games,

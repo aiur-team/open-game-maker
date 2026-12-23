@@ -198,7 +198,7 @@ describe('UI library catalogue', () => {
       vi.unstubAllGlobals();
     }
   });
-});
+}, 30_000); // Some draw the whole library more than once: over 5 seconds on a busy machine (#3816).
 
 describe('glass rim token', () => {
   /* Kevin 2026-12-11: the #2156 edge change "didn't show up on most elements because they don't read the shared token". */

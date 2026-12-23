@@ -1,7 +1,10 @@
 import { PROTOCOL_VERSION, gameToHostSchema, type AuthorityMode, type Envelope } from '@ogm/contracts/browser';
 import { api } from '../../lib/api/client';
+import { pushToast } from '../../lib/notify/slice';
+import { joinRefusal } from '../../net/room-answer';
 import type { CreatedRoom } from './InviteButton';
 import { roomInviteReference } from './invite-reference';
+import { rejectionAction } from './RoomEntry';
 
 type Options = {
   gameId: string;
@@ -78,7 +81,10 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
       await options.activate(room, signal);
       reply({ ok: true });
     }
-  } catch {
+  } catch (error) {
+    // The game learns only that it failed and asks for another invitation. For a full or closed room that is wrong.
+    const refused = joinRefusal(error);
+    if (refused && refused.code !== 'GRANT_INVALID') pushToast(rejectionAction(refused).message);
     reply({ ok: false, error: 'Room request failed' });
   }
   return true;

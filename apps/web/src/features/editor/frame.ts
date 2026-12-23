@@ -109,7 +109,7 @@ export type GameFrameController = FrameControls & {
   applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[], refused?: DesignRefused): void;
   editorAction?(id: string): void;
   /** Opens a saved scene in a game with the hook. Resolves to why the game keeps it out of its pool, if it does. */
-  loadScene?(opening: SceneOpening): Promise<string | undefined>;
+  loadScene?(opening: SceneOpening, signal?: AbortSignal): Promise<string | undefined>;
   editorArena?(update: ArenaUpdate): string | undefined;
   onArenaError?(callback: (failure: ArenaFailure) => void): () => void;
   onArenaApplied?(callback: (result: Extract<GameToHost, { t: 'editor.arenaApplied' }>['payload']) => void): () => void;
@@ -828,10 +828,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     },
     applyDesign: sendDesign,
     editorAction: (id) => void frame.send('editor.action', { id }),
-    loadScene: async (head) => {
-      if (disposed || current.bridgeState !== 'ready' || !current.sceneLoading || !frame.loadScene) {
-        throw new Error('Scene loading unavailable');
-      }
+    loadScene: async (head, signal) => {
+      await switchLive(); // A game on its way to Edit or Play refuses scenes. By then another one may be open.
+      const ready = !signal?.aborted && !disposed && current.bridgeState === 'ready' && current.sceneLoading;
+      if (!ready || !frame.loadScene) throw new Error('Scene loading unavailable');
       // The editor can be playing the game. Bracket the request with mode messages, in bridge order.
       if (currentMode === 'edit') return frame.loadScene(head);
       frame.setMode('edit');

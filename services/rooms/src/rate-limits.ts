@@ -26,7 +26,8 @@ export const RATE_LIMITS = {
   'net.seat.request': LIMITS_V2.seatRequestPerSec,
   'net.pause.ack': 2,
   'net.pause.late': 2,
-  'net.pause.position': 2,
+  /** A page answers once per pause and once per player who joins during it, and several may come back at once. */
+  'net.pause.position': 10,
   'match.pause.request': 2,
   'match.resume.request': 2,
 } satisfies Record<RoomClientMessage['t'], number>;

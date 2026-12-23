@@ -8,7 +8,7 @@ The OGM-002 systemd unit starts it with:
 ExecStart=node services/rooms/dist/main.js
 ```
 
-Set `OGM_ROOMS_SEAT_RECONNECT_SEC` in the rooms environment to change the per-seat reconnect window; it defaults to 30 seconds and accepts 1–3600 seconds.
+Set `OGM_ROOMS_SEAT_RECONNECT_SEC` in the rooms environment to change how long a running match waits for a missing player; it defaults to 60 seconds and accepts 1–3600 seconds. A lobby waits 30 seconds at most.
 
 It reads `OGM_ROOMS_PORT`, `OGM_WS_TOKEN_SECRET`, `OGM_ROOMS_INTERNAL_SECRET`, `OGM_API_INTERNAL_URL`, and `OGM_GAMES_ORIGIN` through `@ogm/config`. The process binds `127.0.0.1` unless `OGM_LISTEN_HOST` says otherwise; real values belong in `~/.config/ogm/env/rooms.env` with mode `0600`.
 
@@ -31,15 +31,19 @@ One process serves both protocols; each room runs exactly one, stored in `state.
 | Seats | `members[].playerIndex`, owner 0, players 1… | a fixed seat table `seats[0..maxPlayers-1]`; `members` is rebuilt from it |
 | Authority | the owner's browser | each seat's own browser (`net.start.mode`, opaque to the room) |
 | Match state | `phase`, `playRev` | plus `epoch`, `startAt`, `pausedAt`, `seed`, `primarySeat` |
-| Reconnect | `allowReconnection(120 s owner / 60 s player)` | a 30 s per-seat window owned by the room |
-| Creator leaves | the room ends (`host-left`, `owner-closed`) | the seat forfeits like any other |
+| Reconnect | `allowReconnection(120 s owner / 60 s player)` | a per-seat window owned by the room: 60 s in a match, 30 s in a lobby |
+| Creator leaves | the room ends (`host-left`, `owner-closed`) | the seat is given up like any other |
 | Editing | `design.tx`, `presence`, `draft.*`, `kick`, `phase` | identical, unchanged |
 
 A room's protocol is chosen at create (`POST /internal/rooms`, `POST /api/v1/games/:gameId/rooms`) and never changes. A join whose `protocol` differs is rejected with `PROTOCOL_MISMATCH`; reload to join.
 
 In protocol 2, a seated player may pause a playing match. The pauser may resume it; when exactly two non-forfeited seats are occupied, either player may resume. The room refuses a resume while an occupied seat is disconnected and announces a three-second countdown before continuing. The existing configurable seat rejoin window applies while paused; once the pauser has forfeited, any seated player may resume, and the room starts the countdown itself once no seat is awaiting reconnection. Spectators cannot pause or resume.
 
-For per-seat authority, the room first probes every seat for its simulation tick, then announces a future boundary tick and waits for every connected player to acknowledge it before starting the countdown. A client that has already passed it cannot safely rewind; it is disconnected and the rejoin window and forfeit policy apply, as they do for a client that has not acknowledged the boundary within that window. A player who joins during a prepared pause starts short of the boundary and runs up to it, so a reload neither restarts the epoch nor counts as late. An SDK that knows the boundary protocol sends `net.pause.position` when a match starts. A seat that never did and does not answer the probe within two seconds runs an SDK built before the protocol: the match then pauses at the room's current tick for every seat (`net.pause`) and resumes with `net.resume`, as those builds expect. A seat that did announce it is only slow (a busy CPU can hold its answer for seconds), so the room waits for its answer until the rejoin window runs out before falling back.
+For per-seat authority, the room first probes every seat for its simulation tick, then announces a future boundary tick and waits for every connected player to acknowledge it before starting the countdown. A client that has already passed it cannot safely rewind: it is disconnected and gives its seat up at once, because it could not come back into this match. So does a client that has not acknowledged the boundary within 30 seconds. When its player has left the page, it has the match's whole rejoin window instead, because a hidden page draws no frame and its game stands still. A client that loses its connection before it acknowledged may join again inside its window and acknowledge then. A player who joins during a prepared pause starts short of the boundary and runs up to it, so a reload neither restarts the epoch nor counts as late. An SDK that knows the boundary protocol sends `net.pause.position` when a match starts. A seat that never did and does not answer the probe within two seconds runs an SDK built before the protocol: the match then pauses at the room's current tick for every seat (`net.pause`) and resumes with `net.resume`, as those builds expect. A seat that did announce it is only slow (a busy CPU can hold its answer for seconds), so the room waits 30 seconds for its answer before falling back.
+
+A player may have several pages on his seat, for example because he opened the invitation twice (#3988). Only the one he looks at counts. A page that said `away` in its `match.pause.request` neither starts a pause nor is waited for while another page of the same account is in use. A page is in use from its join on, and again after `match.resume.request` or `net.ready`. Once he has left all his pages, or closed the one he used, he is away like a player with one page. A player who is late loses all his pages at once.
+
+While a prepared pause waits, the room sends `net.pause.prepare` once a second to every page that has not acknowledged it. The app holds a page that opens during a pause, and its game's clock then starts only when it hears the boundary again.
 
 ## Seats and teams
 
@@ -81,20 +85,38 @@ A duplicated `net.event` is applied once by the **client**, not the room: `Event
 
 ## Disconnects: pause, rejoin, forfeit
 
-Every seat has a 30 s window, the creator's included.
+Every seat has a window, the creator's included: 60 s in a running match, 30 s in a lobby.
 
 | Moment | Room |
 | --- | --- |
 | a seat's last session drops | `connected: false`, `net.seat`/`net.seat.offline`, window armed; a running epoch pauses for everyone (`pauseOnDisconnect`, default on) |
 | the drop happens before `startAt` | the start is cancelled: `net.start.cancel { reason: 'seat-offline' }` |
 | the same user joins again inside the window | seat re-bound, a unicast `net.start` + `net.tick`, and the match resumes when no seat is still offline: `net.resume` carries the shifted `startAt` |
-| the window expires | `forfeited: true`, `net.seat`/`net.seat.forfeit`, primary re-elected when it was that seat |
-| a session leaves with `CloseCode.CONSENTED` | forfeit immediately, no window |
-| every seat is forfeited | `ended { reason: 'abandoned' }` |
+| the window expires during a match | `forfeited: true`, `net.seat`/`net.seat.forfeit`, primary re-elected when it was that seat. If nobody else is connected then, the first one who comes back becomes the primary |
+| the window expires without a match | the seat is emptied and kept for its account |
+| a session leaves with `CloseCode.CONSENTED` | the same immediately, no window; an emptied seat is not kept |
+| every window of a match expires | the match ends, and the room is a lobby again for those who come back |
+| the last player leaves on purpose | `ended { reason: 'abandoned' }` |
 
 A seat is offline only when it has no sessions left, so two devices on one seat behave like one. The creator's departure follows exactly the same rule: there is no "host leaves, room ends" in protocol 2. `pausedForHost` stays an editing-phase rule and never fires during a match.
 
+Before a match and after it, there is nothing to forfeit (#3857). An emptied seat holds up nobody's start, and its account gets it back with an ordinary join: from the same page, by link or by code. A newcomer gets another seat first, then an absent guest's, never the creator's. A room that everybody has left lives for another 15 minutes (`lobbyIdleSec`), long enough to send an invitation from another app; during a match it is 5 (`idleDisposeSec`).
+
 The forfeit *policy* (`continue` / `skip` / `surrender`) is the game's: the room announces who forfeited and when, every client applies the same policy to the same ordered announcement, and a policy that must end the match reaches the room as the primary's `net.end.request`.
+
+## Joining during a match
+
+In host mode a newcomer drops in during a match. In a per-seat match every page waits for the input of every seat, so a new seat would stop it until its page has loaded, and end it when that page closes (#3875). Such a match takes in only the players who have a seat in it, also while its host is in the editor:
+
+| Who joins during a per-seat match | Answer |
+| --- | --- |
+| a player inside his window, or on a second device | his seat |
+| anybody else who has a seat once it is over: a friend with the link, a player who left or was away too long, one the start did not wait for | `ROOM_FULL` with status 425 (`MATCH_RUNNING_STATUS`): his page asks again every two seconds and is in when the match ends |
+| somebody for whom no seat stays free | `ROOM_FULL` with status 429 |
+| anybody without a seat, where the room takes spectators and no seat is empty now | he watches |
+| a player who was sent out | `SEAT_TAKEN` |
+
+The refusal comes before the join, so the players of the match hear nothing of it. An app from before reads "Room is full".
 
 ## Ruleset pinning
 

@@ -89,7 +89,7 @@ export async function openInGame(
     );
   };
   try {
-    keep(await frame.loadScene!(sceneOpening(head, chip, listed, work)));
+    keep(await frame.loadScene!(sceneOpening(head, chip, listed, work), signal));
   } catch (error) {
     if (error instanceof SceneRefusedError) keep(refusalText(error));
     throw error;
