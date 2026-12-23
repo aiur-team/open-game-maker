@@ -3460,7 +3460,7 @@ describe('GameScreen', () => {
         expect.objectContaining({
           commands: [expect.objectContaining({ op: 'reset', control: 'hero.speed' })],
         }),
-        undefined,
+        expect.any(AbortSignal),
       ),
     );
   });
