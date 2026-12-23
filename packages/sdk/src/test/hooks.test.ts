@@ -26,8 +26,17 @@ let id = 0;
 const hostMessage = <T extends HostToGame['t']>(t: T, payload: Extract<HostToGame, { t: T }>['payload']) =>
   ({ v: 1, id: `host-${++id}`, t, payload }) as Extract<HostToGame, { t: T }>;
 
-async function start() {
+async function start(perSeat = false) {
   const fixture = createCounterGame();
+  if (perSeat) {
+    const { manifest, mount } = fixture.module;
+    fixture.module.manifest = { ...manifest, net: { authority: 'per-seat', maxSeats: 2 } };
+    fixture.module.mount = async (...args) => {
+      const instance = await mount(...args);
+      const { snapshot: capture, applySnapshot: restore } = instance.net;
+      return { ...instance, net: { ...instance.net, capture, restore, digest: () => [] } };
+    };
+  }
   const pending = boot(fixture.module, { hostOrigin: 'https://app.test', headless: true });
   await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
   bridge.onMessage!(
@@ -144,6 +153,32 @@ describe('runtime hooks', () => {
     runtime.hooks.advanceTime(31_000);
 
     expect(() => runtime.hooks.renderAt(0)).toThrow('retained rewind history');
+  });
+
+  it('keeps half a minute of input however many matches one page plays', async () => {
+    const { runtime } = await start(true);
+    const { frames, inputHistory } = runtime.hooks as unknown as Record<'frames' | 'inputHistory', unknown[]>;
+    const seat = { seat: 0, userId: 'u0', name: 'Host', team: 0, connected: true, ready: true, forfeited: false };
+    let most = 0;
+    // The last match outlasts the first by more than the window. Entries of all matches would leave in that one step.
+    for (const [match, seconds] of [40, 60, 90].entries()) {
+      bridge.onMessage!(
+        hostMessage('net.start', {
+          epoch: `match-${match}`,
+          mode: 'per-seat',
+          startAt: 1000,
+          seed: 42,
+          primarySeat: 0,
+          seats: [{ ...seat, spectator: false }],
+        }),
+      );
+      for (let second = 0; second < seconds; second += 1) {
+        runtime.hooks.advanceTime(1000);
+        most = Math.max(most, frames.length, inputHistory.length);
+      }
+      expect(runtime.clock.tick).toBe(seconds * 60);
+    }
+    expect(most).toBeLessThanOrEqual(31 * 60);
   });
 
   it('renders serialized data and caps oversized output', async () => {
