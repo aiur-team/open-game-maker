@@ -152,6 +152,7 @@ export function GameConversation({
       confirmation={confirmation}
       composer={{
         jobId: conversationId,
+        assetGame: { id: gameId, name: title },
         placeholder,
         reading: composerReading,
         initialDraft,

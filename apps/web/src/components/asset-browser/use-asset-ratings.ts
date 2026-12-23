@@ -1,3 +1,4 @@
+import { updateChatRatings } from '../../features/build-chat/asset-draft';
 import { itemArtKey, itemImage } from '../glass/asset-browser/AssetBrowserCards';
 import type {
   AssetBrowserItem,
@@ -87,6 +88,10 @@ export function useAssetRatings(options: Options) {
     return { vote: review.vote === undefined ? saved(item).vote : (review.vote ?? undefined), note: review.note };
   };
 
+  /** A thumb that no game has is gone as soon as it is taken back, and so is its asset in the chat. */
+  const leaveChat = (items: readonly AssetBrowserItem[]) =>
+    updateChatRatings(items.map(({ id }) => ({ id, ratedIn: draftKey })));
+
   /** False when nothing could be rated. */
   function apply(items: readonly AssetBrowserItem[], vote: AssetBrowserVote | null | undefined, note?: string) {
     if (draft) return draft.onRate(items, vote, note) !== false;
@@ -96,6 +101,7 @@ export function useAssetRatings(options: Options) {
       onNotice(`Send your current reviews before adding more than ${limit}`);
       return false;
     }
+    if (vote === null) leaveChat(items);
     if (goesTo === 'game') void saveNow();
     return true;
   }
@@ -128,6 +134,7 @@ export function useAssetRatings(options: Options) {
     onRemove: (item) => {
       // One that was not sent is only forgotten, so the rating that the game has shows again.
       if (draft || !local.forget(item)) apply([item], null, '');
+      else leaveChat([item]);
     },
   };
 

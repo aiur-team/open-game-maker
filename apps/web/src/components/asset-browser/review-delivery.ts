@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 
+import { updateChatRatings } from '../../features/build-chat/asset-draft';
 import { api } from '../../lib/api/client';
 import { sendKnownAssets } from '../../routes/new/adjust-resolve';
 import type {
@@ -49,6 +50,8 @@ type Options = {
   surface: AssetBrowserSurface;
   gameId?: string;
   user?: string;
+  /** Names the browser's own reviews. A thumb that no game has is kept only there. */
+  draftKey: string;
   /** False until the game's own ratings are known. */
   ready: boolean;
   local: ReturnType<typeof useLocalReviews>;
@@ -57,13 +60,27 @@ type Options = {
 };
 
 /** Takes the browser's unsent reviews to the game, or to the game and the chat at once. */
-export function useReviewDelivery({ goesTo, surface, gameId, user, ready, local, onAttach, onNotice }: Options) {
+export function useReviewDelivery(options: Options) {
+  const { goesTo, surface, gameId, user, draftKey, ready, local, onAttach, onNotice } = options;
   const client = useQueryClient();
+  /** The game has the thumb on an asset, but none on a whole category. */
+  const forChat = ({ item, vote, note }: LocalReview) => ({
+    ...item,
+    review: vote,
+    note,
+    ratedIn: gameId && !item.categoryPath ? `saved:${gameId}` : draftKey,
+  });
 
   async function save(batch: readonly LocalReview[]) {
     if (!gameId) return { notes: [], assets: [] };
     try {
-      return await saveReviews(gameId, sources[surface], batch);
+      const refused = await saveReviews(gameId, sources[surface], batch);
+      // Any of these can wait in a chat with the thumb it had before. A new note alone leaves the thumb as it is.
+      const rated = batch.filter(({ item, vote }) => vote !== undefined && !refused.assets.includes(item.id));
+      updateChatRatings(
+        rated.map(forChat).map((asset) => (refused.notes.includes(asset.id) ? { ...asset, note: '' } : asset)),
+      );
+      return refused;
     } finally {
       // Part of a batch can be saved even when the rest is not.
       await Promise.all([
@@ -93,10 +110,7 @@ export function useReviewDelivery({ goesTo, surface, gameId, user, ready, local,
       // A rating that was only taken away leaves nothing to say about the asset.
       const said = batch.filter(({ vote, note }) => vote || note);
       const saidOf = new Set(said.map(({ item }) => item.id));
-      const items = [
-        ...said.map(({ item, vote, note }) => ({ ...item, review: vote, note })),
-        ...picks.filter(({ id }) => !saidOf.has(id)).map(local.withReview),
-      ];
+      const items = [...said.map(forChat), ...picks.filter(({ id }) => !saidOf.has(id)).map(local.withReview)];
       if (items.length) {
         onAttach?.(items);
         notice = 'Reviews attached to chat';

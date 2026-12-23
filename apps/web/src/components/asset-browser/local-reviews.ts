@@ -94,7 +94,9 @@ export function useLocalReviews({ draftKey, limit, saved, hasGame }: Options) {
         editedVote =
           hasGame && !item.categoryPath ? takenBack(before, inGame, !!draft.sending?.has(item.id)) : undefined;
       // A thumb leaves the note as it is. The game's own goes along, because a rating without it would erase it.
-      const editedNote = note ?? before?.note ?? (editedVote === null ? '' : editedVote && inGame.note);
+      let editedNote = note ?? before?.note ?? (editedVote === null ? '' : editedVote && inGame.note);
+      // An empty note tells the chats that it was removed. Without one to remove, nothing was said about it.
+      if (!editedNote && before?.note === undefined && !inGame.note) editedNote = undefined;
       // Removing a thumb together with its note says nothing about the note that the game has.
       const newNote =
         editedNote !== undefined && editedNote !== (inGame.note ?? '') && !(vote === null && editedNote === '');
@@ -123,7 +125,7 @@ export function useLocalReviews({ draftKey, limit, saved, hasGame }: Options) {
   const withReview = (item: AssetBrowserItem): AssetBrowserItem => {
     const review = reviews[item.id];
     // A sent review already reached the agent; a later pick of the same asset goes without it.
-    return review?.pending ? { ...item, review: review.vote, note: review.note } : item;
+    return review?.pending ? { ...item, review: review.vote, note: review.note, ratedIn: draftKey } : item;
   };
 
   /** Hands the unsent reviews to `deliver`. They stay unsent when that fails. */
