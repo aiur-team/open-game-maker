@@ -17,7 +17,7 @@ import {
 } from '@playwright/test';
 
 import { checkApp } from '../tools/check-app.mjs';
-import { checkGame } from '../tools/check-game.mjs';
+import { checkGame, openGame } from '../tools/check-game.mjs';
 import { BUILD_SHA, REAL_GAME, startDirectOriginSystem } from './support/direct-origin-system';
 import { launchArgs } from './support/gpu';
 
@@ -244,6 +244,19 @@ async function deployCheck(who: Who = 'player', openMs?: number): Promise<string
   return said;
 }
 
+/** A shared link and an email invitation name no mode. Production has only the live version to open (#3723). */
+async function openSharedLink(who: Who) {
+  const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
+  try {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
+    await context.addCookies([{ ...(await signedIn(who)), url: stack.appOrigin }]);
+    const address = `${stack.appOrigin}/g/${(await stack.publishGame()).gameId}`;
+    await openGame(await context.newPage(), address, 60_000, (said: string) => new Error(`${who}: ${said}`));
+  } finally {
+    await browser.close();
+  }
+}
+
 // Runs before anything uploads the game: until then its files come through the API.
 test('the deploy check plays a game, and refuses one that comes through the API or does not open', async () => {
   test.setTimeout(REAL_GAME ? 1_500_000 : 480_000);
@@ -268,6 +281,8 @@ test('the deploy check plays a game, and refuses one that comes through the API 
     await stack.system.storePublishedDesigns();
     expect(await deployCheck()).toEqual(plays);
     expect(await deployCheck('owner')).toEqual(plays);
+    await openSharedLink('player');
+    await openSharedLink('owner');
   } finally {
     await back();
   }
@@ -287,6 +302,8 @@ test('a published game opens and plays with the API from its Railway image', asy
   try {
     await deployCheck('player');
     await deployCheck('owner');
+    await openSharedLink('player');
+    await openSharedLink('owner');
   } finally {
     await back();
   }
