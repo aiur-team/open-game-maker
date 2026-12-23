@@ -74,9 +74,10 @@ export function AllowlistScreen() {
                 : (items) => {
                     stageChatAssets(editorAssetDraftKey(gameId, chatBranch), items);
                     useDock.getState().startEdit({ gameId, branchId: chatBranch, title: game.data.title });
-                    const search = new URLSearchParams({ mode: 'edit' });
-                    if (branchId !== 'main') search.set('v', branchId);
-                    navigate(`${gamePath}?${search}`);
+                    // The editor can wait behind this page, in a scene and a room that the address names.
+                    const editor = new URLSearchParams(params);
+                    editor.set('mode', 'edit');
+                    navigate(`${gamePath}?${editor}`);
                   }
             }
           />

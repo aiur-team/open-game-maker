@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
 import { GameMenuProvider } from '../../../app/GameMenu';
@@ -24,6 +24,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
+
+const Editor = () => <p data-address={useLocation().search}>Editor</p>;
 
 function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string, ownerId?: string) {
   vi.stubGlobal(
@@ -55,7 +57,7 @@ function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string, ow
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/g/:gameId" element={<Outlet context={{ readOnly, jobBranch }} />}>
-              <Route index element={<p>Editor</p>} />
+              <Route index element={<Editor />} />
               <Route path="assets" element={<AllowlistScreen />} />
             </Route>
           </Routes>
@@ -96,6 +98,14 @@ it('stages IDs on the canonical main branch before opening chat', async () => {
   ]);
   expect(calls.openChat).toHaveBeenCalledWith({ gameId: 'game', branchId: 'main', title: 'Sample' });
   expect(screen.getByText('Editor')).toBeVisible();
+});
+
+it('returns to the scene and room of the editor that waits behind the page', async () => {
+  const address = '?mode=edit&v=b_main&scene=cave&room=friends';
+  visit(`/g/game/assets${address}`, false, 'main');
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
+  fireEvent.click(screen.getByRole('button', { name: 'Attach to chat' }));
+  expect(screen.getByText('Editor')).toHaveAttribute('data-address', address);
 });
 
 it('queues a selection vote until Send updates the game and attaches it to chat', async () => {
