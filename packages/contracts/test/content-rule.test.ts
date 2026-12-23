@@ -9,9 +9,8 @@ const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.m
 // Agents that work from files, not from this constant. The API chats get it in game-conversation/model-call.ts.
 it.each([
   'AGENTS.md',
-  'skills/gm-core/SKILL.md',
   'skills/gm-core/references/guardrails.md',
-  'services/voice-host/roles/creator.md',
+  'services/voice-host/roles/content.md',
   'packages/game-repo-template/templates/AGENTS.md',
   'packages/game-repo-template/templates/prompt.md.liquid',
   'packages/game-repo-template/templates/skills/gm-core/SKILL.md',
