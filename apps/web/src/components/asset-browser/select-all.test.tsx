@@ -3,11 +3,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { AssetBrowser } from './AssetBrowser';
+import { resetLocalReviewDrafts } from './local-reviews';
 import { choices, openStep, packAssets, press, selectionBar, stubCatalogue } from './new-game-browser.testing';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
 afterEach(() => {
   cleanup();
+  resetLocalReviewDrafts();
   vi.unstubAllGlobals();
 });
 

@@ -73,7 +73,12 @@
   text-wrap: wrap;
   font: 600 calc(17px * var(--ogm-text-scale, 1))/1.2 var(--display);
   color: var(--ink);
-  text-shadow: 0 1px 2px var(--shadow-color-strong);
+}
+/* The words stand on the picture's fade, as on Activity's cards (glass-work-card.css). */
+.task-screen .request-card :is(.task-question, .task-meta > span:not(.pill)) {
+  text-shadow:
+    0 1px 2px color-mix(in srgb, var(--night) 90%, transparent),
+    0 0 14px color-mix(in srgb, var(--night) 85%, transparent);
 }
 .task-screen .request-card .request-options {
   position: absolute;
@@ -159,6 +164,25 @@
 }
 .task-screen .request-list-switch .scope.seg button {
   font-size: calc(15px * var(--ogm-text-scale, 1));
+}
+/* The approved page is `.rim` (glass.css lines 235-244). */
+.request-screen .top :is(.orb, .seg) {
+  --gloss: var(--ogm-glass-gloss);
+
+  position: relative;
+  border-color: transparent;
+}
+.request-screen .top :is(.orb, .seg)::after {
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--board-rim);
+  pointer-events: none;
+  content: '';
+  mask:
+    var(--rim-mask) content-box exclude,
+    var(--rim-mask);
 }
 .request-screen .task-list {
   scrollbar-width: none;

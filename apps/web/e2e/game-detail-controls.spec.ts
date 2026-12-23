@@ -393,27 +393,28 @@ test('late reviews slide in without a jump, and the light keeps drifting', async
   await expect
     .poll(() => page.locator('.games-play').evaluate((play) => play.getAnimations({ subtree: false }).length))
     .toBe(0);
-  const watched = page.evaluate(
-    () =>
-      new Promise<Array<{ edit: number; request: number; cog: number }>>((resolve) => {
-        const frames: Array<{ edit: number; request: number; cog: number }> = [];
-        const left = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().x;
-        const ended = () => {
-          const request = document.querySelector('.games-request');
-          frames.push({
-            edit: left('.games-edit'),
-            request: request ? request.getBoundingClientRect().width : -1,
-            cog: left('.games-settings'),
-          });
-          const arriving = request?.getAnimations().some((animation) => animation.playState === 'running');
-          if (request && !arriving) resolve(frames);
-          else requestAnimationFrame(ended);
-        };
-        ended();
-      }),
-  );
+  /* The first frame is on record before the reviews may arrive, however busy the machine is. */
+  const watched = await page.evaluateHandle(() => {
+    const frames: Array<{ edit: number; request: number; cog: number }> = [];
+    const left = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().x;
+    const done = new Promise<typeof frames>((resolve) => {
+      const ended = () => {
+        const request = document.querySelector('.games-request');
+        frames.push({
+          edit: left('.games-edit'),
+          request: request ? request.getBoundingClientRect().width : -1,
+          cog: left('.games-settings'),
+        });
+        const arriving = request?.getAnimations().some((animation) => animation.playState === 'running');
+        if (request && !arriving) resolve(frames);
+        else requestAnimationFrame(ended);
+      };
+      ended();
+    });
+    return { done };
+  });
   arrive();
-  const frames = await watched;
+  const frames = await watched.evaluate(({ done }) => done);
   const first = frames.findIndex(({ request }) => request >= 0);
   expect(first).toBeGreaterThan(0);
   // Its first frame takes no room: Edit is still where it was.
@@ -441,6 +442,8 @@ test('requests the menu already knows are in the row from its first frame', asyn
   );
   await page.route('**/api/v1/me/tasks*', (route) => route.fulfill({ json: { incomplete: false, tasks } }));
   const loaded = page.waitForResponse('**/api/v1/me/tasks*');
+  // The page must not open the game by itself first: Enter would then press its Close button.
+  await page.addInitScript(() => history.replaceState({ usr: { spotlightDismissed: true }, key: 'grid', idx: 0 }, ''));
   await page.goto('/all?test');
   await loaded;
   await page.locator(`[data-game-id="${id}"] .game-tile`).focus();

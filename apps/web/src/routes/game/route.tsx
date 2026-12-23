@@ -11,6 +11,7 @@ import { releasesRoute } from './releases/route';
 import { versionsRoute } from './versions/route';
 import { AllowlistScreen } from './allowlist/AllowlistScreen';
 import { AssetScopeScreen } from './asset-scope/AssetScopeScreen';
+import { GameAccountLoading } from './GameLoading';
 import { GameResources } from './GameResources';
 
 function GameEntry() {
@@ -102,6 +103,7 @@ function GameEntryForLocation() {
 export const route: ScreenRoute = {
   path: '/g/:gameId',
   element: <GameEntry />,
+  loading: <GameAccountLoading />,
   chrome: 'app',
   auth: 'required',
   children: [

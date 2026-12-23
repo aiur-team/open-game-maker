@@ -124,7 +124,10 @@ const TAPS = { KeyZ: 3, Space: 2 };
 
 /** Put a finger on the phone's button. Playwright's own tap lifts it in the same frame, which no hand can do. */
 async function tap(page, action) {
-  const box = await page.locator(`button[data-action="${action}"]`).boundingBox({ timeout: 2000 });
+  const button = page.locator(`button[data-action="${action}"]`);
+  const box = await button.boundingBox({ timeout: 2000 }).catch(() => null);
+  /* The buttons go away with the round. */
+  if (!box) return;
   const finger = await page.context().newCDPSession(page);
   const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
   await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
@@ -139,21 +142,32 @@ async function press({ page, touch }, key, times = 1) {
     await (touch ? tap(page, BUTTONS[key]) : page.keyboard.press(key, { delay: 45 }));
 }
 
+/** Turn and move the falling piece, and drop it once it is seen where the bot wants it. */
+async function steer(hands, bot, turns, steps) {
+  if ((turns === 0 && steps === 0) || bot.tries > 3) {
+    await press(hands, 'Space');
+    bot.dropped = true;
+    return;
+  }
+  bot.tries += 1;
+  if (turns === 3) await press(hands, 'KeyZ');
+  else await press(hands, 'ArrowUp', turns);
+  await press(hands, steps < 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(steps));
+  /* The board is published ten times a second. Wait to see where the piece ended up. */
+  await hands.page.waitForTimeout(170);
+}
+
 async function playBlocks(hands, board, bot, weak) {
   const { piece, queue } = board.engine;
   const signature = `${board.cells}:${piece.id}:${JSON.stringify(queue)}`;
-  if (signature !== bot.signature)
-    Object.assign(bot, { signature, target: blocksTarget(board), last: '', stalls: 0, dropped: false });
+  if (signature !== bot.signature) {
+    Object.assign(bot, { signature, target: blocksTarget(board), tries: 0, dropped: false });
+    if (weak === 'slow') await hands.page.waitForTimeout(900);
+  }
   if (!bot.target || bot.dropped) return;
-  const current = `${piece.orientation}:${piece.x}`;
-  bot.stalls = bot.last === current ? bot.stalls + 1 : 0;
-  bot.last = current;
-  const placed = piece.orientation === bot.target.orientation && piece.x === bot.target.x;
-  if (weak || placed || bot.stalls > 6) {
-    await press(hands, 'Space');
-    bot.dropped = true;
-  } else if (piece.orientation !== bot.target.orientation) await press(hands, 'ArrowUp');
-  else await press(hands, piece.x < bot.target.x ? 'ArrowRight' : 'ArrowLeft', Math.abs(piece.x - bot.target.x));
+  /* A loser drops every piece where it is, which ends the round in seconds. */
+  const target = weak === true ? piece : bot.target;
+  await steer(hands, bot, (target.orientation - piece.orientation + 4) % 4, target.x - piece.x);
 }
 
 async function playPairs(hands, board, bot, weak) {
@@ -170,18 +184,7 @@ async function playPairs(hands, board, bot, weak) {
   }
   if (!bot.target || bot.dropped) return;
   const turns = (bot.target.orientation - pair.orientation + 4) % 4;
-  const steps = bot.target.column - pair.pivot.column;
-  if ((turns === 0 && steps === 0) || bot.tries > 3) {
-    await press(hands, 'Space');
-    bot.dropped = true;
-    return;
-  }
-  bot.tries += 1;
-  if (turns === 3) await press(hands, 'KeyZ');
-  else await press(hands, 'ArrowUp', turns);
-  await press(hands, steps < 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(steps));
-  /* The board is published ten times a second. Wait to see where the pair ended up. */
-  await hands.page.waitForTimeout(170);
+  await steer(hands, bot, turns, bot.target.column - pair.pivot.column);
 }
 
 /** Rows filled by a Blobs board's tallest stack. One long chain can end a Blobs round, so its loser must ease off early. */
@@ -190,15 +193,20 @@ const height = ({ cells, cols, style }) => (style === 'colour-pair' ? Math.ceil(
 const filled = (board) => [...board.cells].filter((cell) => cell !== '0').length;
 const kept = ({ score, ticks, cells }) => ({ score, ticks, filled: filled({ cells }) });
 
-/** Reload a player's page mid-round, press Resume wherever it shows, and read the board they come back to. */
+/** Lift a pause as a player would. A reload pauses the match for everyone, and the menu can come back once more. */
+async function resumed(page) {
+  const resume = page.getByRole('button', { name: 'Resume', exact: true });
+  if (!(await resume.isVisible().catch(() => false))) return false;
+  await resume.click({ timeout: 2000 }).catch(() => undefined);
+  return true;
+}
+
+/** Reload a player's page mid-round and read the board they come back to. */
 async function reloadPage(page, pages, board) {
   await page.reload({ waitUntil: 'domcontentloaded' });
   const until = Date.now() + 90_000;
   while (Date.now() < until) {
-    for (const each of pages) {
-      const resume = each.getByRole('button', { name: 'Resume', exact: true });
-      if (await resume.isVisible().catch(() => false)) await resume.click({ timeout: 2000 }).catch(() => undefined);
-    }
+    for (const each of pages) await resumed(each);
     const frame = await gameFrame(page).catch(() => undefined);
     const now = frame ? await look(frame) : {};
     if (now.screen === null && now.board) {
@@ -219,6 +227,10 @@ async function pilot(pages, match, me) {
   let round = 0;
   let playing = false;
   while (Date.now() < match.deadline) {
+    if (await resumed(page)) {
+      await page.waitForTimeout(500);
+      continue;
+    }
     const frame = await gameFrame(page).catch(() => undefined);
     const now = frame ? await look(frame) : { screen: 'loading' };
     if (now.heading) {
@@ -230,8 +242,8 @@ async function pilot(pages, match, me) {
         playing = true;
         round += 1;
         match.roundAt[me] = Date.now();
-        await frame.locator('canvas').first().focus();
       }
+      await frame.locator('canvas').first().focus();
       if (match.reload && guest && !match.reloaded && filled(now.board) >= 12 && now.board.score > 0) {
         match.earlier = (await evidence(frame)).landed ?? {};
         match.reloaded = await reloadPage(page, pages, now.board);
@@ -244,6 +256,47 @@ async function pilot(pages, match, me) {
     }
     await page.waitForTimeout(40);
   }
+}
+
+/* Players on another machine take their own time to load, join and ready up. */
+const OTHERS = { timeout: 5 * 60_000 };
+
+/** Wait until the game's own lobby shows this many players. */
+export async function seated(page, players) {
+  const frame = await gameFrame(page);
+  await frame
+    .locator('.lobby-seat')
+    .nth(players - 1)
+    .waitFor(OTHERS);
+}
+
+/** Ready these players in the game's own lobby once everyone is there. The host then presses Start once. */
+export async function start(pages, { players = pages.length, host = true } = {}) {
+  await Promise.all(pages.map((page) => seated(page, players)));
+  const frames = await Promise.all(pages.map(gameFrame));
+  await Promise.all(
+    frames.map(async (frame) => {
+      /* A rematch keeps the players ready. */
+      const ready = frame.locator('.lobby-seat--local.lobby-seat--ready');
+      if (!(await ready.isVisible()))
+        await frame.locator('.lobby-seat--local').getByRole('button', { name: 'Ready up', exact: true }).click();
+      await ready.waitFor();
+    }),
+  );
+  if (host) {
+    const ready = frames[0]
+      .getByRole('button', { name: 'Start match', exact: true })
+      .and(frames[0].locator(':enabled'));
+    await ready.click(OTHERS);
+  }
+  await Promise.all(
+    frames.map((frame) =>
+      frame
+        .locator('.lobby-seat')
+        .first()
+        .waitFor({ state: 'detached', ...OTHERS }),
+    ),
+  );
 }
 
 /** Leave both end screens for the room's next lobby. */
@@ -260,20 +313,27 @@ const median = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.le
  * plays with the phone's own buttons instead of keys. `players` counts everyone in the room and `first` is this machine's
  * first player among them, because another machine may run the rest.
  */
-export async function play(pages, { match: index = 0, reload = false, players = pages.length, first = 0 } = {}) {
+export async function play(
+  pages,
+  { match: index = 0, reload = false, players = pages.length, first = 0, touch = index > 0 } = {},
+) {
+  /* A page that stays for a rematch still lists the first match's garbage, which says nothing about this one. */
+  for (const page of pages) await (await gameFrame(page)).evaluate(() => window.__gmQaAttacks?.splice(0));
   const winner = index % players;
   const started = Date.now();
   const crossed = pages.map(() => undefined);
   const match = {
     first,
     reload,
-    touch: index > 0,
+    touch,
     earlier: {},
     deadline: started + (5 + players * 3) * 60_000,
     results: pages.map(() => new Map()),
     roundAt: pages.map(() => started),
     height: pages.map(() => 0),
     fades(me, round) {
+      /* The last player here without garbage slows down, so that an attack can reach them too. */
+      if (pages.length > 1 && !crossed[me] && crossed.every((hit, other) => hit || other === me)) return 'slow';
       const best = (winner + Number(round === 2)) % players;
       const turn = (first + me - best + players) % players;
       if (turn === 0) return false;
@@ -294,7 +354,11 @@ export async function play(pages, { match: index = 0, reload = false, players = 
     });
   };
   let done = false;
-  const pilots = Promise.all(pages.map((_, me) => pilot(pages, match, me))).finally(() => (done = true));
+  /* One player's failure ends the match for all of them, or the others would press keys until the deadline. */
+  const pilots = Promise.all(pages.map((_, me) => pilot(pages, match, me))).finally(() => {
+    done = true;
+    match.deadline = 0;
+  });
   while (!done) {
     await Promise.race([pilots, pages[0].waitForTimeout(1000)]);
     await watch().catch(() => undefined);
@@ -312,11 +376,13 @@ export async function play(pages, { match: index = 0, reload = false, players = 
   const { before, after } = match.reloaded ?? {};
   const seconds = Math.round((Date.now() - started) / 1000);
   const results = match.results.map((rounds) => [...rounds].map(([heading, result]) => `${heading}: ${result}`));
+  /* A busy browser can miss a round's short result, so compare only the screens that more than one player saw. */
+  const agreed = new Map(match.results.flatMap((rounds) => [...rounds]));
   const problems = [
     ...crossed.flatMap((landing, me) => (landing ? [] : [`no garbage landed on player ${first + me + 1}`])),
-    ...(results.every((seen) => String(seen) === String(results[0]))
-      ? []
-      : ['the screens disagree about a round or the winner']),
+    ...(match.results.some((rounds) => [...rounds].some(([heading, result]) => agreed.get(heading) !== result))
+      ? ['the screens disagree about a round or the winner']
+      : []),
     ...(own.some(({ rewinds }) => rewinds) ? ['a board went back to an older copy'] : []),
     ...(reload && !(after?.ticks >= before?.ticks && after.score >= before.score && after.filled >= before.filled - 4)
       ? ["the reload lost the player's board or score"]

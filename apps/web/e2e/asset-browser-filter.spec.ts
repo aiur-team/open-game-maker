@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 
 // The approved board's own five characters (docs/design/ux-canvas/project/ABCatalogueFilters.dc.html).
@@ -30,7 +30,10 @@ const catalogue = `/all/catalogue?${trail.map(({ id }) => `browse=${id}`).join('
 
 test.use({ serviceWorkers: 'block' });
 
-async function installCatalogue(page: Page, { chatBar = false } = {}) {
+async function installCatalogue(page: Page, { chatBar = false, copies = 1 } = {}) {
+  const all = Array.from({ length: copies }, (_, copy) =>
+    copy ? assets.map((asset) => ({ ...asset, id: `${asset.id}-${copy}` })) : assets,
+  ).flat();
   await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
   if (!chatBar) await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ status: 404, json: {} }));
   await installAuthRoutes(page, { signedIn: true });
@@ -52,7 +55,7 @@ async function installCatalogue(page: Page, { chatBar = false } = {}) {
       packs?: string[];
       facetsOnly?: boolean;
     };
-    const matches = assets.filter(({ pack }) => !packs || packs.includes(pack.id));
+    const matches = all.filter(({ pack }) => !packs || packs.includes(pack.id));
     const counts: Record<string, number> = {};
     for (const { pack } of matches) counts[pack.id] = (counts[pack.id] ?? 0) + 1;
     const leaf = path.length === trail.length;
@@ -77,6 +80,7 @@ async function attachState(page: Page, testInfo: TestInfo, name: string) {
 }
 
 const cards = (page: Page) => page.locator('.asset-browser-asset');
+const ownerBar = (page: Page) => page.locator('.executor-chat-bar');
 const imagesLoaded = (page: Page, selector: string) =>
   expect
     .poll(() =>
@@ -167,6 +171,69 @@ test("phone: the sheet's buttons stay clear of the owner's chat bar", async ({ p
   await page.getByRole('checkbox', { name: '2D Character Pack 2', exact: true }).check();
   await apply.click();
   await expect(cards(page)).toHaveCount(2);
+});
+
+/** Opens the window of the first of many cards, so that the browser goes on under the chat bar. */
+async function openFirstCard(page: Page) {
+  await expect(cards(page)).toHaveCount(40);
+  await cards(page).first().click();
+  await imagesLoaded(page, '.asset-browser-review-dialog img');
+  return page.getByRole('dialog');
+}
+const bottomOf = async (part: Locator) => {
+  const { y, height } = (await part.boundingBox())!;
+  return y + height;
+};
+
+test("an asset's window stays clear of the owner's chat bar, however tall the page is", async ({ page }) => {
+  await installCatalogue(page, { chatBar: true, copies: 8 });
+  await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+  await expect(ownerBar(page)).toBeVisible();
+  // The steps are smaller than the bar, so at one of the heights the window fits in the browser but not above the bar.
+  for (let height = 700; height <= 1180; height += 40) {
+    await page.setViewportSize({ width: 1180, height });
+    const review = await openFirstCard(page);
+    await expect.poll(() => bottomOf(review)).toBeLessThanOrEqual((await ownerBar(page).boundingBox())!.y);
+    await page.keyboard.press('Escape');
+    await expect(review).toHaveCount(0);
+  }
+});
+
+// At 820 px the window moves up. At 480 px it is already at the top of the browser, so it gets shorter.
+for (const height of [820, 480])
+  test(`an asset's window makes room for a chat bar that comes later at ${height} px`, async ({ page }) => {
+    await page.setViewportSize({ width: 1180, height });
+    await installCatalogue(page, { chatBar: true, copies: 8 });
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/api/v1/me/executor/thread', async (route) => {
+      await answered;
+      await route.fulfill({ json: {} });
+    });
+    // The app reports these as crashes, also the browser's own about sizes that change while it reports others.
+    await page.addInitScript(() =>
+      addEventListener('error', ({ message }) => document.documentElement.setAttribute('data-error', message)),
+    );
+    await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+    const review = await openFirstCard(page);
+    const before = await bottomOf(review);
+    answer();
+    const bar = (await ownerBar(page).boundingBox())!.y;
+    expect(before).toBeGreaterThan(bar);
+    await expect.poll(() => bottomOf(review)).toBeLessThanOrEqual(bar);
+    await expect(page.locator('html')).not.toHaveAttribute('data-error');
+  });
+
+test("phone: an asset's window starts at the top of the browser when it fits on neither side of its card", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installCatalogue(page, { chatBar: true, copies: 8 });
+  await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+  await expect(ownerBar(page)).toBeVisible();
+  const review = await openFirstCard(page);
+  const { y } = (await page.locator('.glass-asset-browser').boundingBox())!;
+  await expect.poll(async () => (await review.boundingBox())!.y).toBeCloseTo(y, 0);
 });
 
 test('turning the phone swaps the open sheet for the rail', async ({ page }, testInfo) => {

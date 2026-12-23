@@ -11,9 +11,9 @@ const base = {
 };
 
 describe('rooms configuration', () => {
-  it('defaults the seat rejoin window to 30 seconds and accepts an override', () => {
-    expect(loadRoomsConfig(base).timings.seatReconnectSec).toBe(30);
-    expect(loadRoomsConfig({ ...base, OGM_ROOMS_SEAT_RECONNECT_SEC: '60' }).timings.seatReconnectSec).toBe(60);
+  it('waits 60 seconds for a missing player in a match unless told otherwise', () => {
+    expect(loadRoomsConfig(base).timings.seatReconnectSec).toBe(60);
+    expect(loadRoomsConfig({ ...base, OGM_ROOMS_SEAT_RECONNECT_SEC: '30' }).timings.seatReconnectSec).toBe(30);
   });
 
   it('rejects reconnect windows outside the supported range', () => {

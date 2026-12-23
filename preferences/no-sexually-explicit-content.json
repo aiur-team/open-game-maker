@@ -1,0 +1,15 @@
+{
+  "id": "no-sexually-explicit-content",
+  "date": "2026-12-22",
+  "quote": "no sexually explicit content just goes across the board and cannot be overridden",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3974",
+  "scope": "all",
+  "topic": "sexually-explicit-content",
+  "value": "never",
+  "owner_ticket": 3974,
+  "check": {
+    "kind": "review-only",
+    "reason": "Guidance in every agent's instructions (packages/contracts/src/content-rule.ts), never a filter. Violence, horror and romance are ordinary game material and are not affected."
+  },
+  "status": "active"
+}

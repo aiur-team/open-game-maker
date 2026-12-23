@@ -1,341 +1,260 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { buildChatJob } from './test-fixtures';
+import { TaskScope } from '../worker-builds/TaskScope';
+import { useTicketReviewLayout } from '../worker-builds/TicketReviewLayout';
+import { useTicketConversationData } from '../worker-builds/useTicketConversationData';
 import { useJobTicketViews } from './JobTicketViews';
+import { buildChatJob } from './test-fixtures';
 
 const auth = vi.hoisted(() => ({ userId: 'viewer', sessionId: 'session-1' }));
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: auth.userId }, session: { id: auth.sessionId } } }),
 }));
+
+const feed = vi.hoisted(() => ({ tasks: [] as object[] }));
+vi.mock('../game-menu/useTasks', () => ({ useTasks: (owner?: string) => (owner ? feed : { tasks: [] }) }));
+
+const detail = {
+  ticket: '57',
+  title: 'Fix door angles',
+  status: 'working',
+  phase: null,
+  running: true,
+  activity: 'Turning the hinges',
+  summary: null,
+  issueUrl: 'https://github.com/example/game/issues/57',
+  pr: null,
+  media: [{ id: 'still', kind: 'image', blobId: `sha256:${'a'.repeat(64)}`, caption: 'Door still' }],
+  mediaPending: 0,
+  timeline: [],
+};
+/* Every read of a task but its detail answers empty; each test decides what the detail says and when. */
+let readDetail: () => Promise<Response> | Response;
+let reads: number;
+beforeEach(() => {
+  reads = 0;
+  readDetail = () => Response.json(detail);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) => {
+      const path = String(url);
+      if (path.endsWith('/tickets/57/detail')) {
+        reads += 1;
+        return readDetail();
+      }
+      return Response.json(
+        path.endsWith('/conversation')
+          ? { messages: [] }
+          : {
+              games: [],
+              features: [],
+              workers: [],
+              scenes: [],
+              rounds: [],
+              reviews: [],
+              workflow: null,
+              timeline: [],
+              stills: [],
+              pending: 0,
+            },
+      );
+    }),
+  );
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   auth.userId = 'viewer';
   auth.sessionId = 'session-1';
+  feed.tasks = [];
 });
 
-function Example({ heading = true, visible = true }: { heading?: boolean; visible?: boolean }) {
-  const job = buildChatJob({
-    plan: { ...buildChatJob().plan, summary: 'Widen the road', scope: { included: ['Widen the road'], excluded: [] } },
-  });
-  const views = useJobTicketViews(job, heading, visible);
+function Example({ inPlay = false, visible = true, onBack = () => {} }: ExampleProps) {
+  const views = useJobTicketViews(buildChatJob(), inPlay, inPlay ? undefined : visible, [], onBack);
   return (
-    <>
+    <TaskScope layout={views.layout} thread={views.thread}>
       {views.navigation}
       {views.content}
       {views.showChat && <p>Message thread</p>}
-    </>
+    </TaskScope>
   );
 }
+type ExampleProps = { inPlay?: boolean; visible?: boolean; onBack?(): void };
+function show(props?: ExampleProps) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = (visible: boolean) => (
+    <QueryClientProvider client={client}>
+      <Example {...props} visible={visible} />
+    </QueryClientProvider>
+  );
+  const view = render(tree(true));
+  return { client, reopen: () => view.rerender(tree(true)), close: () => view.rerender(tree(false)) };
+}
+const picture = () => document.querySelector('.ticket-chat-header')?.hasAttribute('data-image');
+const refuse = () => Response.json({ error: 'forbidden' }, { status: 403 });
 
-it('shows the filed ticket title and freshly checked workflow progress above editor messages', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () =>
-      Response.json({
-        workflow: {
-          title: 'Forest',
-          interpretation: null,
-          stages: [
-            { id: 'mock', lane: 'request', needs: [], kind: 'work', status: 'completed', round: 1 },
-            { id: 'build', lane: 'request', needs: [], kind: 'work', status: 'running', round: 1 },
-          ],
-        },
-      }),
-    ),
-  );
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Example heading={false} />
-    </QueryClientProvider>,
-  );
+// Kevin 2026-12-22: the header holds the task's title over its screenshot; where it stands is on the Task tab.
+it('heads the editor chat with the task’s title over the picture of its work', async () => {
+  show();
   expect(screen.getByText('Message thread')).toBeVisible();
-  expect(screen.getByText('Add the moonlit door')).toBeVisible();
-  expect(await screen.findByRole('progressbar', { name: 'Task progress' })).toHaveAttribute('aria-valuenow', '50');
+  // The filed plan's title stands in until the task's own is read.
+  expect(screen.getByRole('heading', { name: 'Add the moonlit door' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Fix door angles' })).toBeVisible();
+  expect(picture()).toBe(true);
+  expect(screen.queryByRole('progressbar')).toBeNull();
 });
 
-it('links the Edit pane header to the ticket’s issue, as the board does, until the ticket is refused', async () => {
-  let detail = async () => Response.json({ issueUrl: 'https://github.com/example/game/issues/57' });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: RequestInfo | URL) =>
-      String(url).includes('/detail') ? detail() : Response.json({ workflow: null }),
-    ),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <Example heading={false} />
-    </QueryClientProvider>,
-  );
-  const link = () => screen.queryByRole('link', { name: 'Open the issue' });
-  await waitFor(() => expect(link()).toHaveAttribute('href', 'https://github.com/example/game/issues/57'));
-  const askAgain = async (answer: typeof detail) => {
-    detail = answer;
-    await act(() => client.refetchQueries({ queryKey: ['ticket-chat-detail'] }));
+// Kevin 2026-12-22: "replace message button with menu top right". The editor's panel covers the page's own menu, which
+// stands over the chat while playing.
+it('has the menu in the editor chat, with the requests that wait elsewhere', () => {
+  const waiting = (ticket: string) => ({ identity: { source: 'game', game_id: buildChatJob().gameId, ticket } });
+  feed.tasks = [waiting('57'), waiting('58')];
+  show();
+  expect(screen.getByRole('link', { name: 'Menu, 1 request' })).toBeVisible();
+  cleanup();
+  show({ inPlay: true });
+  expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
+  expect(screen.queryByRole('link', { name: /^Menu/u })).toBeNull();
+});
+
+// Kevin 2026-12-22: "the user knows which chat theyre talking to", with the same header while playing.
+it('heads the in-play chat the same way, and its Back leaves that chat', async () => {
+  const onBack = vi.fn();
+  show({ inPlay: true, onBack });
+  expect(await screen.findByRole('heading', { name: 'Fix door angles' })).toBeVisible();
+  expect(picture()).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(onBack).toHaveBeenCalledOnce();
+});
+
+it('shows where the task stands and its links on the Task tab, with no Reviews control', async () => {
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
+  expect(screen.queryByText('Message thread')).toBeNull();
+  expect(await screen.findByText('Working')).toBeVisible();
+  expect(screen.getByText('Turning the hinges')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Issue on GitHub' })).toHaveAttribute('href', detail.issueUrl);
+  // Kevin (#2954 r3): the Edit chat pane has no Reviews control.
+  expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
+  expect(screen.getByText('Message thread')).toBeVisible();
+});
+
+// #3825: the task stays open when a refresh gets no answer, and so does its link.
+it('keeps the issue link when a refresh gets no answer, until the task is refused', async () => {
+  const { client } = show();
+  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
+  const link = () => screen.queryByRole('link', { name: 'Issue on GitHub' });
+  await waitFor(() => expect(link()).toHaveAttribute('href', detail.issueUrl));
+  const askAgain = async (answer: typeof readDetail) => {
+    readDetail = answer;
+    await act(() => client.refetchQueries({ queryKey: ['task-detail'] }));
     // The screen hears of the answer a moment after the request ends.
     await act(() => new Promise((resolve) => setTimeout(resolve)));
   };
   const lost = () => Promise.reject(new TypeError('Failed to fetch'));
   await askAgain(lost);
   expect(link()).toBeVisible();
-  await askAgain(async () => Response.json({ error: 'forbidden' }, { status: 403 }));
+  await askAgain(refuse);
   expect(link()).toBeNull();
   await askAgain(lost);
   expect(link()).toBeNull();
 });
 
-// #3329: the closed panel editor keeps the chat's composer on the page, so the ticket header must not come with it.
-it('keeps the thread, without the ticket header, while the editor chat is closed on the Ticket tab', () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => Response.json({ workflow: null })),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const show = (visible: boolean) => (
-    <QueryClientProvider client={client}>
-      <Example heading={false} visible={visible} />
-    </QueryClientProvider>
-  );
-  const view = render(show(true));
+// #3329: the closed panel editor keeps the chat's composer on the page, so the task header must not come with it.
+it('keeps the thread, without the task header, while the editor chat is closed on the Task tab', () => {
+  const view = show();
   fireEvent.click(screen.getByRole('button', { name: 'Task' }));
   expect(screen.queryByText('Message thread')).toBeNull();
-  view.rerender(show(false));
+  view.close();
   expect(screen.getByText('Message thread')).toBeVisible();
-  expect(screen.queryByText('Add the moonlit door')).toBeNull();
-  view.rerender(show(true));
-  expect(screen.getByText('Add the moonlit door')).toBeVisible();
+  expect(screen.queryByRole('heading')).toBeNull();
+  view.reopen();
+  expect(screen.getByRole('heading', { name: 'Add the moonlit door' })).toBeVisible();
   expect(screen.queryByText('Message thread')).toBeNull();
 });
 
-/** Workflow reads go to `read`; the header's issue-link detail read answers with no link. */
-const workflowReads = (read: () => Promise<Response>) =>
-  vi.fn(async (url: RequestInfo | URL) => (String(url).includes('/detail') ? Response.json({}) : read()));
-
-it('hides cached editor progress when the chat reopens until access is checked again', async () => {
-  let reads = 0;
-  let rejectRead!: (response: Response) => void;
-  const pending = new Promise<Response>((resolve) => {
-    rejectRead = resolve;
-  });
-  vi.stubGlobal(
-    'fetch',
-    workflowReads(async () =>
-      ++reads === 1
-        ? Response.json({
-            workflow: {
-              stages: [{ id: 'mock', lane: 'request', needs: [], kind: 'work', status: 'completed', round: 1 }],
-            },
-          })
-        : pending,
-    ),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const show = (visible: boolean) => (
-    <QueryClientProvider client={client}>
-      <Example heading={false} visible={visible} />
-    </QueryClientProvider>
-  );
-  const view = render(show(true));
-  expect(await screen.findByRole('progressbar', { name: 'Task progress' })).toHaveAttribute('aria-valuenow', '100');
-  view.rerender(show(false));
-  view.rerender(show(true));
-  expect(screen.queryByRole('progressbar', { name: 'Task progress' })).toBeNull();
-  rejectRead(Response.json({ error: 'forbidden' }, { status: 403 }));
+it('hides what it read before when the chat reopens until access is checked again', async () => {
+  const view = show();
+  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
+  expect(await screen.findByText('Turning the hinges')).toBeVisible();
+  expect(picture()).toBe(true);
+  view.close();
+  let answer!: (response: Response) => void;
+  readDetail = () =>
+    new Promise((resolve) => {
+      answer = resolve;
+    });
+  view.reopen();
+  expect(screen.queryByText('Turning the hinges')).toBeNull();
+  expect(picture()).toBe(false);
   await waitFor(() => expect(reads).toBe(2));
-  expect(screen.queryByRole('progressbar', { name: 'Task progress' })).toBeNull();
+  answer(refuse());
+  expect(await screen.findByText('Could not load this task.')).toBeVisible();
+  expect(screen.queryByText('Turning the hinges')).toBeNull();
+  expect(picture()).toBe(false);
 });
 
-it('starts a fresh header check when chat reopens during an earlier pending read', async () => {
-  let reads = 0;
+it('starts a fresh check when the chat reopens during an earlier pending read', async () => {
   let finishFirst!: (response: Response) => void;
-  const first = new Promise<Response>((resolve) => {
-    finishFirst = resolve;
-  });
-  vi.stubGlobal(
-    'fetch',
-    workflowReads(async () => (++reads === 1 ? first : Response.json({}, { status: 403 }))),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const show = (visible: boolean) => (
-    <QueryClientProvider client={client}>
-      <Example heading={false} visible={visible} />
-    </QueryClientProvider>
-  );
-  const view = render(show(true));
+  readDetail = () =>
+    new Promise((resolve) => {
+      finishFirst = resolve;
+    });
+  const view = show();
   await waitFor(() => expect(reads).toBe(1));
-  view.rerender(show(false));
-  view.rerender(show(true));
+  view.close();
+  readDetail = refuse;
+  view.reopen();
   await waitFor(() => expect(reads).toBe(2));
-  finishFirst(Response.json({ workflow: { stages: [{ status: 'completed' }] } }));
-  expect(screen.queryByRole('progressbar', { name: 'Task progress' })).toBeNull();
+  await act(async () => finishFirst(Response.json(detail)));
+  expect(picture()).toBe(false);
+  expect(screen.queryByRole('heading', { name: 'Fix door angles' })).toBeNull();
 });
 
-it('keeps checked progress visible while a background refresh is in flight', async () => {
-  let reads = 0;
-  let finishRead!: (response: Response) => void;
-  const pending = new Promise<Response>((resolve) => {
-    finishRead = resolve;
-  });
-  const data = {
-    workflow: {
-      stages: [{ id: 'mock', lane: 'request', needs: [], kind: 'work', status: 'completed', round: 1 }],
-    },
-  };
-  vi.stubGlobal(
-    'fetch',
-    workflowReads(async () => (++reads === 1 ? Response.json(data) : pending)),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={client}>
-      <Example heading={false} />
-    </QueryClientProvider>,
-  );
-  expect(await screen.findByRole('progressbar', { name: 'Task progress' })).toHaveAttribute('aria-valuenow', '100');
-  act(() => void client.invalidateQueries({ queryKey: ['ticket-workflow-header'] }));
+it('keeps what it checked visible while a background refresh is in flight', async () => {
+  const { client } = show();
+  expect(await screen.findByRole('heading', { name: 'Fix door angles' })).toBeVisible();
+  readDetail = () => new Promise(() => {});
+  act(() => void client.invalidateQueries({ queryKey: ['task-detail'] }));
   await waitFor(() => expect(reads).toBe(2));
-  expect(screen.getByRole('progressbar', { name: 'Task progress' })).toBeVisible();
-  finishRead(Response.json(data));
+  expect(screen.getByRole('heading', { name: 'Fix door angles' })).toBeVisible();
+  expect(picture()).toBe(true);
 });
 
-it('does not reuse checked progress when the login session changes and changes back', async () => {
-  let reads = 0;
-  const pending = new Promise<Response>(() => {});
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () =>
-      ++reads === 1
-        ? Response.json({ workflow: { stages: [{ id: 'mock', lane: 'request', status: 'completed' }] } })
-        : pending,
-    ),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(
-    <QueryClientProvider client={client}>
-      <Example heading={false} />
-    </QueryClientProvider>,
-  );
-  expect(await screen.findByRole('progressbar', { name: 'Task progress' })).toBeVisible();
-  auth.sessionId = 'session-2';
-  view.rerender(
-    <QueryClientProvider client={client}>
-      <Example heading={false} />
-    </QueryClientProvider>,
-  );
-  expect(screen.queryByRole('progressbar', { name: 'Task progress' })).toBeNull();
-  auth.sessionId = 'session-1';
-  view.rerender(
-    <QueryClientProvider client={client}>
-      <Example heading={false} />
-    </QueryClientProvider>,
-  );
-  expect(screen.queryByRole('progressbar', { name: 'Task progress' })).toBeNull();
+it('does not reuse what it checked when the login session changes and changes back', async () => {
+  const view = show();
+  expect(await screen.findByRole('heading', { name: 'Fix door angles' })).toBeVisible();
+  readDetail = () => new Promise(() => {});
+  for (const sessionId of ['session-2', 'session-1']) {
+    auth.sessionId = sessionId;
+    view.reopen();
+    expect(screen.queryByRole('heading', { name: 'Fix door angles' })).toBeNull();
+    expect(picture()).toBe(false);
+  }
 });
 
-it('checks Ticket access independently when the header request is still in flight', async () => {
-  let finishHeader!: (response: Response) => void;
-  const header = new Promise<Response>((resolve) => {
-    finishHeader = resolve;
-  });
-  let workflowReads = 0;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: RequestInfo | URL) => {
-      if (!String(url).includes('/workflow')) return Response.json({ timeline: [], stills: [], pending: 0 });
-      return ++workflowReads === 1 ? header : Response.json({ error: 'forbidden' }, { status: 403 });
-    }),
-  );
+// Kevin 2026-12-22: "avoid multiple user experiences". In the task's own window this chat adds nothing of its own.
+it('leaves the header, tabs and details to the task window it is shown in', () => {
+  const target = { gameId: buildChatJob().gameId, ticket: '57', title: 'Fix door angles' };
+  function Window() {
+    const layout = useTicketReviewLayout('chat', () => {});
+    const data = useTicketConversationData(target, 'viewer');
+    return (
+      <TaskScope layout={layout} thread={{ target, creatorId: 'viewer', data }}>
+        <Example />
+      </TaskScope>
+    );
+  }
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Example heading={false} />
+      <Window />
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(workflowReads).toBe(1));
-  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
-  expect(await screen.findByText('Could not load workflow progress.')).toBeVisible();
-  finishHeader(Response.json({ workflow: { title: 'Private workflow', stages: [] } }));
-  expect(screen.queryByText('Private workflow')).toBeNull();
-});
-
-it('rechecks the selected Ticket view when the editor chat reopens', async () => {
-  let allowed = true;
-  let finishRead!: (response: Response) => void;
-  const pending = new Promise<Response>((resolve) => {
-    finishRead = resolve;
-  });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: RequestInfo | URL) => {
-      if (!allowed) return pending;
-      return Response.json(
-        String(url).includes('/workflow')
-          ? {
-              workflow: {
-                title: 'Forest',
-                stages: [{ id: 'mock', lane: 'request', kind: 'work', status: 'completed', needs: [], round: 1 }],
-              },
-            }
-          : { timeline: [], stills: [], pending: 0 },
-      );
-    }),
-  );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const show = (visible: boolean) => (
-    <QueryClientProvider client={client}>
-      <Example heading={false} visible={visible} />
-    </QueryClientProvider>
-  );
-  const view = render(show(true));
-  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
-  expect(await screen.findByText('Widen the road')).toBeVisible();
-  view.rerender(show(false));
-  allowed = false;
-  view.rerender(show(true));
-  expect(screen.queryByText('Widen the road')).toBeNull();
-  finishRead(Response.json({ error: 'forbidden' }, { status: 403 }));
-  expect(await screen.findByText('Could not load workflow progress.')).toBeVisible();
-});
-
-// Kevin (#2954 r3): the Edit chat pane has no Reviews control; the board's Ticket tab has none.
-it('shows a filed request’s words with no Reviews control', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: RequestInfo | URL) =>
-      Response.json(
-        String(url).includes('/workflow')
-          ? {
-              workflow: {
-                title: 'Forest',
-                interpretation: null,
-                stages: [
-                  { id: 'implementation', lane: 'request', needs: [], kind: 'work', status: 'completed', round: 1 },
-                  {
-                    id: 'implementation_review',
-                    lane: 'request',
-                    needs: ['implementation'],
-                    kind: 'gate',
-                    status: 'waiting',
-                    round: 1,
-                  },
-                ],
-              },
-            }
-          : { timeline: [], stills: [], pending: 0 },
-      ),
-    ),
-  );
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <Example />
-    </QueryClientProvider>,
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
-  expect(await screen.findByText('Widen the road')).toBeVisible();
-  expect(screen.queryByText('Message thread')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   expect(screen.getByText('Message thread')).toBeVisible();
+  expect(screen.queryByRole('group', { name: 'Conversation' })).toBeNull();
+  expect(screen.queryByRole('heading')).toBeNull();
+  expect(reads).toBe(0);
 });

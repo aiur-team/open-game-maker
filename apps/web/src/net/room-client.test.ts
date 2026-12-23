@@ -138,11 +138,13 @@ describe('RoomClient', () => {
       you: { userId: 'owner-1', playerIndex: 0, sessionId: 'session-1', seat: 0, spectator: false, team: 0 },
       state: lobby,
     });
-    expect(store.getState().matchLobby).toEqual({ seats, hasStarted: false });
+    expect(store.getState().matchLobby).toEqual({ seats, hasStarted: false, running: false });
     room.emit('net.start', { epoch: 'epoch-1', mode: 'per-seat', startAt: 2_000, seed: 1, primarySeat: 0, seats });
-    expect(store.getState().matchLobby?.hasStarted).toBe(true);
+    expect(store.getState().matchLobby).toMatchObject({ hasStarted: true, running: true });
+    room.onStateChange.emit({ ...lobby, epoch: 'epoch-1' });
+    expect(store.getState().matchLobby).toMatchObject({ hasStarted: true, running: true });
     room.onStateChange.emit(lobby);
-    expect(store.getState().matchLobby?.hasStarted).toBe(true);
+    expect(store.getState().matchLobby).toMatchObject({ hasStarted: true, running: false });
   });
 
   it.each([
@@ -162,29 +164,22 @@ describe('RoomClient', () => {
     expect(store.getState()).toMatchObject({ status: 'rejected', rejection: { code } });
   });
 
-  it('keeps an expired rejection when the replacement grant cannot be fetched', async () => {
+  it('keeps asking for a grant while the API cannot be reached, without leaking the old one', async () => {
     const transport = new FakeClient(new FakeRoom());
-    transport.joinById.mockRejectedValueOnce(new Error('{"code":"GRANT_EXPIRED"}'));
-    const fetchGrant = vi.fn(async () => Promise.reject(new Error('offline')));
+    transport.joinById.mockRejectedValueOnce(new Error('request with secret-grant failed'));
+    const next = { grant: 'next-secret', pin, expiresAt: Date.now() + 600_000 };
+    const fetchGrant = vi.fn().mockRejectedValueOnce(new TypeError('Load failed')).mockResolvedValue(next);
     const store = createRoomStore();
     const client = new RoomClient({ roomsUrl: 'ws://rooms.test', store, fetchGrant, clientFactory: () => transport });
 
-    await client.join({ roomId: 'room-1', grant: 'expired-secret', pin, expiresAt: Date.now() + 120_000 });
-
-    expect(fetchGrant).toHaveBeenCalledOnce();
-    expect(store.getState()).toMatchObject({ status: 'rejected', rejection: { code: 'GRANT_EXPIRED' } });
-  });
-
-  it('maps an unreadable rejection without leaking the grant', async () => {
-    const transport = new FakeClient(new FakeRoom());
-    transport.joinById.mockRejectedValueOnce(new Error('request with secret-grant failed'));
-    const store = createRoomStore();
-    const client = new RoomClient({ roomsUrl: 'ws://rooms.test', store, clientFactory: () => transport });
-
-    await client.join({ roomId: 'room-1', grant: 'secret-grant', pin, expiresAt: Date.now() + 120_000 });
-
-    expect(store.getState()).toMatchObject({ status: 'rejected', rejection: { code: 'GRANT_INVALID' } });
+    void client.join({ roomId: 'room-1', grant: 'secret-grant', pin, expiresAt: Date.now() + 120_000 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getState()).toMatchObject({ status: 'connecting', rejection: undefined });
     expect(JSON.stringify(store.getState())).not.toContain('secret-grant');
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(transport.joinById).toHaveBeenLastCalledWith('room-1', expect.objectContaining({ grant: 'next-secret' }));
+    expect(fetchGrant).toHaveBeenCalledTimes(2);
   });
 
   it('refreshes a grant sixty seconds before expiry', async () => {

@@ -171,6 +171,7 @@ export function EditWorkspace({
                   : 'edit-workspace-chat'
             }
             id="edit-chat"
+            data-ogm-theme={ticketChat && !composerOnly ? 'dark' : undefined}
             hidden={!chatOpen && !composerOnly}
             placement="bottom"
           >

@@ -8,25 +8,31 @@ const proof = 'c'.repeat(32);
 const runtime = 'the frame runtime';
 const pictures = Array.from({ length: 8 }, (_, index) => `media/part-${index}.webp`);
 const names = ['index.html', 'assets/game.js', ...pictures];
-const once = Object.fromEntries(['runtime', 'assets/cache-plan.json', ...names].map((name) => [name, 1]));
+const plan = 'assets/cache-plan.json';
+const once = Object.fromEntries(['runtime', plan, ...names].map((name) => [name, 1]));
 
 type Reply = { id?: string; status?: number; nonce?: string; body?: ArrayBuffer };
 type Call = 'open' | 'match' | 'read' | 'put';
+/** What a call waits for. A read also says which file. */
+type Wait = Partial<Record<Call, (key: string) => Promise<unknown>>>;
 
 /** The real clock: hashing and streams need it while the page's own timers are faked. */
 const rest = globalThis.setTimeout;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const never = () => new Promise<never>(() => undefined);
+const atOnce = () => Promise.resolve();
+/** The two files every start reads first: the runtime and the file list. */
+const small = (key: string) => /\/(?:kept|plan)\//u.test(key);
 
 let kept: Map<string, Response>;
 let fetched: string[];
 let asked: number;
 
 /** A phone's storage. What it keeps outlives a visit; each call first waits for what `wait` names. */
-function phone(wait: Partial<Record<Call, () => Promise<unknown>>> = {}) {
-  const answer = async (call: Call) => {
+function phone(wait: Wait = {}) {
+  const answer = async (call: Call, key = '') => {
     asked += 1;
-    await wait[call]?.();
+    await wait[call]?.(key);
   };
   vi.stubGlobal('caches', {
     async open() {
@@ -36,7 +42,7 @@ function phone(wait: Partial<Record<Call, () => Promise<unknown>>> = {}) {
           await answer('match');
           const hit = kept.get(key)?.clone();
           const read = async () => {
-            await answer('read');
+            await answer('read', key);
             return new Response(hit!.body).arrayBuffer();
           };
           return hit && Object.defineProperty(hit, 'arrayBuffer', { value: read });
@@ -147,13 +153,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it.each<[string, Partial<Record<Call, () => Promise<unknown>>>, number]>([
-  ['opening it', { open: never }, 2_500],
-  ['looking for a file', { match: never }, 2_500],
-  ['reading a file it has', { read: never }, 10_500],
-  ['saving a file', { put: never }, 2_500],
-])('opens a game when the storage never answers %s', async (call, wait, limit) => {
-  if (call === 'reading a file it has') {
+it.each<[string, Wait, number, string[]]>([
+  ['opening it', { open: never }, 2_500, []],
+  ['looking for a file', { match: never }, 2_500, []],
+  ['reading the runtime it has', { read: never }, 2_500, []],
+  [
+    'reading the file list it has',
+    { read: (key) => (key.includes('/plan/') ? never() : atOnce()) },
+    3_000,
+    ['runtime'],
+  ],
+  ['reading a file of the game', { read: (key) => (small(key) ? atOnce() : never()) }, 11_000, ['runtime', plan]],
+  ['saving a file', { put: never }, 2_500, []],
+])('opens a game when the storage never answers %s', async (call, wait, limit, had) => {
+  if (call.startsWith('reading')) {
     phone();
     await visit();
   }
@@ -163,7 +176,7 @@ it.each<[string, Partial<Record<Call, () => Promise<unknown>>>, number]>([
   expect(runtimes).toEqual([runtime]);
   expect([...files].sort()).toEqual(everything);
   // Only the picture the game wants twice at once may come twice: such a phone can't keep it.
-  expect({ ...downloads, [pictures[0]!]: 1 }).toEqual(once);
+  expect({ ...Object.fromEntries(had.map((name) => [name, 1])), ...downloads, [pictures[0]!]: 1 }).toEqual(once);
 });
 
 it('asks a silent storage once, ignores its late answer, and finds everything there on the next visit', async () => {
@@ -193,6 +206,6 @@ it('keeps using a slow storage that still answers, however long its queue is', a
 it('waits for a big file that an old phone needs seconds to read', async () => {
   phone();
   await visit();
-  phone({ read: () => sleep(6_000) });
+  phone({ read: (key) => (small(key) ? atOnce() : sleep(6_000)) });
   expect((await visit()).downloads).toEqual({});
 });

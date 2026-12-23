@@ -93,7 +93,7 @@ export function gameSlugFor(db: Db, gameId: string): string | null {
   return row?.slug ?? null;
 }
 
-const isAdmin = (actor: Actor) => actor.platformRole === 'admin' || actor.platformRole === 'maintainer';
+export const isAdmin = (actor: Actor) => actor.platformRole === 'admin' || actor.platformRole === 'maintainer';
 
 export function mayReachTestGame(game: Pick<GameRow, 'test' | 'ownerId'>, actor: Actor): boolean {
   return !game.test || game.ownerId === actor.userId || isAdmin(actor) || actor.platformRole === 'qa';

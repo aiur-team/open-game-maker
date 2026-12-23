@@ -1,4 +1,4 @@
-import { AnsweredReviewCard } from './AnsweredReviewCard';
+import { ReviewHistoryRow } from './ReviewCommandCard';
 import {
   choiceLabel,
   commandChoice,
@@ -10,6 +10,7 @@ import {
 import { commandSource, type ReviewCommand } from './review-command';
 import { reviewTaskSuffix, type WorkerReview } from './useWorkerReviews';
 import type { AnsweredCommand, SentReview, SessionAnsweredCommand } from './useAnsweredReviews';
+import { decisionIdentity, sameDecision } from './useHistorySending';
 
 type AnswerRow =
   | { kind: 'review'; item: WorkerReview; key: string }
@@ -36,12 +37,7 @@ export function buildAnswerRows(
         (item) =>
           !answeredCommands.some((command) => {
             const matched = matches.get(item.review.id)?.command;
-            return (
-              matched &&
-              commandSource(command) === item.gameId &&
-              command.decision_id === matched.decision_id &&
-              command.version === matched.version
-            );
+            return matched && commandSource(command) === item.gameId && sameDecision(command, matched);
           }),
       )
       .map((item) => ({
@@ -63,14 +59,13 @@ export function buildAnswerRows(
           !answeredCommands.some(
             (answeredCommand) =>
               commandSource(answeredCommand) === commandSource(session.command) &&
-              answeredCommand.decision_id === session.command.decision_id &&
-              answeredCommand.version === session.command.version,
+              sameDecision(answeredCommand, session.command),
           ) && !paired.has(session),
       )
       .map((item) => ({
         kind: 'session-command' as const,
         item,
-        key: `session-command:${commandSource(item.command)}:${item.command.decision_id}:${item.command.version}`,
+        key: `session-${commandKey(item.command)}`,
       })),
   ];
 }
@@ -86,7 +81,11 @@ export const isReviewOf = (review: WorkerReview, command: ReviewCommand) =>
   review.round.id === command.review_round_id;
 
 export function commandKey(command: ReviewCommand): string {
-  return `command:${commandSource(command)}:${command.decision_id}:${command.version}`;
+  return `command:${JSON.stringify([commandSource(command), ...decisionIdentity(command)])}`;
+}
+
+export function commandLineageKey(command: ReviewCommand): string {
+  return JSON.stringify([commandSource(command), ...decisionIdentity(command).slice(0, -1)]);
 }
 
 export function ReviewInboxAnswers({
@@ -109,8 +108,8 @@ export function ReviewInboxAnswers({
               : entry.kind === 'command'
                 ? entry.item.title
                 : entry.item.kind === 'standalone-preview'
-                  ? (entry.item.preview.title ?? `Ticket ${entry.item.preview.ticket}`)
-                  : (entry.item.round.question ?? `Ticket ${entry.item.round.ticket}`);
+                  ? (entry.item.preview.title ?? `Task ${entry.item.preview.ticket}`)
+                  : (entry.item.round.question ?? `Task ${entry.item.round.ticket}`);
         const answer =
           entry.kind === 'saved-command'
             ? ledgerSummary(entry.item.review)
@@ -122,8 +121,7 @@ export function ReviewInboxAnswers({
                     entry.item,
                     sessionAnsweredCommands.find(
                       ({ command: sent }) =>
-                        commandSource(sent) === commandSource(entry.item) &&
-                        sent.decision_id === entry.item.decision_id,
+                        commandSource(sent) === commandSource(entry.item) && sameDecision(sent, entry.item),
                     )?.review,
                   );
         const sent =
@@ -132,8 +130,7 @@ export function ReviewInboxAnswers({
             : entry.kind === 'command'
               ? sessionAnsweredCommands.find(
                   ({ command }) =>
-                    commandSource(command) === commandSource(entry.item) &&
-                    command.decision_id === entry.item.decision_id,
+                    commandSource(command) === commandSource(entry.item) && sameDecision(command, entry.item),
                 )
               : undefined;
         const choice =
@@ -146,7 +143,7 @@ export function ReviewInboxAnswers({
                 ? commandChoice(sent.command, sent.review.likes, sent.review.likes[0]!)
                 : undefined);
         return (
-          <AnsweredReviewCard
+          <ReviewHistoryRow
             key={entry.key}
             title={title}
             summary={answer}
@@ -173,4 +170,17 @@ export function sentSummary(command: ReviewCommand, review: SentReview | undefin
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+export function commandIsAnswered(
+  command: ReviewCommand,
+  answered: ReadonlySet<string>,
+  sessionAnswers: readonly SessionAnsweredCommand[],
+) {
+  return (
+    answered.has(commandKey(command)) ||
+    sessionAnswers.some(
+      ({ command: sent }) => commandSource(sent) === commandSource(command) && sameDecision(sent, command),
+    )
+  );
 }

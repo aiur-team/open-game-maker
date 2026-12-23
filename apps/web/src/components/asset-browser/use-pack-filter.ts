@@ -78,7 +78,8 @@ export function usePackFilter({
   const title = (id: string) => packTitle(id) ?? id;
   const ids = Object.keys(counts).sort((a, b) => title(a).localeCompare(title(b)));
   for (const id of packs) if (!ids.includes(id)) ids.push(id);
-  if (!browse.path.length || !(tagged || ids.length)) return undefined;
+  // An editor slot lists its assets from the top.
+  if (!(browse.path.length || browse.editorKind) || !(tagged || ids.length)) return undefined;
   const withTag = tagged || (ids.length > 1 && !!first?.tags?.[tabletop]);
   const shorten = browse.path.includes('smallscaleint');
   const total = first?.categories.length

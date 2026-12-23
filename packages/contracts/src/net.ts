@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { MAX_PLAYERS } from './input.js';
 import { ClientMessageSchema, InputFrameSchema, LIMITS_V2, RoomStateSchema, ServerMessageSchema } from './room.js';
 
 /*
@@ -40,6 +41,16 @@ export const netManifestSchema = z.strictObject({
   forfeit: z.enum(['continue', 'skip', 'surrender']).optional(),
 });
 export type NetManifest = z.infer<typeof netManifestSchema>;
+
+/** What a game's manifest says about playing together. */
+export const roomManifestFields = {
+  /** Netcode v2. Absent means host authority, which is every build written before v2. */
+  net: netManifestSchema.optional(),
+  /** Maximum player count declared by the game. */
+  maxPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
+  /** The game's own lobby shows the players, Ready and Start, so the app leaves its room panel out. */
+  lobbyInGame: z.boolean().optional(),
+};
 
 export const TeamPolicySchema = z.enum(['none', 'alternate']);
 export type TeamPolicy = z.infer<typeof TeamPolicySchema>;

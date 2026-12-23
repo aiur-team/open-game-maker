@@ -3,7 +3,7 @@
  * waited for the answer never started. A storage that answers nothing for two seconds is not asked again on this visit:
  * the game downloads its files, and what the device keeps stays there for the next visit.
  */
-const SILENCE_MS = 2_000;
+export const SILENCE_MS = 2_000;
 /** For one call alone: a big file on an old phone, or an answer that got lost while the others arrive. */
 const LONGEST_MS = 10_000;
 const STEP_MS = 250;
@@ -43,7 +43,12 @@ export async function openStorage(name: string) {
   return {
     async match(key: string) {
       const hit = await ask(() => cache.match(key));
-      return hit && { headers: hit.headers, arrayBuffer: () => ask(() => hit.arrayBuffer(), LONGEST_MS) };
+      if (!hit) return undefined;
+      return {
+        headers: hit.headers,
+        // The small files every start waits for ask with SILENCE_MS: ten seconds of nothing look like a broken game.
+        arrayBuffer: (silence = LONGEST_MS) => ask(() => hit.arrayBuffer(), silence),
+      };
     },
     put: (key: string, response: Response) => ask(() => cache.put(key, response)),
     delete: (key: string) => ask(() => cache.delete(key)),

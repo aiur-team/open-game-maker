@@ -280,7 +280,7 @@ export function GlassSheet({
   );
 }
 
-type StatusProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
+type StatusProps = Omit<ComponentPropsWithRef<'span'>, 'children'> & {
   children: ReactNode;
   tone: 'work' | 'you' | 'done' | 'fail' | 'wait' | 'soon';
   emblem?: boolean;

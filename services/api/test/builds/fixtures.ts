@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createServer, type AddressInfo } from 'node:net';
@@ -133,6 +134,42 @@ export function world(kind: JobKind = 'feature') {
   const app = createApp(deps);
   app.route('/internal', buildRoutes({ daemonForSecret: async (secret) => (secret === SECRET ? REPO : null) }));
   return { deps, app };
+}
+
+export const archiveOf = (dir: string) => execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', dir, '.']);
+
+// Records the hook's passing check for the archive, then uploads it.
+export async function upload(app: ReturnType<typeof world>['app'], body: Buffer, headers: Record<string, string> = {}) {
+  const sha = headers['x-gm-sha'] ?? SHA;
+  let checkId = CHECK_ID;
+  if (/^[0-9a-f]{40}$/.test(sha)) {
+    const response = await app.request(`http://127.0.0.1:4000/internal/jobs/by-ticket/${TICKET}/publish-checks`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${SECRET}`, 'x-gm-sha': sha, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        gitSha: sha,
+        artifactSha256: createHash('sha256').update(body).digest('hex'),
+        surface: 'game',
+        sizes: [],
+        checks: [
+          { name: 'pnpm run build', result: 'passed' },
+          { name: 'pnpm run test', result: 'passed' },
+        ],
+      }),
+    });
+    if (response.ok) checkId = ((await response.json()) as { id: string }).id;
+  }
+  return app.request(`http://127.0.0.1:4000/internal/jobs/by-ticket/${TICKET}/build`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${SECRET}`,
+      'x-gm-sha': SHA,
+      'x-gm-check-id': checkId,
+      'content-type': 'application/gzip',
+      ...headers,
+    },
+    body,
+  });
 }
 
 // The Aiur feed reports the run completed (its PR merged) at `at`.

@@ -1,0 +1,15 @@
+{
+  "id": "shared-review-experience",
+  "date": "2026-12-20",
+  "quote": "This should be exactly the same user experience, whether I'm reviewing it within a single chat or from a menu task review list or any other flow.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7882093128",
+  "scope": "role:ui",
+  "topic": "shared-review-experience",
+  "value": "one-review-card-and-equivalent-functionality-in-every-request-context",
+  "owner_ticket": 2956,
+  "check": {
+    "kind": "review-only",
+    "reason": "The Executor compares the same expanded request and its controls across the chat, ticket tab, game editor and all-games requests at each viewport."
+  },
+  "status": "active"
+}

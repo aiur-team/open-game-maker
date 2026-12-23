@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { AssetBrowser } from './AssetBrowser';
+import { resetLocalReviewDrafts } from './local-reviews';
 import { choices, openStep, packAssets, press, selectionBar, stubCatalogue } from './new-game-browser.testing';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
@@ -12,6 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  resetLocalReviewDrafts();
   vi.unstubAllGlobals();
 });
 
@@ -123,7 +125,7 @@ it('saves a game’s bulk rating to the game, once it is checked off', slow, asy
   expect(catalogue.saved).toEqual([
     {
       path: expect.stringContaining('/games/game/assets/allowlist/dislikes'),
-      body: { ids: ['knight-1', 'knight-3'], source: 'Game assets', note: 'Thumbs down' },
+      body: { ids: ['knight-1', 'knight-3'], source: 'Game assets' },
     },
   ]);
 });

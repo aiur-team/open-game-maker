@@ -93,6 +93,10 @@ it('formats a message still being written as it will read once its marks close',
     expect(bubble(text).querySelectorAll('th')).toHaveLength(2);
 });
 
+it('shows only the code when a message ends with a code block', () => {
+  expect(bubble('Run this:\n```sh\npnpm test\n```').querySelector('pre')!.textContent).toBe('pnpm test');
+});
+
 it('stays quick on hostile text', () => {
   const start = performance.now();
   for (const text of ['[', '**a ', '`', '> ', '![a](', '*_', '- ', '|', 'a  ']) html(text.repeat(20_000));
