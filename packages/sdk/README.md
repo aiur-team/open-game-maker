@@ -440,6 +440,10 @@ Use the host's text entry for initials, player names and codes. Players type int
 phone with the phone's. Somebody on a controller gets a grid of letters. The host follows what was used last, also in the
 middle of a name.
 
+When the game shows a name box of its own, let phones and computers type right into it: put a real `<input>` over the box,
+so a tap brings up the phone's keyboard. An iPhone opens it only for a tap on a field in the game's own page. Call
+`textEntry.open()` only when the press came from a controller.
+
 ```ts
 const initials = await host.textEntry?.open({ kind: 'initials', maxLength: 3 });
 if (initials != null) saveInitials(initials);
