@@ -1,62 +1,30 @@
 {
   "key": "pr-look-core-3999-name-and-credits",
   "kind": "pr-look",
-  "round": 3,
+  "round": 4,
   "repo": "its-everdred/open-game-maker",
   "ticket": 3833,
   "pr": 3999,
-  "title": "Typing a name or a room code, and longer credits",
-  "summary": "You type a name or a room code into one field, with your phone's or computer's own keyboard. Our letters only come with a controller, at the bottom, and now always as a real keyboard. Long credits fade out at the bottom, and a round arrow opens them to the full height.",
-  "note": "One text is new: \"Tap to type\". An iPhone opens its keyboard only after a tap, and without the hint the page looked empty. The grey block stands for the phone's own keyboard. All names are made up. Only the controller picture has a design; the credits have none.",
+  "title": "Typing a name on a phone",
+  "summary": "You type a name in the same card as the approved sign-in: same panel, heading, flat input box and big green button. The phone's own keyboard comes up; our letters only show with a controller.",
+  "note": "Credits, the end of the credits and typing with a controller are approved and unchanged. The grey block stands for the phone's own keyboard.",
   "options": [
     "Approve look",
     "Needs changes"
   ],
   "media": [
     {
-      "path": "6-code-computer-narrow.png",
-      "label": "A room code in a narrow window on a computer: today and new"
-    },
-    {
-      "path": "7-code-controller-phone.png",
-      "label": "A room code on a phone with a controller: today and new"
-    },
-    {
-      "path": "8-code-controller-sideways.png",
-      "label": "The same, held sideways: today and new"
-    },
-    {
-      "path": "9-code-controller-computer.png",
-      "label": "The same on a computer: today, new, and the symbols"
-    },
-    {
       "path": "1-phone-type-a-name.png",
-      "label": "A name on a phone: today, when it opens, after a tap"
-    },
-    {
-      "path": "2-phone-credits.png",
-      "label": "Credits on a phone: today, when they open, after one press"
-    },
-    {
-      "path": "3-phone-credits-end.png",
-      "label": "The end of the credits: today and new"
-    },
-    {
-      "path": "4-controller-type-a-name.png",
-      "label": "A name with a controller: design, today, new"
-    },
-    {
-      "path": "5-computer-type-a-name.png",
-      "label": "A name on a computer: today and new"
+      "label": "Typing a name on a phone: before and after"
     }
   ],
-  "design_board": "docs/design/ux-canvas/project/Player.dc.html",
+  "design_board": "docs/design/ux-canvas/project/SignIn.dc.html",
   "design_check": {
     "design": "check/design.png",
     "today": "check/today.png",
     "new": "check/new.png",
-    "board": "docs/design/ux-canvas/project/PlayerName.dc.html",
-    "size": "752x560"
+    "board": "docs/design/ux-canvas/project/SignIn.dc.html",
+    "size": "390x844"
   },
   "ui_library": {
     "components": [
@@ -65,32 +33,17 @@
     ],
     "outside_library": []
   },
-  "preview": "no preview yet; pictures from a build of 7e8eebb33231d071b3153d0fd4a565a0287719f7",
+  "preview": "no preview yet; pictures from a build of 362850d434293970b452435a2d04dab821eb9ba7",
   "creator_feedback": {
     "source": "https://github.com/its-everdred/open-game-maker/issues/3833#issuecomment-7963444801",
     "answers": [
       {
-        "quote": "this should only occur on controller, never when a real keyboard or OS mobile keyboard exists. but regardless the written text should be in a single input, the keyboard should stay pinned bottom",
-        "response": "Our letters only come with a controller and stand at the bottom. The name is in one field everywhere."
-      },
-      {
-        "quote": "more clearly indicated scrolling via blurred gradient transition on button. akso allow to expand to see more on credits",
-        "response": "Long credits fade out above a round arrow. The first press opens them to the full height, the next ones scroll on."
-      },
-      {
-        "quote": "onscreen keyboard shown even though on desktop",
-        "response": "What you used last decides, never the window's width. With a keyboard or mouse you get only the field, and can type or paste at once."
-      },
-      {
-        "quote": "also not even querty and terrible UI/design",
-        "response": "With a controller it is a real keyboard now: digits on top, QWERTY, a shift key, symbols behind a key, and wide Delete and Done. It uses the same keys as the approved name board, and only what the code can contain."
+        "quote": "why does this page have zero styling and a totally different UI? use claude design always for UI work, that should have been codified and enforced",
+        "response": "It is now built from the approved sign-in design, with the flat input box. The added words \"Tap to type\" are gone."
       }
     ]
   },
-  "question": "Long credits open smaller than today and need one press for the full height. Keep it so? Recommended: yes, because you asked to be able to expand them.",
+  "question": "Does typing a name on a phone look right now? Recommended: yes, it is the approved sign-in card.",
   "design_flow": "credits-name",
-  "design_base": [
-    "docs/design/ux-canvas/project/PlayerName.dc.html",
-    "docs/design/ux-canvas/project/Player.dc.html"
-  ]
+  "design_base": "core-4006 sign-in"
 }
