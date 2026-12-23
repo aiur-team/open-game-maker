@@ -85,12 +85,19 @@ const CREDITS = [
   contributes: [role],
 }));
 
-/** Waits until a list that scrolls softly has come to rest. */
+/**
+ * Waits until a list that scrolls softly has come to rest and its button knows: at the end it is switched off. On a busy
+ * machine both can come late, so this counts drawn frames too, not only time.
+ */
 const settle = (list: Locator) =>
   list.evaluate(async (element) => {
-    for (let at = -1; at !== element.scrollTop;) {
+    const foot = element.parentElement!.querySelector('.mf-foot')!;
+    const buttonKnows = () =>
+      foot.hasAttribute('inert') === element.scrollHeight - element.scrollTop - element.clientHeight <= 1;
+    for (let at = -1; at !== element.scrollTop || !buttonKnows();) {
       at = element.scrollTop;
       await new Promise((resolve) => setTimeout(resolve, 120));
+      for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
     }
   });
 
