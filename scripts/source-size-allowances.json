@@ -1,22 +1,4 @@
 {
-  "apps/site/e2e/factory.spec.ts": {
-    "lines": 311,
-    "spans": {
-      "function test('two phone captures play')": 101
-    }
-  },
-  "apps/site/public/factory/factory.css": {
-    "lines": 659,
-    "spans": {}
-  },
-  "apps/site/public/factory/sections.css": {
-    "lines": 610,
-    "spans": {}
-  },
-  "apps/site/public/factory/site-new.css": {
-    "lines": 581,
-    "spans": {}
-  },
   "apps/web/e2e/admin.spec.ts": {
     "lines": 685,
     "spans": {
