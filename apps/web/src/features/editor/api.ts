@@ -72,6 +72,8 @@ export type GameMetadata = {
   coverUrl?: string;
   loadingUrls?: { portrait?: string; landscape: string };
   loadingMusicUrl?: string;
+  /** The game shows its own room lobby, so the app leaves its room panel out. */
+  lobbyInGame?: boolean;
   /** A gallery belongs to this exact build, not necessarily the running preview. */
   uiLibrary?: string;
   uiLibraryBuildId?: string;

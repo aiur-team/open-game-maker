@@ -230,7 +230,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   );
   /* WebKit needs a getGamepads wildcard for opaque frames; game fullscreen would cover the host controls. */
   const isolationPermission = options.wasmThreads ? '; cross-origin-isolated *' : '';
-  iframe.setAttribute('allow', `autoplay *; fullscreen 'none'; gamepad *${isolationPermission}`);
+  iframe.setAttribute('allow', `autoplay *; clipboard-write *; fullscreen 'none'; gamepad *${isolationPermission}`);
   iframe.setAttribute('referrerpolicy', 'origin');
   Object.assign(iframe.style, { border: '0', width: '100%', height: '100%', display: 'block' });
   let offlineNonce: string | undefined;

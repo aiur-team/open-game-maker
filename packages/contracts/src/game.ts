@@ -179,6 +179,8 @@ export const gameManifestSchema = z.looseObject({
   net: netManifestSchema.optional(),
   /** Maximum player count declared by the game. */
   maxPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
+  /** The game's own lobby shows the players, Ready and Start, so the app leaves its room panel out. */
+  lobbyInGame: z.boolean().optional(),
   assetBudgets: assetBudgetsSchema.nullish(),
   portable: portableManifestSchema.optional(),
   overrides: z.looseObject({
@@ -195,6 +197,7 @@ export const builtGameManifestSchema = gameManifestSchema.extend({
   editorCategories: compatibleManifestField(gameManifestSchema.shape.editorCategories),
   credits: compatibleManifestField(gameManifestSchema.shape.credits),
   maxPlayers: compatibleManifestField(gameManifestSchema.shape.maxPlayers),
+  lobbyInGame: compatibleManifestField(gameManifestSchema.shape.lobbyInGame),
   assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
   portable: compatibleManifestField(gameManifestSchema.shape.portable),
 });
