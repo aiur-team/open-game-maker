@@ -72,6 +72,18 @@ it.each<[TaskScope, string[]]>([
   expect(past.games).toEqual(games);
 });
 
+// Every game's list names the game on its past requests, so only one game's list needs their rounds.
+it("reads a game's newest rounds only for its own open list", async () => {
+  const asked = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ rounds: [{ id: 'r1' }] }));
+  const tasks = list();
+  tasks.open('all');
+  expect(asked).not.toHaveBeenCalled();
+  tasks.open('game');
+  await vi.waitFor(() => expect(tasks.result.current.props.gameRounds).toEqual([{ id: 'r1' }]));
+  expect(String(asked.mock.calls[0]![0])).toContain('/games/g1/review-rounds');
+  asked.mockRestore();
+});
+
 // Without this the button for them was simply missing, as if the game had never finished a task.
 it('passes on that finished tasks could not be read, and reads them again on request', () => {
   past.error = true;

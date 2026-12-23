@@ -12,6 +12,7 @@ import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import type { PastTicket } from '../worker-builds/usePastTickets';
 import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
+import type { Round } from '../../routes/review/RoundReviews';
 import { firstQuestion, reviewCards, type ReviewCard } from './model';
 import { useReviewDismissal } from './useReviewDismissal';
 import { RequestListRows, ScopedRequestRows } from './RequestListRows';
@@ -36,6 +37,7 @@ export function NeedsYou({
   workers,
   pastTasks = [],
   pastTasksError = false,
+  gameRounds,
   reviews,
   commands,
   targets,
@@ -74,6 +76,7 @@ export function NeedsYou({
   workers: WorkerBuild[];
   pastTasks?: readonly PastTicket[];
   pastTasksError?: boolean;
+  gameRounds?: readonly Round[];
   reviews: readonly WorkerReview[];
   commands: readonly ReviewCommand[];
   targets: readonly ReviewTarget[];
@@ -546,7 +549,7 @@ export function NeedsYou({
                         }}
                       />
                     ) : (
-                      <ScopedRequestRows {...requestRows} answerScope={historyScope} />
+                      <ScopedRequestRows {...requestRows} answerScope={historyScope} rounds={gameRounds} />
                     ))}
                   {(scope === 'game' || (scope === 'all' && listKind === 'tasks')) && (
                     <>

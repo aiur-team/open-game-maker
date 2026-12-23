@@ -8,6 +8,7 @@ import { taskChatJob } from './taskChatJob';
 import { useDock } from '../build-chat/dock';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import { useWorkerReviews, type WorkerReview } from '../worker-builds/useWorkerReviews';
+import { gameRounds } from '../worker-builds/ticket-rounds';
 import { usePastTickets } from '../worker-builds/usePastTickets';
 import { useWorkers } from '../worker-builds/useWorkers';
 import { type TaskContext, type TaskScope } from './taskScopes';
@@ -67,6 +68,10 @@ export function useTaskListData(input: Input) {
   const otherReviews = useWorkerReviews(needsOther ? taskGames : [], input.creatorId, input.taskFeed.tasks);
   const otherWorkers = useWorkers(needsOther ? input.ownedGames : [], undefined, input.creatorId);
   const past = usePastTickets(listOpen ? pastGames(activeScope, input.ownedGames, context) : [], input.creatorId);
+  // A saved answer doesn't say which round it was. The game's newest rounds do.
+  const rounds = useQuery(
+    gameRounds(listOpen && activeScope === 'game' ? context?.gameId : undefined, input.creatorId),
+  );
   const canReadLedger = Boolean(input.commandPrincipal && !input.taskFeed.denied);
   const scope = useTaskScopeData(
     activeScope === 'chat' ? context : undefined,
@@ -91,6 +96,7 @@ export function useTaskListData(input: Input) {
       workers,
       pastTasks: past.tickets,
       pastTasksError: past.error,
+      gameRounds: rounds.data?.rounds,
       reviews,
       commands,
       targets: [],

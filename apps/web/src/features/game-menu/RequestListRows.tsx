@@ -9,6 +9,7 @@ import type { ReviewCard } from './model';
 import type { TaskGroup, TaskScope } from './taskScopes';
 import type { TaskRowShared } from './TaskRowParts';
 import { usePastRequests } from './usePastRequests';
+import type { Round } from '../../routes/review/RoundReviews';
 
 type RequestListProps = {
   groups: TaskGroup[];
@@ -99,9 +100,13 @@ export function RequestListRows({
 }
 
 /** One game's requests, or every game's, with the ones already answered there. */
-export function ScopedRequestRows({ answerScope, ...rows }: RequestListProps & { answerScope: AnsweredScope }) {
+export function ScopedRequestRows({
+  answerScope,
+  rounds,
+  ...rows
+}: RequestListProps & { answerScope: AnsweredScope; rounds?: readonly Round[] }) {
   const { gameTitles, gameCovers } = rows.rowShared;
-  const { past, conversation } = usePastRequests({ scope: answerScope, gameTitles, gameCovers });
+  const { past, conversation } = usePastRequests({ scope: answerScope, gameTitles, gameCovers, rounds });
   return (
     <>
       <RequestListRows {...rows} past={past} />

@@ -12,6 +12,7 @@ import { choiceLabel, ledgerChoice, ledgerSummary, pairLedgerAnswers } from '../
 import { commandCardDraft, commandCardItems } from '../worker-builds/command-card-adapter';
 import { reviewOutcome } from '../worker-builds/review-card-model';
 import type { CommandReviewEntry } from '@ogm/contracts';
+import type { Round } from '../../routes/review/RoundReviews';
 import type { SessionAnsweredCommand } from '../worker-builds/useAnsweredReviews';
 import { TaskThumbnail } from './ReviewThumbnail';
 import { reviewAge } from './review-age';
@@ -30,10 +31,12 @@ export function usePastRequests({
   scope,
   gameTitles,
   gameCovers,
+  rounds,
 }: {
   scope: AnsweredScope;
   gameTitles: ReadonlyMap<string, string | undefined>;
   gameCovers: ReadonlyMap<string, string | null | undefined>;
+  rounds?: readonly Round[];
 }) {
   const { savedCommands, sessionAnsweredCommands } = useAnsweredReviews([], [], { ...scope, includeAllGames: true });
   const [expanded, setExpanded] = useState<string>();
@@ -73,7 +76,9 @@ export function usePastRequests({
       };
     }
     const gameId = saved?.game_id ?? (session && 'game_id' in session.command ? session.command.game_id : 'core');
-    const round = session?.command.taskRound;
+    const decision = saved?.decision_id ?? session?.command.decision_id ?? '';
+    const round =
+      session?.command.taskRound ?? rounds?.find(({ decisionIds }) => decisionIds?.includes(decision))?.round;
     return {
       key,
       node: (

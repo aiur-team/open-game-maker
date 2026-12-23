@@ -4,7 +4,7 @@ import { api } from '../../lib/api/client';
 import { blobUrl } from '../../lib/blob-url';
 import type { MemberJob } from '@ogm/contracts';
 import type { TicketDetailView } from '../../features/worker-builds/TicketDetail';
-import type { Round } from '../review/RoundReviews';
+import { gameRounds } from '../../features/worker-builds/ticket-rounds';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassEmptyState, GlassOrb, GlassPinnedNav } from '../../components/glass';
@@ -75,13 +75,7 @@ export function ActivityScreen() {
   );
   const artifacts = useQueries({
     queries: roundRequests.map(({ gameId, page }) => ({
-      queryKey: ['activity-artifacts', creatorId, gameId, page],
-      enabled: Boolean(creatorId),
-      queryFn: () =>
-        api<{ rounds: Round[] }>(
-          `/games/${encodeURIComponent(gameId)}/review-rounds?includeGameplay=1&activity=1&activityOffset=${page * 20}`,
-        ),
-      retry: false,
+      ...gameRounds(gameId, creatorId, page),
       refetchInterval: workers.activity.length > 0 ? 60_000 : 300_000,
     })),
   });

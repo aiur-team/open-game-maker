@@ -16,3 +16,14 @@ export const ticketRounds = (
   refetchInterval: 30_000,
   retry: false as const,
 });
+
+/** One page of a game's newest review rounds, answered or open. */
+export const gameRounds = (gameId: string | undefined, creatorId: string | undefined, page = 0) => ({
+  queryKey: ['activity-artifacts', creatorId, gameId, page],
+  enabled: Boolean(creatorId && gameId),
+  queryFn: () =>
+    api<{ rounds: Round[] }>(
+      `/games/${encodeURIComponent(gameId!)}/review-rounds?includeGameplay=1&activity=1&activityOffset=${page * 20}`,
+    ),
+  retry: false as const,
+});
