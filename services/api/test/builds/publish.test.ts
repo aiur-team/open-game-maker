@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,42 +15,19 @@ import { getDesignRuntime } from '../../src/design/routes.js';
 import { appendTransaction, resolveBranch } from '../../src/design/store.js';
 import { BadArchive, untarGz } from '../../src/builds/untar.js';
 import { tarGz } from '../../src/internal/tarball.js';
-import { builtFiles, CHECK_ID, completeRun, gamesHost, ids, jobState, SECRET, SHA, TICKET, world } from './fixtures.js';
-
-const archiveOf = (dir: string) => execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', dir, '.']);
-
-async function upload(app: ReturnType<typeof world>['app'], body: Buffer, headers: Record<string, string> = {}) {
-  const sha = headers['x-gm-sha'] ?? SHA;
-  let checkId = CHECK_ID;
-  if (/^[0-9a-f]{40}$/.test(sha)) {
-    const response = await app.request(`http://127.0.0.1:4000/internal/jobs/by-ticket/${TICKET}/publish-checks`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${SECRET}`, 'x-gm-sha': sha, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        gitSha: sha,
-        artifactSha256: createHash('sha256').update(body).digest('hex'),
-        surface: 'game',
-        sizes: [],
-        checks: [
-          { name: 'pnpm run build', result: 'passed' },
-          { name: 'pnpm run test', result: 'passed' },
-        ],
-      }),
-    });
-    if (response.ok) checkId = ((await response.json()) as { id: string }).id;
-  }
-  return app.request(`http://127.0.0.1:4000/internal/jobs/by-ticket/${TICKET}/build`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${SECRET}`,
-      'x-gm-sha': SHA,
-      'x-gm-check-id': checkId,
-      'content-type': 'application/gzip',
-      ...headers,
-    },
-    body,
-  });
-}
+import {
+  archiveOf,
+  builtFiles,
+  completeRun,
+  gamesHost,
+  ids,
+  jobState,
+  SECRET,
+  SHA,
+  TICKET,
+  upload,
+  world,
+} from './fixtures.js';
 
 function builds(deps: ReturnType<typeof world>['deps']) {
   return deps.db.select().from(schema.builds).all();
@@ -73,36 +49,6 @@ describe('publishing a merged build', () => {
     expect(builds(deps)).toEqual([expect.objectContaining({ status: 'failed' })]);
     expect(latestBuildId(deps)).not.toBeNull();
     expect(deps.db.select().from(schema.releases).all()).toEqual([]);
-  });
-
-  // Kevin renamed Blobs to "Blobs VS Blocks" in its manifest, but the games list kept the record's old title. A tested
-  // main build now carries the manifest title to the record, and the slug (links, `gm publish blobs`) never moves.
-  it('takes the title from a tested main build and keeps the slug', async () => {
-    const { deps, app } = world();
-    deps.sqlite.prepare("UPDATE games SET title = 'Old name' WHERE id = ?").run(ids.game);
-    const before = deps.sqlite
-      .prepare<[string], { slug: string }>('SELECT slug FROM games WHERE id = ?')
-      .get(ids.game)!;
-    completeRun(deps);
-    const response = await upload(app, archiveOf(builtFiles()));
-    expect(response.status).toBe(201);
-    const after = deps.sqlite
-      .prepare<[string], { title: string; slug: string }>('SELECT title, slug FROM games WHERE id = ?')
-      .get(ids.game)!;
-    expect(after).toEqual({ title: 'Fixture', slug: before.slug });
-  });
-
-  it('leaves the title alone for an untested legacy upload', async () => {
-    const { deps, app } = world();
-    deps.sqlite.prepare("UPDATE games SET title = 'Old name' WHERE id = ?").run(ids.game);
-    completeRun(deps);
-    const response = await upload(app, archiveOf(builtFiles()), { 'x-gm-check-id': '' });
-    expect(response.status).toBe(201);
-    expect(
-      deps.sqlite.prepare<[string], { title: string }>('SELECT title FROM games WHERE id = ?').get(ids.game),
-    ).toEqual({
-      title: 'Old name',
-    });
   });
 
   it('refuses a different archive for a passing record at the same commit', async () => {

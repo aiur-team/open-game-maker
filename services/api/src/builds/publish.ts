@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { schema } from '@ogm/db';
 import { buildDir, markComplete, precompressBuild } from '@ogm/games-host/layout';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
 import { budgetDefaults } from '../budget/accounts.js';
 import type { AppDeps } from '../app/types.js';
@@ -25,6 +25,7 @@ import {
 } from '../releases/release-check-store.js';
 import { withArtifactMutation } from './artifact-lock.js';
 import { BuildCacheError, completeBuildCache } from './cache-plan.js';
+import { buildListing, carryManifestTitle } from './build-listing.js';
 import { BadArchive, untarGz } from './untar.js';
 import { makeDisplayImages, type DisplayImage } from './display-images.js';
 import {
@@ -235,24 +236,8 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     design.stream.publish(published.branchId, published.switchTx.transaction);
     // Old hooks can preserve an editor build without making it playable.
     await updateBuild(deps, release, published.buildId, checkId ? 'tested' : 'failed');
-    const game = deps.db
-      .select({ visibility: schema.games.visibility, releaseState: schema.games.releaseState })
-      .from(schema.games)
-      .where(eq(schema.games.id, job.gameId))
-      .get();
-    const branch = deps.db
-      .select({ name: schema.branches.name })
-      .from(schema.branches)
-      .where(eq(schema.branches.id, published.branchId))
-      .get();
-    // The games list shows the record's title: a tested main build carries the game's own name from its manifest. The
-    // slug stays, so links and `gm publish <slug>` keep working (a renamed Blobs stayed "Blobs" for days, 2026-12-23).
-    if (checkId && branch?.name === 'main')
-      deps.db
-        .update(schema.games)
-        .set({ title: manifest.title })
-        .where(and(eq(schema.games.id, job.gameId), ne(schema.games.title, manifest.title)))
-        .run();
+    const { game, branch } = buildListing(deps, job.gameId, published.branchId);
+    if (checkId && branch?.name === 'main') carryManifestTitle(deps, job.gameId, manifest.title);
     let publishResult: 'pending' | 'published' | 'skipped' | 'skipped_private' | 'failed' =
       checkId &&
       game?.visibility === 'private' &&
