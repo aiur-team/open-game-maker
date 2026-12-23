@@ -38,15 +38,10 @@
 .mf .mf-body.is-long {
   --mf-head-clear: 70px;
   --mf-rows-top: 90px;
-  --mf-rows-fade:
-    linear-gradient(to bottom, transparent var(--mf-head-clear), var(--ogm-ground-night) var(--mf-rows-top)) top / 100%
-      50% no-repeat,
-    linear-gradient(to top, transparent var(--mf-foot-clear), var(--ogm-ground-night) calc(var(--mf-foot-clear) * 1.7))
-      bottom / 100% 50.1% no-repeat;
   scroll-padding: var(--mf-rows-top) 0 116px;
   clip-path: inset(var(--mf-head-clear) 0 var(--mf-foot-clear));
-  -webkit-mask: var(--mf-rows-fade);
-  mask: var(--mf-rows-fade);
+  -webkit-mask: var(--ogm-menu-rows-fade);
+  mask: var(--ogm-menu-rows-fade);
   transition: --mf-foot-clear 0.2s;
 }
 .mf .mf-body.is-long:has(+ .mf-foot:not(.is-end)) {

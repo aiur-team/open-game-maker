@@ -505,3 +505,10 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 .task-screen .ring {
   background: conic-gradient(var(--access-art-22) var(--p), color-mix(in srgb, var(--access-art-22) 18%, #0000) 0);
 }
+.mf .mf-body.is-long {
+  --ogm-menu-rows-fade:
+    linear-gradient(to bottom, transparent var(--mf-head-clear), var(--ogm-ground-night) var(--mf-rows-top)) top / 100%
+      50% no-repeat,
+    linear-gradient(to top, transparent var(--mf-foot-clear), var(--ogm-ground-night) calc(var(--mf-foot-clear) * 1.7))
+      bottom / 100% 50.1% no-repeat;
+}
