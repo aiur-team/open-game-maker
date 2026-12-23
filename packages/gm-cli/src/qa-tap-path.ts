@@ -27,7 +27,7 @@ async function continuesSave(page: Page, places: readonly Locator[]): Promise<bo
   return restored && !(await firstShown(page, places, SAVED_WAIT_MS));
 }
 
-/** Types a short plain name on OGM's keyboard or in the game's own text field: a phone can type nowhere else. */
+/** Types a short plain name in OGM's field or in the game's own: a phone can type nowhere else. */
 async function typeText(page: Page, game: GameFrame, text: string, timeout: number): Promise<void> {
   if (!/^[A-Za-z0-9][A-Za-z0-9 '-]{0,23}$/u.test(text))
     throw new Error('type: takes up to 24 plain letters, digits, spaces, hyphens and apostrophes');
@@ -35,12 +35,15 @@ async function typeText(page: Page, game: GameFrame, text: string, timeout: numb
   const field = game.getByRole('textbox').filter({ visible: true }).first();
   if (await continuesSave(page, [keyboard, field])) return;
   const end = Date.now() + timeout;
-  if ((await firstShown(page, [keyboard, field], timeout)) === field) {
+  const shown = await firstShown(page, [keyboard, field], timeout);
+  const input = shown === field ? field : keyboard.locator('input');
+  if (shown === field || (await input.count())) {
     /* Not pressSequentially: it can move the caret to the start of a field that already holds text. */
-    await field.focus({ timeout });
+    await input.focus({ timeout });
     await page.keyboard.type(text);
     return;
   }
+  /* An app from before #3833 has letters for everybody and no field. */
   for (const letter of text) {
     const key = new RegExp(`^${letter === ' ' ? 'space' : letter}$`, 'iu');
     await keyboard.getByRole('button', { name: key }).tap({ timeout: Math.max(1_000, end - Date.now()) });

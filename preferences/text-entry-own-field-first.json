@@ -1,0 +1,16 @@
+{
+  "id": "text-entry-own-field-first",
+  "date": "2026-12-23",
+  "quote": "So whatever on-screen keyboard input layer we shipped, it was probably meant to fix input for games with only controller, but ended up kind of breaking mobile. So we need to make sure that Open Game Maker has clear separation between mobile and when a controller is the only way to enter text.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3833",
+  "scope": "all",
+  "topic": "text-entry.own-field",
+  "value": "on a phone or a computer the player types into the game's own field with the device's keyboard; the host's text entry opens for a name only when a controller is in use",
+  "owner_ticket": 3833,
+  "check": {
+    "kind": "review-only",
+    "reason": "Each game draws its own field, and only a real phone shows whether a tap on it brings up the keyboard."
+  },
+  "status": "active",
+  "compatible_with": ["text-entry-letters-controller-only", "single-text-field", "keyboard-never-covers"]
+}

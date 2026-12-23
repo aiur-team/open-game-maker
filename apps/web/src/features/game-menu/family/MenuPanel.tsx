@@ -10,6 +10,7 @@ import {
 
 import { GlassOrb, GlassPinnedNav, GlassSheet } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
+import { MenuLongBody } from './MenuLongBody';
 import './menu-family.css';
 import './menu-pinned-nav.css';
 
@@ -48,7 +49,8 @@ export function MenuShade({ label, hidden, ...props }: ComponentPropsWithoutRef<
 /**
  * The family's panel (ticket 2155). The root is only as big as its rows and is centred; its top edge then stays put, so
  * Sound and every sub-page (`onBack` set) grow it downward until all their rows show (ticket 3745). The space above it
- * gives way only to a list that would not fit below, and a sub-page is never smaller than the root.
+ * gives way only to a list that would not fit below, and a sub-page is never smaller than the root. With `moreLabel` it
+ * gives way only once the player asks for more (`MenuLongBody`).
  */
 export function MenuPanel({
   label,
@@ -59,6 +61,7 @@ export function MenuPanel({
   wide,
   bare,
   modal = true,
+  moreLabel,
   children,
   ...props
 }: {
@@ -71,6 +74,8 @@ export function MenuPanel({
   /** The child draws its own head (the bug composer). */
   bare?: boolean;
   modal?: boolean;
+  /** Names the button that opens a page longer than the screen. */
+  moreLabel?: string;
   children: ReactNode;
   id?: string;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
@@ -91,14 +96,11 @@ export function MenuPanel({
     if (element.offsetHeight > 0) setRootHeight(element.offsetHeight);
   }, [sub, children, viewport, rootHeight]);
   const top = rootHeight ? Math.max(10, Math.round((viewport - rootHeight) / 2)) : undefined;
+  const place = top ? ({ '--mf-top': `${top}px` } as React.CSSProperties) : undefined;
 
   return (
     <>
-      <div
-        className="mf-lead"
-        aria-hidden
-        style={top ? ({ '--mf-top': `${top}px` } as React.CSSProperties) : undefined}
-      />
+      <div className="mf-lead" aria-hidden style={place} />
       <GlassSheet
         {...props}
         {...(modal ? dialogAttributes(label) : {})}
@@ -106,7 +108,7 @@ export function MenuPanel({
         className={`mf mf-panel${wide ? ' is-wide' : ''}${className ? ` ${className}` : ''}`}
         data-part={sub ? undefined : 'panel'}
         data-studio-menu-boundary
-        style={{ minHeight: sub ? rootHeight : undefined }}
+        style={{ ...place, minHeight: sub ? rootHeight : undefined }}
       >
         {bare ? (
           children
@@ -120,7 +122,11 @@ export function MenuPanel({
               ) : null}
               <h2>{title}</h2>
             </GlassPinnedNav>
-            <div className="mf-body">{children}</div>
+            {moreLabel ? (
+              <MenuLongBody moreLabel={moreLabel}>{children}</MenuLongBody>
+            ) : (
+              <div className="mf-body">{children}</div>
+            )}
           </>
         )}
       </GlassSheet>
