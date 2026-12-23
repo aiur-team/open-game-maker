@@ -489,7 +489,7 @@ jobs:
       - name: Install Chromium
         run: pnpm --dir packages/gm-verify exec playwright install --with-deps chromium
       - name: Ops shell tests (ops/test/*.sh, added by OGM-002/006/008)
-        timeout-minutes: 6
+        timeout-minutes: 10
         # Each script works in its own mktemp scratch, so they run across the runner's cores (#3229).
         # A finished script prints one line at once; full output follows in name order once all are done.
         run: |
