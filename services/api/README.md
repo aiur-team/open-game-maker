@@ -34,6 +34,9 @@ whose target port is `OGM_API_PORT`, and keep it secret-gated (`/internal/*` che
 `OGM_INTERNAL_TOKEN`). That domain is internet-reachable, unlike the loopback listener on the NUC, so the token is the
 only gate. Set `OGM_ASSET_CDN_ROOT` (#3584) in the prod service env once that change lands.
 `ops/railway/compose-test.sh` is the local two-container check.
+Prod serves only what `src/app/roles.ts` lists. Of the admin's pages that is the account list, invitations and early access.
+A bug report filed on prod is stored there with its replay and starts nothing: the inbox, agents and repair jobs are on the
+studio, which does not copy these reports yet (#3723).
 Temporary game-scope tickets reserve their full hard cap against the creator and the platform cap before dispatch. The reservation
 stays charged for each day the worker may run, including its confirmed stop day; cleanup retains it if cancellation
 cannot be confirmed. This is conservative when exact draft usage is unavailable.

@@ -32,10 +32,10 @@ function mountedRoutePath(prefix: string, routePath: string): string {
 }
 
 // Mounts every `<root>/<context>/routes.<ext>` in name order. Its default export is a Hono app,
-// mounted at `export const prefix` or `/api/v1/<context>`; an optional `setup(deps)` runs first
+// mounted at `export const prefix` or `/api/v1/<context>`; an optional `setup(deps, role)` runs first
 // (resolver registration, event subscriptions). Nothing else under a context can mount.
-// With a role, only the contexts roles.ts gives that role mount; prod also refuses byte routes and the writes of
-// read-only contexts. Without one (tests on a temporary root), every context but the prod-only ones mounts.
+// With a role, only the contexts roles.ts gives that role mount; prod also refuses byte routes and every route
+// roles.ts does not allow it. Without one (tests on a temporary root), every context but the prod-only ones mounts.
 export async function scanRoutes(
   app: Hono<ApiBindings>,
   opts: { deps: AppDeps; root?: URL; role?: ApiRole },
@@ -86,7 +86,7 @@ export async function scanRoutes(
         if (!prodAllowsRoute(context, route.method, route.routePath))
           app.on(route.method, route.path, (c) => c.notFound());
     }
-    (module.setup as ((deps: AppDeps) => void) | undefined)?.(opts.deps);
+    (module.setup as ((deps: AppDeps, role?: ApiRole) => void) | undefined)?.(opts.deps, opts.role);
     app.route(prefix, module.default as Hono<ApiBindings>);
     for (const route of routes) mountedRoutes.set(route.key, mountedFile);
     mounted.push({ prefix, file: mountedFile });
