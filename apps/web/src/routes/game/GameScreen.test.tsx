@@ -459,7 +459,7 @@ describe('GameScreen', () => {
     let finishSceneGrant!: (value: { grant: string }) => void;
     editorApi.requestSceneGrant.mockReturnValueOnce(new Promise((resolve) => (finishSceneGrant = resolve)));
     renderGame('/g/game?build=draft');
-    await waitFor(() => expect(editorApi.getBuildDesign).toHaveBeenCalledWith('game', 'published'));
+    await waitFor(() => expect(editorApi.getBuildDesign.mock.lastCall?.[1]).toMatchObject({ id: 'release' }));
     await waitFor(() => expect(editorApi.requestSceneGrant).toHaveBeenCalledWith('game', 'published'));
     expect(host.mountGameFrame).not.toHaveBeenCalled();
     await act(async () => finishSceneGrant({ grant: 'scene-grant' }));
@@ -479,7 +479,7 @@ describe('GameScreen', () => {
     editorApi.getOptionalPublished
       .mockResolvedValueOnce({ available: true, modified: true, value: { buildId: 'old' } })
       .mockResolvedValue({ available: true, modified: true, value: { buildId: 'new' } });
-    editorApi.getBuildDesign.mockImplementation(async (_game: string, buildId: string) => ({
+    editorApi.getBuildDesign.mockImplementation(async (_game: string, { buildId }: { buildId: string }) => ({
       rev: 0,
       buildId,
       doc: { schemaVersion: 1, globals: {}, entities: {} },
@@ -502,7 +502,7 @@ describe('GameScreen', () => {
     editorApi.getOptionalPublished
       .mockResolvedValueOnce({ available: true, modified: true, value: { buildId: 'old' } })
       .mockImplementationOnce(() => new Promise((resolve) => (finishRefresh = resolve)));
-    editorApi.getBuildDesign.mockImplementation(async (_game: string, buildId: string) => ({
+    editorApi.getBuildDesign.mockImplementation(async (_game: string, { buildId }: { buildId: string }) => ({
       rev: 0,
       buildId,
       doc: { schemaVersion: 1, globals: {}, entities: {} },
@@ -523,7 +523,7 @@ describe('GameScreen', () => {
     });
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ buildId: 'new' })));
     await act(async () => finishRefresh({ available: true, modified: true, value: { buildId: 'stale' } }));
-    await waitFor(() => expect(editorApi.getBuildDesign).toHaveBeenCalledWith('game', 'stale'));
+    await waitFor(() => expect(editorApi.getBuildDesign).toHaveBeenCalledWith('game', { buildId: 'stale' }));
     expect(client.getQueryData<{ snapshot: { buildId: string } }>(key)?.snapshot.buildId).toBe('new');
   });
 
@@ -607,7 +607,7 @@ describe('GameScreen', () => {
     editorApi.getOptionalPublished
       .mockResolvedValueOnce({ available: true, modified: true, value: { buildId: 'old' } })
       .mockImplementationOnce(() => new Promise((resolve) => (finishRefresh = resolve)));
-    editorApi.getBuildDesign.mockImplementation(async (_game: string, buildId: string) => ({
+    editorApi.getBuildDesign.mockImplementation(async (_game: string, { buildId }: { buildId: string }) => ({
       rev: 0,
       buildId,
       doc: { schemaVersion: 1, globals: {}, entities: {} },
@@ -692,7 +692,7 @@ describe('GameScreen', () => {
       doc: { schemaVersion: 1, globals: {}, entities: {} },
     });
     renderGame('/g/game?mode=play&build=draft&slice=1');
-    await waitFor(() => expect(editorApi.getBuildDesign).toHaveBeenCalledWith('game', 'published'));
+    await waitFor(() => expect(editorApi.getBuildDesign.mock.lastCall?.[1]).toMatchObject({ id: 'release' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible());
     expect(screen.getByRole('button', { name: 'Try again' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
     expect(host.mountGameFrame).not.toHaveBeenCalled();
