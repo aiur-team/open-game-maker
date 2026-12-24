@@ -4,6 +4,8 @@ export interface PhoneField {
   caret: number;
   capitals: string;
   action: string;
+  /** The page wants no suggestions, so Android hands over each letter by itself. */
+  plain: boolean;
 }
 
 export interface PhoneKeyDrawing {
@@ -55,6 +57,7 @@ export function phoneEdits(): void {
         caret: field.selectionStart ?? field.value.length,
         capitals: field.getAttribute('autocapitalize') ?? 'sentences',
         action: field.getAttribute('enterkeyhint') ?? 'return',
+        plain: field.getAttribute('autocomplete') === 'off',
       };
     },
     /** A key as Safari on an iPhone reports it, without a code. Answers whether the page leaves it to the field. */

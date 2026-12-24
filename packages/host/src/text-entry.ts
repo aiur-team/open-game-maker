@@ -164,6 +164,17 @@ function acceptedCharacters(characters: readonly string[], keepsCase: boolean) {
   return { find, fit };
 }
 
+/** Cuts the newest letters of a text that is too long, which stand before the caret, and answers what they were. */
+function cut(before: string[], after: string[], length: number): string {
+  // A phone sets a space behind the word that it suggests. That one goes before any letter does.
+  for (const part of [after, before]) {
+    while (part.at(-1) === ' ' && before.length + after.length > length) part.pop();
+    if (part.length) break;
+  }
+  after.splice(length);
+  return before.splice(length - after.length).join('');
+}
+
 /** State and input for both the browser and native Player renderers. */
 export function createTextEntry(options: TextEntryOptions) {
   // Names and initials can turn to small letters, though they ask for capitals.
@@ -178,6 +189,7 @@ export function createTextEntry(options: TextEntryOptions) {
   let lowercase = false;
   let page: KeyPage = 'letters';
   const value: string[] = [];
+  const surplus = { text: '' };
 
   function type(character: string, prefill = false): TextEntryEffect | undefined {
     const allowed = find(character);
@@ -187,13 +199,10 @@ export function createTextEntry(options: TextEntryOptions) {
     return 'type';
   }
 
-  /**
-   * Takes over what the player's own keyboard left in the field, with the caret behind the newest letters: they are the
-   * ones that go when the text is too long. Answers where the caret belongs in the text that stays.
-   */
+  /** Takes over what the player's own keyboard left in the field, and answers where the caret belongs in what stays. */
   function edit(text: string, caret = text.length): number {
-    const after = fit(text.slice(caret)).slice(0, options.maxLength);
-    const before = fit(text.slice(0, caret)).slice(0, options.maxLength - after.length);
+    const [before, after] = [fit(text.slice(0, caret)), fit(text.slice(caret))];
+    surplus.text = cut(before, after, options.maxLength);
     value.splice(0, value.length, ...before, ...after);
     return before.join('').length;
   }
@@ -249,6 +258,7 @@ export function createTextEntry(options: TextEntryOptions) {
     get value() {
       return value.join('');
     },
+    surplus,
     get full() {
       return value.length >= options.maxLength;
     },

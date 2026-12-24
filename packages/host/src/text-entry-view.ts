@@ -43,7 +43,7 @@ export function mountTextEntry(
     confirm,
     onEdit: (text, caret) => {
       const kept = model.edit(text, caret);
-      view.showValue(model.value, model.full, kept);
+      view.showValue(model.value, model.full, kept, model.surplus.text);
     },
     onSelect: (index) => handle(model.select(index)),
     onCancel: () => finish(null),
@@ -72,7 +72,7 @@ export function mountTextEntry(
     if (disposed || settled) return;
     settled = true;
     try {
-      onResult(value);
+      onResult(value?.trim() ?? null);
     } finally {
       dispose();
     }

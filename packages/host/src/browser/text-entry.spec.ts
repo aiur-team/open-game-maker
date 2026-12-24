@@ -231,8 +231,12 @@ test('takes a word that a phone keyboard composes once, and in plain letters', a
   }
   await expect(field).toHaveValue('Zo\u00ebbellastar');
   await expect(dialog.locator('.ogm-text-entry-echo')).toBeVisible();
-  await expect(dialog.locator('.ogm-text-entry-echo')).toHaveText('Zoebellast');
+  await expect(dialog.locator('.ogm-text-entry-echo')).toHaveText('Zoebellastar');
+  await expect(dialog.locator('.ogm-text-entry-echo s')).toHaveText('ar');
   await phone.send('Input.insertText', { text: 'Zo\u00ebbellastar' });
+  // The keyboard still counts on its own letters, until the player taps the text or is done.
+  await expect(field).toHaveValue('Zo\u00ebbellastar');
+  await field.tap();
   await expect(field).toHaveValue('Zoebellast');
   await expect(dialog.locator('.ogm-text-entry-echo')).toBeHidden();
   // Android's Done is an Enter that can come before the word is ended.

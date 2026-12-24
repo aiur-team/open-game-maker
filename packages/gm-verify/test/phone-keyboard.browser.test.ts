@@ -73,18 +73,17 @@ describe.each(phones.filter(([, engine]) => existsSync(engine.executablePath()))
     await keyboard.type("é-O'n");
     expect(await name.inputValue()).toBe("Zoe Mé-O'n");
     await keyboard.autocorrect('Müller');
-    expect(await name.inputValue()).toBe('Zoe Müller');
+    expect(await name.inputValue()).toBe('Zoe Müller ');
     await keyboard.enter();
     const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
     expect(seen).toContain('beforeinput:deleteContentBackward');
-    expect(seen).toContain('input:insertReplacementText');
     expect(seen.filter((event) => event === 'keydown:13')).toHaveLength(1);
     if (platform === 'android') {
       expect(seen).toContain('compositionstart');
       expect(new Set(seen.filter((event) => event.startsWith('keydown')))).toEqual(
         new Set(['keydown:229', 'keydown:13']),
       );
-    } else expect(seen).toContain('input:insertText');
+    } else expect(seen).toEqual(expect.arrayContaining(['input:insertText', 'input:insertReplacementText']));
 
     await keyboard.hide();
     await keyboard.waitFor('closed');
