@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { build } from 'esbuild';
 import { chromium, devices, webkit, type Browser } from 'playwright';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 
 import { phoneKeyboard } from '../src/phone-keyboard.js';
 
@@ -52,27 +52,48 @@ describe.each(phones.filter(([, , engine]) => existsSync(engine.executablePath()
     });
     afterAll(() => browser.close());
 
+    /** A box with the keyboard open. `answers` presses Done and reads what the game gets. */
+    async function open(request: object) {
+      const context = await browser.newContext(device);
+      onTestFinished(() => context.close());
+      const page = await context.newPage();
+      const keyboard = await phoneKeyboard(context, page, platform, composes);
+      await page.goto(origin);
+      await page.evaluate((request) => (window as unknown as EntryWindow).ask(request), request);
+      await keyboard.tap(page.locator('dialog input'));
+      await keyboard.waitFor('open');
+      const answers = async () => {
+        await keyboard.enter();
+        await keyboard.waitFor('closed');
+        return page.evaluate(() => (window as unknown as EntryWindow).answers);
+      };
+      return { keyboard, answers };
+    }
+
     /** Gboard took a letter from the full box KEV: for KEVX it offered KEV, which it reached with one delete. */
     test.each([
       [{ kind: 'initials', maxLength: 3 }, 'KEV', 'X', 'KEV'],
       [{ kind: 'name', maxLength: 7 }, 'Zoe Mia', 'x', 'Zoe Mia'],
       [{ kind: 'name', maxLength: 10 }, 'Zoe M', 'x', 'Zoe Mia'],
     ])('a suggestion takes no letter away: %j', async (request, typed, more, answer) => {
-      const context = await browser.newContext(device);
-      const page = await context.newPage();
-      const keyboard = await phoneKeyboard(context, page, platform, composes);
-      await page.goto(origin);
-      await page.evaluate((request) => (window as unknown as EntryWindow).ask(request), request);
-      const field = page.locator('dialog input');
-      await keyboard.tap(field);
-      await keyboard.waitFor('open');
+      const { keyboard, answers } = await open(request);
       await keyboard.type(typed);
       await keyboard.type(more);
       await keyboard.autocorrect(answer.split(' ').at(-1)!);
-      await keyboard.enter();
-      await keyboard.waitFor('closed');
-      expect(await page.evaluate(() => (window as unknown as EntryWindow).answers)).toEqual([answer]);
-      await context.close();
+      expect(await answers()).toEqual([answer]);
+    });
+
+    /** An imported game's own field gave jhJohn, in small letters and out of sight. */
+    test('a name starts with a capital, takes a suggestion in place of the word, and stays in sight', async () => {
+      const { keyboard, answers } = await open({ kind: 'name', maxLength: 18 });
+      await keyboard.typeCarelessly('jhon');
+      expect(keyboard.text).toBe('Jhon');
+      const { top, bottom, free } = await keyboard.room();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(bottom).toBeLessThanOrEqual(free);
+      await keyboard.autocorrect('John');
+      await keyboard.typeCarelessly('mia');
+      expect(await answers()).toEqual(['John Mia']);
     });
   },
 );
