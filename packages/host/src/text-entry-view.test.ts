@@ -97,7 +97,8 @@ it('shows the letters to a controller only, and one field to everybody else (#38
     const entry = open({ ...NAME, initial: 'Marigold' }, input ? { input } : {});
     expect(entry.dialog.className).toContain('ogm-text-entry-typing');
     expect(entry.field.hasAttribute('inert')).toBe(false);
-    expect(document.activeElement).toBe(entry.input);
+    /* On a phone the tap has to give the focus, or a slow one brings no keyboard. */
+    expect(document.activeElement).toBe(input === 'touch' ? document.body : entry.input);
     /* The first letter replaces the given name. A phone shows its keyboard after a tap, and its caret at the end. */
     expect(entry.input.selectionStart).toBe(input === 'touch' ? 8 : 0);
     expect(entry.field.hasAttribute('data-waiting')).toBe(input === 'touch');
@@ -195,6 +196,7 @@ it('takes what is typed or pasted, and shows what a name can keep', () => {
 
 it('leaves a word alone while a phone keyboard composes it, and shows what counts', () => {
   const entry = open({ ...NAME, maxLength: 5 }, { input: 'touch' });
+  entry.tap(entry.input);
   const shown = () => entry.dialog.querySelector('.ogm-text-entry-echo')!.textContent;
   /* Without suggestions most Android keyboards hand over each letter by itself. */
   expect(entry.input.getAttribute('autocomplete')).toBe('off');
@@ -228,6 +230,7 @@ it('leaves a word alone while a phone keyboard composes it, and shows what count
 
 it("takes Android's Done before the word is ended", () => {
   const entry = open(NAME, { input: 'touch' });
+  entry.tap(entry.input);
   entry.type('Zo\u00eb', true);
   expect(entry.press('Enter', { keyCode: 13, isComposing: true }).defaultPrevented).toBe(true);
   expect(entry.result).toHaveBeenCalledExactlyOnceWith('Zoe');

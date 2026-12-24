@@ -4,10 +4,10 @@ import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 import { build } from 'esbuild';
-import { chromium, devices, webkit, type Browser } from 'playwright';
+import { chromium, devices, webkit, type Browser, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 
-import { phoneKeyboard } from '../src/phone-keyboard.js';
+import { phoneKeyboard, type PhoneKeyboard } from '../src/phone-keyboard.js';
 
 /** The app's own text entry on a phone. It writes down every answer. */
 const source = `
@@ -53,14 +53,17 @@ describe.each(phones.filter(([, , engine]) => existsSync(engine.executablePath()
     afterAll(() => browser.close());
 
     /** A box with the keyboard open. `answers` presses Done and reads what the game gets. */
-    async function open(request: object) {
+    async function open(
+      request: object,
+      tap = (page: Page, keyboard: PhoneKeyboard) => keyboard.tap(page.locator('dialog input')),
+    ) {
       const context = await browser.newContext(device);
       onTestFinished(() => context.close());
       const page = await context.newPage();
       const keyboard = await phoneKeyboard(context, page, platform, composes);
       await page.goto(origin);
       await page.evaluate((request) => (window as unknown as EntryWindow).ask(request), request);
-      await keyboard.tap(page.locator('dialog input'));
+      await tap(page, keyboard);
       await keyboard.waitFor('open');
       const answers = async () => {
         await keyboard.enter();
@@ -69,6 +72,20 @@ describe.each(phones.filter(([, , engine]) => existsSync(engine.executablePath()
       };
       return { keyboard, answers };
     }
+
+    test.each(['dialog input', 'dialog .ogm-text-entry-field', 'dialog h2'])(
+      'a slow first tap opens the keyboard: %s',
+      async (place) => {
+        const { keyboard, answers } = await open({ kind: 'initials', maxLength: 3 }, async (page, keyboard) => {
+          // The keyboard comes with the tap, not before it.
+          await page.waitForTimeout(300);
+          expect(keyboard.isOpen).toBe(false);
+          await keyboard.tap(page.locator(place), { slow: true });
+        });
+        await keyboard.type('KEV');
+        expect(await answers()).toEqual(['KEV']);
+      },
+    );
 
     /** Gboard took a letter from the full box KEV: for KEVX it offered KEV, which it reached with one delete. */
     test.each([
