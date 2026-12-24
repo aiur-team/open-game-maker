@@ -1,4 +1,9 @@
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
+
+/** A game's control by the words it shows, or by its accessible name when it shows only an icon (a triangle for Play). */
+export function labelled(game: Pick<Page, 'getByText' | 'getByRole'>, label: string): Locator {
+  return game.getByText(label, { exact: true }).or(game.getByRole('button', { name: label, exact: true }));
+}
 
 /** Resolve reserved host tap steps without searching inside the game iframe. */
 export function hostControl(page: Page, text: string) {

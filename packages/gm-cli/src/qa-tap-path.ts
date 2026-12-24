@@ -1,5 +1,5 @@
 /** Take one step of a game's play path as a player would: in the game's frame, or on OGM's own controls. */
-import { hostControl } from '@ogm/gm-verify';
+import { hostControl, labelled } from '@ogm/gm-verify';
 type Page = Awaited<ReturnType<Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>['newPage']>>;
 type Locator = ReturnType<Page['locator']>;
 type GameFrame = ReturnType<Page['frameLocator']>;
@@ -81,7 +81,7 @@ export async function tapGameStep(page: Page, game: GameFrame, text: string, tim
     return;
   }
   if (!text.startsWith('@')) {
-    await game.getByText(text, { exact: true }).filter({ visible: true }).first().tap({ timeout });
+    await labelled(game, text).filter({ visible: true }).first().tap({ timeout });
     return;
   }
   const coordinates = /^@(0(?:\.\d+)?|1(?:\.0+)?),(0(?:\.\d+)?|1(?:\.0+)?)$/u.exec(text);

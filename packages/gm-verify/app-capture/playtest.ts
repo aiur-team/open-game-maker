@@ -9,7 +9,7 @@ import { serveStatic } from '../src/server';
 import { launch } from '../src/browser';
 import { pageExceededMemory } from '../src/browser-scope';
 import { hasFfmpeg } from '../src/capture';
-import { hostControl } from '../src/qa/host-control';
+import { hostControl, labelled } from '../src/qa/host-control';
 import { encodeReviewClip } from '../src/qa/media';
 import { feelSummary, pacingSummary, type FeelSample } from '../src/probe-trace';
 import {
@@ -177,7 +177,7 @@ async function playOne(
       if (await page.getByRole('button', { name: 'Try again', exact: true }).isVisible())
         throw new Error('the shell gave up loading the game (its load stalled)');
       for (const text of mode.taps) {
-        await (hostControl(page, text) ?? game.getByText(text, { exact: true }).first()).tap({ timeout: 45_000 });
+        await (hostControl(page, text) ?? labelled(game, text).first()).tap({ timeout: 45_000 });
         await page.waitForTimeout(plan.fast ? 300 : 1_200);
       }
       await page.waitForTimeout(plan.fast ? 300 : 2_000);

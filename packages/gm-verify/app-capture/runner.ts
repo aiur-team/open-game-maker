@@ -9,6 +9,7 @@ import { captureFile } from '../../../apps/web/e2e/support/shell-capture-files';
 import { serveStatic } from '../src/server';
 import { launch } from '../src/browser';
 import { pageExceededMemory } from '../src/browser-scope';
+import { labelled } from '../src/qa/host-control';
 import { encodeReviewClip } from '../src/qa/media';
 
 import { gameFrame, openShell } from './open-shell';
@@ -365,7 +366,7 @@ try {
         console.error(`shell capture: play still captured at ${size}`);
         const game = page.frameLocator('.game-frame iframe');
         for (const text of taps) {
-          const target = game.getByText(text, { exact: true }).first();
+          const target = labelled(game, text).first();
           await target.waitFor({ state: 'visible', timeout: 45_000 });
           await measureImages(`before ${text}`);
           await press(target);
