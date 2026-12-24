@@ -98,7 +98,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 
 ### QA and capture
 
-- **Skills:** gm-verify, gm-qa, gm-qa-multiplayer, gm-playtest, gm-reference-qa, gm-performance.
+- **Skills:** gm-verify, gm-qa, gm-qa-multiplayer, gm-qa-mobile, gm-playtest, gm-reference-qa, gm-performance.
 - **Reach for:** Playwright through `gm qa drive` for a solo journey or `gm qa multiplayer` for two accounts. Use `gm look shell --mp4` for local gameplay capture, pixelmatch and LPIPS for look diffs, axe-core for accessibility and web-vitals for performance. Use ffmpeg for review MP4s and gifenc for standalone share GIFs.
 - **Cost and rights:** all free and local.
 
@@ -471,6 +471,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [video-to-game](https://github.com/lovisdotio/video-to-game) — Gameplay clip study and side-by-side compare scripts; fal asset guide · MIT · **in-use** · 2026-11-08 · used by gm-sprite-forge
 - [@modelcontextprotocol/sdk](https://github.com/modelcontextprotocol/typescript-sdk) — MCP SDK; optional transport exposing game manifest as tools · MIT · **available** · 2026-10-21
 - [openai/plugins game-studio](https://github.com/openai/plugins) — 9 web game skills: HUD budgets, playtest checklist, asset pipeline · MIT (declared in plugin.json; no LICENSE file) · **available** · 2026-10-24 · used by gm-verify, gm-ui-hud, gm-input, gm-pack-import
+- [android-emulator-skill](https://github.com/fluxxion82/android-emulator-skill) — adb scripts to boot, map, tap and log an Android emulator; its keyboard script skips the on-screen keyboard · MIT · **reference-only** · 2026-12-23 · read for gm-qa-mobile (v0.10.0, 036a8f9)
 - [blender-game-skills](https://github.com/majidmanzarpour/blender-game-skills) — Blender game-asset skills: gated phases, round-trip checks · ? · **reference-only** · 2026-12-02 · used by gm-3d
 - [blender-skill (6xvl)](https://github.com/6xvl/blender-skill) — Blender agent skill: FBX and weight-painting traps · ? · **reference-only** · 2026-12-02 · used by gm-3d
 - [claude-dev-suite vfx-2d skill](https://skills.lc/claude-dev-suite/claude-dev-suite/claude-dev-suite-claude-dev-suite-skills-gamedev-2d-art-vfx-2d-skill-md) — Community 2D VFX skill; frame counts used as cross-check · ? · **reference-only** · 2026-12-02 · used by gm-vfx
