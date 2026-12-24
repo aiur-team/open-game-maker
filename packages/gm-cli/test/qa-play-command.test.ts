@@ -21,6 +21,7 @@ vi.mock('../src/qa-resume-check.js', async () => (await import('./short-resume-l
 vi.mock('@ogm/gm-verify', () => ({
   acquireSlot,
   hostControl: () => undefined,
+  labelled: (game: { getByText: (text: string) => unknown }, label: string) => game.getByText(label),
   launchWebkit: launch,
   pageExceededMemory,
   watchReviewCrash,
