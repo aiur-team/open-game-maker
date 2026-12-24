@@ -401,6 +401,8 @@ function hostHome(
   return home;
 }
 
+/** The checks that the hook runs after a publish; here each one passes at once. */
+const QA_CHECKS = ['GM', 'GAME_BOOT', 'GAME_PLAY', 'BLOBS_ONLINE', 'GAME_HEALTH_QUEUE'];
 async function publish(argv: string[], options: { home?: string; cwd?: string; env?: Record<string, string> } = {}) {
   const shaIndex = argv.indexOf('--sha');
   fixturePublishedSha = shaIndex >= 0 ? argv[shaIndex + 1]! : git(origin, 'rev-parse', 'refs/heads/main');
@@ -412,10 +414,7 @@ async function publish(argv: string[], options: { home?: string; cwd?: string; e
     BUILD_ARGS_LOG: join(logs, 'args'),
     BUILD_ENV_LOG: join(logs, 'env'),
     OGM_ASSETS_ROOT: join(root, 'assets-local'),
-    OGM_QA_GM: 'true',
-    OGM_QA_GAME_BOOT: 'true',
-    OGM_QA_GAME_PLAY: 'true',
-    OGM_QA_GAME_HEALTH_QUEUE: 'true',
+    ...Object.fromEntries(QA_CHECKS.map((check) => [`OGM_QA_${check}`, 'true'])),
     GITHUB_TOKEN: 'test-token',
     ...options.env,
   };

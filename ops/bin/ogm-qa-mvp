@@ -14,8 +14,9 @@
 # Items: QA sign-in session, catalogue browse, Blobs and Goblin Cellar play (owner, player, maker and admin roles in
 # iPhone WebKit and Android Chromium), chat replies as the QA maker on the Executor, editor, game menu, finished task,
 # ticket and New Game Talk surfaces, an editor reply slower than the public app's proxy allows, dictation and Talk in
-# Chromium and WebKit, two-way voice to the Executor when available, New Game preflight, and the release checklist cases that
-# have no check yet (create-edit-play, Blobs online after reconnect, first playable) or are checked by hand (the chat of an
+# Chromium and WebKit, two-way voice to the Executor when available, New Game preflight, a whole online Blobs match with
+# two accounts and a dropped connection, and the release checklist cases that
+# have no check yet (create-edit-play, first playable) or are checked by hand (the chat of an
 # unfinished task) as unchecked. Each writes logs/<item>.log; the report is
 # $OGM_QA_ROOT/mvp/<sha12>/report.md. A failing item comments on its open "MVP preview check fails: <item>" issue, or
 # files one (needs-triage, agent:parked). qa-hook.env may set OGM_QA_MVP_CHAT_TICKET, the QA ticket for ticket chat.
@@ -269,10 +270,11 @@ else
     --out "$evidence/voice-executor"
   check new-game plain $gm qa new-game-e2e --preflight --sha "$sha"
   unchecked create-edit-play 'no automated create, edit and play check exists yet'
+  # Two accounts play a whole online match in WebKit and Chromium, with one connection dropped on the way.
+  check blobs-online plain "$bin/ogm-qa-blobs-online.ts"
   # Its question stays on the task for the worker, so this one is not repeated on every deploy.
   unchecked chat-open-task "by hand: ops/bin/ogm-qa-chat-session && gm qa chat-e2e ticket --sha $sha --open-job latest"
   # Release checklist cases with no automated check yet stay on the report as unverified, never as a pass.
-  unchecked blobs-online 'no check yet: two accounts, attacks both ways after reconnect (#3379, #3424)'
   unchecked first-playable 'no check yet: a playable build after the planner finishes (#3256)'
   # Keep the existing MVP checks ahead of the potentially long all-game and catalogue sweeps. The supplemental
   # hook runs its every-deploy checks first and excludes the games whose role matrix was already attempted above.

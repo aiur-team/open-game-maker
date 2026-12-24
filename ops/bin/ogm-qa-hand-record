@@ -6,7 +6,7 @@
 #        ogm-qa-hand-record <sha> <item> --by <who> --waived <reason>
 #
 #   <sha>    the full SHA that was checked; the preview must serve it now
-#   <item>   chat-executor, voice-executor, chat-ticket or executor-notify
+#   <item>   chat-executor, voice-executor, chat-ticket, executor-notify or blobs-online
 #   --by     who checked it, or who decided to go without the check
 #   --proof  a picture, recording or log of the check; it is copied beside the record
 #   --waived nobody checked it, and why this version may go out all the same. The report and the deploy call it waived

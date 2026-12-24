@@ -65,7 +65,7 @@ assert_every_deploy() {
   for name in phone-performance paid-apis app-routes test-games; do
     assert_grep "exit=0 qa-$name" "$scratch/out"
   done
-  for name in game-health voice-e2e voice-webkit-e2e new-game-preflight; do
+  for name in game-health voice-e2e voice-webkit-e2e new-game-preflight blobs-online; do
     assert_grep "skip qa-$name:" "$scratch/out"
   done
 }
