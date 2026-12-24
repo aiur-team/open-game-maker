@@ -17,6 +17,7 @@ const createRoomBody = z
     ownerId: z.string().min(1),
     initialPhase: z.enum(['playing', 'editing']).optional(),
     maxPlayers: z.number().int().optional(),
+    minPlayers: z.number().int().min(1).optional(),
     /* Protocol 2 room options (#497 §4.7). All optional: a v1 create is byte-identical to today's. */
     protocol: z.union([z.literal(1), z.literal(2)]).optional(),
     teams: TeamPolicySchema.optional(),

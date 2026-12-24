@@ -47,6 +47,7 @@ export async function createRoom(
     buildId: string;
     initialPhase?: RoomRow['initialPhase'];
     maxPlayers?: number;
+    minPlayers?: number;
     protocol?: 1 | 2;
     teams?: 'none' | 'alternate';
     spectators?: 'off' | 'on';
@@ -123,6 +124,7 @@ export async function createRoom(
           buildId: input.buildId,
           ownerId: principal.userId,
           maxPlayers,
+          ...(input.minPlayers === undefined ? {} : { minPlayers: input.minPlayers }),
           ...(input.initialPhase === undefined ? {} : { initialPhase }),
           ...(input.protocol === undefined ? {} : { protocol: input.protocol }),
           ...(input.teams === undefined ? {} : { teams: input.teams }),

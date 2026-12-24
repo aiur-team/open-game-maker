@@ -11,6 +11,7 @@ type Options = {
   branchId: string;
   buildId?: string;
   authorityMode?: AuthorityMode;
+  minPlayers?: number;
   roomId?: string;
   activate(room: CreatedRoom, signal: AbortSignal): Promise<void>;
   leave(): Promise<void>;
@@ -52,6 +53,7 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
           branchId: options.branchId,
           buildId: options.buildId,
           maxPlayers: request.payload.maxPlayers,
+          ...(options.minPlayers === undefined ? {} : { minPlayers: options.minPlayers }),
           protocol: PROTOCOL_VERSION,
           requireMatch: true,
           initialPhase: 'playing',

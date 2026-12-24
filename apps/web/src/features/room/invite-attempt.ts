@@ -12,6 +12,7 @@ type InviteAttempt = {
   branchId: string;
   buildId: string;
   maxPlayers: number;
+  minPlayers?: number;
   authorityMode?: AuthorityMode;
   initialPhase: 'editing' | 'playing';
   roomId?: string;
@@ -21,13 +22,22 @@ type InviteAttempt = {
   onRoomCreated?: RoomCreated;
 };
 
-async function createRoom({ gameId, branchId, buildId, maxPlayers, authorityMode, initialPhase }: InviteAttempt) {
+async function createRoom({
+  gameId,
+  branchId,
+  buildId,
+  maxPlayers,
+  minPlayers,
+  authorityMode,
+  initialPhase,
+}: InviteAttempt) {
   return api<CreatedRoom>(`/games/${encodeURIComponent(gameId)}/rooms`, {
     method: 'POST',
     json: {
       branchId,
       buildId,
       maxPlayers,
+      ...(minPlayers === undefined ? {} : { minPlayers }),
       protocol: PROTOCOL_VERSION,
       initialPhase,
       ...(authorityMode ? { mode: authorityMode } : {}),

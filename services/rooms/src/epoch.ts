@@ -41,10 +41,15 @@ export function resumeAt(clock: EpochClock, now: number): EpochClock {
   return { startAt: clock.startAt + (now - clock.pausedAt), pausedAt: 0 };
 }
 
-/** Every occupied, connected, non-forfeited seat is ready, and at least one such seat exists. */
-export function canStart(seats: readonly SeatReadiness[]): boolean {
+/** Every occupied, connected, non-forfeited seat is ready, and at least `minPlayers` (one, unless a game says more) such seats exist. */
+export function canStart(seats: readonly SeatReadiness[], minPlayers = 1): boolean {
   const live = seats.filter((seat) => seat.userId !== '' && seat.connected && !seat.forfeited);
-  return live.length > 0 && live.every((seat) => seat.ready);
+  return live.length >= Math.max(minPlayers, 1) && live.every((seat) => seat.ready);
+}
+
+/** Enough connected players for a match, ready or not: a forced start still needs them. */
+export function hasMinPlayers(seats: readonly SeatReadiness[], minPlayers: number): boolean {
+  return seats.filter((seat) => seat.userId !== '' && seat.connected && !seat.forfeited).length >= minPlayers;
 }
 
 /** A per-seat stream seed: `hash(sharedSeed, seat)`, always minted, so the room never reads a manifest. */

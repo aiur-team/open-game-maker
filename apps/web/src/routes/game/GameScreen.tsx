@@ -971,6 +971,7 @@ export function GameScreen({
     [setSearchParams],
   );
   const roomBuildId = snapshotId ? undefined : runningBuildId;
+  const minPlayers = frameState.manifest?.minPlayers ?? game.data?.minPlayers;
   const room = useRoomRuntime({
     frame: roomGrant && roomGrant.pin.buildId !== frameBuildId.current ? undefined : frameController,
     roomId: snapshotId ? undefined : roomId,
@@ -980,6 +981,7 @@ export function GameScreen({
     branchId: branch,
     buildId: roomBuildId,
     authorityMode: frameState.manifest?.net?.authority,
+    minPlayers,
     activateRoom,
     cancelRoom: () => {
       clearRoomGrant();
@@ -1797,6 +1799,7 @@ export function GameScreen({
       canEdit,
       canViewVersions: verified && me.data?.platformRole === 'qa',
       authorityMode: frameState.manifest?.net?.authority,
+      minPlayers,
       onNavigate: closeMenu,
       onRoomCreated,
       pendingRoom,
@@ -2332,6 +2335,7 @@ export function GameScreen({
         <GameExtras placement="overlay" {...extraProps} />
         <RoomLayer
           showLobby={lobby === 'app'}
+          minPlayers={minPlayers}
           session={room.session}
           gameTitle={game.data?.title ?? ''}
           lastSaveAt={lastSaveAt}

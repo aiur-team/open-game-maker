@@ -24,6 +24,7 @@ type UseRoomRuntimeOptions = {
   branchId?: string;
   buildId?: string;
   authorityMode?: AuthorityMode;
+  minPlayers?: number;
   activateRoom?(room: CreatedRoom): void;
   cancelRoom?(): void;
 };
@@ -78,6 +79,7 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
           branchId: current.branchId,
           buildId: current.buildId,
           authorityMode: current.frame.state?.().manifest?.net?.authority ?? current.authorityMode,
+          ...(current.minPlayers === undefined ? {} : { minPlayers: current.minPlayers }),
           roomId: wasPending ? 'pending' : current.roomId,
           leave: async () => {
             if (wasPending) throw new Error('Room request already in progress');

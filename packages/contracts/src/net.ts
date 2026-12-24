@@ -48,6 +48,8 @@ export const roomManifestFields = {
   net: netManifestSchema.optional(),
   /** Maximum player count declared by the game. */
   maxPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
+  /** Fewest players a match needs; without it one is enough. */
+  minPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
   /** The game's own lobby shows the players, Ready and Start, so the app leaves its room panel out. */
   lobbyInGame: z.boolean().optional(),
 };

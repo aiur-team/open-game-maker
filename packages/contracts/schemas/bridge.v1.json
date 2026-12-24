@@ -6434,6 +6434,7 @@
                       "additionalProperties": false
                     },
                     "maxPlayers": {},
+                    "minPlayers": {},
                     "lobbyInGame": {},
                     "assetBudgets": {},
                     "portable": {},

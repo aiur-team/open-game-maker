@@ -14,6 +14,7 @@ export type GameExtraProps = {
   canEdit?: boolean;
   canViewVersions?: boolean;
   authorityMode?: AuthorityMode;
+  minPlayers?: number;
   onNavigate?: () => boolean | void | Promise<boolean | void>;
   onRoomCreated?: (room: CreatedRoom) => boolean | void | Promise<boolean | void>;
   pendingRoom?: RefObject<PendingRoomInvite | undefined>;

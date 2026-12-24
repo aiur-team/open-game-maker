@@ -7,6 +7,7 @@ type CreateRelayRoom = {
   buildId: string;
   ownerId: string;
   maxPlayers: number;
+  minPlayers?: number;
   initialPhase?: 'playing' | 'editing';
   protocol?: 1 | 2;
   teams?: 'none' | 'alternate';
