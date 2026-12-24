@@ -115,6 +115,10 @@ Patches use unique exact anchors and staging fails if an anchor is absent or rep
   removes the input. While the touch input is active, layouts that forward touches temporarily yield the game area so a
   trusted tap can focus the input on mobile browsers. The latest requested control layout is restored afterwards.
   Owned-data frames do not forward the host requests.
+- Return only Emscripten's `GL.lastError` from `_emscripten_glGetError` without calling `GLctx.getError()`, and cache
+  only `GL_FRAMEBUFFER_COMPLETE` (`36053`) in `_emscripten_glCheckFramebufferStatus` per combination of tracked 2D
+  texture and renderbuffer formats (falling back to `GLctx.checkFramebufferStatus` whenever any attachment is unknown or
+  unsupported).
 - Web Audio constructors are captured by the existing prebuilt audio controller, which applies host volume, mute and
   pause policies. No additional audio implementation is installed by this preset. Sound starts with the first tap, click
   or key press in the game frame. A press the host passes on (its buttons, its touch layer, a controller) starts it too
