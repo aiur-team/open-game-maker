@@ -136,9 +136,11 @@ next ones from there, and once a minute one file tries the Worker again. So a ga
 the NUC is up, and it gets files again after a short loss of the connection.
 `VITE_ASSET_CDN_ROOT` stays unset with this Worker.
 
-A card's file (#3723) needs a pass of its own in `?t=`, which opens nothing else. Production's API puts it into the
-addresses it lists, for people who may see the card. It changes once a week, so a browser downloads each picture once a
-week at most.
+A card's file (#3723) needs a pass of its own in `?t=`, which opens nothing else. The API puts it into the addresses it
+lists, for people who may see the card. An address holds the file's hash and never changes, so a browser downloads each
+picture once, also over many versions of the game (#4099). The Worker keeps the files in Cloudflare's cache too and says
+so with `X-Ogm-Edge: hit`. The studio's list uses these addresses once `OGM_GAMES_CDN_ORIGIN` names the Worker; a file
+that is not uploaded yet, which takes a minute after publishing, comes from the games host.
 
 ### Upload the live games
 

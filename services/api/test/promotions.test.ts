@@ -251,12 +251,10 @@ describe('what prod shows of a game without its folder', () => {
     expect(shown).toMatchObject({ tagline: 'A castle' });
     expect(await read(coverUrl)).toEqual(cover(v1));
     expect((await fetch(coverUrl!.split('?')[0]!)).status).toBe(403);
-    // The same address for days, so that a browser keeps the picture, but not for good.
-    vi.setSystemTime(new Date('2026-12-29T12:00:00.000Z'));
+    // The same address for good, so that a browser never loads a picture again that it has.
+    vi.setSystemTime(new Date('2027-12-29T12:00:00.000Z'));
     expect((await card())!.coverUrl).toBe(coverUrl);
-    vi.setSystemTime(new Date('2027-01-02T12:00:00.000Z'));
-    expect((await fetch(coverUrl!)).status).toBe(403);
-    expect(await read((await card())!.coverUrl)).toEqual(cover(v1));
+    expect(await read(coverUrl)).toEqual(cover(v1));
     await promote(v2);
     expect(await read((await card())!.coverUrl)).toEqual(cover(v2));
     const controls = await app.request(`/api/v1/games/${ids.game}/controls`, { headers: asUser(player.userId) });
@@ -331,6 +329,78 @@ describe('what prod shows of a game without its folder', () => {
     w.studio.sqlite.exec("UPDATE games SET visibility = 'listed'");
     await storePublishedCards(w.studio);
     expect(head).toHaveBeenCalled();
+  });
+});
+
+describe("the studio's own list, for a browser that keeps what it has", () => {
+  async function studioList() {
+    const w = await world();
+    Object.assign(w.studio.config, { gamesCdnOrigin: gamesOrigin, playTokenSecret: SECRET });
+    installUsers(w.studio, [player]);
+    const folder = join(w.studio.config.gamesRoot, ids.game, w.v2.buildId);
+    const { app } = await makeApp(w.studio);
+    const card = async () => {
+      const answer = await app.request('/api/v1/games', { headers: asUser(player.userId) });
+      const { games } = (await answer.json()) as { games: (GameMedia & { id: string })[] };
+      return games.find(({ id }) => id === ids.game)!;
+    };
+    return { ...w, folder, card };
+  }
+  const read = async (url: string | undefined) => (await fetch(url!)).text();
+  const onWorker = (url: string | undefined) => url?.startsWith(`${gamesOrigin}/card/`);
+
+  it('takes the picture and the trailer from the games Worker once they are there, and from this host before', async () => {
+    const { studio, v2, card } = await studioList();
+    const before = await card();
+    expect(before.coverUrl).toContain(v2.buildId);
+    await storePublishedCards(studio);
+    const { coverUrl, trailerUrl } = await card();
+    expect([onWorker(coverUrl), onWorker(trailerUrl)]).toEqual([true, true]);
+    expect([await read(coverUrl), await read(trailerUrl)]).toEqual([
+      `cover of ${v2.buildId}`,
+      `trailer of ${v2.buildId}`,
+    ]);
+  });
+
+  it('keeps the address of a picture that a new version did not change, at once and after its card', async () => {
+    const w = await studioList();
+    const older = join(w.studio.config.gamesRoot, ids.game, w.v1.buildId);
+    writeFileSync(join(older, 'media', 'thumbnail.png'), `cover of ${w.v2.buildId}`);
+    const back = 'UPDATE games SET published_release_id = (SELECT id FROM releases WHERE build_id = ?)';
+    w.studio.sqlite.prepare(back).run(w.v1.buildId);
+    await storePublishedCards(w.studio);
+    const first = await w.card();
+    w.studio.sqlite.prepare(back).run(w.v2.buildId);
+    const second = await w.card();
+    expect(second.coverUrl).toBe(first.coverUrl);
+    // The new trailer is not uploaded yet, so it still comes from this host.
+    expect(onWorker(second.trailerUrl)).toBe(false);
+    await storePublishedCards(w.studio);
+    const third = await w.card();
+    expect(third.coverUrl).toBe(first.coverUrl);
+    expect(onWorker(third.trailerUrl)).toBe(true);
+    expect(third.trailerUrl).not.toBe(first.trailerUrl);
+  });
+
+  it('shows the smaller pictures of the same cover while those of the new version are being made', async () => {
+    const w = await studioList();
+    mkdirSync(join(w.folder, 'media', 'ogm-variants'));
+    const sources = Object.fromEntries(
+      ['avif', 'webp', 'png'].map((type) => {
+        const path = `media/ogm-variants/${createHash('sha256').update(`small ${type}`).digest('hex')}.${type}`;
+        writeFileSync(join(w.folder, path), `small ${type}`);
+        return [type, [320, 640].map((width) => ({ width, path }))];
+      }),
+    );
+    const sidecar = join(w.folder, '.ogm-display.json');
+    writeFileSync(sidecar, JSON.stringify({ images: { 'media/thumbnail.png': { width: 640, height: 360, sources } } }));
+    await storePublishedCards(w.studio);
+    const ready = (await w.card()).coverImage!;
+    expect(await read(ready.sources.avif[0]!.path)).toBe('small avif');
+    // One PNG is enough for a list: every browser that plays the games reads WebP.
+    expect([ready.sources.webp.length, ready.sources.png.length]).toEqual([2, 1]);
+    writeFileSync(sidecar, JSON.stringify({ pending: true }));
+    expect((await w.card()).coverImage).toEqual(ready);
   });
 });
 

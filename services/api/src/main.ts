@@ -129,6 +129,7 @@ const deps: AppDeps = {
     ...roomsConfig(env),
     roomGrantSecret: env.OGM_WS_TOKEN_SECRET,
     gamesOrigin: env.OGM_GAMES_ORIGIN,
+    gamesCdnOrigin: env.OGM_GAMES_CDN_ORIGIN,
     commitInternalUrl: env.OGM_COMMIT_INTERNAL_URL,
     commitServiceToken: env.OGM_COMMIT_SERVICE_TOKEN,
     gameTemplateRef: env.OGM_GAME_TEMPLATE_REF,
