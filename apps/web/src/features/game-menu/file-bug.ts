@@ -1,4 +1,5 @@
 import type { CreateJobRequest } from '@ogm/contracts';
+import { REPORT_LOG_PREFIX } from '@ogm/contracts/browser';
 
 import { BUG_STILLS, type BugCapture, type BugReplay } from './bug-capture';
 import { editJobRequest } from '../build-chat/edit';
@@ -67,11 +68,16 @@ export async function fileBug(
   await attachReportReplay(report, bug.replay);
   bug.signal?.throwIfAborted();
   if (target.owner && !(report && typeof report === 'object' && 'storedOnly' in report)) {
-    const request = editJobRequest(target, `Bug: ${bug.text}\n\nLog:\n${log}`, 'now', `edit:bug-${bug.attempt}`);
+    const request = editJobRequest(target, bug.text, 'now', `edit:bug-${bug.attempt}`);
     const line = `Bug: ${bug.text.replace(/\s+/g, ' ').trim()}`;
     const result = await deps.admit({
       ...request,
-      plan: { ...request.plan, title: line.length > 120 ? `${line.slice(0, 119)}…` : line },
+      plan: {
+        ...request.plan,
+        title: line.length > 120 ? `${line.slice(0, 119)}…` : line,
+        // Two parts: the chat's first message is the player's words alone, and the log goes to it as a file.
+        scope: { included: [bug.text, `${REPORT_LOG_PREFIX}${log}`.slice(0, 4000)], excluded: [] },
+      },
     });
     if (result.kind !== 'accepted' || !('jobId' in result)) throw new Error('bug_not_admitted');
     if (bug.replay && !bug.signal?.aborted) {
