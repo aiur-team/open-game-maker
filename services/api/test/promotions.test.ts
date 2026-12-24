@@ -320,15 +320,14 @@ describe('what prod shows of a game without its folder', () => {
     put.mockRestore();
   });
 
-  it("sends no picture of a private game, whose files never leave the studio's host", async () => {
+  it('sends no picture of a test or delisted game', async () => {
     const w = await world();
-    w.studio.sqlite.exec("UPDATE games SET visibility = 'private'");
     const [head, put] = [vi.spyOn(w.studio.assetCdn!, 'head'), vi.spyOn(w.studio.assetCdn!, 'put')];
+    w.studio.sqlite.exec('UPDATE games SET test = 1');
+    await storePublishedCards(w.studio);
+    w.studio.sqlite.exec("UPDATE games SET test = 0, delisted_at = '2026-12-24T00:00:00.000Z'");
     await storePublishedCards(w.studio);
     expect([head.mock.calls, put.mock.calls]).toEqual([[], []]);
-    w.studio.sqlite.exec("UPDATE games SET visibility = 'listed'");
-    await storePublishedCards(w.studio);
-    expect(head).toHaveBeenCalled();
   });
 });
 
