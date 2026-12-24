@@ -59,3 +59,6 @@ keyboard, so it proves nothing. Tap a box where a player would, in its middle: t
   press with 300 ms before you call it a fault.
 - It takes up to 6 GB in `ogm-heavy.slice` and does not start with less than 13 GB available, so that 8 GB stay free.
 - One phone at a time, for one check at a time.
+
+Start with the preferred tools for [QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).
