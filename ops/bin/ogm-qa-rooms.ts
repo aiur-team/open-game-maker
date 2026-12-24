@@ -8,7 +8,7 @@ import { parseEnv } from 'node:util';
 import { transferLine, watchTransfer } from '../../packages/gm-cli/src/qa-transfer.ts';
 import { MUTED_AUDIO_ENV } from '../../packages/gm-verify/src/mute.ts';
 import { acquireSlot } from '../../packages/gm-verify/src/semaphore.ts';
-import { seated, start } from '../../skills/gm-qa-multiplayer/journeys/blobs.mjs';
+import { gameFrame, seated, start } from '../../skills/gm-qa-multiplayer/journeys/blobs.mjs';
 import { qaAppOrigin } from './qa-app-origin.ts';
 
 const require = createRequire(join(import.meta.dirname, '../../packages/gm-verify/package.json'));
@@ -114,8 +114,8 @@ async function ready(page: Page, game: Game): Promise<void> {
   await button.and(page.locator('[aria-pressed="true"]')).waitFor();
 }
 
-async function create(page: Page, app: string, game: Game): Promise<{ code: string; roomId: string; url: string }> {
-  await openMore(page);
+/** Press what makes a room, and read the code and link that the app then asks for. */
+async function invited(page: Page, app: string, press: () => Promise<void>) {
   const [response] = await Promise.all([
     page.waitForResponse((response) => {
       const url = new URL(response.url());
@@ -125,7 +125,7 @@ async function create(page: Page, app: string, game: Game): Promise<{ code: stri
         response.request().method() === 'POST'
       );
     }),
-    page.getByRole('button', { name: 'Invite', exact: true }).click(),
+    press(),
   ]);
   if (response.status() !== 201) throw new Error('invitation was not created');
   const path = new URL(response.url()).pathname;
@@ -134,12 +134,29 @@ async function create(page: Page, app: string, game: Game): Promise<{ code: stri
   const invite = new URL(url);
   if (!/^\d{4}$/u.test(code) || invite.origin !== app || !/^\/join\/[^/]+$/u.test(invite.pathname))
     throw new Error('missing code or invite URL');
-  const dialog = page.getByRole('dialog', { name: 'Invite', exact: true });
-  await dialog.getByText(code, { exact: true }).waitFor();
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-  await joinedRoom(page, game, roomId, 1);
-  if (!game.lobbyInGame) await lobby(page, game).getByRole('button', { name: 'Start', exact: true }).waitFor();
   return { code, roomId, url };
+}
+
+async function create(page: Page, app: string, game: Game): Promise<{ code: string; roomId: string; url: string }> {
+  await openMore(page);
+  const room = await invited(page, app, () => page.getByRole('button', { name: 'Invite', exact: true }).click());
+  const dialog = page.getByRole('dialog', { name: 'Invite', exact: true });
+  await dialog.getByText(room.code, { exact: true }).waitFor();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await joinedRoom(page, game, room.roomId, 1);
+  if (!game.lobbyInGame) await lobby(page, game).getByRole('button', { name: 'Start', exact: true }).waitFor();
+  return room;
+}
+
+/** Before a match the app's menu offers Invite to makers only. A player hosts Blobs from its own Online menu. */
+async function hostInGame(page: Page, app: string, game: Game): Promise<void> {
+  const frame = await gameFrame(page);
+  const press = (name: string) => frame.getByRole('button', { name, exact: true }).click();
+  for (const name of ['Play', 'Online', 'Blobs', 'Ready']) await press(name);
+  const { roomId } = await invited(page, app, () => press('Create room'));
+  await joinedRoom(page, game, roomId, 1);
+  await press('Leave room');
+  await page.waitForURL((url) => !url.searchParams.has('room'));
 }
 
 async function leave(page: Page, game: Game): Promise<void> {
@@ -197,6 +214,7 @@ async function journey(browser: Browser, app: string, game: Game, hostCookie: Co
         .filter({ hasText: /^(Room ended|Link expired or already used)$/u })
         .waitFor();
       await openGame(peer, app, game);
+      if (game.lobbyInGame) return hostInGame(peer, app, game);
       await create(peer, app, game);
       await leave(peer, game);
     });

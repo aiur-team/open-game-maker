@@ -630,7 +630,7 @@ export const command: GmCommand = {
           })) as PlayManifest;
           if (!hasTapPath(manifest)) throw new Error('manifest names no play tap path');
           const tapPath = firstTapPath(manifest);
-          await checkHostMenu(page, tapPath[0]!, () => failures.includes('health check exceeded its browser deadline'));
+          await checkHostMenu(page, tapPath[0], () => failures.includes('health check exceeded its browser deadline'));
           await page.screenshot({ path: join(out, 'menu.png'), scale: 'css', timeout: 5_000 });
           for (const text of tapPath) {
             await tapGameStep(page, page.frameLocator('.game-frame iframe'), text, 30_000).catch((error: unknown) => {

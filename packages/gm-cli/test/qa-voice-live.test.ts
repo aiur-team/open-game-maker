@@ -42,8 +42,8 @@ it('checks the VoiceLive transcript and controls, then verifies the transcript i
     'click chat/button[Show live voice]',
     'click live/button[End]',
     'hidden live',
-    'visible chat/.build-chat-row.text.creator:visible[Hello, can you hear]',
-    'visible chat/.build-chat-row.text.agent:visible[Yes.]',
+    'visible chat/.build-chat-row.text:is(.creator, .me):visible[Hello, can you hear]',
+    'visible chat/.build-chat-row.text:is(.agent, .a):visible[Yes.]',
   ]);
 });
 
