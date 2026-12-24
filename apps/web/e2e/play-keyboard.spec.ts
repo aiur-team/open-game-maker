@@ -227,8 +227,8 @@ test('a sheet with nothing in focus, and a page in the background, keep the keys
 
 test('the editor keeps the keys', async ({ page }) => {
   await installKeyboardGame(page);
-  await page.goto('/g/game?test&edit');
-  await expect.poll(() => gameFrame(page) !== undefined).toBe(true);
+  await page.goto('/g/game?test&mode=edit');
+  await shownKeyboardGame(page);
   await settle(page);
   await settle(page);
   await expect(page.locator('.game-frame iframe')).not.toBeFocused();
