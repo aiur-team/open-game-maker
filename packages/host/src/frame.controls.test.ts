@@ -462,15 +462,10 @@ it('retargets a captured D-pad pointer when it slides to another direction', () 
   });
   game('load.frame', {});
   const right = layer.querySelector<HTMLButtonElement>('[data-direction="right"]')!;
-  const down = layer.querySelector<HTMLButtonElement>('[data-direction="down"]')!;
-  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => down });
-  for (const type of ['pointerdown', 'pointermove']) {
-    const event = new Event(type, { bubbles: true });
-    Object.defineProperty(event, 'pointerId', { value: 1 });
-    right.dispatchEvent(event);
-  }
+  /* The pad's centre is at 0, 0 here. */
+  right.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientX: 50 }));
+  right.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientY: 50 }));
   expect(send).toHaveBeenLastCalledWith('input.frame', expect.objectContaining({ actions: { move: { x: 0, y: 1 } } }));
-  Reflect.deleteProperty(document, 'elementFromPoint');
   frame.dispose();
 });
 

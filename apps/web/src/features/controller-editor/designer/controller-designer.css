@@ -58,6 +58,19 @@
   border-color: var(--ogm-ink-muted);
 }
 
+.ogm-design-control[data-dpad] {
+  border: 0;
+  background: none;
+}
+
+.ogm-design-dpad {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--ogm-glass-fill);
+  stroke: var(--ogm-ink-muted);
+}
+
 .ogm-design-control[data-float] {
   border-style: dashed;
 }
