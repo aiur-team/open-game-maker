@@ -9,13 +9,14 @@ import { ChecksumLedger, fold } from '../foundations/checksum.js';
 import { type RecoveryAnswer, RecoveryBook, type RecoveryScope } from '../foundations/recovery.js';
 import { Reconstructions, type SeatState } from '../foundations/reconstructions.js';
 import { InputTiming, MAX_ADAPTIVE_DELAY_TICKS } from '../foundations/input-timing.js';
+import { InputLead } from '../foundations/input-lead.js';
 import { InputWait } from '../foundations/input-wait.js';
 import { captureMatch, type MatchSnapshot, Resync, type StateCopy } from '../foundations/resync.js';
 import { createStreams, type Streams } from '../foundations/streams.js';
-import { encodeSeatState, recoverySlice, SEAT_STATE_BUDGET, type VisibilityOptions } from '../visibility.js';
+import { publishSeatState, recoverySlice, SEAT_STATE_BUDGET, type VisibilityOptions } from '../visibility.js';
 import { DEFAULT_INPUT_DELAY_TICKS, InputRings, type StampedFrame } from '../foundations/tick-inputs.js';
 
-import { clampDelay, repeats, seatRecord, stamped, type PerSeatModeOptions } from './per-seat-support.js';
+import { clampDelay, electPrimary, repeats, seatRecord, stamped, type PerSeatModeOptions } from './per-seat-support.js';
 
 export type { PerSeatDiagnostics, PerSeatModeOptions } from './per-seat-support.js';
 
@@ -42,6 +43,7 @@ const MAX_PAUSE_LEAD_TICKS = 240;
 const FRAMES_PER_MESSAGE = 8;
 
 export class PerSeatMode {
+  readonly mode = 'per-seat';
   localSeat: number;
   private readonly rings: InputRings;
   private readonly clock = new ClockSync();
@@ -53,6 +55,9 @@ export class PerSeatMode {
   private owed: { message: { scope: RecoveryScope; tick: number; seat?: number }; from?: number }[] = [];
   private wait = new InputWait();
   private timing: InputTiming;
+  private lead = new InputLead();
+  /** The match stands only because another seat's input is missing. */
+  private waiting = false;
   private lastOwnTick = 0;
   /** This client reloaded: the others hold input of its seat that it no longer has, so it must take their match over. */
   private lost = false;
@@ -93,10 +98,6 @@ export class PerSeatMode {
     this.syncDiagnostics();
   }
 
-  get mode(): 'per-seat' {
-    return 'per-seat';
-  }
-
   setLocalSeat(seat: number): void {
     if (this.started && seat !== this.localSeat) throw new Error('local seat cannot change during an epoch');
     this.localSeat = seat;
@@ -116,9 +117,7 @@ export class PerSeatMode {
 
   rng(stream: 'shared' | 'private' | number): Rng {
     if (!this.streams) throw new Error('gm.net streams are unavailable before net.start');
-    if (stream === 'shared') return this.streams.shared();
-    if (stream === 'private') return this.streams.private();
-    return this.streams.seat(stream);
+    return typeof stream === 'number' ? this.streams.seat(stream) : this.streams[stream]();
   }
 
   /** True when this client holds no seat: it receives state but never publishes or answers a recovery. */
@@ -134,10 +133,7 @@ export class PerSeatMode {
   get currentPrimarySeat(): number | null {
     if (this.epochPrimary !== undefined) return this.epochPrimary;
     if (!this.hasSeatTable) return null;
-    return this.seats.reduce<number | null>((primary, seat) => {
-      if (!seat.userId || !seat.connected || seat.forfeited || seat.spectator) return primary;
-      return primary === null ? seat.seat : Math.min(primary, seat.seat);
-    }, null);
+    return electPrimary(this.seats);
   }
 
   digest(): readonly number[] {
@@ -161,13 +157,14 @@ export class PerSeatMode {
    * A client samples at real time and simulates `inputDelayTicks` later, which is what lets every other seat
    * reconstruct the tick before it is stepped; sending during the step would always be one latency late.
    */
-  sampleLocal(frame: ActionFrame): void {
+  private sampleLocal(frame: ActionFrame): void {
     if (this.disposed || !this.started || frame.playerIndex !== this.localSeat) return;
     if (this.rings.frameFor(this.localSeat, frame.tick)) return;
     const encoded = encodeInputFrame(frame, this.options.manifest.inputs.actions, ++this.inputSequence);
     this.rings.record({ ...encoded, seat: this.localSeat });
     this.lastOwnTick = Math.max(this.lastOwnTick, frame.tick);
-    if ((frame.tick - this.inputDelayTicks) % this.rings.cadenceTicks === 0) this.sendInputs(frame.tick);
+    if ((frame.tick - this.inputDelayTicks) % this.rings.cadenceTicks === 0)
+      this.sendFrames(this.rings.window(this.localSeat, frame.tick));
   }
 
   /**
@@ -176,6 +173,7 @@ export class PerSeatMode {
    */
   canStep(tick: number): boolean {
     if (this.disposed || !this.started || this.spectator) return true;
+    this.waiting = false;
     const nowMs = this.options.now();
     const unanswered = this.resync.holding(tick, nowMs);
     for (const { scope, seat } of unanswered) this.requestRecovery(scope, tick - 1, seat);
@@ -186,11 +184,26 @@ export class PerSeatMode {
     if (away && tick > this.boundary) return false;
     const missing = peers.filter((seat) => !this.rings.frameFor(seat, tick));
     if (peers.length === 0 || (missing.length === 0 && !this.lost)) return true;
+    this.waiting = !this.lost;
     const overdue = this.wait.blocked(nowMs);
     if (this.lost) for (const seat of peers) this.requestRecovery('seat', 0, seat);
     else if (overdue) for (const seat of missing) this.requestRecovery('seat', tick, seat);
     this.syncDiagnostics();
     return false;
+  }
+
+  /** The match waits, the player does not: his input is taken and sent, up to the tick of a pause or as far as it may go. */
+  whileHeld(ms: number, collect: () => ActionFrame[]): void {
+    this.lead.whileHeld(ms / this.pace, () => {
+      if (!this.waiting || this.currentTick < this.boundary) return;
+      if (this.lead.hasRoom(this.lastOwnTick - this.currentTick)) this.stampNext(seatFrame(collect(), this.localSeat));
+    });
+  }
+
+  private stampNext(local: ActionFrame | undefined): void {
+    const tick = this.lastOwnTick + 1;
+    if (local) this.sampleLocal({ ...local, tick });
+    else this.repeatLocal(tick);
   }
 
   /** The other seats whose input this match waits for. A forfeited seat's last frame repeats, the same for everyone. */
@@ -210,13 +223,14 @@ export class PerSeatMode {
     // The frame is sent stamped the current delay ahead. Without one, what is held repeats: no tick is left unsent.
     const local = seatFrame(frames, this.localSeat);
     this.wait.stepped();
-    const timing = this.timing.step(tick, this.options.now(), () =>
-      repeats(this.rings.frameFor(this.localSeat, this.lastOwnTick), local, this.options.manifest.inputs.actions),
-    );
-    for (let due = this.lastOwnTick + 1; due <= tick + this.timing.delayTicks; due += 1) {
-      if (local) this.sampleLocal({ ...local, tick: due });
-      else this.repeatLocal(due);
-    }
+    const same = () =>
+      repeats(this.rings.frameFor(this.localSeat, this.lastOwnTick), local, this.options.manifest.inputs.actions);
+    const timing = this.timing.step(tick, this.options.now(), same);
+    const delay = this.timing.delayTicks;
+    const ahead = this.lastOwnTick - tick + 1;
+    // Up to the tick of a pause everything is sent already.
+    const due = tick <= this.boundary ? delay - ahead + 1 : this.lead.samples(ahead, delay, same);
+    for (let count = 0; count < due; count += 1) this.stampNext(local);
     // After the input, so that a longer delay is announced once input stamped that far ahead is on its way.
     if (timing && !this.spectator) {
       this.options.send('net.timing', { epoch: this.epoch, seat: this.localSeat, ...timing });
@@ -339,7 +353,10 @@ export class PerSeatMode {
 
   /** How fast to run: above 1 while this seat is behind the others. */
   get pace(): number {
-    return this.started && !this.spectator ? this.timing.pace : 1;
+    if (!this.started || this.spectator) return 1;
+    const heard = (ticks: number) =>
+      this.peers().every((seat) => this.rings.frameFor(seat, this.currentTick + ticks) !== undefined);
+    return Math.max(this.timing.pace, this.lead.pace(heard));
   }
 
   dispose(): void {
@@ -373,6 +390,8 @@ export class PerSeatMode {
     this.owed = [];
     this.wait = new InputWait();
     this.timing = new InputTiming(this.inputDelayTicks);
+    this.lead = new InputLead();
+    this.waiting = false;
     this.currentTick = 0;
     this.lastOwnTick = 0;
     this.lost = false;
@@ -402,10 +421,6 @@ export class PerSeatMode {
     this.options.emitSeats(this.seats);
   }
 
-  private sendInputs(tick: number): void {
-    this.sendFrames(this.rings.window(this.localSeat, tick));
-  }
-
   private sendFrames(frames: readonly StampedFrame[]): void {
     if (frames.length === 0) return;
     try {
@@ -420,28 +435,13 @@ export class PerSeatMode {
     }
   }
 
-  /**
-   * Publish this seat's owned state. With `view` implemented this is one encode per recipient, each addressed with
-   * `to` so the room unicasts it; without `view` it stays the single broadcast N2 shipped.
-   */
   private publishState(tick: number): void {
     if (this.spectator) return;
-    let batch;
     try {
-      batch = encodeSeatState(this.visibility(), { epoch: this.epoch, tick, seq: ++this.stateSequence });
+      const envelope = { epoch: this.epoch, tick, seq: ++this.stateSequence };
+      publishSeatState(this.visibility(), envelope, this.options.diagnostics, this.options.send);
     } catch (error) {
       this.drop('state', error);
-      return;
-    }
-    this.options.diagnostics.dropped += batch.failures;
-    this.options.diagnostics.oversized += batch.oversized;
-    for (const message of batch.messages) {
-      try {
-        this.options.send('net.state', message);
-      } catch (error) {
-        this.drop('state', error);
-        return;
-      }
     }
   }
 

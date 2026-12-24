@@ -135,3 +135,16 @@ export function recoverySlice(
   }
   return payloadFor(options, requester);
 }
+
+/** Encodes this seat's owned state for `tick` and sends it: one message per recipient with `view`, one broadcast without. */
+export function publishSeatState(
+  options: VisibilityOptions,
+  envelope: SeatStateEnvelope,
+  counts: { dropped: number; oversized: number },
+  send: (type: string, payload: unknown) => void,
+): void {
+  const batch = encodeSeatState(options, envelope);
+  counts.dropped += batch.failures;
+  counts.oversized += batch.oversized;
+  for (const message of batch.messages) send('net.state', message);
+}
