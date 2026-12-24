@@ -75,7 +75,11 @@ describe('UI library catalogue', () => {
     expect(enabled).toBeEnabled();
     expect(disabled).toBeDisabled();
     const pill = controls.find((control) => control.classList.contains('ogm-glass-button'))!;
-    expect([pill.matches(':enabled'), enabled!.textContent, pill.textContent]).toEqual([true, '', '']); /* #4101: the triangle, never the word */
+    expect([pill.matches(':enabled'), enabled!.textContent, pill.textContent]).toEqual([
+      true,
+      '',
+      '',
+    ]); /* #4101: the triangle, never the word */
     expect(pill.querySelector('svg')).not.toBeNull();
   });
 
