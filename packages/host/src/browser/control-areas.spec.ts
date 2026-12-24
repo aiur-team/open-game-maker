@@ -226,3 +226,46 @@ test('two thumbs that press, slide and lift in any order leave nothing held', as
     expect(await held()).toEqual([]);
   }
 });
+
+test('a held button lets go off the screen, in the background, on a turn and behind the menu', async ({ page }) => {
+  const { centre } = await open(page, screens.portrait, pairs);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: { x: number; y: number }[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((point) => ({ id: 1, ...point })) });
+  const held = () =>
+    page.evaluate(() => {
+      const { actions } = window.__host.frame.overlay as unknown as { actions: Record<string, unknown> };
+      return Object.keys(actions).filter((action) => actions[action] === true);
+    });
+  const press = async () => {
+    const { x, y, r } = await centre('jump');
+    await touch('touchStart', { x, y: y + r + 5 });
+    expect(await held()).toEqual(['jump']);
+  };
+  const cases: Record<string, () => Promise<unknown>> = {
+    offScreen: () => touch('touchMove', { x: -20, y: 900 }),
+    background: () =>
+      page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        Reflect.deleteProperty(document, 'hidden');
+      }),
+    turn: () => page.setViewportSize(screens.landscape),
+    menu: () =>
+      page.evaluate(() => {
+        window.__host.frame.overlay.setEnabled(false);
+        window.__host.frame.overlay.setEnabled(true);
+      }),
+  };
+  for (const [name, happen] of Object.entries(cases)) {
+    await press();
+    await happen();
+    if (name === 'background' || name === 'menu') expect(await held(), name).toEqual([]);
+    await touch('touchEnd');
+    expect(await held(), name).toEqual([]);
+    /* And the button still works. */
+    await press();
+    await touch('touchEnd');
+    expect(await held(), name).toEqual([]);
+  }
+});
