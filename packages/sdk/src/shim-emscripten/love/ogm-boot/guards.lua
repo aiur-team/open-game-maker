@@ -69,3 +69,15 @@ if love.keyboard and openURL then
     return openURL('ogm-text:' .. table.concat(values, ','))
   end
 end
+-- `love.ogm` is there only under OGM. `love.ogm.controls(name)` picks a control set of the manifest for the screen now
+-- showing; a game can call it on every update.
+if openURL then
+  local shown
+  love.ogm = {
+    controls = function(name)
+      if name == shown then return end
+      shown = name
+      openURL('ogm-controls:' .. tostring(name))
+    end,
+  }
+end

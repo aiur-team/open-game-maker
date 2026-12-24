@@ -19,6 +19,7 @@ export function listenLoveRequests(
   host: HostApi['external'],
   textInput?: LoveTextInput,
   receiveTextInput?: (request: ExternalTextInputRequest) => void,
+  showControls?: (name: string) => void,
 ): () => void {
   const receive = (event: Event) => {
     const detail: unknown = (event as CustomEvent<unknown>).detail;
@@ -28,6 +29,7 @@ export function listenLoveRequests(
       if (result.success) host?.openURL(result.data.url);
       return;
     }
+    if (detail.startsWith('ogm-controls:')) return showControls?.(detail.slice('ogm-controls:'.length));
     if (!detail.startsWith('ogm-text:')) return;
     const parts = detail.slice('ogm-text:'.length).split(',');
     if (parts.length !== 5 || (parts[0] !== '0' && parts[0] !== '1')) return;

@@ -41,6 +41,7 @@ export async function bootLoveGame(options: {
   const hasPointer = Object.values(sets).some((set) => set.pointer);
   const hasTouch = Object.values(sets).some((set) => set.touchEvents);
   let externalHost: HostApi['external'];
+  let controlsHost: HostApi['controls'];
   let entryHost: (() => HostApi['textEntry']) | undefined;
   let typing = false;
   let usesPad = false;
@@ -48,10 +49,18 @@ export async function bootLoveGame(options: {
     bootEmscripten(raw, host, {
       ...bootOptions,
       listenTextInput: (receive) =>
-        listenLoveRequests(window, externalHost, options.textInput, (request) => {
-          typing = request.enabled;
-          receive(request);
-        }),
+        listenLoveRequests(
+          window,
+          externalHost,
+          options.textInput,
+          (request) => {
+            typing = request.enabled;
+            receive(request);
+          },
+          (name) => {
+            if (name === 'none' || Object.hasOwn(sets, name)) controlsHost?.set({ layout: name });
+          },
+        ),
       onTextInputActive: loveControls.setTextInputActive,
       hostTextEntry: () => entryHost?.(),
       usesPad: () => usesPad,
@@ -68,6 +77,7 @@ export async function bootLoveGame(options: {
   adapter.start = (context) => {
     if (context.host.controls) stopControls = loveControls.attach(context.host.controls);
     externalHost = context.host.external;
+    controlsHost = context.host.controls;
     entryHost = () => context.host.textEntry;
     return start(context);
   };
@@ -81,6 +91,7 @@ export async function bootLoveGame(options: {
         dispose();
       } finally {
         externalHost = undefined;
+        controlsHost = undefined;
         entryHost = undefined;
         try {
           stopControls?.();
