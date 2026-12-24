@@ -22,12 +22,13 @@ checksum back.
 
 ## Publish
 
-**Not every game is uploaded.** A listed, released game goes up. A private one stays on the games host, and none of its
-files are sent, by a publish, by a step back to an older version or by `ogm-games-upload`. When its invited players should
-get it from the CDN too, put its game id into `OGM_ASSET_CDN_PRIVATE_GAMES` in `api.env` (several with commas) and restart
-the API. The game stays private: the Worker refuses every file without a pass, and only people who may play it get one.
-Test games, delisted games and builds of a coming game never go up; the card pictures of a coming game do. After a change,
-run `ogm-games-upload` to send what is missing.
+**Not every game is uploaded.** A listed, released game goes up. A private one's build files stay on the games host, and
+none of them are sent, by a publish, by a step back to an older version or by `ogm-games-upload`. When its invited players
+should get it from the CDN too, put its game id into `OGM_ASSET_CDN_PRIVATE_GAMES` in `api.env` (several with commas) and
+restart the API. The game stays private: the Worker refuses every file without a pass, and only people who may play it get
+one. Test games, delisted games and builds of a coming game never go up; the card pictures (logo, thumbnail, smaller sizes
+and trailer) of any non-test, non-delisted game do, behind a pass, via the studio's minute card loop. After changing
+`OGM_ASSET_CDN_PRIVATE_GAMES`, run `ogm-games-upload` to send missing builds.
 
 When a store is configured in `api.env`, every publish (`gm publish`, `ogm-publish`, builder uploads) reads the
 build's `assets/cache-plan.json`, uploads each referenced object the store lacks, then HEADs every referenced object and

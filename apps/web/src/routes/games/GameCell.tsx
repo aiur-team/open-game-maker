@@ -8,6 +8,7 @@ import { GameTrailer } from './GameTrailer';
 import type { GameSummary } from './types';
 
 export const GameSpotlightActive = createContext(true);
+export const GameCoverFailed = createContext(false);
 
 // The cover stays mounted while its slot moves between the tile and the spotlight.
 export function GameCell({
@@ -40,6 +41,8 @@ export function GameCell({
   const lastSpotlight = useRef<ReactNode>(null);
   const [exiting, setExiting] = useState(false);
   const [coverReturning, setCoverReturning] = useState(false);
+  const [failedCover, setFailedCover] = useState<string | null>(null);
+  const coverFailed = Boolean(game.coverUrl && failedCover === game.coverUrl);
   const trailerActive = selected && playTrailer;
   const [showTrailer, setShowTrailer] = useState(trailerActive);
   const wasSelected = useRef(selected);
@@ -166,12 +169,12 @@ export function GameCell({
         aria-hidden={selected || undefined}
         inert={selected}
       >
-        {tile}
+        <GameCoverFailed value={coverFailed}>{tile}</GameCoverFailed>
       </GlassScrollParallax>
       {spotlightLayer && (spotlightHost ? createPortal(spotlightLayer, spotlightHost) : spotlightLayer)}
       {createPortal(
         <>
-          <Cover game={game} hero={selected} eager={eager} />
+          <Cover game={game} hero={selected} eager={eager} onError={() => setFailedCover(game.coverUrl ?? null)} />
           {game.trailerUrl && trailerActive && showTrailer && (
             <span className={`game-trailer-layer${selected ? '' : ' is-closing'}`}>
               <GameTrailer game={game} transparentPoster />

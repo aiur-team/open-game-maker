@@ -10,12 +10,29 @@ import type { AppDeps } from '../app/types.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import { mayUseCdn } from '../builds/cdn-games.js';
 import { buildControls } from '../game-controls/controls.js';
-import { gameMedia, gameMediaBuilds } from '../games/media.js';
+import { gameMedia, gameMediaBuilds, type GameMedia } from '../games/media.js';
 import { storeCard, storedCards, type PublishedCard } from '../games/published-card.js';
 
 /** Stands for the games host in a card that is being made, so that the addresses of its files can be found again. */
 const FOLDER = 'https://build.invalid';
 const LOCAL = /https:\/\/build\.invalid\/[^"]+/gu;
+
+/** Keep only card pictures, their smaller sizes, the trailer and card text when the game's build stays off the CDN. */
+function cardOnlyMedia(media: GameMedia): GameMedia {
+  const { logoUrl, logoInArt, logoImage, coverUrl, coverImage, trailerUrl, tagline, tags, choices, slotImages } = media;
+  return {
+    ...(logoUrl ? { logoUrl } : {}),
+    ...(logoInArt !== undefined ? { logoInArt } : {}),
+    ...(logoImage ? { logoImage } : {}),
+    ...(coverUrl ? { coverUrl } : {}),
+    ...(coverImage ? { coverImage } : {}),
+    ...(slotImages?.tile ? { slotImages: { tile: slotImages.tile } } : {}),
+    ...(trailerUrl ? { trailerUrl } : {}),
+    ...(tagline ? { tagline } : {}),
+    ...(tags ? { tags } : {}),
+    ...(choices ? { choices } : {}),
+  };
+}
 
 /**
  * Studio: the card of one build for prod (#3723), read with the code that the studio's own list uses. Its pictures and
@@ -32,7 +49,9 @@ export async function cardOf(deps: AppDeps, gameId: string, buildId: string): Pr
     const folder = buildDir(gamesRoot, gameId, buildId);
     const asFolder = { ...deps, config: { ...deps.config, gamesOrigin: FOLDER } };
     const build = { gameId, buildId, draftBuildId: buildId };
-    const text = JSON.stringify((await gameMedia(asFolder, [gameId], undefined, undefined, [build])).get(gameId) ?? {});
+    const raw = (await gameMedia(asFolder, [gameId], undefined, undefined, [build])).get(gameId) ?? {};
+    const selected = mayUseCdn(deps.db, gameId, 'build') ? raw : cardOnlyMedia(raw);
+    const text = JSON.stringify(selected);
     const source = createHash('sha256').update(text).digest('hex');
     const stored = storedCards(deps.db, [gameId]).get(gameId);
     if (stored?.buildId === buildId && stored.source === source) return stored;
