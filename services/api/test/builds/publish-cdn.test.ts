@@ -171,6 +171,39 @@ describe('publishing a game that not everybody may play', () => {
   });
 });
 
+// Its invited players get such a game from the CDN, behind the same pass. The list never opens it for another game.
+describe('publishing a private game that may use the CDN', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it.each([
+    [
+      'sends it while the list names it',
+      `g_other, ${ids.game}`,
+      { visibility: 'private', releaseState: 'released' },
+      true,
+    ],
+    [
+      'sends nothing for the name of another game',
+      'g_other',
+      { visibility: 'private', releaseState: 'released' },
+      false,
+    ],
+    ['sends nothing before its release', ids.game, { visibility: 'private', releaseState: 'coming_soon' }, false],
+    ['sends nothing of a test game', ids.game, { visibility: 'private', releaseState: 'released', test: true }, false],
+  ] as const)('%s', async (_what, list, game, sent) => {
+    vi.stubEnv('OGM_ASSET_CDN_PRIVATE_GAMES', list);
+    const { deps, app } = world();
+    const store = new FsCdnTarget(mkdtempSync(join(tmpdir(), 'api-cdn-')));
+    deps.assetCdn = store;
+    deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
+    setGame(deps, game);
+    completeRun(deps);
+    expect((await upload(app, archiveOf(builtFiles()))).status).toBe(201);
+    const keys: string[] = [];
+    for await (const { key } of store.list()) keys.push(key);
+    expect(keys.length > 0).toBe(sent);
+  });
+});
+
 describe('publishing the CDN game frame', () => {
   it('uploads the frame runtime, entry and build ref the games Worker serves the build with (#3324)', async () => {
     const { deps, app } = world();

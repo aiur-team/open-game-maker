@@ -10,11 +10,10 @@ import {
   type CdnTarget,
 } from '@ogm/asset-cdn';
 import { loadEnv } from '@ogm/config';
-import { schema } from '@ogm/db';
 import { frameFiles } from '@ogm/games-host/frame-files';
-import { and, eq, isNull } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { mayUseCdn } from './cdn-games.js';
 
 export class PublishFailure extends Error {}
 
@@ -69,28 +68,10 @@ export async function uploadBuildObjects(
   }
 }
 
-/** Only a game that everybody may play leaves this host. Any other plays from the games host and is never sent. */
-function isPublicGame(deps: AppDeps, gameId: string): boolean {
-  const { games } = schema;
-  return !!deps.db
-    .select({ id: games.id })
-    .from(games)
-    .where(
-      and(
-        eq(games.id, gameId),
-        eq(games.visibility, 'listed'),
-        eq(games.releaseState, 'released'),
-        eq(games.test, false),
-        isNull(games.delistedAt),
-      ),
-    )
-    .get();
-}
-
 /**
- * The upload before a build goes live, for public games only. When the store still fails after its retries, the build goes live anyway: without
- * its ref the games Worker does not know it, so frames get it from the games host. The log and the attention file name it
- * for a repeat. A build that is wrong in itself, or a wrong CDN setup, still throws.
+ * The upload before a build goes live, for the games that may leave this host. When the store still fails after its
+ * retries, the build goes live anyway: without its ref the games Worker does not know it, so frames get it from the games
+ * host. The log and the attention file name it for a repeat. A build that is wrong in itself, or a wrong CDN setup, still throws.
  */
 export async function uploadOrServeLocally(
   deps: AppDeps,
@@ -98,7 +79,7 @@ export async function uploadOrServeLocally(
   gameId: string,
   buildId: string,
 ): Promise<void> {
-  if (!isPublicGame(deps, gameId)) return;
+  if (!mayUseCdn(deps.db, gameId, 'build')) return;
   try {
     await uploadBuildObjects(deps, files, gameId, buildId);
   } catch (error) {

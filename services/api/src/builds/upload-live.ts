@@ -8,11 +8,13 @@ import { loadEnv } from '@ogm/config';
 import { buildDir } from '@ogm/games-host/layout';
 
 import { releaseCheckPrefix } from '../releases/release-check-store.js';
+import { privateCdnGames } from './cdn-games.js';
 import { PublishFailure, uploadBuildObjects } from './publish-failure.js';
 
 /*
  * Puts what players can get on the asset CDN (ops/bin/ogm-games-upload, docs/ops/asset-cdn.md): the live version of
- * every public game, then the versions its makers can go back to. A private or coming-soon game is never sent. It only
+ * every listed game and of the private ones that OGM_ASSET_CDN_PRIVATE_GAMES names, then the versions its makers can go
+ * back to. No other private game and no coming one is ever sent. It only
  * copies: the games root on this host stays the one true copy, nothing is read back from the CDN and nothing is
  * deleted. Run it again to upload what is missing, or after a deploy that changes the frame runtime or the host's
  * scripts, which a build gets with its upload.
@@ -27,7 +29,7 @@ const PLAYABLE = `
     JOIN branches br ON br.game_id = g.id AND br.name = 'main'
     JOIN builds b ON b.game_id = g.id AND b.status = 'tested' AND b.artifact = 'present'
     LEFT JOIN releases live ON live.id = g.published_release_id
-   WHERE g.visibility = 'listed' AND g.release_state = 'released' AND g.delisted_at IS NULL AND g.test = 0
+   WHERE (g.visibility = 'listed' OR g.id IN (SELECT value FROM json_each(?))) AND g.release_state = 'released' AND g.delisted_at IS NULL AND g.test = 0
      AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id AND m.value = 'failed')
      AND (b.id = br.latest_build_id OR EXISTS (SELECT 1 FROM releases r WHERE r.game_id = g.id AND r.build_id = b.id))
    ORDER BY live DESC, b.created_at DESC, b.id`;
@@ -40,7 +42,7 @@ export async function uploadLive(
 ): Promise<{ uploaded: number; failed: number }> {
   const total = { uploaded: 0, failed: 0 };
   const held = new Map<string, number>();
-  for (const row of db.prepare(PLAYABLE).all(releaseCheckPrefix) as Row[]) {
+  for (const row of db.prepare(PLAYABLE).all(JSON.stringify(privateCdnGames()), releaseCheckPrefix) as Row[]) {
     if (options.liveOnly && !row.live) continue;
     const name = `${row.live ? 'live' : 'earlier'} ${row.slug} ${row.gameId}/${row.buildId}`;
     const directory = buildDir(deps.config.gamesRoot, row.gameId, row.buildId);

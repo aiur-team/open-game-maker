@@ -5,13 +5,14 @@ import { join } from 'node:path';
 
 import { buildRefKey, FsCdnTarget } from '@ogm/asset-cdn';
 import { schema } from '@ogm/db';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { uploadLive } from '../../src/builds/upload-live.js';
 import { makeApp } from '../helpers.js';
 import { ids, insertBuild, publish, setup } from '../release-fixtures.js';
 
 const never = 'build_01J9ZZZZZZZZZZZZZZZZZZZZZZ';
+afterEach(() => void vi.unstubAllEnvs());
 
 /** Released versions one and two, two live, and a build no player ever got. */
 async function world() {
@@ -105,6 +106,15 @@ it.each([
   expect(await upload()).toEqual({ uploaded: 0, failed: 0 });
   expect(lines).toEqual(['0 versions uploaded, 0 failed; 0 files, 0.00 GB in all']);
   for await (const object of store.list()) expect.fail(`${object.key} was sent`);
+});
+
+it('sends a private game that the list names, and no other one', async () => {
+  const { deps, upload } = await world();
+  deps.db.update(schema.games).set({ visibility: 'private' }).run();
+  vi.stubEnv('OGM_ASSET_CDN_PRIVATE_GAMES', 'g_other');
+  expect(await upload()).toEqual({ uploaded: 0, failed: 0 });
+  vi.stubEnv('OGM_ASSET_CDN_PRIVATE_GAMES', ids.game);
+  expect((await upload()).uploaded).toBeGreaterThan(0);
 });
 
 it('passes over a build from before cache plans, which plays from the games host', async () => {
