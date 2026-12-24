@@ -50,7 +50,7 @@ Before any option set reaches the player, apply `gm-core`'s rejection ledger rul
 - Talk like a friendly game designer, in short turns. Typed and spoken replies are equal; a spoken answer may be loose,
   so restate it in one line only when the meaning is genuinely ambiguous.
 - **Front-load the structural decisions; the rest arrive per stage.** Ask up front what shapes the build: core loop,
-  controls, world structure, player count, tone of story, win and loss. The style pack determines the camera. Look, characters, voices and audio are
+  controls, world structure, player count, tone of story, win and loss. The style pack determines the camera; `gm-controls` picks the on-screen controls, screen by screen. Look, characters, voices and audio are
   decided later, one stage at a time, from real media as the prototype ladder climbs
   (`references/prototype-ladder.md`); here record only the direction the player already gave and
   any hard constraints. There is no question cap; stop asking about details a sensible default covers.

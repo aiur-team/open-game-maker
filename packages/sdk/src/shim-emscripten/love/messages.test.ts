@@ -41,3 +41,12 @@ it('asks a game with several fields what the one drawn there takes', () => {
   expect(receive.mock.calls[0]![0]).toHaveProperty('options', { kind: 'name', maxLength: 18 });
   expect(receive.mock.calls[1]![0]).not.toHaveProperty('options');
 });
+
+it("passes on the control set the game's script picks", () => {
+  const show = vi.fn();
+  const stop = listenLoveRequests(window, undefined, undefined, undefined, show);
+  window.dispatchEvent(new CustomEvent('ogm-love-message', { detail: 'ogm-controls:menu' }));
+  stop();
+  window.dispatchEvent(new CustomEvent('ogm-love-message', { detail: 'ogm-controls:gameplay' }));
+  expect(show.mock.calls).toEqual([['menu']]);
+});

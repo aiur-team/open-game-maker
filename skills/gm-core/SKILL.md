@@ -99,6 +99,7 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-combat | Attacks, defence, enemies, damage, i-frames, attack tokens and fair difficulty. |
 | gm-progression | Waves, drafts, economy, difficulty curves, onboarding, saves and unlocks. |
 | gm-genre-platformer | Building or tuning a platformer. |
+| gm-controls | Choosing a new game's on-screen controls, screen by screen: D-pad or floating stick, which buttons, where. |
 | gm-input | Input actions, on-screen controls and icons, prompts, buffering, remapping, hold/tap access. |
 | gm-ui-hud | HUD, menus, prompts, banners, damage and pickup feedback on screen, readable text; owns the no-stretch image rule. |
 | gm-glass | OGM app chrome only: the web shell, app menus, editor chrome and app screens. |

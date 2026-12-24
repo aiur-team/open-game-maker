@@ -12,7 +12,7 @@ into each game daemon's config, and `gm plan check` refuses a ticket whose roles
 | `role:visual` | screens, HUD, menus, look and layout | gm-core, impeccable, gm-verify, gm-pixel-art, gm-ui-hud, gm-image-mock, gm-dream-loop |
 | `role:3d` | models, rigs, clips, scenes, cameras and 3D assets | gm-core, gm-3d, gm-reference-qa, gm-verify |
 | `role:gameplay` | rules, controls, entities, maps and game feel | gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest |
-| `role:controls` | input actions, controller and touch controls, remapping, focus and pause | gm-core, gm-input, gamedev-craft-controls, gm-game-feel, gm-verify |
+| `role:controls` | input actions, controller and touch controls, remapping, focus and pause | gm-core, gm-controls, gm-input, gamedev-craft-controls, gm-game-feel, gm-verify |
 | `role:combat` | attacks, defence, enemies, damage, difficulty and hit feel | gm-core, gm-combat, gm-game-feel, gm-input, gm-editor-tuning, gm-verify, gm-qa |
 | `role:progression` | waves, drafts, economy, difficulty, onboarding, saves and unlocks | gm-core, gm-progression, gm-editor-tuning, gm-playtest, gm-qa |
 | `role:setting` | maps, levels, ground, paths, lighting and environment dressing | gm-core, gm-map-inspiration, gm-level-design, gm-assets, gm-design-loop, gm-verify, gm-image-mock |
