@@ -34,6 +34,8 @@ export class FixedClock implements Clock {
   private readonly arrivals = new Set<() => void>();
   /** Asked before every step. A refusal holds the clock and drops the time, so a held clock never races to catch up. */
   stepGate: ((tick: number) => boolean) | undefined;
+  /** Hears how much time a refusal dropped. */
+  onHeld: ((ms: number) => void) | undefined;
 
   constructor(listener?: StepListener) {
     if (listener) this.listeners.add(listener);
@@ -74,7 +76,9 @@ export class FixedClock implements Clock {
     while (!this.paused && this.accumulatorMs >= STEP_MS - 1e-9) {
       const spent = steps > 0 && mayContinue?.() === false;
       if (spent || this.stepGate?.(this.currentTick + 1) === false) {
-        this.accumulatorMs = Math.min(this.accumulatorMs, STEP_MS);
+        const dropped = Math.max(0, this.accumulatorMs - STEP_MS);
+        this.accumulatorMs -= dropped;
+        if (!spent) this.onHeld?.(dropped);
         break;
       }
       this.accumulatorMs -= STEP_MS;

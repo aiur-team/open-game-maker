@@ -1,4 +1,4 @@
-import { LIMITS, type Principal } from '@ogm/contracts';
+import type { Principal } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
@@ -16,6 +16,7 @@ import { grantResponse, type RoomGrantResponse } from './grant.js';
 import { createRelayRoom, invalidateRelayRoomUser, relayRoomOptions, revokeRelayRoom } from './client.js';
 import { requireJoinAccess, requirePlayAccess } from './play-access.js';
 import { openRoomShare } from './share.js';
+import { seatCount } from './seat-count.js';
 
 const ROOM_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -47,6 +48,7 @@ export async function createRoom(
     buildId: string;
     initialPhase?: RoomRow['initialPhase'];
     maxPlayers?: number;
+    minPlayers?: number;
     protocol?: 1 | 2;
     teams?: 'none' | 'alternate';
     spectators?: 'off' | 'on';
@@ -68,10 +70,7 @@ export async function createRoom(
   const playBuild = initialPhase === 'playing' ? input.buildId : undefined;
   if (playBuild && currentPublishedBuild(deps, game.id) && !canPlayBuild(deps, game, principal, playBuild))
     throw new HttpError(409, 'room_build_unavailable');
-  const maxPlayers = Math.min(
-    Math.max(Math.floor(input.maxPlayers ?? LIMITS.maxPlayersDefault), 1),
-    LIMITS.maxPlayersCeiling,
-  );
+  const maxPlayers = seatCount(input.maxPlayers);
   const requestedOptions = {
     protocol: input.protocol ?? 1,
     mode: input.mode ?? 'host',
@@ -123,6 +122,7 @@ export async function createRoom(
           buildId: input.buildId,
           ownerId: principal.userId,
           maxPlayers,
+          ...(input.minPlayers === undefined ? {} : { minPlayers: input.minPlayers }),
           ...(input.initialPhase === undefined ? {} : { initialPhase }),
           ...(input.protocol === undefined ? {} : { protocol: input.protocol }),
           ...(input.teams === undefined ? {} : { teams: input.teams }),

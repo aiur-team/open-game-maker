@@ -25,7 +25,7 @@ export function frameControls(frame: FrameControlSource): FrameControls {
   const modality = frame.overlay?.modality;
   return {
     focusGame: () => {
-      if (!frame.overlay?.focusPointer()) frame.iframe?.focus();
+      if (!frame.overlay?.focusPointer()) frame.iframe?.focus({ preventScroll: true, focusVisible: false });
     },
     trackThings: (ids) => frame.track?.(ids) ?? false,
     onThings: (callback) => frame.on?.('editor.screen', ({ things }) => callback(things)) ?? (() => {}),

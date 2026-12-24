@@ -19,25 +19,40 @@ export const FRAME_OBSERVER = `(() => {
   // One that a menu of the game took goes no further, nor do the repeats of one that was used in here or pressed on the
   // host's page: the SDK's canvas passes on to the host whatever it gets.
   let unused = false;
+  const isField = (element) => element.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName);
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     if (event.repeat ? !unused : event.defaultPrevented) event.stopPropagation();
     if (event.repeat) return;
-    const typing = event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
-    unused = !event.defaultPrevented && !typing;
+    unused = !event.defaultPrevented && !isField(event.target);
     if (unused) reportEscape(event);
   }, true);
   document.addEventListener('keyup', (event) => { if (event.key === 'Escape') reportEscape(event); }, true);
   // Browsers forget what had the focus in here when the host's menu takes it. Afterwards the keys go there again.
   let focused;
+  // Keys that go to nobody are lost: the SDK and most engines listen on their canvas. So while nothing in here has the
+  // focus, the open menu's item gets it, or the canvas, which shows no ring for it. A touchscreen stays as it is.
+  const touchscreen = window.matchMedia?.('(pointer: coarse)');
+  const focusOn = (element) => element.focus({ preventScroll: true, focusVisible: element instanceof Canvas ? false : undefined });
+  const giveGameKeys = () => {
+    // The page of a Mini game throws instead of an answer.
+    try { if (touchscreen?.matches || !document.hasFocus() || document.activeElement !== document.body) return; } catch { return; }
+    const targets = [...document.querySelectorAll('[data-gm-focus]'), ...document.querySelectorAll('canvas[tabindex]')];
+    const target = targets.find(isVisible);
+    if (target) focusOn(target);
+  };
   window.addEventListener('focusin', (event) => { focused = event.target; });
-  // A field that the game itself let go of stays that way, or a phone would bring its keyboard back.
   window.addEventListener('focusout', () => later(() => {
-    if (document.hasFocus() && document.activeElement === document.body) focused = undefined;
+    if (!document.hasFocus() || document.activeElement !== document.body) return;
+    // A field that the game itself let go of stays that way, or a phone would bring its keyboard back.
+    const last = focused;
+    focused = undefined;
+    if (!last || !isField(last) || !isVisible(last)) giveGameKeys();
   }, 100));
   window.addEventListener('focus', () => {
     unused = false;
-    if (document.activeElement === document.body && focused?.isConnected) focused.focus({ preventScroll: true });
+    if (document.activeElement === document.body && focused?.isConnected) focusOn(focused);
+    giveGameKeys();
   });
   window.__ogmTouchObserverV1 = true;
   // These drawing hooks run after the Mini game realm guards browser globals.
@@ -47,14 +62,14 @@ export const FRAME_OBSERVER = `(() => {
   const originals = [];
   const pending = new Set();
   const observer = new MutationObserver(() => {
-    for (const canvas of pending) if (visibleCanvas(canvas)) { signal(true); break; }
+    for (const canvas of pending) if (isVisible(canvas)) { signal(true); break; }
   });
   observer.observe(document, { childList: true, subtree: true, attributes: true });
-  function visibleCanvas(canvas) {
-    if (!canvas.isConnected) return false;
-    const bounds = canvas.getBoundingClientRect();
+  function isVisible(element) {
+    if (!element.isConnected) return false;
+    const bounds = element.getBoundingClientRect();
     let visible = bounds.width > 0 && bounds.height > 0 && bounds.right > 0 && bounds.bottom > 0 && bounds.left < innerWidth && bounds.top < innerHeight;
-    for (let node = canvas; visible && node; node = node.parentElement) {
+    for (let node = element; visible && node; node = node.parentElement) {
       const style = getStyle(node);
       visible = style.visibility === 'visible' && Number(style.opacity) > 0;
     }
@@ -73,6 +88,8 @@ export const FRAME_OBSERVER = `(() => {
       window.dispatchEvent(new Event('ogm-observed-frame'));
     }
     window.parent.postMessage({ type: 'ogm.frame.ready.v2' }, '*');
+    // A click into the game while it loaded found no canvas yet.
+    giveGameKeys();
   }
   window.addEventListener('gm-frame-ready', () => signal(), { once: true });
   const paths = new WeakSet();
@@ -151,7 +168,7 @@ export const FRAME_OBSERVER = `(() => {
           if (canvas instanceof Canvas) {
             // A WebGL shadow/offscreen pass is not a frame on the game canvas.
             if (typeof this.getParameter === 'function' && this.getParameter(this.DRAW_FRAMEBUFFER_BINDING ?? this.FRAMEBUFFER_BINDING) !== null) return result;
-            if (visibleCanvas(canvas)) signal(true);
+            if (isVisible(canvas)) signal(true);
             else pending.add(canvas);
           }
         } catch {}

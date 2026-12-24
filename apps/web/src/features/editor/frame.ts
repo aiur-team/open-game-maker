@@ -322,7 +322,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     textEntryOpen = open;
     signOfLife();
   };
-  const armFirstFrameTimer = (timeoutMs = 20_000) => {
+  const armFirstFrameTimer = (timeoutMs: number) => {
     firstFrameTimer.clear();
     if (!expectsFirstFrame || current.firstFrame || disposed) return;
     firstFrameTimer.arm(() => {
@@ -430,7 +430,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       ...scenes,
       load: loadObserved ? current.load : { phase: 'ready', loaded: 0, total: 0, done: true },
     };
-    armFirstFrameTimer(loadObserved && current.load?.done ? 60_000 : 20_000);
+    armFirstFrameTimer(current.load?.done ? 60_000 : 20_000); // no load reported counts as done
     emitRoomMessage('ready', { protocol: SDK_PROTOCOL, manifest, marks });
     publish();
     void switchLive();

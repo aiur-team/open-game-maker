@@ -2,6 +2,7 @@ import { PROTOCOL_VERSION, gameToHostSchema, type AuthorityMode, type Envelope }
 import { api } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
 import { joinRefusal } from '../../net/room-answer';
+import { createRoom } from './create-room';
 import type { CreatedRoom } from './InviteButton';
 import { roomInviteReference } from './invite-reference';
 import { rejectionAction } from './RoomEntry';
@@ -11,11 +12,20 @@ type Options = {
   branchId: string;
   buildId?: string;
   authorityMode?: AuthorityMode;
+  minPlayers?: number;
   roomId?: string;
   activate(room: CreatedRoom, signal: AbortSignal): Promise<void>;
   leave(): Promise<void>;
   send(envelope: Envelope<string, unknown>): void;
 };
+
+/** What a frame's manifest says about its room: who is in charge of the match, and how many players it needs. */
+export function frameRoomFacts(
+  manifest: { net?: { authority?: AuthorityMode }; minPlayers?: number } | undefined,
+  authority?: AuthorityMode,
+) {
+  return { authorityMode: manifest?.net?.authority ?? authority, minPlayers: manifest?.minPlayers };
+}
 
 /** Game requests use the same authenticated, invitation-only endpoints as the host UI. */
 export async function handleGameRoomRequest(envelope: Envelope<string, unknown>, options: Options): Promise<boolean> {
@@ -45,19 +55,20 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
     if (options.roomId) throw new Error('Already in a room');
     if (request.t === 'net.room.create') {
       if (!options.buildId) throw new Error('Game build unavailable');
-      const room = await api<CreatedRoom>(`/games/${encodeURIComponent(options.gameId)}/rooms`, {
-        method: 'POST',
-        signal,
-        json: {
+      const room = await createRoom(
+        options.gameId,
+        {
           branchId: options.branchId,
           buildId: options.buildId,
           maxPlayers: request.payload.maxPlayers,
+          minPlayers: options.minPlayers,
           protocol: PROTOCOL_VERSION,
           requireMatch: true,
           initialPhase: 'playing',
           ...(options.authorityMode ? { mode: options.authorityMode } : {}),
         },
-      });
+        signal,
+      );
       const invitation = await api<{ url: string }>(`/rooms/${encodeURIComponent(room.roomId)}/invites`, {
         method: 'POST',
         signal,
