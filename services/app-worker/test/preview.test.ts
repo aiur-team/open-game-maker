@@ -280,3 +280,17 @@ it('falls back to the app page immediately when the API is down and within 1 sec
   expect([slow.status, slow.body]).toEqual([200, APP_HTML]);
   expect(elapsed).toBeLessThan(1_800);
 });
+
+it('never lets a person who opens the link wait for the preview', async () => {
+  const browser = {
+    'sec-fetch-mode': 'navigate',
+    'user-agent': 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Safari/604.1',
+  };
+  expect((await get('/g/public-game', browser)).body).toBe(APP_HTML);
+  expect(seen).toEqual([]);
+  await get('/g/public-game', {
+    ...browser,
+    'user-agent': `${browser['user-agent']} facebookexternalhit/1.1 Twitterbot/1.0`,
+  });
+  expect(seen).toHaveLength(1);
+});

@@ -129,15 +129,27 @@ export async function ensureSocialImage(root: string): Promise<string | undefine
     // Fall through to build from thumbnail.png when sidecar is missing or predates social variants.
   }
   try {
-    const input = await readFile(join(root, 'media', 'thumbnail.png'));
+    const bytes = await encodeSocialImage(await readFile(join(root, 'media', 'thumbnail.png')));
     const output = join(root, 'media', 'ogm-variants');
     await mkdir(output).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'EEXIST') throw error;
     });
-    return await writeVariantFile(output, await encodeSocialImage(input), 'jpg');
+    return await writeVariantFile(output, bytes, 'jpg');
   } catch {
     return undefined;
   }
+}
+
+/** The address of a build's link preview picture, when it has one. */
+export function socialImageEntry(
+  images: Record<string, DisplayImage> | undefined,
+  pending: boolean | undefined,
+  assetUrl: (path: string) => string,
+): { socialImageUrl?: string } {
+  const path = pending ? undefined : images?.['media/thumbnail.png']?.social;
+  return typeof path === 'string' && /^(?:\/a\/|media\/ogm-variants\/)[a-f0-9]{64}\.(?:jpg|png)$/u.test(path)
+    ? { socialImageUrl: assetUrl(path) }
+    : {};
 }
 
 /** The same picture with every variant's address passed through `to`. */

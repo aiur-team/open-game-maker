@@ -5,7 +5,7 @@ import { ImageSlots, uiLibraryPathSchema, type Principal, type SlotId, type View
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
-import type { DisplayImage } from '../builds/display-images.js';
+import { mapImagePaths, socialImageEntry, type DisplayImage } from '../builds/display-images.js';
 import { hasDeclaredUiLibrary } from '../builds/ui-library.js';
 import { findGrantableBuild } from '../artifacts/authorized-grant.js';
 import { canAccessDraft } from '../artifacts/grants.js';
@@ -40,30 +40,6 @@ export type GameMedia = {
   socialImageUrl?: string;
   slotImages?: Partial<Record<SlotId, Partial<Record<ViewportId, DisplayImage>>>>;
 };
-
-function socialImageEntry(
-  images: Record<string, DisplayImage> | undefined,
-  pending: boolean | undefined,
-  assetUrl: (path: string) => string,
-): { socialImageUrl?: string } {
-  const path = pending ? undefined : images?.['media/thumbnail.png']?.social;
-  return typeof path === 'string' && /^(?:\/a\/|media\/ogm-variants\/)[a-f0-9]{64}\.(?:jpg|png)$/u.test(path)
-    ? { socialImageUrl: assetUrl(path) }
-    : {};
-}
-
-function mappedDisplayImage(value: DisplayImage, assetUrl: (path: string) => string): DisplayImage {
-  return {
-    width: value.width,
-    height: value.height,
-    sources: Object.fromEntries(
-      (['avif', 'webp', 'png'] as const).map((format) => [
-        format,
-        value.sources[format].map((entry) => ({ ...entry, path: assetUrl(entry.path) })),
-      ]),
-    ) as DisplayImage['sources'],
-  };
-}
 
 export async function readDisplayFile(path: string): Promise<Record<string, unknown> | undefined> {
   try {
@@ -282,7 +258,7 @@ export async function gameMedia(
               )
                 return undefined;
             }
-            return mappedDisplayImage(value, assetUrl);
+            return mapImagePaths(value, assetUrl);
           };
           const coverImage = image('media/thumbnail.png');
           const logoImage = image(manifest.logo);

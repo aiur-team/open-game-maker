@@ -64,6 +64,11 @@ function proxy(request: Request, url: URL, apiOrigin: string): Promise<Response>
   }).catch(() => refusal(502, 'API unavailable'));
 }
 
+/** A browser opening the page. It never waits for a preview; message apps send no such header or name themselves. */
+const isPerson = ({ headers }: Request): boolean =>
+  headers.get('sec-fetch-mode') === 'navigate' &&
+  !/bot|facebookexternalhit|preview|whatsapp|crawler|spider/iu.test(headers.get('user-agent') ?? '');
+
 export async function handle(request: Request, env: Env, edge?: EdgeCache): Promise<Response> {
   const url = new URL(request.url);
   const path = decodedPath(url.pathname);
@@ -71,7 +76,7 @@ export async function handle(request: Request, env: Env, edge?: EdgeCache): Prom
   if (PROXIED.test(url.pathname)) return proxy(request, url, env.API_ORIGIN);
   if (HASHED.test(path)) return refusal(404, 'Not Found');
   if (request.method === 'GET' || request.method === 'HEAD') {
-    const lookup = matchPreview(url);
+    const lookup = isPerson(request) ? undefined : matchPreview(url);
     if (lookup) {
       const preview = await fetchPreview(lookup, request, url, env.API_ORIGIN, edge);
       if (preview) {
