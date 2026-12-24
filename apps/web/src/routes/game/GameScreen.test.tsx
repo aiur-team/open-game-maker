@@ -1327,7 +1327,7 @@ describe('GameScreen', () => {
       expect(reports).toHaveLength(2);
       expect(reports[1]).toEqual(reports[0]);
       const [first, retry] = fallbackAdmission.admitJob.mock.calls;
-      expect(first?.[0].plan.summary).toContain('snapshot=snap_first');
+      expect(first?.[0].plan.scope.included.at(-1)).toContain('snapshot=snap_first');
       expect(retry).toEqual(first);
     } finally {
       Reflect.deleteProperty(host.controller, 'captureSave');

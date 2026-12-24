@@ -291,4 +291,10 @@ export class Player {
   }
 }
 
+/** A page of the shared browser, for a test that opens the game without a player. */
+export const newPage = (options: Parameters<Browser['newPage']>[0]) => browser!.newPage(options);
+
+/** Where the shell and the staged games are served. */
+export const serverUrls = () => ({ host: hostServer!.url, games: gameServer!.url });
+
 export const presses = (log: string[]) => log.filter((line) => line.startsWith('press|'));

@@ -1,7 +1,7 @@
 import type { MemberJob } from '@ogm/contracts';
 import { expect, it } from 'vitest';
 
-import { workingLine } from './chat-work';
+import { settledConversationReply, workingLine } from './chat-work';
 import type { GameConversationTurn } from './useGameConversation';
 
 const turn = (id: string, jobId: string, title: string) =>
@@ -25,4 +25,16 @@ it('shows older work still running when the newer work has finished', () => {
 
 it('shows no line for work the chat cannot read, instead of "Starting…" forever', () => {
   expect(workingLine([turn('t1', 'j1', 'Red title')], new Map([['j1', null]]))).toBeUndefined();
+});
+
+it('says once that no agent is free, without "Starting…" beside it, while the request waits', () => {
+  const waiting = { state: 'admitted', failureReasons: ['preflight_studio_not_ready'] } as unknown as MemberJob;
+  const asked = { ...turn('t1', 'j1', 'Door stuck'), reply: 'On it.' };
+  expect(workingLine([asked], new Map([['j1', waiting]]))).toBeUndefined();
+  expect(settledConversationReply(asked, waiting)).toBe(
+    'No agent is free right now. This starts by itself as soon as one is.',
+  );
+  expect(workingLine([asked], new Map([['j1', { ...waiting, state: 'running' }]]))).toMatchObject({
+    text: 'Starting…',
+  });
 });

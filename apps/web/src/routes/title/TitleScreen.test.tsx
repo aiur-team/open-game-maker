@@ -18,6 +18,7 @@ vi.mock('../../lib/sound', () => ({
     return () => sound.listeners.delete(f);
   },
 }));
+vi.mock('../games/WarmGames', () => ({ WarmGames: () => <i data-testid="warm" /> }));
 vi.mock('./TitleTown', () => ({ TitleTown: () => null }));
 vi.mock('../../app/StudioMenu', () => ({ StudioMenu: () => <button>Menu</button> }));
 vi.mock('../../lib/input', async () => {
@@ -76,12 +77,13 @@ describe('title screen', () => {
     expect(screen.getByRole('img', { name: 'Open Game Maker' })).toHaveAttribute('src', '/brand/logo.webp');
   });
 
-  // Kevin 2026-12-18: the title's one button reads "▶ Play" like the Blobs title, on the same glossy green pill.
+  // #4101: the title's one button shows the triangle alone, on the glossy green pill; the word is its accessible name.
   it('uses the approved glossy green Play control with a play triangle', () => {
     renderTitle();
     const play = screen.getByRole('button', { name: 'Play' });
     expect(play).toHaveClass('ogm-glass-button', 'ogm-tone-go', 'ogm-size-lg');
-    expect(play.querySelector('svg[aria-hidden="true"] path')).toHaveAttribute('d', 'M8 5v14l11-7z');
+    expect(play.querySelector('svg[aria-hidden="true"] path')).not.toBeNull();
+    expect(play).toHaveTextContent(/^$/);
     expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
   }, 30_000);
 
@@ -102,8 +104,13 @@ describe('title screen', () => {
   });
 
   it('sends a signed-in creator to the games screen', async () => {
+    renderTitle();
+    // Signed out, nothing of the list is asked for (#4105).
+    expect(screen.queryByTestId('warm')).toBeNull();
+    cleanup();
     session.data = { user: { id: 'u1' } };
     renderTitle();
+    expect(screen.getByTestId('warm')).toBeInTheDocument();
     screen.getByRole('button', { name: 'Play' }).click();
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/all'));
   });

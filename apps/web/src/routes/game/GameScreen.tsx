@@ -79,7 +79,7 @@ import {
   sendReport,
   setBugContext,
 } from '../../features/bug-report';
-import { BUG_STILLS, type BugCapture, type BugReplay, type FileBug } from '../../features/game-menu/bug-capture';
+import { takeStills, type BugCapture, type BugReplay, type FileBug } from '../../features/game-menu/bug-capture';
 import { useBugControls } from './use-bug-controls';
 import { bugLog } from '../../features/game-menu/bug-log';
 import { fileBug as fileBugRequest } from '../../features/game-menu/file-bug';
@@ -1751,14 +1751,8 @@ export function GameScreen({
       log: details.readBugLog(),
       error: lastReportError(),
     };
-    const images: Awaited<ReturnType<GameFrameController['captureStill']>>[] = frame
-      ? await Promise.all(BUG_STILLS.map(async ([offsetMs]) => frame.captureStill(offsetMs))).catch(() => [])
-      : [];
-    if (allowLegacyScreenshot && !images[0] && frame) {
-      const image = await frame.captureReport?.().catch(() => undefined);
-      if (image) images[0] = { image };
-    }
-    const captures = BUG_STILLS.flatMap(([, label], index) => (images[index] ? [{ label, ...images[index]! }] : []));
+    const { captures, line } = await takeStills(frame, allowLegacyScreenshot);
+    origin.log += `\n${line}`;
     // The sheet sends back this array (even with no stills) or the screenshots the player kept from it.
     for (const key of [captures, ...captures]) bugOrigins.current.set(key, origin);
     return captures;
@@ -1774,6 +1768,7 @@ export function GameScreen({
     readLog: readBugLog,
     captureStills: capturePlayBugStills,
     captureReplay: captureBugReplay,
+    unsentScope: bugScope,
     gameTitle: game.data?.title,
     version: bugVersion,
     privateIssue: !filesBugAsOwner || game.data?.repoVisibility === 'private',
@@ -2299,14 +2294,7 @@ export function GameScreen({
               )
             }
             onMoreHost={setMoreHost}
-            onFileBug={fileBug}
-            captureBugStills={capturePlayBugStills}
-            captureBugReplay={captureBugReplay}
-            bugLog={readBugLog}
-            bugVersion={bugVersion}
-            bugPrivateIssue={bugControls.privateIssue}
-            bugErrorCount={bugControls.errorCount}
-            bugDictationOwner={bugDictationOwner}
+            bug={bugControls}
             onResume={() => {
               if (roomHeld || checkpointInProgress.current) return;
               setCloseLocked(false);

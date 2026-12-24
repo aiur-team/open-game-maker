@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { resolvePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { mapImagePaths, type DisplayImage } from '../builds/display-images.js';
+import { listArt, withCdnMedia } from '../games/cdn-media.js';
 import { isSelectedCardImage } from '../games/public-card.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { authorizedCardTrailer } from './card-trailer.js';
@@ -21,7 +22,7 @@ type CardMedia = {
 };
 
 /** Point a game card's build art and trailer at the games origin, so the bytes skip the app's /api proxy. */
-export function directCardMedia<T extends CardMedia>(
+function directCardMedia<T extends CardMedia>(
   c: Context<ApiBindings>,
   cardBuild: string | null | undefined,
   game: T,
@@ -67,12 +68,21 @@ export function directCardMedia<T extends CardMedia>(
   };
 }
 
-export function directCardJson(
+/** A game of the list: its files come from the games Worker where they are there, the others straight from the games host. */
+export async function listedCardMedia<T extends CardMedia & Parameters<typeof listArt>[0]>(
+  c: Context<ApiBindings>,
+  cardBuild: string | null | undefined,
+  game: T,
+): Promise<T> {
+  return listArt(directCardMedia(c, cardBuild, await withCdnMedia(c.get('deps'), game)));
+}
+
+export async function directCardJson(
   c: Context<ApiBindings>,
   cardBuild: string | null | undefined,
   game: CardMedia & Record<string, unknown>,
-): Response {
-  return c.json(directCardMedia(c, cardBuild, game));
+): Promise<Response> {
+  return c.json(directCardMedia(c, cardBuild, await withCdnMedia(c.get('deps'), game)));
 }
 
 /** The games host asks this on every direct media request: the same rule the /api media proxy applies. */

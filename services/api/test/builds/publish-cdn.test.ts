@@ -121,6 +121,23 @@ describe('publishing to the asset CDN', () => {
     expect(readdirSync(join(deps.config.gamesRoot, ids.game, buildId))).not.toContain('.ogm-cdn-frame');
   });
 
+  it('logs what a player who has the live version downloads for the new one (#4105)', async () => {
+    const { deps, app } = world();
+    deps.assetCdn = new FsCdnTarget(mkdtempSync(join(tmpdir(), 'api-cdn-')));
+    deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
+    const logged: { event?: unknown }[] = [];
+    deps.log = (entry) => void logged.push(entry);
+    makePublic(deps);
+    completeRun(deps);
+    const { buildId: from } = (await (await upload(app, archiveOf(builtFiles()))).json()) as { buildId: string };
+    deps.sqlite.prepare("UPDATE jobs SET state = 'running' WHERE id = ?").run(ids.job);
+    const { buildId } = (await (await upload(app, archiveOf(builtFiles()))).json()) as { buildId: string };
+    // The same files again: only the version's own list of them can differ.
+    const report = logged.find(({ event }) => event === 'game_update_size');
+    expect(report).toMatchObject({ gameId: ids.game, from, buildId, again: [] });
+    expect((report as { newFiles?: number }).newFiles).toBeLessThanOrEqual(1);
+  });
+
   it('refuses to publish without the CDN when the R2 setup is incomplete, keeping the old version live', async () => {
     const { deps, app } = world();
     vi.stubEnv('OGM_ASSET_CDN_DIR', '');

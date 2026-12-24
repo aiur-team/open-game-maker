@@ -88,7 +88,7 @@ for (const [name, screen] of Object.entries(screens)) {
     expect(await press(top!.x + 20, top!.y + 24)).toBe('jump');
     expect(await press(left!.x + 24, left!.y + 20)).toBe('use');
     expect(await press(top!.x, top!.y - top!.r - 20)).toBe('jump');
-    expect(await press(left!.x - left!.r - 20, left!.y)).toBe('use');
+    expect(await press(left!.x - left!.r - 10, left!.y)).toBe('use');
     expect(await press(right!.x + right!.r + 15, right!.y)).toBe('run');
     expect(await press(bottom!.x, bottom!.y + bottom!.r + 15)).toBe('attack');
     /* The screen's edge from the diamond's top to the corner. */

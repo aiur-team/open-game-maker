@@ -12,6 +12,7 @@ import {
   FsCdnTarget,
   publishBuildObjects,
   publishFrameObjects,
+  updateReport,
   type FrameList,
 } from '../src/index.js';
 import { scratch, sha, writeBuild } from './helpers.js';
@@ -153,5 +154,31 @@ describe('frame release objects of more than one upload (#3324)', () => {
     store.put = (key, bytes) => (key.endsWith('.html') ? Promise.reject(new Error('down')) : put(key, bytes));
     await expect(publish(store, build)).rejects.toMatchObject({ code: 'upload_failed' });
     expect(await store.head(buildRefKey('g1', 'b1'))).toBeNull();
+  });
+});
+
+describe('what an update costs a device that has the version before (#4105)', () => {
+  const versions = async (served: (path: string, id: string, text: string) => string) => {
+    const dir = await scratch();
+    const version = async (id: string, main: string) => {
+      const root = join(dir, 'games', 'g1', id);
+      await writeBuild(root, { asset: ['hero'], code: { 'index.html': main, 'assets/same.js': 'same' } });
+      const frameFiles = (_game: string, build: string, texts: ReadonlyMap<string, Buffer>) =>
+        [...texts].map(([path, bytes]) => ({ path, bytes: Buffer.from(served(path, build, bytes.toString())) }));
+      return { root, build: { gameId: 'g1', buildId: id, runtimeSource: RUNTIME, frameFiles } };
+    };
+    return updateReport(await version('b1', 'one'), await version('b2', 'two'));
+  };
+
+  it('counts only the files that changed', async () => {
+    const report = await versions((_path, _id, text) => text);
+    // The page and the version's own list of files.
+    expect(report).toMatchObject({ newFiles: 2, again: [] });
+    expect(report.newBytes).toBeLessThan(report.bytes);
+  });
+
+  it('names a file that did not change and still has to be downloaded', async () => {
+    const report = await versions((_path, id, text) => `${id} ${text}`);
+    expect(report.again).toEqual(['assets/same.js']);
   });
 });

@@ -1,12 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
-import { keptCaptures } from './bug-capture';
+import { keptCaptures, takeStills } from './bug-capture';
 
 const captures = [
   { label: 'Now', image: 'data:image/webp;base64,AA' },
   { label: '−5 s', image: 'data:image/webp;base64,AB' },
   { label: '−10 s', image: 'data:image/webp;base64,AC' },
 ];
+
+it('says in the log how many pictures came and why the others are missing', async () => {
+  const image = 'data:image/webp;base64,AA==';
+  const captureStill = (offsetMs: number, onMissing?: (reason: string) => void) => {
+    if (offsetMs === 0) return Promise.resolve({ image });
+    onMissing?.(offsetMs === 15_000 ? 'no reply' : 'none from the game');
+    return Promise.resolve(undefined);
+  };
+  expect(await takeStills({ captureStill }, true)).toEqual({
+    captures: [{ label: 'Now', image }],
+    line: 'pictures 1/4 (none from the game, no reply)',
+  });
+  expect((await takeStills(undefined, true)).line).toBe('pictures 0/4 (no game frame)');
+});
 
 describe('keptCaptures', () => {
   // GameScreen files a report against the build its screenshots came from by recognising the captured objects (#3038).

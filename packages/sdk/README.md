@@ -304,8 +304,16 @@ A game declares who simulates in its manifest:
 
 `gm.net.mode` is the gate for anything mode-specific; `gm.net.role` keeps its v1 editor-session meaning and is not a
 per-seat authority signal. The per-seat surface is `localSeat`, `primarySeat`, `epoch`, `tick`,
-`started`, `onSeats`, `onStart`, `now()`, `frameFor(seat, tick)`, `rng('shared' | seat)` and `digest()`, plus the
-`net.*` counters in `renderInfo().net`.
+`started`, `waiting`, `onSeats`, `onStart`, `now()`, `frameFor(seat, tick)`, `rng('shared' | seat)` and `digest()`,
+plus the `net.*` counters in `renderInfo().net`.
+
+When a per-seat match holds a tick for missing or offline seats, `gm.net.waiting` returns
+`{ seats, waitingMs, sinceMs }` (read-only, seat indices ascending), and `null` as soon as ticks run again; it never
+affects ticks, inputs or checksums. `describeWaiting(gm.net.waiting, gm.net.seats)` from `@gm/sdk/net` applies the
+shared display thresholds (`WAIT_RING_AFTER_MS = 300`, `WAIT_LABEL_AFTER_MS = 1000`): nothing under 0.3 s, a loading
+ring from 0.3 s, and `"Waiting for <player>"` from 1 s. The SDK has no shared pause or connection overlay, so games or
+the host draw it themselves — keep the text in a polite live region (`aria-live="polite"`) and respect
+`prefers-reduced-motion` on the ring.
 
 For a connected per-seat room, call `gm.net.setReady(true)` when the local player is ready (or `false` to withdraw
 readiness), then have the primary call `gm.net.requestStart()`. The room checks membership, readiness and primary-seat
@@ -462,6 +470,14 @@ text is for someone or something else, such as "Your ship's name". Declare the k
 On a controller, Back deletes the last character and cancels an empty entry, and Start accepts the current value. With
 fingers and keys, Done or Enter accepts, and Cancel or Escape cancels. The host suspends the game's menu input while the
 entry is open. Cancellation resolves to `null`. Hosts that lack text-entry support leave `host.textEntry` undefined.
+
+### Required app abilities
+
+A game that depends on a newer web app feature can list it in its manifest under `appAbilities`, for example
+`["textEntry.touch"]`. The field is optional and only accepts names from the shared `APP_ABILITIES` list in
+`@ogm/contracts`. Deployed web apps advertise their supported list at `/ogm-build.json`, and `gm publish` refuses the
+release while the live app lacks any declared ability (treating an older live app without a list as having none). Keep a
+game-side fallback when `host.capabilities` does not advertise the ability at runtime.
 
 ### Editor developer panels
 

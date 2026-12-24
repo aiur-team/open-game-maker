@@ -1,3 +1,4 @@
+import { closeFullscreenTrailer } from '../../components/glass/trailer-fullscreen';
 import { getVolume, status } from '../../lib/sound';
 import { apiResourceCredentials, apiResourceUrl } from '../../lib/api/origin';
 import { musicBus, ramp } from '../../lib/sound/context';
@@ -154,6 +155,7 @@ export function stopOtherTrailers(url?: string | null): void {
 
 /** Fade closed trailers; an outgoing selection stays alive until its replacement plays. */
 export function stopTrailers(urls?: Iterable<string | null | undefined>): void {
+  closeFullscreenTrailer();
   if (!urls) selectedUrl = undefined;
   for (const url of urls ?? [...videos.keys()]) {
     const video = url ? videos.get(url) : undefined;

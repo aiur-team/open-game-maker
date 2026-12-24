@@ -112,28 +112,23 @@ export function GlassReviewOrb({
 
 /** Play goes to a page of the app (`to`), to a page the server answers (`href`), or starts the build in the card. */
 export function GlassReviewPlay({ to, href, onPlay }: { to?: string; href?: string; onPlay?(): void }) {
-  const label = (
-    <>
-      <ReviewGlyph name="play" />
-      Play
-    </>
-  );
+  const label = <ReviewGlyph name="play" />;
   if (to !== undefined) {
     return (
-      <Link className="btn sm" to={to} onClick={onPlay}>
+      <Link className="btn sm" to={to} aria-label="Play" onClick={onPlay}>
         {label}
       </Link>
     );
   }
   if (href !== undefined) {
     return (
-      <a className="btn sm" href={href}>
+      <a className="btn sm" href={href} aria-label="Play">
         {label}
       </a>
     );
   }
   return (
-    <GlassBoardButton className="btn sm" onClick={onPlay}>
+    <GlassBoardButton className="btn sm" aria-label="Play" onClick={onPlay}>
       {label}
     </GlassBoardButton>
   );

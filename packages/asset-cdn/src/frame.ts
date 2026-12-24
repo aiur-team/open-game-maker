@@ -169,22 +169,16 @@ function framePaths(entry: PlanEntry): string[] {
 const REWRITABLE = /\.(?:html|js|mjs|css|json|svg)$/u;
 const PLAN = 'assets/cache-plan.json';
 
-/**
- * Uploads everything a frame needs besides the build's own objects: the runtime, the entry, the cache plan, the files
- * `frameFiles` rewrites or adds, the list that says which object answers which path, and last the build's ref.
- */
-export async function publishFrameObjects(
-  target: CdnTarget,
-  buildRoot: string,
-  build: {
-    gameId: string;
-    buildId: string;
-    manifest: string;
-    runtimeSource: string;
-    sharedRoot?: string;
-    frameFiles: (gameId: string, buildId: string, texts: ReadonlyMap<string, Buffer>) => FrameFile[];
-  },
-): Promise<BuildRef & { key: string }> {
+type FrameBuild = {
+  gameId: string;
+  buildId: string;
+  runtimeSource: string;
+  sharedRoot?: string;
+  frameFiles: (gameId: string, buildId: string, texts: ReadonlyMap<string, Buffer>) => FrameFile[];
+};
+
+/** Which object answers each path of a build, the objects that are not the build's own, and the build's plan. */
+async function frameList(buildRoot: string, build: FrameBuild) {
   const plan = await readFile(join(buildRoot, PLAN));
   const { entries } = JSON.parse(plan.toString('utf8')) as { entries: PlanEntry[] };
   const stored = new Map(referencedObjects(entries, buildRoot, build.sharedRoot).map((object) => [object.key, object]));
@@ -211,6 +205,55 @@ export async function publishFrameObjects(
     files[path] = { key, bytes: bytes.length, ...(integrity ? { integrity } : {}) };
     objects.push({ key, bytes });
   }
+  return { files, objects, entry, entries };
+}
+
+/** What a device that holds one version of a game downloads for the next one. */
+export type UpdateReport = {
+  files: number;
+  bytes: number;
+  newFiles: number;
+  newBytes: number;
+  /** Files that did not change, but are served as other bytes than before: the device would download them again. */
+  again: string[];
+};
+
+/**
+ * A device keeps every file by its hash (packages/host/src/asset-cas.ts), so an update costs only hashes it does not
+ * hold. This compares the versions as they are served, and names each unchanged file that would still cost a download.
+ */
+export async function updateReport(
+  previous: { root: string; build: FrameBuild },
+  next: { root: string; build: FrameBuild },
+): Promise<UpdateReport> {
+  const [before, after] = await Promise.all([previous, next].map(({ root, build }) => frameList(root, build)));
+  const held = new Set(Object.values(before!.files).map(({ key }) => key));
+  const served = new Map(Object.values(after!.files).map(({ key, bytes }) => [key, bytes]));
+  const fresh = [...served].filter(([key]) => !held.has(key));
+  const hashes = new Set(before!.entries.map((entry) => entry.sha256));
+  const again = after!.entries
+    .filter((entry) => hashes.has(entry.sha256))
+    .flatMap((entry) => framePaths(entry).filter((path) => !held.has(after!.files[path]!.key)));
+  const sum = (sizes: Iterable<number>) => [...sizes].reduce((total, size) => total + size, 0);
+  return {
+    files: served.size,
+    bytes: sum(served.values()),
+    newFiles: fresh.length,
+    newBytes: sum(fresh.map(([, bytes]) => bytes)),
+    again: [...new Set(again)].sort(),
+  };
+}
+
+/**
+ * Uploads everything a frame needs besides the build's own objects: the runtime, the entry, the cache plan, the files
+ * `frameFiles` rewrites or adds, the list that says which object answers which path, and last the build's ref.
+ */
+export async function publishFrameObjects(
+  target: CdnTarget,
+  buildRoot: string,
+  build: FrameBuild & { manifest: string },
+): Promise<BuildRef & { key: string }> {
+  const { files, objects, entry } = await frameList(buildRoot, build);
   const listBytes = Buffer.from(`${JSON.stringify({ version: 1, files } satisfies FrameList)}\n`);
   const list = { key: `${sha256(listBytes).toString('hex')}.json`, bytes: listBytes };
   objects.push(list);

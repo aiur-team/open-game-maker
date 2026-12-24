@@ -149,3 +149,59 @@ it("keeps the game's size while a phone's keyboard serves the host's own field (
   expect(show(390).at(-1)).toBe(390);
   expect(show(200).at(-1)).toBe(200);
 });
+
+it('keeps the full frame height when visualViewport omits safe-area insets on an installed phone app', () => {
+  const container = document.createElement('div');
+  vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    top: 0,
+    left: 0,
+    right: 469,
+    bottom: 667,
+    width: 469,
+    height: 667,
+    toJSON: () => ({}),
+  });
+  const visual = Object.assign(new EventTarget(), { width: 469, height: 609 });
+  const send = vi.fn();
+  let paint: FrameRequestCallback | undefined;
+  const tracker = new ViewportTracker({
+    container,
+    send,
+    raf: (callback) => {
+      paint = callback;
+      return 1;
+    },
+    observe: () => () => undefined,
+    readStyle: () => ({ paddingTop: '59px', paddingRight: '0px', paddingBottom: '34px', paddingLeft: '0px' }),
+    dpr: () => 3,
+    visualViewport: visual as unknown as VisualViewport,
+  });
+  onTestFinished(() => tracker.dispose());
+  const flush = () => {
+    paint?.(0);
+    paint = undefined;
+  };
+
+  flush();
+  expect(send).toHaveBeenLastCalledWith({
+    w: 469,
+    h: 667,
+    dpr: 3,
+    orientation: 'portrait',
+    safe: { top: 59, right: 0, bottom: 34, left: 0 },
+  });
+
+  // A soft keyboard shrinks visualViewport by more than the safe-area insets and still resizes the game.
+  visual.height = 500;
+  visual.dispatchEvent(new Event('resize'));
+  flush();
+  expect(send).toHaveBeenLastCalledWith({
+    w: 469,
+    h: 500,
+    dpr: 3,
+    orientation: 'portrait',
+    safe: { top: 59, right: 0, bottom: 34, left: 0 },
+  });
+});

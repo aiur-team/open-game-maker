@@ -1,5 +1,8 @@
-/* While the pause panel is up, the studio tray never floats over it; More shows the game's extras inside it. */
-body:has(.platform-pause-dialog) .studio-menu-control .studio-menu-tray {
+/*
+ * While the pause panel is up, the page's own tray never floats over it; More shows the game's extras inside it. The menu
+ * over a task's window stays: the chat under it is inert, so hiding it would leave nothing to tap.
+ */
+body:has(.platform-pause-dialog) .studio-menu-control:not([data-menu='window']) .studio-menu-tray {
   display: none;
 }
 

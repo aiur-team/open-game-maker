@@ -176,7 +176,6 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
           >
             <div className="mf-version-play">
               <GlassPlayButton to={`${gamePath}?build=${encodeURIComponent(release.buildId)}`} onClick={onNavigate} />
-              <span>Play</span>
             </div>
             <ReleaseChangelog releases={changelogReleases(history, index)} />
             {index > 0

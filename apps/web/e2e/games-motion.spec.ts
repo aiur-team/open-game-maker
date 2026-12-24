@@ -58,7 +58,7 @@ test('shows the selected cover as still ambient art behind the landscape panel o
   );
   await page.goto('/all?test', { waitUntil: 'domcontentloaded' });
   await page.locator('[data-game-id="g_1"] .game-tile').evaluate((element: HTMLElement) => element.click());
-  const ambient = page.locator('[data-game-id="g_1"] .showcase-ambient');
+  const ambient = page.locator('[data-spotlight-game-id="g_1"] .showcase-ambient');
   await expect(ambient).toBeVisible();
   await expect(ambient.locator('img')).toHaveAttribute('src', 'https://example.test/cover.png');
   await expect(ambient).toHaveCSS('filter', 'blur(18px) saturate(1.3)');
@@ -104,7 +104,9 @@ test('keeps the cover moving through selection and browser Back', async ({ page 
   // Only cells on screen glide.
   await tile.scrollIntoViewIfNeeded();
   const gridScroll = await page.evaluate(() => window.scrollY);
-  const cover = page.locator('[data-game-id="g_2"] .game-cover-host [data-parallax-art]');
+  const cover = page.locator(
+    ':is([data-game-id="g_2"], [data-spotlight-game-id="g_2"]) .game-cover-host [data-parallax-art]',
+  );
   const rect = (open = false) =>
     cover.evaluate((element, open) => {
       const r = element.getBoundingClientRect();
@@ -155,7 +157,7 @@ test('keeps the cover moving through selection and browser Back', async ({ page 
   await expect(tile).toBeVisible();
   const closing = await backRect();
   expect(closing).not.toBeNull();
-  const exiting = await page.locator('[data-game-id="g_2"] .game-cell-exiting').boundingBox();
+  const exiting = await page.locator('[data-spotlight-game-id="g_2"].game-cell-exiting').boundingBox();
   expect(exiting).not.toBeNull();
   expect(Math.abs(exiting!.width - expanded!.width)).toBeLessThan(3);
   expect(Math.abs(exiting!.height - expanded!.height)).toBeLessThan(3);
@@ -210,7 +212,9 @@ test('restores a scrolled grid while the fixed cover returns', async ({ page }, 
   await expect(page).toHaveURL(/spotlight=g_8/);
   await page.evaluate(() => window.scrollTo({ top: window.scrollY + 128, behavior: 'instant' }));
   expect(await page.evaluate(() => window.scrollY)).not.toBe(gridScroll);
-  const cover = page.locator('[data-game-id="g_8"] .game-cover-host [data-parallax-art]');
+  const cover = page.locator(
+    ':is([data-game-id="g_8"], [data-spotlight-game-id="g_8"]) .game-cover-host [data-parallax-art]',
+  );
   const beforeBack = await cover.boundingBox();
   await page.goBack();
   await page.evaluate(() => new Promise(requestAnimationFrame));
@@ -240,8 +244,8 @@ test('keeps the old art over the next panel while switching games in landscape',
       original(callback, delay === 300 ? 60_000 : delay, ...args)) as typeof window.setTimeout;
   });
   await page.locator('[data-game-id="g_2"] .game-tile').evaluate((element: HTMLElement) => element.click());
-  const outgoing = page.locator('[data-game-id="g_1"] .game-cell-exiting');
-  const incoming = page.locator('[data-game-id="g_2"] .game-cell-spotlight');
+  const outgoing = page.locator('[data-spotlight-game-id="g_1"].game-cell-exiting');
+  const incoming = page.locator('[data-spotlight-game-id="g_2"].game-cell-spotlight');
   await expect(outgoing.locator('[data-cover-still] > *').first()).toBeAttached();
   const depth = (element: Element) => Number(getComputedStyle(element).zIndex);
   expect(await outgoing.evaluate(depth)).toBeGreaterThan(await incoming.evaluate(depth));

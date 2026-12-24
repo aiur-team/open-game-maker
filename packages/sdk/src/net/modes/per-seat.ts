@@ -10,7 +10,7 @@ import { type RecoveryAnswer, RecoveryBook, type RecoveryScope } from '../founda
 import { Reconstructions, type SeatState } from '../foundations/reconstructions.js';
 import { InputTiming, MAX_ADAPTIVE_DELAY_TICKS } from '../foundations/input-timing.js';
 import { InputLead } from '../foundations/input-lead.js';
-import { InputWait } from '../foundations/input-wait.js';
+import { InputWait, type NetWaiting } from '../foundations/input-wait.js';
 import { captureMatch, type MatchSnapshot, Resync, type StateCopy } from '../foundations/resync.js';
 import { createStreams, type Streams } from '../foundations/streams.js';
 import { publishSeatState, recoverySlice, SEAT_STATE_BUDGET, type VisibilityOptions } from '../visibility.js';
@@ -115,6 +115,10 @@ export class PerSeatMode {
     return this.started;
   }
 
+  get waitingState(): NetWaiting | null {
+    return this.disposed || !this.started || this.spectator ? null : this.wait.snapshot(this.options.now());
+  }
+
   rng(stream: 'shared' | 'private' | number): Rng {
     if (!this.streams) throw new Error('gm.net streams are unavailable before net.start');
     return typeof stream === 'number' ? this.streams.seat(stream) : this.streams[stream]();
@@ -180,12 +184,12 @@ export class PerSeatMode {
     if (unanswered.length > 0) return false;
     const peers = this.peers();
     // Its input may still reach a few ticks on, but a game pauses itself while a seat is away and would waste them.
-    const away = this.seats.some(({ seat, connected }) => !connected && peers.includes(seat));
-    if (away && tick > this.boundary) return false;
+    const away = peers.filter((seat) => this.seats.some((row) => row.seat === seat && !row.connected));
+    if (away.length > 0 && tick > this.boundary) return this.wait.holding(nowMs, away);
     const missing = peers.filter((seat) => !this.rings.frameFor(seat, tick));
-    if (peers.length === 0 || (missing.length === 0 && !this.lost)) return true;
+    if (peers.length === 0 || (missing.length === 0 && !this.lost)) return this.wait.clear();
     this.waiting = !this.lost;
-    const overdue = this.wait.blocked(nowMs);
+    const overdue = this.wait.blocked(nowMs, this.lost ? peers : missing);
     if (this.lost) for (const seat of peers) this.requestRecovery('seat', 0, seat);
     else if (overdue) for (const seat of missing) this.requestRecovery('seat', tick, seat);
     this.syncDiagnostics();
@@ -287,26 +291,18 @@ export class PerSeatMode {
 
   handleMessage(type: string, payload: unknown, from?: number): void {
     if (this.disposed) return;
-    if (type === 'net.clock') {
-      this.sampleClock(payload as ClockSample);
-      return;
-    }
-    if (type === 'net.start') {
-      this.start(payload as NetStart);
-      return;
-    }
+    if (type === 'net.clock') return this.sampleClock(payload as ClockSample);
+    if (type === 'net.start') return this.start(payload as NetStart);
     if (type === 'net.start.cancel' || type === 'net.epoch.end') {
       this.gate.cancel();
       this.started = false;
+      this.wait.stepped();
       this.epochPrimary = undefined;
       this.options.emitSeats(this.seats);
       this.syncDiagnostics();
       return;
     }
-    if (type === 'net.seats') {
-      this.setSeats((payload as { seats: NetSeat[] }).seats);
-      return;
-    }
+    if (type === 'net.seats') return this.setSeats((payload as { seats: NetSeat[] }).seats);
     if (type === 'net.primary') {
       const primary = payload as { epoch: string; seat: number };
       if (this.started && primary.epoch === this.epoch && this.epochPrimary !== primary.seat) {

@@ -15,7 +15,7 @@ import {
 import { useLocation, useNavigationType } from 'react-router';
 
 import { isDirectRoomEntry } from '../features/room/RoomLayer';
-import type { BugCapture, BugReplay, FileBug } from '../features/game-menu/bug-capture';
+import type { BugCapture, BugReplay, FileBug, UnsentSlot } from '../features/game-menu/bug-capture';
 
 export type GameMenuAction = {
   id: string;
@@ -37,8 +37,9 @@ export type GameMenuControls = {
   bug?: {
     file: FileBug;
     readLog(): string;
-    captureStills(): Promise<BugCapture[]>;
+    captureStills?(): Promise<BugCapture[]>;
     captureReplay?(): Promise<BugReplay | undefined>;
+    unsent?: UnsentSlot;
     gameTitle?: string;
     version?: string;
     privateIssue?: boolean;

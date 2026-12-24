@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { Player, presses, serveLoveGames, stage } from './love-controls-player.js';
+import { newPage, Player, presses, serveLoveGames, serverUrls, stage } from './love-controls-player.js';
 
 serveLoveGames();
 
@@ -182,7 +182,7 @@ function report() {
  */
 async function listen(tapped: boolean) {
   await stage('stick');
-  const page = await browser!.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  const page = await newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
   const lines: string[] = [];
   page.on('console', (message) => lines.push(message.text().replace('ogm-url:fixture:', '')));
   await page.addInitScript(report);
@@ -200,8 +200,9 @@ async function listen(tapped: boolean) {
   };
   const control = (selector: string): Promise<[number, number]> =>
     read(`(({ x, y }) => [x + 20, y + 20])(document.querySelector('${selector}').getBoundingClientRect())`);
-  const games = gameServer!.url.replace('127.0.0.1', 'localhost');
-  await page.goto(`${hostServer!.url}?${new URLSearchParams({ games, fixture: 'stick', ...(tapped && { tap: '' }) })}`);
+  const { host, games: gamesUrl } = serverUrls();
+  const games = gamesUrl.replace('127.0.0.1', 'localhost');
+  await page.goto(`${host}?${new URLSearchParams({ games, fixture: 'stick', ...(tapped && { tap: '' }) })}`);
   if (tapped) await tap([422, 60]);
   await expect.poll(() => lines, { timeout: 30_000 }).toContain('ready');
   await page.waitForTimeout(1000);

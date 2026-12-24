@@ -24,6 +24,29 @@ function hostArea({ fit, minLogical }: GameManifest['presentation']) {
   );
 }
 
+/** What the game's own requests reach while it runs, and whether it is taking text. */
+type LoveHostLink = { external?: HostApi['external']; controls?: HostApi['controls']; typing: boolean };
+
+function listenRequests(
+  link: LoveHostLink,
+  sets: object,
+  textInput: LoveTextInput | undefined,
+  receive: NonNullable<Parameters<typeof listenLoveRequests>[3]>,
+) {
+  return listenLoveRequests(
+    window,
+    link.external,
+    textInput,
+    (request) => {
+      link.typing = request.enabled;
+      receive(request);
+    },
+    (name) => {
+      if (name === 'none' || Object.hasOwn(sets, name)) link.controls?.set({ layout: name });
+    },
+  );
+}
+
 /** Boot a staged LÖVE game with the shared external lifecycle and pointer transport. */
 export async function bootLoveGame(options: {
   config: EmscriptenPrebuiltConfigV1;
@@ -40,33 +63,19 @@ export async function bootLoveGame(options: {
   const loveControls = trackLoveControls(sets);
   const hasPointer = Object.values(sets).some((set) => set.pointer);
   const hasTouch = Object.values(sets).some((set) => set.touchEvents);
-  let externalHost: HostApi['external'];
-  let controlsHost: HostApi['controls'];
+  const link: LoveHostLink = { typing: false };
   let entryHost: (() => HostApi['textEntry']) | undefined;
-  let typing = false;
   let usesPad = false;
   const adapter = createEmscriptenGameAdapter(config, manifest, (raw, host, bootOptions) =>
     bootEmscripten(raw, host, {
       ...bootOptions,
-      listenTextInput: (receive) =>
-        listenLoveRequests(
-          window,
-          externalHost,
-          options.textInput,
-          (request) => {
-            typing = request.enabled;
-            receive(request);
-          },
-          (name) => {
-            if (name === 'none' || Object.hasOwn(sets, name)) controlsHost?.set({ layout: name });
-          },
-        ),
+      listenTextInput: (receive) => listenRequests(link, sets, options.textInput, receive),
       onTextInputActive: loveControls.setTextInputActive,
       hostTextEntry: () => entryHost?.(),
       usesPad: () => usesPad,
     }),
   );
-  adapter.input.types = (event) => typing && typedKey(event) !== undefined;
+  adapter.input.types = (event) => link.typing && typedKey(event) !== undefined;
   const start = adapter.start;
   const dispose = adapter.dispose;
   let stopPointer: (() => void) | undefined;
@@ -76,8 +85,8 @@ export async function bootLoveGame(options: {
   if (hasPointer) canvas.setAttribute(lovePointerMarker, '');
   adapter.start = (context) => {
     if (context.host.controls) stopControls = loveControls.attach(context.host.controls);
-    externalHost = context.host.external;
-    controlsHost = context.host.controls;
+    link.external = context.host.external;
+    link.controls = context.host.controls;
     entryHost = () => context.host.textEntry;
     return start(context);
   };
@@ -90,8 +99,8 @@ export async function bootLoveGame(options: {
       try {
         dispose();
       } finally {
-        externalHost = undefined;
-        controlsHost = undefined;
+        link.external = undefined;
+        link.controls = undefined;
         entryHost = undefined;
         try {
           stopControls?.();

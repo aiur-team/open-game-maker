@@ -1,5 +1,5 @@
 import { refreshScrollParallax, refreshScrollParallaxDuring } from '../../components/glass/scroll-parallax';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { registerTestApi } from '../../app/testHook';
@@ -12,6 +12,7 @@ import { set as setMusic } from '../../lib/sound';
 import { GameCell } from './GameCell';
 import {
   cancelGlides,
+  findGameCell,
   fitExitingLayers,
   glideCover,
   glideTiles,
@@ -22,7 +23,8 @@ import {
 } from './flip';
 import { GameDetail } from './GameDetail';
 import { scrollToGame, settleGameScroll } from './game-scroll';
-import { startTrailer, stopOtherTrailers, stopTrailers } from './trailerVideo';
+import { useSpotlightStage } from './spotlight-repaint';
+import { startTrailer, stopTrailers } from './trailerVideo';
 import { useModerationDirectory } from './useModerationDirectory';
 import { Tile } from './Tile';
 import { TransitionGrid } from './TransitionGrid';
@@ -31,6 +33,7 @@ import { isGameSetupIncomplete, type GameSummary, type JobView } from './types';
 import { indexActiveJobs, useActiveJobs } from './useActiveJobs';
 import { useBranches } from './useBranches';
 import { useGames } from './useGames';
+import { useListTrailers } from './warmTrailers';
 import { denyGames, gamesDenied } from './gamesCache';
 import { measureGridColumns, useGridNav } from './useGridNav';
 import { useGridCapacity } from './useGridCapacity';
@@ -62,7 +65,6 @@ export function GamesScreen({
   editSnapshot?: { games: GameSummary[]; jobs: JobView[] };
   onCancelEdit?: () => void;
 } = {}) {
-  const landscape = useSyncExternalStore(subscribeLandscape, landscapeSnapshot, () => false);
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -158,6 +160,7 @@ export function GamesScreen({
             : (displayedPlayerGames.current?.games ?? NO_GAMES)
           : (gamesQuery.data ?? NO_GAMES)));
   const selectedId = searchParams.get('spotlight');
+  const { landscape, screenRef, spotlightHost, setSpotlightHost } = useSpotlightStage(selectedId);
   const {
     library: games,
     publishedVersion,
@@ -199,9 +202,8 @@ export function GamesScreen({
     setMusic('menu');
     return () => setMusic('off');
   }, []);
-  useEffect(() => () => stopTrailers(), []);
   useEffect(() => () => scrollSettling.current?.finish(), []);
-  useEffect(() => stopOtherTrailers(activeTrailer), [activeTrailer]);
+  useListTrailers(gridRef, sortedGames, activeTrailer, !selectedId);
   useLayoutEffect(() => {
     if (!selectedId) return;
     return () => {
@@ -312,9 +314,7 @@ export function GamesScreen({
 
   useEffect(() => {
     if (!pendingFocusId.current || selectedId || !gridRef.current) return;
-    const cell = [...gridRef.current.querySelectorAll<HTMLElement>('[data-game-id]')].find(
-      (item) => item.dataset.gameId === pendingFocusId.current,
-    );
+    const cell = findGameCell(gridRef.current, pendingFocusId.current);
     cell?.querySelector<HTMLButtonElement>('.game-tile')?.focus({ preventScroll: true });
     pendingFocusId.current = null;
   }, [selectedId, gamesQuery.isPending]);
@@ -332,9 +332,7 @@ export function GamesScreen({
         scrollSettling.current = null;
       }
       if (selectedId && previousSelection !== selectedId && spotlightState?.scrollToSpotlight === selectedId) {
-        const cell = [...grid.querySelectorAll<HTMLElement>('[data-game-id]')].find(
-          (item) => item.dataset.gameId === selectedId,
-        );
+        const cell = findGameCell(grid, selectedId);
         if (cell) {
           scrollToGame(cell);
           scrollSettling.current = { id: selectedId, key: location.key, finish: settleGameScroll(cell) };
@@ -392,6 +390,7 @@ export function GamesScreen({
 
   return (
     <div
+      ref={screenRef}
       className={`games-screen glass-controls${fitsThumbnailRow ? ' games-single-row' : ''}${selected ? ' is-open' : ''}`}
     >
       {directoryFailed && (
@@ -432,6 +431,7 @@ export function GamesScreen({
                     playTrailer={!autoSpotlight}
                     openId={selected?.id}
                     eager={index < FIRST_SCREEN}
+                    spotlightHost={spotlightHost}
                     tile={
                       <Tile
                         game={game}
@@ -480,6 +480,7 @@ export function GamesScreen({
                   />
                 ))}
               </TransitionGrid>
+              <div ref={setSpotlightHost} className="games-spotlight-stage" />
             </div>
           )}
         </>
@@ -496,18 +497,6 @@ export function GamesScreen({
       )}
     </div>
   );
-}
-
-// Landscape swaps the list for a cover rail beside the opened game, where the opened tile keeps its own cover.
-const landscapeQuery = '(orientation: landscape)';
-function subscribeLandscape(callback: () => void) {
-  if (typeof window.matchMedia !== 'function') return () => {};
-  const media = window.matchMedia(landscapeQuery);
-  media.addEventListener?.('change', callback);
-  return () => media.removeEventListener?.('change', callback);
-}
-function landscapeSnapshot() {
-  return typeof window.matchMedia === 'function' && window.matchMedia(landscapeQuery).matches;
 }
 
 function RetryLine({ message = 'Couldn’t refresh the library.', onRetry }: { message?: string; onRetry(): void }) {

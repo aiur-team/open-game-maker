@@ -251,12 +251,10 @@ describe('what prod shows of a game without its folder', () => {
     expect(shown).toMatchObject({ tagline: 'A castle' });
     expect(await read(coverUrl)).toEqual(cover(v1));
     expect((await fetch(coverUrl!.split('?')[0]!)).status).toBe(403);
-    // The same address for days, so that a browser keeps the picture, but not for good.
-    vi.setSystemTime(new Date('2026-12-29T12:00:00.000Z'));
+    // The same address for good, so that a browser never loads a picture again that it has.
+    vi.setSystemTime(new Date('2027-12-29T12:00:00.000Z'));
     expect((await card())!.coverUrl).toBe(coverUrl);
-    vi.setSystemTime(new Date('2027-01-02T12:00:00.000Z'));
-    expect((await fetch(coverUrl!)).status).toBe(403);
-    expect(await read((await card())!.coverUrl)).toEqual(cover(v1));
+    expect(await read(coverUrl)).toEqual(cover(v1));
     await promote(v2);
     expect(await read((await card())!.coverUrl)).toEqual(cover(v2));
     const controls = await app.request(`/api/v1/games/${ids.game}/controls`, { headers: asUser(player.userId) });
