@@ -21,14 +21,13 @@ vi.mock('../src/qa-resume-check.js', async () => (await import('./short-resume-l
 vi.mock('@ogm/gm-verify', () => ({
   acquireSlot,
   hostControl: () => undefined,
-  labelled: (game: { getByText: (text: string) => unknown }, label: string) => game.getByText(label),
+  labelled: (game: { getByText: () => { or: () => unknown } }) => game.getByText().or(),
   launchWebkit: launch,
   pageExceededMemory,
   watchReviewCrash,
   sampleReviewMemory: async () => ({ heap: null, images: null }),
   REVIEW_PHONE_USER_AGENT: 'iPhone WebKit test agent',
 }));
-
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -879,19 +878,16 @@ describe('qa play-check published build', () => {
             },
             frameLocator: vi.fn(() => ({
               getByRole: () => undefined,
-              getByText: () => {
-                const button = {
-                  or: () => button,
-                  filter: () => button,
-                  first: () => button,
-                  isVisible: async () => true,
-                  tap: async () => {
-                    if (brokenScreen) return;
-                    throw detachedTap();
-                  },
-                };
-                return button;
-              },
+              getByText: () => ({
+                or: () => ({
+                  filter: () => ({
+                    first: () => ({
+                      isVisible: async () => true,
+                      tap: async () => brokenScreen || Promise.reject(detachedTap()),
+                    }),
+                  }),
+                }),
+              }),
             })),
             locator: (selector: string) =>
               selector === '.game-frame'
