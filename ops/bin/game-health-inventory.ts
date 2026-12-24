@@ -38,7 +38,7 @@ function columns(db: DatabaseSync, table: string): Set<string> {
   return new Set((db.prepare(`pragma table_info(${table})`).all() as { name: string }[]).map((column) => column.name));
 }
 
-function inventory(db: DatabaseSync, releaseGate: boolean): HealthRow[] {
+function inventory(db: DatabaseSync, releaseGate: boolean, sweep: boolean): HealthRow[] {
   const required: Record<string, string[]> = {
     games: ['visibility', 'published_release_id'],
     branches: ['game_id', 'name', 'latest_build_id'],
@@ -51,8 +51,9 @@ function inventory(db: DatabaseSync, releaseGate: boolean): HealthRow[] {
     const available = columns(db, table);
     return names.every((name) => available.has(name));
   });
-  const filter =
-    "g.delisted_at is null and g.release_state = 'released' and (g.slug is null or g.slug not like 'qa-%')";
+  // No player can see a game marked `test` (services/api/src/games/games.ts), whatever its name, so a sweep skips it.
+  const tests = sweep && columns(db, 'games').has('test') ? ' and not g.test' : '';
+  const filter = `g.delisted_at is null and g.release_state = 'released' and (g.slug is null or g.slug not like 'qa-%')${tests}`;
   if (!complete) {
     // Older databases and test fixtures may not have the release and artifact tables yet.
     const build = releaseGate
@@ -112,7 +113,7 @@ export function healthRows(
 ): { rows: HealthRow[]; deferred?: string } {
   const db = new DatabaseSync(dbPath, { readOnly: true });
   try {
-    let rows = inventory(db, releaseGate);
+    let rows = inventory(db, releaseGate, !game);
     if (game) {
       rows = rows.filter((row) => row.slug === game || row.id === game);
       if (!rows.length) {

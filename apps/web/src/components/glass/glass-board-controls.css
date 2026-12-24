@@ -29,8 +29,6 @@
   --light-fill: var(--access-art-9);
   --btn-shadow: var(--ogm-component-button-shadow);
   --btn-action-highlight: var(--ogm-component-composer-glow-rim);
-  --input-edge: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  --input-shadow: var(--ogm-component-shadow-soft);
 }
 
 .g.rim {
@@ -164,9 +162,7 @@
   height: 52px;
   border-radius: var(--r-md);
   padding: 0 16px;
-  border: 1px solid;
-  border-color: var(--input-edge);
-  box-shadow: var(--input-shadow);
+  border: 1px solid var(--rule);
   background: var(--field-fill);
   color: var(--ink);
   font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--body);

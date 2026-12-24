@@ -110,6 +110,7 @@ export function stubAssets(answers: Assets = {}) {
           packs: {},
           assets: typeof all === 'function' ? all(request) : all,
           nextCursor: request.cursor ? null : (answers.nextCursor ?? null),
+          editorFilterApplied: true,
         });
       }
       const found = Array.isArray(all) && all.find(({ id }) => pathname.endsWith(`/assets/${encodeURIComponent(id)}`));

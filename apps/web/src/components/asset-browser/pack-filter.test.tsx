@@ -74,15 +74,15 @@ const ssi = ['visual', 'pixel', 'smallscaleint', 'characters'];
 it('narrows the assets and says how many are left', async () => {
   serve([asset('sir', 'knights'), asset('dame', 'knights'), asset('sand', 'tiles')]);
   browse(ssi);
-  await screen.findByRole('button', { name: 'sand' });
+  await screen.findByRole('button', { name: 'Review sand' });
   const sheet = await openSheet();
   expect(sheet.getByRole('checkbox', { name: 'Knights' })).toBeVisible();
   expect(sheet.getByRole('checkbox', { name: 'Desert Tileset' })).toBeVisible();
   fireEvent.click(sheet.getByRole('checkbox', { name: 'Knights' }));
-  expect(screen.getByRole('button', { name: 'sand' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Review sand' })).toBeVisible();
   fireEvent.click(sheet.getByRole('button', { name: 'Apply filters' }));
   expect(await screen.findByText('2 assets')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'sand' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Review sand' })).toBeNull();
   // The other packs stay on offer, with their own counts, while one is picked.
   const row = (await openSheet()).getByRole('checkbox', { name: 'Desert Tileset' }).closest('label')!;
   await waitFor(() => expect(row).toHaveTextContent('Desert Tileset1'));
@@ -130,7 +130,7 @@ it('shows an album cover once, not stacked on itself', async () => {
 it('applies tabletop assets beside the packs and explains an empty result', async () => {
   const requests = serve([asset('sir', 'knights'), asset('sand', 'tiles')], { tabletop: true });
   browse(ssi);
-  await screen.findByRole('button', { name: 'sand' });
+  await screen.findByRole('button', { name: 'Review sand' });
   const sheet = await openSheet();
   fireEvent.click(sheet.getByRole('checkbox', { name: 'Tabletop assets' }));
   fireEvent.click(sheet.getByRole('checkbox', { name: 'Knights' }));
@@ -140,14 +140,14 @@ it('applies tabletop assets beside the packs and explains an empty result', asyn
   expect(screen.queryByText('No assets found.')).toBeNull();
   expect(requests).toContainEqual(expect.objectContaining({ packs: ['knights'], tag: 'use:tabletop' }));
   fireEvent.click(screen.getByRole('button', { name: 'Reset pack filter' }));
-  expect(await screen.findByRole('button', { name: 'sand' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Review sand' })).toBeVisible();
 });
 
 // Kevin 2026-12-22: "make sure the filter and sorting capabilities work the same on mobile as on wide screen".
 it('offers the same view choice below the pixel level on phones and in the rail', async () => {
   const requests = serve([asset('sir', 'knights')]);
   browse(ssi);
-  await screen.findByRole('button', { name: 'sir' });
+  await screen.findByRole('button', { name: 'Review sir' });
   const rail = screen.getByRole('complementary', { name: 'Asset filters' });
   const phone = screen.getAllByRole('group', { name: 'View' }).filter((group) => !rail.contains(group));
   expect(phone).toHaveLength(1);
@@ -159,11 +159,11 @@ it('offers the same view choice below the pixel level on phones and in the rail'
 it('still lists every pack, and the way back, once tabletop assets narrow the view to one', async () => {
   serve([asset('sir', 'knights'), asset('sand', 'tiles')], { tabletop: true });
   browse(ssi);
-  await screen.findByRole('button', { name: 'sir' });
+  await screen.findByRole('button', { name: 'Review sir' });
   const rail = within(screen.getByRole('complementary', { name: 'Asset filters' }));
   fireEvent.click(rail.getByRole('checkbox', { name: 'Tabletop assets' }));
   expect(await screen.findByText('1 asset')).toBeVisible();
   expect(await rail.findByRole('checkbox', { name: 'SSI Knights' })).toBeVisible();
   fireEvent.click(rail.getByRole('checkbox', { name: 'Tabletop assets' }));
-  expect(await screen.findByRole('button', { name: 'sir' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Review sir' })).toBeVisible();
 });

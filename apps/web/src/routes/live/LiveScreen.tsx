@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { mountGameFrame, type GameFrameController, type GameFrameState } from '../../features/editor/frame';
+import { BUG_STILLS } from '../../features/game-menu/bug-capture';
 import { FrameCover } from '../../features/live-preview/FrameCover';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
@@ -18,6 +19,7 @@ import { JobConversationModal } from '../../features/build-chat/JobConversationM
 import { gameJobsQueryKey, myJobsQueryKey } from '../../features/build-chat/jobs';
 import { FreshSignIn, needsFreshSignIn } from '../admin/AdminError';
 import { useEarlyAwayHold } from '../game/away-pause';
+import { usePlayKeyboard } from '../game/use-play-keyboard';
 import { playLinkDenial } from '../play/api';
 import '../../features/commands-inbox/review-deck.css';
 import '../games/games.css';
@@ -98,13 +100,8 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
   const failed = game.isError || access.isError || state === 'error';
   const captureBugStills = useCallback(async () => {
     if (!frame) return [];
-    const requests = [
-      [0, 'Now'],
-      [5_000, '−5 s'],
-      [10_000, '−10 s'],
-    ] as const;
-    const images = await Promise.all(requests.map(([offset]) => frame.captureStill(offset)));
-    return requests.flatMap(([, label], index) => (images[index] ? [{ label, ...images[index]! }] : []));
+    const images = await Promise.all(BUG_STILLS.map(([offset]) => frame.captureStill(offset)));
+    return BUG_STILLS.flatMap(([, label], index) => (images[index] ? [{ label, ...images[index]! }] : []));
   }, [frame]);
   useEffect(() => {
     const gameId = live?.gameId;
@@ -153,6 +150,7 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
   useEffect(() => {
     if (state === 'ready' && awayHold.current) frame?.pause();
   }, [frame, state]);
+  usePlayKeyboard(frame, state === 'ready' && !paused);
   return (
     <main className="slice-screen review-deck-playable is-game-playing">
       <div className="review-deck-playable-frame" ref={container} />

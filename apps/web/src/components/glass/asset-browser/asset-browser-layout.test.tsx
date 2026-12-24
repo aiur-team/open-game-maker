@@ -1,14 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
+import { emptyBrowser } from './browser.testing';
 import { GlassAssetBrowser } from './GlassAssetBrowser';
-import type { AssetBrowserItem, GlassAssetBrowserProps } from './types';
+import type { AssetBrowserItem } from './types';
 
-const base: GlassAssetBrowserProps = {
-  breadcrumbs: [{ id: 'audio', label: 'audio', onClick: vi.fn() }],
-  selected: [],
-  onToggle: vi.fn(),
-  onClear: vi.fn(),
-};
+const base = { ...emptyBrowser, breadcrumbs: [{ id: 'audio', label: 'audio', onClick: vi.fn() }] };
 
 it('shows category and subcategory labels in Capital Case', () => {
   render(
@@ -58,7 +54,7 @@ it('puts ungrouped tracks in the shared connected list card', () => {
 it('uses the totals layout until an asset is bulk selected', () => {
   const item: AssetBrowserItem = { id: 'one', name: 'Track One' };
   const view = (selected: AssetBrowserItem[]) => (
-    <GlassAssetBrowser {...base} selected={selected} draftReviews reviewTotals={{ up: 1, down: 2 }} />
+    <GlassAssetBrowser {...base} selected={selected} reviewTotals={{ up: 1, down: 2, notes: 0 }} />
   );
   const { rerender } = render(view([]));
   const frame = () => screen.getByRole('group', { name: 'Asset reviews' }).parentElement;

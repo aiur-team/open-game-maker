@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { MAX_ADAPTIVE_DELAY_TICKS } from '../net/foundations/input-timing.js';
 import { createRuntimeRoom, type RoomOptions } from '../net/test/runtime-room.js';
+
+import { STEP_MS } from './clock.js';
 
 /*
  * A whole online match over the real live loop (#3379). Both players must see the same boards, the same garbage and
@@ -87,6 +90,75 @@ describe('a per-seat match between two browsers', () => {
     finish(match);
     expect(firstDifference(match)).toBeNull();
     expectSameMatch(match);
+  });
+});
+
+describe('a per-seat match that waits for the other player', () => {
+  /** Seat 1's input stays away for a third of a second, longer than seat 0 has any in hand. */
+  const gap = (now: number, sender: number) => sender === 1 && now > 5_000 && now < 5_330;
+  const waitsAt = (match: NonNullable<typeof room>) => {
+    const { runtime } = match.clients[0]!;
+    match.run(5_100);
+    let stood = 0;
+    for (let tick = runtime.clock.tick; stood < 60 && match.now() < 6_000; stood += 1) {
+      match.run(1);
+      if (runtime.clock.tick !== tick) [tick, stood] = [runtime.clock.tick, 0];
+    }
+    expect(stood).toBe(60);
+    return runtime.clock.tick;
+  };
+  /** The last tick of seat 0's own input that its page holds. */
+  const ownInput = (match: NonNullable<typeof room>) => {
+    const { controller, runtime } = match.clients[0]!;
+    let tick = runtime.clock.tick;
+    while (controller.net.frameFor(0, tick + 1)) tick += 1;
+    return tick;
+  };
+
+  it('goes on taking the input of the player who is there, and sends it', () => {
+    const match = play({ fps: [60, 60], link: HOME, lose: gap });
+    const stands = waitsAt(match);
+    const before = ownInput(match);
+    match.run(100);
+    expect(match.clients[0]!.runtime.clock.tick).toBe(stands);
+    expect(ownInput(match) - before).toBeGreaterThanOrEqual(5);
+    expect(match.clients[1]!.controller.net.frameFor(0, before + 2)).toBeDefined();
+  });
+
+  it('keeps a press that begins and ends during the wait', () => {
+    let from = Infinity;
+    const match = play({
+      fps: [60, 60],
+      link: HOME,
+      lose: gap,
+      press: (seat, now) => seat === 0 && now > from && now < from + 40,
+    });
+    waitsAt(match);
+    const cleared = () => match.clients.map(({ game }) => game.stack(0).clears);
+    expect(cleared()).toEqual([0, 0]);
+    from = match.now();
+    match.run(60);
+    match.run(3_000);
+    expect(cleared()).toEqual([1, 1]);
+    expect(firstDifference(match)).toBeNull();
+  });
+
+  it('is level with its players again soon after', () => {
+    const match = play({ fps: [60, 60], link: HOME, lose: gap });
+    waitsAt(match);
+    match.run(12_000);
+    const { controller, runtime } = match.clients[0]!;
+    expect(ownInput(match) - runtime.clock.tick).toBeLessThanOrEqual(
+      controller.diagnostics.localResponseMs / STEP_MS + 1,
+    );
+    expect(firstDifference(match)).toBeNull();
+  });
+
+  it('stops the player too once the wait gets long', () => {
+    const match = play({ fps: [60, 60], link: HOME, lose: (now, sender) => sender === 1 && now > 5_000 });
+    match.run(9_000);
+    const { runtime } = match.clients[0]!;
+    expect(ownInput(match) - runtime.clock.tick).toBe(MAX_ADAPTIVE_DELAY_TICKS);
   });
 });
 
@@ -255,5 +327,37 @@ describe('a per-seat match on a changing or slow browser', () => {
     const bad = response();
     match.run(50_000);
     expect(response()).toBeLessThan(bad - 50);
+  });
+});
+
+describe('a per-seat match whose saved board holds more than the checksum covers', () => {
+  it.each([
+    { name: 'at home', link: HOME, reload: false },
+    { name: 'far apart', link: FAR, reload: false },
+    { name: 'after a reload', link: FAR, reload: true },
+  ])('stays the same $name although one value differs on every page for good', ({ link, reload }) => {
+    const match = play({ fps: [60, 60], link });
+    // A name each page makes up for itself (#3868): no rule uses it, no checksum covers it, no copy can make it equal.
+    const ownName = (page: number) => {
+      const { game } = match.clients[page]!;
+      const capture = game.capture!;
+      game.capture = (options) => {
+        const snapshot = capture(options)!;
+        if (options.seat === undefined) return snapshot;
+        return { ...snapshot, state: { ...(snapshot.state as object), name: `page ${page}` } };
+      };
+    };
+    ownName(0);
+    ownName(1);
+    if (reload) {
+      match.run(20_000);
+      match.reload(1);
+      ownName(1);
+    }
+    finish(match);
+
+    expect(firstDifference(match)).toBeNull();
+    expectSameMatch(match);
+    for (const { controller } of match.clients) expect(controller.diagnostics.desynced).toBe(false);
   });
 });

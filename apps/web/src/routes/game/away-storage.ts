@@ -1,10 +1,8 @@
 import { isSaveBytes, type SaveData } from '@ogm/contracts/browser';
 
-/** How often play checks for a lost focus it gets no event for: the iOS app switcher while the game frame has focus. */
-export const FOCUS_POLL_MS = 500;
-
 export type AwayScope = { userId: string; branch: string };
-export type AwaySnapshot = { buildId: string; userId?: string; branch?: string; save?: SaveData<unknown> };
+/** `at`: when the player left (ms); a coming-back rule judges the save's age by it (core 3985). */
+export type AwaySnapshot = { buildId: string; userId?: string; branch?: string; save?: SaveData<unknown>; at?: number };
 
 export function scopedAway(
   buildId: string,
@@ -35,10 +33,11 @@ export function readAway(
     if (typeof value !== 'object' || value === null) return undefined;
     const snapshot = value as Partial<AwaySnapshot>;
     // A save from another build may not restore; the player then starts this build paused instead.
-    if (snapshot.buildId !== buildId) return { buildId };
+    const at = typeof snapshot.at === 'number' ? { at: snapshot.at } : {};
+    if (snapshot.buildId !== buildId) return { buildId, ...at };
     if (scope && (!scope.userId || snapshot.userId !== scope.userId || snapshot.branch !== scope.branch))
-      return { buildId };
-    return { buildId, ...(snapshot.save ? { save: snapshot.save } : {}) };
+      return { buildId, ...at };
+    return { buildId, ...(snapshot.save ? { save: snapshot.save } : {}), ...at };
   } catch {
     return undefined;
   }
@@ -46,8 +45,8 @@ export function readAway(
 
 export function writeAway(key: string, snapshot: AwaySnapshot): void {
   try {
-    const { save, ...marker } = snapshot;
-    const safe = save && isSaveBytes(save.data) ? marker : snapshot;
+    const { save, ...marker } = { ...snapshot, at: Date.now() };
+    const safe = save && isSaveBytes(save.data) ? marker : { ...marker, ...(save ? { save } : {}) };
     sessionStorage.setItem(key, JSON.stringify(safe));
   } catch {
     // A full or blocked store still pauses; only the reload restore is lost.

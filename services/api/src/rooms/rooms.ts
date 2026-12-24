@@ -1,4 +1,4 @@
-import { LIMITS, type Principal } from '@ogm/contracts';
+import type { Principal } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
@@ -10,11 +10,13 @@ import { canPlayBuild } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import { createInvitation } from '../invites/invites.js';
 import { hashOf } from '../invites/tokens.js';
-import { getGameAccess, hasGameGrant, mayReachTestGame, requireGameVisibility } from '../games/games.js';
+import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
 import { requireDeviceMatch, type RoomPrincipal } from './device.js';
 import { grantResponse, type RoomGrantResponse } from './grant.js';
 import { createRelayRoom, invalidateRelayRoomUser, relayRoomOptions, revokeRelayRoom } from './client.js';
+import { requireJoinAccess, requirePlayAccess } from './play-access.js';
 import { openRoomShare } from './share.js';
+import { seatCount } from './seat-count.js';
 
 const ROOM_INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -37,24 +39,6 @@ function requireRoomOwner(room: RoomRow, principal: UserPrincipal): void {
   if (room.ownerId !== principal.userId) throw new HttpError(403, 'not_owner');
 }
 
-type GameRow = typeof schema.games.$inferSelect;
-
-/** The right to play a game, shared by hosting and joining its rooms. */
-// A room is open to anyone who may play its game: no other gate (core#2270).
-function requirePlayAccess(deps: AppDeps, principal: RoomPrincipal, game: GameRow): void {
-  const actor = actorFromPrincipal(principal);
-  requireGameVisibility(game, actor);
-  requireAuthorization(
-    authorize(actor, 'game.play', {
-      ownerId: game.ownerId,
-      visibility: game.visibility,
-      releaseState: game.releaseState,
-      granted: hasGameGrant(deps.db, game.id, principal.userId),
-      gameAccess: getGameAccess(deps.db, game.id, principal.userId),
-    }),
-  );
-}
-
 export async function createRoom(
   deps: AppDeps,
   principal: RoomPrincipal,
@@ -64,6 +48,7 @@ export async function createRoom(
     buildId: string;
     initialPhase?: RoomRow['initialPhase'];
     maxPlayers?: number;
+    minPlayers?: number;
     protocol?: 1 | 2;
     teams?: 'none' | 'alternate';
     spectators?: 'off' | 'on';
@@ -85,10 +70,7 @@ export async function createRoom(
   const playBuild = initialPhase === 'playing' ? input.buildId : undefined;
   if (playBuild && currentPublishedBuild(deps, game.id) && !canPlayBuild(deps, game, principal, playBuild))
     throw new HttpError(409, 'room_build_unavailable');
-  const maxPlayers = Math.min(
-    Math.max(Math.floor(input.maxPlayers ?? LIMITS.maxPlayersDefault), 1),
-    LIMITS.maxPlayersCeiling,
-  );
+  const maxPlayers = seatCount(input.maxPlayers);
   const requestedOptions = {
     protocol: input.protocol ?? 1,
     mode: input.mode ?? 'host',
@@ -140,6 +122,7 @@ export async function createRoom(
           buildId: input.buildId,
           ownerId: principal.userId,
           maxPlayers,
+          ...(input.minPlayers === undefined ? {} : { minPlayers: input.minPlayers }),
           ...(input.initialPhase === undefined ? {} : { initialPhase }),
           ...(input.protocol === undefined ? {} : { protocol: input.protocol }),
           ...(input.teams === undefined ? {} : { teams: input.teams }),
@@ -261,7 +244,7 @@ export async function joinRoom(
   }
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, room.gameId)).get();
   if (!game) throw new HttpError(410, 'invite_gone');
-  requirePlayAccess(deps, principal, game);
+  requireJoinAccess(deps, principal, game, nowMs);
 
   if (invitation.email) {
     const directory = deps.registry.userDirectory;

@@ -3,6 +3,7 @@ import type { AiurClient } from '@ogm/aiur-client';
 import { tryRecordReview, type RecordReviewInput } from '../reviews/store.js';
 import { and, eq } from 'drizzle-orm';
 import { schema, type Db } from '@ogm/db';
+import type { ReviewRound } from './store.js';
 
 // A verdict suppresses a missing-review report until the tracker observes the ticket leave review.
 export function markReviewAnswered(db: Db, source: string, ticket: string, episode?: string | null): string {
@@ -241,3 +242,20 @@ export function retainReviewTickets(db: Db, source: string, tickets: ReadonlySet
     observeReviewState(db, source, ticket, tickets.has(ticket));
   }
 }
+
+/** The design decisions a round names, and the Commands that asked for it: its answer is saved under a Command's id. */
+export const roundDecisions = (db: Db, round: ReviewRound) => ({
+  decisionIds: JSON.parse(round.decisionIds) as string[],
+  commandIds: db
+    .select({ id: schema.reviewTaskLinks.commandId })
+    .from(schema.reviewTaskLinks)
+    .where(
+      and(
+        eq(schema.reviewTaskLinks.gameId, round.gameId),
+        eq(schema.reviewTaskLinks.kind, 'round'),
+        eq(schema.reviewTaskLinks.itemId, round.id),
+      ),
+    )
+    .all()
+    .map(({ id }) => id),
+});

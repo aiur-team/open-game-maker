@@ -2,7 +2,7 @@ import { useState, type Ref } from 'react';
 
 import type { PlayerSettings } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassEditButton, GlassOrb, GlassPlayButton } from '../../../components/glass';
+import { GlassButton, GlassEditButton, GlassOrb } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { LeaveGameButton } from './LeaveGameButton';
 import { SoundBlock } from './Sound';
@@ -12,7 +12,7 @@ import { SoundBlock } from './Sound';
  * and More are quiet circles under them. `data-part` names are the ones `gm design parity` measures.
  */
 export function PlayRoot({
-  pauseName,
+  note,
   countdown,
   settings,
   onSettings,
@@ -27,14 +27,15 @@ export function PlayRoot({
   onBug,
   onMore,
 }: {
-  pauseName?: string;
+  note?: string;
   countdown?: number;
   settings: PlayerSettings;
   onSettings(patch: Partial<PlayerSettings>): void;
   resumeRef: Ref<HTMLButtonElement>;
   moreRef: Ref<HTMLButtonElement>;
   resumeDisabled?: boolean;
-  editDisabled?: boolean;
+  /** A text says when it works again, for a screen reader. */
+  editDisabled?: boolean | string;
   onResume(): void;
   onRestart?(): void;
   onLeave?(): void;
@@ -45,21 +46,29 @@ export function PlayRoot({
   const [soundOpen, setSoundOpen] = useState(false);
   return (
     <>
-      {pauseName ? <p className="mf-note">Paused by {pauseName}</p> : null}
+      {note ? <p className="mf-note">{note}</p> : null}
       {countdown !== undefined ? (
         <p className="mf-note" aria-live="polite">
           {countdown}
         </p>
       ) : null}
       <div className="mf-pair">
-        <GlassPlayButton
+        {/* The approved board (PauseMenu) shows only the triangle, at the leave door's size (Kevin 12-23). */}
+        <GlassButton
           ref={resumeRef}
-          wide
+          className="ogm-glass-play"
+          tone="go"
+          size="lg"
+          block
           aria-label="Resume"
           data-part="resume"
           disabled={countdown !== undefined || resumeDisabled}
           onClick={onResume}
-        />
+        >
+          <svg viewBox="0 0 24 24" width={28} height={28} aria-hidden="true">
+            <path d="M6.5 5.5v13l11-6.5z" fill="currentColor" />
+          </svg>
+        </GlassButton>
         {onLeave ? <LeaveGameButton onClick={onLeave} /> : null}
       </div>
       {onRestart ? (
@@ -77,7 +86,13 @@ export function PlayRoot({
         >
           <Icon name={settings.mute ? 'volumeOff' : 'volume'} />
         </GlassOrb>
-        {onEdit ? <GlassEditButton disabled={editDisabled} onClick={onEdit} /> : null}
+        {onEdit ? (
+          <GlassEditButton
+            aria-label={typeof editDisabled === 'string' ? `Edit, ${editDisabled}` : undefined}
+            disabled={Boolean(editDisabled)}
+            onClick={onEdit}
+          />
+        ) : null}
         {onBug ? (
           <GlassOrb aria-label="Report a bug" onClick={onBug}>
             <Icon name="bug" />

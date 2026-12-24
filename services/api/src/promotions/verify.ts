@@ -1,10 +1,11 @@
 import { createHash, randomInt } from 'node:crypto';
 
-import { OBJECT_KEY, type CdnManifest } from '@ogm/asset-cdn';
+import { OBJECT_KEY, type CdnManifest, type FrameList } from '@ogm/asset-cdn';
 
-/** Objects HEAD-checked per promotion: all of them up to this count, else this many picked at random. */
+import { signPlayToken } from '../play-tokens/token.js';
+
+/** Files HEAD-checked per promotion: all of them up to this count, else this many picked at random. */
 export const HEAD_SAMPLE = 32;
-const MANIFEST_MAX_BYTES = 16 * 1024 * 1024;
 const TIMEOUT_MS = 15_000;
 
 export class NotVerified extends Error {
@@ -15,36 +16,43 @@ export class NotVerified extends Error {
 }
 
 /**
- * Fetches the manifest from the CDN, checks its bytes hash to `manifestSha` and its shape, then HEADs a sample of its
- * objects next to it and checks each answers 200 with the recorded size. Throws NotVerified on any miss.
+ * Asks the games Worker for the build the way a player's app does: its file list, which publish uploads last, and a
+ * sample of the files that the list names, each with its size. Throws NotVerified on any miss.
  */
-export async function verifyManifest(manifestUrl: string, manifestSha: string): Promise<CdnManifest> {
-  const response = await fetch(manifestUrl, { redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(
-    () => null,
-  );
-  if (response?.status !== 200) throw new NotVerified('manifest_unreachable');
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length > MANIFEST_MAX_BYTES) throw new NotVerified('manifest_too_large');
-  if (createHash('sha256').update(bytes).digest('hex') !== manifestSha) throw new NotVerified('manifest_hash_mismatch');
-  const manifest = parseManifest(bytes);
-  const entries = [...new Map(manifest.entries.map((entry) => [entry.key, entry])).values()];
-  for (const entry of sample(entries)) {
-    const head = await fetch(new URL(entry.key, manifestUrl), {
-      method: 'HEAD',
+export async function verifyOnWorker(
+  gamesOrigin: string,
+  secret: string,
+  build: { gameId: string; buildId: string },
+): Promise<void> {
+  const { token } = signPlayToken(secret, { ...build, userId: 'promotion' }, Math.floor(Date.now() / 1000));
+  const root = `${gamesOrigin.replace(/\/+$/u, '')}/g/${build.gameId}/${build.buildId}/`;
+  const read = (name: string, method: 'GET' | 'HEAD') =>
+    fetch(`${root}${name}?t=${token}`, {
+      method,
+      // Compressed on the way, a file would answer with another length.
+      headers: { 'accept-encoding': 'identity' },
       redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }).catch(() => null);
-    if (head?.status !== 200) throw new NotVerified(`object_missing:${entry.key}`);
+  const list = await read('files.json', 'GET');
+  if (list?.status !== 200) throw new NotVerified(`build_not_on_worker:${list?.status ?? 'no_answer'}`);
+  const { files } = ((await list.json().catch(() => null)) ?? {}) as Partial<FrameList>;
+  const sizes = new Map(Object.values(files ?? {}).map(({ key, bytes }) => [key, bytes]));
+  if (!sizes.size) throw new NotVerified('file_list_invalid');
+  for (const [key, bytes] of sample([...sizes])) {
+    const head = OBJECT_KEY.test(key) ? await read(key, 'HEAD') : null;
+    if (head?.status !== 200) throw new NotVerified(`object_missing:${key}`);
     const length = head.headers.get('content-length');
-    if (length !== null && Number(length) !== entry.size) throw new NotVerified(`object_size_mismatch:${entry.key}`);
+    if (length !== null && Number(length) !== bytes) throw new NotVerified(`object_size_mismatch:${key}`);
   }
-  return manifest;
 }
 
-function parseManifest(bytes: Buffer): CdnManifest {
+/** The manifest the studio sent, which must be the one its hash names. */
+export function checkedManifest(text: string, sha256: string): CdnManifest {
+  if (createHash('sha256').update(text).digest('hex') !== sha256) throw new NotVerified('manifest_hash_mismatch');
   let value: unknown;
   try {
-    value = JSON.parse(bytes.toString('utf8'));
+    value = JSON.parse(text);
   } catch {
     throw new NotVerified('manifest_invalid');
   }

@@ -13,6 +13,8 @@ import { parseBody } from '../app/validate.js';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { qaEmails } from '../auth/qa-accounts.js';
 import { findVisibleGame } from '../games/games.js';
+import { memberGames } from '../games/member-games.js';
+import { invitedAddresses } from '../invites/invites.js';
 import { invalidateGameRoomAccess } from '../rooms/rooms.js';
 
 export const prefix = '/api/v1/games';
@@ -49,7 +51,9 @@ const routes = new Hono<ApiBindings>()
         and(eq(schema.gameEarlyAccess.userId, schema.user.id), eq(schema.gameEarlyAccess.gameId, game.id)),
       )
       .all();
+    const members = memberGames().includes(game.id);
     const qa = qaEmails(db);
+    const listed = new Set(users.map(({ email }) => email));
     return c.json({
       users: users
         .filter((user) => !qa.has(user.email))
@@ -68,12 +72,14 @@ const routes = new Hono<ApiBindings>()
                 ownerId: game.ownerId,
                 visibility: game.visibility,
                 releaseState: game.releaseState,
-                granted: inviteGrant !== null || earlyGrant !== null,
+                granted: members || inviteGrant !== null || earlyGrant !== null,
               },
             ).ok
               ? 'play'
               : 'hide'),
         })),
+      // They join the list above once they open the email.
+      invited: invitedAddresses(db, game.id).filter((email) => !listed.has(email)),
     });
   })
   .put('/:gameId/access/:email', async (c) => {

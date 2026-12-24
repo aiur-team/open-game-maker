@@ -6,7 +6,6 @@ import {
   BrowserImage,
   BrowserReviewCircle,
   BrowserSelectionCircle,
-  browserStateLabels,
   itemArtKey,
   reviewLabel,
 } from './AssetBrowserCards';
@@ -26,7 +25,6 @@ export function AssetBrowserTracks({
   selected,
   onToggle,
   onOpenAsset,
-  onDisliked,
   onReview,
   itemReview,
   loadWaveform,
@@ -36,9 +34,8 @@ export function AssetBrowserTracks({
   selected: ReadonlySet<string>;
   onToggle(item: AssetBrowserItem): void;
   onOpenAsset?: (item: AssetBrowserItem) => void;
-  onDisliked(item: AssetBrowserItem): void;
-  onReview?: AssetBrowserOpenReview;
-  itemReview?(item: AssetBrowserItem): AssetBrowserReview;
+  onReview: AssetBrowserOpenReview;
+  itemReview(item: AssetBrowserItem): AssetBrowserReview;
   loadWaveform?: AssetBrowserWaveformLoader;
 }) {
   const durationPrefix = useId();
@@ -49,11 +46,7 @@ export function AssetBrowserTracks({
     const duration = trackTime(item.audio?.duration, !!albums && item.kind === 'sfx');
     const durationId = `${durationPrefix}-${encodeURIComponent(item.id)}`;
     const isSelected = selected.has(item.id);
-    const isDisliked = item.state === 'disliked';
-    const review = itemReview?.(item);
-    const reviewing = !!review && !!onReview;
-    const actionable = reviewing || !!onOpenAsset || isDisliked;
-    const Content = actionable ? GlassButton : 'div';
+    const review = itemReview(item);
     return (
       <GlassRow
         className="asset-browser-track"
@@ -80,28 +73,19 @@ export function AssetBrowserTracks({
             </span>
           )}
         </GlassOrb>
-        <Content
+        <GlassButton
+          tone="ghost"
+          embedded
           className="asset-browser-track-content"
-          {...(actionable
-            ? {
-                'aria-label': reviewing
-                  ? reviewLabel(review)
-                  : [item.name, item.state && browserStateLabels[item.state]].filter(Boolean).join(', '),
-                'aria-describedby': duration ? durationId : undefined,
-                'aria-haspopup': reviewing || isDisliked ? ('dialog' as const) : undefined,
-                tone: 'ghost' as const,
-                embedded: true,
-                onClick: (event: React.MouseEvent<HTMLElement>) => {
-                  if (review && onReview)
-                    onReview(
-                      { ...review, onDetails: onOpenAsset ? () => onOpenAsset(item) : review.onDetails },
-                      event.currentTarget,
-                    );
-                  else if (isDisliked) onDisliked(item);
-                  else onOpenAsset?.(item);
-                },
-              }
-            : {})}
+          aria-label={reviewLabel(review)}
+          aria-describedby={duration ? durationId : undefined}
+          aria-haspopup="dialog"
+          onClick={(event) =>
+            onReview(
+              { ...review, onDetails: onOpenAsset ? () => onOpenAsset(item) : review.onDetails },
+              event.currentTarget,
+            )
+          }
         >
           <span className="asset-browser-track-name">{item.name}</span>
           <TrackWaveform item={item} playback={active} loadWaveform={loadWaveform} />
@@ -114,7 +98,7 @@ export function AssetBrowserTracks({
               Preview unavailable
             </span>
           )}
-        </Content>
+        </GlassButton>
         <BrowserSelectionCircle
           item={item}
           review={review}
@@ -164,7 +148,7 @@ function Album({
 }: {
   album: AssetBrowserAlbum;
   renderTrack(item: AssetBrowserItem): ReactNode;
-  onReview?: AssetBrowserOpenReview;
+  onReview: AssetBrowserOpenReview;
 }) {
   const art = album.tracks[0]?.image;
   const review = album.review;
@@ -182,16 +166,15 @@ function Album({
   return (
     <GlassPane ref={fitAlbum} className="asset-browser-album" role="group" aria-label={album.title}>
       <header className="asset-browser-album-head">
-        {album.onOpen || (review && onReview) ? (
+        {album.onOpen || review ? (
           <GlassButton
             tone="ghost"
             embedded
             className="asset-browser-album-identity"
-            aria-label={review && onReview ? reviewLabel(review) : undefined}
-            aria-haspopup={review && onReview ? 'dialog' : undefined}
+            aria-label={review && reviewLabel(review)}
+            aria-haspopup={review && 'dialog'}
             onClick={(event) => {
-              if (review && onReview)
-                onReview({ ...review, onDetails: album.onOpen ?? review.onDetails }, event.currentTarget);
+              if (review) onReview({ ...review, onDetails: album.onOpen ?? review.onDetails }, event.currentTarget);
               else album.onOpen?.();
             }}
           >
@@ -212,8 +195,7 @@ function Album({
             onToggle={() => void album.onToggle?.()}
           />
         ) : (
-          review &&
-          onReview && <BrowserReviewCircle action={`Rate all of ${album.title}`} review={review} onOpen={onReview} />
+          review && <BrowserReviewCircle action={`Rate all of ${album.title}`} review={review} onOpen={onReview} />
         )}
       </header>
       {album.tracks.map(renderTrack)}

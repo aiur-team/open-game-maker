@@ -35,6 +35,15 @@
   padding: 0 6px 0 14px;
   border-radius: 26px;
 }
+/* Flat, as every input box (glass.css .ogm-glass-input). */
+.ev .gf.search {
+  border: 1px solid var(--ogm-ink-rule);
+  background: var(--ogm-component-field-fill);
+  box-shadow: none;
+}
+.ev .gf.search::before {
+  content: none;
+}
 .ev .search input {
   flex: 1;
   min-width: 0;

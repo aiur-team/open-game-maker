@@ -1,20 +1,27 @@
 import { useState } from 'react';
 
 import {
-  AssetTile,
-  AudioAssetTile,
   CatalogueChip,
-  CatalogueScopeTile,
+  CatalogueScopePacks,
+  CatalogueScopeTiles,
   GlassAssetBrowser,
   LicenceBadge,
   UsedInBadge,
   type AssetBrowserItem,
+  type CatalogueScopeState,
 } from '../../../../components/glass';
 import type { AssetBrowserVote } from '../../../../components/glass/asset-browser/types';
 import { EDITOR_ALBUM_ENTRY } from '../editor-album-entry';
-import { EditorPickerDemo } from '../EditorPickerDemo';
 import { CatalogueSearchDemo } from '../search-catalogue';
+import { SlotBrowserDemo } from '../SlotBrowserDemo';
 import { lib, Row, type Collection } from './shared';
+
+type DemoRating = { vote?: AssetBrowserVote; note?: string };
+const totalsOf = ({ vote, note }: DemoRating) => ({
+  up: Number(vote === 'want'),
+  down: Number(vote === 'avoid'),
+  notes: Number(!!note),
+});
 
 function AssetBrowserDemo() {
   const [open, setOpen] = useState(false);
@@ -64,10 +71,10 @@ function AssetBrowserDemo() {
               note: note === undefined ? prior.note : note,
             })),
         })}
-        reviewTotals={{ up: Number(review.review === 'want'), down: Number(review.review === 'avoid') }}
+        reviewTotals={totalsOf({ vote: review.review ?? undefined, note: review.note })}
         onToggle={(item) => setSelected((current) => (current.length ? [] : [item]))}
         onClear={() => setSelected([])}
-        onAttach={() => setSelected([])}
+        done={{ label: 'Attach to chat', onDone: () => setSelected([]) }}
       />
       <AudioBrowserDemo />
     </div>
@@ -84,26 +91,28 @@ const demoTrack: AssetBrowserItem = {
 function AudioBrowserDemo() {
   const [selected, setSelected] = useState(false);
   const [marked, setMarked] = useState<AssetBrowserVote>();
-  const [rating, setRating] = useState<{ vote?: AssetBrowserVote; note?: string }>({});
+  const [rating, setRating] = useState<DemoRating>({});
+  const rate = (vote?: AssetBrowserVote | null, note?: string) =>
+    setRating((prior) => ({
+      vote: vote === undefined ? prior.vote : (vote ?? undefined),
+      note: note === undefined ? prior.note : note,
+    }));
   const toggle = () => setSelected((current) => !current);
   return (
     <GlassAssetBrowser
       surface="newgame"
       audioLayout
-      draftReviews
       breadcrumbs={[{ id: 'music', label: 'Music', onClick: () => undefined }]}
       tracks={[demoTrack]}
       albums={[{ id: 'pixel', title: 'Pixel Soundtrack', count: 1, tracks: [demoTrack], selected, onToggle: toggle }]}
       view={{ title: 'Music', count: 1, selected, onToggle: toggle }}
       selected={selected ? [demoTrack] : []}
-      reviewTotals={{ up: Number(rating.vote === 'want'), down: Number(rating.vote === 'avoid') }}
+      itemReview={(item) => ({ title: item.name, ...rating, canAllow: true, onApply: rate })}
+      reviewTotals={totalsOf(rating)}
       ratings={{
         entries: rating.vote || rating.note ? [{ item: demoTrack, ...rating }] : [],
-        onChange: (_, vote, note) =>
-          setRating((prior) => ({
-            vote: vote === undefined ? prior.vote : (vote ?? undefined),
-            note: note === undefined ? prior.note : note,
-          })),
+        onChange: (_, vote, note) => rate(vote, note),
+        onRemove: () => rate(null, ''),
       }}
       onToggle={toggle}
       onClear={() => setSelected(false)}
@@ -111,10 +120,13 @@ function AudioBrowserDemo() {
         vote: marked,
         canAllow: true,
         onVote: (vote) => setMarked((current) => (current === vote ? undefined : vote)),
+      }}
+      done={{
+        label: 'Apply to the selection',
         onDone:
           marked &&
           (() => {
-            setRating({ vote: marked });
+            rate(marked);
             setMarked(undefined);
             setSelected(false);
           }),
@@ -123,19 +135,26 @@ function AudioBrowserDemo() {
   );
 }
 
-function ScopeTileDemo() {
-  const [state, setState] = useState<'included' | 'excluded'>();
+function ScopeDemo() {
+  const [states, setStates] = useState<Record<string, CatalogueScopeState | undefined>>({});
+  const toggle = (id: string) =>
+    setStates((before) => ({
+      ...before,
+      [id]: before[id] === undefined ? 'included' : before[id] === 'included' ? 'excluded' : undefined,
+    }));
+  const art = '/proto/art/dungeon.png';
+  const artist = { id: 'kenney', title: 'Kenney', subtitle: '1 pack', description: '1 pack', images: [{ src: art }] };
+  const walls = { id: 'walls', label: 'Walls', assets: 4, state: states.walls };
+  const pack = { id: 'castle', title: 'Castle Kit', assets: 20, image: art, inScope: states.kenney === 'included' };
   return (
-    <div className="ui-demo-tile">
-      <CatalogueScopeTile
-        title="Kenney"
-        subtitle="1 pack"
-        description="1 pack"
-        images={[{ src: '/proto/art/dungeon.png' }]}
-        state={state}
-        onClick={() => setState(state === undefined ? 'included' : state === 'included' ? 'excluded' : undefined)}
+    <>
+      <CatalogueScopeTiles tiles={[{ ...artist, state: states.kenney }]} onToggle={toggle} />
+      <CatalogueScopePacks
+        packs={[{ ...pack, state: states.castle, parts: [walls] }]}
+        onToggle={toggle}
+        onTogglePart={toggle}
       />
-    </div>
+    </>
   );
 }
 
@@ -155,12 +174,22 @@ export const ASSETS_COLLECTION: Collection = {
       demo: () => <AssetBrowserDemo />,
     },
     {
-      id: 'asset-tile',
-      name: 'AssetTile, CatalogueChip, LicenceBadge, UsedInBadge',
+      id: 'asset-browser-slot',
+      name: 'GlassAssetBrowser · slot',
       status: 'use',
-      rule: 'A pack or asset in a grid, with its licence and where it is used.',
-      importLine: lib('AssetTile', 'CatalogueChip', 'LicenceBadge', 'UsedInBadge'),
-      exports: ['AssetTile', 'CatalogueChip', 'LicenceBadge', 'UsedInBadge'],
+      rule: 'Fill a slot of the game. The check names the slot, and an animation plays its clips in the review window.',
+      importLine: lib('GlassAssetBrowser'),
+      exports: [],
+      material: 'glass',
+      demo: () => <SlotBrowserDemo />,
+    },
+    {
+      id: 'asset-badges',
+      name: 'CatalogueChip, LicenceBadge, UsedInBadge',
+      status: 'use',
+      rule: 'A filter chip, and the badges for an asset’s licence and where it is used.',
+      importLine: lib('CatalogueChip', 'LicenceBadge', 'UsedInBadge'),
+      exports: ['CatalogueChip', 'LicenceBadge', 'UsedInBadge'],
       material: 'flat',
       demo: () => (
         <Row>
@@ -170,49 +199,18 @@ export const ASSETS_COLLECTION: Collection = {
           </CatalogueChip>
           <LicenceBadge kind="CC0" />
           <UsedInBadge count={2} />
-          <div className="ui-demo-tile">
-            <AssetTile
-              title="Dungeon"
-              pack="Kenney Mini Dungeon"
-              image="/proto/art/dungeon.png"
-              licence="CC0"
-              usedInCount={3}
-              usedInUnit="pack"
-            />
-          </div>
         </Row>
       ),
     },
     {
-      id: 'catalogue-scope-tile',
-      name: 'CatalogueScopeTile',
+      id: 'catalogue-scope',
+      name: 'CatalogueScopeTiles, CatalogueScopePacks',
       status: 'use',
-      rule: 'Choose an artist or style with an artwork card. The check includes it, the minus excludes it, and the empty square clears the choice.',
-      importLine: lib('CatalogueScopeTile'),
-      exports: ['CatalogueScopeTile'],
-      material: 'flat',
-      demo: () => <ScopeTileDemo />,
-    },
-    {
-      id: 'audio-asset-tile',
-      name: 'AudioAssetTile',
-      status: 'use',
-      rule: 'A cached waveform and playback progress in an audio asset grid.',
-      importLine: lib('AudioAssetTile'),
-      exports: ['AudioAssetTile'],
-      material: 'flat',
-      demo: () => (
-        <div className="ui-demo-tile">
-          <AudioAssetTile
-            title="Forest ambience"
-            pack="Sound collection"
-            kind="sfx"
-            licence="In-game"
-            peaks={[0.1, 0.3, 0.7, 0.4, 0.9, 0.5, 0.2, 0.6]}
-            progress={0.4}
-          />
-        </div>
-      ),
+      rule: 'Choose what a game may use: artists and styles as artwork cards, packs and their parts as rows. A tap includes, the next one excludes, and the third clears the choice.',
+      importLine: lib('CatalogueScopeTiles', 'CatalogueScopePacks'),
+      exports: ['CatalogueScopeTiles', 'CatalogueScopePacks'],
+      material: 'glass',
+      demo: () => <ScopeDemo />,
     },
     {
       id: 'catalogue-tools',
@@ -223,26 +221,6 @@ export const ASSETS_COLLECTION: Collection = {
       exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'],
       material: 'glass',
       demo: () => <CatalogueSearchDemo />,
-    },
-    {
-      id: 'editor-picker-animation',
-      name: 'EditorPicker · animation',
-      status: 'use',
-      rule: 'Compare and swap compatible clips in an animation slot.',
-      importLine: lib('EditorPicker'),
-      exports: ['EditorPicker'],
-      material: 'glass',
-      demo: () => <EditorPickerDemo kind="animation" />,
-    },
-    {
-      id: 'editor-picker-music',
-      name: 'EditorPicker · music',
-      status: 'use',
-      rule: 'Preview and swap tracks in a music slot.',
-      importLine: lib('EditorPicker'),
-      exports: [],
-      material: 'glass',
-      demo: () => <EditorPickerDemo kind="music" />,
     },
     EDITOR_ALBUM_ENTRY,
     {

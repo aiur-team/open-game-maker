@@ -7,8 +7,8 @@ on:
     # Keep body edits out of CI. Ordinary edits repeatedly cancelled in-flight runs on the same head (#1738).
     # The PR-body check reads the body when its job runs; after a body edit, re-run the PR body check job.
     types: [opened, synchronize, reopened]
-  push:
-    branches: [main]
+  # No push trigger: every change reaches main through the merge queue, which moves main to the exact commit its run
+  # tested. A second full run there only took runners from the queue.
   merge_group:
     branches: [main]
 
@@ -29,7 +29,7 @@ env:
 jobs:
   changes:
     name: detect changes
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     permissions:
       actions: read
       contents: read
@@ -73,9 +73,9 @@ jobs:
           fi
 
           # The browser shards whose suite the diff can affect (#3027): a suite's packages, their workspace
-          # dependencies and the shared inputs (lockfile, vendored code, CI). Main pushes and the merge queue run all.
+          # dependencies and the shared inputs (lockfile, vendored code, CI). A queue entry's base is the entry ahead of it.
           # Plain assignments so a script failure fails the step instead of running or skipping everything.
-          if [[ "$EVENT_NAME" != "pull_request" || "$diff_available" != "true" ]]; then
+          if [[ "$EVENT_NAME" == "push" || "$diff_available" != "true" ]]; then
             browser_matrix=$(node .github/scripts/browser-suites.mjs matrix .github/browser-shards.json --all < /dev/null)
           else
             changed=$(git diff --name-only "$base...$head")
@@ -93,7 +93,7 @@ jobs:
             echo "voice_host=true" >> "$GITHUB_OUTPUT"
           fi
 
-          if [[ "$EVENT_NAME" != "pull_request" || "$diff_available" != "true" ]]; then
+          if [[ "$EVENT_NAME" == "push" || "$diff_available" != "true" ]]; then
             echo "handheld=true" >> "$GITHUB_OUTPUT"
           elif git diff --quiet "$base...$head" -- packages/handheld-runtime .github/workflows/ci.yml; then
             echo "handheld=false" >> "$GITHUB_OUTPUT"
@@ -120,7 +120,7 @@ jobs:
   pr_body:
     # Runs beside the heavy jobs and fails in about 2 minutes, not at the end of the 20-minute workspace job (#1761).
     name: PR body check
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     # Allow the advisory selector's 35-second limit beyond the original 10-minute job budget.
     timeout-minutes: 11
     outputs:
@@ -178,7 +178,7 @@ jobs:
     continue-on-error: true
     permissions:
       contents: read
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -223,7 +223,7 @@ jobs:
     # The quick static checks. The heavy jobs wait for these, so a lint or size failure does not hold their runners (#3025).
     name: gates
     needs: changes
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -276,7 +276,7 @@ jobs:
     # The workspace is built once per run; the workspace, browser and ops jobs unpack this artifact instead of rebuilding (#3027).
     name: build
     needs: gates
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -303,7 +303,7 @@ jobs:
           if-no-files-found: error
 
   workspace:
-    # Tests for every package except the three in workspace_apps (#3637). Both jobs use the restored build,
+    # Tests for every package except those in workspace_apps and workspace_web (#3637). All three jobs use the restored build,
     # so they skip the pre-scripts that rebuild dependencies; prebuilt-checks.mjs runs the checks those scripts hold.
     name: workspace
     needs: build
@@ -340,7 +340,7 @@ jobs:
   workspace_apps:
     name: workspace apps
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -355,11 +355,34 @@ jobs:
       - uses: ./.github/actions/restore-build
       # Every test worker is a new process. Without this, each one recompiles the same libraries.
       - run: echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile-cache" >> "$GITHUB_ENV"
-      # The three largest suites after gm-cli, one after the other: each fills the runner by itself.
-      - name: Test the SDK, the API and the web app
+      # Large suites, one after the other: each fills the runner by itself.
+      - name: Test the SDK and the API
         env:
           VITEST_MAX_WORKERS: '4'
-        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=1 --filter @gm/sdk --filter @ogm/api --filter @ogm/web -r run test
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=1 --filter @gm/sdk --filter @ogm/api -r run test
+
+  workspace_web:
+    name: workspace web
+    needs: build
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable || npm i -g pnpm@10.33.0
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/restore-build
+      # Every test worker is a new process. Without this, each one recompiles the same libraries.
+      - run: echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile-cache" >> "$GITHUB_ENV"
+      - name: Test the web app
+        env:
+          VITEST_MAX_WORKERS: '4'
+        run: pnpm --config.enable-pre-post-scripts=false --filter @ogm/web run test
 
   browser:
     name: browser tests (${{ matrix.shard }})
@@ -370,8 +393,8 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      # The shards are listed in .github/browser-shards.json (#1697: web in two halves, #3026: gm-cli in three
-      # duration-weighted groups, and every other package together), each with the suite whose changes select it.
+      # The shards are listed in .github/browser-shards.json (#1697: web split by spec duration, #3026: gm-cli in
+      # duration-weighted groups, gm-verify, and every other package together), each with the suite whose changes select it.
       matrix: ${{ fromJSON(needs.changes.outputs.browser_matrix) }}
     steps:
       - uses: actions/checkout@v4
@@ -386,11 +409,12 @@ jobs:
         env:
           BROWSER_FILTER: ${{ matrix.filter }}
           BROWSER_TEST_FILES: ${{ matrix.test_files }}
+          BROWSER_TEST_HALF: ${{ matrix.test_half }}
           OGM_WEB_E2E_SHARD: ${{ matrix.web_shard }}
         run: |
           browser_package=$(grep -rls '"test:browser"' --include=package.json apps packages services skills templates 2>/dev/null | head -n 1)
           if [[ -n "$browser_package" ]]; then
-            pnpm --dir "$(dirname "$browser_package")" exec playwright install --with-deps chromium
+            bash .github/scripts/browser-deps.sh "$(dirname "$browser_package")" chromium
             read -r -a filters <<< "$BROWSER_FILTER"
             test_args=()
             if [[ -n "$BROWSER_TEST_FILES" ]]; then
@@ -408,7 +432,7 @@ jobs:
     if: needs.changes.outputs.game_typecheck == 'true'
     permissions:
       contents: read
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - name: Require a trusted branch and game checkout access
@@ -465,7 +489,7 @@ jobs:
       - name: Install Chromium
         run: pnpm --dir packages/gm-verify exec playwright install --with-deps chromium
       - name: Ops shell tests (ops/test/*.sh, added by OGM-002/006/008)
-        timeout-minutes: 6
+        timeout-minutes: 10
         # Each script works in its own mktemp scratch, so they run across the runner's cores (#3229).
         # A finished script prints one line at once; full output follows in name order once all are done.
         run: |
@@ -484,7 +508,7 @@ jobs:
     needs: changes
     # Skipped at job level so an unrelated diff takes no runner. `!= 'false'` runs the job if detection said nothing.
     if: needs.changes.outputs.voice_host != 'false'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -575,6 +599,7 @@ jobs:
         build,
         workspace,
         workspace_apps,
+        workspace_web,
         browser,
         ops,
         voice_host,
@@ -583,7 +608,7 @@ jobs:
       ]
     # Report dependency failures on active runs and let cancelled runs release the concurrency slot.
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     steps:
       - name: Require successful checks
         env:
@@ -593,6 +618,7 @@ jobs:
           BUILD_RESULT: ${{ needs.build.result }}
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
           WORKSPACE_APPS_RESULT: ${{ needs.workspace_apps.result }}
+          WORKSPACE_WEB_RESULT: ${{ needs.workspace_web.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           BROWSER_MATRIX: ${{ needs.changes.outputs.browser_matrix }}
           OPS_RESULT: ${{ needs.ops.result }}
@@ -613,11 +639,11 @@ jobs:
               [[ "$GAME_TYPECHECK_RESULT" == "skipped" && "$GAME_TYPECHECK_SELECTED" == "false" ]]
           }
 
-          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$BUILD_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$WORKSPACE_APPS_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && browser_ok && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT" && game_typecheck_ok; then
+          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$BUILD_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$WORKSPACE_APPS_RESULT" == "success" && "$WORKSPACE_WEB_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && browser_ok && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT" && game_typecheck_ok; then
             exit 0
           fi
 
-          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT workspace-apps=$WORKSPACE_APPS_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT game-typecheck=$GAME_TYPECHECK_RESULT" >&2
+          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT workspace-apps=$WORKSPACE_APPS_RESULT workspace-web=$WORKSPACE_WEB_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT game-typecheck=$GAME_TYPECHECK_RESULT" >&2
           exit 1
       - name: Require base-aware merge runner for stacked PRs
         # The legacy drain merges green PRs on any base. Keep its signal red until the Executor cuts over.

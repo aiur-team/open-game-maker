@@ -3134,6 +3134,14 @@
       "minimum": 1,
       "maximum": 8
     },
+    "minPlayers": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
+    "lobbyInGame": {
+      "type": "boolean"
+    },
     "assetBudgets": {
       "anyOf": [
         {

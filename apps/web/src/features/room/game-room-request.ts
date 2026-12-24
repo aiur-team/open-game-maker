@@ -1,18 +1,31 @@
 import { PROTOCOL_VERSION, gameToHostSchema, type AuthorityMode, type Envelope } from '@ogm/contracts/browser';
 import { api } from '../../lib/api/client';
+import { pushToast } from '../../lib/notify/slice';
+import { joinRefusal } from '../../net/room-answer';
+import { createRoom } from './create-room';
 import type { CreatedRoom } from './InviteButton';
 import { roomInviteReference } from './invite-reference';
+import { rejectionAction } from './RoomEntry';
 
 type Options = {
   gameId: string;
   branchId: string;
   buildId?: string;
   authorityMode?: AuthorityMode;
+  minPlayers?: number;
   roomId?: string;
   activate(room: CreatedRoom, signal: AbortSignal): Promise<void>;
   leave(): Promise<void>;
   send(envelope: Envelope<string, unknown>): void;
 };
+
+/** What a frame's manifest says about its room: who is in charge of the match, and how many players it needs. */
+export function frameRoomFacts(
+  manifest: { net?: { authority?: AuthorityMode }; minPlayers?: number } | undefined,
+  authority?: AuthorityMode,
+) {
+  return { authorityMode: manifest?.net?.authority ?? authority, minPlayers: manifest?.minPlayers };
+}
 
 /** Game requests use the same authenticated, invitation-only endpoints as the host UI. */
 export async function handleGameRoomRequest(envelope: Envelope<string, unknown>, options: Options): Promise<boolean> {
@@ -42,19 +55,20 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
     if (options.roomId) throw new Error('Already in a room');
     if (request.t === 'net.room.create') {
       if (!options.buildId) throw new Error('Game build unavailable');
-      const room = await api<CreatedRoom>(`/games/${encodeURIComponent(options.gameId)}/rooms`, {
-        method: 'POST',
-        signal,
-        json: {
+      const room = await createRoom(
+        options.gameId,
+        {
           branchId: options.branchId,
           buildId: options.buildId,
           maxPlayers: request.payload.maxPlayers,
+          minPlayers: options.minPlayers,
           protocol: PROTOCOL_VERSION,
           requireMatch: true,
           initialPhase: 'playing',
           ...(options.authorityMode ? { mode: options.authorityMode } : {}),
         },
-      });
+        signal,
+      );
       const invitation = await api<{ url: string }>(`/rooms/${encodeURIComponent(room.roomId)}/invites`, {
         method: 'POST',
         signal,
@@ -78,7 +92,10 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
       await options.activate(room, signal);
       reply({ ok: true });
     }
-  } catch {
+  } catch (error) {
+    // The game learns only that it failed and asks for another invitation. For a full or closed room that is wrong.
+    const refused = joinRefusal(error);
+    if (refused && refused.code !== 'GRANT_INVALID') pushToast(rejectionAction(refused).message);
     reply({ ok: false, error: 'Room request failed' });
   }
   return true;

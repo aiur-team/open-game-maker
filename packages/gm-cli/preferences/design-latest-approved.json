@@ -1,0 +1,15 @@
+{
+  "id": "design-latest-approved",
+  "date": "2026-12-23",
+  "quote": "please, please, please have every agent working on open game maker core UI and UX, check all locations for possibly updated duplicate versions of this flow and use the one with the most recent review from me indicating that I like it. If unsure, show me the duplicates and I will choose",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3638#issuecomment-7976070289",
+  "scope": "role:ui",
+  "topic": "design-latest-approved",
+  "value": "build-from-most-recent-approved-version-else-show-duplicates",
+  "owner_ticket": 4016,
+  "check": {
+    "kind": "review-only",
+    "reason": "Before drawing, building or carding a core UI/UX flow, look in every place a version of it lives (design canvas boards, docs/design exports, review rounds, merged screens) and start from the version with the creator's most recent approving review. When no approval clearly decides between two versions, show the creator the duplicates side by side and let them choose. The host review builder holds design rounds that do not name their approved base; which version the creator liked is a judgment from the review record."
+  },
+  "status": "active"
+}

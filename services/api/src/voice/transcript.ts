@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import type { VoiceTarget, VoiceTranscriptRequest, VoiceTranscriptResponse } from '@ogm/contracts';
+import { withoutVoiceDirections } from '@ogm/contracts/voice-directions';
 import { schema } from '@ogm/db';
 import { and, desc, eq } from 'drizzle-orm';
 
@@ -97,7 +98,8 @@ export async function appendVoiceTranscript(
     jobId,
     actor: request.actor,
     kind: 'text',
-    text: request.text,
+    // A reply without words is saved empty: the chat leaves it out, and New Game knows that the agent answered.
+    text: request.actor === 'agent' ? withoutVoiceDirections(request.text) : request.text,
   });
   if (inserted) getChatRuntime(deps).hub.publish(jobId);
   return { message_id: row!.id, inserted };

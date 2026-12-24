@@ -35,8 +35,8 @@ it('shows a linked round’s ticket without exposing its Command ids', () => {
   };
   const onReview = vi.fn();
   render(<EditMenuTaskRows cards={[card]} decisions={[]} onReview={onReview} onDecision={vi.fn()} />);
-  const row = screen.getByRole('button', { name: /Which sky\?.*ticket 42/i });
-  expect(row).toHaveTextContent('Round 1 · Ticket 42');
+  const row = screen.getByRole('button', { name: /Which sky\?.*task 42/i });
+  expect(row).toHaveTextContent('Round 1 · Task 42');
   expect(row).not.toHaveTextContent('dec_0123456789abcdef');
   expect(row).not.toHaveAccessibleName(/dec_0123456789abcdef/);
   expect(row).not.toHaveTextContent('cp_01ARZ3NDEKTSV4RRFFQ69G5FAV');

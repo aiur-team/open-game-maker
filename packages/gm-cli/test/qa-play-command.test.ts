@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { command } from '../src/commands/qa/play-check.js';
 import { flat, gm, quietContext, tempDir } from './helpers.js';
+import { detachedTap } from './detached-tap.js';
 
 const { acquireSlot, launch, pageExceededMemory, recordPlayCheck, watchReviewCrash } = vi.hoisted(() => ({
   acquireSlot: vi.fn(),
@@ -879,12 +880,10 @@ describe('qa play-check published build', () => {
               getByText: () => ({
                 filter: () => ({
                   first: () => ({
+                    isVisible: async () => true,
                     tap: async () => {
                       if (brokenScreen) return;
-                      throw Object.assign(
-                        new Error('locator.tap: Timeout exceeded.\n  - element was detached from the DOM, retrying'),
-                        { name: 'TimeoutError' },
-                      );
+                      throw detachedTap();
                     },
                   }),
                 }),
@@ -894,6 +893,7 @@ describe('qa play-check published build', () => {
               selector === '.game-frame'
                 ? { boundingBox: async () => ({ x: 0, y: 0, width: 100, height: 100 }) }
                 : {
+                    filter: () => ({ first: () => ({ isVisible: async () => false }) }),
                     evaluateAll: async () => (changeUnderOwnButtons ? [{ x: 0, y: 0, width: 100, height: 100 }] : []),
                     first: () => {
                       const moveStick = selector === '[data-stick="move"]';

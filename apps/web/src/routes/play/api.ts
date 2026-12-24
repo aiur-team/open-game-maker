@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { api, ApiError } from '../../lib/api/client';
+import { isTransientAdminError } from '../admin/AdminError';
 import type { GameSummary } from '../games/types';
 
 // What a shareable `/play/<ref>` link resolves to: the game, with the slug it answers to today so a stale link can be
@@ -17,7 +18,14 @@ export function usePlayLink(ref: string) {
     queryKey: ['play-link', ref],
     queryFn: () => resolvePlayLink(ref),
     enabled: ref !== '',
-    retry: false,
+    // A lost request says nothing about the link (#3979): ask again soon, and go on asking while the page says so. A
+    // real answer, a refusal, is final.
+    retry: (failures, error) => isTransientAdminError(error) && failures < 2,
+    refetchInterval: ({ state }) =>
+      state.error !== null &&
+      isTransientAdminError(state.error) &&
+      Math.min(1_000 * 2 ** state.errorUpdateCount, 15_000),
+    refetchOnReconnect: true,
   });
 }
 

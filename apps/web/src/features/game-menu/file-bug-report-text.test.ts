@@ -11,3 +11,10 @@ it('does not append a partial diagnostic header to a long player description', a
   await fileBug({ admit: vi.fn(), report }, { ...target, owner: false }, { ...bug, text, log });
   expect(report).toHaveBeenCalledWith(expect.objectContaining({ text }));
 });
+
+it("keeps an owner's bug on production without asking for an agent (#3723)", async () => {
+  const admit = vi.fn();
+  const report = vi.fn().mockResolvedValue({ reportId: 'r1', storedOnly: true });
+  expect(await fileBug({ admit, report }, { ...target, owner: true }, bug)).toEqual({});
+  expect(admit).not.toHaveBeenCalled();
+});

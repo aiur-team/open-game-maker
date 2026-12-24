@@ -15,4 +15,7 @@ it('stages the Cloudflare build with the public asset origin and the page rules 
   expect(deploy).toContain('if [[ "$WORKER" == true ]]; then\n  GAMES_CDN_ORIGIN=');
   expect(deploy).toContain('VITE_GAMES_CDN_ORIGIN="$GAMES_CDN_ORIGIN"');
   expect(deploy).toContain('cp "$ROOT/services/app-worker/_redirects" "$DEPLOY_DIR/_redirects"');
+  // HSTS is for the public host only; the preview serves public/_headers as it is.
+  expect(deploy).toContain('/r $ROOT/services/app-worker/_headers" "$DEPLOY_DIR/_headers"');
+  expect(readFileSync(resolve(process.cwd(), 'public/_headers'), 'utf8')).not.toContain('Strict-Transport-Security');
 });

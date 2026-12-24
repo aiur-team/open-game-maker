@@ -80,18 +80,3 @@
   position: absolute;
   inset: calc(var(--allowlist-offset) + 80px) 0 0;
 }
-.allowlist-filters {
-  position: absolute;
-  top: calc(var(--allowlist-offset) + 80px);
-  inset-inline: 14px;
-  display: grid;
-  gap: 8px;
-}
-.allowlist-chips {
-  display: flex;
-  gap: 8px;
-  overflow: auto;
-}
-.allowlist-filters + .allowlist-browser {
-  top: calc(var(--allowlist-offset) + 184px);
-}

@@ -61,13 +61,20 @@ function isOpenCode(deps: AppDeps, code: string): boolean {
  * 10,000, so guessing has to be slow. A right code counts nowhere. Nor does a link: nobody guesses its 128 bits (#3914).
  */
 function requireRoomCode(c: Context<ApiBindings>, code: string): void {
-  const limit = joinLimiter(c);
-  const address = clientIp(c.req.raw.headers);
-  const { userId } = roomPrincipal(c);
-  if (limit.ip.spent(address) || limit.codeAccount.spent(userId)) throw new HttpError(429, 'rate_limited');
+  const { ip, codeAccount } = joinLimiter(c);
+  const tries = [
+    { limit: ip, key: clientIp(c.req.raw.headers) },
+    { limit: codeAccount, key: roomPrincipal(c).userId },
+  ];
+  const spent = tries.filter(({ limit, key }) => limit.spent(key));
+  if (spent.length > 0) {
+    // The page names the time from which a code works again (#3958).
+    const resetAt = Math.max(...spent.map(({ limit, key }) => limit.resetAt(key) ?? 0));
+    const details = resetAt > 0 ? { resetsAt: new Date(resetAt).toISOString() } : undefined;
+    throw new HttpError(429, 'rate_limited', undefined, details);
+  }
   if (isOpenCode(c.get('deps'), code)) return;
-  limit.ip(address);
-  limit.codeAccount(userId);
+  for (const { limit, key } of tries) limit(key);
   throw new HttpError(410, 'invite_gone');
 }
 
@@ -78,6 +85,7 @@ const createRoomBody = z
     buildId: z.string().min(1),
     initialPhase: z.enum(['playing', 'editing']).optional(),
     maxPlayers: z.number().int().optional(),
+    minPlayers: z.number().int().min(1).optional(),
     /* Protocol 2 room options (#497 §4.7); a body without them still creates a v1 room. */
     protocol: z.union([z.literal(1), z.literal(2)]).optional(),
     teams: z.enum(['none', 'alternate']).optional(),

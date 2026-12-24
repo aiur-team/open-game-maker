@@ -7,7 +7,8 @@ import { Chat } from '../../features/build-chat/Chat';
 import { chatWorkQuery } from '../../features/build-chat/chat-work';
 import { restoreComposerDraft } from '../../features/build-chat/composer-attachments';
 import { PanelNavigationContext, usePanelNavigation } from '../../features/editor/panel-navigation';
-import { TicketChatHeader } from '../../features/worker-builds/TicketChatHeader';
+import { ChatHead } from '../../features/build-chat/ChatHead';
+import { useRequestsElsewhere } from '../../features/worker-builds/useTaskHeader';
 
 type Panel = RefObject<HTMLDivElement | null>;
 const messageBox = (panel: Panel) => panel.current?.querySelector('aiur-composer');
@@ -36,6 +37,8 @@ export function TaskChat({
   const navigation = usePanelNavigation();
   const { data: job } = useQuery(chatWorkQuery(jobId, viewerId));
   const lostAccess = job === null;
+  const filed = job?.aiurIssueNumber != null;
+  const requestsElsewhere = useRequestsElsewhere(undefined, filed ? undefined : viewerId);
   /* Before paint, so a folded panel's bar never shows the task's message box. */
   useLayoutEffect(() => {
     if (!navigation.chatOpen) onFold();
@@ -48,7 +51,14 @@ export function TaskChat({
     <PanelNavigationContext value={{ ...navigation, closeChat: onBack, openTask: onOpenTask }}>
       <div ref={panel} style={{ display: 'contents' }} {...trackFocus} {...escapeTo(onBack)}>
         {/* The chat draws the header itself once the task is filed. */}
-        {job?.aiurIssueNumber == null && <TicketChatHeader title={job?.plan.title ?? ''} onBack={onBack} />}
+        {!filed && (
+          <ChatHead
+            title={job?.plan.title ?? ''}
+            gameId={job?.gameId}
+            requestsElsewhere={requestsElsewhere}
+            onBack={onBack}
+          />
+        )}
         <Chat
           jobId={jobId}
           job={job ?? undefined}

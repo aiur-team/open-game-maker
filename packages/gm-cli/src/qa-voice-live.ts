@@ -31,9 +31,10 @@ export async function finishVoiceLiveCall(
   await live.waitFor({ state: 'hidden', timeout });
 
   await Promise.all(
-    ['creator', 'agent'].map((speaker, index) =>
+    // A task's chat marks its messages `me` and `a`; the older chats name the speaker.
+    [':is(.creator, .me)', ':is(.agent, .a)'].map((speaker, index) =>
       conversation
-        .locator(`.build-chat-row.text.${speaker}:visible`)
+        .locator(`.build-chat-row.text${speaker}:visible`)
         .filter({ hasText: captions[index]! })
         .first()
         .waitFor({ timeout }),

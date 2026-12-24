@@ -14,12 +14,14 @@ export async function publishedSnapshotWithRelease(
   source: BaseDocSource,
   gameId: string,
   buildId: string,
+  /** The live release when left out. */
+  releaseId?: string,
 ) {
   const row = deps.sqlite
     .prepare(
-      `SELECT r.id AS release_id, s.branch_id, s.head_rev, s.build_id, s.entries_json, s.entity_ops_json, s.sha256 FROM games g JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = r.build_id WHERE g.id = ?`,
+      `SELECT r.id AS release_id, s.branch_id, s.head_rev, s.build_id, s.entries_json, s.entity_ops_json, s.sha256 FROM games g JOIN releases r ON r.id = coalesce(?, g.published_release_id) AND r.game_id = g.id JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = r.build_id WHERE g.id = ?`,
     )
-    .get(gameId) as
+    .get(releaseId ?? null, gameId) as
     | {
         branch_id: string;
         head_rev: number;
@@ -54,6 +56,16 @@ export async function publishedSnapshotWithRelease(
   }
 }
 
+/** Only the live version may be opened by its release: an older, failed or unknown one is a 404. */
+export function requirePlayableRelease(deps: AppDeps, game: GameRow, buildId: string, releaseId: string): void {
+  if (
+    game.publishedReleaseId !== releaseId ||
+    releaseFailed(deps, releaseId) ||
+    currentPublishedBuild(deps, game.id) !== buildId
+  )
+    throw new HttpError(404, 'build_not_found');
+}
+
 export async function publishedSnapshotForPlay(
   deps: AppDeps,
   source: BaseDocSource,
@@ -61,12 +73,7 @@ export async function publishedSnapshotForPlay(
   buildId: string,
   releaseId: string,
 ) {
-  if (
-    game.publishedReleaseId !== releaseId ||
-    releaseFailed(deps, releaseId) ||
-    currentPublishedBuild(deps, game.id) !== buildId
-  )
-    throw new HttpError(404, 'build_not_found');
+  requirePlayableRelease(deps, game, buildId, releaseId);
   const snapshot = await publishedSnapshotWithRelease(deps, source, game.id, buildId);
   if (snapshot.releaseId !== releaseId) throw new HttpError(404, 'build_not_found');
   return snapshot;

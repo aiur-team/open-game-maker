@@ -22,19 +22,22 @@ function TextEntryDemo() {
   const container = useRef<HTMLDivElement>(null);
   const session = useRef<ReturnType<typeof mountTextEntry>>(null);
   useEffect(() => () => session.current?.dispose(), []);
+  const open = (input: 'gamepad' | 'touch' | 'keyboard') => {
+    if (!container.current || session.current) return;
+    const done = () => {
+      session.current = null;
+    };
+    const request = { kind: 'initials', maxLength: 3, initial: 'KE' } as const;
+    session.current = mountTextEntry(container.current, request, done, { input });
+  };
 
   return (
     <div ref={container}>
-      <GlassButton
-        onClick={() => {
-          if (!container.current || session.current) return;
-          session.current = mountTextEntry(container.current, { kind: 'initials', maxLength: 3, initial: 'KE' }, () => {
-            session.current = null;
-          });
-        }}
-      >
-        Open text entry
-      </GlassButton>
+      <Row>
+        <GlassButton onClick={() => open('gamepad')}>Controller</GlassButton>
+        <GlassButton onClick={() => open('touch')}>Touch</GlassButton>
+        <GlassButton onClick={() => open('keyboard')}>Keyboard</GlassButton>
+      </Row>
     </div>
   );
 }
@@ -147,7 +150,7 @@ export const FORMS_COLLECTION: Collection = {
       id: 'handheld-text-entry',
       name: 'Handheld text entry',
       status: 'use',
-      rule: 'Host-owned entry for initials, names and codes with a controller, keyboard or touch.',
+      rule: 'Host-owned entry for initials, names and codes: one field, with letters below it only for a controller.',
       importLine: "import { mountTextEntry } from '@gm/host';",
       exports: [],
       material: 'glass',

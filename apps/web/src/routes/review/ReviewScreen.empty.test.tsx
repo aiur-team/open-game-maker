@@ -149,11 +149,14 @@ it('keeps an open review while its link gets no answer, until the link is refuse
   serve([report]);
   const client = renderAt('/blobs/review/1');
   const review = await screen.findByText(/The door is stuck/);
+  vi.useFakeTimers();
   const askAgain = async (error: Error) => {
     mockedApi.mockRejectedValue(error);
-    await act(() => client.refetchQueries({ queryKey: ['play-link'] }));
-    // The screen hears of the answer a moment after the request ends.
-    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    // A lost request is asked again by itself after a second or two (#3979), so the answer comes a few seconds later.
+    await act(async () => {
+      void client.refetchQueries({ queryKey: ['play-link'] });
+      await vi.advanceTimersByTimeAsync(4_000);
+    });
   };
   await askAgain(new TypeError('Failed to fetch'));
   expect(review).toBeVisible();

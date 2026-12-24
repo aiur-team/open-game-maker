@@ -28,13 +28,7 @@
 .ogm-glass-note-field.ogm-note-review {
   align-items: flex-end;
   border-radius: var(--ogm-radius-xl);
-  background: var(--ogm-glass-fill);
-  box-shadow: var(--ogm-component-pane-shadow);
   backdrop-filter: var(--ogm-glass-blur);
-}
-
-.ogm-glass-note-field.ogm-note-review::before {
-  background: var(--ogm-component-rim);
 }
 
 .ogm-note-review .ogm-note-input {

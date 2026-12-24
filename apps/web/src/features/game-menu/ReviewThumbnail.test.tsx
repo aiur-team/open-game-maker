@@ -1,6 +1,6 @@
 import { fireEvent, render } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import { ReviewThumbnail } from './ReviewThumbnail';
+import { ReviewThumbnail, TaskThumbnail } from './ReviewThumbnail';
 import { reviewCards } from './model';
 import type { ReviewCommand } from '../worker-builds/review-command';
 
@@ -76,4 +76,47 @@ it('uses a command clip frame when no poster is supplied', () => {
   const [card] = reviewCards([], [command], []);
   const { container } = render(<ReviewThumbnail card={card!} cover="/cover.png" />);
   expect(container.querySelector('video[src="/work.mp4"]')).not.toBeNull();
+});
+
+it('uses a linked command poster for a single-clip round without adding another option', () => {
+  const command = {
+    game_id: 'g',
+    game_title: 'Game',
+    decision_id: 'd',
+    review_round_id: 'r',
+    ticket: '1',
+    question: 'Ready?',
+    options: [
+      { id: 'approved', label: 'Approve', media: { kind: 'video', url: '/work.mp4', poster: '/poster.png' } },
+      { id: 'needs_work', label: 'Needs changes' },
+    ],
+  } as ReviewCommand;
+  const cards = reviewCards(
+    [
+      {
+        kind: 'round',
+        gameId: 'g',
+        round: { id: 'r', ticket: '1', question: 'Ready?', media: [{ kind: 'clip', url: '/work.mp4' }] },
+      },
+    ],
+    [command],
+    [],
+  );
+  expect(cards).toHaveLength(1);
+  const { container } = render(<ReviewThumbnail card={cards[0]!} cover="/cover.png" />);
+  expect(container.querySelector('img[src="/poster.png"]')).not.toBeNull();
+  expect(container.querySelector('video')).toBeNull();
+});
+
+it('marks portrait work images for the request-row crop and resets for a different image', () => {
+  const { container, rerender } = render(<TaskThumbnail image="/portrait.png" kind="Image" />);
+  const portrait = container.querySelector('img')!;
+  Object.defineProperties(portrait, { naturalWidth: { value: 600 }, naturalHeight: { value: 1298 } });
+  fireEvent.load(portrait);
+  expect(portrait.hasAttribute('data-portrait')).toBe(true);
+  rerender(<TaskThumbnail image="/landscape.png" kind="Image" />);
+  const landscape = container.querySelector('img')!;
+  Object.defineProperties(landscape, { naturalWidth: { value: 800 }, naturalHeight: { value: 400 } });
+  fireEvent.load(landscape);
+  expect(landscape.hasAttribute('data-portrait')).toBe(false);
 });

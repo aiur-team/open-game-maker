@@ -22,6 +22,13 @@ checksum back.
 
 ## Publish
 
+**Not every game is uploaded.** A listed, released game goes up. A private one stays on the games host, and none of its
+files are sent, by a publish, by a step back to an older version or by `ogm-games-upload`. When its invited players should
+get it from the CDN too, put its game id into `OGM_ASSET_CDN_PRIVATE_GAMES` in `api.env` (several with commas) and restart
+the API. The game stays private: the Worker refuses every file without a pass, and only people who may play it get one.
+Test games, delisted games and builds of a coming game never go up; the card pictures of a coming game do. After a change,
+run `ogm-games-upload` to send what is missing.
+
 When a store is configured in `api.env`, every publish (`gm publish`, `ogm-publish`, builder uploads) reads the
 build's `assets/cache-plan.json`, uploads each referenced object the store lacks, then HEADs every referenced object and
 checks its size and SHA-256. Only then does the branch point at the new build. A HEAD or PUT that ends in a network
@@ -111,8 +118,9 @@ The games Worker (`services/games-cdn`) serves, below its own address:
 | `/g/<game>/<build>/index.html` | the frame's entry page | `no-store` |
 | `/g/<game>/<build>/files.json` | the file list; 204 when `have` is its hash | `no-store` |
 | `/g/<game>/<build>/<sha256>.<ext>` | an object from that list | `private`, kept for good |
+| `/card/<sha256>.<ext>` | a picture or the trailer of a game's card, in parts if asked | `private`, kept for good |
 
-All of it needs a play token in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that
+A game's files need a play token in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that
 version and that user for ten minutes, after today's game-access check, with `OGM_PLAY_TOKEN_SECRET`. The Worker holds
 the same value as `PLAY_TOKEN_SECRET`. Without a valid token, every address below `/g/` answers 403 before anything is
 read. That goes for listed games too: their files hold paid packs. From the moment a game is made private or taken down,
@@ -128,9 +136,13 @@ next ones from there, and once a minute one file tries the Worker again. So a ga
 the NUC is up, and it gets files again after a short loss of the connection.
 `VITE_ASSET_CDN_ROOT` stays unset with this Worker.
 
+A card's file (#3723) needs a pass of its own in `?t=`, which opens nothing else. Production's API puts it into the
+addresses it lists, for people who may see the card. It changes once a week, so a browser downloads each picture once a
+week at most.
+
 ### Upload the live games
 
-`ops/bin/ogm-games-upload` copies the live version of every game to the store, then the versions its makers can go back to.
+`ops/bin/ogm-games-upload` copies the live version of every such game to the store, then the versions its makers can go back to.
 It sends only what is missing, so it can run again at any time, and it never deletes or downloads anything. `--live` stops
 after the live versions; `--dry-run` only lists them. Run it before games first load from the CDN, and after a deploy that
 changes the frame runtime or the host's scripts. A line that starts with `FAILED` names the version and the reason, and the

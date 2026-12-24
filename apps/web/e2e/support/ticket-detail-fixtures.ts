@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 /** The ticket detail spec's game, media and ticket fixtures, kept apart so the spec stays within its size allowance. */
 export const gameId = 'g_87300000-0000-4000-8000-000000000001';
@@ -122,8 +122,12 @@ export async function installApi(page: Page, { hasFiledJob = true } = {}) {
           },
         ],
       });
-    if (path === `/api/v1/games/${gameId}/tickets/12/detail`) return json(route, detail('12', true));
-    if (path === `/api/v1/games/${gameId}/tickets/11/detail`) return json(route, detail('11', false));
+    const [, ticket, read] = /\/tickets\/(11|12)\/(detail|workflow|timeline)$/u.exec(path) ?? [];
+    if (ticket) {
+      const task = detail(ticket, ticket === '12');
+      if (read === 'workflow') return json(route, { workflow: null });
+      return json(route, read === 'timeline' ? { timeline: task.timeline } : task);
+    }
     if (/\/(commands|previews|review-rounds)$/.test(path))
       return json(route, { commands: [], previews: [], rounds: [] });
     if (path === '/api/v1/jobs')
@@ -162,3 +166,13 @@ export async function installApi(page: Page, { hasFiledJob = true } = {}) {
 async function json(route: Route, body: unknown, status = 200) {
   await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
+
+/**
+ * Pixels between a conversation's header and its log. Both are read in one frame, because the window may still be
+ * springing in; rounded to a hundredth, because its transform leaves float noise on boxes that touch.
+ */
+export const gapBelowHeader = (log: Locator) =>
+  log.evaluate((el) => {
+    const header = el.closest('[role="dialog"]')!.querySelector('.ticket-chat-header, .tkm-h')!;
+    return Math.round((el.getBoundingClientRect().top - header.getBoundingClientRect().bottom) * 100) / 100;
+  });

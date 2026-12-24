@@ -23,6 +23,9 @@ export class ViewportTracker {
   private readonly visualViewport: VisualViewport | null;
   private readonly unobserve: () => void;
   private scheduled: number | undefined;
+  private held = false;
+  /** How much of the page was in view before the host's own field opened. */
+  private uncovered: number | undefined;
 
   constructor(private readonly options: ViewportTrackerOptions) {
     this.raf = options.raf ?? window.requestAnimationFrame.bind(window);
@@ -44,14 +47,22 @@ export class ViewportTracker {
     options.container.append(this.probe);
     const observe = options.observe ?? this.defaultObserver;
     this.unobserve = observe(options.container, () => this.schedule());
-    this.visualViewport?.addEventListener('resize', this.schedule);
-    this.visualViewport?.addEventListener('scroll', this.schedule);
+    this.visualViewport?.addEventListener('resize', this.scheduleVisual);
+    this.visualViewport?.addEventListener('scroll', this.scheduleVisual);
     this.schedule();
+  }
+
+  /** The host's own field is open. A phone's keyboard then covers the game, which keeps its size until that is gone. */
+  hold(held: boolean): void {
+    this.held = held;
+    // The keyboard of the last field can still be there when the next one opens.
+    if (held) this.uncovered ??= this.visualViewport?.height;
+    else this.scheduleVisual();
   }
 
   sendNow(): void {
     const bounds = this.options.container.getBoundingClientRect();
-    const visual = this.visualViewport;
+    const visual = this.uncovered === undefined ? this.visualViewport : undefined;
     const width = visual?.width ? Math.min(bounds.width, visual.width) : bounds.width;
     const height = visual?.height ? Math.min(bounds.height, visual.height) : bounds.height;
     const style = this.readStyle(this.probe);
@@ -73,8 +84,8 @@ export class ViewportTracker {
   dispose(): void {
     if (this.scheduled !== undefined) this.cancelRaf(this.scheduled);
     this.unobserve();
-    this.visualViewport?.removeEventListener('resize', this.schedule);
-    this.visualViewport?.removeEventListener('scroll', this.schedule);
+    this.visualViewport?.removeEventListener('resize', this.scheduleVisual);
+    this.visualViewport?.removeEventListener('scroll', this.scheduleVisual);
     this.probe.remove();
   }
 
@@ -85,6 +96,18 @@ export class ViewportTracker {
       this.sendNow();
     });
   };
+
+  private readonly scheduleVisual = (): void => {
+    if (this.uncovered !== undefined && (this.held || this.covered())) return;
+    this.uncovered = undefined;
+    this.schedule();
+  };
+
+  /** After a turn of the phone, the container tells how much there is to see. */
+  private covered(): boolean {
+    const { height } = this.options.container.getBoundingClientRect();
+    return (this.visualViewport?.height ?? height) + 1 < Math.min(this.uncovered ?? 0, height);
+  }
 
   private readonly defaultObserver = (element: Element, callback: () => void): (() => void) => {
     if (typeof ResizeObserver === 'undefined') return () => undefined;

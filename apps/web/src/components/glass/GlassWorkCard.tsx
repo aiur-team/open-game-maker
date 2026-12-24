@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, ReactNode, SyntheticEvent } from 'react';
 import { Icon } from '../Icon';
 import { useFocusable } from '../../lib/input/focus';
 import { GlassProgress, GlassRow } from './Glass';
@@ -11,6 +11,7 @@ import './glass-work-table.css';
 
 type Props = {
   title: string;
+  titleBadge?: ReactNode;
   detail?: string;
   image?: string | null;
   fallbackKey?: string;
@@ -42,9 +43,16 @@ type Props = {
   disclosure?: { expanded: boolean; controls: string; toggle(): void };
 };
 
+/** Portrait artwork can keep the relevant top or bottom in a wide preview without stretching. */
+export function markPortraitImage(event: SyntheticEvent<HTMLImageElement>) {
+  const image = event.currentTarget;
+  image.toggleAttribute('data-portrait', image.naturalHeight > image.naturalWidth);
+}
+
 /** A readable title and metrics over an optional, decorative cover from the work itself. */
 export function GlassWorkCard({
   title,
+  titleBadge,
   detail,
   image,
   fallbackKey,
@@ -89,7 +97,7 @@ export function GlassWorkCard({
     .filter(Boolean)
     .join(' ');
   const cover = image ? (
-    <img className="ogm-work-card-media" src={image} alt="" loading="lazy" />
+    <img className="ogm-work-card-media" src={image} alt="" loading="lazy" onLoad={markPortraitImage} />
   ) : fallbackKey != null ? (
     <span
       className="ogm-work-card-media"
@@ -130,7 +138,10 @@ export function GlassWorkCard({
       )}
       <span className="ogm-work-card-copy">
         <span className="ogm-work-card-heading">
-          <span className="ogm-work-card-title">{title}</span>
+          <span className="ogm-work-card-title">
+            {title}
+            {titleBadge ? <> {titleBadge}</> : null}
+          </span>
           {!percentAtBottom && percentLabel}
         </span>
         {!ticketCard && detail && <small>{detail}</small>}

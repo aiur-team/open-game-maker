@@ -1,5 +1,5 @@
 [Unit]
-Description=Pull prod accounts, allow list and game grants into the studio DB
+Description=Pull prod accounts, allow list, game grants and bug reports into the studio DB
 After=network-online.target ogm-api.service
 Wants=network-online.target
 

@@ -109,15 +109,18 @@ export function ReportReview({
       </header>
       <div className="report-review-body">
         <GlassPane material="canvas" className="report-review-card" role="region" aria-label="Bug report">
-          <p className="report-review-meta">
-            {reporter} · {date}
-            {labels && (
-              <>
-                <br />
-                {labels}
-              </>
-            )}
-          </p>
+          <div className="report-review-meta">
+            <p>
+              {reporter}
+              {labels && (
+                <>
+                  <br />
+                  {labels}
+                </>
+              )}
+            </p>
+            <time dateTime={report.created_at}>{date}</time>
+          </div>
           {report.text ? (
             <blockquote className="report-review-quote">“{report.text}”</blockquote>
           ) : (

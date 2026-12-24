@@ -13,6 +13,7 @@ import { loadEnv } from '@ogm/config';
 import { frameFiles } from '@ogm/games-host/frame-files';
 
 import type { AppDeps } from '../app/types.js';
+import { mayUseCdn } from './cdn-games.js';
 
 export class PublishFailure extends Error {}
 
@@ -68,9 +69,9 @@ export async function uploadBuildObjects(
 }
 
 /**
- * The upload before a build goes live. When the store still fails after its retries, the build goes live anyway: without
- * its ref the games Worker does not know it, so frames get it from the games host. The log and the attention file name it
- * for a repeat. A build that is wrong in itself, or a wrong CDN setup, still throws.
+ * The upload before a build goes live, for the games that may leave this host. When the store still fails after its
+ * retries, the build goes live anyway: without its ref the games Worker does not know it, so frames get it from the games
+ * host. The log and the attention file name it for a repeat. A build that is wrong in itself, or a wrong CDN setup, still throws.
  */
 export async function uploadOrServeLocally(
   deps: AppDeps,
@@ -78,6 +79,7 @@ export async function uploadOrServeLocally(
   gameId: string,
   buildId: string,
 ): Promise<void> {
+  if (!mayUseCdn(deps.db, gameId, 'build')) return;
   try {
     await uploadBuildObjects(deps, files, gameId, buildId);
   } catch (error) {

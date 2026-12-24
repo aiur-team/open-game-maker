@@ -1,5 +1,6 @@
 export { GlassUserList, GlassUserRow } from './GlassUserList';
 export { GlassEditButton } from './GlassEditButton';
+export { GlassRequestButton } from './GlassRequestButton';
 export {
   GlassButton,
   GlassInput,
@@ -48,7 +49,7 @@ export { GlassTaskRows, GlassTaskSection, type GlassTaskListRow } from './GlassT
 export { GlassTimelineSpan } from './GlassTimelineSpan';
 export { GlassWorkCard } from './GlassWorkCard';
 export { placeholderLooks, type PlaceholderLook } from './placeholder-gradient';
-export { AssetTile, AudioAssetTile, CatalogueChip, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
+export { CatalogueChip, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
 export { CatalogueIcon } from './CatalogueIcon';
 export { CatalogueSearch } from './CatalogueSearch';
 export {
@@ -61,9 +62,8 @@ export {
   FontsBoardStyles,
   FontsBoardTabs,
 } from './GlassFontsBoard';
-export { CatalogueScopeTile } from './asset-browser/AssetBrowserCards';
+export { CatalogueScopePacks, CatalogueScopeTiles, type CatalogueScopeState } from './asset-browser/AssetBrowserScope';
 export { AnimationPreview } from './catalogue/AnimationPreview';
-export { EditorPicker, type EditorPickerAsset, type EditorAssetSelection } from './catalogue/EditorPicker';
 export { CatalogueDetail } from './catalogue/CatalogueDetail';
 export { AudioPreview } from './catalogue/AudioPreview';
 export { MapPreview } from './catalogue/MapPreview';
@@ -72,22 +72,10 @@ export { SheetPreview } from './catalogue/SheetPreview';
 export { GlassAssetFlag } from './GlassAssetFlag';
 export { GlassChatStep, GlassEmptyState, GlassWorkingLine } from './GlassFeedback';
 export { GlassScrollParallax } from './GlassScrollParallax';
-export { GlassPinnedNav } from './GlassPinnedNav';
+export { GlassPinnedFoot, GlassPinnedNav } from './GlassPinnedNav';
 export { GlassMenuProgressOrb } from './GlassMenuProgressOrb';
 export { GlassLoadingRows } from './GlassLoadingRows';
-export {
-  GlassAdjustTile,
-  GlassAdjustPackRow,
-  GlassAssetCount,
-  GlassDrillTally,
-  GlassFontPreview,
-  GlassFontStyles,
-  GlassFontTile,
-  GlassPickCapacity,
-  GlassStepDots,
-  GlassSummaryRow,
-  GlassWantButtons,
-} from './GlassNewGame';
+export { GlassFontPreview, GlassFontStyles, GlassPickCapacity, GlassStepDots } from './GlassNewGame';
 export { GlassBoardDots, GlassBoardOption } from './GlassBoardShell';
 export { GlassBackgroundPreview, GlassLogoLoading, GlassLogoOption, GlassLogoPreview } from './GlassLogo';
 export {
@@ -126,7 +114,13 @@ export {
   GlassTaskToast,
   type GlassTaskKind,
 } from './GlassTasks';
-export { GlassTaskLinks, GlassTicketWindowHeader, type GlassTicketTone } from './GlassTicket';
+export {
+  GlassTaskLinks,
+  GlassTicketWindowHeader,
+  headerPicture,
+  type GlassTicketTone,
+  type HeaderPicture,
+} from './GlassTicket';
 
 export {
   GlassReviewFrame,
