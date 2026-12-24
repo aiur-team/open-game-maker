@@ -83,6 +83,13 @@ export class ControlAreas {
     const page = layer.ownerDocument;
     for (const type of ['pointerup', 'pointercancel'] as const)
       page.addEventListener(type, (event) => this.lift(event), { signal, capture: true });
+    /* A call or another app: the lift may never arrive. */
+    const background = () => {
+      if (!page.hidden) return;
+      this.fingers = 0;
+      this.dropLost();
+    };
+    page.addEventListener('visibilitychange', background, { signal });
     for (const type of ['touchstart', 'touchend', 'touchcancel'] as const)
       page.addEventListener(
         type,
