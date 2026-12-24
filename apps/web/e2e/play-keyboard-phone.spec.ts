@@ -17,6 +17,7 @@ test('nothing moves on a phone, and its first touch still plays', async ({ page 
   ]);
   await frame.getByRole('button', { name: 'Play' }).tap();
   await expect.poll(async () => (await gameState(frame))!.open).toBeUndefined();
-  await frame.locator('canvas').tap();
+  /* The phone's own button for the game's one action: a tap on the canvas is not an input of this game. */
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
   await expect.poll(async () => (await gameState(frame))!.count).toBeGreaterThan(0);
 });

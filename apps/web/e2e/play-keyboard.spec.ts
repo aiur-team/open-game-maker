@@ -25,6 +25,12 @@ const settle = (page: Page) => page.waitForTimeout(500);
 
 async function gameHears(page: Page, frame: Frame) {
   await settle(page);
+  /* A menu of the game (its title) takes W itself; Enter on it is the game hearing the keyboard. */
+  if ((await gameState(frame))!.open) {
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await gameState(frame))!.open).toBeUndefined();
+    await settle(page);
+  }
   const before = await count(frame);
   await page.keyboard.press('KeyW');
   await expect.poll(() => count(frame)).toBeGreaterThan(before);
@@ -189,7 +195,7 @@ test('the game takes the keys from nothing else', async ({ page }) => {
   await expect(name).toBeVisible();
   await page.keyboard.press('KeyW');
   await gameDoesNotHear(page, frame);
-  await expect(name.getByRole('status')).toHaveText(/Entered text: ww/iu);
+  await expect(name.getByRole('textbox')).toHaveValue(/^ww$/iu);
   await page.keyboard.press('Escape');
   await expect(name).toBeHidden();
   await gameHears(page, frame);

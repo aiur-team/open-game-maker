@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { LIMITS_V2 } from '@ogm/contracts';
 import { build } from 'esbuild';
 
+import { FRAME_OBSERVER, FRAME_OBSERVER_FILE, observeFrameHtml } from '../../../services/games-host/src/frame-observer';
 import { connect, joinOptions, newRoom, startHarness } from '../../../services/rooms/test/helpers';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { buildId, installGameApi } from './support/mock-game-api';
@@ -67,11 +68,19 @@ test('a room pause freezes both game frames until the shared countdown ends', as
             },
           }),
         );
+        /* The games host puts this script into every game; it passes Escape on from a frame that has the keyboard. */
+        await target.route(`**/api/v1/artifacts/bytes/game/**/${FRAME_OBSERVER_FILE}`, (route) =>
+          route.fulfill({
+            contentType: 'application/octet-stream',
+            headers: { 'x-ogm-asset-content-type': 'text/javascript', 'x-ogm-transformed-integrity': 'identity' },
+            body: FRAME_OBSERVER,
+          }),
+        );
         await target.route('**/api/v1/artifacts/bytes/game/**/index.html*', async (route) =>
           route.fulfill({
             contentType: 'application/octet-stream',
             headers: { 'x-ogm-asset-content-type': 'text/html', 'x-ogm-transformed-integrity': 'identity' },
-            body: (await readFile(new URL('./fixtures/fall-game/index.html', import.meta.url), 'utf8'))
+            body: observeFrameHtml(await readFile(new URL('./fixtures/fall-game/index.html', import.meta.url), 'utf8'))
               .replace(
                 "await (await fetch('./manifest.json')).json()",
                 await readFile(new URL('./fixtures/fall-game/manifest.json', import.meta.url), 'utf8'),
