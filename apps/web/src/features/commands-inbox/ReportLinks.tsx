@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReportApproval } from '@ogm/contracts';
 
-import { GlassButton } from '../../components/glass';
+import { GlassButton, GlassPlayIcon } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 
 /**
@@ -47,8 +47,7 @@ export function ReportLinks({ gameId, diagnostics }: { gameId: string; diagnosti
           aria-label="Play the reported moment"
           onClick={() => window.location.assign(reportPlayUrl(gameId, diagnostics, window.location.origin))}
         >
-          <Icon name="canvasPlay" size={18} />
-          Play
+          <GlassPlayIcon size={18} />
         </GlassButton>
         {diagnostics.length > 0 && (
           <GlassButton material="canvas" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>

@@ -22,6 +22,7 @@ import {
   GlassButton,
   GlassMenuItem,
   GlassOrb,
+  GlassPlayButton,
   GlassProgress,
   GlassSheet,
   GlassSlider,
@@ -890,9 +891,7 @@ export function StudioMenu() {
               sheetContent
             ) : (
               <div className="game-menu-body is-play">
-                <GlassButton tone="go" size="lg" block onClick={close}>
-                  Resume
-                </GlassButton>
+                <GlassPlayButton wide aria-label="Resume" className="ogm-block" onClick={close} />
                 {controls?.actions.find((action) => action.id === 'games') ? (
                   <GlassButton
                     size="lg"

@@ -7,6 +7,7 @@ export {
   GlassOrb,
   GlassPane,
   GlassPlayButton,
+  GlassPlayIcon,
   GlassProgress,
   GlassRow,
   GlassSheet,

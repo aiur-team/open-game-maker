@@ -348,7 +348,7 @@ describe('StudioMenu', () => {
     expect(
       within(dialog)
         .getAllByRole('button')
-        .map((button) => button.textContent),
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
     ).toEqual(['Resume', 'Report a bug']);
     expect(within(dialog).getByRole('link', { name: 'Leave game' })).toHaveAttribute('href', '/all');
     expect(within(dialog).queryByRole('button', { name: 'Activity' })).not.toBeInTheDocument();
