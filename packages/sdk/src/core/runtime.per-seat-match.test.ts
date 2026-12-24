@@ -257,3 +257,35 @@ describe('a per-seat match on a changing or slow browser', () => {
     expect(response()).toBeLessThan(bad - 50);
   });
 });
+
+describe('a per-seat match whose saved board holds more than the checksum covers', () => {
+  it.each([
+    { name: 'at home', link: HOME, reload: false },
+    { name: 'far apart', link: FAR, reload: false },
+    { name: 'after a reload', link: FAR, reload: true },
+  ])('stays the same $name although one value differs on every page for good', ({ link, reload }) => {
+    const match = play({ fps: [60, 60], link });
+    // A name each page makes up for itself (#3868): no rule uses it, no checksum covers it, no copy can make it equal.
+    const ownName = (page: number) => {
+      const { game } = match.clients[page]!;
+      const capture = game.capture!;
+      game.capture = (options) => {
+        const snapshot = capture(options)!;
+        if (options.seat === undefined) return snapshot;
+        return { ...snapshot, state: { ...(snapshot.state as object), name: `page ${page}` } };
+      };
+    };
+    ownName(0);
+    ownName(1);
+    if (reload) {
+      match.run(20_000);
+      match.reload(1);
+      ownName(1);
+    }
+    finish(match);
+
+    expect(firstDifference(match)).toBeNull();
+    expectSameMatch(match);
+    for (const { controller } of match.clients) expect(controller.diagnostics.desynced).toBe(false);
+  });
+});

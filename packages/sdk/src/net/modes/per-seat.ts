@@ -7,7 +7,7 @@ import { decodeInputFrame, encodeInputFrame } from '../input-codec.js';
 import { ClockSync, StartGate, type ClockSample } from '../foundations/clock-sync.js';
 import { ChecksumLedger, fold } from '../foundations/checksum.js';
 import { type RecoveryAnswer, RecoveryBook, type RecoveryScope } from '../foundations/recovery.js';
-import { Reconstructions } from '../foundations/reconstructions.js';
+import { Reconstructions, type SeatState } from '../foundations/reconstructions.js';
 import { InputTiming, MAX_ADAPTIVE_DELAY_TICKS } from '../foundations/input-timing.js';
 import { InputWait } from '../foundations/input-wait.js';
 import { captureMatch, type MatchSnapshot, Resync, type StateCopy } from '../foundations/resync.js';
@@ -321,7 +321,7 @@ export class PerSeatMode {
       return;
     }
     if (type === 'net.state') {
-      this.receiveState(payload as { epoch: string; seat: number; seq: number; tick: number; data: string });
+      this.receiveState(payload as SeatState);
       return;
     }
     if (type === 'net.checksum') {
@@ -484,14 +484,7 @@ export class PerSeatMode {
     this.timing.arrived(message.seat, newest, this.options.now(), this.currentTick + 1, this.wait.since);
   }
 
-  private receiveState(message: {
-    epoch: string;
-    seat: number;
-    seq: number;
-    tick: number;
-    to?: number;
-    data: string;
-  }): void {
+  private receiveState(message: SeatState): void {
     if (message.epoch !== this.epoch || message.seat === this.localSeat) return;
     // An addressed publish is one recipient's filtered copy. A room that broadcast it anyway must not hand seat A
     // the slice that was narrowed for seat B — that is the exact data `view` removed.
@@ -520,18 +513,20 @@ export class PerSeatMode {
     this.syncDiagnostics();
   }
 
-  /** Applies the newest slice at or before the local tick, however late, unless it matches the reconstruction. */
+  /** A slice that differs is applied on its own tick only: later it misses inputs, so its owner is asked (#3868). */
   private applyPublishedStates(tick: number): void {
     for (const [seat, pending] of this.pendingStates) {
       let newest: { tick: number; state: unknown } | undefined;
       while (pending.length > 0 && pending[0]!.tick <= tick) newest = pending.shift()!;
       if (!newest) continue;
       if (this.reconstructions.matches(seat, newest.tick, newest.state)) continue;
-      // Restored late, the slice misses the inputs stepped since, so ask its owner for one on an exact tick as well.
-      // With `view` the owner could not tell who asks, so it would never answer.
+      // With `view` the owner could not tell who asks, so it would never answer, and a late slice is all there is.
       if (!this.options.hooks.view) {
         this.options.diagnostics.desyncs += 1;
-        if (newest.tick < tick) this.requestCopy('seat', seat);
+        if (newest.tick < tick) {
+          if (this.resync.mayRepair(seat)) this.requestCopy('seat', seat);
+          continue;
+        }
       }
       this.options.hooks.restore?.({ tick: newest.tick, state: newest.state });
     }
@@ -548,6 +543,7 @@ export class PerSeatMode {
    */
   private mismatch(tick: number): void {
     if (tick <= this.resyncedAt) return;
+    this.resync.disagreed();
     this.options.diagnostics.desyncs += 1;
     if (this.primarySeat() === this.localSeat) return;
     this.requestCopy('shared');
@@ -615,6 +611,8 @@ export class PerSeatMode {
 
   private applyRecovery(message: RecoveryAnswer): void {
     if (message.to !== undefined && message.to !== this.localSeat) return;
+    // An older copy answers somebody else. Taking it would leave this seat's match behind for good.
+    if (!this.lost && message.tick < this.currentTick) return;
     this.recovery.settle(message.scope, message.seat);
     if (message.snapshot === undefined) return;
     let snapshot: MatchSnapshot;
@@ -648,10 +646,8 @@ export class PerSeatMode {
     this.resyncedAt = this.currentTick;
     this.sums.clear();
     for (const seat of copy.scope === 'shared' ? this.peers() : [copy.seat!]) {
-      this.pendingStates.set(
-        seat,
-        (this.pendingStates.get(seat) ?? []).filter((slice) => slice.tick > copy.tick),
-      );
+      const later = (this.pendingStates.get(seat) ?? []).filter((slice) => slice.tick > copy.tick);
+      this.pendingStates.set(seat, later);
       this.lastAccepted.set(seat, Math.max(this.lastAccepted.get(seat) ?? 0, copy.tick + 1));
     }
     this.syncDiagnostics();

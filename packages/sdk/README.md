@@ -298,7 +298,8 @@ A game declares who simulates in its manifest:
   `localResponseMs`); `stalls` counts the waits. The owner's `capture({ seat })`
   is published at `net.seatStateHz` (10 Hz) and `digest()` is folded into a shared checksum at 2 Hz. If either
   disagrees, the seat holds, asks for a copy and restores it on the tick it was taken; four inside a minute report the
-  seat `desynced` and stop the repairs until the minute has passed.
+  seat `desynced` and stop the repairs until the minute has passed. A published slice that arrives late only shows
+  the difference; it is never put in place. A value in `capture({ seat })` that `digest()` leaves out gets one repair.
 - `'rollback'` is reserved: a manifest that declares it refuses to boot until its engine lands.
 
 `gm.net.mode` is the gate for anything mode-specific; `gm.net.role` keeps its v1 editor-session meaning and is not a

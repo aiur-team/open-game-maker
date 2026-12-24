@@ -48,13 +48,13 @@ function seat(localSeat: number, game: FixtureGame) {
 }
 
 /** The arbiter's shared answer: the shared slice, with its copy of every seat. */
-function answer(state: Record<string, unknown>, slices: { seat: number; p: number; score: number }[]) {
-  const seats = slices.map((slice) => ({ seat: slice.seat, snapshot: { tick: 30, state: slice } }));
-  const snapshot = { tick: 30, state, match: { seats, inputs: [] } };
+function answer(state: Record<string, unknown>, slices: { seat: number; p: number; score: number }[], tick = 30) {
+  const seats = slices.map((slice) => ({ seat: slice.seat, snapshot: { tick, state: slice } }));
+  const snapshot = { tick, state, match: { seats, inputs: [] } };
   return {
     epoch: 'epoch-1',
     scope: 'shared',
-    tick: 30,
+    tick,
     snapshot: encodeBase64(packJson(snapshot, 64 * 1024, 'recovery')),
   };
 }
@@ -78,6 +78,22 @@ describe('per-seat shared recovery', () => {
 
     expect(game.owned(1)).toEqual({ p: 7, score: 3 });
     expect(game.owned(0)).toEqual({ p: 5, score: 1 });
+    expect(game.shared()).toEqual({ round: 2, boardSum: 4 });
+  });
+
+  it('ignores a copy from before the tick it waits at, and takes its own answer', () => {
+    const game = createFixtureGame([0, 1]);
+    const guest = seat(1, game);
+    for (let tick = 1; tick <= 30; tick += 1) {
+      guest.beforeStep(tick, []);
+      guest.afterStep(tick);
+    }
+    guest.handleMessage('net.checksum', { epoch: 'epoch-1', scope: 'shared', tick: 30, sum: -1 }, 0);
+
+    // The answer to a third player who noticed two ticks earlier.
+    guest.handleMessage('net.recovery', answer({ round: 9, boardSum: 9 }, [{ seat: 0, p: 9, score: 9 }], 28), 0);
+    expect(game.shared()).toEqual({ round: 0, boardSum: 0 });
+    guest.handleMessage('net.recovery', answer({ round: 2, boardSum: 4 }, [{ seat: 0, p: 5, score: 1 }]), 0);
     expect(game.shared()).toEqual({ round: 2, boardSum: 4 });
   });
 });
