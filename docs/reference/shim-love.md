@@ -87,6 +87,11 @@ A physical keyboard types on the focused canvas, so `love.textinput` works as on
 actions bound to them. Ctrl, Alt and Meta combinations are never typed. An IME and pasted text are not supported on a
 physical keyboard.
 
+With `textInput`, `setTextInput(true)` on a touchscreen or with a controller opens the host's own text entry: the phone's
+keyboard, or letters to pick. Its answer replaces what the field held and ends with Return; after a cancel the field stays
+as it was. A game with several fields passes a function to `bootLoveGame` that answers by the field's rectangle. A field
+without an answer, and every field on a host without a text entry, keeps the input in the frame described below.
+
 ## Runtime patches and guards
 
 Patches use unique exact anchors and staging fails if an anchor is absent or repeated:

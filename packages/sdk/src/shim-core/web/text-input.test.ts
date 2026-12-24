@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { askHostText, createTextInput } from './text-input.js';
+import { answerTextRequests, askHostText, createTextInput } from './text-input.js';
 
 const rect = { x: 10, y: 20, width: 200, height: 40 };
 const selector = '[data-ogm-text-input]';
@@ -287,20 +287,24 @@ it('does not restore focus while pausing or disposing', () => {
 });
 
 // A host that forwards touches never gives the frame the tap an iPhone needs, so the host's entry types for the game.
-it("types the host entry's name into the game and ends it with Enter", async () => {
+it("puts the host entry's name in place of what the field held and ends it with Enter", async () => {
   const sink = { text: vi.fn(), tapKey: vi.fn() };
   const ask = vi.fn().mockResolvedValue('Ada');
-  askHostText(ask, sink)({ kind: 'name', maxLength: 16 });
+  expect(askHostText(() => ({ open: ask }), sink)({ kind: 'name', maxLength: 16 })).toBe(true);
   await vi.waitFor(() => expect(sink.tapKey).toHaveBeenCalledWith('Enter'));
   expect(ask).toHaveBeenCalledWith({ kind: 'name', maxLength: 16 });
   expect(sink.text).toHaveBeenCalledWith('Ada');
+  expect(sink.tapKey.mock.calls.map(([key]) => key as string)).toEqual([
+    ...Array<string>(16).fill('Backspace'),
+    'Enter',
+  ]);
 });
 
 it('leaves the game as it was when the entry is cancelled, and opens one entry at a time', async () => {
   const sink = { text: vi.fn(), tapKey: vi.fn() };
   let close: (value: string | null) => void = () => undefined;
   const ask = vi.fn(() => new Promise<string | null>((resolve) => (close = resolve)));
-  const open = askHostText(ask, sink);
+  const open = askHostText(() => ({ open: ask }), sink);
   open({ kind: 'name', maxLength: 16 });
   open({ kind: 'name', maxLength: 16 });
   expect(ask).toHaveBeenCalledTimes(1);
@@ -313,7 +317,23 @@ it('leaves the game as it was when the entry is cancelled, and opens one entry a
   expect(sink.tapKey).not.toHaveBeenCalled();
 });
 
-it('reports whether the device has a touchscreen', () => {
-  expect(setup(true).input.touchscreen()).toBe(true);
-  expect(setup(false).input.touchscreen()).toBe(false);
+it('leaves the field to the game when the host has no entry', () => {
+  const sink = { text: vi.fn(), tapKey: vi.fn() };
+  expect(askHostText(() => undefined, sink)({ kind: 'name', maxLength: 16 })).toBe(false);
+});
+
+it.each([
+  ['a touchscreen', true, false, true],
+  ['a controller', false, true, true],
+  ['a computer', false, false, false],
+])('sends a declared field to the host on %s: %s %s %s', (_name, touch, usesPad, asks) => {
+  const { input } = setup(touch);
+  const open = vi.fn().mockResolvedValue(null);
+  const request = vi.spyOn(input, 'request');
+  const receive = answerTextRequests(input, () => ({ open }), { text: vi.fn(), tapKey: vi.fn() });
+  receive({ enabled: true, rect, options: { kind: 'name', maxLength: 16 } }, usesPad);
+  expect(open).toHaveBeenCalledTimes(asks ? 1 : 0);
+  expect(request).toHaveBeenCalledTimes(asks ? 0 : 1);
+  receive({ enabled: true, rect }, usesPad);
+  expect(request).toHaveBeenLastCalledWith(rect);
 });

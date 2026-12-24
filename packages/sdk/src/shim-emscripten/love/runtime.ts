@@ -1,4 +1,4 @@
-import type { GameManifest, HostApi, TextEntryOptions } from '@ogm/contracts';
+import type { GameManifest, HostApi } from '@ogm/contracts';
 
 import { bootExternalGame, type ExternalGameOptions } from '../../external/boot.js';
 import { connectExternalPointer, createDomPointerSink } from '../../external/pointer.js';
@@ -10,7 +10,7 @@ import type { EmscriptenPrebuiltConfigV1 } from '../config.js';
 import { bootEmscripten } from '../runtime.js';
 import { lovePointerMarker } from './config.js';
 import { trackLoveControls } from './controls.js';
-import { listenLoveRequests } from './messages.js';
+import { listenLoveRequests, type LoveTextInput } from './messages.js';
 
 /** The part of the frame that host positions refer to. The canvas also stays clear of a phone's safe insets. */
 function hostArea({ fit, minLogical }: GameManifest['presentation']) {
@@ -29,7 +29,7 @@ export async function bootLoveGame(options: {
   manifest: GameManifest;
   build: ExternalGameOptions['build'];
   hostOrigin?: string;
-  textInput?: TextEntryOptions;
+  textInput?: LoveTextInput;
 }) {
   const { config } = options;
   const canvas = document.getElementById(config.canvasId);
@@ -40,7 +40,7 @@ export async function bootLoveGame(options: {
   const hasPointer = Object.values(sets).some((set) => set.pointer);
   const hasTouch = Object.values(sets).some((set) => set.touchEvents);
   let externalHost: HostApi['external'];
-  let entryHost: HostApi['textEntry'];
+  let entryHost: (() => HostApi['textEntry']) | undefined;
   let typing = false;
   const adapter = createEmscriptenGameAdapter(config, manifest, (raw, host, bootOptions) =>
     bootEmscripten(raw, host, {
@@ -51,7 +51,7 @@ export async function bootLoveGame(options: {
           receive(request);
         }),
       onTextInputActive: loveControls.setTextInputActive,
-      askText: (request) => (entryHost ? entryHost.open(request) : Promise.resolve(null)),
+      hostTextEntry: () => entryHost?.(),
     }),
   );
   adapter.input.types = (event) => typing && typedKey(event) !== undefined;
@@ -65,7 +65,7 @@ export async function bootLoveGame(options: {
   adapter.start = (context) => {
     if (context.host.controls) stopControls = loveControls.attach(context.host.controls);
     externalHost = context.host.external;
-    entryHost = context.host.textEntry;
+    entryHost = () => context.host.textEntry;
     return start(context);
   };
   adapter.dispose = () => {
