@@ -1774,6 +1774,7 @@ export function GameScreen({
     readLog: readBugLog,
     captureStills: capturePlayBugStills,
     captureReplay: captureBugReplay,
+    unsentScope: bugScope,
     gameTitle: game.data?.title,
     version: bugVersion,
     privateIssue: !filesBugAsOwner || game.data?.repoVisibility === 'private',
@@ -2299,14 +2300,7 @@ export function GameScreen({
               )
             }
             onMoreHost={setMoreHost}
-            onFileBug={fileBug}
-            captureBugStills={capturePlayBugStills}
-            captureBugReplay={captureBugReplay}
-            bugLog={readBugLog}
-            bugVersion={bugVersion}
-            bugPrivateIssue={bugControls.privateIssue}
-            bugErrorCount={bugControls.errorCount}
-            bugDictationOwner={bugDictationOwner}
+            bug={bugControls}
             onResume={() => {
               if (roomHeld || checkpointInProgress.current) return;
               setCloseLocked(false);

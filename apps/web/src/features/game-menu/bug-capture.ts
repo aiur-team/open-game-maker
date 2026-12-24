@@ -17,6 +17,16 @@ export const CAPTURE_NAMES: Readonly<Record<string, string>> = {
   '−15 s': '15 seconds ago',
 };
 export type BugReplay = ReplayRecord;
+/** A report whose delivery is not confirmed. It outlives the sheet, so closing the form never loses what was typed. */
+export type UnsentBug = {
+  attempt: string;
+  text: string;
+  log: string;
+  captures?: BugCapture[];
+  replay?: Promise<BugReplay | undefined>;
+};
+/** Belongs to one game and session (`scope`), so another account never gets it. */
+export type UnsentSlot = { scope: string; current: UnsentBug | undefined };
 /** `attempt` names one bug: a retry sends the same one, so it never files twice. */
 export type FileBug = (
   text: string,
