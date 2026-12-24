@@ -117,6 +117,7 @@ export const GameRoomState = schema(
     playRev: t.number().default(0),
     lastRev: t.number().default(0),
     maxPlayers: t.uint8().default(1),
+    minPlayers: t.uint8().default(1),
     members: t.map(MembershipState),
     presence: t.ref(PresenceState),
     draft: t.ref(DraftState).optional(),
@@ -145,6 +146,7 @@ export type RoomStateOptions = {
   pin: RoomPin;
   ownerId: string;
   maxPlayers: number;
+  minPlayers?: number;
   initialPhase?: 'editing' | 'playing';
   protocol?: number;
   teams?: TeamPolicy;
@@ -158,6 +160,7 @@ export function createRoomState(input: RoomStateOptions): GameRoomState {
   state.pin.buildId = input.pin.buildId;
   state.ownerId = input.ownerId;
   state.maxPlayers = input.maxPlayers;
+  state.minPlayers = Math.min(Math.max(input.minPlayers ?? 1, 1), input.maxPlayers);
   state.phase = input.initialPhase ?? 'editing';
   state.protocol = input.protocol ?? PROTOCOL_VERSION_V1;
   state.rulesetHash = input.rulesetHash ?? '';

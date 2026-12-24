@@ -18,6 +18,14 @@ type Options = {
   send(envelope: Envelope<string, unknown>): void;
 };
 
+/** What a frame's manifest says about its room: who is in charge of the match, and how many players it needs. */
+export function frameRoomFacts(
+  manifest: { net?: { authority?: AuthorityMode }; minPlayers?: number } | undefined,
+  authority?: AuthorityMode,
+) {
+  return { authorityMode: manifest?.net?.authority ?? authority, minPlayers: manifest?.minPlayers };
+}
+
 /** Game requests use the same authenticated, invitation-only endpoints as the host UI. */
 export async function handleGameRoomRequest(envelope: Envelope<string, unknown>, options: Options): Promise<boolean> {
   if (envelope.t !== 'net.room.create' && envelope.t !== 'net.room.join' && envelope.t !== 'net.room.leave')

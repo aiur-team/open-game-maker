@@ -24,6 +24,8 @@ export type GameExtraProps = {
   roomSnapshot?: RoomSessionSnapshot;
 };
 
+export { frameRoomFacts } from '../../features/room/game-room-request';
+
 export type GameExtra = {
   id: string;
   placement: 'topbar' | 'hud' | 'overlay';

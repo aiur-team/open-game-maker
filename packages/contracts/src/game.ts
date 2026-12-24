@@ -192,7 +192,6 @@ export const builtGameManifestSchema = gameManifestSchema.extend({
   editorCategories: compatibleManifestField(gameManifestSchema.shape.editorCategories),
   credits: compatibleManifestField(gameManifestSchema.shape.credits),
   maxPlayers: compatibleManifestField(gameManifestSchema.shape.maxPlayers),
-  minPlayers: compatibleManifestField(gameManifestSchema.shape.minPlayers),
   lobbyInGame: compatibleManifestField(gameManifestSchema.shape.lobbyInGame),
   assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
   portable: compatibleManifestField(gameManifestSchema.shape.portable),

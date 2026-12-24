@@ -28,7 +28,6 @@ export type GameMedia = {
   loadingImages?: { portrait?: DisplayImage; landscape: DisplayImage };
   loadingMusicUrl?: string;
   lobbyInGame?: boolean;
-  minPlayers?: number;
   uiLibrary?: string;
   uiLibraryBuildId?: string;
   choices?: { genre: string[] };
@@ -73,7 +72,7 @@ async function manifestMedia(
 ): Promise<{
   logo?: string;
   /** Facts that the app gets as the build states them. */
-  flags?: Pick<GameMedia, 'logoInArt' | 'lobbyInGame' | 'minPlayers'>;
+  flags?: Pick<GameMedia, 'logoInArt' | 'lobbyInGame'>;
   genres?: string[];
   description?: string;
   tags?: string[];
@@ -93,7 +92,6 @@ async function manifestMedia(
       sidecar.tags === undefined ||
       sidecar.loadingMusic === undefined ||
       sidecar.lobbyInGame === undefined ||
-      sidecar.minPlayers === undefined ||
       sidecar.logoInArt === undefined
         ? await readDisplayFile(join(directory, 'manifest.json'))
         : undefined;
@@ -134,9 +132,6 @@ async function manifestMedia(
       flags: {
         ...(typeof manifest.logoInArt === 'boolean' ? { logoInArt: manifest.logoInArt } : {}),
         ...(typeof manifest.lobbyInGame === 'boolean' ? { lobbyInGame: manifest.lobbyInGame } : {}),
-        ...(Number.isInteger(manifest.minPlayers) && (manifest.minPlayers as number) >= 1
-          ? { minPlayers: manifest.minPlayers as number }
-          : {}),
       },
       ...(loadingMusicValid ? { loadingMusic } : {}),
       ...(uiLibraryValid ? { uiLibrary: uiLibrary.data } : {}),
