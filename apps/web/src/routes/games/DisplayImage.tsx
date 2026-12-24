@@ -17,11 +17,13 @@ type Props = {
   /** Keep the art on screen until changed art has loaded (positioned layers: covers and list logos). */
   keepShown?: boolean;
   parallaxArt?: boolean;
+  onError?: () => void;
 };
 
 type Layer = {
   className: string;
   onLoad?: (event: SyntheticEvent<HTMLImageElement>) => void;
+  onError?: () => void;
   imgRef?: RefObject<HTMLImageElement | null>;
   style?: CSSProperties;
 };
@@ -143,7 +145,13 @@ export function DisplayImage(props: Props) {
         }
       : undefined;
   const activeProps = resizing && loaded ? { ...props, sizes: loaded.sizes } : props;
-  const current = renderImage(activeProps, { className: props.className, onLoad, imgRef, style });
+  const current = renderImage(activeProps, {
+    className: props.className,
+    onLoad,
+    onError: props.onError,
+    imgRef,
+    style,
+  });
   if (!props.keepShown) return current;
   // Keyed by source so size-only changes keep the same element while a hidden preloader decodes the new size.
   return (
@@ -182,13 +190,36 @@ export function smallest({ image, variants }: Pick<Props, 'image' | 'variants'>)
   return source?.sources.webp.reduce((best, entry) => (entry.width < best.width ? entry : best)).path;
 }
 
-const fetchPriority = (priority: Props['priority']) => (priority === 'low' ? 'low' : priority ? 'high' : 'auto');
+const fetchPriority = (priority: Props['priority']): 'low' | 'high' | 'auto' =>
+  priority === 'low' ? 'low' : priority ? 'high' : 'auto';
 
 function renderImage(
   { image, variants, src, sizes, priority = false, parallaxArt }: Props,
-  { className, onLoad, imgRef, style }: Layer,
+  { className, onLoad, onError, imgRef, style }: Layer,
 ) {
-  const art = parallaxArt ? '' : undefined;
+  const common = {
+    className,
+    onLoad,
+    onError,
+    style,
+    alt: '',
+    'data-parallax-art': parallaxArt ? '' : undefined,
+    loading: (priority ? 'eager' : 'lazy') as 'eager' | 'lazy',
+    fetchPriority: fetchPriority(priority),
+  };
+  const img = image ? (
+    <img
+      ref={imgRef}
+      {...common}
+      {...apiMediaProps(image.sources.webp[0]!.path)}
+      srcSet={srcSet(image.sources.webp)}
+      sizes={sizes}
+      width={image.width}
+      height={image.height}
+    />
+  ) : (
+    <img ref={imgRef} {...common} {...apiMediaProps(src)} width={320} height={180} />
+  );
   if (variants && Object.keys(variants).length > 0) {
     return (
       <picture className="game-display-picture">
@@ -211,75 +242,16 @@ function renderImage(
             });
           },
         )}
-        {image ? (
-          <img
-            ref={imgRef}
-            className={className}
-            onLoad={onLoad}
-            style={style}
-            {...apiMediaProps(image.sources.webp[0]!.path)}
-            srcSet={srcSet(image.sources.webp)}
-            sizes={sizes}
-            width={image.width}
-            height={image.height}
-            alt=""
-            data-parallax-art={art}
-            loading={priority ? 'eager' : 'lazy'}
-            fetchPriority={fetchPriority(priority)}
-          />
-        ) : (
-          <img
-            ref={imgRef}
-            className={className}
-            onLoad={onLoad}
-            style={style}
-            {...apiMediaProps(src)}
-            alt=""
-            data-parallax-art={art}
-            width={320}
-            height={180}
-            loading={priority ? 'eager' : 'lazy'}
-            fetchPriority={fetchPriority(priority)}
-          />
-        )}
+        {img}
       </picture>
     );
   }
-  if (!image)
-    return (
-      <img
-        ref={imgRef}
-        className={className}
-        onLoad={onLoad}
-        style={style}
-        {...apiMediaProps(src)}
-        alt=""
-        data-parallax-art={art}
-        width={320}
-        height={180}
-        loading={priority ? 'eager' : 'lazy'}
-        fetchPriority={fetchPriority(priority)}
-      />
-    );
+  if (!image) return img;
   return (
     <picture className="game-display-picture">
       <source type="image/avif" srcSet={srcSet(image.sources.avif)} sizes={sizes} />
       <source type="image/webp" srcSet={srcSet(image.sources.webp)} sizes={sizes} />
-      <img
-        ref={imgRef}
-        className={className}
-        onLoad={onLoad}
-        style={style}
-        {...apiMediaProps(image.sources.webp[0]!.path)}
-        srcSet={srcSet(image.sources.webp)}
-        sizes={sizes}
-        width={image.width}
-        height={image.height}
-        alt=""
-        data-parallax-art={art}
-        loading={priority ? 'eager' : 'lazy'}
-        fetchPriority={fetchPriority(priority)}
-      />
+      {img}
     </picture>
   );
 }
