@@ -20,7 +20,7 @@ import { deviceRefusal, heldByDevice, isDeviceRevoked, markDeviceRevoked } from 
 import { canStart, hasMinPlayers, mintEpoch, pauseAt, resumeAt, startPayload, tickAt } from './epoch.js';
 import { KeptSeats, onlySeatOf } from './kept-seats.js';
 import { awayFromAll, isLeftBehind } from './left-behind.js';
-import { awayTooLong, type EndReason, postEnded, rejoinWaitMs, roomTimings } from './lifecycle.js';
+import { awayToGiveUp, awayTooLong, type EndReason, postEnded, rejoinWaitMs, roomTimings } from './lifecycle.js';
 import { type RoomTimings, shortWaitMs } from './lifecycle.js';
 import { normalizePayload, payloadOf, restamp, withoutType } from './messages.js';
 import { recordDropped } from './metrics.js';
@@ -751,17 +751,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.matchResumeRequested = false;
     this.matchUsesBarrier = this.state.epoch !== '' && this.authorityMode === 'per-seat';
     if (this.state.epoch !== '' && this.state.pausedAt === 0) {
-      const now = Date.now();
-      if (this.matchUsesBarrier) {
-        this.probeMatchPositions();
-      } else {
-        this.state.pausedAt = now;
-        this.broadcast('net.pause', {
-          epoch: this.state.epoch,
-          tick: tickAt(this.state, now),
-          startAt: this.state.startAt,
-        });
-      }
+      if (this.matchUsesBarrier) this.probeMatchPositions();
+      else this.pauseClockNow();
     }
     this.broadcast('match.pause', { by: seat.userId, name: seat.name });
   }
@@ -778,24 +769,29 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
   /**
    * A silent seat that never announced the barrier runs an SDK built before it (Blobs): pause at the room's tick, now.
-   * One that announced it is only slow (a starved CPU, #3352) and gets as long to answer as to acknowledge.
+   * One that announced it is only slow (a starved CPU, #3352) and gets as long to answer as to acknowledge. After that its
+   * game is gone although the page is there (#3736), and a pause that waits for it would hold the others for good.
    */
   private fallBackFromSilentProbe(): void {
     if (!this.matchUsesBarrier || !this.state.matchPausedBy || this.state.pausedAt !== 0) return;
     const silent = this.matchPages().filter((peer) => !this.matchPausePositions.has(peer.sessionId));
     if (silent.length === 0) return;
     const left = this.matchProbeAt + shortWaitMs(this.timings) - Date.now();
-    if (left > 0 && silent.every((peer) => peer.userData?.barrier === true))
-      return void (this.matchProbeTimer = this.clock.setTimeout(() => this.fallBackFromSilentProbe(), left));
+    if (silent.every((peer) => peer.userData?.barrier === true)) {
+      if (left <= 0) this.sendAwayOverdue(silent);
+      const next = left > 0 ? left : shortWaitMs(this.timings);
+      return void (this.matchProbeTimer = this.clock.setTimeout(() => this.fallBackFromSilentProbe(), next));
+    }
     this.matchUsesBarrier = false;
     this.matchPausePositions.clear();
-    const now = (this.state.pausedAt = Date.now());
-    this.broadcast('net.pause', {
-      epoch: this.state.epoch,
-      tick: tickAt(this.state, now),
-      startAt: this.state.startAt,
-    });
+    this.pauseClockNow();
     this.resumeMatchWhenPrepared();
+  }
+
+  private pauseClockNow(): void {
+    const now = (this.state.pausedAt = Date.now());
+    const { epoch, startAt } = this.state;
+    this.broadcast('net.pause', { epoch, tick: tickAt(this.state, now), startAt });
   }
 
   /** A seat that has not reached the prepared boundary in time is late: it leaves the match, which goes on without it. */
@@ -804,13 +800,17 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.matchProbeTimer = this.clock.setTimeout(() => {
       this.matchProbeTimer = undefined;
       if (!this.matchUsesBarrier || !this.state.matchPausedBy || this.state.pausedAt === 0) return;
-      // While a seat is offline the others may be waiting for its input, and its own window decides first.
-      for (const peer of this.anySeatOffline() ? [] : this.unstoppedPages()) {
-        const { sub } = clientGrant(peer);
-        if (awayTooLong(this.timings, this.state.startAt, this.matchAwayHolds.get(sub))) this.sendAwayLate(sub);
-      }
+      this.sendAwayOverdue(this.unstoppedPages());
       this.armMatchAckTimeout();
     }, shortWaitMs(this.timings));
+  }
+
+  /** While a seat is offline the others may be waiting for its input, and its own window decides first. */
+  private sendAwayOverdue(pages: Client[]): void {
+    for (const page of this.anySeatOffline() ? [] : pages) {
+      const { sub } = clientGrant(page);
+      if (awayTooLong(this.timings, this.state.startAt, this.matchAwayHolds.get(sub))) this.sendAwayLate(sub);
+    }
   }
 
   /** All his pages go, or one that he does not look at would keep the seat connected and the others waiting. */
@@ -852,14 +852,14 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (this.state.matchPausedBy === '') return void this.matchAwayHolds.delete(seat.userId);
     if (this.state.matchResumeAt !== 0) return;
     const occupied = [...this.state.seats].filter((row) => row.userId !== '' && !row.forfeited);
-    const pauserSeated = occupied.some((row) => row.userId === this.state.matchPausedBy);
+    const late = awayToGiveUp(this.timings, this.state, this.matchAwayHolds, seat.userId);
+    const pauserSeated = occupied.some((row) => row.userId === this.state.matchPausedBy && !late.includes(row.userId));
     const allowed = seat.userId === this.state.matchPausedBy || occupied.length === 2 || !pauserSeated;
     // He looks at the page again, and his game still has to run up to the common stop.
     if (this.matchAwayHolds.delete(seat.userId) && this.state.pausedAt !== 0) this.armMatchAckTimeout();
     if (allowed) this.matchResumeRequested = true;
-    if (this.matchAwayHolds.size > 0) return;
-    if (occupied.some((row) => !row.connected)) return;
-    if (!this.matchResumeRequested) return;
+    if (allowed) late.forEach((userId) => this.sendAwayLate(userId));
+    if (this.matchAwayHolds.size > 0 || !this.matchResumeRequested || occupied.some((row) => !row.connected)) return;
     this.prepareMatchWhenPositionsReady();
     this.resumeMatchWhenPrepared();
   }
