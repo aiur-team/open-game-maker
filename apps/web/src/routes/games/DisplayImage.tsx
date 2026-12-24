@@ -119,7 +119,7 @@ function sourceKey({ image, variants, src }: Props): string {
   return [src, first(image), ...Object.values(variants ?? {}).map(first)].join(' ');
 }
 
-function smallest({ image, variants }: Props): string | undefined {
+export function smallest({ image, variants }: Pick<Props, 'image' | 'variants'>): string | undefined {
   const source = image ?? Object.values(variants ?? {}).find(Boolean);
   return source?.sources.webp.reduce((best, entry) => (entry.width < best.width ? entry : best)).path;
 }

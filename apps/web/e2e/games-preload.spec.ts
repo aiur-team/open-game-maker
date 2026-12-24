@@ -53,10 +53,11 @@ test.beforeEach(async ({ baseURL }) => {
       const headers = {
         'content-type': video ? 'video/mp4' : 'image/webp',
         'cache-control': 'private, max-age=31536000, immutable',
+        etag: `"${path.slice(6, 70)}"`,
       };
       return void setTimeout(() => {
         if (!video) return response.writeHead(200, headers).end(picture);
-        response.writeHead(206, { ...headers, 'content-range': 'bytes 0-3/4' }).end('part');
+        response.writeHead(206, { ...headers, 'content-range': 'bytes 0-1048575/2097152' }).end(Buffer.alloc(1048576));
       }, 100);
     }
     if (path === '/auth/get-session')
@@ -113,6 +114,8 @@ test('nothing of the list is asked for behind the title when nobody is signed in
   signedIn = false;
   await page.goto(origin);
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
-  await page.waitForLoadState('networkidle');
+  await expect.poll(() => asked).toContain('/auth/get-session');
+  await page.getByRole('button', { name: 'Play' }).click();
+  await page.waitForURL('**/signin**');
   expect(asked.filter((path) => path === '/api/v1/games' || path.startsWith('/card/'))).toEqual([]);
 });

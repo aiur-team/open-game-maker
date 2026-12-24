@@ -139,9 +139,11 @@ async function serve(bucket: Bucket, key: string, head: boolean, headers: Record
 
 const CARD_CACHE = 'private, max-age=31536000, immutable';
 
-const cardHeaders = (object: BucketObject): Record<string, string> => ({
+/** Browsers keep a part of a file, such as the start of a trailer, only when the answer has an `ETag`. */
+const cardHeaders = (key: string, object: BucketObject): Record<string, string> => ({
   ...fileHeaders('public, max-age=31536000, immutable'),
   'Accept-Ranges': 'bytes',
+  ETag: `"${key.slice(0, 64)}"`,
   'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
 });
 
@@ -149,7 +151,7 @@ const cardHeaders = (object: BucketObject): Record<string, string> => ({
 async function keepCard(bucket: Bucket, cache: Edge['cache'], key: string, kept: string): Promise<void> {
   const object = await bucket.get(key);
   if (!object) return;
-  const headers = { ...cardHeaders(object), 'Content-Length': String(object.size) };
+  const headers = { ...cardHeaders(key, object), 'Content-Length': String(object.size) };
   await cache.put(kept, new Response(object.body, { headers }));
 }
 
@@ -179,7 +181,7 @@ async function serveCard(request: Request, env: Env, key: string, now: number, e
   const object = await env.BUCKET.get(key, asked ? { range: request.headers } : undefined);
   if (!object) return refusal(404);
   const headers = new Headers({
-    ...cardHeaders(object),
+    ...cardHeaders(key, object),
     'Cache-Control': CARD_CACHE,
   });
   const offset = object.range?.offset ?? object.size - (object.range?.suffix ?? object.size);
