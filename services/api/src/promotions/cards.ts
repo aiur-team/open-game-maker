@@ -19,9 +19,13 @@ const LOCAL = /https:\/\/build\.invalid\/[^"]+/gu;
 /**
  * Studio: the card of one build for prod (#3723), read with the code that the studio's own list uses. Its pictures and
  * trailer go to the games Worker. The stored one comes back while nothing changed: a build's smaller pictures are ready
- * only minutes after the build. Undefined without the Worker's storage, or when a file cannot be read or uploaded.
+ * only minutes after the build. Undefined for a private game, whose files never leave this host, without the Worker's
+ * storage, or when a file cannot be read or uploaded.
  */
 export async function cardOf(deps: AppDeps, gameId: string, buildId: string): Promise<PublishedCard | undefined> {
+  const { games } = schema;
+  const game = deps.db.select({ visibility: games.visibility }).from(games).where(eq(games.id, gameId)).get();
+  if (game?.visibility !== 'listed') return undefined;
   const target = deps.assetCdn ?? cdnTargetFromEnv('api');
   if (!target) return undefined;
   try {

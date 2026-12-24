@@ -8,6 +8,8 @@ import { buildRefKey, frameObjects, FsCdnTarget, type BuildRef, type FrameList }
 import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { FsBaseDocSource } from '../../src/design/base-doc.js';
+import { releaseRuntimeFor } from '../../src/releases/routes.js';
 import { builtFiles, completeRun, ids, SECRET, SHA, TICKET, world } from './fixtures.js';
 
 const archiveOf = (dir: string) => execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', dir, '.']);
@@ -40,9 +42,15 @@ async function upload(app: ReturnType<typeof world>['app'], body: Buffer) {
   });
 }
 
+/** A listed game's build goes live by itself, which reads the design that came with it. */
+function setGame(deps: ReturnType<typeof world>['deps'], game: Partial<typeof schema.games.$inferInsert>) {
+  releaseRuntimeFor(deps).source = new FsBaseDocSource(deps.config.gamesRoot);
+  deps.db.update(schema.games).set(game).run();
+}
+
 /** Only a public game's files are sent, and the fixture game is private. */
 const makePublic = (deps: ReturnType<typeof world>['deps']) =>
-  deps.db.update(schema.games).set({ visibility: 'listed', releaseState: 'released' }).run();
+  setGame(deps, { visibility: 'listed', releaseState: 'released' });
 
 const latestBuildId = (deps: ReturnType<typeof world>['deps']) =>
   deps.sqlite
@@ -152,7 +160,7 @@ describe('publishing a game that not everybody may play', () => {
     store.head = refuse('head');
     deps.assetCdn = store;
     deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
-    deps.db.update(schema.games).set(game).run();
+    setGame(deps, game);
     completeRun(deps);
 
     const response = await upload(app, archiveOf(builtFiles()));

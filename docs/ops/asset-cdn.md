@@ -24,7 +24,7 @@ checksum back.
 
 **Only public games are uploaded:** listed, released, not delisted and no test game. A private or coming-soon game plays
 from the games host, and none of its files are sent, by publish, by a step back to an older version or by
-`ogm-games-upload`. When a game becomes public, run `ogm-games-upload` to put its live version there.
+`ogm-games-upload`. The pictures of a card for production go up for listed games only, "coming soon" ones included. When a game becomes public, run `ogm-games-upload` to put its live version there.
 
 When a store is configured in `api.env`, every publish (`gm publish`, `ogm-publish`, builder uploads) reads the
 build's `assets/cache-plan.json`, uploads each referenced object the store lacks, then HEADs every referenced object and
