@@ -49,6 +49,12 @@ function answers(...pages: Client[]) {
     );
 }
 
+/** Heard only after the clock has jumped, he would be late himself, and with nobody left the match would end. */
+async function hasStopped(room: GameRoom, host: Client, stop: unknown) {
+  host.send('net.pause.ack', stop);
+  await waitFor(() => room['matchPauseAcks'].has(host.sessionId), 'the room heard that the host has stopped');
+}
+
 async function startMatch(room: GameRoom, host: Client) {
   host.send('net.start.request', { force: true });
   await waitFor(() => room.state.epoch !== '', 'match started');
@@ -192,7 +198,7 @@ describe('a page that nobody looks at, but that stays connected', () => {
     answers(host, guest);
     const stop = host.waitForMessage('net.pause.prepare');
     guest.send('match.pause.request', { away: true });
-    host.send('net.pause.ack', await stop);
+    await hasStopped(room, host, await stop);
     await passes(31);
     expect(seatOf(room, 'guest')).toMatchObject({ connected: true, forfeited: false });
     await passes(31);
@@ -207,7 +213,7 @@ describe('a page that nobody looks at, but that stays connected', () => {
     answers(host, guest);
     const stop = host.waitForMessage('net.pause.prepare');
     guest.send('match.pause.request', { away: true });
-    host.send('net.pause.ack', await stop);
+    await hasStopped(room, host, await stop);
     await passes(40);
     await drops(room, guest);
     const unseen = await enter(room, 'guest');
@@ -228,7 +234,7 @@ describe('a page that nobody looks at, but that stays connected', () => {
     await passes(120);
     const stop = host.waitForMessage('net.pause.prepare', 4_000);
     await startMatch(room, host);
-    host.send('net.pause.ack', await stop);
+    await hasStopped(room, host, await stop);
     expect(room.state.matchPausedBy).toBe('guest');
     await passes(31);
     expect(seatOf(room, 'guest')).toMatchObject({ connected: true, forfeited: false });
