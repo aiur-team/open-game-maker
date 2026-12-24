@@ -115,8 +115,8 @@ export interface NetController {
   /** `from` is the sending seat when the transport knows it; a `seat`-scope recovery answer is filtered for it. */
   handleMessage(type: string, payload: unknown, from?: number): void;
   handleLocalFrames(frames: ActionFrame[]): void;
-  /** Per-seat authority: the local seat's sampled input, sent as it is sampled. */
-  sampleLocal(frame: ActionFrame): void;
+  /** Per-seat authority: `ms` in which no tick could run. The local seat's input is taken and sent all the same. */
+  whileHeld(ms: number, collect: () => ActionFrame[]): void;
   /** Per-seat authority: false while `tick` waits for another seat's input or state. */
   canStep(tick: number): boolean;
   /** How fast the live loop runs: above 1 while a per-seat client is behind the others. */
@@ -460,7 +460,7 @@ export function createNetController(options: NetControllerOptions): NetControlle
     handleLocalFrames: (frames) => {
       if (!perSeat) peer.sendFrames(frames);
     },
-    sampleLocal: (frame) => perSeat?.sampleLocal(frame),
+    whileHeld: (ms, collect) => perSeat?.whileHeld(ms, collect),
     beforeStep: (tick, frames) => perSeat?.beforeStep(tick, frames),
     afterStep: (tick) => {
       if (perSeat) perSeat.afterStep(tick);
