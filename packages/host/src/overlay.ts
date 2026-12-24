@@ -11,6 +11,7 @@ import type {
 
 import { actionIcon, actionLabel, iconForWords, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
+import { ControlAreas } from './control-areas.js';
 import { diamondPlaces, observeRaisedRow, pinBottomCentre, placeInDiamond } from './overlay-appearance.js';
 import { createDpad } from './overlay-dpad.js';
 import type { PointerRect } from './pointer-cursor.js';
@@ -79,9 +80,13 @@ export class TouchOverlay {
   private shortcutDrop: string | undefined;
   private pointer: PointerOverlay | undefined;
   private readonly touches: TouchSurface;
+  private readonly areas: ControlAreas;
 
   constructor(private readonly options: TouchOverlayOptions) {
     this.inputs = options.inputs;
+    /* Which touches the game gets from the host; a pointer set has a touch surface of its own. */
+    const hostTouches = () => this.inputs.controls?.[this.layout]?.touchEvents === true;
+    this.areas = new ControlAreas(options.layer, () => !this.pointer, hostTouches);
     const redraw = (game: GameManifest['inputs']) => this.setInputs(game, this.touch);
     this.placement = new ControllerPlacement(options.layer, options.inputs, redraw, INK);
     this.touch = options.touch;
@@ -222,6 +227,7 @@ export class TouchOverlay {
     this.pointer?.dispose();
     this.deactivate(false);
     this.touches.dispose();
+    this.areas.dispose();
     this.clusterObserver?.disconnect();
     this.hostWindow.removeEventListener('keydown', this.onKeydown);
     this.hostDocument.removeEventListener('gesturestart', this.preventGesture);
@@ -544,7 +550,7 @@ export class TouchOverlay {
       if (event.type === 'pointerup')
         travel = Math.max(travel, Math.hypot(event.clientX - startX, event.clientY - startY));
       const tapped = event.type === 'pointerup' && travel <= style.TAP_TRAVEL && this.now() - downAt <= style.TAP_MS;
-      if (tapped && !tap) this.touches.tap(event);
+      if (tapped && !tap && !this.areas.own(event)) this.touches.tap(event);
       if (tapped && tap && !held) {
         if (tapTimer) clearTimeout(tapTimer);
         this.actions[tap] = true;
@@ -634,8 +640,8 @@ export class TouchOverlay {
       declaration?.dragStick && this.inputs.actions[declaration.dragStick] === 'stick'
         ? declaration.dragStick
         : undefined;
-    let dragX = 0;
-    let dragY = 0;
+    if (dragStick) button.dataset.dragStick = dragStick;
+    let [dragX, dragY] = [0, 0];
     let dragging = false;
     this.buttonResets.push(() => {
       pointerId = undefined;
@@ -788,6 +794,7 @@ export class TouchOverlay {
     this.pointer?.setOnScreenControls(this.onScreenControls);
     this.pointer?.setEnabled(!hidden);
     const forwards = !this.pointer && this.inputs.controls?.[this.layout]?.touchEvents === true;
+    this.areas.update();
     this.touches.show(forwards && !hidden && this.modality.getSnapshot() === 'touch');
   }
 
@@ -801,6 +808,7 @@ export class TouchOverlay {
     this.heldButtons.clear();
     this.shortcutDrop = undefined;
     for (const reset of this.buttonResets) reset();
+    this.areas.release();
     let active = false;
     for (const [action, value] of Object.entries(this.actions)) {
       if (typeof value === 'boolean') {
