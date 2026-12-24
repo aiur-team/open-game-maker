@@ -112,13 +112,7 @@
   flex-direction: column;
   justify-content: space-between;
   padding: calc(var(--safe-t) + 14px) calc(var(--safe-r) + 14px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 14px);
-  background: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.35) 0,
-    transparent 24%,
-    transparent 72%,
-    rgba(0, 0, 0, 0.5) 100%
-  );
+  background: var(--ogm-trailer-scrim);
   pointer-events: none;
   transition: opacity 200ms var(--ogm-motion-ease);
 }
@@ -192,7 +186,7 @@
   height: 3px;
   overflow: hidden;
   border-radius: var(--ogm-radius-pill);
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--ogm-trailer-track);
 }
 
 .ogm-trailer-fs-fill {
