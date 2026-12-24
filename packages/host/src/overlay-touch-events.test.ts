@@ -329,3 +329,31 @@ it('batches ordered high-rate contact samples and keeps the release', () => {
     vi.useRealTimers();
   }
 });
+
+it('keeps a touch that starts in the bars beside the picture from the game', () => {
+  const { frames, overlay, surface, point, close } = stickOverlay();
+  try {
+    /* The picture is at 100..300 by 50..150. */
+    for (const [x, y] of [
+      [50, 100],
+      [350, 60],
+      [200, 20],
+      [200, 180],
+    ] as const) {
+      point(surface()!, 'pointerdown', 7, x, y);
+      point(surface()!, 'pointermove', 7, 200, 100);
+      point(surface()!, 'pointerup', 7, 200, 100);
+    }
+    /* One that started on the picture may leave it. */
+    point(surface()!, 'pointerdown', 8, 200, 100);
+    point(surface()!, 'pointermove', 8, 350, 100);
+    overlay.setEnabled(false);
+    expect(frames.flatMap((frame) => frame.touches ?? []).map(({ kind, id }) => [kind, id])).toEqual([
+      ['start', 8],
+      ['move', 8],
+      ['cancel', 8],
+    ]);
+  } finally {
+    close();
+  }
+});
