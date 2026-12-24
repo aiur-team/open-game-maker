@@ -6,6 +6,7 @@ import {
   GlassReviewViewer,
   ReviewGlyph,
 } from '../../components/glass/GlassReviewCard';
+import { closeFullscreenTrailer, GlassTrailer } from '../../components/glass';
 import { GlassBoardButton } from '../../components/glass/GlassBoard';
 import { apiMediaProps } from '../../lib/api/origin';
 import { type ReviewCardDraft, type ReviewCardProps, letter } from './review-card-model';
@@ -52,7 +53,7 @@ export function ReviewCardViewer({
     playing && item.playable ? (
       item.playable
     ) : item.video ? (
-      <video aria-label={item.label} controls autoPlay playsInline loop {...apiMediaProps(item.video)} />
+      <GlassTrailer label={item.label} controls autoPlay loop {...apiMediaProps(item.video)} />
     ) : item.image ? (
       <GlassBoardButton
         className="vw-zoom"
@@ -91,7 +92,14 @@ export function ReviewCardViewer({
               <ReviewGlyph name="back" size={22} />
             </GlassReviewOrb>
           )}
-          {item.playable && !playing && <GlassReviewPlay onPlay={() => setPlaying(true)} />}
+          {item.playable && !playing && (
+            <GlassReviewPlay
+              onPlay={() => {
+                closeFullscreenTrailer();
+                setPlaying(true);
+              }}
+            />
+          )}
           {items.length > 1 && (
             <GlassReviewOrb large className="vw-s next" aria-label="Next" onClick={() => step(1)}>
               <ReviewGlyph name="next" size={22} />

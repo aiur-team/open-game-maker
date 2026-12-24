@@ -1,0 +1,210 @@
+.ogm-trailer {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ogm-trailer-host {
+  display: contents;
+}
+
+.ogm-trailer video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ogm-trailer-fs-trigger {
+  position: absolute;
+  z-index: 6;
+  right: 10px;
+  bottom: 10px;
+  width: var(--ogm-orb-sm);
+  height: var(--ogm-orb-sm);
+  --ogm-component-shadow-soft: var(--ogm-component-orb-shadow);
+}
+
+.ogm-trailer-fs-trigger .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.game-trailer-layer.is-closing .ogm-trailer-fs-trigger {
+  display: none;
+}
+
+@media (orientation: landscape) and (min-height: 600px) {
+  .games-screen .ogm-trailer-fs-trigger {
+    right: 14px;
+    bottom: 14px;
+    width: var(--ogm-orb-md);
+    height: var(--ogm-orb-md);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 599px) {
+  .games-screen .ogm-trailer-fs-trigger {
+    right: max(10px, var(--safe-r));
+    bottom: max(10px, var(--safe-b));
+  }
+}
+
+.ogm-trailer-fs {
+  position: fixed;
+  z-index: calc(var(--ogm-component-overlay-z) + 20);
+  inset: 0;
+  background: var(--ogm-component-cover-fill);
+  touch-action: none;
+  overscroll-behavior: contain;
+  user-select: none;
+  outline: none;
+}
+
+.ogm-trailer-fs-stage {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  overflow: hidden;
+  transition: opacity 150ms var(--ogm-motion-ease);
+}
+
+/* Rotate wide trailers on upright phones around the viewport centre and remap safe areas to the rotated axes. */
+.ogm-trailer-fs.is-rotated .ogm-trailer-fs-stage {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  height: 100dvw;
+  padding: var(--safe-r) var(--safe-b) var(--safe-l) var(--safe-t);
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.ogm-trailer-fs-video {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ogm-trailer-fs-video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ogm-trailer-fs-chrome {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--safe-t) + 14px) calc(var(--safe-r) + 14px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 14px);
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.35) 0,
+    transparent 24%,
+    transparent 72%,
+    rgba(0, 0, 0, 0.5) 100%
+  );
+  pointer-events: none;
+  transition: opacity 200ms var(--ogm-motion-ease);
+}
+
+.ogm-trailer-fs.is-rotated .ogm-trailer-fs-chrome {
+  padding: calc(var(--safe-r) + 14px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 14px) calc(var(--safe-t) + 14px);
+}
+
+.ogm-trailer-fs[data-controls='hidden'] .ogm-trailer-fs-chrome {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.ogm-trailer-fs-top {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ogm-trailer-fs-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.ogm-trailer-fs-close,
+.ogm-trailer-fs-pause,
+.ogm-trailer-fs-exit {
+  pointer-events: auto;
+  width: var(--ogm-orb-sm);
+  height: var(--ogm-orb-sm);
+  --ogm-component-shadow-soft: var(--ogm-component-orb-shadow);
+}
+
+.ogm-trailer-fs-close .icon,
+.ogm-trailer-fs-pause .icon,
+.ogm-trailer-fs-exit .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (min-width: 700px) and (min-height: 600px) {
+  .ogm-trailer-fs-close,
+  .ogm-trailer-fs-pause,
+  .ogm-trailer-fs-exit {
+    width: var(--ogm-orb-md);
+    height: var(--ogm-orb-md);
+  }
+}
+
+.ogm-trailer-fs-progress {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 48px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.ogm-trailer-fs-progress:focus-visible {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: var(--ogm-component-focus-offset);
+  border-radius: var(--ogm-radius-pill);
+}
+
+.ogm-trailer-fs-track {
+  display: block;
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--ogm-radius-pill);
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.ogm-trailer-fs-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ogm-ink-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ogm-trailer-fs-stage,
+  .ogm-trailer-fs-chrome {
+    transition: none;
+  }
+}

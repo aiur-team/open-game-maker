@@ -23,6 +23,7 @@ import {
   GlassTaskPast,
   GlassTaskRows,
   GlassTaskSection,
+  GlassTrailer,
   GlassWorkCard,
 } from '../../../../components/glass';
 import { EMPTY_STATE_ENTRY, WORK_CARD_ENTRY } from '../canvas-catalogue';
@@ -332,6 +333,26 @@ export const CARDS_COLLECTION: Collection = {
               onCopy={() => {}}
             />
           </div>
+        </div>
+      ),
+    },
+    {
+      id: 'glass-trailer',
+      name: 'GlassTrailer',
+      status: 'preferred',
+      rule: 'One trailer player across the games list, game page, versions and review cards, with a full-screen layer that continues the same video element.',
+      importLine: lib('GlassTrailer'),
+      exports: ['GlassTrailer'],
+      material: 'glass',
+      demo: () => (
+        <div className="ui-demo-cover">
+          <GlassTrailer
+            src="/proto/art/goblin-play.webp"
+            poster="/proto/art/goblin-play.webp"
+            label="Trailer preview"
+            muted
+            preload="none"
+          />
         </div>
       ),
     },
