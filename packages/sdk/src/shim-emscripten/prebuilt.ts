@@ -49,6 +49,8 @@ export interface PrebuiltBootOptions {
   onTextInputActive?(active: boolean): void;
   /** The host's text entry for a declared field. A host without one leaves the game its own field. */
   hostTextEntry?(): HostApi['textEntry'];
+  /** Whether the player's last press came from a controller, which needs letters to pick. */
+  usesPad?(): boolean;
   fitViewport?(view: Viewport): ReturnType<typeof fitEmscriptenViewport>;
   /** Invoke main explicitly after initialization and verify its status. */
   manualMain?: boolean;
@@ -117,7 +119,6 @@ class PrebuiltSession {
   private disposeFactory: (() => void) | undefined;
   private storageHandle: ReturnType<typeof preparePrebuiltMemfs> | undefined;
   private pressed = false;
-  private usesPad = false;
   private paused = false;
   private initialized = false;
   private started = false;
@@ -154,7 +155,9 @@ class PrebuiltSession {
         const receive = answerTextRequests(textInput, () => options.hostTextEntry?.(), this.input);
         this.textInput = textInput;
         this.unsubs.push(() => textInput.dispose());
-        this.unsubs.push(options.listenTextInput((request) => this.guard(() => receive(request, this.usesPad))));
+        this.unsubs.push(
+          options.listenTextInput((request) => this.guard(() => receive(request, options.usesPad?.() ?? false))),
+        );
       }
       this.unsubs.push(host.viewport.onChange((view) => this.guard(() => this.updateViewport(view))));
       this.unsubs.push(host.settings.onChange((settings) => this.guard(() => this.setVolume(settings))));
@@ -271,7 +274,6 @@ class PrebuiltSession {
 
   dispatchInput(frame: InputFrame) {
     if (this.disposed || frame.playerIndex !== 0 || ('source' in frame && frame.source === 'network')) return;
-    if ('source' in frame && Object.values(frame.actions).some(isPress)) this.usesPad = frame.source === 'gamepad';
     if (this.options.onInputFrame) {
       // These engines take input without the key events that `hosted` listens for. A release asks for sound again,
       // because the browser counts a player's first touch only when the finger lifts.

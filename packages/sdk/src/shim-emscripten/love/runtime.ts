@@ -10,6 +10,7 @@ import type { EmscriptenPrebuiltConfigV1 } from '../config.js';
 import { bootEmscripten } from '../runtime.js';
 import { lovePointerMarker } from './config.js';
 import { trackLoveControls } from './controls.js';
+import { isPress } from '../prebuilt-keys.js';
 import { listenLoveRequests, type LoveTextInput } from './messages.js';
 
 /** The part of the frame that host positions refer to. The canvas also stays clear of a phone's safe insets. */
@@ -42,6 +43,7 @@ export async function bootLoveGame(options: {
   let externalHost: HostApi['external'];
   let entryHost: (() => HostApi['textEntry']) | undefined;
   let typing = false;
+  let usesPad = false;
   const adapter = createEmscriptenGameAdapter(config, manifest, (raw, host, bootOptions) =>
     bootEmscripten(raw, host, {
       ...bootOptions,
@@ -52,6 +54,7 @@ export async function bootLoveGame(options: {
         }),
       onTextInputActive: loveControls.setTextInputActive,
       hostTextEntry: () => entryHost?.(),
+      usesPad: () => usesPad,
     }),
   );
   adapter.input.types = (event) => typing && typedKey(event) !== undefined;
@@ -97,6 +100,11 @@ export async function bootLoveGame(options: {
       ...(options.hostOrigin ? { hostOrigin: options.hostOrigin } : {}),
     });
     if (disposed) throw new Error('LÖVE game stopped during startup');
+    // The engine gets each action alone. Only the frames still say what the player pressed it with.
+    runtime.onStep((_dt, frames) => {
+      for (const { actions, source } of frames)
+        if (Object.values(actions).some(isPress)) usesPad = source === 'gamepad';
+    });
     if (hasPointer || hasTouch) {
       const area = () => hostArea(manifest.presentation);
       stopPointer = connectExternalPointer(runtime, {
