@@ -24,7 +24,7 @@ import { findJob, findJobRow, listJobs } from './repo.js';
 import { raiseCap } from './spend-cap.js';
 import { isTerminal } from './state.js';
 import { allowJobCreate } from './rate-limit.js';
-import { prepareOwnerCaptures } from '../reports/owner-captures.js';
+import { prepareOwnerCaptures, reportLog } from '../reports/owner-captures.js';
 import { scheduleReportCaptures } from '../reports/capture-delivery.js';
 
 export const prefix = '/api/v1';
@@ -78,7 +78,7 @@ const routes = new Hono<ApiBindings>()
     try {
       const bindReportCaptures =
         body.kind === 'feature' && body.branchId === 'main'
-          ? await prepareOwnerCaptures(deps, body.gameId, principal.userId, body.idempotencyKey)
+          ? await prepareOwnerCaptures(deps, body.gameId, principal.userId, body.idempotencyKey, reportLog(body.plan))
           : undefined;
       const accepted = await admit(
         {

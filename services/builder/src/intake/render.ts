@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { agentDefaultLabels, type JobPlan, type RepairTicket } from '@ogm/contracts';
+import { REPORT_LOG_PREFIX, agentDefaultLabels, type JobPlan, type RepairTicket } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { isDaemonLabel } from '@ogm/game-repo-template';
 import { eq } from 'drizzle-orm';
@@ -131,6 +131,13 @@ export function usdFromMicro(microUsd: number): string {
   return fraction === '' ? String(whole) : `${whole}.${fraction}`;
 }
 
+function includedLine(value: string): string {
+  if (!value.startsWith(REPORT_LOG_PREFIX)) return `- included: ${value}`;
+  // An error message can hold a fence of its own, which must not end this one.
+  const log = value.slice(REPORT_LOG_PREFIX.length).replaceAll('```', "'''");
+  return `\n<details><summary>Log</summary>\n\n\`\`\`text\n${log}\n\`\`\`\n\n</details>\n`;
+}
+
 const BUG_REPORT_FIRST = [
   '## First',
   '1. Give this ticket a title of about six words that sums up the problem, for example "Endless walk after the café shift": `gh issue edit <this ticket> --title "<title>"`. The chat and the task take it over.',
@@ -149,8 +156,7 @@ function codeRepoSection(codeRepo: string | undefined): string[] {
 }
 
 function scopeSection(plan: JobPlan): string {
-  const included =
-    plan.scope.included.length > 0 ? plan.scope.included.map((value) => `- included: ${value}`) : ['- included: none'];
+  const included = plan.scope.included.length > 0 ? plan.scope.included.map(includedLine) : ['- included: none'];
   const excluded =
     plan.scope.excluded.length > 0 ? plan.scope.excluded.map((value) => `- excluded: ${value}`) : ['- excluded: none'];
   return ['## Scope', ...included, ...excluded].join('\n');

@@ -7,6 +7,8 @@ export const REPORT_CAPTURE_MAX_CHARS = 3_145_728;
 export const REPORT_CAPTURE_MAX_DIMENSION = 3072;
 /** The moments a game keeps for a bug report, newest first: now, then 5, 10 and 15 s earlier. */
 export const REPORT_STILL_OFFSETS_MS = [0, 5_000, 10_000, 15_000] as const;
+/** Starts the part of a bug request's scope that holds its log: folded in the ticket, a file in the chat (#4106). */
+export const REPORT_LOG_PREFIX = 'Log:\n';
 export type ReportStillOffset = (typeof REPORT_STILL_OFFSETS_MS)[number];
 
 export const ReportFrame = z.object({
