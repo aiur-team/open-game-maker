@@ -6,6 +6,7 @@ const LIVE = new Set(['in-progress', 'rework', 'ci-wait', 'human-review', 'mergi
 export type IssueView = {
   state: 'open' | 'closed';
   stateReason: string | null;
+  title?: string;
   labels: string[];
   updatedAt: string;
   openBlockers: number;
@@ -34,6 +35,7 @@ export function workFacts(issue: IssueView, pr?: WorkFacts['pr']): WorkFacts {
     held: holds.length > 0,
     blocked: blocks.length > 0,
     reasons: [...holds, ...blocks],
+    ...(issue.title ? { title: issue.title } : {}),
     updatedAt: issue.updatedAt,
     ...(pr ? { pr } : {}),
   };

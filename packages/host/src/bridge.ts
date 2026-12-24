@@ -27,6 +27,7 @@ import {
   survivedAsFault,
   type InboundEnvelope,
 } from './bridge-inbound.js';
+import { requestStill } from './capture-still.js';
 import { createLiveEditBridge } from './live-edit.js';
 import { openScene } from './scene-opening.js';
 export { canApply } from './bridge-inbound.js';
@@ -213,20 +214,9 @@ export class HostBridge {
   }
 
   /** Older and non-SDK games produce no still. None is asked for an offset it does not keep: it would never reply. */
-  async captureStill(offsetMs: ReportStillOffset): Promise<{ image: string; fallback?: boolean } | undefined> {
-    const ready = this.readyPayload;
-    if (this.options.ownedData || !ready || offsetMs > (ready.reportStillMaxMs ?? 10_000)) return undefined;
-    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'capture.still', payload: { offsetMs } });
-    try {
-      const timeout = ready.reportCaptureAsync === true ? 55_000 : 500;
-      const reply = await this.transport.request<Envelope<string, unknown>>(request, timeout);
-      const result = gameToHostSchema.safeParse(reply);
-      if (!result.success || result.data.t !== 'capture.frame') return undefined;
-      const { image, fallback } = result.data.payload;
-      return image ? { image, ...(fallback ? { fallback: true } : {}) } : undefined;
-    } catch {
-      return undefined;
-    }
+  captureStill(offsetMs: ReportStillOffset, onMissing?: (reason: string) => void) {
+    const ready = this.options.ownedData ? undefined : this.readyPayload;
+    return requestStill({ transport: this.transport, ready, nextId: () => this.nextId() }, offsetMs, onMissing);
   }
 
   async restoreSave(

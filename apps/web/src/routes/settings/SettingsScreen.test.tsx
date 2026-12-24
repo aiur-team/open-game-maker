@@ -146,17 +146,19 @@ it('opens the game controls below the same preferences chosen in Settings', asyn
   const { frame } = frameHarness();
   frame.state = () => ({ bridgeState: 'ready', dropped: 0, manifest: controlsManifest });
   render(
-    <MemoryRouter initialEntries={['/g/game']}>
-      <PlatformHud
-        build="published"
-        frame={frame}
-        gameId="game"
-        paused
-        saveContext={saveContext}
-        saves={false}
-        onResume={vi.fn()}
-      />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/g/game']}>
+        <PlatformHud
+          build="published"
+          frame={frame}
+          gameId="game"
+          paused
+          saveContext={saveContext}
+          saves={false}
+          onResume={vi.fn()}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
   await openSettingsSection('Controls');
   const controls = screen.getByRole('list', { name: 'Game controls' });

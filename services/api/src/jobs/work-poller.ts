@@ -105,6 +105,20 @@ async function pollQaPlanner(deps: WorkPollerDeps, jobId: string): Promise<void>
   });
 }
 
+/** The worker of a bug report starts by summing it up in its ticket's title; the chat and the task show it too (#4106). */
+function takeReportTitle(db: Db, jobId: string, title: string | undefined): void {
+  if (!title?.trim()) return;
+  const job = db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
+  if (!job?.idempotencyKey?.startsWith('edit:bug-')) return;
+  const plan = JSON.parse(job.plan) as { title: string };
+  // The ticket was filed under the plan's own title, cut to 120 characters.
+  if (plan.title.trim().slice(0, 120) === title.trim()) return;
+  db.update(schema.jobs)
+    .set({ plan: JSON.stringify({ ...plan, title: title.trim().slice(0, 120) }) })
+    .where(eq(schema.jobs.id, jobId))
+    .run();
+}
+
 async function pollJob(
   deps: WorkPollerDeps,
   job: { id: string; gameId: string; state: string; repo: string | null; issue: number | null },
@@ -123,6 +137,7 @@ async function pollJob(
   let legacy: Terminal | undefined;
   for (const ref of refs) {
     const facts: WorkFacts = await deps.runner.read(ref);
+    takeReportTitle(deps.db, job.id, facts.title);
     if (facts.state === 'open') continue;
     if (!started && (facts.state === 'in_progress' || facts.outcome === 'delivered')) {
       deps.markRunning(job.id);

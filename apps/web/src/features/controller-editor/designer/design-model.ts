@@ -1,3 +1,4 @@
+import { DPAD_SIZE } from '@gm/host';
 import { DESIGN_LIMITS, type DesignControl, type DesignGroup, type ScreenArea } from '@ogm/contracts/browser';
 
 /*
@@ -17,6 +18,10 @@ export const EMPTY_DESIGN: Design = { controls: [], groups: [], next: 1 };
 /** A size of 100 in screen pixels: the host's stick, and a button between its 64px first and 44px other slots. */
 export const BASE = { button: 56, stick: 100 } as const;
 
+/** The same for one control: a D-pad has its own size. */
+export const baseSize = (control: Pick<DesignControl, 'type' | 'dpad'>) =>
+  control.dpad ? DPAD_SIZE : BASE[control.type];
+
 /** How many of each kind a design has. */
 export function counts(design: Design): Record<DesignControl['type'], number> {
   const count = { button: 0, stick: 0 };
@@ -32,7 +37,13 @@ export function canAdd(design: Design, kind: PresetKind): boolean {
 /** Whether a control can become `type` without passing the host's limit for that kind. */
 export function canBecome(design: Design, id: string, type: DesignControl['type']): boolean {
   const control = design.controls.find((item) => item.id === id);
+  if (type === 'stick' && design.controls.some((item) => item.id !== id && item.dpad)) return false;
   return !!control && (control.type === type || counts(design)[type] < DESIGN_LIMITS[type]);
+}
+
+/** Whether a control can become the D-pad: the host draws one only as the layout's single stick. */
+export function canBecomeDpad(design: Design, id: string): boolean {
+  return !design.controls.some((item) => item.id !== id && item.type === 'stick');
 }
 
 /* Member offsets from the set's centre, in short-side fractions, with each member's size. The GameCube set has one
@@ -159,13 +170,13 @@ export function zoneFrom(a: { x: number; y: number }, b: { x: number; y: number 
   return { x, y, width: clamp(Math.max(a.x, b.x)) - x, height: clamp(Math.max(a.y, b.y)) - y };
 }
 
-/** List names in placing order, counted per type: Joystick 1, Button 1, Button 2... */
+/** List names in placing order, counted per type: Joystick 1, Button 1, Button 2... (there is only ever one D-pad) */
 export function controlNames(design: Design): Map<string, string> {
   const count = { button: 0, stick: 0 };
   return new Map(
     design.controls.map((control) => [
       control.id,
-      `${control.type === 'stick' ? 'Joystick' : 'Button'} ${++count[control.type]}`,
+      control.dpad ? 'D-pad' : `${control.type === 'stick' ? 'Joystick' : 'Button'} ${++count[control.type]}`,
     ]),
   );
 }

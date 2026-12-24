@@ -25,6 +25,20 @@ type TileProps = {
   onFocus(): void;
 };
 
+export function TileLogo({ game, eager }: { game: GameSummary; eager?: boolean | 'low' }) {
+  if (game.logoInArt || !game.logoUrl) return null;
+  return (
+    <DisplayImage
+      className="game-logo"
+      src={game.logoUrl}
+      image={game.logoImage}
+      sizes="(max-width: 600px) 80vw, 560px"
+      priority={eager}
+      keepShown
+    />
+  );
+}
+
 export function Tile({
   game: listed,
   selected,
@@ -84,16 +98,7 @@ export function Tile({
           ) : (
             game.showcase.badge && <span className="game-new-badge">{game.showcase.badge}</span>
           )}
-          {!game.logoInArt && game.logoUrl && (
-            <DisplayImage
-              className="game-logo"
-              src={game.logoUrl}
-              image={game.logoImage}
-              sizes="(max-width: 600px) 80vw, 560px"
-              priority={eager}
-              keepShown
-            />
-          )}
+          <TileLogo game={game} eager={eager} />
           <span className="game-tile-meta">
             {hasCoverTitle(game) && (
               <strong style={{ fontFamily: `'${game.showcase.font}', var(--display)`, color: game.showcase.color }}>
@@ -155,16 +160,7 @@ export function Tile({
         ) : (
           <span className="game-new-badge">{typeof rating === 'number' ? `★ ${rating}` : 'New'}</span>
         )}
-        {!game.logoInArt && game.logoUrl && (
-          <DisplayImage
-            className="game-logo"
-            src={game.logoUrl}
-            image={game.logoImage}
-            sizes="(max-width: 600px) 80vw, 560px"
-            priority={eager}
-            keepShown
-          />
-        )}
+        <TileLogo game={game} eager={eager} />
         <span className="game-tile-meta">
           {hasCoverTitle(game) && game.coverUrl && <strong>{game.title}</strong>}
           {tags.length > 0 && (

@@ -1,4 +1,5 @@
 import type { GameLoadSample } from './qa-games-cache.js';
+import { listArtReport, type ListArtReport, type ListedArt } from './qa-list-art.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPage']>>;
@@ -69,4 +70,13 @@ export async function measureGameLoad(page: Page, origin: string, gameId: string
     page.off('requestfinished', record);
   }
   return (await Promise.all(samples)).filter((sample): sample is GameLoadSample => !!sample);
+}
+
+/** Checks the art of the live list against what this browser downloaded in all its visits. */
+export async function measureListArt(
+  page: Page,
+  seen: ReadonlyMap<string, readonly { transferSize: number }[]>,
+): Promise<ListArtReport> {
+  const list = await page.evaluate(async () => (await (await fetch('/api/v1/games')).json()) as { games: unknown });
+  return listArtReport(list.games as ListedArt[], seen);
 }

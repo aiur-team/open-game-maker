@@ -7,12 +7,16 @@ import {
   cdnTargetFromEnv,
   publishBuildObjects,
   publishFrameObjects,
+  updateReport,
   type CdnTarget,
+  type UpdateReport,
 } from '@ogm/asset-cdn';
 import { loadEnv } from '@ogm/config';
 import { frameFiles } from '@ogm/games-host/frame-files';
+import { buildDir } from '@ogm/games-host/layout';
 
 import type { AppDeps } from '../app/types.js';
+import { currentPublishedBuild } from '../artifacts/published.js';
 import { mayUseCdn } from './cdn-games.js';
 
 export class PublishFailure extends Error {}
@@ -69,6 +73,32 @@ export async function uploadBuildObjects(
 }
 
 /**
+ * A player's device keeps each file by its hash, so a new version may cost only what changed (#4105). Every publish
+ * logs what somebody who has the live version downloads, and stops when that includes a file that did not change.
+ */
+async function checkUpdate(deps: AppDeps, files: string, gameId: string, buildId: string): Promise<void> {
+  const live = currentPublishedBuild(deps, gameId);
+  if (!live || live === buildId) return;
+  const { gamesRoot } = deps.config;
+  // The runtime is the platform's file, the same in both.
+  const version = (root: string, id: string) => ({
+    root,
+    build: { gameId, buildId: id, runtimeSource: '', sharedRoot: join(gamesRoot, '_a'), frameFiles },
+  });
+  let report: UpdateReport;
+  try {
+    report = await updateReport(version(buildDir(gamesRoot, gameId, live), live), version(files, buildId));
+  } catch (error) {
+    // The live version's files may be gone, or from before cache plans.
+    deps.log({ event: 'game_update_not_compared', gameId, buildId, reason: (error as Error).message });
+    return;
+  }
+  const { again, ...size } = report;
+  deps.log({ event: 'game_update_size', gameId, buildId, from: live, ...size, again: again.slice(0, 20) });
+  if (again.length) throw new PublishFailure('unchanged_files_downloaded_again');
+}
+
+/**
  * The upload before a build goes live, for the games that may leave this host. When the store still fails after its
  * retries, the build goes live anyway: without its ref the games Worker does not know it, so frames get it from the games
  * host. The log and the attention file name it for a repeat. A build that is wrong in itself, or a wrong CDN setup, still throws.
@@ -79,6 +109,7 @@ export async function uploadOrServeLocally(
   gameId: string,
   buildId: string,
 ): Promise<void> {
+  await checkUpdate(deps, files, gameId, buildId);
   if (!mayUseCdn(deps.db, gameId, 'build')) return;
   try {
     await uploadBuildObjects(deps, files, gameId, buildId);

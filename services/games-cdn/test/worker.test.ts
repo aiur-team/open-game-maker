@@ -14,7 +14,7 @@ import {
 } from '../../../packages/asset-cdn/src/frame.js';
 import { publishBuildObjects } from '../../../packages/asset-cdn/src/publish.js';
 import { FsCdnTarget } from '../../../packages/asset-cdn/src/target.js';
-import { handle, type Bucket, type Env } from '../src/index.js';
+import { handle, type Bucket, type Edge, type Env } from '../src/index.js';
 
 const SECRET = 'a-test-secret-of-at-least-32-bytes!!';
 const NOW = 1_800_000_000;
@@ -261,8 +261,33 @@ describe('games Worker, pictures of a card (#3723)', () => {
     const picture = await get(`/card/${file}`, pass());
     expect([picture.status, await picture.text()]).toEqual([200, 'a cover']);
     expect(picture.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(picture.headers.get('etag')).toBe(`"${file.slice(0, 64)}"`);
     const gone = `${sha('another')}.png`;
     expect(await status(`/card/${gone}`, pass(gone))).toBe(404);
+  });
+
+  it('answers the second request from the edge, but nobody without the pass', async () => {
+    const kept = new Map<string, Response>();
+    const work: Promise<unknown>[] = [];
+    const edge: Edge = {
+      cache: {
+        match: async (request) => kept.get((request as Request).url)?.clone(),
+        put: async (address, answer) => void kept.set(address as string, answer),
+      },
+      waitUntil: (task) => void work.push(task),
+    };
+    const ask = (t: string) => handle(new Request(`${ORIGIN}/card/${file}?t=${t}`), env, NOW, edge);
+    const first = await ask(pass());
+    expect([first.headers.get('x-ogm-edge'), await first.text()]).toEqual([null, 'a cover']);
+    await Promise.all(work);
+    reads.length = 0;
+    const second = await ask(pass(file, NOW + 9000));
+    expect([second.headers.get('x-ogm-edge'), await second.text()]).toEqual(['hit', 'a cover']);
+    expect(second.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(reads).toEqual([]);
+    expect((await ask(pass(file, NOW - 1))).status).toBe(403);
+    // The address that the edge keeps it under is no way in.
+    for (const address of kept.keys()) expect((await handle(new Request(address), env, NOW, edge)).status).toBe(404);
   });
 
   it.each([

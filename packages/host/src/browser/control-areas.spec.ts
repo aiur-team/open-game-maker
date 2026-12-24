@@ -1,0 +1,144 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/* A thumb that misses a button still presses the nearest one, and never moves the player of a game that takes touches. */
+test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+const screens = { portrait: { width: 390, height: 844 }, landscape: { width: 844, height: 390 } };
+const actions = { move: 'stick', jump: 'button', use: 'button', run: 'button', attack: 'button' };
+const buttons = ['jump', 'use', 'run', 'attack'].map((action) => ({
+  action,
+  icon: action,
+  label: action,
+  behavior: 'hold',
+}));
+const diamond = {
+  actions,
+  controls: {
+    gameplay: { layout: 'stick', stick: 'move', touchEvents: true, buttonLayout: 'diamond', buttons },
+  },
+};
+/* Blobs: two buttons at each side, and a board that reads its own touches right above them. */
+const pairs = { actions, touchGroups: { left: ['jump', 'use'], right: ['run', 'attack'] } };
+
+async function open(page: Page, screen: { width: number; height: number }, inputs: object) {
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort(),
+  );
+  await page.setViewportSize(screen);
+  await page.goto('/');
+  await page.addStyleTag({ content: '* { box-sizing: border-box; }' });
+  await page.evaluate(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'viewport';
+    meta.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
+    document.head.append(meta);
+  });
+  await expect.poll(() => page.evaluate(() => window.__host.ready.length)).toBe(1);
+  await page.evaluate((declared) => {
+    const overlay = window.__host.frame.overlay;
+    overlay.setInputs(declared as Parameters<typeof overlay.setInputs>[0], 'stick');
+    overlay.setLayout('gameplay');
+    overlay.noteTouchInput();
+  }, inputs);
+  /* One finger's path, and after each point the buttons it holds. `game` says whether the game got the touch. */
+  const finger = (path: [x: number, y: number][], id = 9, lift = true) =>
+    page.evaluate(
+      ([path, id, lift]) => {
+        const overlay = window.__host.frame.overlay as unknown as {
+          touches: { take(): unknown[] };
+          actions: Record<string, unknown>;
+        };
+        overlay.touches.take();
+        const [x, y] = path[0]!;
+        let target = document.elementFromPoint(x, y)!;
+        const game = target.matches('iframe, [data-ogm-touch-surface]');
+        const held = path.map(([x, y], index) => {
+          const init = { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true };
+          target.dispatchEvent(new PointerEvent(index ? 'pointermove' : 'pointerdown', init));
+          const now = Object.keys(overlay.actions).filter((action) => overlay.actions[action] === true);
+          /* A synthetic finger is not captured, so send the rest where the browser would: to the button it holds. */
+          target = document.querySelector(`[data-action="${now.at(-1)}"]`) ?? target;
+          return now.join('+');
+        });
+        const got = overlay.touches.take().length > 0;
+        if (lift)
+          target.dispatchEvent(new PointerEvent('pointerup', { pointerId: id, pointerType: 'touch', bubbles: true }));
+        overlay.touches.take();
+        return { game, got, held };
+      },
+      [path, id, lift] as const,
+    );
+  const centre = async (action: string) => {
+    const box = (await page.locator(`[data-action="${action}"]`).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, r: box.width / 2 };
+  };
+  return { finger, centre };
+}
+
+for (const [name, screen] of Object.entries(screens)) {
+  test(`a miss around the diamond presses the nearest button and never reaches the game, ${name}`, async ({ page }) => {
+    const { finger, centre } = await open(page, screen, diamond);
+    const [top, left, right, bottom] = await Promise.all(['jump', 'use', 'run', 'attack'].map(centre));
+    const press = async (x: number, y: number) => {
+      const { got, held } = await finger([[x, y]]);
+      expect(got).toBe(false);
+      return held[0];
+    };
+    /* Just inside each gap, towards one button, then outside each one. */
+    expect(await press(top!.x + 20, top!.y + 24)).toBe('jump');
+    expect(await press(left!.x + 24, left!.y + 20)).toBe('use');
+    expect(await press(top!.x, top!.y - top!.r - 20)).toBe('jump');
+    expect(await press(left!.x - left!.r - 10, left!.y)).toBe('use');
+    expect(await press(right!.x + right!.r + 15, right!.y)).toBe('run');
+    expect(await press(bottom!.x, bottom!.y + bottom!.r + 15)).toBe('attack');
+    /* The screen's edge from the diamond's top to the corner. */
+    for (let y = top!.y; y < screen.height; y += 16) expect(await press(screen.width - 2, y)).not.toBe('');
+    /* The middle of the picture is the game's. */
+    expect(await finger([[screen.width / 2 + 20, screen.height / 4]])).toEqual({ game: true, got: true, held: [''] });
+  });
+
+  test(`a pair of buttons has no gap, takes a slide and leaves the board alone, ${name}`, async ({ page }) => {
+    const { finger, centre } = await open(page, screen, pairs);
+    const [a, b, c, d] = await Promise.all(['jump', 'use', 'run', 'attack'].map(centre));
+    const middle = (a!.x + b!.x) / 2;
+    const first = async (x: number, y: number) => (await finger([[x, y]])).held[0];
+    expect(await first(1, a!.y)).toBe('jump');
+    expect(await first(a!.x, screen.height - 2)).toBe('jump');
+    expect(await first(middle - 2, a!.y)).toBe('jump');
+    expect(await first(middle + 2, a!.y)).toBe('use');
+    expect(await first(screen.width - 2, d!.y)).toBe('attack');
+    if (name === 'portrait') expect(await first(b!.x + b!.r + 20, b!.y)).toBe('use');
+    /* The board starts 8px above the buttons. */
+    expect((await finger([[a!.x, a!.y - a!.r - 9]])).game).toBe(true);
+    /* Left to right and back on one touch; resting between them does not flicker, and a drift off keeps the button. */
+    const { held } = await finger([
+      [a!.x, a!.y],
+      [middle + 2, a!.y],
+      [b!.x, b!.y],
+      [middle - 2, b!.y],
+      [a!.x, a!.y],
+      [a!.x + 30, a!.y - 120],
+    ]);
+    expect(held).toEqual(['jump', 'jump', 'use', 'use', 'jump', 'jump']);
+    /* The other thumb at the same time. */
+    await finger([[a!.x, a!.y]], 1, false);
+    expect((await finger([[c!.x, c!.y - c!.r - 5]], 2)).held).toEqual(['jump+run']);
+  });
+}
+
+test('counts every quick tap beside a button, at touch down', async ({ page }) => {
+  const { finger, centre } = await open(page, screens.portrait, pairs);
+  const button = await centre('jump');
+  const frames = await page.evaluateHandle(() => {
+    const seen: boolean[] = [];
+    const { bridge } = window.__host.frame;
+    const send = bridge.send.bind(bridge);
+    bridge.send = ((type: string, payload: { actions?: Record<string, unknown> }) => {
+      if (type === 'input.frame' && seen.at(-1) !== !!payload.actions?.jump) seen.push(!!payload.actions?.jump);
+      return send(type as never, payload as never);
+    }) as typeof bridge.send;
+    return seen;
+  });
+  for (let tap = 0; tap < 8; tap++) expect((await finger([[2, button.y]])).held).toEqual(['jump']);
+  expect((await frames.jsonValue()).filter(Boolean)).toHaveLength(8);
+});

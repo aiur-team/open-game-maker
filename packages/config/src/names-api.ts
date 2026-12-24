@@ -75,4 +75,10 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     prod: true,
     doc: 'HMAC key (32+ bytes) for CDN play tokens; the games Worker holds the same value as PLAY_TOKEN_SECRET',
   },
+  {
+    name: 'OGM_GAMES_CDN_ORIGIN',
+    unit: 'api',
+    kind: 'url',
+    doc: "studio: the games Worker, which serves the pictures and trailers of the games list (unset: this host's games origin)",
+  },
 ];

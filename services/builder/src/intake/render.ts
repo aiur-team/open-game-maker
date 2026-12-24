@@ -15,6 +15,10 @@ export type RenderIssueInput = {
   blockedBy: readonly number[];
   shippedSkills: readonly string[];
   standalone?: boolean;
+  /** Where the game's code is, when that isn't the repository of its ticket. */
+  codeRepo?: string;
+  /** A player's bug report: the worker names it and answers before it starts. */
+  bugReport?: boolean;
   planner?: { parent: number; gameSlug: string; role: string; decisions: string[] };
 };
 
@@ -25,7 +29,13 @@ export function renderIssue(input: RenderIssueInput): {
   labels: string[];
 } {
   validateStructuredFields(input.plan, input.ticket);
-  const sections = [input.plan.summary.trim(), scopeSection(input.plan), acceptanceSection(input.ticket)];
+  const sections = [
+    ...(input.bugReport ? [BUG_REPORT_FIRST] : []),
+    ...codeRepoSection(input.codeRepo),
+    input.plan.summary.trim(),
+    scopeSection(input.plan),
+    acceptanceSection(input.ticket),
+  ];
   sections.push(
     [
       '## Creator review track',
@@ -70,13 +80,19 @@ export function renderIssue(input: RenderIssueInput): {
   };
 }
 
-export function renderRepairIssue(input: { jobId: string; complexity: number; ticket: RepairTicket }): {
+export function renderRepairIssue(input: {
+  jobId: string;
+  complexity: number;
+  ticket: RepairTicket;
+  codeRepo?: string;
+}): {
   title: string;
   body: string;
   sig: string;
   labels: string[];
 } {
-  const unsigned = input.ticket.body.replace(/\n?<!-- gm-job:[^\n]* -->/g, '').trim();
+  const report = input.ticket.body.replace(/\n?<!-- gm-job:[^\n]* -->/g, '').trim();
+  const unsigned = [...codeRepoSection(input.codeRepo), report].join('\n\n');
   const sig = createHash('sha256').update(unsigned).digest('hex');
   // A daemon's own labels never ride along to a repair ticket: they are the failing job's, not the new one's.
   const extra = input.ticket.labels.filter(
@@ -88,6 +104,21 @@ export function renderRepairIssue(input: { jobId: string; complexity: number; ti
     sig,
     labels: [...new Set([`complexity:${input.complexity}`, `feature:gm-${input.jobId}`, ...extra])],
   };
+}
+
+/**
+ * Where a game's tickets are filed. The work launcher starts tickets of one repository only (`queueRepo`), so a game that
+ * lives in a repository of its own gets them there, and `codeRepo` tells the worker where the code is. Without it, such a
+ * game's request was refused and never got a worker (#4106).
+ */
+export function ticketHome(
+  game: Pick<typeof schema.games.$inferSelect, 'githubOwner' | 'githubRepo' | 'githubPath'>,
+  queueRepo: string | undefined,
+): { repo: string | null; codeRepo?: string } {
+  if (!game.githubOwner || !game.githubRepo) return { repo: null };
+  const own = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();
+  const queue = queueRepo?.toLowerCase();
+  return game.githubPath === '' && queue && queue !== own ? { repo: queue, codeRepo: own } : { repo: own };
 }
 
 export function usdFromMicro(microUsd: number): string {
@@ -105,6 +136,23 @@ function includedLine(value: string): string {
   // An error message can hold a fence of its own, which must not end this one.
   const log = value.slice(REPORT_LOG_PREFIX.length).replaceAll('```', "'''");
   return `\n<details><summary>Log</summary>\n\n\`\`\`text\n${log}\n\`\`\`\n\n</details>\n`;
+}
+
+const BUG_REPORT_FIRST = [
+  '## First',
+  '1. Give this ticket a title of about six words that sums up the problem, for example "Endless walk after the café shift": `gh issue edit <this ticket> --title "<title>"`. The chat and the task take it over.',
+  '2. Comment in one or two plain sentences what you understood and what you check first. The player is waiting for that answer.',
+].join('\n');
+
+function codeRepoSection(codeRepo: string | undefined): string[] {
+  if (!codeRepo) return [];
+  return [
+    [
+      '## Where the code is',
+      `This game lives in its own repository, \`${codeRepo}\`. Clone it into a folder of its own, read its AGENTS.md, and work and open the pull request there.`,
+      'Link that pull request on this ticket, and close the ticket once it is merged.',
+    ].join('\n'),
+  ];
 }
 
 function scopeSection(plan: JobPlan): string {

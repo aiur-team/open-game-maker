@@ -37,6 +37,8 @@ export const DESIGN_LIMITS = { stick: 2, button: 5 } as const;
 export const designControlSchema = z.strictObject({
   id: z.string().min(1).max(16),
   type: z.enum(['button', 'stick']),
+  /** A stick drawn as the D-pad: fixed, blank, and the only stick of its layout. */
+  dpad: z.boolean().optional(),
   /** Empty by default, sticks included. */
   icon: touchIconSchema.optional(),
   /** Percent of the host's own size for its kind. */

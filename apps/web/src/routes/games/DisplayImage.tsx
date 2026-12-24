@@ -10,7 +10,8 @@ type Props = {
   src: string;
   className: string;
   sizes: string;
-  priority?: boolean;
+  /** `low`: load at once, behind everything else. */
+  priority?: boolean | 'low';
   /** Paint the image's smallest variant behind it until it loads (opaque covers only). */
   placeholder?: boolean;
   /** Keep the art on screen until changed art has loaded (positioned layers: covers and list logos). */
@@ -118,10 +119,12 @@ function sourceKey({ image, variants, src }: Props): string {
   return [src, first(image), ...Object.values(variants ?? {}).map(first)].join(' ');
 }
 
-function smallest({ image, variants }: Props): string | undefined {
+export function smallest({ image, variants }: Pick<Props, 'image' | 'variants'>): string | undefined {
   const source = image ?? Object.values(variants ?? {}).find(Boolean);
   return source?.sources.webp.reduce((best, entry) => (entry.width < best.width ? entry : best)).path;
 }
+
+const fetchPriority = (priority: Props['priority']) => (priority === 'low' ? 'low' : priority ? 'high' : 'auto');
 
 function renderImage(
   { image, variants, src, sizes, priority = false, parallaxArt }: Props,
@@ -163,7 +166,7 @@ function renderImage(
             alt=""
             data-parallax-art={art}
             loading={priority ? 'eager' : 'lazy'}
-            fetchPriority={priority ? 'high' : 'auto'}
+            fetchPriority={fetchPriority(priority)}
           />
         ) : (
           <img
@@ -176,7 +179,7 @@ function renderImage(
             width={320}
             height={180}
             loading={priority ? 'eager' : 'lazy'}
-            fetchPriority={priority ? 'high' : 'auto'}
+            fetchPriority={fetchPriority(priority)}
           />
         )}
       </picture>
@@ -194,7 +197,7 @@ function renderImage(
         width={320}
         height={180}
         loading={priority ? 'eager' : 'lazy'}
-        fetchPriority={priority ? 'high' : 'auto'}
+        fetchPriority={fetchPriority(priority)}
       />
     );
   return (
@@ -213,7 +216,7 @@ function renderImage(
         alt=""
         data-parallax-art={art}
         loading={priority ? 'eager' : 'lazy'}
-        fetchPriority={priority ? 'high' : 'auto'}
+        fetchPriority={fetchPriority(priority)}
       />
     </picture>
   );
