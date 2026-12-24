@@ -47,3 +47,26 @@ export async function committedSourceVerdict(
     ? { allowed: false, reasons: [{ code: refusal.code, detail: refusal.detail }] }
     : { allowed: true, reasons: [] };
 }
+
+// Core CI has no host asset library; the merge host decides these when it verifies staging.
+const hostLibraryReasons = [
+  /^(?:host )?asset library verification is unavailable$/u,
+  /^asset inventory manifest is missing$/u,
+  /: source rights cannot be verified for t[12]:/u,
+  /: (?:the asset library cannot verify|.* has an ingredient the asset library cannot verify)/u,
+  /: rights grants are unavailable on this host/u,
+  // Only repeats a failure of the source, which has its own finding: a real one still blocks the game.
+  /: source t3:\S+ fails provenance verification/u,
+];
+
+export function hostIndependent(verdict: BoundaryVerdict): BoundaryVerdict {
+  const reasons = verdict.reasons.filter(
+    ({ code, detail }) => code !== 'rights' || !hostLibraryReasons.some((pattern) => pattern.test(detail)),
+  );
+  return { allowed: reasons.length === 0, reasons };
+}
+
+/** CI fails a game unless its committed source and its release both pass with no findings. */
+export function compatibilityBlocked(cli: BoundaryVerdict | undefined, release: BoundaryVerdict | undefined): boolean {
+  return ![cli, release].every((verdict) => verdict?.allowed && verdict.reasons.length === 0);
+}

@@ -348,10 +348,7 @@ describe('change detection', () => {
     const previous = git('rev-parse', 'HEAD');
     const dir = join(scratch, 'packages', name, 'src');
     mkdirSync(dir, { recursive: true });
-    writeFileSync(
-      join(dir, name === 'gm-cli' ? 'legacy-publish-rights.ts' : 'mapping.ts'),
-      'export type T = string;\n',
-    );
+    writeFileSync(join(dir, name === 'gm-cli' ? 'references.ts' : 'mapping.ts'), 'export type T = string;\n');
     expect(detect('pull_request', commit(`${name} contract change`), previous).game_typecheck).toBe('true');
   });
 });
