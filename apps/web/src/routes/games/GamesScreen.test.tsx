@@ -881,7 +881,7 @@ describe('GamesScreen', () => {
   it('hides a stale Player catalogue while it is being refreshed', () => {
     session.capability = 'player';
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(['games', 'u_1', 'player'], games);
+    client.setQueryData(['games', 'u_1', 'player'], games, { updatedAt: 0 });
     vi.mocked(fetch).mockImplementation(async () => new Promise<Response>(() => {}));
     renderGames('/all', client);
     expect(screen.queryByRole('button', { name: /Midnight Crumbs/ })).toBeNull();
@@ -1112,7 +1112,7 @@ describe('GamesScreen', () => {
       return json({ error: 'not_found' }, 404);
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(['games', 'u_1', 'creator'], games);
+    client.setQueryData(['games', 'u_1', 'creator'], games, { updatedAt: 0 });
 
     const { container } = renderGames('/all', client);
 

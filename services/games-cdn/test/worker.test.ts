@@ -261,6 +261,7 @@ describe('games Worker, pictures of a card (#3723)', () => {
     const picture = await get(`/card/${file}`, pass());
     expect([picture.status, await picture.text()]).toEqual([200, 'a cover']);
     expect(picture.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(picture.headers.get('etag')).toBe(`"${file.slice(0, 64)}"`);
     const gone = `${sha('another')}.png`;
     expect(await status(`/card/${gone}`, pass(gone))).toBe(404);
   });

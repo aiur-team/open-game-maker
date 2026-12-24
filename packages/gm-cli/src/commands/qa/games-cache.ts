@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { withGamesCacheBrowser } from '../../qa.js';
 import { operatorArtifactRead } from '../../qa-artifact-access.js';
-import { findGame, measureGameLoad, openGame } from '../../qa-game-load.js';
+import { findGame, measureGameLoad, measureListArt, openGame } from '../../qa-game-load.js';
 import { measureGamesCacheInWebkit } from '../../qa-games-cache-webkit.js';
 import { printGamesCacheReport } from '../../qa-games-cache-print.js';
 import {
@@ -411,7 +411,7 @@ export const command: GmCommand = {
         const firstLoad = await measureGameLoad(page, parsed.origin, target.id);
         await page.goto(`${origin}/games`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
         run.gameLoad = buildGameLoadReport(firstLoad, await measureGameLoad(page, parsed.origin, target.id));
-        return buildGamesCacheReport(run);
+        return buildGamesCacheReport({ ...run, listArt: await measureListArt(page, networkByUrl) });
       } finally {
         await context.close();
       }

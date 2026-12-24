@@ -142,6 +142,13 @@ picture once, also over many versions of the game (#4099). The Worker keeps the 
 so with `X-Ogm-Edge: hit`. The studio's list uses these addresses once `OGM_GAMES_CDN_ORIGIN` names the Worker; a file
 that is not uploaded yet, which takes a minute after publishing, comes from the games host.
 
+### What an update costs a player
+
+A device keeps every file of a game by its hash, over all versions. So a new version costs only the files that changed.
+Each publish compares the new version with the live one and logs `game_update_size`: all files, the new ones and their
+bytes. If a file that did not change would be downloaded again, the publish stops with
+`unchanged_files_downloaded_again` and the log names the files (#4105).
+
 ### Upload the live games
 
 `ops/bin/ogm-games-upload` copies the live version of every such game to the store, then the versions its makers can go back to.

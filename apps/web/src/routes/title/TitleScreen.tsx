@@ -9,7 +9,7 @@ import { useSession } from '../../lib/api/session';
 import { FocusZone, useFocusable, useInitialFocus } from '../../lib/input';
 import { onChange, set, status } from '../../lib/sound';
 import { TitleTown } from './TitleTown';
-import { preloadGames } from '../games/gamesCache';
+import { WarmGames } from '../games/WarmGames';
 import './title.css';
 
 export function TitleScreen({ townSrc }: { townSrc?: string }) {
@@ -18,8 +18,6 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
   const enteringGames = useRef(false);
   const sound = useSyncExternalStore(onChange, status);
   useInitialFocus('title-menu');
-
-  useEffect(() => preloadGames(session?.user.id), [session?.user.id]);
 
   useEffect(() => {
     set('title');
@@ -31,6 +29,7 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
   return (
     <div className="title-screen">
       <TitleTown active src={townSrc} />
+      {session && <WarmGames userId={session.user.id} />}
       <h1 className="title-logo">
         <InstanceLogo defaultSource="/brand/logo.webp" alt="Open Game Maker" width="1388" height="554" />
       </h1>
