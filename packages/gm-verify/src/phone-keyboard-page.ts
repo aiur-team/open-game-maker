@@ -21,6 +21,8 @@ export interface PhonePage {
   field?: HTMLInputElement | HTMLTextAreaElement;
   /** The keys that came to this page, apart from those of its own text field. */
   heard: string[];
+  /** The finger of the next tap rests a moment, as many do. */
+  slow: boolean;
   show(field: PhonePage['field']): void;
   read(): PhoneField | null;
   press(key: string, keyCode: number): boolean;
@@ -45,6 +47,7 @@ declare global {
 export function phoneEdits(): void {
   window.__ogmPhone = {
     heard: [],
+    slow: false,
     show(field) {
       this.field = field;
       void window.__ogmPhoneKeyboard?.(this.read());
@@ -134,7 +137,10 @@ export function phoneFocus(): void {
         // The timer is set before the page's own, so whatever the page puts off comes too late.
         later(() => (tapping = false), 0);
         const target = textField(event.target);
-        if (type === 'click' && target && target === document.activeElement && !phone.field) phone.show(target);
+        // For a field that had the focus before, Android opens its keyboard after a quick tap only.
+        if (type === 'click' && target && target === document.activeElement && !phone.field && !phone.slow)
+          phone.show(target);
+        if (type === 'click') phone.slow = false;
       },
       true,
     );

@@ -46,7 +46,9 @@ export function createTextEntryHands({ view, model, press, finish, onKeyboard }:
   return {
     open(input: ControlInputModality) {
       use(input);
-      if (input !== 'gamepad') field.focus(input === 'keyboard');
+      // A phone opens no keyboard for a field that has the focus before the player taps it, so the tap has to give it.
+      if (input === 'touch') field.rest();
+      else if (input === 'keyboard') field.focus(true);
       field.wait(input === 'touch');
     },
     onButton(button: TextEntryButton) {
@@ -65,11 +67,12 @@ export function createTextEntryHands({ view, model, press, finish, onKeyboard }:
       else onField(event);
     },
     onTap(input: 'touch' | 'keyboard', target: Element) {
-      // A tap on the field gives it the focus by itself, and puts the caret there.
+      // While the keyboard is there, a tap on the field puts the caret there by itself.
       const beside = target !== field.input;
-      const needsFocus = used === 'gamepad' || (beside && input === 'touch' && (used !== 'touch' || field.waiting));
+      const comes = input === 'touch' && (field.waiting || (beside && used !== 'touch'));
+      const needsFocus = used === 'gamepad' || comes;
       if (used !== input) use(input);
-      if (needsFocus) field.focus();
+      if (needsFocus) field.focus(false, beside ? undefined : (field.input.selectionStart ?? undefined));
       field.wait(false);
     },
     /** The browser's own way out, such as a phone's Back. */

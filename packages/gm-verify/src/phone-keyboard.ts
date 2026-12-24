@@ -219,12 +219,13 @@ export class PhoneKeyboard {
     return this.shown?.field.text;
   }
 
-  /** Taps a place of the page. A place under the keyboard cannot be tapped. */
-  async tap(target: Locator): Promise<void> {
+  /** Taps a place of the page, quickly or with a finger that rests. A place under the keyboard cannot be tapped. */
+  async tap(target: Locator, { slow = false } = {}): Promise<void> {
     const box = await target.boundingBox();
     if (!box) throw new Error('There is nothing to tap');
     const y = box.y + box.height / 2;
     if (this.shown && y >= this.layout().top) throw new Error('The keyboard covers what the player wants to tap');
+    if (slow) await target.evaluate(() => (window.__ogmPhone!.slow = true));
     await this.touch(box.x + box.width / 2, y);
   }
 

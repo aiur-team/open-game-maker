@@ -94,11 +94,16 @@ export function createTextEntryField(document: Document, options: TextEntryField
     get waiting() {
       return field.hasAttribute('data-waiting');
     },
+    /** Leaves the keys, with the caret at the end for when they come back. */
+    rest() {
+      input.setSelectionRange(input.value.length, input.value.length);
+      input.blur();
+    },
     /** Takes the player's keys. An iPhone opens its keyboard only for a field that gets the focus within a tap. */
-    focus(select = false) {
+    focus(select = false, caret = input.value.length) {
       input.blur();
       input.focus({ preventScroll: true });
-      input.setSelectionRange(select ? 0 : input.value.length, input.value.length);
+      input.setSelectionRange(select ? 0 : caret, select ? input.value.length : caret);
     },
   };
 }
