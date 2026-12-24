@@ -52,6 +52,7 @@ type ThreadStore = {
   loaded: boolean;
   open: boolean;
   pointed: Pointed | undefined;
+  draft: string;
   voice: boolean;
   setOpen(open: boolean): void;
 };
@@ -65,6 +66,7 @@ export const useThreadStore = create<ThreadStore>()((set) => ({
   loaded: false,
   open: false,
   pointed: undefined,
+  draft: '',
   voice: false,
   setOpen: (open) => set({ open }),
 }));
@@ -84,6 +86,13 @@ export function openThreadPointing(pointed: Pointed): void {
 
 export function clearPointed(): void {
   useThreadStore.setState({ pointed: undefined });
+}
+
+export function setThreadDraft(creatorId: string, draft: string): void {
+  const current = useThreadStore.getState();
+  if (!draft && current.owner !== creatorId) return;
+  own(creatorId);
+  if (useThreadStore.getState().draft !== draft) useThreadStore.setState({ draft });
 }
 
 // Whether this creator may use the thread at all: the API answers 403 for anyone but the instance owner, 503 when
@@ -120,6 +129,7 @@ function own(creatorId: string): void {
       after: 0,
       loaded: false,
       pointed: undefined,
+      draft: '',
     });
 }
 
@@ -334,14 +344,4 @@ export function shownText(message: ThreadMessage): string {
   return message.role === 'operator'
     ? message.text.replace(/\n*\[Sent from Open Game Maker: [^\]\n]*\]\s*$/u, '')
     : message.text;
-}
-
-// The thread's newest message as shown, for the Tasks page's folded chat bar (core #2197). Another account's thread
-// left in the store on this device shows nothing.
-export function useNewestThreadText(creatorId: string | undefined): string | undefined {
-  return useThreadStore((state) => {
-    if (creatorId === undefined || state.owner !== creatorId) return undefined;
-    const newest = threadMessages(state).at(-1);
-    return newest ? shownText(newest) || undefined : undefined;
-  });
 }
