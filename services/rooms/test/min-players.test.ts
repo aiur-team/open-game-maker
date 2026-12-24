@@ -33,6 +33,41 @@ describe('minPlayers', () => {
     await waitFor(() => room.state.epoch !== '', 'two players start the match');
   });
 
+  it('plays on below the minimum, and asks for it again at the rematch', async () => {
+    const room = await newRoom(harness.testServer, {
+      protocol: 2,
+      mode: 'per-seat',
+      maxPlayers: 2,
+      minPlayers: 2,
+      startLeadMs: 500,
+    });
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    const guest = await connect(harness.testServer, room, 'guest', 'player');
+    owner.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '', 'two players start the match');
+    const epoch = room.state.epoch;
+    await guest.leave();
+    await sleep(600);
+    expect(room.state.epoch).toBe(epoch);
+
+    owner.send('net.end.request', { epoch });
+    await waitFor(() => room.state.epoch === '', 'the match ends');
+    await sleep(1_100);
+    owner.send('net.start.request', { force: true });
+    await sleep(100);
+    expect(room.state.epoch).toBe('');
+    await connect(harness.testServer, room, 'guest', 'player');
+    await sleep(1_100);
+    owner.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '', 'the rematch starts with both');
+  });
+
+  /* A client reads the state by position, so one that was built before or after this field must find the same fields. */
+  it('stays out of the state that every client decodes', async () => {
+    const room = await newRoom(harness.testServer, { protocol: 2, mode: 'per-seat', maxPlayers: 2, minPlayers: 2 });
+    expect(room.state.toJSON()).not.toHaveProperty('minPlayers');
+  });
+
   it('lets one player start when the game names no minimum', async () => {
     const room = await newRoom(harness.testServer, { protocol: 2, mode: 'per-seat', maxPlayers: 2 });
     const owner = await connect(harness.testServer, room, 'owner', 'owner');

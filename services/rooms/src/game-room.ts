@@ -130,6 +130,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private spectatorsPolicy: 'off' | 'on' = 'off';
   private pauseOnDisconnect = true;
   private authorityMode = 'host';
+  /** Kept out of the synced state: a field there shifts the ones after it for a client of another version. */
+  private minPlayers = 1;
   private startLeadMs: number = LIMITS_V2.startLeadMs;
   private readonly rejoinTimers = new Map<number, { clear(): void }>();
   private kept!: KeptSeats;
@@ -209,6 +211,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const silentMs = this.timings.seatSilentSec * 1_000;
     this.silence = new SilentSeats(Math.max(shortWaitMs(this.timings), silentMs), silentMs);
     const maxPlayers = Math.min(Math.max(Math.floor(options.maxPlayers), 1), LIMITS.maxPlayersCeiling);
+    this.minPlayers = Math.min(Math.max(options.minPlayers ?? 1, 1), maxPlayers);
     this.autoDispose = false;
     this.maxClients = 128;
     this.patchRate = 20;
@@ -224,7 +227,6 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         pin: { gameId: options.gameId, branchId: options.branchId, buildId: options.buildId },
         ownerId: options.ownerId,
         maxPlayers,
-        minPlayers: options.minPlayers,
         initialPhase: this.initialPhase,
         protocol: options.protocol ?? PROTOCOL_VERSION_V1,
         teams: this.teamsPolicy,
@@ -976,7 +978,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (elected !== undefined) this.state.primarySeat = elected;
     if (seat.seat !== this.state.primarySeat) return this.drop(client, 'net.start.request', 'NOT_PRIMARY');
     if (this.state.epoch !== '') return this.drop(client, 'net.start.request', 'EPOCH_ACTIVE');
-    if (!canStart(seatsSnapshot(this.state), this.state.minPlayers, force))
+    if (!canStart(seatsSnapshot(this.state), this.minPlayers, force))
       return this.drop(client, 'net.start.request', 'NOT_READY');
 
     const preEpochPauser = this.matchAwayHolds.size > 0 ? this.state.matchPausedBy : '';

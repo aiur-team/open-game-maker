@@ -16,7 +16,7 @@ import {
 } from './game-manifest-fields.js';
 import { viewIdSchema } from './input.js';
 import { gameInputSchema } from './game-input.js';
-import { roomManifestFields } from './net.js';
+import { builtRoomManifestFields, roomManifestFields } from './net.js';
 import { importedSaveManifestFields } from './imported-saves.js';
 import { ownedDataSchema } from './owned-data.js';
 import { portableManifestSchema } from './portable.js';
@@ -191,8 +191,7 @@ export const builtGameManifestSchema = gameManifestSchema.extend({
   /** A core that predates the field never checked it, and a bad declaration must not stop the game from loading. */
   editorCategories: compatibleManifestField(gameManifestSchema.shape.editorCategories),
   credits: compatibleManifestField(gameManifestSchema.shape.credits),
-  maxPlayers: compatibleManifestField(gameManifestSchema.shape.maxPlayers),
-  lobbyInGame: compatibleManifestField(gameManifestSchema.shape.lobbyInGame),
+  ...builtRoomManifestFields,
   assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
   portable: compatibleManifestField(gameManifestSchema.shape.portable),
 });

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { compatibleManifestField } from './game-manifest-fields.js';
 import { MAX_PLAYERS } from './input.js';
 import { ClientMessageSchema, InputFrameSchema, LIMITS_V2, RoomStateSchema, ServerMessageSchema } from './room.js';
 
@@ -52,6 +53,13 @@ export const roomManifestFields = {
   minPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
   /** The game's own lobby shows the players, Ready and Start, so the app leaves its room panel out. */
   lobbyInGame: z.boolean().optional(),
+};
+
+/** The same fields in a build whose core may have never checked them. */
+export const builtRoomManifestFields = {
+  maxPlayers: compatibleManifestField(roomManifestFields.maxPlayers),
+  minPlayers: compatibleManifestField(roomManifestFields.minPlayers),
+  lobbyInGame: compatibleManifestField(roomManifestFields.lobbyInGame),
 };
 
 export const TeamPolicySchema = z.enum(['none', 'alternate']);

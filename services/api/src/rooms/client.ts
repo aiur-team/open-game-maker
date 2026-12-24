@@ -49,7 +49,11 @@ export async function createRelayRoom(
   body: CreateRelayRoom,
   fetchImpl: typeof fetch,
 ): Promise<{ roomId: string }> {
-  const response = await request(deps, '/internal/rooms', body, fetchImpl);
+  let response = await request(deps, '/internal/rooms', body, fetchImpl);
+  if (response.status === 400 && body.minPlayers !== undefined) {
+    // A rooms server that is older than the API refuses a field it does not know.
+    response = await request(deps, '/internal/rooms', { ...body, minPlayers: undefined }, fetchImpl);
+  }
   if (!response.ok) throw new HttpError(503, 'rooms_unavailable');
   const result = (await response.json().catch(() => null)) as { roomId?: unknown } | null;
   if (typeof result?.roomId !== 'string' || result.roomId.length === 0) {

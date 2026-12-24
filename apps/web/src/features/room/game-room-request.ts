@@ -2,6 +2,7 @@ import { PROTOCOL_VERSION, gameToHostSchema, type AuthorityMode, type Envelope }
 import { api } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
 import { joinRefusal } from '../../net/room-answer';
+import { createRoom } from './create-room';
 import type { CreatedRoom } from './InviteButton';
 import { roomInviteReference } from './invite-reference';
 import { rejectionAction } from './RoomEntry';
@@ -54,20 +55,20 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
     if (options.roomId) throw new Error('Already in a room');
     if (request.t === 'net.room.create') {
       if (!options.buildId) throw new Error('Game build unavailable');
-      const room = await api<CreatedRoom>(`/games/${encodeURIComponent(options.gameId)}/rooms`, {
-        method: 'POST',
-        signal,
-        json: {
+      const room = await createRoom(
+        options.gameId,
+        {
           branchId: options.branchId,
           buildId: options.buildId,
           maxPlayers: request.payload.maxPlayers,
-          ...(options.minPlayers === undefined ? {} : { minPlayers: options.minPlayers }),
+          minPlayers: options.minPlayers,
           protocol: PROTOCOL_VERSION,
           requireMatch: true,
           initialPhase: 'playing',
           ...(options.authorityMode ? { mode: options.authorityMode } : {}),
         },
-      });
+        signal,
+      );
       const invitation = await api<{ url: string }>(`/rooms/${encodeURIComponent(room.roomId)}/invites`, {
         method: 'POST',
         signal,
