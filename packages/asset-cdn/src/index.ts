@@ -19,8 +19,9 @@ export {
   frameObjects,
   publishCardFiles,
   publishFrameObjects,
+  updateReport,
 } from './frame.js';
-export type { BuildRef, FrameFile, FrameList } from './frame.js';
+export type { BuildRef, FrameFile, FrameList, UpdateReport } from './frame.js';
 export { collectObjects, DEFAULT_GRACE_DAYS, readLedger, updateLedger, writeLedger } from './ledger.js';
 export type { GcLine, Ledger } from './ledger.js';
 export { monthToDateCost, reportLines, storageReport } from './report.js';
