@@ -12,9 +12,5 @@
     "reason": "Tests can show a game asks the app for its text, but only a real phone and computer show which input the player gets."
   },
   "status": "active",
-  "compatible_with": [
-    "text-entry-letters-controller-only",
-    "single-text-field",
-    "keyboard-never-covers"
-  ]
+  "compatible_with": ["text-entry-letters-controller-only", "single-text-field", "keyboard-never-covers"]
 }
