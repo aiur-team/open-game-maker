@@ -17,7 +17,7 @@ export default defineConfig(config, {
     },
     {
       name: 'phone-chat',
-      testMatch: '**/app-switch-chat.spec.ts',
+      testMatch: ['**/app-switch-chat.spec.ts', '**/bug-report-chat-menu.spec.ts'],
       use: { ...devices['iPhone 13'], browserName: 'webkit', launchOptions: { args: [] } },
     },
   ],
