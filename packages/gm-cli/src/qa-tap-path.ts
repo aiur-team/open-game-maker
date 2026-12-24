@@ -94,6 +94,8 @@ export async function tapGameStep(page: Page, game: GameFrame, text: string, tim
       x: Math.min(box.width - 0.01, box.width * Number(coordinates[1])),
       y: Math.min(box.height - 0.01, box.height * Number(coordinates[2])),
     },
+    /* A game that takes touches has OGM's touch surface over it, which passes a finger's tap on. */
+    force: true,
     timeout,
   });
 }

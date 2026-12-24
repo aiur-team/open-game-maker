@@ -173,6 +173,17 @@ it('taps the letters of an app from before #3833, which has no field', async () 
   expect(await page.locator('#said').textContent()).toBe('JO ANN');
 });
 
+it("taps a spot of the picture through OGM's touch surface, as a finger does", async () => {
+  const page = await blankPhone();
+  const canvas = '<body style=margin:0><canvas width=300 height=200 style=display:block></canvas>';
+  await page.setContent(
+    `<body style="margin:0"><div class="game-frame"><iframe style="border:0;width:300px;height:200px" srcdoc="${canvas}"></iframe></div>
+    <div data-ogm-touch-surface style="position:fixed;inset:0" onpointerdown="said.append(Math.round(event.clientX) + ',' + Math.round(event.clientY))"></div><pre id="said"></pre>`,
+  );
+  await tapGameStep(page, frameOf(page), '@0.5,0.25', 3_000);
+  expect(await page.locator('#said').textContent()).toBe('150,50');
+});
+
 it('fails a new game that never asks for the name, as a tap that timed out', async () => {
   const page = await open({ asks: 'never' });
   await expect(walk(page, 'host:confirm>host:done', 1_500)).rejects.toThrow(TIMED_OUT);
