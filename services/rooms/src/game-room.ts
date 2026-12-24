@@ -612,8 +612,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       const left = awayFromAll(grant.sub, this.clients);
       if (left && !this.matchAwayHolds.has(grant.sub)) this.pauseMatch(left, true);
       // A page joins anew before its old connection counts as dead, and a pause may have waited for that one alone.
-      this.prepareMatchWhenPositionsReady();
-      return this.resumeMatchWhenPrepared();
+      return this.stopOrResumeWhenReady();
     }
     markOffline(seat);
     syncMembersFromSeats(this.state);
@@ -700,10 +699,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const seat = this.isV2 ? this.seatFor(client) : undefined;
     if (seat === undefined || seat.forfeited) return;
     if (away) client.userData = { ...client.userData, away };
-    if (isLeftBehind(client, this.clients)) {
-      this.prepareMatchWhenPositionsReady();
-      return this.resumeMatchWhenPrepared();
-    }
+    if (isLeftBehind(client, this.clients)) return this.stopOrResumeWhenReady();
     if (away) {
       // Not again: a page that nobody looks at also says so each time it has lost its connection.
       if (!this.matchAwayHolds.has(seat.userId)) this.matchAwayHolds.set(seat.userId, Date.now());
@@ -856,8 +852,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (allowed) this.matchResumeRequested = true;
     if (allowed) late.forEach((userId) => this.sendAwayLate(userId));
     if (this.matchAwayHolds.size > 0 || !this.matchResumeRequested || occupied.some((row) => !row.connected)) return;
-    this.prepareMatchWhenPositionsReady();
-    this.resumeMatchWhenPrepared();
+    this.stopOrResumeWhenReady();
   }
 
   private acknowledgeMatchPause(client: Client, epoch: string, tick: number): void {
@@ -871,6 +866,11 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     )
       return;
     this.matchPauseAcks.add(client.sessionId);
+    this.resumeMatchWhenPrepared();
+  }
+
+  private stopOrResumeWhenReady(): void {
+    this.prepareMatchWhenPositionsReady();
     this.resumeMatchWhenPrepared();
   }
 
@@ -944,6 +944,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private loseSeat(seat: SeatState, why: 'late' | 'left' | 'sent-out'): void {
     this.matchAwayHolds.delete(seat.userId);
     this.cancelRejoinTimer(seat.seat);
+    /* The others may have waited for this seat's input, so their time to stop counts from now. */
+    if (this.matchUsesBarrier && this.state.matchPausedBy && this.state.pausedAt !== 0) this.armMatchAckTimeout();
     if (why !== 'sent-out') this.kept.remember(seat, why === 'left');
     if (this.state.epoch === '' && why !== 'sent-out') {
       freeSeat(seat, teamOf(seat.seat, this.teamsPolicy));
@@ -957,8 +959,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (why === 'late' && this.state.epoch !== '' && nobodyPlays(this.state)) return this.endEpoch();
     this.broadcastSeats();
     this.requestResumeIfPauserForfeited();
-    this.prepareMatchWhenPositionsReady();
-    this.resumeMatchWhenPrepared();
+    this.stopOrResumeWhenReady();
     this.resumeIfReady();
   }
 
@@ -1013,8 +1014,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
           this.state.matchPauseName = '';
           this.pauseSeat(pauser, false, () => !pauser.forfeited);
           this.matchResumeRequested = resumeRequested;
-          this.prepareMatchWhenPositionsReady();
-          this.resumeMatchWhenPrepared();
+          this.stopOrResumeWhenReady();
         },
         Math.max(0, minted.startAt - Date.now()),
       );
