@@ -211,6 +211,19 @@ describe('records and grants', () => {
   });
 });
 
+describe('without host grants', () => {
+  it('reports misuse of a source even when the host grants are missing', () => {
+    const base = asset('t3:game/art/base', {}, { rights: rights({ uses: ['in-game'] }) });
+    const mock = asset('t3:game/art/mock', { inputs: [input(base.id, { role: 'reference', pin: base.sha256 })] });
+    expect(check([base, mock], { grants: undefined })).toEqual([
+      `${base.id}: rights grants are unavailable on this host`,
+      `${mock.id}: source ${base.id} fails provenance verification`,
+      `${mock.id}: ${base.id} rights do not allow style-reference`,
+      `${mock.id}: rights grants are unavailable on this host`,
+    ]);
+  });
+});
+
 describe('inputs and lineage', () => {
   it('fails closed on a no-derivatives input, an unknown source and a changed sha', () => {
     const nd = asset('t3:game/art/nd', { kind: 'derivative', inputs: [input(ND_PACK)] }, { derived_from: [ND_PACK] });
@@ -269,17 +282,6 @@ describe('inputs and lineage', () => {
     expect(check([legacy, recolour])).toEqual([
       `${base.id}: has no provenance record, so its rights cannot be verified`,
       `${recolour.id}: source ${base.id} fails provenance verification`,
-    ]);
-  });
-
-  it('reports misuse of a source even when the host grants are missing', () => {
-    const base = asset('t3:game/art/base', {}, { rights: rights({ uses: ['in-game'] }) });
-    const mock = asset('t3:game/art/mock', { inputs: [input(base.id, { role: 'reference', pin: base.sha256 })] });
-    expect(check([base, mock], { grants: undefined })).toEqual([
-      `${base.id}: rights grants are unavailable on this host`,
-      `${mock.id}: source ${base.id} fails provenance verification`,
-      `${mock.id}: ${base.id} rights do not allow style-reference`,
-      `${mock.id}: rights grants are unavailable on this host`,
     ]);
   });
 
