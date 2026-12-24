@@ -99,8 +99,7 @@ export async function readPublishInventory(game: string, allowPrivateAudience = 
 
 /**
  * Real publish refuses every agent-made asset whose provenance record no host grant clears for this game folder and
- * its actual audience (#3215). Legacy compatibility exceptions apply to check reports only, never here. A caller
- * staging from a snapshot names the snapshot directory after the game folder.
+ * its actual audience (#3215). A caller staging from a snapshot names the snapshot directory after the game folder.
  */
 export async function readCheckedPublishInventory(
   inventoryRoot: string,
