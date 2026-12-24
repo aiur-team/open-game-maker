@@ -15,6 +15,7 @@ import { isMarkedCreating, pendingCreationStep, wizardStillFinishing } from '../
 import type { Actor } from '@ogm/policy';
 import { sessionDisplayName } from '../auth/principal.js';
 import { gameAccesses } from './access-batch.js';
+import { memberGames } from './member-games.js';
 import { livePromotion, promotionResponse } from '../promotions/store.js';
 
 export type GameRow = typeof schema.games.$inferSelect;
@@ -163,6 +164,7 @@ export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.
                   .from(schema.gameEarlyAccess)
                   .where(eq(schema.gameEarlyAccess.userId, actor.userId)),
               ),
+              inArray(schema.games.id, memberGames()),
               inArray(
                 schema.games.id,
                 db
@@ -180,6 +182,7 @@ export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.
 
 export function hasGameGrant(db: Db, gameId: string, userId: string): boolean {
   return (
+    memberGames().includes(gameId) ||
     Boolean(
       db
         .select({ gameId: schema.gameGrants.gameId })
