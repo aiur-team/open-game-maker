@@ -62,7 +62,7 @@ describe('UI library catalogue', () => {
     expect(document.querySelectorAll('.ui-specimen')).toHaveLength(demos.length);
   });
 
-  it('demos Play as a triangle-only circle and a ▶ Play pill', () => {
+  it('demos Play as a triangle-only circle and a triangle-only pill', () => {
     render(
       <MemoryRouter>
         <UiLibrary />
@@ -75,7 +75,8 @@ describe('UI library catalogue', () => {
     expect(enabled).toBeEnabled();
     expect(disabled).toBeDisabled();
     const pill = controls.find((control) => control.classList.contains('ogm-glass-button'))!;
-    expect([pill.matches(':enabled'), enabled!.textContent, pill.textContent]).toEqual([true, '', 'Play']); /* #3406 */
+    expect([pill.matches(':enabled'), enabled!.textContent, pill.textContent]).toEqual([true, '', '']); /* #4101: the triangle, never the word */
+    expect(pill.querySelector('svg')).not.toBeNull();
   });
 
   it('switches every specimen to the chosen backdrop and width', () => {
