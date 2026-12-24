@@ -93,6 +93,7 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-verify | Checking behavior, visuals, accessibility, performance, or evidence. |
 | gm-qa | QA-ing a hosted build like a player: phone and desktop, journeys, rooms across devices, report. |
 | gm-qa-multiplayer | Playing a complete two-account match with crossed-state evidence and a side-by-side clip. |
+| gm-qa-mobile | Typing and on-screen controls on a real Android phone, before a change players touch on a phone is done. |
 | gm-playtest | Before every Play link: the playtest pass on each playable rung, and the playtest notes a round ships with. |
 | gm-game-feel | Hit feedback, juice and controls feel: hit-stop, flash, shake, knockback, haptics, by tier. |
 | gm-combat | Attacks, defence, enemies, damage, i-frames, attack tokens and fair difficulty. |

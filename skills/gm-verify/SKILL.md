@@ -22,6 +22,7 @@ unchecked unless they were actually checked.
 - Run the game's whole test suite before marking ready, never a selection.
 - Test controls, camera, editor operations, save and resume, migration, publish and failure behaviour, not just boot
   (spec v0.4).
+- A change players touch on a phone, and any text box, passes `gm-qa-mobile` (a real Android phone and its keyboard) first.
 - AI screenshot judging is advisory, except narrowly validated binary failures such as a blank screen or unreadable
   text (spec v0.4).
 - A change to a gate or tool (`gm look check`, `gm check`, the SDK, capture) is run against a real published game's dist and
