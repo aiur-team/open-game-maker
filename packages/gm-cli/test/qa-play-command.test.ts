@@ -877,17 +877,20 @@ describe('qa play-check published build', () => {
               return found;
             },
             frameLocator: vi.fn(() => ({
-              getByText: () => ({
-                filter: () => ({
-                  first: () => ({
-                    isVisible: async () => true,
-                    tap: async () => {
-                      if (brokenScreen) return;
-                      throw detachedTap();
-                    },
-                  }),
-                }),
-              }),
+              getByRole: () => undefined,
+              getByText: () => {
+                const button = {
+                  or: () => button,
+                  filter: () => button,
+                  first: () => button,
+                  isVisible: async () => true,
+                  tap: async () => {
+                    if (brokenScreen) return;
+                    throw detachedTap();
+                  },
+                };
+                return button;
+              },
             })),
             locator: (selector: string) =>
               selector === '.game-frame'
