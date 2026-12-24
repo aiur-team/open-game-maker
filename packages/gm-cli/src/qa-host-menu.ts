@@ -3,11 +3,12 @@ import { reachTitle } from './qa-title.js';
 
 /**
  * The app's Menu button must show over the game and take a tap. A stored match can come back under the app's menu, which
- * takes that button's place, so this leaves the match first; the button alone gives the verdict.
+ * takes that button's place, so this leaves the match first; the button alone gives the verdict. A game without a title
+ * has no first step.
  */
 export async function checkHostMenu(
   page: Parameters<typeof reachTitle>[0],
-  first: string,
+  first: string | undefined,
   pastDeadline: () => boolean,
   { titleMs = 45_000, tapMs = 30_000 } = {},
 ): Promise<void> {

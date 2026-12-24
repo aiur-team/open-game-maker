@@ -24,13 +24,14 @@ export function forgetAway(): void {
 /**
  * Wait until a player could take the first step from the title: its button shows, with no loading picture and no menu
  * over it. A match that the player's stored save brings back opens paused under the app's menu, whose Restart leads to
- * the title. False if the title doesn't come in time.
+ * the title. Without a first step the game itself has to be there. False if the title doesn't come in time.
  */
-export async function reachTitle(page: Page, first: string, timeoutMs: number): Promise<boolean> {
+export async function reachTitle(page: Page, first: string | undefined, timeoutMs: number): Promise<boolean> {
   const game = page.frameLocator('.game-frame iframe');
-  const button = /^(?:@|host:|type:)/u.test(first)
-    ? undefined
-    : game.getByText(first, { exact: true }).filter({ visible: true }).first();
+  const button =
+    first === undefined || /^(?:@|host:|type:)/u.test(first)
+      ? undefined
+      : game.getByText(first, { exact: true }).filter({ visible: true }).first();
   const restart = page.locator(RESTART).filter({ visible: true }).first();
   let since: number | undefined;
   for (const end = Date.now() + timeoutMs; Date.now() < end; await page.waitForTimeout(200)) {
