@@ -40,6 +40,7 @@ export async function bootLoveGame(options: {
   const hasPointer = Object.values(sets).some((set) => set.pointer);
   const hasTouch = Object.values(sets).some((set) => set.touchEvents);
   let externalHost: HostApi['external'];
+  let entryHost: HostApi['textEntry'];
   let typing = false;
   const adapter = createEmscriptenGameAdapter(config, manifest, (raw, host, bootOptions) =>
     bootEmscripten(raw, host, {
@@ -50,6 +51,7 @@ export async function bootLoveGame(options: {
           receive(request);
         }),
       onTextInputActive: loveControls.setTextInputActive,
+      askText: (request) => (entryHost ? entryHost.open(request) : Promise.resolve(null)),
     }),
   );
   adapter.input.types = (event) => typing && typedKey(event) !== undefined;
@@ -63,6 +65,7 @@ export async function bootLoveGame(options: {
   adapter.start = (context) => {
     if (context.host.controls) stopControls = loveControls.attach(context.host.controls);
     externalHost = context.host.external;
+    entryHost = context.host.textEntry;
     return start(context);
   };
   adapter.dispose = () => {
@@ -75,6 +78,7 @@ export async function bootLoveGame(options: {
         dispose();
       } finally {
         externalHost = undefined;
+        entryHost = undefined;
         try {
           stopControls?.();
         } finally {

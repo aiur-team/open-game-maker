@@ -258,6 +258,7 @@ export function createTextInput(
   touch?.addEventListener?.('change', sync);
   const stopKeyboard = canvas && listenToKeyboard(page, canvas, sink, () => (paused ? undefined : !!requested));
   return {
+    touchscreen: () => Boolean(touch?.matches),
     // Keep the input low in the viewport even when the requested game rect is high.
     request(rect: ExternalTextInputRequest['rect']) {
       requested = rect;
@@ -277,5 +278,31 @@ export function createTextInput(
       touch?.removeEventListener?.('change', sync);
       sync();
     },
+  };
+}
+
+/**
+ * The host's own entry for a field the game declared: it types the name and ends it with Enter, as a keyboard would.
+ * Cancelling leaves the game's field as it was. One entry is open at a time.
+ */
+export function askHostText(
+  ask: (options: NonNullable<ExternalTextInputRequest['options']>) => Promise<string | null>,
+  sink: TextSink,
+) {
+  let asking = false;
+  return (options: NonNullable<ExternalTextInputRequest['options']>): void => {
+    if (asking) return;
+    asking = true;
+    void ask(options).then(
+      (value) => {
+        asking = false;
+        if (value === null) return;
+        sink.text(value);
+        sink.tapKey('Enter');
+      },
+      () => {
+        asking = false;
+      },
+    );
   };
 }

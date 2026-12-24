@@ -7,7 +7,7 @@ import type { ShimHostV1 } from '../shim-core/index.js';
 import { beginWasmStartup } from '../shim-core/startup.js';
 import { observeFirstFrame } from '../shim-core/web/first-frame.js';
 import { createKeyInput } from '../shim-core/web/keys.js';
-import { createTextInput } from '../shim-core/web/text-input.js';
+import { askHostText, createTextInput } from '../shim-core/web/text-input.js';
 import { emscriptenFiles, PREBUILT_MAX_PAYLOAD_BYTES, type EmscriptenPrebuiltConfigV1 } from './config.js';
 import { capturePrebuiltAudio } from './prebuilt-audio.js';
 import { heldKeys, isPress, prebuiltKeys } from './prebuilt-keys.js';
@@ -47,6 +47,11 @@ export interface PrebuiltBootOptions {
   /** Subscribe to the preset's validated text-input activation requests. */
   listenTextInput?(receive: (request: ExternalTextInputRequest) => void): () => void;
   onTextInputActive?(active: boolean): void;
+  /**
+   * The host's own text entry, for a field the game declared. A touchscreen takes the game's request to it: a host that
+   * forwards touches never gives the frame the tap an iPhone needs before it shows its keyboard (#4014).
+   */
+  askText?(options: NonNullable<ExternalTextInputRequest['options']>): Promise<string | null>;
   fitViewport?(view: Viewport): ReturnType<typeof fitEmscriptenViewport>;
   /** Invoke main explicitly after initialization and verify its status. */
   manualMain?: boolean;
@@ -148,12 +153,14 @@ class PrebuiltSession {
       this.input.setPaused(false);
       if (options.listenTextInput) {
         const textInput = createTextInput(window, this.input, options.onTextInputActive, canvas);
+        const ask = options.askText && askHostText(options.askText, this.input);
         this.textInput = textInput;
         this.unsubs.push(() => textInput.dispose());
         this.unsubs.push(
           options.listenTextInput((request) =>
             this.guard(() => {
-              if (request.enabled) textInput.request(request.rect);
+              if (request.enabled && request.options && ask && textInput.touchscreen()) ask(request.options);
+              else if (request.enabled) textInput.request(request.rect);
               else textInput.release();
             }),
           ),

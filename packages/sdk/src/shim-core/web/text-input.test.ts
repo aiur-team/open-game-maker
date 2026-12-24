@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { createTextInput } from './text-input.js';
+import { askHostText, createTextInput } from './text-input.js';
 
 const rect = { x: 10, y: 20, width: 200, height: 40 };
 const selector = '[data-ogm-text-input]';
@@ -284,4 +284,36 @@ it('does not restore focus while pausing or disposing', () => {
   input.request(rect);
   input.dispose();
   expect(document.activeElement).toBe(document.body);
+});
+
+// A host that forwards touches never gives the frame the tap an iPhone needs, so the host's entry types for the game.
+it("types the host entry's name into the game and ends it with Enter", async () => {
+  const sink = { text: vi.fn(), tapKey: vi.fn() };
+  const ask = vi.fn().mockResolvedValue('Ada');
+  askHostText(ask, sink)({ kind: 'name', maxLength: 16 });
+  await vi.waitFor(() => expect(sink.tapKey).toHaveBeenCalledWith('Enter'));
+  expect(ask).toHaveBeenCalledWith({ kind: 'name', maxLength: 16 });
+  expect(sink.text).toHaveBeenCalledWith('Ada');
+});
+
+it('leaves the game as it was when the entry is cancelled, and opens one entry at a time', async () => {
+  const sink = { text: vi.fn(), tapKey: vi.fn() };
+  let close: (value: string | null) => void = () => undefined;
+  const ask = vi.fn(() => new Promise<string | null>((resolve) => (close = resolve)));
+  const open = askHostText(ask, sink);
+  open({ kind: 'name', maxLength: 16 });
+  open({ kind: 'name', maxLength: 16 });
+  expect(ask).toHaveBeenCalledTimes(1);
+  close(null);
+  await vi.waitFor(() => {
+    open({ kind: 'name', maxLength: 16 });
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+  expect(sink.text).not.toHaveBeenCalled();
+  expect(sink.tapKey).not.toHaveBeenCalled();
+});
+
+it('reports whether the device has a touchscreen', () => {
+  expect(setup(true).input.touchscreen()).toBe(true);
+  expect(setup(false).input.touchscreen()).toBe(false);
 });
