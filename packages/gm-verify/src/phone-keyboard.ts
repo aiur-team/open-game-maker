@@ -81,20 +81,23 @@ type Bubble = { of: string; signs: string };
 
 /** What the keyboard does to the field in the page, as the phone's own system does it. */
 class PhoneTyping {
-  /** The word that Android still composes. */
+  /** The last word, as the keyboard remembers it. The page may have changed it meanwhile. */
   private word = '';
+  /** The end of it that Android still composes. */
+  private composed = '';
   private readonly sessions = new Map<Frame, CDPSession>();
 
   constructor(
     private readonly page: Page,
     private readonly ios: boolean,
+    private readonly composes?: boolean,
   ) {}
 
   forget(): void {
-    this.word = '';
+    this.word = this.composed = '';
   }
 
-  async insert(frame: Frame, text: string): Promise<void> {
+  async insert(frame: Frame, text: string, plain: boolean): Promise<void> {
     if (this.ios) {
       await frame.evaluate((text) => {
         if (window.__ogmPhone!.press(text, text.toUpperCase().charCodeAt(0))) window.__ogmPhone!.insert(text);
@@ -102,29 +105,44 @@ class PhoneTyping {
       return;
     }
     const client = await this.session(frame);
-    if (!/[\p{L}'-]/u.test(text)) {
-      await this.endWord(frame);
-      await this.androidKey(client);
-      await client.send('Input.insertText', { text });
-      return;
-    }
-    this.word += text;
+    const inWord = /[\p{L}'-]/u.test(text);
+    if (!inWord) await this.endWord(frame);
+    this.word = inWord ? this.word + text : '';
     await this.androidKey(client);
-    const end = this.word.length;
-    await client.send('Input.imeSetComposition', { text: this.word, selectionStart: end, selectionEnd: end });
+    if (!inWord || !(this.composes ?? !plain)) return void (await client.send('Input.insertText', { text }));
+    this.composed += text;
+    const end = this.composed.length;
+    await client.send('Input.imeSetComposition', { text: this.composed, selectionStart: end, selectionEnd: end });
   }
 
   async erase(frame: Frame): Promise<void> {
     await this.endWord(frame);
+    this.word = this.word.slice(0, -1);
     if (!this.ios) await this.androidKey(await this.session(frame));
     await frame.evaluate((android) => {
       if (android || window.__ogmPhone!.press('Backspace', 8)) window.__ogmPhone!.erase(android);
     }, !this.ios);
   }
 
+  /** A phone sets a space behind the word that it offered. */
   async replaceWord(frame: Frame, text: string): Promise<void> {
-    await this.endWord(frame);
-    await frame.evaluate((text) => window.__ogmPhone!.replaceWord(text), text);
+    if (this.ios) {
+      await frame.evaluate((text) => window.__ogmPhone!.replaceWord(text), text);
+      return this.insert(frame, ' ', true);
+    }
+    const client = await this.session(frame);
+    if (this.composed && this.composed === this.word) await client.send('Input.insertText', { text });
+    else {
+      await this.endWord(frame);
+      // Gboard changes only the end that differs, counted in the letters that it remembers.
+      let same = 0;
+      while (same < text.length && this.word[same] === text[same]) same++;
+      for (let left = this.word.length - same; left > 0; left--)
+        await frame.evaluate(() => window.__ogmPhone!.erase(true));
+      if (same < text.length) await client.send('Input.insertText', { text: text.slice(same) });
+    }
+    this.forget();
+    await client.send('Input.insertText', { text: ' ' });
   }
 
   async enter(frame: Frame): Promise<void> {
@@ -136,8 +154,8 @@ class PhoneTyping {
   }
 
   private async endWord(frame: Frame): Promise<void> {
-    const text = this.word;
-    this.word = '';
+    const text = this.composed;
+    this.composed = '';
     if (text) await (await this.session(frame)).send('Input.insertText', { text });
   }
 
@@ -173,8 +191,9 @@ export class PhoneKeyboard {
   constructor(
     private readonly page: Page,
     private readonly platform: PhonePlatform,
+    composes?: boolean,
   ) {
-    this.typing = new PhoneTyping(page, platform === 'ios');
+    this.typing = new PhoneTyping(page, platform === 'ios', composes);
   }
 
   /** The page says which field has the keyboard now. */
@@ -240,7 +259,7 @@ export class PhoneKeyboard {
     for (let left = times; left > 0; left--) await this.tapKey('delete');
   }
 
-  /** The phone offers another word for the last one, and the player takes it. */
+  /** The phone offers another word for the last one, and the player takes it, with the space that comes behind it. */
   async autocorrect(word: string): Promise<void> {
     this.open();
     this.suggestion = word;
@@ -326,7 +345,7 @@ export class PhoneKeyboard {
       await this.typing.replaceWord(frame, this.suggestion!);
       this.suggestion = undefined;
     } else {
-      await this.typing.insert(frame, id);
+      await this.typing.insert(frame, id, this.open().field.plain);
       this.shifted = false;
     }
     if (!this.shown) return;
@@ -339,14 +358,16 @@ export class PhoneKeyboard {
 /**
  * A phone's keyboard for a page with touch emulation. It opens only for a text field that the player taps, covers the
  * lower part of the screen, and types where its keys are tapped. Call it before the page is opened. In Chromium
- * (`android`) the letters come as compositions, in WebKit (`ios`) as an iPhone sends them.
+ * (`android`) the letters come as compositions, or one by one where the field wants no suggestions. `composes` settles
+ * that for keyboards that don't follow the field. In WebKit (`ios`) they come as an iPhone sends them.
  */
 export async function phoneKeyboard(
   context: BrowserContext,
   page: Page,
   platform: PhonePlatform,
+  composes?: boolean,
 ): Promise<PhoneKeyboard> {
-  const keyboard = new PhoneKeyboard(page, platform);
+  const keyboard = new PhoneKeyboard(page, platform, composes);
   await context.exposeBinding('__ogmPhoneKeyboard', async (source, field: PhoneField | null) => {
     if (source.page === page) await keyboard.follow(source.frame, field);
   });

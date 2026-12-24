@@ -154,6 +154,7 @@ export const TEXT_ENTRY_CSS = `
   white-space: pre;
 }
 .ogm-text-entry-echo span { display: flex; flex: none; align-items: center; margin-right: auto; }
+.ogm-text-entry-echo s { max-width: 2ch; overflow: hidden; opacity: 0.35; text-decoration: none; }
 .ogm-text-entry-echo i { flex: none; width: 4px; height: 1em; margin-inline: 2px; border-radius: 2px; background: var(--te-go); }
 .ogm-text-entry-echo[data-full] i { visibility: hidden; }
 .ogm-text-entry-letters .ogm-text-entry-echo,
