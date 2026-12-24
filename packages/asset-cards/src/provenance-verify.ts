@@ -230,8 +230,9 @@ export function verifyProvenance(check: ProvenanceCheck): ProvenanceFinding[] {
       const pin = pinFailure(input, files, source.path);
       if (pin) return [pin];
       if (active.size > MAX_DEPTH) return [`lineage of ${entry.id} is deeper than ${MAX_DEPTH}`];
-      if (!verifyEntry(source)) return [`source ${input.id} fails provenance verification`];
-      return inputFailures(check, entry, receipt, input, source);
+      /* Report misuse of a failing source too: core CI has no grants, so there every source fails. */
+      const failed = verifyEntry(source) ? [] : [`source ${input.id} fails provenance verification`];
+      return [...failed, ...inputFailures(check, entry, receipt, input, source)];
     }
     const lineage = cardLineage(check.sources, input.id);
     if (typeof lineage === 'string') return [lineage];

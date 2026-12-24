@@ -272,6 +272,17 @@ describe('inputs and lineage', () => {
     ]);
   });
 
+  it('reports misuse of a source even when the host grants are missing', () => {
+    const base = asset('t3:game/art/base', {}, { rights: rights({ uses: ['in-game'] }) });
+    const mock = asset('t3:game/art/mock', { inputs: [input(base.id, { role: 'reference', pin: base.sha256 })] });
+    expect(check([base, mock], { grants: undefined })).toEqual([
+      `${base.id}: rights grants are unavailable on this host`,
+      `${mock.id}: source ${base.id} fails provenance verification`,
+      `${mock.id}: ${base.id} rights do not allow style-reference`,
+      `${mock.id}: rights grants are unavailable on this host`,
+    ]);
+  });
+
   it('checks a reference input against style-reference, vision-input and the processing route', () => {
     const local = card('t1:local-pack/ref@v1', {
       license: 'LicenseRef-local',

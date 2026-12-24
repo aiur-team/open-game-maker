@@ -113,6 +113,7 @@ it('drops only host-library rights findings from the CI release verdict', () => 
   const kept: BoundaryVerdict['reasons'] = [
     { code: 'rights', detail: `${id}: source rights cannot be verified for t3:game/unknown` },
     { code: 'rights', detail: `${id}: provenance is unresolved: the source frame is unknown` },
+    { code: 'rights', detail: `t3:game/atlas: ${id} rights do not allow style-reference` },
     { code: 'rights', path: 'design/ui/assets/coin.png', detail: 'library assets must be referenced, not vendored' },
     { code: 'rights', path: 'assets.inventory.json', detail: 'asset inventory mismatch with the host library' },
     { code: 'secret', path: 'src/a.ts', detail: 'asset library verification is unavailable' },
@@ -121,6 +122,16 @@ it('drops only host-library rights findings from the CI release verdict', () => 
     allowed: false,
     reasons: kept,
   });
+});
+
+it('fails a game whose verdict is missing or refused', () => {
+  const pass: BoundaryVerdict = { allowed: true, reasons: [] };
+  const refused: BoundaryVerdict = { allowed: false, reasons: [{ code: 'rights', detail: 'inventory mismatch' }] };
+  expect(compatibilityBlocked(pass, pass)).toBe(false);
+  for (const failing of [undefined, refused]) {
+    expect(compatibilityBlocked(failing, pass)).toBe(true);
+    expect(compatibilityBlocked(pass, failing)).toBe(true);
+  }
 });
 
 it.skipIf(!gameCheckout)(

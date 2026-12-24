@@ -55,7 +55,7 @@ const hostLibraryReasons = [
   /: source rights cannot be verified for t[12]:/u,
   /: (?:the asset library cannot verify|.* has an ingredient the asset library cannot verify)/u,
   /: rights grants are unavailable on this host/u,
-  // Only repeats a failure of the source, which has its own finding: a real one still blocks the game.
+  // Only repeats that the source failed: its cause, and any misuse of the source, have their own findings.
   /: source t3:\S+ fails provenance verification/u,
 ];
 
