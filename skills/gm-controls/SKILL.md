@@ -5,6 +5,8 @@ description: Use when choosing the on-screen controls of a new game, screen by s
 
 # Choose a new game's controls
 
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm check controls`, `gm docs pattern`, `gm run`.
+
 **Never change an existing game's controls unless the creator asks.** This skill picks the defaults of a new game, or of
 a new screen. `gm-input` has the action list, the manifest fields and the rules every set follows.
 
