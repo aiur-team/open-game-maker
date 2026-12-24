@@ -7,7 +7,8 @@ import { expect, it, vi } from 'vitest';
 // Each encoder pass waits for the test to settle it. A build takes two passes: its card art, then the rest.
 type Pass = { finish: (value: Record<string, never>) => void; fail: (error: Error) => void };
 const passes = vi.hoisted(() => [] as Pass[]);
-vi.mock('../../src/builds/display-images.js', () => ({
+vi.mock('../../src/builds/display-images.js', async (original) => ({
+  ...(await original<object>()),
   makeDisplayImages: () => new Promise((finish, fail) => passes.push({ finish, fail })),
 }));
 const pass = async (index: number) => {
