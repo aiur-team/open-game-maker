@@ -11,7 +11,7 @@ export function authorizationResource(pathname: string): string {
         : parts[1] === 'a'
           ? parts.slice(1).join('/')
           : '';
-  if (/^__ogm_(?:frame_observer_v2|audio_output_v2|preview_bootstrap)\.js$/u.test(suffix)) return suffix;
+  if (/^__ogm_(?:frame_observer_v2|audio_output_v3|preview_bootstrap)\.js$/u.test(suffix)) return suffix;
   if (/^a\/[a-f0-9]{64}\.[a-z0-9]{1,12}$/u.test(suffix)) return suffix;
   return `sha256:${createHash('sha256').update(suffix).digest('hex')}`;
 }
