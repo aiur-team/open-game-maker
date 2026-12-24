@@ -8,6 +8,7 @@ import { and, eq, isNotNull, isNull, or } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
+import { mayUseCdn } from '../builds/cdn-games.js';
 import { buildControls } from '../game-controls/controls.js';
 import { gameMedia, gameMediaBuilds } from '../games/media.js';
 import { storeCard, storedCards, type PublishedCard } from '../games/published-card.js';
@@ -19,9 +20,11 @@ const LOCAL = /https:\/\/build\.invalid\/[^"]+/gu;
 /**
  * Studio: the card of one build for prod (#3723), read with the code that the studio's own list uses. Its pictures and
  * trailer go to the games Worker. The stored one comes back while nothing changed: a build's smaller pictures are ready
- * only minutes after the build. Undefined without the Worker's storage, or when a file cannot be read or uploaded.
+ * only minutes after the build. Undefined for a game whose files may not leave this host, without the Worker's
+ * storage, or when a file cannot be read or uploaded.
  */
 export async function cardOf(deps: AppDeps, gameId: string, buildId: string): Promise<PublishedCard | undefined> {
+  if (!mayUseCdn(deps.db, gameId, 'card')) return undefined;
   const target = deps.assetCdn ?? cdnTargetFromEnv('api');
   if (!target) return undefined;
   try {

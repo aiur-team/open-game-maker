@@ -321,6 +321,17 @@ describe('what prod shows of a game without its folder', () => {
     expect(put).not.toHaveBeenCalled();
     put.mockRestore();
   });
+
+  it("sends no picture of a private game, whose files never leave the studio's host", async () => {
+    const w = await world();
+    w.studio.sqlite.exec("UPDATE games SET visibility = 'private'");
+    const [head, put] = [vi.spyOn(w.studio.assetCdn!, 'head'), vi.spyOn(w.studio.assetCdn!, 'put')];
+    await storePublishedCards(w.studio);
+    expect([head.mock.calls, put.mock.calls]).toEqual([[], []]);
+    w.studio.sqlite.exec("UPDATE games SET visibility = 'listed'");
+    await storePublishedCards(w.studio);
+    expect(head).toHaveBeenCalled();
+  });
 });
 
 describe('how prod lists games between promotions', () => {
