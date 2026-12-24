@@ -142,3 +142,5 @@ export {
 } from './GlassReviewThread';
 
 export { GlassReviewDetail } from './GlassReviewDetail';
+export { GlassTrailer, type GlassTrailerProps } from './GlassTrailer';
+export { closeFullscreenTrailer } from './trailer-fullscreen';
