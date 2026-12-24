@@ -8,6 +8,7 @@ import { changedShare, installPlayTrace } from '../src/qa-play-check.js';
 import { ownControls } from '../src/qa-play-controls.js';
 import { walkBackScreens } from '../src/qa-play-screens.js';
 import { tapGameStep } from '../src/qa-tap-path.js';
+import { reachTitle } from '../src/qa-title.js';
 
 type Page = Parameters<typeof tapGameStep>[0];
 type Setup = {
@@ -198,6 +199,21 @@ it("looks for Back on the screen after Done or a game's own button, not behind t
     { id: 'named', back: true },
     { id: 'shot', back: true },
   ]);
+});
+
+it('taps a game button that shows only an icon by its accessible name, and still misses one that is not there', async () => {
+  const page = await blankPhone();
+  await page.setContent(
+    `<div class="game-frame"><iframe srcdoc="<button aria-label='Play' onclick='document.title=1;this.dataset.hit=1'>` +
+      `<svg width='20' height='20'></svg></button><button>Endless</button>"></iframe></div>`,
+  );
+  const game = page.frameLocator('.game-frame iframe');
+  expect(await reachTitle(page, 'Play', 5_000)).toBe(true);
+  await tapGameStep(page, game, 'Play', 5_000);
+  expect(await game.getByRole('button', { name: 'Play' }).getAttribute('data-hit')).toBe('1');
+  await tapGameStep(page, game, 'Endless', 5_000);
+  await expect(tapGameStep(page, game, 'Online', 500)).rejects.toThrow('Timeout');
+  await page.close();
 });
 
 it('holds the live button of a declared action, whatever its label (#3151)', async () => {
