@@ -24,6 +24,13 @@ const NAMED = /"card\/([0-9a-f]{64}\.[a-z0-9]{1,12})"/gu;
 /** An address that `publishedMedia` made: it leads to the games Worker and carries its own pass. */
 export const isCardUrl = (url: string) => /^https?:\/\/[^/]+\/card\/[0-9a-f]{64}\./u.test(url);
 
+export const cardAddress = (origin: string, secret: string, file: string) =>
+  `${origin.replace(/\/$/u, '')}/card/${file}?t=${signCardPass(secret, file)}`;
+
+/** The files that a stored card names: the games Worker has them all. */
+export const cardFiles = (card: PublishedCard): Set<string> =>
+  new Set([...card.media.matchAll(NAMED)].map(([, file]) => file!));
+
 export function storeCard(db: Db, gameId: string, card: PublishedCard): void {
   const value = JSON.stringify(card);
   db.insert(schema.appMeta)
@@ -42,9 +49,7 @@ export function storedCards(db: Db, gameIds: string[]): Map<string, PublishedCar
 export function publishedMedia(deps: AppDeps, gameIds: string[]): Map<string, GameMedia> {
   const secret = playTokenSecret(deps);
   if (!secret) return new Map();
-  const now = Math.floor(Date.now() / 1000);
-  const root = `${deps.config.gamesOrigin.replace(/\/$/u, '')}/card`;
-  const address = (_all: string, file: string) => `"${root}/${file}?t=${signCardPass(secret, file, now)}"`;
+  const address = (_all: string, file: string) => `"${cardAddress(deps.config.gamesOrigin, secret, file)}"`;
   return new Map(
     [...storedCards(deps.db, gameIds)].map(([gameId, { media }]) => [
       gameId,
