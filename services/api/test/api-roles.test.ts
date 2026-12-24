@@ -79,6 +79,7 @@ describe('API roles', () => {
       'health',
       'identity-sync',
       'invites',
+      'link-preview',
       'notify',
       'play-tokens',
       'promotions',
@@ -180,6 +181,7 @@ describe('prod role routes', () => {
     `/api/v1/blobs/sha256/${'a'.repeat(64)}`,
     `/api/v1/games/${ids.game}/card-image/token`,
     `/api/v1/games/${ids.game}/new-game-logo/logo.png`,
+    '/api/v1/link-preview/image/token.jpg',
   ])('serves no bytes at %s', async (path) => {
     const { app } = await appFor('prod');
     const response = await app.request(path, { headers: asUser(ids.user) });

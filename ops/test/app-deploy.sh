@@ -28,7 +28,7 @@ git init --quiet --bare -b main "$scratch/origin.git"
 git init --quiet -b main "$seed"
 mkdir -p "$seed/apps/web/tools" "$seed/services/app-worker/src"
 cp "$root/services/app-worker/wrangler.toml" "$seed/services/app-worker/"
-cp "$root/services/app-worker/src/index.ts" "$seed/services/app-worker/src/"
+cp "$root/services/app-worker/src/"*.ts "$seed/services/app-worker/src/"
 cat > "$seed/apps/web/tools/deploy.sh" << 'STUB'
 #!/usr/bin/env bash
 [[ $1 == --worker && $(cat "$T/fault") != build-fails ]] || exit 1

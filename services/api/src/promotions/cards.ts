@@ -9,6 +9,7 @@ import { and, eq, isNotNull, isNull, or } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import { mayUseCdn } from '../builds/cdn-games.js';
+import { ensureSocialImage } from '../builds/display-images.js';
 import { buildControls } from '../game-controls/controls.js';
 import { gameMedia, gameMediaBuilds, type GameMedia } from '../games/media.js';
 import { storeCard, storedCards, type PublishedCard } from '../games/published-card.js';
@@ -17,15 +18,25 @@ import { storeCard, storedCards, type PublishedCard } from '../games/published-c
 const FOLDER = 'https://build.invalid';
 const LOCAL = /https:\/\/build\.invalid\/[^"]+/gu;
 
+/** Builds from before #4136 have no picture for link previews. Made once per folder: this runs every minute. */
+const madeSocial = new Map<string, Promise<string | undefined>>();
+function olderBuildSocialImage(folder: string): Promise<string | undefined> {
+  let made = madeSocial.get(folder);
+  if (!made) madeSocial.set(folder, (made = ensureSocialImage(folder)));
+  return made;
+}
+
 /** Keep only card pictures, their smaller sizes, the trailer and card text when the game's build stays off the CDN. */
 function cardOnlyMedia(media: GameMedia): GameMedia {
   const { logoUrl, logoInArt, logoImage, coverUrl, coverImage, trailerUrl, tagline, tags, choices, slotImages } = media;
+  const { socialImageUrl } = media;
   return {
     ...(logoUrl ? { logoUrl } : {}),
     ...(logoInArt !== undefined ? { logoInArt } : {}),
     ...(logoImage ? { logoImage } : {}),
     ...(coverUrl ? { coverUrl } : {}),
     ...(coverImage ? { coverImage } : {}),
+    ...(socialImageUrl ? { socialImageUrl } : {}),
     ...(slotImages?.tile ? { slotImages: { tile: slotImages.tile } } : {}),
     ...(trailerUrl ? { trailerUrl } : {}),
     ...(tagline ? { tagline } : {}),
@@ -50,6 +61,10 @@ export async function cardOf(deps: AppDeps, gameId: string, buildId: string): Pr
     const asFolder = { ...deps, config: { ...deps.config, gamesOrigin: FOLDER } };
     const build = { gameId, buildId, draftBuildId: buildId };
     const raw = (await gameMedia(asFolder, [gameId], undefined, undefined, [build])).get(gameId) ?? {};
+    if (raw.coverUrl && !raw.socialImageUrl) {
+      const social = await olderBuildSocialImage(folder);
+      if (social) raw.socialImageUrl = `${FOLDER}/g/${gameId}/${buildId}/${social}`;
+    }
     const selected = mayUseCdn(deps.db, gameId, 'build') ? raw : cardOnlyMedia(raw);
     const text = JSON.stringify(selected);
     const source = createHash('sha256').update(text).digest('hex');

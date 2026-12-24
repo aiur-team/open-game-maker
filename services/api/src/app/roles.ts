@@ -60,6 +60,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   invites: both,
   'job-commands': studio,
   jobs: studio,
+  'link-preview': both,
   narration: studio,
   'new-game': studio,
   'new-game-logos': studio,
@@ -135,6 +136,7 @@ export const byteRoutes: readonly string[] = [
   '/api/v1/blobs/*',
   '/api/v1/games/:id/card-image/:token',
   '/api/v1/games/:id/new-game-logo/:file',
+  '/api/v1/link-preview/image/:token',
 ];
 
 export const bytesNotServedHere = (c: Context<ApiBindings>) => c.json({ error: 'bytes_not_served_here' }, 404);

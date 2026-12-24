@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { buildRefKey, FsCdnTarget } from '@ogm/asset-cdn';
 import { schema } from '@ogm/db';
+import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 import { handle, type Env } from '../../../games-cdn/src/index.js';
@@ -16,6 +17,7 @@ import { scanRoutes } from '../../src/app/routes-scan.js';
 import { uploadOrServeLocally } from '../../src/builds/publish-failure.js';
 import { uploadLive } from '../../src/builds/upload-live.js';
 import type { GameMedia } from '../../src/games/media.js';
+import { storedCards } from '../../src/games/published-card.js';
 import { signPlayToken } from '../../src/play-tokens/token.js';
 import { storePublishedCards } from '../../src/promotions/cards.js';
 import { startGameListing } from '../../src/promotions/listing.js';
@@ -285,4 +287,17 @@ it('uploads only card files for a private released game not on the allow list, n
 
   await storePublishedCards(studio);
   expect(await listKeys(store)).toEqual(expectedKeys);
+});
+
+it('gives a build from before link previews its preview picture', async () => {
+  const { studio, store, folder } = buildPrivateGame('coming_soon');
+  const picture = sharp({ create: { width: 1600, height: 900, channels: 3, background: '#336699' } });
+  writeFileSync(join(folder, 'media', 'thumbnail.png'), await picture.png().toBuffer());
+  await storePublishedCards(studio);
+  const media = JSON.parse(storedCards(studio.db, [ids.game]).get(ids.game)!.media) as GameMedia;
+  const file = media.socialImageUrl!.replace('card/', '');
+  expect(file).toMatch(/^[0-9a-f]{64}\.jpg$/u);
+  expect(await listKeys(store)).toContain(file);
+  const variants = readFileSync(join(folder, 'media', 'ogm-variants', file));
+  expect(await sharp(variants).metadata()).toMatchObject({ width: 1200, height: 630 });
 });
