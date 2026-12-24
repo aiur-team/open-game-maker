@@ -203,7 +203,7 @@ export function serveLoveGames(): void {
   });
 }
 
-async function stage(name: keyof typeof games): Promise<void> {
+export async function stage(name: keyof typeof games): Promise<void> {
   const { keys, manifest }: Game = games[name];
   const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
   const cwd = process.cwd();
