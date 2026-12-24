@@ -20,7 +20,7 @@ import { deviceRefusal, heldByDevice, isDeviceRevoked, markDeviceRevoked } from 
 import { canStart, mintEpoch, pauseAt, resumeAt, startPayload, tickAt } from './epoch.js';
 import { KeptSeats, onlySeatOf } from './kept-seats.js';
 import { awayFromAll, isLeftBehind } from './left-behind.js';
-import { awayTooLong, type EndReason, postEnded, rejoinWaitMs, roomTimings } from './lifecycle.js';
+import { awayToGiveUp, awayTooLong, type EndReason, postEnded, rejoinWaitMs, roomTimings } from './lifecycle.js';
 import { type RoomTimings, shortWaitMs } from './lifecycle.js';
 import { normalizePayload, payloadOf, restamp, withoutType } from './messages.js';
 import { recordDropped } from './metrics.js';
@@ -848,14 +848,14 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (this.state.matchPausedBy === '') return void this.matchAwayHolds.delete(seat.userId);
     if (this.state.matchResumeAt !== 0) return;
     const occupied = [...this.state.seats].filter((row) => row.userId !== '' && !row.forfeited);
-    const pauserSeated = occupied.some((row) => row.userId === this.state.matchPausedBy);
+    const late = awayToGiveUp(this.timings, this.state, this.matchAwayHolds, seat.userId);
+    const pauserSeated = occupied.some((row) => row.userId === this.state.matchPausedBy && !late.includes(row.userId));
     const allowed = seat.userId === this.state.matchPausedBy || occupied.length === 2 || !pauserSeated;
     // He looks at the page again, and his game still has to run up to the common stop.
     if (this.matchAwayHolds.delete(seat.userId) && this.state.pausedAt !== 0) this.armMatchAckTimeout();
     if (allowed) this.matchResumeRequested = true;
-    if (this.matchAwayHolds.size > 0) return;
-    if (occupied.some((row) => !row.connected)) return;
-    if (!this.matchResumeRequested) return;
+    if (allowed) late.forEach((userId) => this.sendAwayLate(userId));
+    if (this.matchAwayHolds.size > 0 || !this.matchResumeRequested || occupied.some((row) => !row.connected)) return;
     this.prepareMatchWhenPositionsReady();
     this.resumeMatchWhenPrepared();
   }

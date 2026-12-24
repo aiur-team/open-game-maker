@@ -2,7 +2,7 @@ import { useState, type Ref } from 'react';
 
 import type { PlayerSettings } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassEditButton, GlassOrb, GlassPlayButton } from '../../../components/glass';
+import { GlassButton, GlassEditButton, GlassOrb } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { LeaveGameButton } from './LeaveGameButton';
 import { SoundBlock } from './Sound';
@@ -53,14 +53,22 @@ export function PlayRoot({
         </p>
       ) : null}
       <div className="mf-pair">
-        <GlassPlayButton
+        {/* The approved board (PauseMenu) shows only the triangle, at the leave door's size (Kevin 12-23). */}
+        <GlassButton
           ref={resumeRef}
-          wide
+          className="ogm-glass-play"
+          tone="go"
+          size="lg"
+          block
           aria-label="Resume"
           data-part="resume"
           disabled={countdown !== undefined || resumeDisabled}
           onClick={onResume}
-        />
+        >
+          <svg viewBox="0 0 24 24" width={28} height={28} aria-hidden="true">
+            <path d="M6.5 5.5v13l11-6.5z" fill="currentColor" />
+          </svg>
+        </GlassButton>
         {onLeave ? <LeaveGameButton onClick={onLeave} /> : null}
       </div>
       {onRestart ? (

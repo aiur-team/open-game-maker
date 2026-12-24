@@ -441,3 +441,52 @@ describe('a player with one page', () => {
     expect(late.stops).toHaveLength(0);
   });
 });
+
+/* He clicks into another window: his page still draws and stays connected, so nothing else ends the pause (#3929). */
+describe('a player who stays away with a live connection', () => {
+  const limit = { timings: { seatReconnectSec: 1 } };
+  async function awayMatch() {
+    const { room, host, friend } = await lobby(limit);
+    const away = await open(room, 'friend');
+    const third = await open(room, 'third');
+    await start(room, host, away, third);
+    away.send('match.pause.request', { away: true });
+    await paused(room, 'friend');
+    return { room, host, away, third, friend };
+  }
+
+  it('holds the match until the limit, and then one Resume of anybody goes on without him', async () => {
+    const { room, host, third, friend } = await awayMatch();
+    third.resume();
+    await sleep(300);
+    expect(room.state.matchResumeAt).toBe(0);
+    expect(friend().forfeited).toBe(false);
+    await sleep(1_000);
+    third.resume();
+    await goesOn(room);
+    expect(friend().forfeited).toBe(true);
+    await waitFor(() => room.state.matchPausedBy === '', 'the others play on', 4_000);
+    expect([...room.state.seats].filter((seat) => seat.connected && !seat.forfeited)).toHaveLength(2);
+    expect(host.connection.isOpen).toBe(true);
+  });
+
+  it('waits as long as nobody presses Resume, and he comes back into his own seat', async () => {
+    const { room, away, friend } = await awayMatch();
+    await sleep(2_500);
+    expect(friend()).toMatchObject({ connected: true, forfeited: false });
+    away.resume();
+    await goesOn(room);
+    expect(friend()).toMatchObject({ connected: true, forfeited: false });
+  });
+
+  it('gives nobody up while another player has only just left', async () => {
+    const { room, host, third, friend } = await awayMatch();
+    await sleep(1_200);
+    third.send('match.pause.request', { away: true });
+    await sleep(100);
+    host.resume();
+    await sleep(300);
+    expect(friend().forfeited).toBe(false);
+    expect(room.state.matchResumeAt).toBe(0);
+  });
+});
