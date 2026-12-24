@@ -52,6 +52,7 @@ import { cleanupEnergyProbeReport } from '../qa/energy-report.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
 import { REPORT_MAX_BYTES, reportCaptures, serveStill } from './stills.js';
 import { playableReportGame, requireViewer } from './viewer.js';
+import { withWebpPictures } from './webp-pictures.js';
 
 const BUNDLE_TYPES = new Set(['application/octet-stream', 'application/json', 'application/gzip']);
 
@@ -223,9 +224,10 @@ const routes = new Hono<ApiBindings>()
         throw new HttpError(400, 'qa_energy_probe_invalid');
       }
       try {
+        const { screenshot, captures } = await withWebpPictures(body);
         // A client-supplied bundleKey is ignored: bundles arrive through POST /:id/bundle only.
         const intake = recordReport(deps, {
-          body: { ...body, bundleKey: undefined },
+          body: { ...body, screenshot, captures, bundleKey: undefined },
           reporterId: actor.userId,
           ...(canEdit ? {} : { approval: { reporterType: actor.capability } }),
           now: new Date(),
@@ -246,9 +248,7 @@ const routes = new Hono<ApiBindings>()
           signature: sig.signature,
           route: report.route,
           ...(storedOnly ? { storedOnly } : {}),
-          ...(report.capturesJson && body.captures && report.capturesJson === JSON.stringify(body.captures)
-            ? { capturesStored: body.captures.length }
-            : {}),
+          ...(captures && report.capturesJson === JSON.stringify(captures) ? { capturesStored: captures.length } : {}),
         };
         if (intake.duplicate) {
           if (report.jobId) response.jobId = report.jobId;
