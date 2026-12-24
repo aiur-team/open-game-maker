@@ -255,6 +255,14 @@ export class PhoneKeyboard {
     }
   }
 
+  /** Taps the letters without a look at Shift. The field and the phone make the capitals. */
+  async typeCarelessly(letters: string): Promise<void> {
+    for (const letter of letters) {
+      this.open();
+      await this.tapKey(this.capitals() ? letter.toUpperCase() : letter);
+    }
+  }
+
   async erase(times = 1): Promise<void> {
     for (let left = times; left > 0; left--) await this.tapKey('delete');
   }
