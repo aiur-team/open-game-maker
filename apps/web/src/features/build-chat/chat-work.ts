@@ -44,8 +44,18 @@ export function refusalLine(code: string): string {
   return "I couldn't start that change.";
 }
 
+/** No worker could take it yet. The job keeps its place and starts by itself, so this is a wait, not a failure. */
+export function waitingForWorker(job: MemberJob | null | undefined): boolean {
+  return Boolean(
+    job &&
+    (job.state === 'admitted' || job.state === 'queued') &&
+    job.failureReasons?.includes('preflight_studio_not_ready'),
+  );
+}
+
 /** Startup failures use safe reason codes. Never present raw job diagnostics as chat copy. */
 export function preflightFailureLine(job: MemberJob | null | undefined): string | undefined {
+  if (waitingForWorker(job)) return 'No agent is free right now. This starts by itself as soon as one is.';
   if (job?.state !== 'failed') return undefined;
   if (job.failureReasons?.includes('preflight_game_not_ready')) return refusalLine('game_not_ready');
   if (job.failureReasons?.includes('preflight_invalid_plan'))
@@ -56,7 +66,10 @@ export function preflightFailureLine(job: MemberJob | null | undefined): string 
 
 /** The initial reply is safe to present only once its proposed work has settled and passed startup checks. */
 export function settledConversationReply(turn: GameConversationTurn, job: MemberJob | null | undefined) {
-  if (awaitingWork(turn) || (turn.jobId && (!job || job.state === 'queued' || job.state === 'admitted')))
+  if (
+    awaitingWork(turn) ||
+    (turn.jobId && (!job || ((job.state === 'queued' || job.state === 'admitted') && !waitingForWorker(job))))
+  )
     return undefined;
   if (turn.admissionError) return refusalLine(turn.admissionError);
   return preflightFailureLine(job) ?? turn.reply ?? undefined;
@@ -86,7 +99,7 @@ export function workingLine(
     if (turn.starting) return { text: 'Starting…' };
     if (!turn.jobId) continue;
     const job = work.get(turn.jobId);
-    if (job === null || (job && isTerminal(job.state))) continue;
+    if (job === null || (job && isTerminal(job.state)) || waitingForWorker(job)) continue;
     const stopping = turns.some(({ stopJobId }) => stopJobId === turn.jobId);
     const words = stopping ? 'Stopping' : (job?.stageText ?? 'Starting');
     return { text: `${words}…`, jobId: turn.jobId, title: turn.proposal?.plan.title };

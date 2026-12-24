@@ -51,6 +51,7 @@ function issueView(data: unknown): IssueView {
   return {
     state: issue.state === 'closed' ? 'closed' : 'open',
     stateReason: typeof issue.state_reason === 'string' ? issue.state_reason : null,
+    ...(typeof issue.title === 'string' ? { title: issue.title } : {}),
     labels: labelNames(issue.labels),
     updatedAt: typeof issue.updated_at === 'string' ? issue.updated_at : new Date(0).toISOString(),
     openBlockers: Number(record(issue.issue_dependencies_summary).blocked_by) || 0,

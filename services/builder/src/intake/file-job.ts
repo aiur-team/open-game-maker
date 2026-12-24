@@ -12,7 +12,7 @@ import { createFeatureRoleRouter } from './feature-role-routing.js';
 import { PLANNER_TICKET_KEY, pinPlannerTicketLimit, plannerIssue } from './planner-issue.js';
 import { recordPreflightFailure } from './preflight-failure.js';
 import { withJobDispatchLock } from './job-lock.js';
-import { creatorDefaultLabels, renderIssue, renderRepairIssue, usdFromMicro } from './render.js';
+import { creatorDefaultLabels, renderIssue, renderRepairIssue, ticketHome, usdFromMicro } from './render.js';
 import { CREATOR_LANE_LABELS, stagePlannerChild } from './stage-planner-child.js';
 import type { FileResult, IntakeAlert, IntakeDeps } from './types.js';
 
@@ -165,10 +165,7 @@ export function createIntake(deps: IntakeDeps) {
       }
     }
 
-    const repo =
-      found.game.githubOwner && found.game.githubRepo
-        ? `${found.game.githubOwner}/${found.game.githubRepo}`.toLowerCase()
-        : null;
+    const { repo, codeRepo } = ticketHome(found.game, deps.queueRepo);
     if (!repo) return failPreflight(found.job, ['game repository is not provisioned']);
     // The daemon is keyed by the game's slug and its label prefix, so two games in one instance repo never share a
     // daemon or each other's labels.
@@ -350,7 +347,7 @@ export function createIntake(deps: IntakeDeps) {
       let rendered =
         scopeTicket ??
         (repairTriage?.ticket
-          ? renderRepairIssue({ jobId, complexity: found.job.complexity, ticket: repairTriage.ticket })
+          ? renderRepairIssue({ jobId, complexity: found.job.complexity, ticket: repairTriage.ticket, codeRepo })
           : renderIssue({
               jobId,
               complexity: found.job.complexity,
@@ -360,6 +357,8 @@ export function createIntake(deps: IntakeDeps) {
               shippedSkills,
               planner,
               standalone,
+              codeRepo,
+              bugReport: found.job.idempotencyKey?.startsWith('edit:bug-'),
             }));
       if (standalone)
         rendered = {
@@ -594,6 +593,7 @@ export function createIntake(deps: IntakeDeps) {
       .update(schema.jobs)
       .set({
         state: 'filed',
+        failureReasons: null,
         aiurRepo: repo,
         aiurIssueNumber: issueNumbers[0],
         aiurSpendCapMicroUsd: reservation.amountMicroUsd,
