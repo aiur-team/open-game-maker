@@ -12,6 +12,7 @@ import type {
 import { actionIcon, actionLabel, iconForWords, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
 import { diamondPlaces, observeRaisedRow, pinBottomCentre, placeInDiamond } from './overlay-appearance.js';
+import { createDpad } from './overlay-dpad.js';
 import type { PointerRect } from './pointer-cursor.js';
 import { PointerOverlay } from './pointer-overlay.js';
 import { mountPointerOverlay } from './pointer-overlay-host.js';
@@ -68,7 +69,6 @@ export class TouchOverlay {
   private pointerPaused = false;
   private outsideMenu: HTMLElement[] = [];
   private keepaliveTimer: ReturnType<typeof setInterval> | undefined;
-  private clearDpadPointers: (() => void) | undefined;
   private lastDownTap: number | undefined;
   private buttonResets: (() => void)[] = [];
   private readonly heldButtons = new Set<string>();
@@ -366,7 +366,6 @@ export class TouchOverlay {
     this.clusterObserver = undefined;
     layer.replaceChildren();
     layer.removeAttribute('data-ogm-mid-controls');
-    this.clearDpadPointers = undefined;
     this.buttonResets = [];
     this.buttonViews = [];
     this.outsideMenu = [];
@@ -581,97 +580,23 @@ export class TouchOverlay {
   }
 
   private createDpad(action: string): HTMLElement {
-    const pad = this.hostDocument.createElement('div');
-    const side = this.touchSide === 'left' ? 'right' : 'left';
-    pad.dataset.stick = action;
-    pad.dataset.dpad = '';
-    pad.dataset.ogmDpad = '';
-    pad.dataset.side = side;
-    pad.dataset.ogmSafeSide = side;
-    pad.setAttribute('role', 'group');
-    pad.setAttribute('aria-label', actionLabel(action));
-    Object.assign(pad.style, {
-      position: 'absolute',
-      left: side === 'left' ? `${style.EDGE}px` : 'auto',
-      right: side === 'right' ? `${style.EDGE}px` : 'auto',
-      bottom: `${style.EDGE}px`,
-      width: '132px',
-      height: '132px',
-      pointerEvents: 'auto',
-      touchAction: 'none',
-    });
-    const directions = [
-      { name: 'up', x: 0, y: -1, left: 44, top: 0, icon: 'jump' },
-      { name: 'left', x: -1, y: 0, left: 0, top: 44, icon: 'left' },
-      { name: 'right', x: 1, y: 0, left: 88, top: 44, icon: 'right' },
-      { name: 'down', x: 0, y: 1, left: 44, top: 88, icon: 'down' },
-    ] as const;
-    const active = new Map<number, (typeof directions)[number] | undefined>();
-    this.clearDpadPointers = () => active.clear();
-    const update = () => {
-      let x = 0,
-        y = 0;
-      for (const direction of active.values()) {
-        if (!direction) continue;
-        x += direction.x;
-        y += direction.y;
-      }
-      this.actions[action] = { x: Math.sign(x), y: Math.sign(y) };
-      this.emit();
-    };
-    for (const direction of directions) {
-      const button = this.hostDocument.createElement('button');
-      button.type = 'button';
-      button.setAttribute('aria-label', `${actionLabel(action)} ${direction.name}`);
-      button.dataset.direction = direction.name;
-      button.innerHTML = TOUCH_ICON_SVG[direction.icon];
-      Object.assign(button.style, {
-        position: 'absolute',
-        left: `${direction.left}px`,
-        top: `${direction.top}px`,
-        width: '44px',
-        height: '44px',
-        padding: '5px',
-        display: 'grid',
-        placeItems: 'center',
-        color: 'white',
-        border: `1px solid ${RIM}`,
-        borderRadius: '6px',
-        background: SURFACE,
-        touchAction: 'none',
-      });
-      button.addEventListener('pointerdown', (event) => {
-        event.preventDefault();
-        if (!this.shown(pad)) return;
-        try {
-          button.setPointerCapture(event.pointerId);
-        } catch {
-          /* Partial pointer capture support. */
-        }
-        active.set(event.pointerId, direction);
+    const { pad, reset } = createDpad({
+      document: this.hostDocument,
+      action,
+      label: actionLabel(action),
+      side: this.touchSide === 'left' ? 'right' : 'left',
+      surface: SURFACE,
+      rim: RIM,
+      createButton: (label) => createHostButton(this.hostDocument, label),
+      shown: (element) => this.shown(element),
+      onDirection: (value) => {
+        this.actions[action] = value;
         this.startKeepalive();
-        update();
-      });
-      button.addEventListener('pointermove', (event) => {
-        if (!active.has(event.pointerId) || !this.shown(pad)) return;
-        const hit = this.hostDocument.elementFromPoint(event.clientX, event.clientY)?.closest('[data-direction]');
-        const next =
-          hit && pad.contains(hit)
-            ? directions.find((item) => item.name === hit.getAttribute('data-direction'))
-            : undefined;
-        if (active.get(event.pointerId) === next) return;
-        active.set(event.pointerId, next);
-        update();
-      });
-      const release = (event: PointerEvent) => {
-        if (!active.delete(event.pointerId) || !this.shown(pad)) return;
-        update();
+        this.emit();
         this.stopKeepaliveIfIdle();
-      };
-      button.addEventListener('pointerup', release);
-      button.addEventListener('pointercancel', release);
-      pad.append(button);
-    }
+      },
+    });
+    this.buttonResets.push(reset);
     return pad;
   }
 
@@ -872,7 +797,6 @@ export class TouchOverlay {
   }
 
   private deactivate(emitReset: boolean): void {
-    this.clearDpadPointers?.();
     this.lastDownTap = undefined;
     this.heldButtons.clear();
     this.shortcutDrop = undefined;

@@ -58,7 +58,11 @@ export function placeInDiamond(
 ): void {
   if (raise === EDGE)
     for (const stick of layer.querySelectorAll<HTMLElement>('[data-stick]'))
-      if (stick.dataset.ogmSafeSide !== side) stick.style.bottom = `${CENTRE - parseFloat(stick.style.height) / 2}px`;
+      if (stick.dataset.ogmSafeSide !== side) {
+        stick.style.bottom = `${CENTRE - parseFloat(stick.style.height) / 2}px`;
+        /* A D-pad's landscape rule lines it up with the cluster, not the diamond. */
+        delete stick.dataset.side;
+      }
   const size = place.primary ? DIAMOND_PRIMARY_SIZE : DIAMOND_SIZE;
   const across = place.slot === 'left' ? -DIAMOND_REACH : place.slot === 'right' ? DIAMOND_REACH : 0;
   const up = place.slot === 'top' ? DIAMOND_REACH : place.slot === 'bottom' ? -DIAMOND_REACH : 0;
