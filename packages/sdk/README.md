@@ -471,6 +471,14 @@ On a controller, Back deletes the last character and cancels an empty entry, and
 fingers and keys, Done or Enter accepts, and Cancel or Escape cancels. The host suspends the game's menu input while the
 entry is open. Cancellation resolves to `null`. Hosts that lack text-entry support leave `host.textEntry` undefined.
 
+### Required app abilities
+
+A game that depends on a newer web app feature can list it in its manifest under `appAbilities`, for example
+`["textEntry.touch"]`. The field is optional and only accepts names from the shared `APP_ABILITIES` list in
+`@ogm/contracts`. Deployed web apps advertise their supported list at `/ogm-build.json`, and `gm publish` refuses the
+release while the live app lacks any declared ability (treating an older live app without a list as having none). Keep a
+game-side fallback when `host.capabilities` does not advertise the ability at runtime.
+
 ### Editor developer panels
 
 A game may declare `editorPanels` in its manifest to expose supported editor picks. Each panel names
