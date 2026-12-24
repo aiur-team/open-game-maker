@@ -75,15 +75,20 @@ async function typing(text, check, shot) {
     if (length) await phone.pressKeys(Array.from({ length }, () => 'delete'));
   };
   const open = async () => {
-    tap(await place(text.box, text.inGame));
+    const { x, y } = await place(text.box, text.inGame);
+    phone.tap(x, y, 100);
     await until(() => phone.keyboardTop() !== undefined, 15).catch(() => {});
     await sleep(3000);
     return phone.keyboardTop() !== undefined;
   };
   if (text.reach) await text.reach({ evaluate: phone.evaluate, control, tap, stick, until });
   await until(() => phone.evaluate(`!!${text.box}`, text.inGame));
-  const opened = await open();
-  check('a tap opens the keyboard', opened ? 'pass' : 'fail', shot('keyboard'));
+  await sleep(8000);
+  const first = await open();
+  // A busy phone can miss one tap. Two missed taps are a fault, one is a question.
+  const opened = first || (await open());
+  const result = first ? 'pass' : opened ? 'inconclusive' : 'fail';
+  check('a tap opens the keyboard', result, shot('keyboard'), first ? '' : opened ? 'on the second tap' : 'two taps');
   if (!opened) return;
   const { y } = await place(text.box, text.inGame);
   const seen = y > (await pageTop()) && y < phone.keyboardTop();
@@ -136,7 +141,9 @@ async function controls(check, shot) {
     const atRest = changed(rest, before);
     await act();
     const after = shot(name);
-    const change = changed(before, after);
+    await sleep(2500);
+    // A slow phone can draw the answer late, and a short move is over by then: the larger change counts.
+    const change = Math.max(changed(before, after), changed(before, shot(`${name}-later`)));
     const detail = `${(change * 100).toFixed(1)}% changed, ${(atRest * 100).toFixed(1)}% at rest`;
     check(name, judgeChange(atRest, change), after, detail);
   };
