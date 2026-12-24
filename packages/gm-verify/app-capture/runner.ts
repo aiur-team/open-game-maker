@@ -364,9 +364,8 @@ try {
         await measure('play');
         await measureHud('play');
         console.error(`shell capture: play still captured at ${size}`);
-        const game = page.frameLocator('.game-frame iframe');
         for (const text of taps) {
-          const target = labelled(game, text).first();
+          const target = labelled(page.frameLocator('.game-frame iframe'), text).first();
           await target.waitFor({ state: 'visible', timeout: 45_000 });
           await measureImages(`before ${text}`);
           await press(target);
