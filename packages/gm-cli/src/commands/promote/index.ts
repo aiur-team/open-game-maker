@@ -6,11 +6,12 @@ import { printJson } from '../../context.js';
 import { readEnvFile } from '../publish/index.js';
 
 // Studio -> prod promotion of an approved game version (#3321). The studio API lists the releases `gm publish` made
-// with the CDN manifest each build uploaded and HEAD-verified (#3307); prod re-checks the manifest and flips its live
-// version. The key `<game>:<version>:<manifestSha>` makes a retry a no-op.
+// with the CDN manifest each build uploaded and HEAD-verified (#3307), and hands out what prod needs to play one: its
+// rows, its design and that manifest (#3723). Prod checks the files on the games Worker and makes the version live in one
+// step. The key `<game>:<version>:<manifestSha>` makes a retry a no-op.
 
 type Release = { version: string; buildId: string; notes: string; manifestSha: string | null };
-type Promotion = { version: string; manifestSha: string; manifestUrl: string; notes: string };
+type Promotion = { version: string; manifestSha: string; notes: string };
 type Target = { version: string; manifestSha: string; notes: string };
 
 const ATTEMPTS = 3;
@@ -37,18 +38,14 @@ function settings(ctx: GmContext, flags: Record<string, unknown>) {
   const value = (name: string) => ctx.env?.[name] || file[name] || '';
   const studio =
     (flags.api as string | undefined) || (value('OGM_API_PORT') && `http://127.0.0.1:${value('OGM_API_PORT')}`);
-  const missing = ['OGM_INTERNAL_TOKEN', 'OGM_PROD_API_URL', 'OGM_PROMOTION_TOKEN', 'OGM_ASSET_CDN_ROOT'].filter(
-    (name) => !value(name),
-  );
+  const missing = ['OGM_INTERNAL_TOKEN', 'OGM_PROD_API_URL', 'OGM_PROMOTION_TOKEN'].filter((name) => !value(name));
   if (!studio) missing.unshift('OGM_API_PORT');
   if (missing.length) throw new UsageError(`missing ${missing.join(', ')}`, `set them in ${join(envDir, 'api.env')}`);
-  const root = value('OGM_ASSET_CDN_ROOT');
   return {
     studio: studio.replace(/\/+$/u, ''),
     internalToken: value('OGM_INTERNAL_TOKEN'),
     prod: value('OGM_PROD_API_URL').replace(/\/+$/u, ''),
     promotionToken: value('OGM_PROMOTION_TOKEN'),
-    cdnRoot: root.endsWith('/') ? root : `${root}/`,
   };
 }
 
@@ -61,7 +58,8 @@ export function pickTarget(
   if (options.rollback) {
     const live = history[0];
     const previous = live && history.find((row) => row.manifestSha !== live.manifestSha);
-    if (!previous) throw new CommandError('nothing to roll back to: prod has no earlier promotion');
+    if (!previous)
+      throw new CommandError('nothing to roll back to: prod has no earlier promotion; pick one with --version');
     return previous;
   }
   const release = options.version ? releases.find((row) => row.version === options.version) : releases[0];
@@ -108,6 +106,15 @@ export const command: GmCommand = {
       version: flags.version as string | undefined,
       rollback: flags.rollback === true,
     });
+    // Prod kept what came with a version it served before, so going back needs nothing from the studio.
+    const bundle =
+      flags.rollback === true
+        ? undefined
+        : await call(
+            `${game}/promotion-bundle?version=${encodeURIComponent(target.version)}`,
+            { headers: internal },
+            'studio',
+          );
     const result = (await call(
       `${env.prod}/internal/promotions`,
       {
@@ -117,9 +124,9 @@ export const command: GmCommand = {
           gameId,
           version: target.version,
           manifestSha: target.manifestSha,
-          manifestUrl: `${env.cdnRoot}${target.manifestSha}.json`,
           notes: target.notes,
           idempotencyKey: `${gameId}:${target.version}:${target.manifestSha}`,
+          bundle,
         }),
       },
       'prod',

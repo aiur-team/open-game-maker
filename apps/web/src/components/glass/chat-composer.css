@@ -1,20 +1,21 @@
+/* ChatComposer.dc.html, the one message box of every chat. The box is flat, as every input box (Kevin 12-22, on core
+   2956's `.rv-ft`): an even thin line, no rim, no shadow. Its `.orb.sm` buttons (glass.css, chat.css). */
 .ogm-glass-composer {
-  --ogm-chat-card-fill: var(--card-fill, var(--ogm-glass-card-fill));
-  --ogm-chat-card-fill-hi: var(--card-fill-hi, var(--ogm-glass-card-fill-hi));
-  --ogm-chat-card-gloss: var(--card-gloss, var(--ogm-glass-card-gloss));
+  --ogm-chat-card-fill-strong: var(--ogm-component-voice-card-fill);
   --ogm-role-focus: var(--ogm-role-chat);
   --focus-ring: var(--ogm-role-chat);
-  --aiur-composer-bg: var(--ogm-chat-card-gloss), var(--ogm-chat-card-fill);
+  --aiur-composer-bg: var(--ogm-component-field-fill);
   --aiur-composer-fg: var(--ogm-ink-ink);
   --aiur-composer-muted: var(--ogm-component-composer-placeholder);
-  --aiur-composer-line: var(--ogm-component-border-light-tb);
+  --aiur-composer-interim: color-mix(in srgb, var(--ogm-ink-ink) 50%, transparent);
+  --aiur-composer-line: var(--ogm-ink-rule);
   --aiur-composer-button-bg: var(--ogm-glass-gloss), var(--ogm-component-orb-fill);
   --aiur-composer-accent: var(--ogm-role-chat);
   --aiur-composer-on-accent: var(--ogm-ink-dark);
   --aiur-composer-focus: var(--ogm-role-chat);
   --aiur-composer-radius: 26px;
   --aiur-composer-font: var(--ogm-font-body);
-  --aiur-composer-shadow: var(--ogm-component-composer-shadow);
+  --aiur-composer-shadow: inset 0 0 0 1px var(--ogm-ink-rule);
   --aiur-composer-button-size: 40px;
   --aiur-composer-caption-height: 66px;
   --aiur-composer-padding: 6px;
@@ -22,6 +23,12 @@
   --aiur-composer-voice-color: var(--ogm-role-chat);
   --aiur-composer-muted-wave: var(--ogm-component-composer-muted-wave);
   --aiur-composer-glow-rim: var(--ogm-component-composer-glow-rim);
+}
+
+/* The board is dark. Under a light theme its dark fill would hide the icons on it, and its faint words would be too pale. */
+:root:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .ogm-glass-composer:not([data-ogm-theme='dark'] *) {
+  --ogm-chat-card-fill-strong: var(--ogm-glass-card-fill-hi);
+  --aiur-composer-interim: var(--ogm-component-composer-placeholder);
 }
 
 .ogm-glass-composer aiur-composer[data-live-call] {
@@ -35,9 +42,28 @@
   backdrop-filter: var(--ogm-glass-blur);
 }
 
-.ogm-glass-composer aiur-composer::part(card)::before {
+.ogm-glass-composer aiur-composer::part(attach),
+.ogm-glass-composer aiur-composer::part(cancel),
+.ogm-glass-composer aiur-composer::part(mic),
+.ogm-glass-composer aiur-composer::part(voice),
+.ogm-glass-composer aiur-composer::part(stop),
+.ogm-glass-composer aiur-composer::part(send) {
+  position: relative;
+  border: var(--ogm-component-rim-width) solid transparent;
+  box-shadow: var(--ogm-component-orb-shadow);
+  -webkit-backdrop-filter: var(--ogm-component-orb-blur);
+  backdrop-filter: var(--ogm-component-orb-blur);
+}
+
+/* The rim goes around in one blended ring, as on every other glass control (glass.css), on the box's buttons.
+   Talk live and Send have none: the board clips theirs (`.vx`). */
+.ogm-glass-composer aiur-composer::part(attach)::after,
+.ogm-glass-composer aiur-composer::part(cancel)::after,
+.ogm-glass-composer aiur-composer::part(mic)::after,
+.ogm-glass-composer aiur-composer::part(stop)::after,
+.ogm-glass-composer aiur-composer::part(attachment)::after {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--ogm-component-rim-width));
   padding: var(--ogm-component-rim-width);
   border-radius: inherit;
   pointer-events: none;
@@ -53,17 +79,6 @@
   mask-composite: exclude;
 }
 
-.ogm-glass-composer aiur-composer::part(attach),
-.ogm-glass-composer aiur-composer::part(cancel),
-.ogm-glass-composer aiur-composer::part(mic),
-.ogm-glass-composer aiur-composer::part(voice),
-.ogm-glass-composer aiur-composer::part(stop),
-.ogm-glass-composer aiur-composer::part(send) {
-  border: 1px solid;
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  box-shadow: var(--ogm-component-orb-shadow);
-}
-
 .ogm-glass-composer aiur-composer::part(send),
 .ogm-glass-composer aiur-composer[data-recording]::part(stop),
 .ogm-glass-composer aiur-composer:is([data-recording], [data-live-call]):not([data-mic-muted])::part(mic) {
@@ -76,12 +91,15 @@
 
 .ogm-glass-composer aiur-composer[data-mic-muted]::part(mic) {
   color: var(--ogm-role-danger);
-  background: var(--ogm-glass-gloss), var(--ogm-chat-card-fill-hi);
+  background: var(--ogm-glass-gloss), var(--ogm-chat-card-fill-strong);
 }
 
 .ogm-glass-composer aiur-composer[data-recording]::part(voice) {
   color: var(--ogm-role-agents);
-  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-agents) 26%, var(--ogm-chat-card-fill-hi));
+  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-agents) 26%, var(--ogm-chat-card-fill-strong));
+  box-shadow:
+    var(--aiur-composer-glow-rim),
+    0 12px 30px -10px var(--ogm-role-agents);
 }
 
 .ogm-glass-composer aiur-composer[data-live-call]::part(voice) {
@@ -97,12 +115,27 @@
 }
 
 .ogm-glass-composer aiur-composer::part(attachment) {
+  position: relative;
   min-height: 32px;
+  border: 0;
   color: var(--ogm-ink-ink);
-  background: var(--ogm-chat-card-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-hi));
+  font: var(--ogm-component-message-system-font);
+  box-shadow: var(--ogm-component-shadow-soft);
+  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-strong));
+}
+
+/* The arrow that sends tagged assets alone is as large as the box's other buttons, so they stand on one line. */
+.ogm-glass-composer [slot='asset-send'] {
+  --ogm-orb-sm: var(--aiur-composer-button-size);
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
+  /* On a phone on its side the box stops at four lines, and sooner where the keyboard makes the page lower. A taller one
+     would push its corner buttons off the page. */
+  .ogm-glass-composer {
+    --aiur-composer-max-input-height: clamp(40px, 100vh - 160px, 108px);
+  }
+
   .edit-workspace-chat .ogm-glass-composer {
     --aiur-composer-radius: 24px;
     --aiur-composer-button-size: 36px;

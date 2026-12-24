@@ -1,0 +1,451 @@
+/* ---------- hero: the box cover ---------- */
+.s-top {
+  padding: 112px 0 0;
+  min-height: 900px;
+  display: flex;
+  flex-direction: column;
+}
+.ow-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 24px;
+  flex: 1;
+  justify-content: center;
+}
+.ow-cover > img {
+  width: 560px;
+  height: auto;
+  filter: drop-shadow(0 18px 30px rgba(120, 20, 10, 0.22));
+}
+.ow-cover h1 {
+  font-size: 72px;
+  line-height: 72px;
+  max-width: 760px;
+}
+.ow-cover .sub {
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 600;
+  color: var(--deep);
+  letter-spacing: -0.02em;
+}
+.ow-cover .cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.ow-cover small {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink2);
+}
+.ow-cover small a {
+  font-weight: 600;
+}
+
+/* conveyor: the build line */
+.ow-line {
+  position: relative;
+  margin-top: 48px;
+  height: 248px;
+}
+.ow-stages {
+  display: flex;
+  justify-content: space-between;
+  max-width: 1056px;
+  margin: 0 auto;
+  padding: 0 48px;
+}
+.ow-stages li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+.ow-stages li::after {
+  content: '';
+  width: 2px;
+  height: 28px;
+  background: var(--ink);
+  border-radius: 2px;
+}
+.ow-stages li span {
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+}
+.ow-belt {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 168px;
+  overflow: hidden;
+}
+.ow-belt .row {
+  position: absolute;
+  bottom: 40px;
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 56px;
+  width: max-content;
+  animation: ow-belt 46s linear infinite;
+}
+.ow-belt .row img {
+  height: 96px;
+  width: auto;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.18));
+}
+.ow-belt .row img.px {
+  image-rendering: pixelated;
+  height: 72px;
+}
+.ow-belt .row img.k2 {
+  height: 80px;
+  object-fit: cover;
+  object-position: left center;
+}
+.ow-belt .track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40px;
+  background: #1b1a20;
+  background-image: radial-gradient(circle at 20px 20px, #3a3942 7px, transparent 8px);
+  background-size: 40px 40px;
+  animation: ow-track 1.6s linear infinite;
+}
+@keyframes ow-belt {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes ow-track {
+  to {
+    background-position: -40px 0;
+  }
+}
+
+/* ---------- a step ---------- */
+.ow-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+.ow-num {
+  font-size: 128px;
+  line-height: 96px;
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  color: var(--deep);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.ow-head h2 {
+  font-size: 60px;
+  line-height: 60px;
+  padding-top: 4px;
+}
+.ow-head .lead {
+  font-size: 20px;
+  line-height: 28px;
+  color: var(--ink2);
+  margin-top: 16px;
+  max-width: 520px;
+}
+
+/* the parts box */
+.ow-parts {
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  border: 2px solid var(--deep);
+  border-radius: 24px;
+  padding: 24px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ow-parts li {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 18px;
+  line-height: 28px;
+}
+.ow-parts li b {
+  font-weight: 600;
+}
+.ow-ic {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--deep);
+  color: #fff;
+}
+.ow[data-theme='dark'] .ow-ic {
+  color: #17141f;
+}
+.ow-ic svg {
+  width: 24px;
+  height: 24px;
+}
+.ow-parts a {
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+/* a helper from the build line sits on each parts box */
+.ow-pbox {
+  position: relative;
+}
+.a-grid .ow-pbox,
+.d-grid .ow-pbox,
+.g-grid .ow-pbox {
+  margin-top: 72px;
+}
+.ow-pbox > .ow-parts {
+  margin-top: 0 !important;
+}
+.ow-buddy {
+  position: absolute;
+  right: 20px;
+  top: -58px;
+  height: 72px;
+  width: auto;
+  z-index: 2;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.2));
+}
+.ow-buddy.px {
+  image-rendering: pixelated;
+  height: 56px;
+  top: -46px;
+}
+.e-top .ow-buddy {
+  top: -60px;
+}
+
+/* devices: black, thin bezels */
+.dv-phone {
+  background: var(--dev);
+  padding: 5px;
+  border-radius: 44px;
+  box-shadow:
+    0 40px 80px -24px rgba(20, 10, 40, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+}
+.dv-phone img {
+  border-radius: 39px;
+  width: 100%;
+}
+.dv-tab {
+  background: var(--dev);
+  padding: 4px;
+  border-radius: 22px;
+  box-shadow: 0 32px 64px -24px rgba(20, 10, 40, 0.45);
+}
+.dv-tab img {
+  border-radius: 18px;
+}
+.dv-lap {
+  position: relative;
+}
+.dv-lap .lid {
+  background: var(--dev);
+  padding: 8px 8px 10px;
+  border-radius: 18px 18px 4px 4px;
+  box-shadow: 0 40px 90px -30px rgba(20, 10, 40, 0.5);
+}
+.dv-lap .lid img {
+  border-radius: 8px;
+  width: 100%;
+}
+.dv-lap .base {
+  height: 14px;
+  margin: 0 -7%;
+  background: linear-gradient(#3a3a40, #18181c);
+  border-radius: 2px 2px 14px 14px;
+  position: relative;
+}
+.dv-lap .base::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 16%;
+  height: 6px;
+  transform: translateX(-50%);
+  background: #0c0c0f;
+  border-radius: 0 0 8px 8px;
+}
+
+/* 1 create */
+.c-grid > div,
+.a-grid > div,
+.d-grid > div {
+  min-width: 0;
+}
+.c-grid {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 80px;
+  align-items: start;
+}
+.c-styles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 48px 0 24px;
+}
+.c-styles li {
+  aspect-ratio: 1;
+  border-radius: 20px;
+  background: var(--dev);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-align: center;
+  padding: 12px;
+  transition: transform 0.5s var(--ease);
+}
+.c-styles li svg {
+  width: 36px;
+  height: 36px;
+}
+.c-styles li.on {
+  background: #ffc53d;
+  color: #17141f;
+  transform: translateY(-8px) rotate(-3deg);
+  box-shadow: 0 18px 30px -12px rgba(120, 60, 0, 0.5);
+}
+.c-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 16px;
+}
+.c-spec {
+  background: var(--paper);
+  border: 2px solid var(--deep);
+  border-radius: 24px;
+  padding: 20px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.c-spec img {
+  height: 150px;
+  width: auto;
+}
+.c-spec dl {
+  margin: 0;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 16px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+}
+.c-spec dt {
+  color: var(--ink2);
+}
+.c-spec dd {
+  margin: 0;
+  font-weight: 600;
+}
+.c-phone {
+  margin-bottom: -220px;
+  position: relative;
+  z-index: 3;
+}
+
+/* 2 assets */
+.s-assets {
+  padding-top: 240px;
+}
+.a-grid {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 64px;
+  align-items: center;
+}
+.a-grid .ow-parts {
+  margin-top: 40px;
+}
+
+/* 3 games */
+.g-grid {
+  display: grid;
+  grid-template-columns: 1fr 440px;
+  gap: 96px;
+  align-items: center;
+}
+.g-grid .ow-parts {
+  margin-top: 40px;
+}
+.g-grid .dv-phone {
+  transform: rotate(2.5deg);
+}
+.g-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.g-card {
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  border: 2px solid var(--deep);
+  border-radius: 24px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 18px;
+  line-height: 28px;
+}
+
+/* 4 edit */
+.e-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 48px;
+  margin-bottom: 64px;
+}
+.e-top .ow-parts {
+  flex-direction: row;
+  gap: 24px;
+  padding: 20px 24px;
+  max-width: 720px;
+}
+.e-top .ow-parts li {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 16px;
+  line-height: 24px;
+  flex: 1;
+}
+.e-lap {
+  max-width: 1152px;
+  margin: 0 auto -260px;
+  position: relative;
+  z-index: 3;
+}

@@ -38,7 +38,7 @@ Use `gm look shell --dist <dist> --out <shots> --scenario <name> --input 'key:Ar
 ## Progress stills
 
 When `OGM_STILLS_DIR` is set, save a still there after each visible step, with its real capture time and the lane it
-shows. The creator sees them in the request's Ticket tab, newest first. Save only pictures of this ticket's own work,
+shows. The creator sees them in the task's window, newest first. Save only pictures of this ticket's own work,
 never a secret or another game. The files and the save command are in
 [worker-stills.md](https://github.com/its-everdred/open-game-maker/blob/main/docs/ops/worker-stills.md). These are not a review round.
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { ViewportTracker } from './viewport.js';
 
@@ -76,4 +76,76 @@ describe('ViewportTracker', () => {
     tracker.dispose();
     vi.unstubAllGlobals();
   });
+});
+
+it("keeps the game's size while a phone's keyboard serves the host's own field (#3833)", () => {
+  const container = document.createElement('div');
+  const size = { width: 390, height: 844 };
+  vi.spyOn(container, 'getBoundingClientRect').mockImplementation(() => size as DOMRect);
+  const screen = Object.assign(new EventTarget(), size);
+  let resized: () => void = () => undefined;
+  let paint: FrameRequestCallback | undefined;
+  const send = vi.fn();
+  const tracker = new ViewportTracker({
+    container,
+    send,
+    raf: (callback) => {
+      paint = callback;
+      return 1;
+    },
+    observe: (_, callback) => {
+      resized = callback;
+      return () => undefined;
+    },
+    readStyle: () => ({ paddingTop: '0px', paddingRight: '0px', paddingBottom: '0px', paddingLeft: '0px' }),
+    dpr: () => 2,
+    visualViewport: screen as unknown as VisualViewport,
+  });
+  onTestFinished(() => tracker.dispose());
+  const heights = () => {
+    paint?.(0);
+    paint = undefined;
+    return send.mock.calls.map(([sent]) => sent.h);
+  };
+  const show = (height: number) => {
+    Object.assign(screen, { height }).dispatchEvent(new Event('resize'));
+    return heights();
+  };
+  const turn = (width: number, height: number) => {
+    Object.assign(size, { width, height });
+    resized();
+    return heights();
+  };
+  expect(heights()).toEqual([844]);
+
+  tracker.hold(true);
+  expect(show(500)).toEqual([844]);
+  /* A turned phone still counts, whatever its keyboard covers. */
+  expect(turn(844, 390)).toEqual([844, 390]);
+  expect(turn(390, 844)).toEqual([844, 390, 844]);
+
+  /* The keyboard is still there when the host's field closes and the next one opens, and goes in steps. */
+  tracker.hold(false);
+  tracker.hold(true);
+  tracker.hold(false);
+  expect(show(700)).toEqual([844, 390, 844]);
+  expect(show(844)).toEqual([844, 390, 844, 844]);
+  /* A keyboard for a field of the game's own changes its size again. */
+  expect(show(500).at(-1)).toBe(500);
+
+  /* It goes while the host's field is open: the game hears of that at the end. */
+  tracker.hold(true);
+  expect(show(844).at(-1)).toBe(500);
+  tracker.hold(false);
+  expect(heights().at(-1)).toBe(844);
+  expect(show(600).at(-1)).toBe(600);
+
+  /* Turned while the host's field was open: the lower screen is the whole one now. */
+  expect(show(844).at(-1)).toBe(844);
+  tracker.hold(true);
+  turn(844, 390);
+  show(150);
+  tracker.hold(false);
+  expect(show(390).at(-1)).toBe(390);
+  expect(show(200).at(-1)).toBe(200);
 });

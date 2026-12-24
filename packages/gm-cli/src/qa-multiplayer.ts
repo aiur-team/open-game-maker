@@ -130,6 +130,12 @@ async function playMatch(
   }
 }
 
+/** Our own message, or Playwright's call and reason: `locator.focus: Timeout 90000ms exceeded`. The rest can hold a URL. */
+function failureReason(error: unknown): string | undefined {
+  if (error instanceof RoomFailure) return error.message;
+  return error instanceof Error ? /^\w+\.\w+: [\w ,]+/u.exec(error.message)?.[0] : undefined;
+}
+
 type RecordedMatch = { name: string; recording: Recording; keep: boolean };
 
 /** Close the browsers, then encode. Encoding blocks this process, which also carries the browsers' traffic. */
@@ -179,8 +185,8 @@ export async function qaMultiplayer(browsers: QaBrowser[], options: MultiplayerO
       checks.push({ name, ok: true, ms: Date.now() - at });
       return result;
     } catch (error) {
-      const detail = error instanceof RoomFailure ? { detail: error.message } : {};
-      checks.push({ name, ok: false, ms: Date.now() - at, ...detail });
+      const detail = failureReason(error);
+      checks.push({ name, ok: false, ms: Date.now() - at, ...(detail ? { detail } : {}) });
       throw error;
     }
   };

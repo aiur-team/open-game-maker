@@ -6,7 +6,12 @@ import { join } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 // The publish step's own code writes the objects, so the Worker is tested against the real formats.
-import { buildRefKey, frameObjects, publishFrameObjects } from '../../../packages/asset-cdn/src/frame.js';
+import {
+  buildRefKey,
+  frameObjects,
+  publishCardFiles,
+  publishFrameObjects,
+} from '../../../packages/asset-cdn/src/frame.js';
 import { publishBuildObjects } from '../../../packages/asset-cdn/src/publish.js';
 import { FsCdnTarget } from '../../../packages/asset-cdn/src/target.js';
 import { handle, type Bucket, type Env } from '../src/index.js';
@@ -238,5 +243,41 @@ describe('games Worker, someone who plays another game (#3324)', () => {
     const canonical = /<link rel="canonical" href="([^"]+)\/"/u.exec(await read('../../../apps/web/index.html'))?.[1];
     expect(canonical).toMatch(/^https:/u);
     expect(await read('../wrangler.toml')).toContain(`APP_ORIGINS = "${canonical}"`);
+  });
+});
+
+describe('games Worker, pictures of a card (#3723)', () => {
+  const file = `${sha('a cover')}.png`;
+  const pass = (name = file, exp = NOW + 600) => sign({ g: 'card', v: name, u: '', exp });
+  let hero: string;
+  beforeAll(async () => {
+    const build = await mkdtemp(join(tmpdir(), 'games-cdn-card-'));
+    await writeFile(join(build, 'thumbnail.png'), 'a cover');
+    expect(await publishCardFiles(store, build, [join(build, 'thumbnail.png')])).toEqual([file]);
+    ({ hero } = await publishBuild('g_1', 'b_card', 'a hero'));
+  });
+
+  it('serves one with its own pass, to be kept for good', async () => {
+    const picture = await get(`/card/${file}`, pass());
+    expect([picture.status, await picture.text()]).toEqual([200, 'a cover']);
+    expect(picture.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    const gone = `${sha('another')}.png`;
+    expect(await status(`/card/${gone}`, pass(gone))).toBe(404);
+  });
+
+  it.each([
+    ['no pass', undefined],
+    ['the pass of another picture', pass(`${sha('another')}.png`)],
+    ['an old pass', pass(file, NOW - 1)],
+    ["a player's token for a game", token('g_1', file)],
+  ])('refuses %s', async (_what, bad) => {
+    expect(await status(`/card/${file}`, bad)).toBe(403);
+  });
+
+  it('opens nothing else of the game', async () => {
+    for (const path of ['index.html', 'files.json', hero])
+      expect(await status(`/g/g_1/b_card/${path}`, pass())).toBe(403);
+    expect(await status(`/card/${hero}`, pass())).toBe(403);
+    expect(await status(`/g/g_1/b_card/${hero}`, token('g_1', 'b_card'))).toBe(200);
   });
 });

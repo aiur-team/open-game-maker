@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { extname, join, posix } from 'node:path';
 
-import { CdnPublishError, entryKey, firstReadable, referencedObjects, type PlanEntry } from './publish.js';
+import {
+  CdnPublishError,
+  entryKey,
+  firstReadable,
+  referencedObjects,
+  uploadAndVerify,
+  type PlanEntry,
+} from './publish.js';
 import type { CdnTarget } from './target.js';
 
 /**
@@ -109,6 +116,31 @@ export function frameObjects(runtimeSource: string): { runtime: FrameObject; ent
   };
 }
 
+/** Adds to the keys that this build keeps in the store. */
+async function keepWithBuild(buildRoot: string, keys: readonly string[]): Promise<void> {
+  const before = await readFile(join(buildRoot, FRAME_FILE), 'utf8').catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
+    throw error;
+  });
+  const all = new Set([...keys, ...before.split('\n').filter(Boolean)]);
+  await writeFile(join(buildRoot, FRAME_FILE), `${[...all].join('\n')}\n`);
+}
+
+/** Uploads what a game's card shows (#3723), unless the store has it from the build, and returns the keys. */
+export async function publishCardFiles(target: CdnTarget, buildRoot: string, files: readonly string[]) {
+  const objects = await Promise.all(
+    files.map(async (file) => {
+      const bytes = await readFile(file);
+      const hash = sha256(bytes).toString('hex');
+      return { key: `${hash}${extname(file)}`, sha256: hash, bytes: bytes.length, files: [file] };
+    }),
+  );
+  await uploadAndVerify(target, objects);
+  const keys = objects.map(({ key }) => key);
+  await keepWithBuild(buildRoot, keys);
+  return keys;
+}
+
 async function putVerified(target: CdnTarget, { key, bytes }: FrameObject): Promise<void> {
   const hash = sha256(bytes).toString('hex');
   const present = async () => {
@@ -193,11 +225,6 @@ export async function publishFrameObjects(
   };
   const key = buildRefKey(build.gameId, build.buildId);
   await putVerified(target, { key, bytes: Buffer.from(`${JSON.stringify(ref)}\n`) });
-  const before = await readFile(join(buildRoot, FRAME_FILE), 'utf8').catch((error: unknown) => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
-    throw error;
-  });
-  const keys = new Set([key, ...objects.map((object) => object.key), ...before.split('\n').filter(Boolean)]);
-  await writeFile(join(buildRoot, FRAME_FILE), `${[...keys].join('\n')}\n`);
+  await keepWithBuild(buildRoot, [key, ...objects.map((object) => object.key)]);
   return { ...ref, key };
 }

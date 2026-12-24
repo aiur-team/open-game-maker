@@ -18,6 +18,9 @@ export type GameApiFixture = {
   script(...results: ScriptedTransactionResult[]): void;
 };
 
+type Logged = TransactionBody & { rev: number; inverseCommands?: EditorCommand[] };
+const since = (log: Logged[], query: URLSearchParams) => log.filter(({ rev }) => rev > Number(query.get('after')));
+
 export const buildId = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 /* The Draft path starts from the fixture build's folded design, as the API's base doc does for a real build. */
 const buildDesign = new URL('../fixtures/bridge-game/design/design.json', import.meta.url);
@@ -29,11 +32,13 @@ export async function installGameApi(
   gameId = 'game',
 ): Promise<GameApiFixture> {
   let rev = 4;
+  let leaseTaken = false;
   let doc = initialDesign ?? (JSON.parse(readFileSync(buildDesign, 'utf8')) as DesignDoc);
   const baseline = doc;
   const working = { entries: {} } as WorkingSet;
   const attempts: TransactionBody[] = [];
   const transactions: TransactionBody[] = [];
+  const log: Logged[] = [];
   const scripted: ScriptedTransactionResult[] = [];
   let markTransactionStreamReady: () => void = () => undefined;
   const transactionStreamReady = new Promise<void>((resolve) => {
@@ -73,13 +78,16 @@ export async function installGameApi(
       return json(route, { rev, doc: baseline, overrides: Object.keys(working.entries).sort() });
     if (path === '/games/game/branches/main/lease') {
       if (request.method() === 'POST' || request.method() === 'DELETE') {
+        leaseTaken = false;
         return json(route, { token: 7, expiresAt: '2026-11-02T03:00:00.000Z' });
       }
     }
     if (path === '/games/game/branches/main/lease/heartbeat' && request.method() === 'POST') {
+      if (leaseTaken) return json(route, { holder: 'other-device' }, 423);
       return json(route, { token: 7, expiresAt: '2026-11-02T03:01:00.000Z' });
     }
     if (path === '/games/game/branches/main/transactions' && request.method() === 'GET') {
+      if (url.searchParams.get('format') === 'json') return json(route, since(log, url.searchParams));
       await eventStream(route);
       markTransactionStreamReady();
       return;
@@ -92,12 +100,15 @@ export async function installGameApi(
         rev = Math.max(rev + 1, 9);
         return json(route, { headRev: rev }, 409);
       }
-      if (result === 'lease-lost') return json(route, { holder: 'other-device' }, 423);
+      leaseTaken = result === 'lease-lost';
+      if (leaseTaken) return json(route, { holder: 'other-device' }, 423);
+      if (body.baseRev !== rev) return json(route, ...answerAgain(log, body, rev));
       const inverseCommands = overrideControls(working, body.commands);
       doc = applyPatches(doc, body.patches);
       rev += 1;
       transactions.push(body);
-      return json(route, { rev, ...(inverseCommands ? { inverseCommands } : {}) });
+      log.push({ ...body, rev, inverseCommands });
+      return json(route, { rev, inverseCommands });
     }
     return json(route, { error: 'not_mocked', path, method: request.method() }, 404);
   });
@@ -159,6 +170,15 @@ export async function installFrameAssetApi(page: Page): Promise<void> {
       body: request.method() === 'HEAD' ? '' : body,
     });
   });
+}
+
+/** As in the API, only one change can follow a revision. The same one, sent again, gets the same answer. */
+function answerAgain(log: Logged[], sent: TransactionBody, headRev: number): [object, number?] {
+  const saved = log.find(({ baseRev }) => baseRev === sent.baseRev);
+  const content = ({ leaseToken, commands, patches }: TransactionBody) =>
+    JSON.stringify([leaseToken, commands, patches]);
+  if (saved && content(saved) === content(sent)) return [{ rev: saved.rev, inverseCommands: saved.inverseCommands }];
+  return [{ headRev }, 409];
 }
 
 /** Keep the creator's overrides as the API does, and answer the commands that put back what was there. */

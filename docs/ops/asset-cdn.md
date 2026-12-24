@@ -115,8 +115,9 @@ The games Worker (`services/games-cdn`) serves, below its own address:
 | `/g/<game>/<build>/index.html` | the frame's entry page | `no-store` |
 | `/g/<game>/<build>/files.json` | the file list; 204 when `have` is its hash | `no-store` |
 | `/g/<game>/<build>/<sha256>.<ext>` | an object from that list | `private`, kept for good |
+| `/card/<sha256>.<ext>` | a picture or the trailer of a game's card, in parts if asked | `private`, kept for good |
 
-All of it needs a play token in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that
+A game's files need a play token in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that
 version and that user for ten minutes, after today's game-access check, with `OGM_PLAY_TOKEN_SECRET`. The Worker holds
 the same value as `PLAY_TOKEN_SECRET`. Without a valid token, every address below `/g/` answers 403 before anything is
 read. That goes for listed games too: their files hold paid packs. From the moment a game is made private or taken down,
@@ -131,6 +132,10 @@ answer, that frame plays from the games host. When it can't give a file later, a
 next ones from there, and once a minute one file tries the Worker again. So a game still works without Cloudflare while
 the NUC is up, and it gets files again after a short loss of the connection.
 `VITE_ASSET_CDN_ROOT` stays unset with this Worker.
+
+A card's file (#3723) needs a pass of its own in `?t=`, which opens nothing else. Production's API puts it into the
+addresses it lists, for people who may see the card. It changes once a week, so a browser downloads each picture once a
+week at most.
 
 ### Upload the live games
 

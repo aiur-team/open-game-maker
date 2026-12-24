@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { type EditorCommand, type DesignDoc, type GameManifest, type PlacementResult } from '@ogm/contracts/browser';
@@ -12,16 +12,13 @@ import { uiLibraryGallery, type EditorGame } from './UiLibraryPanel';
 import type { ArenaControls } from './arena';
 import { HintStrip } from './HintStrip';
 import { Inspector, controlContext, type ControlContext } from './Inspector';
-import { EditorAssetBrowser } from './EditorAssetBrowser';
-import { EditorAssetPicker } from './EditorAssetPicker';
-import { EditorAssetPickerOverlay, useCloseWhenAssetSlotUnavailable } from './EditorAssetPickerOverlay';
-import { editorAssetCatalogueUrl } from './asset-picker-navigation';
+import { useCloseWhenAssetSlotUnavailable } from './EditorAssetOverlay';
 import type { InstanceCountChange } from './instanceCount';
 import { Palette } from './Palette';
-import { usePanelNavigation } from './panel-navigation';
 import { Rail } from './Rail';
 import { loadSnapPrefs, saveSnapPrefs, type SnapPrefs } from './SnapPrefs';
 import { GridSettings } from './shell/GridSettings';
+import { SlotBrowser } from './SlotBrowser';
 import { TopHistory } from './Tools';
 import { createIntent, sceneryLightIntent } from './transactions';
 import './editor.css';
@@ -59,9 +56,6 @@ export type EditorChromeProps = {
   onCanvasChange?(value: { prefab?: string; snap: SnapPrefs }): void;
   onAttachAssets?(assets: readonly AssetBrowserItem[]): void;
   onRequestLight?(preset: 'warm-forest' | 'night' | 'cave'): void;
-  requestedAssetSlot?: { controlId: string; entityId?: string };
-  onAssetSlotRestored?(): void;
-  onCatalogueNavigate?(path: string): void;
   editorSearch?: string;
   suspendEditorPortals?: boolean;
 };
@@ -99,12 +93,7 @@ export function EditorChrome({
   onInstanceCount,
   onSelection,
   onCanvasChange,
-  onAttachAssets,
   onRequestLight,
-  requestedAssetSlot,
-  onAssetSlotRestored,
-  onCatalogueNavigate,
-  editorSearch,
   suspendEditorPortals = false,
 }: EditorChromeProps) {
   const [category, setCategory] = useState(
@@ -120,14 +109,8 @@ export function EditorChrome({
     entityId?: string;
     opener?: HTMLButtonElement;
   }>();
-  const restoredAssetSlot = useRef<string | undefined>(undefined);
-  const [addingAssets, setAddingAssets] = useState(false);
-  const closeAssetPicker = useCallback(() => {
-    setAddingAssets(false);
-    setAssetSlot(undefined);
-  }, []);
-  useCloseWhenAssetSlotUnavailable(suspendEditorPortals ? undefined : assetSlot?.opener, closeAssetPicker);
-  const { openChat, chatDisabledReason } = usePanelNavigation();
+  const closeAssetSlot = useCallback(() => setAssetSlot(undefined), []);
+  useCloseWhenAssetSlotUnavailable(suspendEditorPortals ? undefined : assetSlot?.opener, closeAssetSlot);
   const allControls = useMemo(() => manifestControls(manifest), [manifest]);
   const controls = useMemo(
     () =>
@@ -136,46 +119,13 @@ export function EditorChrome({
       ),
     [allControls],
   );
-  useEffect(() => {
-    if (!requestedAssetSlot) {
-      restoredAssetSlot.current = undefined;
-      return;
-    }
-    const key = JSON.stringify([requestedAssetSlot.controlId, requestedAssetSlot.entityId]);
-    if (restoredAssetSlot.current === key) return;
-    restoredAssetSlot.current = key;
-    const control = controls.find((candidate) => candidate.id === requestedAssetSlot.controlId);
-    const entity =
-      requestedAssetSlot.entityId && Object.hasOwn(session.doc.entities, requestedAssetSlot.entityId)
-        ? session.doc.entities[requestedAssetSlot.entityId]
-        : undefined;
-    if (!session.readOnly && control?.widget.kind === 'asset') {
-      const context = controlContext(control, session.doc, entity);
-      if (context) {
-        if (entity && control.scope !== 'global') {
-          session.setSelection([entity.id]);
-          onSelection?.([entity.id]);
-        }
-        setAssetSlot((previous) => ({
-          context,
-          entityId: entity?.id,
-          opener:
-            previous?.context.control.id === control.id &&
-            (control.scope === 'global' || previous.entityId === entity?.id)
-              ? previous.opener
-              : undefined,
-        }));
-      }
-    }
-    onAssetSlotRestored?.();
-  }, [requestedAssetSlot, controls, session, onSelection, onAssetSlotRestored]);
   const assetEntity =
     assetSlot?.entityId && Object.hasOwn(session.doc.entities, assetSlot.entityId)
       ? session.doc.entities[assetSlot.entityId]
       : undefined;
   useEffect(() => {
-    if (session.readOnly) closeAssetPicker();
-  }, [session.readOnly, closeAssetPicker]);
+    if (session.readOnly) closeAssetSlot();
+  }, [session.readOnly, closeAssetSlot]);
   const liveAssetContext = assetSlot && controlContext(assetSlot.context.control, session.doc, assetEntity);
   const palette = useMemo(() => {
     if (!session.doc.globals['scenery.backdrop'] || !sceneryAssets) return manifest.palette;
@@ -264,65 +214,22 @@ export function EditorChrome({
   return (
     <div className="editor-chrome">
       {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext ? (
-        addingAssets ? (
-          <EditorAssetBrowser
-            gameId={gameId}
-            game={game}
-            onClose={() => setAddingAssets(false)}
-            onAttach={
-              onAttachAssets && !agentEditDisabledReason && !chatDisabledReason
-                ? (items) => {
-                    onAttachAssets(items);
-                    closeAssetPicker();
-                    openChat?.();
-                  }
-                : undefined
-            }
-          />
-        ) : (
-          <EditorAssetPickerOverlay
-            key={JSON.stringify([
-              liveAssetContext.control.id,
-              liveAssetContext.targets === 'global' ? null : assetSlot.entityId,
-            ])}
-            opener={assetSlot.opener}
-            host={document.body}
-            onClose={closeAssetPicker}
-          >
-            <EditorAssetPicker
-              gameId={gameId}
-              context={liveAssetContext}
-              addDisabled={session.ephemeral || session.saved !== 'saved'}
-              onAdd={() => {
-                if (!onCatalogueNavigate) {
-                  setAddingAssets(true);
-                  return;
-                }
-                onCatalogueNavigate(
-                  editorAssetCatalogueUrl(
-                    gameId,
-                    liveAssetContext,
-                    assetSlot.entityId,
-                    editorSearch ?? window.location.search,
-                  ),
-                );
-              }}
-              onUndo={() => {
-                onUndo();
-                closeAssetPicker();
-              }}
-              onSwap={(value) => {
-                onCommand({
-                  op: 'set',
-                  control: liveAssetContext.control.id,
-                  targets: liveAssetContext.targets,
-                  value,
-                });
-                closeAssetPicker();
-              }}
-            />
-          </EditorAssetPickerOverlay>
-        )
+        <SlotBrowser
+          key={JSON.stringify([
+            liveAssetContext.control.id,
+            liveAssetContext.targets === 'global' ? null : assetSlot.entityId,
+          ])}
+          slot={liveAssetContext}
+          gameId={gameId}
+          game={game}
+          opener={assetSlot.opener}
+          onClose={closeAssetSlot}
+          onPick={(_, value) => {
+            const { control, targets } = liveAssetContext;
+            onCommand({ op: 'set', control: control.id, targets, value });
+            closeAssetSlot();
+          }}
+        />
       ) : null}
       <TopHistory canUndo={session.canUndo} canRedo={session.canRedo} onUndo={onUndo} onRedo={onRedo} />
       {createPortal(

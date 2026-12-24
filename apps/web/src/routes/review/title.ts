@@ -1,5 +1,5 @@
 // A review's title is a short topic (#594). Aiur hands over the Command's short summary when it has one and the whole
-// question when it does not, so a title past a few words keeps its first five; the question stays below the deck.
+// question when it does not, so a title past a few words keeps its first five; the card asks the whole question.
 const TITLE_WORDS = 5;
 const TITLE_CHARS = 28;
 

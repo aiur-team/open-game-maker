@@ -4,7 +4,6 @@ import {
   AnimationPreview,
   AudioPreview,
   CatalogueDetail,
-  EditorPicker,
   MapPreview,
   ModelPreview,
   SheetPreview,
@@ -13,7 +12,6 @@ import {
 import '../../src/tokens.css';
 import '../../src/glass-tokens.css';
 import '../../src/components/glass/glass.css';
-import '../../src/features/editor/editor.css';
 
 // Supply real catalogue media URLs through query parameters; this preview never embeds asset files.
 const query = new URLSearchParams(location.search);
@@ -94,55 +92,6 @@ function AudioStory({ onKindChange }: { onKindChange?(kind: 'music' | 'sfx' | 'v
   );
 }
 let story = null;
-if (kind === 'editor-picker') {
-  // Repeat asset=<id>|<title>|<media URL>|<seconds>|<clip>|<thumb URL>|<pack>; current=<id> names the slot's asset.
-  const assetKind = query.get('assetKind') === 'animation' ? 'animation' : 'music';
-  const assets = query.getAll('asset').flatMap((entry) => {
-    const [id, name, url, seconds, clipName, thumb, pack] = entry.split('|');
-    return id && name && url
-      ? [
-          {
-            id,
-            title: name,
-            source: url,
-            pack: pack ?? '',
-            license: license ?? '',
-            duration: Number(seconds) || 0,
-            ...(assetKind === 'animation' && clipName ? { clip: clipName } : {}),
-            ...(thumb ? { thumb } : {}),
-          },
-        ]
-      : [];
-  });
-  const currentId = query.get('current') ?? assets[0]?.id ?? '';
-  const currentClip = assets.find((asset) => asset.id === currentId)?.clip;
-  const picker = (
-    <EditorPicker
-      title={query.get('slot') ?? 'Scene · music'}
-      kind={assetKind}
-      assets={assets}
-      current={{ id: currentId, ...(currentClip ? { clip: currentClip } : {}) }}
-      onAdd={() => {}}
-      onUndo={() => {}}
-      onSwap={() => {}}
-    />
-  );
-  // sheet=1 places the picker where the editor mounts it (editor.css .editor-asset-picker) over a bg=<image URL>.
-  story = query.has('sheet') ? (
-    <>
-      {query.get('bg') && (
-        <img
-          src={query.get('bg')!}
-          alt=""
-          style={{ position: 'fixed', inset: 0, width: '100%', height: '400px', objectFit: 'cover' }}
-        />
-      )}
-      <div className="editor-asset-picker">{picker}</div>
-    </>
-  ) : (
-    picker
-  );
-}
 if (source && kind === 'animation' && clip)
   story = (
     <AnimationPreview

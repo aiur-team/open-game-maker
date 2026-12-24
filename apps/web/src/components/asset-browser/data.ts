@@ -6,7 +6,10 @@ import { assetLicence } from '../../routes/catalogue/licence';
 import type { AssetBrowserItem } from '../glass/asset-browser/types';
 
 export type AllowlistResult = {
-  assets: { id: string }[];
+  /** Each with what the catalogue knows about it. */
+  assets: { id: string; asset?: Asset | null }[];
+  /** What the game's code uses without an approval. */
+  used?: Asset[];
   packRules?: { packs: { id: string }[]; excluded: string[] };
   dislikes?: AssetDislike[];
 };
@@ -24,7 +27,6 @@ export type BrowseParams = {
   allowed?: BrowserAllowed;
   editorKind?: 'animation' | 'music' | 'sfx';
   editorRig?: string;
-  editorStyle?: string;
   results?: boolean;
   includeWaveforms?: false;
   /** Only the first assets, without counts, so the server stops reading once it has them. */
@@ -105,8 +107,6 @@ export function asBrowserItem(
     ours: asset.id.startsWith('t3:') || asset.pack.id.endsWith('-generated'),
     canAllow: asset.rights.uses.includes('in-game'),
     state: dislike ? 'disliked' : allowed ? 'allowed' : approved ? 'unallowed' : undefined,
-    subtitle: dislike ? 'Disliked' : approved && !allowed ? 'Not yet allowed' : undefined,
-    dislike,
     ...(audio
       ? {
           audio: {

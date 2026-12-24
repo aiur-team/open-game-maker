@@ -11,6 +11,11 @@ defmodule OgmVoice.Ports.BriefingSource do
   @external_resource @role_path
   @role File.read!(@role_path) |> String.trim()
 
+  # The content rule (#3974) rides beside the role, so the role stays inside its size budget.
+  @content_path Path.expand("../../../roles/content.md", __DIR__)
+  @external_resource @content_path
+  @content File.read!(@content_path) |> String.trim()
+
   @sections [
     %{id: "budget", description: "Today's allowance and what fits"},
     %{id: "progress", description: "What the builder is doing"},
@@ -47,13 +52,14 @@ defmodule OgmVoice.Ports.BriefingSource do
   def brief(target) do
     with {:ok, entry} <- entry(target) do
       role = %{title: "How to talk about budget", text: @role, observed_at: entry.observed_at}
+      content = %{title: "Content", text: @content, observed_at: entry.observed_at}
 
       gaps =
         if Map.has_key?(entry.sections, "budget"),
           do: entry.briefing.gaps,
           else: ["Budget unavailable" | entry.briefing.gaps]
 
-      {:ok, %{entry.briefing | extra: [role | entry.briefing.extra], gaps: gaps}}
+      {:ok, %{entry.briefing | extra: [role, content | entry.briefing.extra], gaps: gaps}}
     end
   end
 

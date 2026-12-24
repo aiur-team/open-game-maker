@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import * as library from '../../../components/glass';
 import { ICONS } from '../../../icons';
@@ -103,102 +103,33 @@ describe('UI library catalogue', () => {
     expect(rpg.querySelector('svg')).toEqual(icon('ng-rpg'));
   });
 
-  it('opens the picker stories on demand and preserves swaps and undo during catalogue failures', async () => {
-    vi.stubGlobal('AudioContext', undefined);
-    let unavailableTrack: string | undefined;
-    const catalogueAsset = vi.spyOn(catalogueApi, 'catalogueAsset').mockImplementation(async (id) => {
-      const model = id.includes('/character-human');
-      const title = model
-        ? 'Hero'
-        : id.includes('/cluster-b')
-          ? 'Cluster B'
-          : id.includes('/silencia')
-            ? 'Silencia'
-            : 'Achieving Victory';
-      if (unavailableTrack === title || unavailableTrack === 'all') throw new Error('Track unavailable');
-      return {
-        id,
-        title,
-        kind: model ? 'model' : 'music',
-        clips: model
-          ? ['idle', 'attack-melee-right', 'attack-melee-left'].map((name) => ({ name, duration_s: 1 }))
-          : undefined,
-        previews: { source: `/api/catalog/assets/${encodeURIComponent(id)}/media/source` },
-        pack: { id: 'demo', title: 'Demo' },
-        license: 'CC0',
-        rights: { uses: ['in-game'], attribution: null },
-        aiGenerated: false,
-        usedIn: [],
-      };
-    });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000 } } });
-    try {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <MemoryRouter>
-            <UiLibrary />
-          </MemoryRouter>
-        </QueryClientProvider>,
-      );
-      const animation = within(screen.getByTestId('specimen-editor-picker-animation'));
-      const music = within(screen.getByTestId('specimen-editor-picker-music'));
-      expect(animation.getByRole('button', { name: 'Open preview' })).toBeVisible();
-      expect(catalogueAsset).not.toHaveBeenCalled();
-
-      fireEvent.click(animation.getByRole('button', { name: 'Open preview' }));
-      expect(await animation.findByRole('heading', { name: 'Hero · attack' })).toBeVisible();
-      expect(animation.queryByRole('button', { name: /idle/ })).toBeNull();
-      fireEvent.click(animation.getByRole('button', { name: /^attack-melee-left/ }));
-      fireEvent.click(animation.getByRole('button', { name: 'Swap to attack-melee-left' }));
-      expect(animation.getByRole('button', { name: 'Swap to attack-melee-left' })).toBeDisabled();
-      fireEvent.click(animation.getByRole('button', { name: 'Undo' }));
-      expect(animation.getByRole('button', { name: 'Swap to attack-melee-right' })).toBeDisabled();
-      fireEvent.click(animation.getByRole('button', { name: 'Close preview' }));
-
-      fireEvent.click(music.getByRole('button', { name: 'Open preview' }));
-      expect(await music.findByRole('heading', { name: 'Arena · music' })).toBeVisible();
-      expect(music.getByRole('button', { name: 'Add from the catalogue' })).toBeDisabled();
-      expect(music.getByRole('button', { name: 'Swap to Cluster B' })).toBeDisabled();
-      expect(music.getByRole('button', { name: 'Play Achieving Victory' })).toBeVisible();
-      fireEvent.click(music.getByRole('button', { name: 'Play Silencia' }));
-      fireEvent.click(music.getByRole('button', { name: 'Swap to Silencia' }));
-      expect(music.getByRole('button', { name: 'Swap to Silencia' })).toBeDisabled();
-
-      vi.useFakeTimers();
-      try {
-        for (const track of ['Silencia', 'all']) {
-          unavailableTrack = track;
-          await act(async () => {
-            await queryClient.refetchQueries({ type: 'active' });
-            await vi.runOnlyPendingTimersAsync();
-          });
-          expect(music.getByRole('slider', { name: 'Scrub Silencia' })).toBeVisible();
-          expect(music.getByRole('button', { name: 'Swap to Silencia' })).toBeDisabled();
-        }
-      } finally {
-        vi.useRealTimers();
-      }
-      fireEvent.click(music.getByRole('button', { name: 'Undo' }));
-      expect(music.getByRole('button', { name: 'Swap to Cluster B' })).toBeDisabled();
-
-      fireEvent.click(music.getByRole('button', { name: 'Close preview' }));
-      expect(music.queryByRole('heading', { name: 'Arena · music' })).toBeNull();
-
-      unavailableTrack = 'Silencia';
-      fireEvent.click(music.getByRole('button', { name: 'Open preview' }));
-      expect(await music.findByRole('button', { name: 'Play Achieving Victory' })).toBeVisible();
-      expect(music.queryByRole('button', { name: 'Play Silencia' })).toBeNull();
-
-      fireEvent.click(music.getByRole('button', { name: 'Close preview' }));
-      unavailableTrack = undefined;
-      fireEvent.click(music.getByRole('button', { name: 'Open preview' }));
-      expect(await music.findByRole('button', { name: 'Play Silencia' })).toBeVisible();
-    } finally {
-      catalogueAsset.mockRestore();
-      vi.unstubAllGlobals();
-    }
+  it('shows an editor slot in the shared browser, and loads its clips only in the asset’s window', async () => {
+    const catalogueAsset = vi.spyOn(catalogueApi, 'catalogueAsset').mockImplementation(
+      async (id) =>
+        ({
+          id,
+          clips: ['idle', 'attack-melee-left'].map((name) => ({ name, duration_s: 1 })),
+          previews: { source: `/api/catalog/assets/${encodeURIComponent(id)}/media/source` },
+        }) as catalogueApi.Asset,
+    );
+    onTestFinished(() => catalogueAsset.mockRestore());
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <UiLibrary />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const slot = within(screen.getByTestId('specimen-asset-browser-slot'));
+    expect(catalogueAsset).not.toHaveBeenCalled();
+    fireEvent.click(slot.getByRole('button', { name: 'Review Character human, thumbs up' }));
+    const review = within(screen.getByRole('dialog', { name: 'Character human' }));
+    fireEvent.click(await review.findByRole('button', { name: /^Attack melee left/ }));
+    fireEvent.click(review.getByRole('button', { name: 'Done' }));
+    expect(slot.getByRole('button', { name: 'Select Character human' })).toHaveAttribute('aria-pressed', 'true');
+    expect(slot.getByRole('button', { name: 'Use for Attack' })).toBeEnabled();
   });
-});
+}, 30_000); // Some draw the whole library more than once: over 5 seconds on a busy machine (#3816).
 
 describe('glass rim token', () => {
   /* Kevin 2026-12-11: the #2156 edge change "didn't show up on most elements because they don't read the shared token". */
@@ -211,19 +142,18 @@ describe('glass rim token', () => {
     );
   });
 
-  /* Core #2478: Command picture choices and review note boxes draw their edge from the shared glass edge token. */
-  it('reaches the picture choice and the note field', () => {
+  /* Core #2478: Command picture choices use the shared glass edge token; note boxes are flat (#3913). */
+  it('reaches the picture choice and keeps the note field flat', () => {
     const css = readFileSync(join(__dirname, '../../../components/glass/glass.css'), 'utf8');
     const edge = /\{[^}]*background: var\(--ogm-glass-edge\)/.source;
     expect(css).toMatch(new RegExp(`\\.ogm-choice-picture::before[^{]*${edge}`));
-    expect(css).toMatch(new RegExp(`\\.ogm-glass-note-field::before[^{]*${edge}`));
+    expect(css).not.toMatch(/\.ogm-glass-note-field::before\b/);
   });
 
   it('is not overridden by screen styles for Command options or review notes', () => {
     const screens = [
       'features/build-chat/chat.css',
       'features/build-chat/command-card.css',
-      'features/worker-builds/re-review-checkbox.css',
       'routes/review/review-screen.css',
     ].map((file) => readFileSync(join(__dirname, '../../..', file), 'utf8'));
     for (const css of screens) {

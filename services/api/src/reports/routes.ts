@@ -14,9 +14,9 @@ import {
   type ReportRoute,
 } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { authorize, type Actor } from '@ogm/policy';
+import { authorize } from '@ogm/policy';
 import { serveAuthorizedBlob, type BlobHash } from '@ogm/blob-store';
-import { and, countDistinct, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
@@ -26,15 +26,14 @@ import { latestRoundForTicket } from '../review-rounds/store.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { readBoundedBody } from '../app/read-body.js';
+import type { ApiRole } from '../app/roles.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
-import { StoredIssueWriter } from './issue-writer.js';
+import { filePlatformIssue, StoredIssueWriter } from './issue-writer.js';
 import { recoverReportCaptures } from './capture-delivery.js';
-import { PLATFORM_ISSUE_LABELS, REPORTS_PER_USER_PER_HOUR } from './policy.js';
+import { REPORTS_PER_USER_PER_HOUR } from './policy.js';
 import { admitRepair } from './repair.js';
-import { frameKey, normaliseMessage } from './signature.js';
 import {
-  claimPlatformFiling,
   claimTriage,
   findOpenTriage,
   findReport,
@@ -42,9 +41,7 @@ import {
   listPlatformQueue,
   listReports,
   recordReport,
-  releasePlatformFiling,
   setBundleKey,
-  setPlatformRef,
   setReportJob,
   setReportRoute,
   type Intake,
@@ -53,51 +50,29 @@ import { completeTriage, DIAGNOSTICS_MAX_BYTES, storeDiagnostics } from './triag
 import { activeEnergyProbe, isEnergyProbe } from '../qa/energy-probe.js';
 import { cleanupEnergyProbeReport } from '../qa/energy-report.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
-import { playableReportGame } from './viewer.js';
+import { REPORT_MAX_BYTES, reportCaptures, serveStill } from './stills.js';
+import { playableReportGame, requireViewer } from './viewer.js';
 
 const BUNDLE_TYPES = new Set(['application/octet-stream', 'application/json', 'application/gzip']);
 
-type ReportsContext = { perUser: ReturnType<typeof createRateLimiter>; issueWriter: IssueWriter };
+type ReportsContext = { perUser: ReturnType<typeof createRateLimiter>; issueWriter: IssueWriter; storedOnly: boolean };
 const contexts = new WeakMap<AppDeps, ReportsContext>();
 
-export function setup(deps: AppDeps): void {
+export function setup(deps: AppDeps, role?: ApiRole): void {
+  // Prod has no agents, job chats or commit service, so a report there starts nothing (#3723).
+  const storedOnly = role === 'prod';
   contexts.set(deps, {
     perUser: createRateLimiter(REPORTS_PER_USER_PER_HOUR),
     issueWriter: new StoredIssueWriter(deps.db),
+    storedOnly,
   });
-  recoverReportCaptures(deps);
+  if (!storedOnly) recoverReportCaptures(deps);
 }
 
 function context(deps: AppDeps): ReportsContext {
   const found = contexts.get(deps);
   if (!found) throw new Error('reports routes used before setup');
   return found;
-}
-
-function requireViewer(actor: Actor, game: { ownerId: string }): void {
-  if (game.ownerId === actor.userId) return;
-  requireAuthorization(authorize(actor, 'report.view', {}));
-}
-
-// Only redacted, normalised error metadata; never the reporter's text or bundle.
-function platformIssue(deps: AppDeps, intake: Intake, error: ReportError) {
-  const games =
-    deps.db
-      .select({ n: countDistinct(schema.reports.gameId) })
-      .from(schema.reports)
-      .where(eq(schema.reports.platformSignature, intake.signature.signature))
-      .get()?.n ?? 1;
-  return {
-    title: `Platform ${error.type}: ${intake.signature.signature.slice(0, 8)}`,
-    body: [
-      `Signature ${intake.signature.signature}`,
-      `Type ${error.type}`,
-      `Message ${normaliseMessage(error.message)}`,
-      `Frames ${error.frames.slice(0, 3).map(frameKey).join(', ')}`,
-      `Games affected ${games}`,
-    ].join('\n'),
-    labels: [...PLATFORM_ISSUE_LABELS],
-  };
 }
 
 const LIVE_JOB_STATES = new Set(['queued', 'admitted', 'filed', 'running', 'paused_budget']);
@@ -194,12 +169,14 @@ const routes = new Hono<ApiBindings>()
       if (!context(deps).perUser(actor.userId)) throw new HttpError(429, 'rate_limited');
       await next();
     },
-    bodyLimit({ maxSize: 10 * 1024 * 1024 }),
+    bodyLimit({ maxSize: REPORT_MAX_BYTES }),
     async (c) => {
       const principal = requirePrincipal(c, ['user']);
       const deps = c.get('deps');
       const actor = actorFromPrincipal(principal);
+      const { issueWriter, storedOnly } = context(deps);
       const body = await parseBody(c, CreateReport);
+      if (storedOnly) body.skipRepair = true;
       const round =
         body.liveTicket && body.skipRepair === true && !body.error && isReviewAdmin(deps, principal)
           ? latestRoundForTicket(deps.db, body.gameId, body.liveTicket)
@@ -252,7 +229,7 @@ const routes = new Hono<ApiBindings>()
           reporterId: actor.userId,
           ...(canEdit ? {} : { approval: { reporterType: actor.capability } }),
           now: new Date(),
-          ...(!probe &&
+          ...(!(probe || storedOnly) &&
           canEdit &&
           actor.userId === game.ownerId &&
           actor.userId === deps.config.instanceOwnerId &&
@@ -268,6 +245,7 @@ const routes = new Hono<ApiBindings>()
           reportId: report.id,
           signature: sig.signature,
           route: report.route,
+          ...(storedOnly ? { storedOnly } : {}),
           ...(report.capturesJson && body.captures && report.capturesJson === JSON.stringify(body.captures)
             ? { capturesStored: body.captures.length }
             : {}),
@@ -283,14 +261,8 @@ const routes = new Hono<ApiBindings>()
             setReportRoute(deps.db, report.id, 'stored');
             response.route = 'stored';
           }
-        } else if (report.route === 'platform' && body.error && claimPlatformFiling(deps.db, sig.signature)) {
-          try {
-            const { ref } = await context(deps).issueWriter.file(platformIssue(deps, intake, body.error));
-            setPlatformRef(deps.db, sig.signature, ref);
-          } catch (error) {
-            releasePlatformFiling(deps.db, sig.signature);
-            deps.log({ event: 'report-platform-issue-failed', reportId: report.id, error: String(error) });
-          }
+        } else if (report.route === 'platform' && body.error) {
+          await filePlatformIssue(deps, issueWriter, intake, body.error);
         }
         return c.json(response, 201);
       } finally {
@@ -416,16 +388,9 @@ const routes = new Hono<ApiBindings>()
     if (report.bundleKey === null) throw new HttpError(404, 'bundle_not_found');
     return c.redirect(`/blobs/sha256/${report.bundleKey.slice(7)}`, 302);
   })
-  .get('/:id/screenshot', (c) => {
-    const principal = requirePrincipal(c, ['user']);
-    const deps = c.get('deps');
-    const report = findReport(deps.db, c.req.param('id'));
-    requireViewer(actorFromPrincipal(principal), findGame(deps.db, report.gameId));
-    if (!report.screenshot) throw new HttpError(404, 'screenshot_not_found');
-    c.header('Cache-Control', 'private, no-store');
-    c.header('Content-Type', 'image/webp');
-    c.header('X-Content-Type-Options', 'nosniff');
-    return c.body(Buffer.from(report.screenshot.split(',')[1]!, 'base64'));
-  });
+  .get('/:id/screenshot', (c) => serveStill(c, (report) => report.screenshot))
+  .get('/:id/stills/:index', (c) =>
+    serveStill(c, (report) => reportCaptures(report)[Number(c.req.param('index'))]?.image),
+  );
 
 export default routes;

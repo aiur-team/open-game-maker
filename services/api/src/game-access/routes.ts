@@ -13,6 +13,7 @@ import { parseBody } from '../app/validate.js';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { qaEmails } from '../auth/qa-accounts.js';
 import { findVisibleGame } from '../games/games.js';
+import { invitedAddresses } from '../invites/invites.js';
 import { invalidateGameRoomAccess } from '../rooms/rooms.js';
 
 export const prefix = '/api/v1/games';
@@ -50,6 +51,7 @@ const routes = new Hono<ApiBindings>()
       )
       .all();
     const qa = qaEmails(db);
+    const listed = new Set(users.map(({ email }) => email));
     return c.json({
       users: users
         .filter((user) => !qa.has(user.email))
@@ -74,6 +76,8 @@ const routes = new Hono<ApiBindings>()
               ? 'play'
               : 'hide'),
         })),
+      // They join the list above once they open the email.
+      invited: invitedAddresses(db, game.id).filter((email) => !listed.has(email)),
     });
   })
   .put('/:gameId/access/:email', async (c) => {

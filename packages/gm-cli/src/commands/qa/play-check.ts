@@ -795,7 +795,8 @@ async function runViewport(
       progress(`Back on ${screens.length} screen(s)`);
       const walked = await walkBackScreens(page, screens, {
         deadline: deadline - SCREEN_MS,
-        timeoutMs: 15_000,
+        timeoutMs: SCREEN_MS,
+        titleMs: 60_000,
         reload: () =>
           faults!.reload(async () => {
             await page.goto(`${opening}&fresh=1`, { timeout: left(30_000) });
@@ -813,7 +814,6 @@ async function runViewport(
               null,
               { timeout: left(SCREEN_MS) },
             );
-            await page.waitForTimeout(1_200);
           }),
       });
       if (viewport.name === 'phone') observation.screens = walked;

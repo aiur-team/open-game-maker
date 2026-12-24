@@ -230,8 +230,13 @@ message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATIO
 hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/state/ogm/conversation-codex`, created
 at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
 ~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
-and `ms`) and a fallback's answer (`conversation_backend_answered`). `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
-hours. The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks
+and `ms`) and a fallback's answer (`conversation_backend_answered`). A maker can send 60 messages and 20 pictures an
+hour, and `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps their answered turns per 24 hours. The instance owner
+(`OGM_INSTANCE_OWNER_ID`), admins and maintainers have none of these limits (Kevin, 2026-12-22). They wait only after 20
+messages in one minute, also in a task's chat, until that minute is over: nobody writes this fast, but a page that sends
+by itself does. When one of them passes 500 answers in 24 hours, counted since the API started, it logs
+`conversation_sender_busy` with their user id and no message text: look for such a page.
+The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks
 as a change request starts one job (`chat:<turn>`, counted against the owner's allowance); no other chat answer files
 work. Images the owner attaches are re-encoded to WebP and passed to the CLI with the turn.
 The same switch answers New Game's talk step without aiur. Each draft message gets one turn, and the turn that agrees the
@@ -249,6 +254,11 @@ the chats are off is appended to `OGM_EXECUTOR_INBOX` (such as `<home>/.local/st
 as `<UTC> chat <pos> <text> [Sent from Open Game Maker: …] [attachments: sha256:…]`; attachments are blob-store hashes.
 The Executor replies into the thread with `POST /internal/executor-thread/messages` on the private API port, header
 `x-ogm-internal: <OGM_INTERNAL_TOKEN>`, body `{"text": "…", "reply_to": <pos>}`.
+
+With `OGM_EXECUTOR_INBOX` set, a player's bug report that the owner approves is appended to the same file as
+`<UTC> report <report id> game <game id> approved`, and no repair job starts. The line holds no player name or text; the
+Executor opens the report by its id. If the file cannot be written, the card stays open and the owner sees that the answer
+did not send. After a failed database commit the same report can be there twice.
 
 Deploy the API, commit service, CLI and builder hook template together before enabling a private audience.
 The API refreshes fleet-managed hooks at startup. Install the updated hook and its matching asset stager for
@@ -292,7 +302,7 @@ fallback when it is blank.
 
 | Unit file        | Fill                                                                                                                                                                                                                                                                                                                                                                     | Optional                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_ASSET_ORIGIN` ([public app origins](api-own-origin.md)), `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` (left empty), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_WORK_RUNNER` (`github` default, or `aiur`), `OGM_RUN_LOGS_DIR` (the worker launcher's per-ticket state folder; the owner's task chats read each run's history from it, and the Ticket tab its [stills](worker-stills.md)), `OGM_CHAT_POLL_MS`, `OGM_GAME_CONVERSATION`, `OGM_GAME_CONVERSATION_BACKENDS`, `OGM_GAME_CONVERSATION_DAILY_TURNS`, `OGM_EXECUTOR_INBOX`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
+| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_ASSET_ORIGIN` ([public app origins](api-own-origin.md)), `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` (left empty), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_WORK_RUNNER` (`github` default, or `aiur`), `OGM_RUN_LOGS_DIR` (the worker launcher's per-ticket state folder; the owner's task chats read each run's history from it, and the task window its [stills](worker-stills.md)), `OGM_CHAT_POLL_MS`, `OGM_GAME_CONVERSATION`, `OGM_GAME_CONVERSATION_BACKENDS`, `OGM_GAME_CONVERSATION_DAILY_TURNS`, `OGM_EXECUTOR_INBOX`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
 | `rooms.env`      | `OGM_ROOMS_PORT`, `OGM_GAMES_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `games.env`      | `OGM_GAMES_PORT`, `OGM_GAMES_ROOT`, `OGM_APP_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                                     | `OGM_GAMES_SW` (defaults to the workspace's built `packages/host/dist/game-cache.js`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `voice-host.env` | `OGM_VOICE_PORT`, `OGM_VOICE_INTERNAL_PORT`, `OGM_API_INTERNAL_URL`, `OGM_VOICE_PROVIDER` (`fake`)                                                                                                                                                                                                                                                                       | Live ElevenLabs only: `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `OGM_VOICE_LLM`, `OGM_VOICE_CLEANUP_ROOT`; tuning: `OGM_VOICE_MAX_SESSIONS`, `OGM_VOICE_RENDER_DIR`, `OGM_VOICE_NARRATION_ENABLED`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -498,7 +508,8 @@ ogm-db maintenance on|off|status             # API writes answer 503 while on; r
 ogm-db install-litestream                    # pinned, sha256-checked, into ~/.local/share/ogm/bin
 ogm-db replicate [--once]                    # Litestream WAL shipping to OGM_DB_REPLICA_URL
 ogm-db replica-restore --data-dir <empty dir>
-ogm-db cutover --volume <railway volume> [--dry-run | --upload]
+ogm-db railway-load [--dry-run]              # copy the database to Railway; this host keeps running
+ogm-db cutover [--dry-run]                   # the switch: stop this host's API, then railway-load
 ```
 
 The replica reads `~/.config/ogm/env/db-replica.env`: `OGM_DB_REPLICA_URL` (`file:///<path>` or
@@ -506,11 +517,16 @@ The replica reads `~/.config/ogm/env/db-replica.env`: `OGM_DB_REPLICA_URL` (`fil
 `LITESTREAM_SECRET_ACCESS_KEY`. Foreign-key violations do not stop a snapshot; the manifest counts them and a restore
 refuses a file whose counts differ.
 
-`cutover --dry-run` prints every step and the rollback and changes nothing. Without a flag it turns maintenance on,
-stops the NUC API units (the flag only gates requests; the API's own loops keep writing until it stops) and takes the
-snapshot, then prints the Railway upload and verify commands; `--upload` also runs them and compares the
-volume copy's sha256 with the manifest. `bash ops/test/db-tools.sh` and `services/api/test/db-cutover.test.ts` run the
-drills (CI runs both).
+`railway-load` takes a snapshot, uploads it into the running api container, compares its sha256 there and restarts the
+Railway API, whose start script puts the copy in place before anything opens it. The database that was there stays in
+`/data/replaced-<time>` on the volume. It needs `OGM_RAILWAY_API_ORIGIN` in `railway.env` and an SSH key
+([Railway setup](#set-up-railway)). Nothing on this host stops: use it for a rehearsal, as often as you like.
+
+`cutover` is the switch itself. It turns maintenance on and stops the NUC API units (the flag only gates requests; the
+API's own loops keep writing until it stops), then does the same as `railway-load` and brings the Web Push key, so that
+phones keep their notifications. A failure prints how to go back.
+`--dry-run` prints every step of either and changes nothing. `bash ops/test/db-tools.sh`, `ops/test/api-docker-start.sh`
+and `services/api/test/db-cutover.test.ts` run the drills (CI runs them).
 
 ## Core bump
 
@@ -824,6 +840,17 @@ and New Game preflight. Release checklist cases with no check yet (create, edit 
 the first playable build) are listed as unchecked, and so is the chat of an unfinished task, which is checked by hand
 (see `--open-job` below). Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket for the ticket chat item.
 
+Four items can't run by themselves: `chat-executor` and `voice-executor` belong to the instance owner, `chat-ticket`
+needs a running worker, and `executor-notify` needs the aiur service. When the report lists one as unchecked, a person
+checks it on the preview and records it. The deploy commands refuse the version until then:
+
+```bash
+ops/bin/ogm-qa-hand-record <sha> chat-executor --by <who> --proof <picture, recording or log>
+```
+
+A record holds for that exact SHA and ends with it. The tool refuses while the preview serves another version, and it
+never covers a failed item.
+
 When auto-update is in preview-only mode (`OGM_PREVIEW_ONLY=1`), the same unit also runs
 `ogm-qa-review-hook <have> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game
 visibility every deploy. Changes to matching paths additionally check creator review, creator ticket-chat delivery,
@@ -845,20 +872,23 @@ deleting that SHA's report. Follow a run with
 ## Deploy main to Railway prod
 
 Prod's API and rooms run on Railway (#3323). Railway's GitHub auto-deploy stays off, so prod gets only builds that
-passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings:
+passed staging. Prod has the game versions of the copied database; a newer one
+[needs `gm promote`](#bring-a-new-version-of-a-game-to-production).
 
-- `ops/bin/ogm-railway-env sync [--dry-run]` pushes the names with `prod: true` in `packages/config/src/names.ts`
-  (api from `api.env`, rooms from `rooms.env`, shared names to both). It prints names only and skips a blank value.
-  Ports, paths, NUC URLs and `OGM_API_ROLE` are not flagged: the container config (#3320) sets those.
 - `ops/bin/ogm-railway-deploy <sha> [--dry-run]` refuses unless the SHA is on `origin/main` and its MVP preview report
-  has no failure (only the items no deploy checks by itself may stay unchecked). It snapshots the database on the api
-  volume when the diff since the last prod SHA adds a migration, notes each service's current deployment, runs
-  `railway up` for api and then rooms from a clean checkout, and smoke-checks prod: both `/healthz`, the QA session,
-  the games list and a room grant. A red check rolls each deployed service back to its noted deployment. A failed SHA
-  goes to `~/.local/state/ogm/railway/failed` and is not retried until its line is deleted. It refuses a SHA older than the
-  live one (`OGM_RAILWAY_ALLOW_OLDER=1` overrides), a deploy with no earlier deployment to roll back to (except the
-  first), and a report that a running MVP check still holds. The snapshot needs `OGM_DATA_DIR` set in the api container. The last line is
-  `exit=<n> railway-deploy`.
+  has no failure (only the items no deploy checks by itself may stay unchecked). It notes each service's current
+  deployment, snapshots the database on the api volume when the diff since the last prod SHA adds a migration, runs
+  `railway up` for api and then rooms from a clean checkout, and checks prod: both `/healthz`, a QA session, the games
+  list, a room that is created and joined over the public addresses, and **one real game that is opened and played in
+  the app** (`apps/web/tools/check-game.mjs`). The game's files have to follow the agreed rules: none through the API,
+  hashed files kept for good, a second visit downloads almost nothing. Anything red brings the noted deployments back,
+  and the script waits until they answer. A failed SHA goes to `~/.local/state/ogm/railway/failed` and is not retried
+  until its line is deleted. It refuses a SHA older than the live one (`OGM_RAILWAY_ALLOW_OLDER=1` overrides), a deploy
+  with no earlier deployment to roll back to (except the first), and a report that a running MVP check still holds. The
+  last line is `exit=<n> railway-deploy`.
+- `ops/bin/ogm-railway-deploy check` runs only the checks, on what runs now.
+- `ops/bin/ogm-railway-deploy rollback` goes back to what ran before the last good deploy. Railway keeps that image for
+  72 hours on the Hobby plan; after that the way back is a build of the older SHA.
 - `ops/patches/ogm-auto-update-railway-deploy.patch` makes `executor/auto-update.sh` queue the deploy for the
   deployed main SHA after each preview pass, in the unit `ogm-railway-deploy-<sha12>`. It does nothing until
   `~/.config/ogm/railway.token` exists. Apply it after `ogm-auto-update-web-preview.patch`, the same way as the other
@@ -869,17 +899,76 @@ passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings
 - `ops/bin/ogm-games-upload` copies every live game to Cloudflare, and `ops/bin/ogm-games-cdn-deploy <sha>` ships the
   Worker that serves them, both by hand ([asset CDN](asset-cdn.md#published-games-from-the-cdn-3324)).
 
-Host setup, after Kevin installs the project token: put `OGM_RAILWAY_API_ORIGIN`, `OGM_RAILWAY_ROOMS_ORIGIN` and
-`OGM_RAILWAY_SMOKE_ROOM_ID` (a room the QA account owns on prod) in `railway.env`. Put the QA account's prod session
-(`OGM_QA_SESSION_COOKIE_NAME`, `OGM_QA_SESSION_COOKIE`) in `railway-qa.env`, mode `0600`. Run
-`ogm-railway-env sync --dry-run`, then sync, then do the first deploy by hand and a rollback drill.
+### Set up Railway
 
-Rooms cutover (#3309): set `OGM_ROOMS_PUBLIC_URL` on the Railway api service to the rooms service's public https origin
-(the Railway domain or a `rooms.` hostname, with no `/ws/rooms` suffix: rooms serves at its root). Set it on Railway
-itself, not in the NUC's `api.env`: the studio API keeps creating rooms on the NUC. Grants then send clients there;
-they verify with the shared `OGM_WS_TOKEN_SECRET`, so rooms needs nothing from the NUC. While it is unset, grants keep
-the Funnel route `<OGM_PUBLIC_ORIGIN>/ws/rooms`, which stays up as the fallback. The deploy's smoke check fails, and
-rolls back, when the grant's `roomsUrl` is not on `OGM_RAILWAY_ROOMS_ORIGIN`.
+New Railway services ignore `railway.json`, so scripts make the settings. Each one can be run again.
+
+1. In the dashboard, once: a project token, saved as `~/.config/ogm/railway.token`; a spending limit (Workspace > Usage);
+   and an SSH key of its own (`ssh-keygen -t ed25519 -N '' -f ~/.config/ogm/railway_ssh`, then Account > SSH Keys). A
+   project token can neither add that key nor delete a volume.
+2. `ops/bin/ogm-railway-setup` creates the services `api` and `rooms`, the volume `/data` and a public address for each.
+   Put the two lines it prints into `~/.config/ogm/env/railway.env`.
+3. Settings come from `~/.config/ogm/env/*.env`, which stays the source of truth. `ops/bin/ogm-railway-env sync` pushes the
+   names with `prod: true` in `packages/config/src/names.ts` (api from `api.env`, rooms from `rooms.env`, shared names to
+   both) and adds the ports, the private addresses and the Dockerfile path. It prints names only. What must differ on
+   Railway goes in `railway-api.env` and `railway-rooms.env`; a blank value there leaves the name out:
+   - `OGM_GAMES_ORIGIN`: the games Worker's address, in both files;
+   - `OGM_PUBLIC_ASSET_ORIGIN=`: blank, it is this host's address;
+   - `RESEND_API_KEY`, with `SMTP_URL=` blank: Railway blocks SMTP below the Pro plan, so mail goes to Resend over HTTPS.
+     The key is the password inside this host's `SMTP_URL` when that already uses Resend. `SMTP_FROM` stays the same;
+   - `OGM_PREVIEW_ORIGINS`: a test address of the app, while one is in use.
+4. First deploy, by hand from a clean checkout: `railway up --service rooms --ci`, then `railway up --service api --ci`.
+   `.railwayignore` keeps the upload near 20 MB; Railway refuses large ones.
+5. `ops/bin/ogm-db railway-load` puts a copy of this host's database there
+   ([database tools](#prod-database-snapshot-replica-and-cutover)).
+6. Add to `railway.env`: `OGM_RAILWAY_APP_ORIGIN` (an address of the app whose `/api` is this API),
+   `OGM_RAILWAY_CHECK_GAME` (the id or slug of a listed game) and, if its title needs it, `OGM_RAILWAY_CHECK_TAPS`
+   (`Solo > Easy`). Then `ops/bin/ogm-railway-deploy check`.
+
+Rooms (#3309): grants send players to `OGM_ROOMS_PUBLIC_URL`, which the sync sets to `OGM_RAILWAY_ROOMS_ORIGIN` on
+Railway only: the studio API keeps creating rooms on the NUC, on the Funnel route `<OGM_PUBLIC_ORIGIN>/ws/rooms`. Rooms
+verify grants with the shared `OGM_WS_TOKEN_SECRET` and need nothing from the NUC.
+
+### Bring a new version of a game to production
+
+`gm publish` makes a version live on the studio and puts its files on the games Worker. Players get it with
+`gm promote <game>`, and `gm promote <game> --rollback` goes back to what production served before
+([command](../reference/cli.md#promote-a-game-version-to-prod)). A version that came with the copied database was never
+promoted: go back to it with `--version <v>`. Production looks for the version's files on the Worker first and then changes
+everything in one step. What players saved stays.
+
+Set it up once, when the API runs on Railway:
+
+1. `systemctl --user enable --now ogm-prod-tunnel` opens this host's way to production's private routes: a port of its own
+   that ends there over SSH, with the key from [the setup](#set-up-railway).
+2. In `api.env`: `OGM_PROD_API_URL=http://127.0.0.1:14300`, `OGM_IDENTITY_SOURCE=prod` and an `OGM_PROMOTION_TOKEN`, which
+   `ogm-railway-env sync` sends to Railway too. Then restart the API here and deploy there.
+
+From then on the studio also sends production its list of games, at most a minute after a change: titles, who sees a game and
+"coming soon". A new game shows up with its first promoted version. `game_listing_not_sent` in the studio's log says why a
+list did not arrive.
+
+The list also brings each game's card: pictures, trailer and touch controls (#3723). Production has no build folders, so
+the studio makes the cards of all live and "coming soon" games (`published-card:<game>` in `app_meta`) and puts the
+pictures on the games Worker. [Deploy the Worker](asset-cdn.md#deploy-the-games-worker) before the API that first sends
+cards, or production lists pictures that the Worker does not know. `published_card_failed` in the studio's log names a game
+whose card could not be made.
+
+### Rehearse the whole delivery
+
+`ops/bin/ogm-delivery-dry-run` runs production's delivery on one machine, with stand-ins for Cloudflare and Railway: a
+game's files, the app, the two Railway images, one game played through all of them, sign-in mail, and the ways back. It
+prints one line per layer, then what only the real thing can show, and exits 1 while a layer fails. It takes 10 to
+20 minutes and most of a machine. On this host, put
+`systemd-run --user --scope --slice=ogm-heavy.slice` in front.
+
+Published designs (#3723): a game starts with the design of its live version. Prod has no build folders, so the studio
+keeps that design in the `published_designs` table: at start and every minute it writes the row of each game whose live
+version changed, also after a restore. Prod answers `/api/v1/games/:id/builds/:build/design?release=<release>` from it, for
+the same people as the studio, and never serves a draft. Let the studio run for a minute before `ogm-db cutover`, so the
+copy holds every row. A promotion brings its row in the same step that makes the version live. Two log events name a game
+that prod can't open: `published_design_failed` (studio: the design could not be read; it tries again each minute) and
+`published_design_missing` (prod: no row for the live version).
 
 ## Check New Game on the tailnet preview
 
@@ -1335,7 +1424,7 @@ The notice rearms after all player, maker and admin legs pass. Unrelated failure
 a 404 alone does not establish a missing invite.
 Canvas-only title controls can use `@x,y` in the tap path, where each coordinate is a fraction from 0 to 1 of the
 visible canvas (for example, `@0.5,0.8`). A game that asks for a name adds `host:done` after the step that opens OGM's
-keyboard, with `type:<text>` in between to type something. The same path works for an account whose save shows Continue
+text entry, with `type:<text>` in between to type something. The same path works for an account whose save shows Continue
 instead (see the [CLI reference](../reference/cli.md)).
 Signed-in game-list media uses the app's API origin, which forwards media to the games host with its existing grant.
 The game frame remains on the separate games origin.
@@ -1428,7 +1517,7 @@ shows Try again, no first frame arrives, a tap never appears, the frame is blank
 more than waiting does (it needs 2% more of the frame, or at least 0.5% and four times the most any of three idle
 windows changed, so one small puzzle piece moving counts but a piece falling on its own does not, #2131). The frame is
 measured without OGM's own buttons and stick. A game that reports its state must change that too. The frame alone decides
-for a game that reports none or only its save as one string (#3727), and after OGM's keyboard was open, which ends the
+for a game that reports none or only its save as one string (#3727), and after OGM's text entry was open, which ends the
 replay that the state is read from. A missing or empty tap path is unchecked. Games that start in play can declare
 `playArea.directToPlay: true`; they must still pass the frame and input checks. An uncaught page error fails. A swipe
 that moves nothing is reported as unchecked instead, unless the host should have drawn the game's declared `move`

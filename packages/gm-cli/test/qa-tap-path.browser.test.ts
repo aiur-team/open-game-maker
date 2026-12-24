@@ -17,7 +17,7 @@ type Setup = {
   asks?: 'never' | 'anyway' | 'field' | 'imported';
 };
 
-/* The real host, bridge, keyboard and on-screen buttons around a small SDK game, in a frame that needs no server. */
+/* The real host, bridge, text entry and on-screen buttons around a small SDK game, in a frame that needs no server. */
 const HOST = `
 import { createGameFrame } from '@gm/host';
 const { saved, game } = window.__setup;
@@ -36,7 +36,7 @@ const frame = createGameFrame({
 });
 `;
 
-/* Names four heroes: Confirm opens OGM's keyboard with the offered name. A save continues instead. */
+/* Names four heroes: Confirm opens OGM's text entry with the offered name. A save continues instead. */
 const GAME = `
 import { boot } from '@gm/sdk/core';
 import { z } from 'zod';
@@ -149,17 +149,27 @@ async function walk(page: Page, path: string, timeout = 10_000): Promise<string>
 
 const TIMED_OUT = /^locator\.tap: Timeout \d+ms exceeded/u;
 
-it("accepts four offered names with Done on OGM's own keyboard, then plays", async () => {
+it("accepts four offered names with Done in OGM's own entry, then plays", async () => {
   const names = Array(4).fill('host:confirm>host:done').join('>');
   expect(await walk(await open(), `${names}>host:confirm`)).toBe('Ada,Ben,Cleo,Dot play');
 });
 
-it("types a name on OGM's keyboard, in the game's own field and in an imported game's", async () => {
-  expect(await walk(await open(), 'host:confirm>type:jo Ann>host:done')).toBe('AdaJO ANN');
+it("types a name in OGM's field, in the game's own and in an imported game's", async () => {
+  expect(await walk(await open(), 'host:confirm>type:jo Ann>host:done')).toBe('Adajo Ann');
   const own = await open({ asks: 'field' });
   await walk(own, 'type:Jo Ann-2');
   expect(await frameOf(own).locator('input').inputValue()).toBe('Jo Ann-2');
   expect(await walk(await open({ asks: 'imported' }), 'type:Jo Ann-2')).toBe('Jo Ann-2');
+});
+
+it('taps the letters of an app from before #3833, which has no field', async () => {
+  const page = await blankPhone();
+  const keys = ['J', 'O', 'A', 'N', ' '].map(
+    (key) => `<button aria-label="${key === ' ' ? 'Space' : key}" onclick="said.append('${key}')">${key}</button>`,
+  );
+  await page.setContent(`<dialog data-gm-text-entry open>${keys.join('')}</dialog><pre id="said"></pre>`);
+  await tapGameStep(page, frameOf(page), 'type:jo Ann', 10_000);
+  expect(await page.locator('#said').textContent()).toBe('JO ANN');
 });
 
 it('fails a new game that never asks for the name, as a tap that timed out', async () => {
@@ -172,7 +182,7 @@ it('passes the name steps of a saved game that continues, but answers one that a
   const path = 'host:confirm>type:Kevin>host:done>host:confirm';
   expect(await walk(await open({ saved: true }), `${path}>host:done`)).toBe('continued');
   expect(await walk(await open({ saved: 'bytes' }), `${path}>host:done`)).toBe('continued');
-  expect(await walk(await open({ saved: true, asks: 'anyway' }), `${path}>host:done`)).toBe('AdaKEVIN,Ben');
+  expect(await walk(await open({ saved: true, asks: 'anyway' }), `${path}>host:done`)).toBe('AdaKevin,Ben');
 }, 60_000);
 
 it("looks for Back on the screen after Done or a game's own button, not behind the keyboard", async () => {
@@ -183,7 +193,7 @@ it("looks for Back on the screen after Done or a game's own button, not behind t
     { id: 'named', tap: ['host:confirm', 'host:done'] },
     { id: 'shot', tap: ['host:a'] },
   ];
-  const options = { reload: () => start(page, {}), deadline: Date.now() + 60_000, timeoutMs: 10_000 };
+  const options = { reload: () => start(page, {}), deadline: Date.now() + 60_000, timeoutMs: 10_000, titleMs: 10_000 };
   expect(await walkBackScreens(page, screens, options)).toEqual([
     { id: 'named', back: true },
     { id: 'shot', back: true },

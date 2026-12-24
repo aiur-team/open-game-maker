@@ -1,0 +1,14 @@
+[Unit]
+Description=Bring newer published designs into the repository
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Slice=ogm.slice
+EnvironmentFile=-%h/.config/ogm/env/qa-hook.env
+EnvironmentFile=%h/.config/ogm/env/design-sync.env
+ExecStart=@REPO@/ops/bin/ogm-design-sync
+UMask=0077
+Nice=10
+TimeoutStartSec=1h

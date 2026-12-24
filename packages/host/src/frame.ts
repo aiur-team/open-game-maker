@@ -1,5 +1,5 @@
 import type { Tier } from '@ogm/contracts/assets';
-import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
+import { SDK_PROTOCOL, type GameToHost, type HostToGame, type ReportStillOffset } from '@ogm/contracts/bridge';
 import { WASM_THREADS_PARAM } from '@ogm/contracts/browser';
 import type { GameManifest, TextEntryOptions } from '@ogm/contracts/game';
 import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
@@ -10,13 +10,13 @@ import { navigateAssetFrame } from './asset-navigate.js';
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
 import type { PortablePad } from './binding.js';
 import { createFrameGamepadUpdater, frameCapabilities, frameSystemButton, pointerFrameRect } from './frame-pointer.js';
-import { observedInput, wireInput } from './frame-input.js';
+import { observedInput, textEntryOptions, wireInput } from './frame-input.js';
 import { wireFrameEvents, type ExternalRequest } from './frame-events.js';
 import { frameCloser } from './frame-close.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
-import { matchProfile, profileFor } from './input-profile.js';
+import { profileFor } from './input-profile.js';
 import { TouchOverlay } from './overlay.js';
 import { SettingsController, type Settings } from './settings.js';
 import { mountTextEntry } from './text-entry-view.js';
@@ -120,7 +120,7 @@ export interface GameFrame extends LiveEditFrame {
   send<T extends HostType>(type: T, payload: HostPayload<T>): void;
   sendTracked<T extends HostType>(type: T, payload: HostPayload<T>): string | undefined;
   request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown>;
-  captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
+  captureStill(offsetMs: ReportStillOffset): Promise<{ image: string; fallback?: boolean } | undefined>;
   restoreSave?: HostBridge['restoreSave'];
   captureReport(): Promise<string | undefined>;
   captureSave(payload?: HostPayload<'save.capture'>): Promise<HostPayload<'save.restore'>>;
@@ -492,14 +492,15 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
 
   function openTextEntry(request: TextEntryOptions, reply: (value: string | null) => void): void {
     if (closeTextEntry || disposed) return reply(null);
-    const profile = options.inputProfile ?? matchProfile(gamepads.primaryPadId() ?? '');
-    const confirm = profile?.confirm ?? (options.tier === 'mini' ? 'east' : 'south');
-    const view = mountTextEntry(wrapper, request, (value) => closeTextEntry?.(value), { confirm, gamepads });
+    const entryOptions = textEntryOptions(options, overlay, gamepads);
+    const view = mountTextEntry(wrapper, request, (value) => closeTextEntry?.(value), entryOptions);
     if (!view) return reply(null);
     overlay.setEnabled(false);
+    viewport.hold(true);
     closeTextEntry = (value) => {
       closeTextEntry = undefined;
       view.dispose();
+      viewport.hold(false);
       if (!disposed) updateOverlayEnabled();
       options.onTextEntryChange?.(false);
       reply(value);
@@ -609,9 +610,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       await recordKeyframe();
       return recorder.capture();
     },
-    replayInput: (frame) => {
-      sendInputFrame(frame);
-    },
+    replayInput: sendInputFrame,
     project: bridge.project.bind(bridge),
     pick: bridge.pick.bind(bridge),
     ...liveEditFrameControls(bridge, () => recorder?.markNonReplayable(), setFrameMode),

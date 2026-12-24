@@ -105,35 +105,3 @@ export function activityWithPlan(
   }
   return merged;
 }
-
-/* The build-order wave a ticket is scheduled in (Activity.dc.html line 262, "Wave 2"). */
-export function activityWave(order: BuildOrderDocument | undefined, entry: ActivityEntry) {
-  if (!order || !entry.ticket) return undefined;
-  return order.waves.find((wave) => wave.tickets.some((id) => String(order.byId.get(id)?.number) === entry.ticket))
-    ?.index;
-}
-
-export function relatedEntries(
-  order: BuildOrderDocument | undefined,
-  entry: ActivityEntry,
-  entries: ActivityEntry[],
-  direction: 'after' | 'unblocks',
-) {
-  if (!order || !entry.ticket) return [];
-  const selected = activityPlanTickets(order).find(({ ticket }) => String(ticket.number) === entry.ticket)?.ticket;
-  return (
-    selected?.edges.flatMap((edge) => {
-      if (edge.kind !== 'depends_on') return [];
-      const [from, to] = direction === 'after' ? [edge.from, edge.to] : [edge.to, edge.from];
-      const other = from === selected.id ? order.byId.get(to) : undefined;
-      if (!other) return [];
-      const published = entries.find(
-        (item) =>
-          item.gameId === entry.gameId &&
-          ((other.number != null && String(other.number) === item.ticket) ||
-            item.key === ticketKey(entry.gameId, other.number, other.id)),
-      );
-      return [ticketEntry(other, entry.gameId, published)];
-    }) ?? []
-  );
-}

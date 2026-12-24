@@ -1,26 +1,8 @@
-import type { SoundRatings } from '../../components/asset-browser/AssetBrowser';
-import { api, ApiError } from '../../lib/api/client';
-import { sendKnownAssets } from './adjust-resolve';
-
-async function saveDislikeBatch(path: string, ids: string[], note: string, settled: Set<string>): Promise<void> {
-  try {
-    await sendKnownAssets(ids, async (known) => {
-      await api(path, { method: 'POST', json: { ids: known, source: 'New Game', ...(note ? { note } : {}) } });
-      for (const id of known) settled.add(id);
-    });
-    // An asset that has left the catalogue cannot get a dislike.
-    for (const id of ids) settled.add(id);
-  } catch (error) {
-    // The repository refuses a note that reads like personal details. The planner still gets it from the draft.
-    const refused =
-      note && error instanceof ApiError && error.status === 403 && (error.body as { ok?: unknown } | null);
-    if (!refused || refused.ok !== false) throw error;
-    await saveDislikeBatch(path, ids, '', settled);
-  }
-}
+import { saveDislikes } from '../../components/asset-browser/save-dislikes';
+import type { DraftRatings } from '../../components/asset-browser/use-asset-ratings';
 
 /** Save explicit negative reviews without rewriting decisions already confirmed on a previous attempt. */
-export async function saveSoundDislikes(gameId: string, ratings: SoundRatings, settled: Set<string>): Promise<void> {
+export async function saveSoundDislikes(gameId: string, ratings: DraftRatings, settled: Set<string>): Promise<void> {
   const byNote = new Map<string, string[]>();
   for (const { id, kind, note = '' } of Object.values(ratings)) {
     if (kind !== 'avoid' || settled.has(id)) continue;
@@ -28,10 +10,14 @@ export async function saveSoundDislikes(gameId: string, ratings: SoundRatings, s
     if (batch) batch.push(id);
     else byNote.set(note, [id]);
   }
-  const path = `/games/${encodeURIComponent(gameId)}/assets/allowlist/dislikes`;
+  const settle = (ids: string[]) => ids.forEach((id) => settled.add(id));
   for (const [note, ids] of byNote) {
     for (let start = 0; start < ids.length; start += 100) {
-      await saveDislikeBatch(path, ids.slice(start, start + 100), note, settled);
+      const batch = ids.slice(start, start + 100);
+      // The planner still gets a note that the game refused from the draft.
+      await saveDislikes({ gameId, ids: batch, note, source: 'New Game' }, settle);
+      // An asset that has left the catalogue cannot get a dislike.
+      settle(batch);
     }
   }
 }

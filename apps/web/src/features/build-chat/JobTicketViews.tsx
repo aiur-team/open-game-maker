@@ -1,158 +1,103 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import type { MemberJob } from '@ogm/contracts';
 
-import { GlassPinnedNav, GlassSegmented } from '../../components/glass';
+import { GlassPinnedNav } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
-import { api } from '../../lib/api/client';
-import { blobUrl } from '../../lib/blob-url';
-import { untilAnswered, useCheckStands } from '../../routes/admin/last-answer';
-import type { StreamedChatMessage } from './stream';
 import { usePanelNavigation } from '../editor/panel-navigation';
+import { TaskDetails } from '../worker-builds/TaskDetails';
+import { TaskLinks } from '../worker-builds/TaskLinks';
+import { useTaskThread, type TaskThreadData } from '../worker-builds/TaskScope';
 import { TicketChatHeader, TicketChatTabs } from '../worker-builds/TicketChatHeader';
-import type { TicketDetailView } from '../worker-builds/TicketDetail';
-import { TicketWorkflow } from '../worker-builds/TicketWorkflow';
-import { workflowPercent, type WorkflowView } from '../worker-builds/WorkflowProgress';
+import { useReviewLayout, useTicketReviewLayout, type TaskTab } from '../worker-builds/TicketReviewLayout';
+import { useRequestsElsewhere, useTaskPicture } from '../worker-builds/useTaskHeader';
+import { useTaskDetail, useTaskRead } from '../worker-builds/useTaskReads';
+import { useTicketConversationData } from '../worker-builds/useTicketConversationData';
+import { openTask } from './conversation';
+import type { StreamedChatMessage } from './stream';
 
+/**
+ * The task a build chat belongs to, in the editor and the dock: the same thread, requests and details as its window.
+ * Inside that window the task is already shown, so the chat keeps the window's.
+ */
 export function useJobTicketViews(
   job: MemberJob | undefined,
   heading: boolean,
-  headerActions: ReactNode,
-  visible?: boolean,
-  messages: readonly StreamedChatMessage[] = [],
+  visible: boolean | undefined,
+  messages: readonly StreamedChatMessage[],
+  onBack: () => void,
 ) {
-  const viewId = useId();
+  const outerLayout = useReviewLayout();
+  const outerThread = useTaskThread();
   const { closeChat } = usePanelNavigation();
-  const [tab, setTab] = useState<'chat' | 'ticket'>('chat');
   const { data: session } = useSession();
-  const ticket = job?.aiurIssueNumber == null ? undefined : String(job.aiurIssueNumber);
   const creatorId = session?.user?.id;
-  const sessionId = session?.session?.id;
-  const scopeKey = JSON.stringify([creatorId, sessionId, job?.gameId, ticket, job?.id]);
   const editorHeader = !heading && visible !== undefined;
   // Closed, the panel editor still shows the chat's composer (#3329): no ticket header, and the thread's tab counts.
   const closed = editorHeader && !visible;
-  const headerPercent = useEditorWorkflowPercent(
-    job,
-    ticket,
-    creatorId,
-    sessionId,
-    viewId,
-    Boolean(editorHeader && visible),
-    tab,
-  );
-  // The board header's issue link (TicketChat.dc.html line 26), from the same ticket detail the Activity dialog reads.
-  const detail = useQuery({
-    queryKey: ['ticket-chat-detail', creatorId, sessionId, job?.gameId, ticket, viewId],
-    enabled: Boolean(editorHeader && visible && creatorId && job && ticket),
-    queryFn: ({ signal }) =>
-      api<TicketDetailView>(`/games/${encodeURIComponent(job!.gameId)}/tickets/${encodeURIComponent(ticket!)}/detail`, {
-        signal,
-      }),
-    retry: false,
-    refetchOnMount: 'always',
-    refetchInterval: untilAnswered,
+  const task =
+    outerLayout || closed || !job || job.aiurIssueNumber == null
+      ? undefined
+      : { gameId: job.gameId, ticket: String(job.aiurIssueNumber), title: job.plan.title };
+  const [tab, setTab] = useState<TaskTab>('chat');
+  const layout = useTicketReviewLayout(task ? tab : 'chat', setTab);
+  const data = useTicketConversationData(task, creatorId, tab === 'chat');
+  const read = useTaskRead(task, creatorId);
+  const detail = useTaskDetail(read);
+  const picture = useTaskPicture(task, creatorId, {
+    read,
+    detail,
+    rows: messages,
+    canRead: data.loading ? undefined : data.canReadReviews,
   });
-  // The chat stays open when a refresh gets no answer, and so does its link (#3825).
-  const linkStands = useCheckStands(scopeKey, detail, detail.isFetchedAfterMount && detail.isSuccess);
-  const issueUrl = (linkStands && detail.data?.issueUrl) || undefined;
-  useEffect(() => setTab('chat'), [scopeKey]);
-  const opening = job?.plan.scope?.included;
-  const request = opening?.length === 1 && opening[0]?.slice(0, 4000) === job?.plan.summary ? opening[0] : undefined;
-  // The Edit pane is the #3149 ticket chat: the board's header, then full-width Messages/Ticket tabs.
-  const navigation = closed ? undefined : editorHeader && ticket && job ? (
+  // The editor's panel covers the page's own menu.
+  const menu = Boolean(task && editorHeader);
+  const count = useRequestsElsewhere(task, menu ? creatorId : undefined);
+  const scope = JSON.stringify([creatorId, session?.session?.id, job?.gameId, job?.aiurIssueNumber, job?.id]);
+  const { setReply } = layout;
+  useEffect(() => {
+    setTab('chat');
+    setReply(undefined);
+  }, [scope, setReply]);
+
+  const thread: TaskThreadData | undefined = task && { target: task, creatorId, data };
+  const tabs = task && <TicketChatTabs tab={tab} onTab={setTab} />;
+  // A plain window has its own header, so a job that gets its task there adds only the tabs.
+  const named = task && (heading || editorHeader);
+  const navigation = named ? (
     <>
       <TicketChatHeader
-        title={job.plan.title}
-        percent={headerPercent}
-        image={blobUrl(
-          /* The board's header shows the request's latest still behind the title. */
-          [...messages].reverse().find((message) => message.kind === 'image' && message.media)?.media?.id,
-        )}
-        conversationSlot
-        issueUrl={issueUrl}
-        onBack={closeChat}
+        title={detail.data?.title ?? task.title}
+        {...picture}
+        requestsElsewhere={menu ? count : undefined}
+        onBack={heading ? onBack : closeChat}
       />
-      <TicketChatTabs tab={tab} onTab={setTab} />
+      {tabs}
     </>
   ) : (
-    (ticket || (!heading && headerActions)) && (
-      <GlassPinnedNav className="build-chat-tabs">
-        {ticket && (
-          <GlassSegmented
-            label="Conversation"
-            value={tab}
-            options={[
-              { value: 'chat', label: 'Messages' },
-              { value: 'ticket', label: 'Ticket' },
-            ]}
-            onValueChange={(value) => setTab(value === 'ticket' ? 'ticket' : 'chat')}
-          />
-        )}
-        {!heading && headerActions}
-      </GlassPinnedNav>
-    )
-  );
-  const content = job && ticket && tab === 'ticket' && (!editorHeader || visible) && (
-    <TicketWorkflow key={scopeKey} gameId={job.gameId} ticket={ticket} creatorId={creatorId} request={request} />
+    tabs && <GlassPinnedNav className="build-chat-tabs">{tabs}</GlassPinnedNav>
   );
   return {
+    layout: outerLayout ?? layout,
+    thread: outerThread ?? thread,
     navigation,
-    content,
-    showChat: tab === 'chat' || !ticket || closed,
-    ticketChat: Boolean(editorHeader && visible && ticket && job),
+    content: task && tab === 'ticket' && (
+      <div className="tab-list">
+        <TaskDetails
+          key={scope}
+          task={task}
+          creatorId={creatorId}
+          read={read}
+          detail={detail}
+          refused={data.failed && !data.canReadReviews}
+          onOpen={(related) => openTask(related, creatorId, 'ticket')}
+        >
+          <div className="ogm-board ogm-task-links">
+            <TaskLinks gameId={task.gameId} ticket={task.ticket} detail={detail.data} />
+          </div>
+        </TaskDetails>
+      </div>
+    ),
+    showChat: !task || tab === 'chat',
+    ticketChat: Boolean(named),
   };
-}
-
-function useEditorWorkflowPercent(
-  job: MemberJob | undefined,
-  ticket: string | undefined,
-  creatorId: string | undefined,
-  sessionId: string | undefined,
-  viewId: string,
-  visible: boolean,
-  tab: 'chat' | 'ticket',
-) {
-  const scope = JSON.stringify([creatorId, sessionId, job?.gameId, ticket, job?.id, visible]);
-  const identity = useRef({ scope, generation: 0 });
-  if (identity.current.scope !== scope) identity.current = { scope, generation: identity.current.generation + 1 };
-  const generation = identity.current.generation;
-  const [lastChecked, setLastChecked] = useState<{ generation: number; percent: number }>();
-  const workflow = useQuery({
-    queryKey: ['ticket-workflow-header', creatorId, sessionId, job?.gameId, ticket, job?.id, viewId, generation],
-    enabled: Boolean(visible && creatorId && job && ticket),
-    queryFn: ({ signal }) =>
-      api<{ workflow: WorkflowView | null }>(
-        `/games/${encodeURIComponent(job!.gameId)}/tickets/${encodeURIComponent(ticket!)}/workflow`,
-        { signal },
-      ),
-    staleTime: 0,
-    retry: false,
-    refetchOnMount: 'always',
-    refetchInterval: 30_000,
-  });
-  const { refetch } = workflow;
-  useEffect(() => {
-    if (visible && tab === 'ticket') void refetch();
-  }, [visible, tab, refetch]);
-  useEffect(() => {
-    if (!visible || workflow.isError) setLastChecked(undefined);
-    else if (workflow.isFetchedAfterMount && workflow.isSuccess && !workflow.isFetching) {
-      const stages = workflow.data.workflow?.stages;
-      setLastChecked(
-        stages?.some((stage) => stage.status !== 'skipped')
-          ? { generation, percent: workflowPercent(stages) }
-          : undefined,
-      );
-    }
-  }, [
-    visible,
-    generation,
-    workflow.data,
-    workflow.isError,
-    workflow.isFetchedAfterMount,
-    workflow.isFetching,
-    workflow.isSuccess,
-  ]);
-  return visible && lastChecked?.generation === generation ? lastChecked.percent : undefined;
 }

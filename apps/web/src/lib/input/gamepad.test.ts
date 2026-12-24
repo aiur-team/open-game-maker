@@ -159,7 +159,8 @@ describe('gamepad poller', () => {
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad, secondPad] });
     const gamepads = new GamepadPoller();
     const result = vi.fn();
-    const open = () => mountTextEntry(document.body, { kind: 'initials', maxLength: 1 }, result, { gamepads });
+    const entry = { gamepads, input: 'gamepad' } as const;
+    const open = () => mountTextEntry(document.body, { kind: 'initials', maxLength: 1 }, result, entry);
     document.querySelector('#start')!.addEventListener('click', open, { once: true });
 
     setButton(0, true);
@@ -177,10 +178,8 @@ describe('gamepad poller', () => {
     frame(0);
     const gamepads = new GamepadPoller();
     const result = vi.fn();
-    const dialog = mountTextEntry(document.body, { kind: 'initials', maxLength: 1 }, result, {
-      confirm: 'east',
-      gamepads,
-    });
+    const entry = { confirm: 'east', gamepads, input: 'gamepad' } as const;
+    const dialog = mountTextEntry(document.body, { kind: 'initials', maxLength: 1 }, result, entry);
     try {
       setButton(0, true); // South cancels on the Mini and activates the app's focused button.
       setButton(14, true);
@@ -224,9 +223,8 @@ describe('gamepad poller', () => {
     setButton(9, false);
     const gamepads = new GamepadPoller();
     const result = vi.fn();
-    const dialog = mountTextEntry(document.body, { kind: 'initials', maxLength: 3, initial: 'KEV' }, result, {
-      gamepads,
-    });
+    const entry = { gamepads, input: 'gamepad' } as const;
+    const dialog = mountTextEntry(document.body, { kind: 'initials', maxLength: 3, initial: 'KEV' }, result, entry);
     try {
       setButton(9, true);
       gamepads.poll(16);

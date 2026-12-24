@@ -1,6 +1,7 @@
 import { launch, VIEWPORTS } from '@ogm/gm-verify';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { checkCatalogueBrowse } from '../src/qa-catalogue-browse.js';
+import { cardMedia } from './qa-catalogue-card.js';
 
 const app = 'https://app.example.test';
 const packId = 'synty-sidekick-goblin-fighters';
@@ -33,6 +34,8 @@ afterAll(async () => browser?.close());
 async function run(
   variation?:
     | 'no-image'
+    | 'no-icon'
+    | 'root-picture'
     | 'broken-model'
     | 'no-filter'
     | 'stale-filter'
@@ -109,12 +112,7 @@ async function run(
               card.className = 'asset-browser-category';
               card.setAttribute('aria-label', (id === 'lowpoly' ? 'Low Poly' : label) + ', ' + count + ' assets');
               card.innerHTML = '<span class="asset-browser-child-count">' + count + '</span>';
-              if ('${variation}' !== 'no-image' || id !== 'visual') {
-                card.innerHTML += '<img src="${cover}" srcset="${cover} 1x, ${cover2x} 2x" alt="">';
-                if ('${variation}' === 'fallback-cover' && id === 'visual') {
-                  card.lastElementChild.srcset = '${cover} 1x, ${fallback} 2x';
-                }
-              }
+              card.innerHTML += (${cardMedia})(id, '${variation}', '${cover}', '${cover2x}', '${fallback}');
               card.onclick = () => render([...path, id]);
               return card;
             }), ...assets.map(({title, previews}) => {
@@ -163,11 +161,13 @@ it('opens a category represented by a sprite and loads the rendered model on pag
 });
 
 it('reports a decoded fallback selected at phone density even when src names a generated cover', async () => {
-  await expect(run('fallback-cover')).resolves.toEqual({ before: 8, after: 1, models: 1, missingCovers: ['Visual'] });
+  await expect(run('fallback-cover')).resolves.toEqual({ before: 8, after: 1, models: 1, missingCovers: ['Low Poly'] });
 });
 
 it.each([
-  ['no-image', 'Visual: no thumbnail image'],
+  ['no-icon', 'Visual: no category icon'],
+  ['root-picture', 'Visual: a picture instead of the category icon'],
+  ['no-image', 'Low Poly: no thumbnail image'],
   ['broken-model', 'SIDEKICK Goblin model thumbnail returned HTTP 404'],
   ['wrong-model-source', 'SIDEKICK Goblin model thumbnail did not load its listed preview'],
   ['no-filter', 'pack filter did not narrow the asset count'],

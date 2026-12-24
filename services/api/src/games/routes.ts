@@ -146,7 +146,7 @@ const routes = new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     const deps = c.get('deps');
     const game = findVisibleGame(deps.db, c.req.param('id'), actorFromPrincipal(principal));
-    return logoImageResponse(await gameLogoBytes(deps, game, c.req.param('file')));
+    return logoImageResponse(await gameLogoBytes(deps, game, c.req.param('file')), c.req.header('if-none-match'));
   })
   .post('/games', async (c) => {
     const principal = requirePrincipal(c, ['user']);
