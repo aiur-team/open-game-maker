@@ -16,6 +16,7 @@ type InviteButtonProps = {
   gameId: string;
   maxPlayers?: number;
   authorityMode?: AuthorityMode;
+  minPlayers?: number;
   onRoomCreated?: RoomCreated;
   identityScope?: string;
   pendingRoom?: RefObject<PendingRoomInvite | undefined>;
@@ -29,6 +30,7 @@ export function InviteButton({
   gameId,
   maxPlayers = 4,
   authorityMode,
+  minPlayers,
   onRoomCreated,
   identityScope,
   pendingRoom,
@@ -39,7 +41,17 @@ export function InviteButton({
   const localPendingRoom = useRef<PendingRoomInvite | undefined>(undefined);
   const pending = pendingRoom ?? localPendingRoom;
   const scope = identityScope
-    ? JSON.stringify([identityScope, gameId, branchId, buildId, maxPlayers, authorityMode, initialPhase, roomId])
+    ? JSON.stringify([
+        identityScope,
+        gameId,
+        branchId,
+        buildId,
+        maxPlayers,
+        minPlayers,
+        authorityMode,
+        initialPhase,
+        roomId,
+      ])
     : undefined;
   const token = useMemo(() => (scope === undefined ? undefined : { scope }), [scope]);
   const activeToken = useRef<typeof token>(undefined);
@@ -80,6 +92,7 @@ export function InviteButton({
         buildId,
         maxPlayers,
         authorityMode,
+        minPlayers,
         initialPhase,
         roomId,
         scope: token.scope,

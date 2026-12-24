@@ -71,3 +71,9 @@ export function repeats(
   const now = encodeInputFrame(local, actions, 0);
   return newest?.buttons === now.buttons && newest.axes.join() === now.axes.join();
 }
+
+/** The lowest connected, occupied seat that still plays. */
+export function electPrimary(seats: readonly NetSeat[]): number | null {
+  const playing = seats.filter((seat) => seat.userId && seat.connected && !seat.forfeited && !seat.spectator);
+  return playing.length === 0 ? null : Math.min(...playing.map(({ seat }) => seat));
+}

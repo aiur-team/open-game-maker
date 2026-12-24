@@ -1530,7 +1530,7 @@ describe('game frame adapter', () => {
         t: 'load.done',
         payload: { ms: 1, fetchedBytes: 1, cachedBytes: 0, fetchedFiles: 1, cachedFiles: 0, persisted: false },
       });
-    await vi.advanceTimersByTimeAsync(complete ? 59_999 : 19_999);
+    await vi.advanceTimersByTimeAsync(59_999);
     expect(controller.state().bridgeState).toBe('ready');
     await vi.advanceTimersByTimeAsync(1);
     expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: 'first-frame-stalled' });

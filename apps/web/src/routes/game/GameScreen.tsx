@@ -113,8 +113,8 @@ import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorksp
 import { useEditConversation } from './useEditConversation';
 import { useCreatorPlayEvents } from './creator-play-events';
 import { gameLoadActivity } from './load-analytics';
+import { useGameHandoff } from './use-game-handoff';
 import { loadGameDesign } from './load-design';
-import { useLoadingAudio } from './use-loading-audio';
 import { useGamePreferenceActions } from './game-preferences';
 import { useFreshStartAfterEditor, useLastEdit } from './after-editor';
 import { useAwayPause, useEarlyAwayHold } from './away-pause';
@@ -138,7 +138,7 @@ import { restartSnapshot, useStableLaunchSnapshot } from './launch-snapshot';
 import { getRunningReleaseId } from './published-release';
 import { useReadyBuild } from './use-ready-build';
 import { UpdateIndicator } from './UpdateIndicator';
-import { GameExtras, gameExtraElements, type GameExtraProps } from './extras';
+import { GameExtras, gameExtraElements, frameRoomFacts, type GameExtraProps } from './extras';
 import './game.css';
 import './game-prototype.css';
 import { useCreatorCapability } from '../../lib/api/capability';
@@ -1273,7 +1273,6 @@ export function GameScreen({
       if (frameUsedInEditor.current === controller) frameUsedInEditor.current = undefined;
     };
   };
-
   const mountPreparedFrame = (prepared: PreparedFrame) => {
     const { snapshot, framePreview, generation } = prepared;
     if (wasmRuntime) {
@@ -1389,7 +1388,7 @@ export function GameScreen({
      silent, it fades out once the game is on screen. */
   const firstFrame = frameState.firstFrame && (!playtestHead || selectedSceneStatus === 'loaded');
   const gameShown = frameState.load?.done === true && firstFrame === true;
-  useLoadingAudio({
+  useGameHandoff({
     holdingList,
     entryWasHeld,
     frameController,
@@ -1796,7 +1795,7 @@ export function GameScreen({
       mode,
       canEdit,
       canViewVersions: verified && me.data?.platformRole === 'qa',
-      authorityMode: frameState.manifest?.net?.authority,
+      ...frameRoomFacts(frameState.manifest),
       onNavigate: closeMenu,
       onRoomCreated,
       pendingRoom,
@@ -2334,6 +2333,7 @@ export function GameScreen({
           showLobby={lobby === 'app'}
           session={room.session}
           gameTitle={game.data?.title ?? ''}
+          minPlayers={frameState.manifest?.minPlayers}
           lastSaveAt={lastSaveAt}
           camera={watcherCamera}
           onCamera={setWatcherCamera}

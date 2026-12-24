@@ -96,6 +96,18 @@ it.each(Object.entries(waysBack))(
   },
 );
 
+// A maker can step back in a private game too, and none of its files may leave this host.
+it.each(Object.entries(waysBack))('sends nothing of a private game when %s', async (_why, goBack) => {
+  const played = await world();
+  played.deps.db.update(schema.games).set({ visibility: 'private' }).run();
+  const asked: string[] = [];
+  played.store.put = (key) => Promise.reject(new Error(`put ${asked.push(key)}`));
+  played.store.head = (key) => Promise.reject(new Error(`head ${asked.push(key)}`));
+  expect((await goBack(played)).status).toBeLessThan(300);
+  expect(played.live()).toBe(ids.build);
+  expect(asked).toEqual([]);
+});
+
 it('still goes back to a build from before cache plans, which plays from the games host', async () => {
   const played = await world();
   rmSync(join(played.deps.config.gamesRoot, ids.game, ids.build, 'assets', 'cache-plan.json'));

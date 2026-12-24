@@ -118,11 +118,11 @@ export function createGlassTextEntry(document: Document, options: GlassTextEntry
       root.dataset.input = input;
       root.classList.toggle('ogm-text-entry-letters', letters);
       root.classList.toggle('ogm-text-entry-typing', !letters);
-      field.field.toggleAttribute('inert', letters);
+      field.use(input);
       field.wait(false);
     },
-    showValue(value: string, full: boolean, caret?: number) {
-      field.show(value, full, caret);
+    showValue(value: string, full: boolean, caret?: number, surplus?: string) {
+      field.show(value, full, caret, surplus);
       /* The field says by itself what is typed into it. */
       if (root.dataset.input !== 'gamepad') status.textContent = '';
       else status.textContent = value ? `Entered text: ${value}` : 'No characters entered';

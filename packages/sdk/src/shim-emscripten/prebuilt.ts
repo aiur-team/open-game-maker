@@ -1,4 +1,4 @@
-import type { ActionFrame, PlayerSettings, Viewport } from '@ogm/contracts';
+import type { ActionFrame, HostApi, PlayerSettings, Viewport } from '@ogm/contracts';
 import type { ExternalTextInputRequest } from '@ogm/contracts/external-game';
 
 import type { ExternalMemfs, ExternalStorage } from '../external/storage.js';
@@ -7,7 +7,7 @@ import type { ShimHostV1 } from '../shim-core/index.js';
 import { beginWasmStartup } from '../shim-core/startup.js';
 import { observeFirstFrame } from '../shim-core/web/first-frame.js';
 import { createKeyInput } from '../shim-core/web/keys.js';
-import { createTextInput } from '../shim-core/web/text-input.js';
+import { answerTextRequests, createTextInput } from '../shim-core/web/text-input.js';
 import { emscriptenFiles, PREBUILT_MAX_PAYLOAD_BYTES, type EmscriptenPrebuiltConfigV1 } from './config.js';
 import { capturePrebuiltAudio } from './prebuilt-audio.js';
 import { heldKeys, isPress, prebuiltKeys } from './prebuilt-keys.js';
@@ -47,6 +47,8 @@ export interface PrebuiltBootOptions {
   /** Subscribe to the preset's validated text-input activation requests. */
   listenTextInput?(receive: (request: ExternalTextInputRequest) => void): () => void;
   onTextInputActive?(active: boolean): void;
+  /** The host's text entry for a declared field. A host without one leaves the game its own field. */
+  hostTextEntry?(): HostApi['textEntry'];
   fitViewport?(view: Viewport): ReturnType<typeof fitEmscriptenViewport>;
   /** Invoke main explicitly after initialization and verify its status. */
   manualMain?: boolean;
@@ -115,6 +117,7 @@ class PrebuiltSession {
   private disposeFactory: (() => void) | undefined;
   private storageHandle: ReturnType<typeof preparePrebuiltMemfs> | undefined;
   private pressed = false;
+  private usesPad = false;
   private paused = false;
   private initialized = false;
   private started = false;
@@ -148,16 +151,10 @@ class PrebuiltSession {
       this.input.setPaused(false);
       if (options.listenTextInput) {
         const textInput = createTextInput(window, this.input, options.onTextInputActive, canvas);
+        const receive = answerTextRequests(textInput, () => options.hostTextEntry?.(), this.input);
         this.textInput = textInput;
         this.unsubs.push(() => textInput.dispose());
-        this.unsubs.push(
-          options.listenTextInput((request) =>
-            this.guard(() => {
-              if (request.enabled) textInput.request(request.rect);
-              else textInput.release();
-            }),
-          ),
-        );
+        this.unsubs.push(options.listenTextInput((request) => this.guard(() => receive(request, this.usesPad))));
       }
       this.unsubs.push(host.viewport.onChange((view) => this.guard(() => this.updateViewport(view))));
       this.unsubs.push(host.settings.onChange((settings) => this.guard(() => this.setVolume(settings))));
@@ -274,6 +271,7 @@ class PrebuiltSession {
 
   dispatchInput(frame: InputFrame) {
     if (this.disposed || frame.playerIndex !== 0 || ('source' in frame && frame.source === 'network')) return;
+    if ('source' in frame && Object.values(frame.actions).some(isPress)) this.usesPad = frame.source === 'gamepad';
     if (this.options.onInputFrame) {
       // These engines take input without the key events that `hosted` listens for. A release asks for sound again,
       // because the browser counts a player's first touch only when the finger lifts.

@@ -204,7 +204,9 @@ it('leaves a word alone while a phone keyboard composes it, and shows what count
   expect(shown()).toBe('Jose');
   entry.type('phine', true);
   expect(entry.input.value).toBe('Jos\u00e9phine');
-  expect(shown()).toBe('Josep');
+  /* Dimmed: the letters that found no room. */
+  expect(shown()).toBe('Josephine');
+  expect(entry.dialog.querySelector('.ogm-text-entry-echo s')!.textContent).toBe('hine');
   /* The Enter that ends the word. Safari reports it after the end. */
   expect(entry.press('Enter', { keyCode: 229, isComposing: true }).defaultPrevented).toBe(false);
   expect(entry.press('Enter', { keyCode: 229 }).defaultPrevented).toBe(false);
@@ -213,7 +215,11 @@ it('leaves a word alone while a phone keyboard composes it, and shows what count
   entry.press('Escape', { repeat: true });
   expect(entry.result).not.toHaveBeenCalled();
 
+  /* The keyboard would delete by its own idea of the text, so the text stays until the player is done or taps it. */
   entry.input.dispatchEvent(new Event('compositionend'));
+  expect(entry.input.value).toBe('Jos\u00e9phine');
+  expect(shown()).toBe('Josephine');
+  entry.input.click();
   expect(entry.field.hasAttribute('data-composing')).toBe(false);
   expect(entry.input.value).toBe('Josep');
   entry.press('Enter');

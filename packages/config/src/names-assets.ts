@@ -24,6 +24,12 @@ export const OGM_ASSET_ENV_NAMES: readonly EnvName[] = [
     doc: 'optional file that gets a line for each build whose CDN upload has to be repeated',
   },
   {
+    name: 'OGM_ASSET_CDN_PRIVATE_GAMES',
+    unit: 'api',
+    kind: 'string',
+    doc: 'optional ids of private games whose invited players may get them from the CDN; other private games stay here',
+  },
+  {
     name: 'OGM_ASSET_CDN_R2_ANALYTICS_TOKEN',
     unit: 'asset-cdn',
     kind: 'secret',

@@ -16,7 +16,12 @@ import { serveStatic } from '../src/server.js';
 import { bundleFixture, serveBootstrap } from './shim-frame-fixture.js';
 
 interface LoveFixtureHost {
-  open(url: string, save: NonNullable<EmscriptenPrebuiltConfigV1['save']>): Promise<void>;
+  open(
+    url: string,
+    save: NonNullable<EmscriptenPrebuiltConfigV1['save']>,
+    viewport?: undefined,
+    typedName?: string,
+  ): Promise<void>;
   releaseStartup(): Promise<void>;
   input(held: boolean): Promise<void>;
   observe(): Promise<{
@@ -210,6 +215,7 @@ afterAll(async () => {
 async function openPage(
   selected = config,
   hasTouch = false,
+  typedName?: string,
 ): Promise<{ page: Page; external: string[]; errors: string[] }> {
   const page = await browser!.newPage({ serviceWorkers: 'block', hasTouch });
   const external: string[] = [];
@@ -227,10 +233,14 @@ async function openPage(
   });
   await page.goto(hostServer!.url);
   await page.waitForFunction(() => typeof window.ogmEmscriptenFixtureHost === 'object');
-  await page.evaluate(({ url, save }) => window.ogmEmscriptenFixtureHost.open(url, save), {
-    url: bootstrap!.url,
-    save: selected.save!,
-  });
+  await page.evaluate(
+    ({ url, save, typedName }) => window.ogmEmscriptenFixtureHost.open(url, save, undefined, typedName),
+    {
+      url: bootstrap!.url,
+      save: selected.save!,
+      typedName,
+    },
+  );
   return { page, external, errors };
 }
 
@@ -355,6 +365,23 @@ test('delivers soft keyboard text, Backspace and Enter to LÖVE in a touch frame
       .poll(() => page.evaluate(() => window.ogmEmscriptenFixtureHost.controlLayouts().at(-1)))
       .toBe('gameplay');
     expect(external).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(await page.evaluate(() => window.ogmEmscriptenFixtureHost.violations())).toEqual([]);
+  } finally {
+    await page.close();
+  }
+});
+
+test('takes a declared field from the host’s text entry in a touch frame', async () => {
+  const { page, errors } = await openPage(config, true, 'Ada');
+  try {
+    await page.evaluate(() => window.ogmEmscriptenFixtureHost.releaseStartup());
+    await expect
+      .poll(async () => (await page.evaluate(() => window.ogmEmscriptenFixtureHost.observe())).returned, {
+        timeout: 20000,
+      })
+      .toBe('Ada');
+    expect(await page.frameLocator('iframe').locator('[data-ogm-text-input]').count()).toBe(0);
     expect(errors).toEqual([]);
     expect(await page.evaluate(() => window.ogmEmscriptenFixtureHost.violations())).toEqual([]);
   } finally {

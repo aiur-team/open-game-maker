@@ -5,6 +5,7 @@ export * from './browser.js';
 export * from './browser-scope.js';
 export * from './qa-context.js';
 export * from './hooks.js';
+export * from './phone-keyboard.js';
 export * from './capture.js';
 export * from './inputs.js';
 export * from './perf.js';

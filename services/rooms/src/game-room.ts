@@ -1,4 +1,4 @@
-import { CloseCode, Room, ServerError, type Client } from '@colyseus/core';
+import { CloseCode, Room, type Client } from '@colyseus/core';
 import {
   JoinOptionsSchema,
   LIMITS,
@@ -17,6 +17,7 @@ import {
 import { RateTable, validateDesignTx, validateInputFrame, verifyGrant, zeroPrivatePresence } from '@ogm/room-protocol';
 
 import { deviceRefusal, heldByDevice, isDeviceRevoked, markDeviceRevoked } from './device-grant.js';
+import { clientGrant, rejection } from './room-errors.js';
 import { canStart, mintEpoch, pauseAt, resumeAt, startPayload, tickAt } from './epoch.js';
 import { KeptSeats, onlySeatOf } from './kept-seats.js';
 import { awayFromAll, isLeftBehind } from './left-behind.js';
@@ -71,6 +72,7 @@ export type GameRoomOptions = {
   buildId: string;
   ownerId: string;
   maxPlayers: number;
+  minPlayers?: number;
   initialPhase?: 'editing' | 'playing';
   /** `1` = the v1 editor relay; `2` = seats, teams, epochs and routing (#497 §4.2). Default 1. */
   protocol?: 1 | 2;
@@ -92,14 +94,6 @@ export type GameRoomOptions = {
 
 type ForcedLeave = 'kick' | 'rate' | 'revoked';
 type ViolationWindow = { count: number; startedAt: number };
-
-function rejection(code: object, status: number): never {
-  throw new ServerError(status, JSON.stringify(code));
-}
-
-function clientGrant(client: Client): RoomGrant {
-  return client.auth as RoomGrant;
-}
 
 export class GameRoom extends Room<{ state: GameRoomState }> {
   /** Internal API: compare a reused room without granting additional access. */
@@ -136,6 +130,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private spectatorsPolicy: 'off' | 'on' = 'off';
   private pauseOnDisconnect = true;
   private authorityMode = 'host';
+  /** Kept out of the synced state: a field there shifts the ones after it for a client of another version. */
+  private minPlayers = 1;
   private startLeadMs: number = LIMITS_V2.startLeadMs;
   private readonly rejoinTimers = new Map<number, { clear(): void }>();
   private kept!: KeptSeats;
@@ -215,6 +211,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const silentMs = this.timings.seatSilentSec * 1_000;
     this.silence = new SilentSeats(Math.max(shortWaitMs(this.timings), silentMs), silentMs);
     const maxPlayers = Math.min(Math.max(Math.floor(options.maxPlayers), 1), LIMITS.maxPlayersCeiling);
+    this.minPlayers = Math.min(Math.max(options.minPlayers ?? 1, 1), maxPlayers);
     this.autoDispose = false;
     this.maxClients = 128;
     this.patchRate = 20;
@@ -981,7 +978,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (elected !== undefined) this.state.primarySeat = elected;
     if (seat.seat !== this.state.primarySeat) return this.drop(client, 'net.start.request', 'NOT_PRIMARY');
     if (this.state.epoch !== '') return this.drop(client, 'net.start.request', 'EPOCH_ACTIVE');
-    if (!force && !canStart(seatsSnapshot(this.state))) return this.drop(client, 'net.start.request', 'NOT_READY');
+    if (!canStart(seatsSnapshot(this.state), this.minPlayers, force))
+      return this.drop(client, 'net.start.request', 'NOT_READY');
 
     const preEpochPauser = this.matchAwayHolds.size > 0 ? this.state.matchPausedBy : '';
     const minted = mintEpoch({ now: Date.now(), primarySeat: this.state.primarySeat, leadMs: this.startLeadMs });

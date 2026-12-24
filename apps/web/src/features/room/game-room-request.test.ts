@@ -134,3 +134,24 @@ it.each([
   const said = notifyState().toasts.slice(before);
   expect(said.map((toast) => toast.text)).toEqual(text ? [text] : []);
 });
+
+it('names the fewest players, and still gets a room from an API that does not know them', async () => {
+  mockApi
+    .mockRejectedValueOnce(new ApiError(400, null))
+    .mockResolvedValueOnce(room)
+    .mockResolvedValueOnce({ url: `${window.location.origin}/join/token` });
+  const send = vi.fn();
+  const activate = vi.fn().mockResolvedValue(undefined);
+  await handleGameRoomRequest(message('net.room.create', { requestId: 'one', maxPlayers: 2 }), {
+    gameId: 'game',
+    branchId: 'main',
+    buildId: 'build',
+    minPlayers: 2,
+    send,
+    activate,
+    leave,
+  });
+  expect(mockApi.mock.calls[0]![1]?.json).toHaveProperty('minPlayers', 2);
+  expect(mockApi.mock.calls[1]![1]?.json).not.toHaveProperty('minPlayers');
+  expect(activate).toHaveBeenCalledWith(room, expect.any(AbortSignal));
+});
