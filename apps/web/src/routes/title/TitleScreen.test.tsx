@@ -18,6 +18,7 @@ vi.mock('../../lib/sound', () => ({
     return () => sound.listeners.delete(f);
   },
 }));
+vi.mock('../games/WarmGames', () => ({ WarmGames: () => <i data-testid="warm" /> }));
 vi.mock('./TitleTown', () => ({ TitleTown: () => null }));
 vi.mock('../../app/StudioMenu', () => ({ StudioMenu: () => <button>Menu</button> }));
 vi.mock('../../lib/input', async () => {
@@ -103,8 +104,13 @@ describe('title screen', () => {
   });
 
   it('sends a signed-in creator to the games screen', async () => {
+    renderTitle();
+    // Signed out, nothing of the list is asked for (#4105).
+    expect(screen.queryByTestId('warm')).toBeNull();
+    cleanup();
     session.data = { user: { id: 'u1' } };
     renderTitle();
+    expect(screen.getByTestId('warm')).toBeInTheDocument();
     screen.getByRole('button', { name: 'Play' }).click();
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/all'));
   });

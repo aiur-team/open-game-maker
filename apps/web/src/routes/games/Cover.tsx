@@ -11,7 +11,15 @@ export function hasCoverTitle(game: CoverGame): boolean {
   return !game.logoInArt && !game.logoUrl && !game.logoStatus;
 }
 
-export function Cover({ game, hero = false, eager = false }: { game: CoverGame; hero?: boolean; eager?: boolean }) {
+export function Cover({
+  game,
+  hero = false,
+  eager = false,
+}: {
+  game: CoverGame;
+  hero?: boolean;
+  eager?: boolean | 'low';
+}) {
   if (game.coverUrl) {
     return (
       <DisplayImage

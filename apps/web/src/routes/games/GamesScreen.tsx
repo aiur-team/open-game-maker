@@ -22,7 +22,7 @@ import {
 } from './flip';
 import { GameDetail } from './GameDetail';
 import { scrollToGame, settleGameScroll } from './game-scroll';
-import { startTrailer, stopOtherTrailers, stopTrailers } from './trailerVideo';
+import { startTrailer, stopTrailers } from './trailerVideo';
 import { useModerationDirectory } from './useModerationDirectory';
 import { Tile } from './Tile';
 import { TransitionGrid } from './TransitionGrid';
@@ -31,6 +31,7 @@ import { isGameSetupIncomplete, type GameSummary, type JobView } from './types';
 import { indexActiveJobs, useActiveJobs } from './useActiveJobs';
 import { useBranches } from './useBranches';
 import { useGames } from './useGames';
+import { useListTrailers } from './warmTrailers';
 import { denyGames, gamesDenied } from './gamesCache';
 import { measureGridColumns, useGridNav } from './useGridNav';
 import { useGridCapacity } from './useGridCapacity';
@@ -199,9 +200,8 @@ export function GamesScreen({
     setMusic('menu');
     return () => setMusic('off');
   }, []);
-  useEffect(() => () => stopTrailers(), []);
   useEffect(() => () => scrollSettling.current?.finish(), []);
-  useEffect(() => stopOtherTrailers(activeTrailer), [activeTrailer]);
+  useListTrailers(gridRef, sortedGames, activeTrailer, !selectedId);
   useLayoutEffect(() => {
     if (!selectedId) return;
     return () => {

@@ -1,5 +1,5 @@
 import type { Tier } from '@ogm/contracts/assets';
-import { SDK_PROTOCOL, type GameToHost, type HostToGame, type ReportStillOffset } from '@ogm/contracts/bridge';
+import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
 import { WASM_THREADS_PARAM } from '@ogm/contracts/browser';
 import type { GameManifest, TextEntryOptions } from '@ogm/contracts/game';
 import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
@@ -120,7 +120,7 @@ export interface GameFrame extends LiveEditFrame {
   send<T extends HostType>(type: T, payload: HostPayload<T>): void;
   sendTracked<T extends HostType>(type: T, payload: HostPayload<T>): string | undefined;
   request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown>;
-  captureStill(offsetMs: ReportStillOffset): Promise<{ image: string; fallback?: boolean } | undefined>;
+  captureStill: HostBridge['captureStill'];
   restoreSave?: HostBridge['restoreSave'];
   captureReport(): Promise<string | undefined>;
   captureSave(payload?: HostPayload<'save.capture'>): Promise<HostPayload<'save.restore'>>;

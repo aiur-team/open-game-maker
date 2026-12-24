@@ -32,7 +32,7 @@ import { creationLook } from './creation-look.js';
 import { gameMedia, gameMediaBuilds } from './media.js';
 import { editorGallery } from './editor-gallery.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
-import { directCardJson, directCardMedia } from '../artifacts/card-media.js';
+import { directCardJson, listedCardMedia } from '../artifacts/card-media.js';
 import { authorizedGameById } from './authorize.js';
 import { gameStats } from './stats.js';
 import { assertGameListable, listedGameResponse } from './listing.js';
@@ -275,7 +275,7 @@ const routes = new Hono<ApiBindings>()
           game.releaseState === 'coming_soon'
             ? { ...publicCardMedia(game.id, card, apiOrigin), ...editorGallery(viewerMedia) }
             : viewerMedia;
-        return directCardMedia(c, cardBuildIds.get(game.id), {
+        return listedCardMedia(c, cardBuildIds.get(game.id), {
           ...listedGameResponse(db, game),
           creatorName: creatorNames.get(game.id),
           ...(canPlay ? {} : { repo: null, ownerId: '' }),

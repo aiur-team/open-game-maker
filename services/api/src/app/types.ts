@@ -42,6 +42,8 @@ export interface AppDeps {
     roomsInternalSecret: string;
     roomGrantSecret: string;
     gamesOrigin: string;
+    /** Studio: the games Worker, for the pictures and trailers of the games list. */
+    gamesCdnOrigin?: string;
     commitInternalUrl: string;
     commitServiceToken: string;
     gameTemplateRef: string;

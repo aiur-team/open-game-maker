@@ -13,7 +13,9 @@ async function build(extra: object) {
 // An older build drops an offset it does not know without a reply, so the report would wait out the 55 s timeout.
 it('never asks a build from before the fourth still for one', async () => {
   const { bridge, requests } = await build({ reportCaptureAsync: true });
-  await expect(bridge.captureStill(15_000)).resolves.toBeUndefined();
+  const missing: string[] = [];
+  await expect(bridge.captureStill(15_000, (reason) => missing.push(reason))).resolves.toBeUndefined();
+  expect(missing).toEqual(['not kept by this build']);
   expect(requests).toHaveLength(0);
   await expect(bridge.captureStill(10_000)).resolves.toBeDefined();
   bridge.close();

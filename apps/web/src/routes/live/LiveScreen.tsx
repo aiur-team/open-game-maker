@@ -183,33 +183,35 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
           saveContext={{ branch: 'main', buildId: live.version }}
           saves={false}
           onLeave={() => void navigate('/all')}
-          bugLog={() => `game ${live.gameId}\nbuild live-${ticket}\nmode play\nbridge ${frame.state().bridgeState}`}
-          captureBugStills={game.data?.owner ? captureBugStills : undefined}
-          onFileBug={async (text, log, attempt, captures, _replay, play) => {
-            setBugContext({ gameId: live.gameId, buildHash: `live-${ticket}` });
-            if (game.data?.owner) {
-              const result = await fileBug(
-                {
-                  admit: admitJob,
-                  report: (input) => sendReport({ ...input, omitError: true, requireDelivery: true }),
-                },
-                { gameId: live.gameId, branchId: 'main', owner: true },
-                { text, log, attempt, captures, signal: play?.signal },
-              );
-              if (result.jobId) {
-                void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(live.gameId) });
-                void queryClient.invalidateQueries({ queryKey: myJobsQueryKey });
+          bug={{
+            readLog: () => `game ${live.gameId}\nbuild live-${ticket}\nmode play\nbridge ${frame.state().bridgeState}`,
+            captureStills: game.data?.owner ? captureBugStills : undefined,
+            file: async (text, log, attempt, captures, _replay, play) => {
+              setBugContext({ gameId: live.gameId, buildHash: `live-${ticket}` });
+              if (game.data?.owner) {
+                const result = await fileBug(
+                  {
+                    admit: admitJob,
+                    report: (input) => sendReport({ ...input, omitError: true, requireDelivery: true }),
+                  },
+                  { gameId: live.gameId, branchId: 'main', owner: true },
+                  { text, log, attempt, captures, signal: play?.signal },
+                );
+                if (result.jobId) {
+                  void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(live.gameId) });
+                  void queryClient.invalidateQueries({ queryKey: myJobsQueryKey });
+                }
+                return result;
               }
-              return result;
-            }
-            await sendReport({
-              text: boundedReportText(text, log),
-              requestKey: `bug-${attempt}`,
-              skipRepair: true,
-              liveTicket: ticket,
-              omitError: true,
-            });
-            return {};
+              await sendReport({
+                text: boundedReportText(text, log),
+                requestKey: `bug-${attempt}`,
+                skipRepair: true,
+                liveTicket: ticket,
+                omitError: true,
+              });
+              return {};
+            },
           }}
           open={paused}
           paused={paused}

@@ -304,8 +304,16 @@ A game declares who simulates in its manifest:
 
 `gm.net.mode` is the gate for anything mode-specific; `gm.net.role` keeps its v1 editor-session meaning and is not a
 per-seat authority signal. The per-seat surface is `localSeat`, `primarySeat`, `epoch`, `tick`,
-`started`, `onSeats`, `onStart`, `now()`, `frameFor(seat, tick)`, `rng('shared' | seat)` and `digest()`, plus the
-`net.*` counters in `renderInfo().net`.
+`started`, `waiting`, `onSeats`, `onStart`, `now()`, `frameFor(seat, tick)`, `rng('shared' | seat)` and `digest()`,
+plus the `net.*` counters in `renderInfo().net`.
+
+When a per-seat match holds a tick for missing or offline seats, `gm.net.waiting` returns
+`{ seats, waitingMs, sinceMs }` (read-only, seat indices ascending), and `null` as soon as ticks run again; it never
+affects ticks, inputs or checksums. `describeWaiting(gm.net.waiting, gm.net.seats)` from `@gm/sdk/net` applies the
+shared display thresholds (`WAIT_RING_AFTER_MS = 300`, `WAIT_LABEL_AFTER_MS = 1000`): nothing under 0.3 s, a loading
+ring from 0.3 s, and `"Waiting for <player>"` from 1 s. The SDK has no shared pause or connection overlay, so games or
+the host draw it themselves — keep the text in a polite live region (`aria-live="polite"`) and respect
+`prefers-reduced-motion` on the ring.
 
 For a connected per-seat room, call `gm.net.setReady(true)` when the local player is ready (or `false` to withdraw
 readiness), then have the primary call `gm.net.requestStart()`. The room checks membership, readiness and primary-seat
