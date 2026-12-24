@@ -112,7 +112,7 @@
   flex-direction: column;
   justify-content: space-between;
   padding: calc(var(--safe-t) + 14px) calc(var(--safe-r) + 14px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 14px);
-  background: var(--ogm-trailer-scrim);
+  background: color-mix(in srgb, black 30%, transparent);
   pointer-events: none;
   transition: opacity 200ms var(--ogm-motion-ease);
 }
@@ -186,7 +186,7 @@
   height: 3px;
   overflow: hidden;
   border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-trailer-track);
+  background: color-mix(in srgb, white 28%, transparent);
 }
 
 .ogm-trailer-fs-fill {
