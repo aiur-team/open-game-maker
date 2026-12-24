@@ -1,0 +1,15 @@
+{
+  "id": "credits-list-goes-on",
+  "date": "2026-12-22",
+  "quote": "more clearly indicated scrolling via blurred gradient transition on button. akso allow to expand to see more on credits",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3833#issuecomment-7963444801",
+  "scope": "all",
+  "topic": "game-credits-scrolling",
+  "value": "a soft blurred band at the bottom of a game's credits shows that the list goes on, and a button on it opens the list to the full height",
+  "owner_ticket": 3833,
+  "check": {
+    "kind": "review-only",
+    "reason": "game-menu-lists.spec.ts checks the band, its button and the full height in a browser; how clearly the band reads is looked at on a phone."
+  },
+  "status": "active"
+}

@@ -18,7 +18,7 @@ skip_supplemental_checks() {
   for kind in phone-performance paid-apis app-routes test-games review ticket-chat rooms games-cache game-boot \
     executor-notify catalogue-check game-play; do
     name=$(check_name "$kind")
-    if [[ -n ${2:-} ]] && grep -qE "^(exit=[0-9]+ $name\$|skip $name:)" "$2"; then continue; fi
+    if [[ -n ${2:-} ]] && grep -qE "^(exit=[0-9]+ $name\$|(skip|unchecked) $name:)" "$2"; then continue; fi
     skip_check "$kind" "$1"
   done
 }

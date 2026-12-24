@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
-import { gameId, installApi } from './support/ticket-detail-fixtures';
+import { gameId, gapBelowHeader, installApi } from './support/ticket-detail-fixtures';
 import { openClosedTicket, openRunningTicket, openTicketBuilds } from '../../../packages/gm-cli/src/qa-review-checks';
 import { openChat } from '../../../packages/gm-cli/src/qa-voice-e2e';
 
@@ -33,11 +33,10 @@ test('opens a build conversation through the voice check path', async ({ page, b
   );
   await openChat(page, baseURL!, 'Forest backdrop');
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
-  await expect(conversation.getByText('Build message 19')).toBeVisible();
+  await conversation.getByText('Build message 19').click({ trial: true }); // visible, and the window stands still
   const log = conversation.getByRole('log');
   await log.evaluate((el) => (el.scrollTop = 150));
-  const header = (await conversation.locator('.ticket-chat-header, .tkm-h').boundingBox())!;
-  expect((await log.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
+  expect(await gapBelowHeader(log)).toBeGreaterThanOrEqual(0);
   const tab = conversation.getByRole('button', { name: 'Task', exact: true });
   if (await tab.count()) await tab.click();
   await expect(conversation.getByRole('button', { name: 'Model and effort settings' })).toHaveCount(0);

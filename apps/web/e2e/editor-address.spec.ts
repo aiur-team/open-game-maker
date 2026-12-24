@@ -93,7 +93,9 @@ test('an answer to the agent that did not arrive says so', async ({ page }) => {
   await page.goto('/all?test');
   await openBuildChat(page);
   await page.getByRole('button', { name: /Iron/u }).click();
-  await expect(page.getByRole('alert')).toHaveText('Your answer could not be sent. Try again.');
-  await expect(page.getByRole('alert')).toBeInViewport();
+  // The games list behind the chat can show an alert of its own.
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Your answer could not be sent. Try again.' }),
+  ).toBeInViewport();
   await expect(page.getByRole('button', { name: /Iron/u })).toBeEnabled();
 });

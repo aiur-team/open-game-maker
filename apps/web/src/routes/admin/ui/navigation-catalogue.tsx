@@ -1,14 +1,14 @@
 import { Icon } from '../../../components/Icon';
-import { GlassOrb, GlassPinnedNav, GlassRow, GlassTag } from '../../../components/glass';
+import { GlassOrb, GlassPinnedFoot, GlassPinnedNav, GlassRow, GlassTag } from '../../../components/glass';
 import type { Entry } from './catalogue';
 
 export const PINNED_NAV_ENTRY: Entry = {
   id: 'pinned-navigation',
   name: 'GlassPinnedNav',
   status: 'preferred',
-  rule: 'Pin navigation over scrolling content. Its soft, transparent edge and empty space never intercept taps. Add ogm-pinned-nav-column when the header is held to a centred column: the edge still spans the window.',
-  importLine: "import { GlassPinnedNav, GlassOrb } from '../components/glass';",
-  exports: ['GlassPinnedNav'],
+  rule: 'Pin navigation over scrolling content. Its soft, transparent edge and empty space never intercept taps. Add ogm-pinned-nav-column when the header is held to a centred column: the edge still spans the window. GlassPinnedFoot is the same band at the bottom of a list that goes on, with a button that shows more of it.',
+  importLine: "import { GlassPinnedNav, GlassPinnedFoot, GlassOrb } from '../components/glass';",
+  exports: ['GlassPinnedNav', 'GlassPinnedFoot'],
   material: 'glass',
   demo: () => (
     <div className="ui-demo-nav-scroll">
@@ -24,6 +24,11 @@ export const PINNED_NAV_ENTRY: Entry = {
       {['Account', 'Sound', 'Display'].map((label) => (
         <GlassRow key={label}>{label}</GlassRow>
       ))}
+      <GlassPinnedFoot className="ui-demo-pinned-foot">
+        <GlassOrb size="sm" aria-label="Show more">
+          <Icon name="caretDown" />
+        </GlassOrb>
+      </GlassPinnedFoot>
     </div>
   ),
 };

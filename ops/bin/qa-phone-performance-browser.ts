@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { env } from 'node:process';
+import { forgetAway, reachTitle } from '../../packages/gm-cli/src/qa-title.ts';
 import { watchTransfer, type QaTransfer } from '../../packages/gm-cli/src/qa-transfer.ts';
 import { acquireSlot } from '../../packages/gm-verify/src/semaphore.ts';
 import { MUTE_AUDIO_ARGS } from '../../packages/gm-verify/src/mute.ts';
@@ -49,15 +50,6 @@ export function installFrameTrace(): void {
       );
     },
   });
-}
-
-/** Start every load as a fresh visit: the shell's pagehide marks the warm reload as away and reopens it paused. */
-export function clearAwayRecord(gameId: string): void {
-  try {
-    sessionStorage.removeItem(`ogm.away.${gameId}`);
-  } catch {
-    /* storage is optional */
-  }
 }
 
 async function configure(page: Page, app: string, gameId: string): Promise<void> {
@@ -151,7 +143,7 @@ async function runSurface(
   try {
     await context.addCookies([{ ...cookie, url: app }]);
     await context.addInitScript(installFrameTrace);
-    await context.addInitScript(clearAwayRecord, gameId);
+    await context.addInitScript(forgetAway);
     page = await context.newPage();
     step = 'configure browser';
     await configure(page, app, gameId);
@@ -179,7 +171,9 @@ async function runSurface(
     }
     if (game) {
       const frame = page.frameLocator('.game-frame iframe');
-      for (const label of ['Play', 'Endless', 'Blobs', 'Play', 'Play']) {
+      step = 'journey: title';
+      if (!(await reachTitle(page, 'Play', 60_000))) throw new Error('the title did not appear');
+      for (const label of ['Play', 'Endless', 'Blobs', 'Ready']) {
         step = `journey: tap ${label}`;
         await frame.getByText(label, { exact: true }).filter({ visible: true }).first().tap({ timeout: 30_000 });
         await page.waitForTimeout(500);

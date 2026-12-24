@@ -60,6 +60,7 @@ fake "$OGM_QA_MVP_BIN/ogm-qa-review-hook" '
 printf "hook %s\n" "$*" >> "$OGM_TEST_CALLS"
 [[ $3 == --preview && $4 == --repo && -z ${OGM_QA_ALLOW_PUBLIC:-} && $OGM_QA_APP_ORIGIN == https://host.tailnet.test:8444 ]] || exit 64
 printf "exit=0 qa-phone-performance\nexit=1 qa-paid-apis\nexit=0 qa-app-routes\nexit=0 qa-test-games\n"
+printf "unchecked qa-executor-notify: the aiur service is not running\n"
 if git -C "$5" diff --name-only "$1" "$2" -- services/api/src/review-rounds | grep -q .; then
     printf "exit=0 qa-review-creator-e2e\n"
 else
@@ -96,6 +97,7 @@ for line in '- pass session' '- unchecked catalogue: qa catalogue-check: deploym
   '- unchecked chat-ticket: set OGM_QA_MVP_CHAT_TICKET' '- pass voice-chromium' \
   '- pass voice-webkit' '- fail new-game: qa new-game-e2e: set OGM_INSTANCE_REPO' '- unchecked create-edit-play' \
   '- pass voice-executor' "- unchecked chat-open-task: by hand: ops/bin/ogm-qa-chat-session && gm qa chat-e2e ticket --sha $sha --open-job latest" '- unchecked blobs-online' '- unchecked first-playable' \
+  '- unchecked executor-notify: the aiur service is not running' 'unchecked qa-executor-notify:' \
   '- fail post-deploy' 'exit=0 qa-phone-performance' 'exit=1 qa-paid-apis' 'exit=0 qa-app-routes' \
   'exit=0 qa-test-games' 'exit=0 qa-review-creator-e2e'; do
   assert_grep "$line" "$report"

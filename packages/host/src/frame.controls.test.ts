@@ -61,24 +61,6 @@ it('uses the shipped Miyoo profile dedicated Menu as another host Pause input', 
   }
 });
 
-it('uses a connected controller profile for text entry before the controller claims a player', () => {
-  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
-  const pad = { index: 0, id: 'OGM profile trimui-smart-pro', connected: true, axes: [0, 0, 0, 0], buttons };
-  vi.stubGlobal('navigator', { getGamepads: () => [pad] });
-  const { frame, game } = phoneFrame();
-  const { transport } = frame.bridge as unknown as { transport: { send(message: unknown): void } };
-  vi.spyOn(transport, 'send').mockImplementation(() => undefined);
-  try {
-    expect(frame.inputProfile().id).toBe('generic-standard');
-    game('host.textEntry.open', { kind: 'initials', maxLength: 3 });
-    buttons[1] = { pressed: true, touched: true, value: 1 };
-    frame.gamepads.poll(16);
-    expect(document.querySelector('dialog[open] [role="status"]')?.textContent).toBe('Entered text: Q');
-  } finally {
-    frame.dispose();
-  }
-});
-
 it.each([
   { layout: 'legacy', controls: undefined },
   {

@@ -404,8 +404,7 @@ export function PlatformHud({
     body = (
       <>
         <CreditsList lines={frame.state().manifest?.credits} packs={credits?.packs} />
-        {credits === undefined && !creditsFailed ? <p className="mf-note">Loading…</p> : null}
-        {creditsFailed ? <p role="alert">Unavailable</p> : null}
+        {creditsFailed ? <p role="alert">Unavailable</p> : credits ? null : <p className="mf-note">Loading…</p>}
       </>
     );
 
@@ -516,6 +515,7 @@ export function PlatformHud({
             title={page === 'pause' ? (gameTitle ?? label) : (title ?? label)}
             onBack={page === 'pause' ? undefined : back}
             backRef={backRef}
+            moreLabel={page === 'credits' ? 'Show more credits' : undefined}
             onKeyDown={page === 'more' ? undefined : handleMenuKeyDown}
           >
             {page === 'pause' ? (

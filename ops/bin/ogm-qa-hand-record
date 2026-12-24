@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Records that a person checked one item of a preview's MVP report, for the items that no check can run (#3638): the
+# Executor chat and voice belong to the instance owner alone, and ticket chat and Executor notifications need the fleet.
+#
+# usage: ogm-qa-hand-record <sha> <item> --by <who> --proof <file>
+#
+#   <sha>    the full SHA that was checked; the preview must serve it now
+#   <item>   chat-executor, voice-executor, chat-ticket or executor-notify
+#   --by     who checked it
+#   --proof  a picture, recording or log of the check; it is copied beside the record
+#
+# The record and its proof land in $OGM_QA_ROOT/mvp/<sha12>/hand/, readable by this account only. The deploy commands
+# accept an unchecked item only with a record for exactly the SHA they deploy (ops/bin/deploy-checks.sh), so it ends with
+# the version. A failed item can't be recorded.
+# exit 0 recorded; 1 refused; 64 bad usage.
+
+set -euo pipefail
+
+bin_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+qa_root=${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}
+say() { printf 'ogm-qa-hand-record: %s\n' "$*" >&2; }
+# shellcheck source=deploy-checks.sh
+source "$bin_dir/deploy-checks.sh"
+usage() {
+  sed -n '5p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
+  exit 64
+}
+
+[[ $# -eq 6 && $3 == --by && $5 == --proof ]] || usage
+sha=$1 item=$2 by=$4 proof=$6
+[[ $sha =~ ^[0-9a-f]{40}$ && $hand_items == *" $item "* && $by =~ [^[:space:]] ]] || usage
+[[ -f $proof && -s $proof ]] || { say "no proof file at $proof"; exit 1; }
+
+report=$qa_root/mvp/${sha:0:12}/report.md
+grep -Fqs -- "Preview \`$sha\`" "$report" || { say "no MVP preview report for ${sha:0:12} yet"; exit 1; }
+grep -q "^- unchecked $item: " "$report" || { say "$item is not unchecked in that report, so there is nothing to record"; exit 1; }
+origin=$("${OGM_QA_ORIGIN:-$bin_dir/ogm-qa-origin}" --preview) || { say 'no preview origin configured'; exit 1; }
+served=$(curl --fail --silent --max-time 10 -H 'Cache-Control: no-cache' "$origin/ogm-build.json" | jq -r '.sha // empty') || served=
+[[ $served == "$sha" ]] || { say "the preview serves ${served:-nothing}, not ${sha:0:12}; a check there says nothing about it"; exit 1; }
+
+umask 077
+hand=$qa_root/mvp/${sha:0:12}/hand
+mkdir -p "$hand"
+name=$item-proof
+[[ ${proof##*/} == *.* ]] && name+=.$(tr -cd 'A-Za-z0-9' <<< "${proof##*.}")
+cp -- "$proof" "$hand/$name"
+jq -n --arg sha "$sha" --arg item "$item" --arg by "$by" --arg at "$(date -u +%FT%TZ)" --arg proof "$name" \
+  --arg proofSha256 "$(sha256sum "$hand/$name" | cut -d ' ' -f 1)" '$ARGS.named' > "$hand/$item.json.tmp"
+mv -f -- "$hand/$item.json.tmp" "$hand/$item.json"
+printf 'recorded %s for %s, checked by %s\n' "$item" "${sha:0:12}" "$by"

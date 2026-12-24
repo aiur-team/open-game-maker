@@ -64,6 +64,12 @@ window.addEventListener('ogm:studio-muted', (event) => {
   notify();
 });
 
+// iOS interrupts the context for a call, Siri, a notification, the lock screen or another app, and the app suspends it
+// in a background tab. iOS then refuses a resume without a tap, and after a background trip a context can report
+// 'running' and stay silent until it is suspended and resumed inside a tap. So the next tap restarts it.
+let stale = false;
+let suspending = false;
+
 export function unlock(): void {
   try {
     const nav = navigator as AudioSessionNavigator;
@@ -72,13 +78,49 @@ export function unlock(): void {
   } catch {
     /* older iOS throws on the setter */
   }
-  if (ctx.state === 'running' || document.hidden) return;
+  if (document.hidden || (ctx.state === 'running' && !stale)) return;
+  stale = false;
+  // Both calls inside the tap: iOS accepts the resume only there.
+  if (ctx.state === 'running') {
+    suspending = true;
+    void ctx
+      .suspend()
+      .catch(() => {})
+      .finally(() => (suspending = false));
+  }
   // iOS reports 'interrupted' as well as 'suspended', and older versions only unlock when a sound starts inside the tap
   ctx.resume().then(notify, () => {});
   const s = ctx.createBufferSource();
   s.buffer = ctx.createBuffer(1, 1, 22050);
   s.connect(ctx.destination);
   s.start(0);
+}
+
+/* A tap inside a game reaches only the game's frame, which tells the host (frame.ts onGesture). Browsers that pass the
+ * tap's activation up to the app resume here; iOS does not, so one invisible cover over the game takes the next tap on
+ * the app page itself. */
+export function resumeFromGame(layer: HTMLElement): void {
+  unlock();
+  window.setTimeout(() => {
+    if (ctx.state === 'running' || document.hidden || layer.querySelector('[data-sound-resume]')) return;
+    const cover = document.createElement('div');
+    cover.dataset.soundResume = '';
+    cover.setAttribute('aria-hidden', 'true');
+    const box = layer.getBoundingClientRect();
+    cover.style.cssText = `position:fixed;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;z-index:2147483647;background:transparent;touch-action:none`;
+    const done = () => {
+      unlock();
+      cover.remove();
+      ctx.removeEventListener('statechange', running);
+    };
+    const running = () => {
+      if (ctx.state === 'running') done();
+    };
+    cover.addEventListener('touchend', done);
+    cover.addEventListener('pointerup', done);
+    ctx.addEventListener('statechange', running);
+    layer.appendChild(cover);
+  }, 300);
 }
 
 export function setMuted(m: boolean): void {
@@ -102,16 +144,24 @@ for (const ev of ['pointerup', 'touchend', 'keydown', 'click']) {
   window.addEventListener(ev, unlock, { capture: true });
 }
 
-// nothing plays in a background tab
-let hiddenWhileOn = false;
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    hiddenWhileOn = ctx.state === 'running';
-    if (hiddenWhileOn) void ctx.suspend();
-  } else if (hiddenWhileOn) {
-    void ctx.resume();
-  }
+ctx.addEventListener('statechange', () => {
+  if (ctx.state !== 'running' && !suspending) stale = true;
+  notify();
 });
+
+// nothing plays in a background tab
+const hide = () => {
+  stale = true;
+  if (ctx.state !== 'running') return;
+  suspending = true;
+  void ctx.suspend().finally(() => (suspending = false));
+};
+const show = () => {
+  if (!document.hidden) ctx.resume().then(notify, () => {});
+};
+document.addEventListener('visibilitychange', () => (document.hidden ? hide() : show()));
+window.addEventListener('pagehide', hide);
+window.addEventListener('pageshow', show);
 
 function readStored(key: string): string | null {
   try {

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { LOGO_IMAGE_TYPES, MAX_IMAGE_ATTACHMENT_BYTES } from '@ogm/contracts';
 import type { BlobHash } from '@ogm/blob-store';
@@ -462,12 +462,13 @@ export async function logoBytes(deps: AppDeps, request: LogoRequest, index: numb
   return bytes;
 }
 
-export function logoImageResponse(bytes: Buffer): Response {
+/** The browser may keep the picture, but asks each time, so access is checked again and a kept one costs no bytes. */
+export function logoImageResponse(bytes: Buffer, ifNoneMatch?: string): Response {
+  const etag = `"${createHash('sha256').update(bytes).digest('hex')}"`;
+  const headers = { 'Cache-Control': 'private, no-cache', ETag: etag, Vary: 'Cookie, Authorization' };
+  // A proxy that compresses an answer marks its ETag weak (`W/`).
+  if (ifNoneMatch?.replace(/^W\//u, '') === etag) return new Response(null, { status: 304, headers });
   return new Response(new Uint8Array(bytes), {
-    headers: {
-      'Content-Type': 'image/png',
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'private, no-store',
-    },
+    headers: { ...headers, 'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff' },
   });
 }

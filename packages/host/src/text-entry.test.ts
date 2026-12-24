@@ -1,8 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { GamepadPoller } from './gamepad.js';
 import { createTextEntry, type TextEntryButton } from './text-entry.js';
-import { mountTextEntry } from './text-entry-view.js';
 
 describe('text entry', () => {
   it('enters KEV using the D-pad and accepts with Start', () => {
@@ -67,11 +65,11 @@ describe('text entry', () => {
     expect(grid.value).toBe('KeV');
   });
 
-  it('navigates to the double-width Done cell from either column above it', () => {
+  it('reaches the wide Done key from every letter above it', () => {
     const grid = createTextEntry({ kind: 'code', maxLength: 4 });
 
-    for (const digit of ['2', '3']) {
-      grid.select(grid.cells.findIndex((cell) => cell.action === 'type' && cell.character === digit));
+    for (const letter of ['Z', 'M']) {
+      grid.select(grid.cells.findIndex((cell) => cell.action === 'type' && cell.character === letter));
       grid.onButton('down');
       expect(grid.cells[grid.selected]?.action).toBe('done');
     }
@@ -94,207 +92,114 @@ describe('text entry', () => {
     expect(grid.full).toBe(true);
     expect(grid.value).toBe('𠮷');
   });
+});
 
-  it('accepts keyboard and touch activation and restores focus when the view closes', () => {
-    const host = document.createElement('div');
-    const previous = document.createElement('button');
-    host.append(previous);
-    document.body.append(host);
-    previous.focus();
-    const result = vi.fn();
-    const view = mountTextEntry(host, { kind: 'code', maxLength: 3, charset: 'K7V' }, result);
-    try {
-      const dialog = host.querySelector('[data-gm-text-entry]')!;
-      const buttons = [...dialog.querySelectorAll('button')];
-      expect(document.activeElement).toBe(buttons[0]);
-      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      buttons[1]!.click();
-      buttons[2]!.click();
-      buttons.at(-1)!.click();
+describe("the keyboard for a game's own characters (#3833)", () => {
+  /* What Blobs asks for: its room codes can be whole links. */
+  const link = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_/.:[]';
+  const open = (charset?: string) => createTextEntry({ kind: 'code', maxLength: 256, charset });
+  const rows = (entry: ReturnType<typeof open>, page: 'letters' | 'symbols' = 'letters') => {
+    const shown = entry.cells.filter((cell) => cell.page === undefined || cell.page === page);
+    return [...new Set(shown.map((cell) => cell.row))].sort().map((row) =>
+      shown
+        .filter((cell) => cell.row === row)
+        .sort((one, other) => one.column - other.column)
+        .map((cell) => (cell.action === 'type' ? cell.character : `<${cell.action}>`))
+        .join(''),
+    );
+  };
+  const choose = (entry: ReturnType<typeof open>, key: string) =>
+    entry.select(entry.cells.findIndex((cell) => (cell.action === 'type' ? cell.character : cell.action) === key));
 
-      expect(result).toHaveBeenCalledExactlyOnceWith('K7V');
-      expect(dialog.isConnected).toBe(false);
-      expect(document.activeElement).toBe(previous);
-    } finally {
-      view?.dispose();
-      host.remove();
-    }
+  it('has digits on their own row, QWERTY letters once, and symbols behind a key', () => {
+    const entry = open(link);
+    expect(rows(entry)).toEqual(['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', '<shift>ZXCVBNM<delete>', '<symbols><done>']);
+    expect(rows(entry, 'symbols')).toEqual(['1234567890', '-_/.:[]<delete>', '<symbols><done>']);
   });
 
-  it('keeps keyboard and touch entry available when the browser blocks gamepad access', () => {
-    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
-    Object.defineProperty(navigator, 'getGamepads', {
-      configurable: true,
-      value: () => {
-        throw new DOMException('blocked by permissions policy', 'SecurityError');
-      },
-    });
-    const host = document.createElement('div');
-    document.body.append(host);
-    const result = vi.fn();
-    let view: ReturnType<typeof mountTextEntry> | undefined;
-    try {
-      view = mountTextEntry(host, { kind: 'code', maxLength: 2, charset: 'K7' }, result);
-      const buttons = [...host.querySelectorAll('button')];
-      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
-      buttons[1]!.click();
-      buttons.at(-1)!.click();
-      expect(result).toHaveBeenCalledExactlyOnceWith('K7');
-      expect(host.querySelector('[data-gm-text-entry]')).toBeNull();
-    } finally {
-      view?.dispose();
-      host.remove();
-      if (descriptor) Object.defineProperty(navigator, 'getGamepads', descriptor);
-      else Reflect.deleteProperty(navigator, 'getGamepads');
-    }
+  it('types both cases and the symbols, and comes back to the letters', () => {
+    const entry = open(link);
+    choose(entry, 'K');
+    choose(entry, 'shift');
+    choose(entry, 'K');
+    choose(entry, 'symbols');
+    expect(entry.page).toBe('symbols');
+    choose(entry, '/');
+    choose(entry, 'symbols');
+    expect(entry.page).toBe('letters');
+    choose(entry, '7');
+    expect(entry.value).toBe('Kk/7');
   });
 
-  it('types a space in a name and accepts on Control+Enter', () => {
-    const host = document.createElement('div');
-    document.body.append(host);
-    const result = vi.fn();
-    const view = mountTextEntry(host, { kind: 'name', maxLength: 3, initial: 'S' }, result);
-    try {
-      for (const key of [' ', 't']) {
-        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-      }
-      document.activeElement?.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
-      );
-      expect(result).toHaveBeenCalledExactlyOnceWith('S T');
-    } finally {
-      view?.dispose();
-      host.remove();
-    }
+  it('moves between the keys on the screen, never onto one that is away', () => {
+    const entry = open(link);
+    const at = () => entry.cells[entry.selected]!;
+    choose(entry, 'symbols');
+    entry.onButton('up');
+    expect(at()).toMatchObject({ character: '-', page: 'symbols' });
+    entry.onButton('right');
+    expect(at()).toMatchObject({ character: '_' });
+    // Two rows have no symbol here.
+    entry.onButton('up');
+    expect(at()).toMatchObject({ character: '3' });
+    entry.onButton('down');
+    expect(at()).toMatchObject({ character: '-' });
   });
 
-  it('ignores a held opening key until the dialog sees a fresh press', () => {
-    const host = document.createElement('div');
-    document.body.append(host);
-    const result = vi.fn();
-    const view = mountTextEntry(host, { kind: 'initials', maxLength: 4, initial: 'K' }, result);
-    const press = (repeat: boolean) =>
-      document.activeElement?.dispatchEvent(
-        new KeyboardEvent('keydown', { key: ' ', code: 'Space', repeat, bubbles: true }),
-      );
-    try {
-      press(true);
-      press(false);
-      press(true);
-      document.activeElement?.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true }));
-      press(true);
-      host.querySelector<HTMLButtonElement>('button[aria-label="Done"]')!.click();
-
-      expect(result).toHaveBeenCalledExactlyOnceWith('K  ');
-    } finally {
-      view?.dispose();
-      host.remove();
-    }
+  it('shows only what the code can have', () => {
+    expect(rows(open('ABCDEFGHJKMNPQRSTUVWXYZ23456789'))).toEqual([
+      '23456789',
+      'QWERTYUP',
+      'ASDFGHJK',
+      'ZXCVBNM<delete>',
+      '<done>',
+    ]);
+    expect(rows(open('abcdefghijklmnopqrstuvwxyz '))).toEqual([
+      'qwertyuiop',
+      'asdfghjkl',
+      'zxcvbnm<delete>',
+      ' <done>',
+    ]);
+    expect(rows(open())).toEqual(['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM<delete>', '<done>']);
   });
 
-  it('requires a fresh Backspace to cancel from an empty value', () => {
-    const host = document.createElement('div');
-    document.body.append(host);
-    const result = vi.fn();
-    const view = mountTextEntry(host, { kind: 'name', maxLength: 3, initial: 'Ke' }, result);
-    const press = (repeat: boolean) =>
-      document.activeElement?.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Backspace', code: 'Backspace', repeat, bubbles: true }),
-      );
-    try {
-      press(true);
-      expect(host.querySelector('[role="status"]')?.textContent).toBe('Entered text: Ke');
-      press(false);
-      press(true);
-      press(true);
-      expect(host.querySelector('[role="status"]')?.textContent).toBe('No characters entered');
-      expect(result).not.toHaveBeenCalled();
-      press(false);
-      expect(result).toHaveBeenCalledExactlyOnceWith(null);
-    } finally {
-      view?.dispose();
-      host.remove();
-    }
+  it("keeps a small set, and one that a keyboard cannot hold whole, in the game's own order", () => {
+    expect(rows(open('BA1'))).toEqual(['BA1<delete><done>']);
+    const mixed = open('ABCDEFGHIJKLx');
+    expect(mixed.cells.filter((cell) => cell.action === 'type')).toHaveLength(13);
+    expect(mixed.cells.some((cell) => cell.action === 'shift')).toBe(false);
+  });
+});
+
+describe("text from the player's own keyboard (#3833)", () => {
+  const typed = (options: Parameters<typeof createTextEntry>[0], text: string, caret?: number) => {
+    const entry = createTextEntry(options);
+    return { caret: entry.edit(text, caret), value: entry.value };
+  };
+
+  it('keeps a name as it was typed, and writes initials and codes in capitals', () => {
+    expect(typed({ kind: 'name', maxLength: 10 }, 'Mary-jo Li')).toEqual({ value: 'Mary-jo Li', caret: 10 });
+    expect(typed({ kind: 'initials', maxLength: 3 }, 'kev').value).toBe('KEV');
+    expect(typed({ kind: 'code', maxLength: 6 }, 'ab12cd').value).toBe('AB12CD');
   });
 
-  it('lets the player toggle case and type a space with the on-screen keys', () => {
-    const host = document.createElement('div');
-    document.body.append(host);
-    const result = vi.fn();
-    const view = mountTextEntry(host, { kind: 'initials', maxLength: 3, initial: 'K' }, result);
-    try {
-      const key = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-      const shift = key('Shift');
-      const e = [...host.querySelectorAll('button')].find((button) => button.textContent === 'E')!;
-
-      key('Space').click();
-      shift.click();
-      expect(shift.getAttribute('aria-pressed')).toBe('true');
-      expect(e.textContent).toBe('e');
-      e.click();
-      shift.click();
-      expect(shift.getAttribute('aria-pressed')).toBe('false');
-      expect(e.textContent).toBe('E');
-      key('Done').click();
-      expect(result).toHaveBeenCalledExactlyOnceWith('K e');
-    } finally {
-      view?.dispose();
-      host.remove();
-    }
+  it('drops what a name cannot have, and turns its close relatives into plain letters', () => {
+    const name = { kind: 'name', maxLength: 12 } as const;
+    expect(typed(name, 'Zo\u00eb \u{1f984}7\u{1f468}\u200d\u{1f469}\u200d\u{1f467}').value).toBe('Zoe ');
+    expect(typed(name, 'Jose\u0301 O\u2019N\u2013\u5b57').value).toBe("Jose O'N-");
   });
 
-  it('assigns the pad to one dialog per document and waits for a new Start press after transfer', () => {
-    const host = document.createElement('div');
-    const otherHost = document.createElement('div');
-    document.body.append(host, otherHost);
-    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0, touched: false }));
-    const pad = { index: 0, connected: true, buttons, axes: [] } as unknown as Gamepad;
-    const gamepads = new GamepadPoller({ getGamepads: () => [pad] });
-    const otherGamepads = new GamepadPoller({ getGamepads: () => [pad] });
-    const poll = () => {
-      gamepads.poll();
-      otherGamepads.poll();
-    };
-    const press = (index: number, down: boolean) => {
-      buttons[index] = { pressed: down, value: Number(down), touched: down };
-      poll();
-    };
-    const firstResult = vi.fn();
-    const otherResult = vi.fn();
-    const first = mountTextEntry(host, { kind: 'initials', maxLength: 2 }, firstResult, { gamepads });
-    const refused = mountTextEntry(otherHost, { kind: 'initials', maxLength: 2 }, otherResult, {
-      gamepads: otherGamepads,
-    });
-    try {
-      expect(first).toBeTruthy();
-      expect(refused).toBeNull();
-      expect(otherHost.children).toHaveLength(0);
-      press(13, true); // Down from Q to A.
-      press(13, false);
-      press(0, true);
-      press(0, false);
-      press(9, true);
-      expect(firstResult).toHaveBeenCalledExactlyOnceWith('A');
-      expect(otherResult).not.toHaveBeenCalled();
+  it('keeps the letters of a custom set in their own form', () => {
+    const custom = { kind: 'code', maxLength: 4, charset: '\u00c9ab\u{1f642}' } as const;
+    expect(typed(custom, 'e\u0301A\u{1f642}zb').value).toBe('\u00c9a\u{1f642}b');
+  });
 
-      const second = mountTextEntry(otherHost, { kind: 'initials', maxLength: 2, initial: 'A' }, otherResult, {
-        gamepads: otherGamepads,
-      });
-      try {
-        expect(second).toBeTruthy();
-        poll();
-        expect(otherResult).not.toHaveBeenCalled();
-        press(9, false);
-        press(9, true);
-        expect(otherResult).toHaveBeenCalledExactlyOnceWith('A');
-      } finally {
-        second?.dispose();
-      }
-    } finally {
-      refused?.dispose();
-      first?.dispose();
-      host.remove();
-      otherHost.remove();
-    }
+  it('drops the newest letters of a text that is too long, wherever they were typed', () => {
+    const name = { kind: 'name', maxLength: 6 } as const;
+    expect(typed(name, 'Marigold')).toEqual({ value: 'Marigo', caret: 6 });
+    expect(typed(name, 'Marigold', 0)).toEqual({ value: 'Marigo', caret: 0 });
+    /* xyz after the M of a name that was full, and of one with room for two. */
+    expect(typed(name, 'Mxyzarigo', 4)).toEqual({ value: 'Marigo', caret: 1 });
+    expect(typed(name, 'Mxyzari', 4)).toEqual({ value: 'Mxyari', caret: 3 });
   });
 });

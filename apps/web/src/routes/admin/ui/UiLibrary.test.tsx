@@ -142,12 +142,12 @@ describe('glass rim token', () => {
     );
   });
 
-  /* Core #2478: Command picture choices and review note boxes draw their edge from the shared glass edge token. */
-  it('reaches the picture choice and the note field', () => {
+  /* Core #2478: Command picture choices use the shared glass edge token; note boxes are flat (#3913). */
+  it('reaches the picture choice and keeps the note field flat', () => {
     const css = readFileSync(join(__dirname, '../../../components/glass/glass.css'), 'utf8');
     const edge = /\{[^}]*background: var\(--ogm-glass-edge\)/.source;
     expect(css).toMatch(new RegExp(`\\.ogm-choice-picture::before[^{]*${edge}`));
-    expect(css).toMatch(new RegExp(`\\.ogm-glass-note-field::before[^{]*${edge}`));
+    expect(css).not.toMatch(/\.ogm-glass-note-field::before\b/);
   });
 
   it('is not overridden by screen styles for Command options or review notes', () => {

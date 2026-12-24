@@ -1,6 +1,9 @@
 import type { HostBridge } from './bridge.js';
 import type { GameFrameOptions } from './frame.js';
+import type { GamepadPoller } from './gamepad.js';
+import { matchProfile } from './input-profile.js';
 import type { TouchOverlay } from './overlay.js';
+import type { TextEntryViewOptions } from './text-entry-view.js';
 
 export function wireInput(bridge: HostBridge, overlay: TouchOverlay, onRawKey: GameFrameOptions['onRawKey']): void {
   const heldKeys = new Set<string>();
@@ -27,4 +30,20 @@ export function observedInput(
   else if (event.data.type === 'ogm.frame.escape.v1') onRawKey?.('Escape', event.data.down === true);
   else return false;
   return true;
+}
+
+/** How a text entry opens: the pad's own confirm button, and letters only for somebody on a controller (#3833). */
+export function textEntryOptions(
+  { inputProfile, tier }: GameFrameOptions,
+  overlay: TouchOverlay,
+  gamepads: GamepadPoller,
+): TextEntryViewOptions {
+  const mini = tier === 'mini';
+  const profile = inputProfile ?? matchProfile(gamepads.primaryPadId() ?? '');
+  return {
+    confirm: profile?.confirm ?? (mini ? 'east' : 'south'),
+    gamepads,
+    input: mini ? 'gamepad' : overlay.modality.getSnapshot(),
+    onKeyboard: () => overlay.noteKeyboardInput(),
+  };
 }

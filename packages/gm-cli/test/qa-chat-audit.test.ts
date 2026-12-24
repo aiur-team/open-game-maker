@@ -87,6 +87,16 @@ it('audits only the shared preview QA game and catches labelled or job-linked ti
   expect(newChatWork(before, await chatWorkSnapshot(database, [repo], 'qa-game'))).toEqual({ jobs: 1, tickets: 1 });
 });
 
+it('names GitHub’s reason when the issues can’t be read, so a used-up limit is no broken chat', async () => {
+  const stderr = 'gh: You have exceeded a secondary rate limit (HTTP 403)\nmore text';
+  execFile.mockImplementation((_command, _args, _options, callback) =>
+    callback(Object.assign(new Error('x'), { stderr })),
+  );
+  await expect(chatWorkSnapshot(fixture(), [repo], 'qa-game')).rejects.toThrow(
+    'could not read the tracker issue IDs (gh: You have exceeded a secondary rate limit (HTTP 403))',
+  );
+});
+
 it('refuses a game outside the registered QA maker or a misconfigured tracker before reading issues', async () => {
   const database = fixture();
   expect(qaChatGameOwner(database, 'qa-game')).toBe('qa-user');
