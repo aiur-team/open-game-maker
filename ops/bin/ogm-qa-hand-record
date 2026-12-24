@@ -3,11 +3,13 @@
 # Executor chat and voice belong to the instance owner alone, and ticket chat and Executor notifications need the fleet.
 #
 # usage: ogm-qa-hand-record <sha> <item> --by <who> --proof <file>
+#        ogm-qa-hand-record <sha> <item> --by <who> --waived <reason>
 #
 #   <sha>    the full SHA that was checked; the preview must serve it now
 #   <item>   chat-executor, voice-executor, chat-ticket or executor-notify
-#   --by     who checked it
+#   --by     who checked it, or who decided to go without the check
 #   --proof  a picture, recording or log of the check; it is copied beside the record
+#   --waived nobody checked it, and why this version may go out all the same. The report and the deploy call it waived
 #
 # The record and its proof land in $OGM_QA_ROOT/mvp/<sha12>/hand/, readable by this account only. The deploy commands
 # accept an unchecked item only with a record for exactly the SHA they deploy (ops/bin/deploy-checks.sh), so it ends with
@@ -22,14 +24,16 @@ say() { printf 'ogm-qa-hand-record: %s\n' "$*" >&2; }
 # shellcheck source=deploy-checks.sh
 source "$bin_dir/deploy-checks.sh"
 usage() {
-  sed -n '5p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
+  sed -n '5,6p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
   exit 64
 }
 
-[[ $# -eq 6 && $3 == --by && $5 == --proof ]] || usage
-sha=$1 item=$2 by=$4 proof=$6
+[[ $# -eq 6 && $3 == --by && $5 =~ ^--(proof|waived)$ ]] || usage
+sha=$1 item=$2 by=$4 proof=$6 waived=
+[[ $5 != --waived ]] || waived=${6//[$'\n\t']/ }
+[[ $5 != --waived || $waived =~ [^[:space:]] ]] || usage
 [[ $sha =~ ^[0-9a-f]{40}$ && $hand_items == *" $item "* && $by =~ [^[:space:]] ]] || usage
-[[ -f $proof && -s $proof ]] || { say "no proof file at $proof"; exit 1; }
+[[ -n $waived || (-f $proof && -s $proof) ]] || { say "no proof file at $proof"; exit 1; }
 
 report=$qa_root/mvp/${sha:0:12}/report.md
 grep -Fqs -- "Preview \`$sha\`" "$report" || { say "no MVP preview report for ${sha:0:12} yet"; exit 1; }
@@ -41,6 +45,15 @@ served=$(curl --fail --silent --max-time 10 -H 'Cache-Control: no-cache' "$origi
 umask 077
 hand=$qa_root/mvp/${sha:0:12}/hand
 mkdir -p "$hand"
+if [[ -n $waived ]]; then
+  at=$(date -u +%FT%TZ)
+  jq -n --arg sha "$sha" --arg item "$item" --arg by "$by" --arg at "$at" --arg waived "$waived" '$ARGS.named' \
+    > "$hand/$item.waived.json.tmp"
+  mv -f -- "$hand/$item.waived.json.tmp" "$hand/$item.waived.json"
+  printf '\nWaived, not checked: %s, by %s at %s: %s\n' "$item" "$by" "$at" "$waived" >> "$report"
+  printf 'waived %s for %s, not checked; decided by %s\n' "$item" "${sha:0:12}" "$by"
+  exit 0
+fi
 name=$item-proof
 [[ ${proof##*/} == *.* ]] && name+=.$(tr -cd 'A-Za-z0-9' <<< "${proof##*.}")
 cp -- "$proof" "$hand/$name"

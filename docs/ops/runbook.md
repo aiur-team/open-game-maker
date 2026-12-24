@@ -849,7 +849,9 @@ ops/bin/ogm-qa-hand-record <sha> chat-executor --by <who> --proof <picture, reco
 ```
 
 A record holds for that exact SHA and ends with it. The tool refuses while the preview serves another version, and it
-never covers a failed item.
+never covers a failed item. When a version goes out without one of these checks, say so instead of recording a check:
+`--waived <reason>` in place of `--proof`, with `--by` naming who decided. The report and the deploy then print "waived,
+not checked". No other item can be waived.
 
 When auto-update is in preview-only mode (`OGM_PREVIEW_ONLY=1`), the same unit also runs
 `ogm-qa-review-hook <have> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game

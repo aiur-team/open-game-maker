@@ -75,4 +75,33 @@ printf -- '- pass session: -\n- unchecked catalogue: timed out\n' | report "$sha
 jq '.item = "catalogue"' "$hand/chat-executor.json" > "$hand/catalogue.json"
 if gate "$sha"; then fail 'a hand-made record covered an item with a check'; fi
 
+# A waiver says that nobody checked. It needs a reason and a name, holds for one version and only for an item that is
+# checked by hand: an automated check that fails or did not finish can't be waived.
+rm -r "$hand" "$OGM_QA_ROOT/mvp/${next:0:12}/hand"
+waive() { record "$1" "$2" --by "$3" --waived "$4"; }
+for version in "$sha" "$next"; do
+  printf -- '- pass session: -\n- unchecked chat-executor: owner only\n- unchecked catalogue: timed out\n' | report "$version"
+done
+if waive "$sha" chat-executor Owner ' '; then fail 'a waiver needs a reason'; fi
+if waive "$sha" chat-executor ' ' 'no owner tonight'; then fail 'a waiver needs a name'; fi
+if waive "$sha" catalogue Owner 'too slow'; then fail 'an item with a check of its own was waived'; fi
+waive "$sha" chat-executor Owner 'no owner tonight' || fail "$(cat "$scratch/out")"
+assert_grep 'Waived, not checked: chat-executor, by Owner at 20' "$OGM_QA_ROOT/mvp/${sha:0:12}/report.md"
+if gate "$sha"; then fail 'the waiver covered an automated check'; fi
+assert_grep 'MVP item chat-executor was waived, not checked, by Owner at 20' "$scratch/gate"
+assert_grep ': no owner tonight' "$scratch/gate"
+assert_grep 'MVP item catalogue is unchecked' "$scratch/gate"
+jq '.item = "catalogue"' "$hand/chat-executor.waived.json" > "$hand/catalogue.waived.json"
+if gate "$sha"; then fail 'a hand-made waiver covered an automated check'; fi
+cp -r "$hand" "$OGM_QA_ROOT/mvp/${next:0:12}/hand"
+if gate "$next"; then fail 'the waiver carried over to the next version'; fi
+assert_grep 'MVP item chat-executor needs a check by hand' "$scratch/gate"
+
+printf -- '- pass session: -\n- unchecked chat-executor: owner only\n' | report "$sha"
+gate "$sha" || fail "$(cat "$scratch/gate")"
+if grep -q 'checked by hand' "$scratch/gate"; then fail 'a waiver was shown as a check'; fi
+printf -- '- pass session: -\n- fail chat-executor: broken\n' | report "$sha"
+if gate "$sha"; then fail 'a waiver covered a failed item'; fi
+if waive "$sha" chat-executor Owner 'no owner tonight'; then fail 'a failed item was waived'; fi
+
 printf 'qa-hand-record: ok\n'
