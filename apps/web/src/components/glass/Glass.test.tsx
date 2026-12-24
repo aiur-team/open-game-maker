@@ -179,11 +179,11 @@ it('shows an unknown resource reading as a dash, never as zero', () => {
   expect(chip).not.toHaveClass('ogm-out');
 });
 
-// Kevin 12-18: a play button with room is a filled-triangle + "Play" pill; the CSS drops the word when it cannot fit.
-it('marks a filling Play pill and keeps its word apart from the triangle so the word alone can drop', () => {
+// Kevin 12-24: a Play pill, like a circle, shows only the filled triangle; the word is its accessible name.
+it('marks a filling Play pill and shows the triangle with no word', () => {
   render(<GlassPlayButton fill label="Play" />);
   const play = screen.getByRole('button', { name: 'Play' });
   expect(play).toHaveClass('ogm-glass-play', 'ogm-play-fill', 'ogm-tone-go');
   expect(play.querySelector('svg path')).toHaveAttribute('fill', 'currentColor');
-  expect(play.querySelector('.ogm-play-label')).toHaveTextContent(/^Play$/);
+  expect(play).toHaveTextContent('');
 });

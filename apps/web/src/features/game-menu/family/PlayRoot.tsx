@@ -2,7 +2,7 @@ import { useState, type Ref } from 'react';
 
 import type { PlayerSettings } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassEditButton, GlassOrb } from '../../../components/glass';
+import { GlassButton, GlassEditButton, GlassOrb, GlassPlayIcon } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { LeaveGameButton } from './LeaveGameButton';
 import { SoundBlock } from './Sound';
@@ -65,9 +65,7 @@ export function PlayRoot({
           disabled={countdown !== undefined || resumeDisabled}
           onClick={onResume}
         >
-          <svg viewBox="0 0 24 24" width={28} height={28} aria-hidden="true">
-            <path d="M6.5 5.5v13l11-6.5z" fill="currentColor" />
-          </svg>
+          <GlassPlayIcon />
         </GlassButton>
         {onLeave ? <LeaveGameButton onClick={onLeave} /> : null}
       </div>

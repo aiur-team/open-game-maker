@@ -69,7 +69,7 @@ it('lets the creator play and answer a live gameplay round', async () => {
   );
   const play = screen.getByRole('link', { name: 'Play' });
   expect(play).toHaveAttribute('href', '/live/demo/42?scenario=yard');
-  expect(play).toHaveTextContent('Play');
+  expect(play).toHaveTextContent(/^$/);
   fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() =>

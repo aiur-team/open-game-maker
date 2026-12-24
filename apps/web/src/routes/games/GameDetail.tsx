@@ -239,7 +239,6 @@ export function GameDetail({
           <GlassPlayButton
             wide
             fill
-            label="Play"
             className="games-play"
             onClick={onPlay}
             disabled={editLoading || !onPlay || game.canPlay === false}
