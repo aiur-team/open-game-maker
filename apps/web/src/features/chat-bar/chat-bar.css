@@ -36,12 +36,23 @@ body:has(.ticket-chat aiur-composer) .executor-chat-bar:not(:has(.executor-point
   width: 44px;
   height: 44px;
 }
+.executor-chat-bar > .ogm-glass-orb > .ogm-glass-badge:empty {
+  top: 2px;
+  right: 2px;
+  min-width: 0;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+}
 .executor-chat-bar > .executor-chat-bar-text {
   min-width: 0;
   min-height: 44px;
   justify-content: flex-start;
   padding-inline: 0;
-  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+  font: var(--ogm-component-composer-font);
+}
+.executor-chat-bar > .executor-chat-bar-text[data-placeholder] {
+  color: var(--ogm-component-composer-placeholder);
 }
 .executor-chat-bar-text > span {
   overflow: hidden;

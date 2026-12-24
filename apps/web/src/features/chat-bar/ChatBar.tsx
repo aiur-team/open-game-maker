@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassOrb, GlassPane } from '../../components/glass';
 import { preserveButtonEnter } from '../../lib/input/focus';
-import { openThread, useNewestThreadText, useThreadStore, useUnreadReplies } from '../executor-thread/thread';
+import { openThread, useThreadStore, useUnreadReplies } from '../executor-thread/thread';
 import { PointOverlay } from './PointOverlay';
 import './chat-bar.css';
 
@@ -12,7 +12,7 @@ export function ChatBar({ creatorId }: { creatorId: string }) {
   const pointButton = useRef<HTMLButtonElement>(null);
   const threadOpen = useThreadStore((state) => state.open);
   const unread = useUnreadReplies(creatorId);
-  const newest = useNewestThreadText(creatorId);
+  const draft = useThreadStore((state) => (state.owner === creatorId ? state.draft : '')).trim();
   useEffect(() => {
     if (threadOpen) return;
     document.body.classList.add('has-executor-chat-bar');
@@ -27,22 +27,19 @@ export function ChatBar({ creatorId }: { creatorId: string }) {
   // The dialog returns focus to the same button when it closes.
   return (
     <GlassPane strong className="executor-chat-bar" hidden={threadOpen} onKeyDown={preserveButtonEnter}>
-      <GlassOrb aria-label="Open the Executor chat" badge={unread || undefined} onClick={openThread}>
+      <GlassOrb aria-label="Open the Executor chat" badge={unread > 0 ? '' : undefined} onClick={openThread}>
         <Icon name="chat" />
       </GlassOrb>
-      {newest ? (
-        <GlassButton
-          tone="ghost"
-          embedded
-          className="executor-chat-bar-text"
-          aria-label="Open the Executor chat"
-          onClick={openThread}
-        >
-          <span>{newest}</span>
-        </GlassButton>
-      ) : (
-        <span />
-      )}
+      <GlassButton
+        tone="ghost"
+        embedded
+        className="executor-chat-bar-text"
+        data-placeholder={draft ? undefined : ''}
+        aria-label="Open the Executor chat"
+        onClick={openThread}
+      >
+        <span>{draft || 'Message'}</span>
+      </GlassButton>
       <GlassOrb ref={pointButton} aria-label="Point at something" onClick={() => setPointing('open')}>
         <Icon name="pointer" />
       </GlassOrb>
