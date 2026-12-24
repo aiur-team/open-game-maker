@@ -252,6 +252,8 @@ export class TouchOverlay {
     const sided =
       selected?.layout === 'tap' && selected.buttons.some((button) => button.side) ? selected.buttons : undefined;
     if (touchGroups || sided) {
+      const left = sided?.filter((button) => button.side === 'left').length ?? 0;
+      const pairs = !!sided && left <= 2 && sided.length - left <= 2;
       for (const side of ['left', 'right'] as const) {
         const group = (
           sided
@@ -263,13 +265,7 @@ export class TouchOverlay {
         group.forEach(([action, declaration], index) => {
           const button = this.createButton(action, 0, style.EDGE, 2, declaration);
           const physicalSide = this.touchSide === 'left' ? (side === 'left' ? 'right' : 'left') : side;
-          button.dataset.side = physicalSide;
-          button.dataset.ogmSafeSide = physicalSide;
-          button.style.right =
-            physicalSide === 'right'
-              ? `${style.EDGE + ((sided ? group.length : 2) - 1 - index) * style.BUTTON_PITCH}px`
-              : 'auto';
-          button.style.left = physicalSide === 'left' ? `${style.EDGE + index * style.BUTTON_PITCH}px` : 'auto';
+          style.placeInRow(button, physicalSide, index, sided ? group.length : 2, pairs);
           layer.append(button);
         });
       }
