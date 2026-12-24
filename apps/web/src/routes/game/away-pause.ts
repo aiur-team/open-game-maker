@@ -2,9 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { isSaveBytes, type SaveData } from '@ogm/contracts/browser';
 
-import { clearAway, FOCUS_POLL_MS, readAway, scopedAway, storageKey, writeAway, type AwayScope } from './away-storage';
+import { clearAway, readAway, scopedAway, storageKey, writeAway, type AwayScope } from './away-storage';
 import { useAwayEvents } from './use-away-events';
-export { FOCUS_POLL_MS, readAway, type AwayScope, type AwaySnapshot } from './away-storage';
+export { readAway, type AwayScope, type AwaySnapshot } from './away-storage';
 
 import type { GameFrameController } from '../../features/editor/frame';
 
@@ -36,31 +36,12 @@ export function useEarlyAwayHold(
         // Storage is optional; the in-memory hold still applies.
       }
     };
-    let hadFocus = document.hasFocus();
-    const checkFocus = () => {
-      const focused = document.hasFocus();
-      if (hadFocus && !focused) {
-        hold.current = true;
-        openRef.current();
-      }
-      hadFocus = focused;
-    };
-    let blurCheck: ReturnType<typeof setTimeout> | undefined;
-    const onBlur = () => {
-      clearTimeout(blurCheck);
-      blurCheck = setTimeout(checkFocus, 0);
-    };
-    const poll = setInterval(checkFocus, FOCUS_POLL_MS);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
-    window.addEventListener('blur', onBlur);
     onVisibility();
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
-      window.removeEventListener('blur', onBlur);
-      clearTimeout(blurCheck);
-      clearInterval(poll);
     };
   }, [active, gameId, hold, key]);
 }
@@ -83,7 +64,7 @@ type AwayPauseOptions = {
 };
 
 /**
- * Leaving play (the page hidden, unloaded, or the window losing focus) opens the pause menu exactly like the Menu
+ * Leaving play (the page hidden or unloaded; never a desktop window losing focus) opens the pause menu exactly like the Menu
  * button, so the game stays paused on return until the player resumes. Solo play also keeps the game's latest
  * save in the tab's session store, so a tab the browser evicted in the background reloads to the same paused state.
  */

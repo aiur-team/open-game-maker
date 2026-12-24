@@ -361,11 +361,11 @@ it('forgets the progress this tab remembered once the player loads another save'
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts + 1));
   const restarted = host.mountGameFrame.mock.lastCall?.[0];
   await expect(restarted?.startupRestore?.({ saves: true })).resolves.toEqual(save(7));
-  expect(sessionStorage.getItem(away)).toContain('12');
+  expect(sessionStorage.getItem(away)).toContain('"coins":12');
   await act(async () => restarted?.onStartupRestoreSuccess?.());
   expect(sessionStorage.getItem(away)).toBeNull();
   act(() => window.dispatchEvent(new Event('pagehide')));
-  expect(sessionStorage.getItem(away)).not.toContain('12');
+  expect(sessionStorage.getItem(away)).not.toContain('"coins":12');
 });
 
 // Players lost their best scores (#3982): without its save the game started empty, and its next write replaced the save.

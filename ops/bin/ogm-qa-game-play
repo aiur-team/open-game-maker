@@ -434,10 +434,13 @@ def select_play_builds(conn, args, release_check, release_gate):
                      where r.id = g.published_release_id and r.game_id = g.id"""
     else:
         pointer = "select br.latest_build_id from branches br where br.game_id = g.id and br.name = 'main'"
+    # No player can see a game marked `test`, whatever its name, so a sweep skips it.
+    has_test = any(column[1] == 'test' for column in conn.execute('pragma table_info(games)'))
+    tests = ' and not g.test' if has_test and '--game' not in args else ''
     rows = conn.execute(
         f"""select g.id, g.slug, b.id from games g left join builds b on b.id = ({pointer})
             and b.game_id = g.id and b.status = 'tested' and b.artifact = 'present'
-            where g.delisted_at is null and g.release_state = 'released' and g.slug not like 'qa-%' order by g.slug"""
+            where g.delisted_at is null and g.release_state = 'released' and g.slug not like 'qa-%'{tests} order by g.slug"""
     ).fetchall()
     if '--game' not in args:
         return rows, 0

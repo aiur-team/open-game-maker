@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 /** The ticket detail spec's game, media and ticket fixtures, kept apart so the spec stays within its size allowance. */
 export const gameId = 'g_87300000-0000-4000-8000-000000000001';
@@ -166,3 +166,13 @@ export async function installApi(page: Page, { hasFiledJob = true } = {}) {
 async function json(route: Route, body: unknown, status = 200) {
   await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
+
+/**
+ * Pixels between a conversation's header and its log. Both are read in one frame, because the window may still be
+ * springing in; rounded to a hundredth, because its transform leaves float noise on boxes that touch.
+ */
+export const gapBelowHeader = (log: Locator) =>
+  log.evaluate((el) => {
+    const header = el.closest('[role="dialog"]')!.querySelector('.ticket-chat-header, .tkm-h')!;
+    return Math.round((el.getBoundingClientRect().top - header.getBoundingClientRect().bottom) * 100) / 100;
+  });

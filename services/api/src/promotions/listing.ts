@@ -3,20 +3,24 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AppDeps } from '../app/types.js';
+import { PublishedCard, storeCard, storedCards } from '../games/published-card.js';
 import { putGame, rowOf } from './bundle.js';
 
-export const ListingBody = z.object({ games: z.array(rowOf(schema.games)) }).strict();
-type GameInsert = typeof schema.games.$inferInsert;
+export const ListingBody = z.object({
+  games: z.array(rowOf(schema.games)),
+  cards: z.record(z.string(), PublishedCard),
+});
 
 /**
  * Prod: list the games the way the studio does now (#3723): title, who sees them, coming soon. Versions come only with a
  * promotion, so a game that is out in the studio and has no version here yet must not look as if it could be played.
  */
-export function applyListing(db: Db, rows: GameInsert[]): void {
-  for (const row of rows) {
+export function applyListing(db: Db, { games, cards }: z.infer<typeof ListingBody>): void {
+  for (const row of games) {
     const here = db
-      .select({ releaseId: schema.games.publishedReleaseId })
+      .select({ releaseId: schema.games.publishedReleaseId, buildId: schema.releases.buildId })
       .from(schema.games)
+      .leftJoin(schema.releases, eq(schema.releases.id, schema.games.publishedReleaseId))
       .where(eq(schema.games.id, row.id))
       .get();
     const soon = row.releaseState === 'coming_soon';
@@ -29,6 +33,9 @@ export function applyListing(db: Db, rows: GameInsert[]): void {
         row.visibility === 'listed' ? { visibility: undefined, releaseState: undefined } : { releaseState: undefined },
       );
     else if (soon && row.visibility === 'listed' && !row.delistedAt) putGame(db, row);
+    // The card of a version that is not live here yet comes with its promotion.
+    const card = cards[row.id];
+    if (card && (soon || card.buildId === here?.buildId)) storeCard(db, row.id, card);
   }
 }
 
@@ -42,7 +49,11 @@ export function startGameListing(deps: AppDeps, intervalMs = 60_000): { stop: ()
     const { identitySource, prodApiUrl, promotionToken } = deps.config;
     if (running || identitySource !== 'prod' || !prodApiUrl || !promotionToken) return;
     const games = deps.db.select().from(schema.games).where(eq(schema.games.test, false)).all();
-    const body = JSON.stringify({ games });
+    const cards = storedCards(
+      deps.db,
+      games.map(({ id }) => id),
+    );
+    const body = JSON.stringify({ games, cards: Object.fromEntries(cards) });
     // Now and then again: prod may have gone back to an older copy of its database.
     if (body === sent.body && Date.now() - sent.at < RESEND_MS) return;
     running = true;

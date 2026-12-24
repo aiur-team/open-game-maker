@@ -840,6 +840,17 @@ and New Game preflight. Release checklist cases with no check yet (create, edit 
 the first playable build) are listed as unchecked, and so is the chat of an unfinished task, which is checked by hand
 (see `--open-job` below). Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket for the ticket chat item.
 
+Four items can't run by themselves: `chat-executor` and `voice-executor` belong to the instance owner, `chat-ticket`
+needs a running worker, and `executor-notify` needs the aiur service. When the report lists one as unchecked, a person
+checks it on the preview and records it. The deploy commands refuse the version until then:
+
+```bash
+ops/bin/ogm-qa-hand-record <sha> chat-executor --by <who> --proof <picture, recording or log>
+```
+
+A record holds for that exact SHA and ends with it. The tool refuses while the preview serves another version, and it
+never covers a failed item.
+
 When auto-update is in preview-only mode (`OGM_PREVIEW_ONLY=1`), the same unit also runs
 `ogm-qa-review-hook <have> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game
 visibility every deploy. Changes to matching paths additionally check creator review, creator ticket-chat delivery,
@@ -861,8 +872,8 @@ deleting that SHA's report. Follow a run with
 ## Deploy main to Railway prod
 
 Prod's API and rooms run on Railway (#3323). Railway's GitHub auto-deploy stays off, so prod gets only builds that
-passed staging. **Prod opens the game versions in the copied database. A version published on the NUC after the copy does
-not reach it yet (#3723).**
+passed staging. Prod has the game versions of the copied database; a newer one
+[needs `gm promote`](#bring-a-new-version-of-a-game-to-production).
 
 - `ops/bin/ogm-railway-deploy <sha> [--dry-run]` refuses unless the SHA is on `origin/main` and its MVP preview report
   has no failure (only the items no deploy checks by itself may stay unchecked). It notes each service's current
@@ -936,6 +947,12 @@ Set it up once, when the API runs on Railway:
 From then on the studio also sends production its list of games, at most a minute after a change: titles, who sees a game and
 "coming soon". A new game shows up with its first promoted version. `game_listing_not_sent` in the studio's log says why a
 list did not arrive.
+
+The list also brings each game's card: pictures, trailer and touch controls (#3723). Production has no build folders, so
+the studio makes the cards of all live and "coming soon" games (`published-card:<game>` in `app_meta`) and puts the
+pictures on the games Worker. [Deploy the Worker](asset-cdn.md#deploy-the-games-worker) before the API that first sends
+cards, or production lists pictures that the Worker does not know. `published_card_failed` in the studio's log names a game
+whose card could not be made.
 
 ### Rehearse the whole delivery
 

@@ -1311,7 +1311,7 @@ export function GameScreen({
       room: roomIdRef,
       menu: menuOpenRef,
       awayHold,
-      openMenu: () => setMenuOpen(true),
+      openMenu: (open = true) => setMenuOpen(open),
       reportError: reportRestoreError,
       recover: recovery?.options,
       restorePlayer: restoreOnStart,

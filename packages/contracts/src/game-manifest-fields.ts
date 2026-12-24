@@ -27,6 +27,20 @@ export const gameMenusSchema = z.strictObject({
   routes: z.array(z.string().min(1).max(256)).max(32).optional(),
 });
 
+/**
+ * Coming back to a game (OGM owns the rule; a game only names its run). `run` lists the top-level save fields that
+ * make up a game in progress. A start hands them over only while the save is younger than `validFor` (`10m`, `2h`,
+ * `1d`; default 10 minutes); an older save starts without them, so the game opens at its title with every score and
+ * setting kept. Without this block the host keeps a game's save whole.
+ */
+export const gameComeBackSchema = z.strictObject({
+  run: z.array(z.string().min(1).max(64)).min(1).max(16),
+  validFor: z
+    .string()
+    .regex(/^[1-9][0-9]{0,3}[mhd]$/u)
+    .optional(),
+});
+
 /** A scenario's name: `wave-3`, or grouped as `town/lantern-dusk`. It travels in a URL as `?scenario=`. */
 export const SCENARIO_NAME = /^[a-z0-9][a-z0-9_-]{0,63}(?:\/[a-z0-9][a-z0-9_-]{0,63})?$/u;
 export const scenarioNameSchema = z.string().regex(SCENARIO_NAME);

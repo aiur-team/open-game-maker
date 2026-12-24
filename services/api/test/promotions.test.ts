@@ -5,15 +5,19 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
 import { buildRefKey, FsCdnTarget } from '@ogm/asset-cdn';
+import { schema } from '@ogm/db';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // The Worker that players read games from: prod has to find a version there before it makes it live.
 import { handle, type Env } from '../../games-cdn/src/index.js';
+import { CONTENT_TYPES } from '../../../packages/asset-cdn/src/content-types.js';
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
 import { createApp } from '../src/app/app.js';
 import { scanRoutes } from '../src/app/routes-scan.js';
 import { uploadBuildObjects } from '../src/builds/publish-failure.js';
+import type { GameMedia } from '../src/games/media.js';
 import type { PromotionBundle } from '../src/promotions/bundle.js';
+import { storePublishedCards } from '../src/promotions/cards.js';
 import { startGameListing } from '../src/promotions/listing.js';
 import { asUser, installUsers, INTERNAL_TOKEN, makeApp, makeDeps, type TestUser } from './helpers.js';
 import { designDoc, ids, insertBuild, publish, setup } from './release-fixtures.js';
@@ -45,7 +49,12 @@ const env: Env = {
     get: async (key) => {
       const bytes = stored(key);
       return (
-        bytes && { body: new Blob([bytes]).stream(), size: bytes.length, text: async () => bytes.toString('utf8') }
+        bytes && {
+          body: new Blob([bytes]).stream(),
+          size: bytes.length,
+          httpMetadata: { contentType: CONTENT_TYPES[key.split('.')[1]!] },
+          text: async () => bytes.toString('utf8'),
+        }
       );
     },
   },
@@ -81,13 +90,20 @@ async function world() {
     const page = `<h1>${id} ${Math.random()}</h1>`;
     const sha256 = createHash('sha256').update(page).digest('hex');
     const entries = [{ sha256, url: 'index.html', sourcePath: 'index.html', bytes: page.length }];
-    for (const name of ['assets', 'design']) mkdirSync(join(folder, name));
+    for (const name of ['assets', 'design', 'media']) mkdirSync(join(folder, name));
+    writeFileSync(join(folder, 'media', 'thumbnail.png'), `cover of ${id}`);
+    writeFileSync(join(folder, 'media', 'trailer-landscape.mp4'), `trailer of ${id}`);
+    writeFileSync(
+      join(folder, 'manifest.json'),
+      JSON.stringify({ description: 'A castle', inputs: { actions: { jump: 'button' } } }),
+    );
     writeFileSync(join(folder, 'index.html'), page);
     writeFileSync(join(folder, 'assets', 'cache-plan.json'), JSON.stringify({ entries }));
     writeFileSync(join(folder, 'design', 'design.json'), JSON.stringify(designDoc()));
     const frameRuntimeSource = 'var OGMFrameRuntime = {};';
     await uploadBuildObjects({ ...studio, assetCdn: store, frameRuntimeSource }, folder, ids.game, id);
   }
+  studio.assetCdn = store;
   const { app: studioApp } = await makeApp(studio);
   for (const id of builds) await publish(studioApp, id);
   const ask = async <T>(path: string) => {
@@ -101,7 +117,7 @@ async function world() {
 
   const prod = makeDeps();
   Object.assign(prod.config, { promotionToken: TOKEN, playTokenSecret: SECRET, gamesOrigin });
-  prod.config.gamesRoot = '/nonexistent';
+  Object.assign(prod.config, { gamesRoot: '/nonexistent', publicApiOrigin: 'http://localhost' });
   installUsers(prod, [player]);
   // Exactly what prod mounts.
   const app = createApp(prod);
@@ -140,12 +156,18 @@ async function world() {
     if (pass.ok) passes.set(release.buildId, ((await pass.json()) as { token: string }).token);
     return { title: games.find(({ id }) => id === ids.game)?.title, design: design.status, pass: pass.status };
   };
+  /** The game in the player's list. */
+  const card = async () => {
+    const answer = await app.request('/api/v1/games', { headers: asUser(player.userId) });
+    const { games } = (await answer.json()) as { games: (GameMedia & { id: string })[] };
+    return games.find(({ id }) => id === ids.game);
+  };
   const history = async () => {
     const headers = { authorization: `Bearer ${TOKEN}` };
     const answer = await app.request(`/internal/promotions?gameId=${ids.game}`, { headers });
     return ((await answer.json()) as { history: { version: string }[] }).history.map(({ version }) => version);
   };
-  return { studio, prod, app, v1, v2, promote, send, bundleOf, open, history };
+  return { studio, prod, app, v1, v2, promote, send, bundleOf, open, card, history };
 }
 
 describe('game version promotion', () => {
@@ -196,25 +218,112 @@ describe('game version promotion', () => {
   });
 });
 
-describe('how prod lists games between promotions', () => {
-  /** The studio's minute, with `fetch` leading to prod. */
-  const synced = async ({ studio, app }: Pick<Awaited<ReturnType<typeof world>>, 'studio' | 'app'>) => {
-    Object.assign(studio.config, {
-      identitySource: 'prod',
-      prodApiUrl: 'https://prod.example.test',
-      promotionToken: TOKEN,
-    });
-    const answers: Promise<Response>[] = [];
-    vi.stubGlobal('fetch', (url: URL, init: RequestInit) => {
-      answers.push(Promise.resolve(app.request(url.pathname, init)));
-      return answers.at(-1)!;
-    });
-    startGameListing(studio).stop();
-    await vi.waitFor(() => expect(answers).toHaveLength(1));
-    vi.unstubAllGlobals();
-    return (await answers[0]!).status;
-  };
+/** The studio's minute, with `fetch` leading to prod. */
+async function synced({ studio, app }: Pick<Awaited<ReturnType<typeof world>>, 'studio' | 'app'>) {
+  Object.assign(studio.config, {
+    identitySource: 'prod',
+    prodApiUrl: 'https://prod.example.test',
+    promotionToken: TOKEN,
+  });
+  const answers: Promise<Response>[] = [];
+  vi.stubGlobal('fetch', (url: URL, init: RequestInit) => {
+    answers.push(Promise.resolve(app.request(url.pathname, init)));
+    return answers.at(-1)!;
+  });
+  startGameListing(studio).stop();
+  await vi.waitFor(() => expect(answers).toHaveLength(1));
+  vi.unstubAllGlobals();
+  return (await answers[0]!).status;
+}
 
+describe('what prod shows of a game without its folder', () => {
+  const read = async (url = '') => {
+    const answer = await fetch(url);
+    return [answer.status, answer.headers.get('content-type'), await answer.text()];
+  };
+  const cover = (release: { buildId: string }) => [200, 'image/png', `cover of ${release.buildId}`];
+
+  it('has the card of the live version, with each picture behind a pass', async () => {
+    const { app, v1, v2, promote, card } = await world();
+    await promote(v1);
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T12:00:00.000Z') });
+    const { coverUrl, ...shown } = (await card())!;
+    expect(shown).toMatchObject({ tagline: 'A castle' });
+    expect(await read(coverUrl)).toEqual(cover(v1));
+    expect((await fetch(coverUrl!.split('?')[0]!)).status).toBe(403);
+    // The same address for days, so that a browser keeps the picture, but not for good.
+    vi.setSystemTime(new Date('2026-12-29T12:00:00.000Z'));
+    expect((await card())!.coverUrl).toBe(coverUrl);
+    vi.setSystemTime(new Date('2027-01-02T12:00:00.000Z'));
+    expect((await fetch(coverUrl!)).status).toBe(403);
+    expect(await read((await card())!.coverUrl)).toEqual(cover(v1));
+    await promote(v2);
+    expect(await read((await card())!.coverUrl)).toEqual(cover(v2));
+    const controls = await app.request(`/api/v1/games/${ids.game}/controls`, { headers: asUser(player.userId) });
+    expect(await controls.json()).toEqual({ inputs: { actions: { jump: 'button' } } });
+  });
+
+  it('gets the card of a version that was live before there were cards, but of no newer one', async () => {
+    const w = await world();
+    await w.send(w.v1, { ...(await w.bundleOf(w.v1)), card: undefined });
+    await storePublishedCards(w.studio);
+    await synced(w);
+    expect((await w.card())!.coverUrl).toBeUndefined();
+    const back = 'UPDATE games SET published_release_id = (SELECT id FROM releases WHERE build_id = ?)';
+    w.studio.sqlite.prepare(back).run(w.v1.buildId);
+    await storePublishedCards(w.studio);
+    await synced(w);
+    expect(await read((await w.card())!.coverUrl)).toEqual(cover(w.v1));
+  });
+
+  it('shows a coming game with its picture, and the trailer to somebody who may play it already', async () => {
+    const w = await world();
+    w.studio.sqlite.exec("UPDATE games SET release_state = 'coming_soon'");
+    await storePublishedCards(w.studio);
+    await synced(w);
+    const { coverUrl, trailerUrl } = (await w.card())!;
+    expect(await read(coverUrl)).toEqual(cover(w.v2));
+    expect(trailerUrl).toBeUndefined();
+    w.prod.db.insert(schema.gameEarlyAccess).values({ gameId: ids.game, userId: player.userId }).run();
+    expect(await read((await w.card())!.trailerUrl)).toEqual([200, 'video/mp4', `trailer of ${w.v2.buildId}`]);
+  });
+
+  it('takes the smaller pictures when they are ready, and holds no version back for a picture', async () => {
+    const w = await world();
+    const folder = join(w.studio.config.gamesRoot, ids.game, w.v2.buildId);
+    const path = `media/ogm-variants/${'a'.repeat(64)}`;
+    const sources = Object.fromEntries(
+      ['avif', 'webp', 'png'].map((type) => [type, [{ width: 320, path: `${path}.${type}` }]]),
+    );
+    const images = { 'media/thumbnail.png': { width: 640, height: 360, sources } };
+    await storePublishedCards(w.studio);
+    writeFileSync(join(folder, '.ogm-display.json'), JSON.stringify({ images }));
+    expect((await w.promote(w.v2)).status).toBe(201);
+    expect((await w.card())!.coverUrl).toBeUndefined();
+    expect(w.studio.lines).toContainEqual(expect.objectContaining({ event: 'published_card_failed' }));
+
+    mkdirSync(join(folder, 'media', 'ogm-variants'));
+    for (const type of ['avif', 'webp', 'png']) writeFileSync(join(folder, `${path}.${type}`), `small ${type}`);
+    await storePublishedCards(w.studio);
+    await synced(w);
+    const small = (await w.card())!.coverImage!.sources.webp[0]!.path;
+    expect(await read(small)).toEqual([200, 'image/webp', 'small webp']);
+    // The clean-up of the store keeps what a kept build names.
+    const kept = readFileSync(join(folder, '.ogm-cdn-frame'), 'utf8').split('\n');
+    const files = { png: `cover of ${w.v2.buildId}`, mp4: `trailer of ${w.v2.buildId}`, webp: 'small webp' };
+    const keys = Object.entries(files).map(
+      ([type, text]) => `${createHash('sha256').update(text).digest('hex')}.${type}`,
+    );
+    expect(kept).toEqual(expect.arrayContaining(keys));
+    // While nothing changes, nothing is uploaded again.
+    const put = vi.spyOn(store, 'head');
+    await storePublishedCards(w.studio);
+    expect(put).not.toHaveBeenCalled();
+    put.mockRestore();
+  });
+});
+
+describe('how prod lists games between promotions', () => {
   it("takes a game that its maker made private out of everybody's list, and renames it", async () => {
     const w = await world();
     await w.promote(w.v1);

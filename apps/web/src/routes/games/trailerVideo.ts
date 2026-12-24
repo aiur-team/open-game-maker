@@ -66,7 +66,7 @@ function retire(url: string, video: HTMLVideoElement): void {
       video.pause();
       video.remove();
       if (fading.get(url) === video) fading.delete(url);
-      window.clearInterval(levels.get(video)?.timer);
+      clearInterval(levels.get(video)?.timer);
     },
     fadeSeconds * 1000 + 200,
   );
