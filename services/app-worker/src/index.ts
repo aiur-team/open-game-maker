@@ -1,3 +1,5 @@
+import { fetchPreview, isCodeLookup, matchPreview, rewritePreviewResponse, type EdgeCache } from './preview.js';
+
 export type Env = {
   /** The uploaded build. */
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -62,14 +64,38 @@ function proxy(request: Request, url: URL, apiOrigin: string): Promise<Response>
   }).catch(() => refusal(502, 'API unavailable'));
 }
 
-export async function handle(request: Request, env: Env): Promise<Response> {
+export async function handle(request: Request, env: Env, edge?: EdgeCache): Promise<Response> {
   const url = new URL(request.url);
   const path = decodedPath(url.pathname);
   if (path === undefined || BYTES.test(path)) return refusal(404, 'Not Found');
   if (PROXIED.test(url.pathname)) return proxy(request, url, env.API_ORIGIN);
   if (HASHED.test(path)) return refusal(404, 'Not Found');
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const lookup = matchPreview(url);
+    if (lookup) {
+      const preview = await fetchPreview(lookup, request, url, env.API_ORIGIN, edge);
+      if (preview) {
+        const page = await env.ASSETS.fetch(new Request(new URL('/index.html', url), { method: 'GET' }));
+        if (page.status === 200) {
+          return rewritePreviewResponse(page, preview, url, isCodeLookup(lookup), request.method === 'HEAD');
+        }
+        return page;
+      }
+    }
+  }
   // No file has this name, so it is a screen of the app.
   return env.ASSETS.fetch(new Request(new URL('/index.html', url), request));
 }
 
-export default { fetch: handle };
+export default {
+  fetch: (request: Request, env: Env, context?: { waitUntil(work: Promise<unknown>): void }) => {
+    const edge: EdgeCache | undefined =
+      context && typeof caches !== 'undefined' && 'default' in caches
+        ? {
+            cache: (caches as unknown as { default: Cache }).default,
+            waitUntil: (work) => context.waitUntil(work),
+          }
+        : undefined;
+    return handle(request, env, edge);
+  },
+};

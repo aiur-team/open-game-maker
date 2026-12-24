@@ -37,8 +37,33 @@ export type GameMedia = {
   trailerUrl?: string;
   coverImage?: DisplayImage;
   logoImage?: DisplayImage;
+  socialImageUrl?: string;
   slotImages?: Partial<Record<SlotId, Partial<Record<ViewportId, DisplayImage>>>>;
 };
+
+function socialImageEntry(
+  images: Record<string, DisplayImage> | undefined,
+  pending: boolean | undefined,
+  assetUrl: (path: string) => string,
+): { socialImageUrl?: string } {
+  const path = pending ? undefined : images?.['media/thumbnail.png']?.social;
+  return typeof path === 'string' && /^(?:\/a\/|media\/ogm-variants\/)[a-f0-9]{64}\.(?:jpg|png)$/u.test(path)
+    ? { socialImageUrl: assetUrl(path) }
+    : {};
+}
+
+function mappedDisplayImage(value: DisplayImage, assetUrl: (path: string) => string): DisplayImage {
+  return {
+    width: value.width,
+    height: value.height,
+    sources: Object.fromEntries(
+      (['avif', 'webp', 'png'] as const).map((format) => [
+        format,
+        value.sources[format].map((entry) => ({ ...entry, path: assetUrl(entry.path) })),
+      ]),
+    ) as DisplayImage['sources'],
+  };
+}
 
 export async function readDisplayFile(path: string): Promise<Record<string, unknown> | undefined> {
   try {
@@ -257,18 +282,7 @@ export async function gameMedia(
               )
                 return undefined;
             }
-            return {
-              ...value,
-              sources: Object.fromEntries(
-                (['avif', 'webp', 'png'] as const).map((format) => [
-                  format,
-                  sources[format].map((entry) => ({
-                    ...entry,
-                    path: assetUrl(entry.path),
-                  })),
-                ]),
-              ) as DisplayImage['sources'],
-            };
+            return mappedDisplayImage(value, assetUrl);
           };
           const coverImage = image('media/thumbnail.png');
           const logoImage = image(manifest.logo);
@@ -311,6 +325,7 @@ export async function gameMedia(
                   }
                 : {}),
               ...(coverImage ? { coverImage } : {}),
+              ...socialImageEntry(manifest.images, manifest.pending, assetUrl),
               ...(logoImage ? { logoImage } : {}),
               ...(slotImages ? { slotImages } : {}),
               ...(manifest.loading

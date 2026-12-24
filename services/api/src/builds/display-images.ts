@@ -1,16 +1,48 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { link, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, link, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import sharp from 'sharp';
 
 const WIDTHS = [320, 640, 960, 1440, 2048];
 const FORMATS = ['avif', 'webp', 'png'] as const;
 type Format = (typeof FORMATS)[number];
+export const SOCIAL_IMAGE_WIDTH = 1200;
+export const SOCIAL_IMAGE_HEIGHT = 630;
+const SOCIAL_PATH = /^media\/ogm-variants\/[a-f0-9]{64}\.(?:jpg|png)$/u;
+
 export type DisplayImage = {
   width: number;
   height: number;
   sources: Record<Format, { width: number; path: string }[]>;
+  social?: string;
 };
+
+async function writeVariantFile(output: string, bytes: Buffer, ext: string): Promise<string> {
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  const name = `${hash}.${ext}`;
+  const target = join(output, name);
+  const temporary = join(output, `.tmp-${randomUUID()}`);
+  try {
+    await writeFile(temporary, bytes, { flag: 'wx' });
+    try {
+      await link(temporary, target);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !(await readFile(target)).equals(bytes)) throw error;
+    }
+  } finally {
+    await rm(temporary, { force: true });
+  }
+  return `media/ogm-variants/${name}`;
+}
+
+async function encodeSocialImage(input: Buffer): Promise<Buffer> {
+  return sharp(input, { limitInputPixels: 40_000_000 })
+    .rotate()
+    .resize({ width: SOCIAL_IMAGE_WIDTH, height: SOCIAL_IMAGE_HEIGHT, fit: 'cover', position: 'centre' })
+    .flatten({ background: '#282828' })
+    .jpeg({ quality: 85 })
+    .toBuffer();
+}
 
 /** Build content-addressed display media for a published build. */
 export async function makeDisplayImages(
@@ -66,33 +98,53 @@ export async function makeDisplayImages(
           .resize({ width })
           .toFormat(format)
           .toBuffer();
-        const hash = createHash('sha256').update(bytes).digest('hex');
-        const name = `${hash}.${format}`;
-        const target = join(output, name);
-        const temporary = join(output, `.tmp-${randomUUID()}`);
-        try {
-          await writeFile(temporary, bytes, { flag: 'wx' });
-          try {
-            await link(temporary, target);
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || !(await readFile(target)).equals(bytes))
-              throw error;
-          }
-        } finally {
-          await rm(temporary, { force: true });
-        }
-        sources[format].push({ width, path: `media/ogm-variants/${name}` });
+        sources[format].push({ width, path: await writeVariantFile(output, bytes, format) });
       }
     }
-    images[`media/${entry.name}`] = { width: sourceWidth, height: sourceHeight, sources };
+    const social =
+      entry.name === 'thumbnail.png'
+        ? await writeVariantFile(output, await encodeSocialImage(input), 'jpg')
+        : undefined;
+    images[`media/${entry.name}`] = {
+      width: sourceWidth,
+      height: sourceHeight,
+      sources,
+      ...(social ? { social } : {}),
+    };
   }
   return images;
+}
+
+/** Return the build's 1200x630 social preview variant, creating it from `media/thumbnail.png` for older builds. */
+export async function ensureSocialImage(root: string): Promise<string | undefined> {
+  try {
+    const raw = await readFile(join(root, '.ogm-display.json'), 'utf8');
+    const parsed = JSON.parse(raw) as { images?: Record<string, { social?: unknown }> };
+    const existing = parsed.images?.['media/thumbnail.png']?.social;
+    if (typeof existing === 'string' && SOCIAL_PATH.test(existing)) {
+      await access(join(root, existing));
+      return existing;
+    }
+  } catch {
+    // Fall through to build from thumbnail.png when sidecar is missing or predates social variants.
+  }
+  try {
+    const input = await readFile(join(root, 'media', 'thumbnail.png'));
+    const output = join(root, 'media', 'ogm-variants');
+    await mkdir(output).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EEXIST') throw error;
+    });
+    return await writeVariantFile(output, await encodeSocialImage(input), 'jpg');
+  } catch {
+    return undefined;
+  }
 }
 
 /** The same picture with every variant's address passed through `to`. */
 export function mapImagePaths(image: DisplayImage, to: (path: string) => string): DisplayImage {
   return {
     ...image,
+    ...(image.social ? { social: to(image.social) } : {}),
     sources: Object.fromEntries(
       Object.entries(image.sources).map(([format, entries]) => [
         format,
