@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, utimes, writeFile } from 'node:f
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
+import { APP_ABILITIES } from '@ogm/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const lib = fileURLToPath(new URL('../tools/deploy-lib.sh', import.meta.url));
@@ -52,10 +52,10 @@ it('distinguishes a frame check host problem from a product failure', () => {
 });
 
 it('writes a validated build identity into the staged payload', async () => {
-  const root = await dir();
-  const sha = 'a'.repeat(40);
+  const [root, sha] = [await dir(), 'a'.repeat(40)];
   expect(bash('write_build_marker "$ROOT" "$SHA"', { ROOT: root, SHA: sha }).status).toBe(0);
-  expect(JSON.parse(await readFile(join(root, 'ogm-build.json'), 'utf8'))).toEqual({ sha });
+  const abilities = [...APP_ABILITIES];
+  expect(JSON.parse(await readFile(join(root, 'ogm-build.json'), 'utf8'))).toEqual({ sha, abilities });
   expect(bash('write_build_marker "$ROOT" "$SHA"', { ROOT: root, SHA: 'invalid' }).status).not.toBe(0);
 });
 

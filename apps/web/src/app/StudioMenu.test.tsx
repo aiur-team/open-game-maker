@@ -117,7 +117,6 @@ const state = vi.hoisted(() => ({
   threadAccess: false,
   threadOpen: false,
   unreadReplies: 0,
-  newestThreadText: undefined as string | undefined,
   workers: [] as Array<{
     ticket: string;
     title: string;
@@ -206,7 +205,6 @@ vi.mock('../features/executor-thread/thread', () => ({
   useThreadAccess: (creatorId: string | undefined) => Boolean(creatorId) && state.threadAccess,
   useThreadPolling: () => undefined,
   useThreadStore: (select: (state: { open: boolean }) => boolean) => select({ open: state.threadOpen }),
-  useNewestThreadText: () => state.newestThreadText,
   useUnreadReplies: (creatorId: string | undefined) => (creatorId ? state.unreadReplies : 0),
 }));
 vi.mock('../features/executor-thread/ExecutorThread', () => ({ ExecutorThread: () => null }));
@@ -305,7 +303,6 @@ afterEach(() => {
   state.threadAccess = false;
   state.threadOpen = false;
   state.unreadReplies = 0;
-  state.newestThreadText = undefined;
   thread.openThread.mockReset();
   sound.setMuted.mockReset();
   sound.setVolume.mockReset();
@@ -348,7 +345,7 @@ describe('StudioMenu', () => {
     expect(
       within(dialog)
         .getAllByRole('button')
-        .map((button) => button.textContent),
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
     ).toEqual(['Resume', 'Report a bug']);
     expect(within(dialog).getByRole('link', { name: 'Leave game' })).toHaveAttribute('href', '/all');
     expect(within(dialog).queryByRole('button', { name: 'Activity' })).not.toBeInTheDocument();
@@ -1138,7 +1135,6 @@ describe('StudioMenu', () => {
   it('shows Tasks without an Executor chat, even to the instance owner', () => {
     state.session = { data: { user: { id: 'user-1' } } };
     state.threadAccess = true;
-    state.newestThreadText = 'Moved the boss to the front';
     state.decisions = [decision('d1')];
     renderMenu('/games');
 
@@ -1146,7 +1142,6 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Requests, 1 open' }));
     const list = screen.getByRole('dialog', { name: 'Tasks' });
     expect(within(list).queryByRole('button', { name: 'Open the Executor chat' })).toBeNull();
-    expect(list).not.toHaveTextContent('Moved the boss to the front');
   });
 
   // #2275: a review card links straight to the Tasks list, or to one card in it.

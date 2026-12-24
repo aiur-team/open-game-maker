@@ -62,9 +62,6 @@ export class ViewportTracker {
 
   sendNow(): void {
     const bounds = this.options.container.getBoundingClientRect();
-    const visual = this.uncovered === undefined ? this.visualViewport : undefined;
-    const width = visual?.width ? Math.min(bounds.width, visual.width) : bounds.width;
-    const height = visual?.height ? Math.min(bounds.height, visual.height) : bounds.height;
     const style = this.readStyle(this.probe);
     const safe: Insets = {
       top: this.pixels(style.paddingTop),
@@ -72,6 +69,16 @@ export class ViewportTracker {
       bottom: this.pixels(style.paddingBottom),
       left: this.pixels(style.paddingLeft),
     };
+    const visual = this.uncovered === undefined ? this.visualViewport : undefined;
+    // Installed phone apps can report visualViewport shorter by the safe-area inset; keep the full frame height.
+    const width =
+      visual?.width && bounds.width - visual.width > safe.left + safe.right
+        ? Math.min(bounds.width, visual.width)
+        : bounds.width;
+    const height =
+      visual?.height && bounds.height - visual.height > safe.top + safe.bottom
+        ? Math.min(bounds.height, visual.height)
+        : bounds.height;
     this.options.send({
       w: Math.max(0, Math.round(width)),
       h: Math.max(0, Math.round(height)),

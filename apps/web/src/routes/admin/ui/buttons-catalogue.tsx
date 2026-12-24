@@ -179,9 +179,9 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-play-button',
       name: 'GlassPlayButton',
       status: 'preferred',
-      rule: 'Starts a game or playable build with a filled triangle. A wide pill has room for the word: ▶ Play (or its label, such as Resume); a circle shows the triangle alone with the accessible name Play. A wide fill pill takes the rest of its row and drops the word only when it cannot fit. Use to or href for navigation.',
+      rule: 'Starts a game or playable build with a filled triangle. Pill or circle, it shows the triangle alone, never the word Play or Resume: the word is the accessible name (the label prop sets it). A wide fill pill takes the rest of its row. Use to or href for navigation.',
       importLine: "import { GlassPlayButton } from '../components/glass';",
-      exports: ['GlassPlayButton'],
+      exports: ['GlassPlayButton', 'GlassPlayIcon'],
       material: 'glass',
       demo: () => (
         <div className="ui-demo-row">

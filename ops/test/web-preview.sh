@@ -26,7 +26,11 @@ printf 'app %s\n' "$sha" > "$2/index.html"
 if [[ ${PREVIEW_TEST_FAIL:-} == 1 ]]; then
   exit 2
 fi
-printf '{"sha":"%s"}\n' "$sha" > "$2/ogm-build.json"
+if [[ ${PREVIEW_TEST_ABILITIES:-} == 1 ]]; then
+  printf '{"sha":"%s","abilities":["textEntry.touch"]}\n' "$sha" > "$2/ogm-build.json"
+else
+  printf '{"sha":"%s"}\n' "$sha" > "$2/ogm-build.json"
+fi
 SCRIPT
 chmod +x "$checkout/apps/web/tools/deploy.sh"
 git -C "$checkout" add apps/web/tools/deploy.sh
@@ -119,9 +123,12 @@ assert_eq 2 "$(find "$OGM_WEB_PREVIEW_DIR" -mindepth 1 -maxdepth 1 -type d ! -na
 
 git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm third --allow-empty
 third=$(git -C "$checkout" rev-parse HEAD)
-"$preview" ensure "$checkout" "$third"
+PREVIEW_TEST_ABILITIES=1 "$preview" ensure "$checkout" "$third"
 assert_eq "$(printf '%s\n%s\n--repo\n%s\n--have\n%s' "$checkout/ops/bin/ogm-qa-mvp" "$third" "$checkout" "$second")" "$(tail -n 6 "$PREVIEW_QUEUE_LOG")" \
   'the next preview deploy uses the previously published SHA'
+third_builds=$(wc -l < "$PREVIEW_TEST_LOG" | tr -d ' ')
+PREVIEW_TEST_ABILITIES=1 "$preview" ensure "$checkout" "$third"
+assert_eq "$third_builds" "$(wc -l < "$PREVIEW_TEST_LOG" | tr -d ' ')" 'a build marker with abilities still skips rebuilding'
 
 # A configured tunnel origin (#3315) is served beside the tailnet one; a malformed one stops the build and the server.
 printf 'OGM_PUBLIC_API_PORT=3101\n' > "$OGM_ENV_DIR/api.env"

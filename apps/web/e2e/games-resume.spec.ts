@@ -23,7 +23,7 @@ for (const viewport of [
     await page.evaluate(() => {
       document.documentElement.dataset.resumeTestDocument = 'initial';
     });
-    const selected = page.locator('[data-game-id="g_1"] .games-spotlight');
+    const selected = page.locator('[data-spotlight-game-id="g_1"] .games-spotlight');
     await expect(selected).toBeVisible({ timeout: 30_000 });
     await page.route('**/?ogm-version=1', (route) =>
       route.fulfill({
@@ -50,7 +50,7 @@ for (const viewport of [
         document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
         window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
-        const selected = document.querySelector('[data-game-id="g_1"] .games-spotlight');
+        const selected = document.querySelector('[data-spotlight-game-id="g_1"] .games-spotlight');
         return selected && selected.getBoundingClientRect().height > 0 ? performance.now() - started : null;
       });
       await refresh;

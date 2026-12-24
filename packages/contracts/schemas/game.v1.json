@@ -3780,6 +3780,25 @@
         "retired"
       ],
       "additionalProperties": {}
+    },
+    "appAbilities": {
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "textEntry.touch",
+          "host.textEntry",
+          "host.pause",
+          "host.menuResume",
+          "host.runOptions",
+          "host.back",
+          "host.restart",
+          "host.pointerControls.v1",
+          "host.pointerTouch.v1",
+          "host.touchSurface.v1"
+        ]
+      }
     }
   },
   "required": [

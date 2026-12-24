@@ -369,6 +369,10 @@ const artwork: Record<string, string> = {
   eyeOff: line(
     '<path d="M128 56C48 56 16 128 16 128s32 72 112 72 112-72 112-72-32-72-112-72Z"/><circle cx="128" cy="128" r="40"/><path d="M40 40l176 176"/>',
   ),
+  fullscreen: newGame(
+    '<path d="M15 4h5v5M20 4l-5.5 5.5M9 4H4v5M4 4l5.5 5.5M15 20h5v-5M20 20l-5.5-5.5M9 20H4v-5M4 20l5.5-5.5"/>',
+  ),
+  fullscreenExit: newGame('<path d="M4 9h5V4M9 9 4 4M20 9h-5V4M15 9l5-5M4 15h5v5M9 15l-5 5M20 15h-5v5M15 15l5 5"/>'),
   haptics: newGame('<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 8v8M20 8v8"/>'),
 };
 

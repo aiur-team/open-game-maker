@@ -109,9 +109,9 @@ for (const { width, height, wraps } of [
         expect(await list.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
         if (game.id === 'g_restorebound') expect(rows).toBeGreaterThan(1);
       }
-      // Kevin 12-22: the word Play wherever it has room; Edit is the pencil alone.
+      // #4101: Play is the triangle alone and Edit the pencil alone; the words are their accessible names.
       for (const [name, text] of [
-        ['Play', 'Play'],
+        ['Play', ''],
         ['Edit', ''],
       ]) {
         const button = page.getByRole('button', { name, exact: true });

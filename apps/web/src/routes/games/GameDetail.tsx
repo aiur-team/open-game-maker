@@ -2,7 +2,7 @@ import { apiMediaProps } from '../../lib/api/origin';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../../components/Icon';
-import { GlassEditButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
+import { closeFullscreenTrailer, GlassEditButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
@@ -239,9 +239,8 @@ export function GameDetail({
           <GlassPlayButton
             wide
             fill
-            label="Play"
             className="games-play"
-            onClick={onPlay}
+            onClick={onPlay ? () => (closeFullscreenTrailer(), onPlay()) : undefined}
             disabled={editLoading || !onPlay || game.canPlay === false}
           />
           {edit && (

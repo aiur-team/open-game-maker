@@ -448,7 +448,7 @@ test('wraps landscape tags without replacing the game actions', async ({ page })
   const edit = page.getByRole('button', { name: 'Edit', exact: true });
   await expect(play.locator('svg')).toBeVisible();
   await expect(edit.locator('svg')).toBeVisible();
-  await expect(play.getByText('Play', { exact: true })).toBeVisible(); // Kevin 12-22: the word wherever it has room.
+  await expect(play.getByText('Play', { exact: true })).toHaveCount(0);
   await expect(edit.getByText('Edit', { exact: true })).toHaveCount(0);
   await expect(play).toHaveCSS('box-shadow', /0px 12px 30px -10px/);
   await expect(edit).toHaveCSS('background-color', 'rgb(255, 191, 50)'); // Kevin 12-22: "standard bright" yellow.

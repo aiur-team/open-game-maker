@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { GlassDialog } from '../../components/glass';
+import { composerControls, enterComposerText } from '../build-chat/composer.testing';
+import { ExecutorThread } from '../executor-thread/ExecutorThread';
 import { closeThread, markSeen, useThreadStore } from '../executor-thread/thread';
 import { ChatBar } from './ChatBar';
 import { PointOverlay } from './PointOverlay';
@@ -18,6 +20,7 @@ afterEach(() => {
     local: [],
     loaded: false,
     pointed: undefined,
+    draft: '',
   });
 });
 
@@ -26,7 +29,7 @@ function showPointTarget(element: HTMLElement) {
   vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 32, 32));
 }
 
-it('opens the existing conversation from its newest line', () => {
+it('shows the placeholder instead of the last message when collapsed with history', () => {
   useThreadStore.setState({
     open: false,
     owner: 'owner',
@@ -34,14 +37,19 @@ it('opens the existing conversation from its newest line', () => {
     journal: [{ id: '1', pos: 1, role: 'executor', text: 'Ready for review', attachments: [] }],
   });
   render(<ChatBar creatorId="owner" />);
-  const newest = screen.getByText('Ready for review');
+  expect(screen.queryByText('Ready for review')).toBeNull();
+  const placeholder = screen.getByText('Message');
+  expect(placeholder.closest('button')).toHaveAttribute('data-placeholder', '');
+  expect(
+    screen.getAllByRole('button', { name: 'Open the Executor chat' })[0]?.querySelector('.ogm-glass-badge'),
+  ).toBeNull();
   expect(document.body).toHaveClass('has-executor-chat-bar');
-  fireEvent.click(newest);
+  fireEvent.click(placeholder);
   expect(useThreadStore.getState().open).toBe(true);
-  expect(newest).not.toBeVisible();
+  expect(placeholder).not.toBeVisible();
   expect(document.body).not.toHaveClass('has-executor-chat-bar');
   act(() => closeThread());
-  expect(newest).toBeVisible();
+  expect(placeholder).toBeVisible();
 });
 
 it('enters point mode and can cancel it', () => {
@@ -117,7 +125,7 @@ it('restores focus to the point button when the pointed conversation closes', as
   }
 });
 
-it('shows the unread reply count', () => {
+it('marks an unread reply with a dot on the chat icon and no text', () => {
   markSeen('owner', 1);
   useThreadStore.setState({
     open: false,
@@ -126,9 +134,58 @@ it('shows the unread reply count', () => {
     journal: [{ id: '2', pos: 2, role: 'executor', text: 'New reply', attachments: [] }],
   });
   render(<ChatBar creatorId="owner" />);
+  expect(screen.queryByText('New reply')).toBeNull();
+  expect(screen.getByText('Message')).toBeVisible();
+  const dot = screen.getAllByRole('button', { name: 'Open the Executor chat' })[0]?.querySelector('.ogm-glass-badge');
+  expect(dot).not.toBeNull();
+  expect(dot).toHaveTextContent('');
+  fireEvent.click(screen.getAllByRole('button', { name: 'Open the Executor chat' })[0]!);
+  act(() => closeThread());
   expect(
     screen.getAllByRole('button', { name: 'Open the Executor chat' })[0]?.querySelector('.ogm-glass-badge'),
-  ).toHaveTextContent('1');
+  ).toBeNull();
+});
+
+it('keeps a typed draft visible when collapsed and restores it on reopen', () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ token: 'test-token', url: 'wss://voice.example.test' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    ),
+  );
+  try {
+    useThreadStore.setState({
+      open: false,
+      owner: 'owner',
+      loaded: true,
+      journal: [{ id: '1', pos: 1, role: 'executor', text: 'Last answer', attachments: [] }],
+    });
+    render(
+      <>
+        <ChatBar creatorId="owner" />
+        <ExecutorThread creatorId="owner" title="Executor" context={{}} commands={[]} onOpenCommand={vi.fn()} />
+      </>,
+    );
+    expect(screen.queryByText('Last answer')).toBeNull();
+    fireEvent.click(screen.getByText('Message'));
+    expect(screen.getByText('Last answer')).toBeVisible();
+    enterComposerText('Make the jump higher');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText('Last answer')).toBeNull();
+    expect(screen.queryByText('Message')).toBeNull();
+    const draft = screen.getByText('Make the jump higher');
+    expect(draft).toBeVisible();
+    expect(draft.closest('button')).not.toHaveAttribute('data-placeholder');
+    fireEvent.click(draft);
+    expect(composerControls().input).toHaveValue('Make the jump higher');
+  } finally {
+    cleanup();
+    vi.unstubAllGlobals();
+  }
 });
 
 it('keeps a clicked element selected while the pointer moves to confirm', () => {

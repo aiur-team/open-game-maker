@@ -5,6 +5,7 @@ import { playedTrailer } from './trailerVideo';
 export function holdCoverStill(layer: HTMLElement, host: HTMLElement, trailerUrl?: string | null): void {
   const still = host.cloneNode(true) as HTMLElement;
   still.dataset.coverStill = '';
+  still.querySelectorAll('button').forEach((button) => button.remove());
   const images = host.querySelectorAll('img');
   still.querySelectorAll('img').forEach((image, index) => {
     /* A lazy copy can paint a frame late, which would be the blank this exists to prevent. */

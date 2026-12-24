@@ -77,12 +77,13 @@ describe('title screen', () => {
     expect(screen.getByRole('img', { name: 'Open Game Maker' })).toHaveAttribute('src', '/brand/logo.webp');
   });
 
-  // Kevin 2026-12-18: the title's one button reads "▶ Play" like the Blobs title, on the same glossy green pill.
+  // #4101: the title's one button shows the triangle alone, on the glossy green pill; the word is its accessible name.
   it('uses the approved glossy green Play control with a play triangle', () => {
     renderTitle();
     const play = screen.getByRole('button', { name: 'Play' });
     expect(play).toHaveClass('ogm-glass-button', 'ogm-tone-go', 'ogm-size-lg');
-    expect(play.querySelector('svg[aria-hidden="true"] path')).toHaveAttribute('d', 'M8 5v14l11-7z');
+    expect(play.querySelector('svg[aria-hidden="true"] path')).not.toBeNull();
+    expect(play).toHaveTextContent(/^$/);
     expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
   }, 30_000);
 

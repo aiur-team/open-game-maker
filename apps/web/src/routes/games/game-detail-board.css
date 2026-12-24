@@ -1,6 +1,7 @@
 /* The opened game, copied from docs/design/ux-canvas/project/GamesOpen.dc.html: its ring and tint are the boards'
    aqua --k (:147), and the plays pill takes the board's tag fill (glass.css:89). */
-.games-screen .games-grid [role='gridcell'].is-selected {
+.games-screen .games-grid [role='gridcell'].is-selected,
+.games-screen .games-spotlight-stage {
   --k: var(--aqua-b);
 }
 

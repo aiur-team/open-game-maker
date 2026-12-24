@@ -43,12 +43,17 @@ const RULES = [
   ['raw-colour', /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(\s*[\d.]/g],
   ['box-shadow', /(?:box-shadow\s*:|boxShadow\s*:\s*['"`])(?!\s*(?:none|var\(|inherit|initial|unset)\b)/g],
   ['backdrop-filter', /(?:backdrop-filter\s*:|backdropFilter\s*:\s*['"`])(?!\s*none\b)/g],
+  /* A Play or Resume button shows the play triangle (GlassPlayButton, GlassPlayIcon), never the word; the word is its aria-label.
+   * Matches a JSX text line that is only the word, <tag>Play</tag>, and a label="Play" prop. */
+  ['play-word', /^\s*(?:Play|Resume)\s*$|>\s*(?:Play|Resume)\s*<|(?<![-\w])label=["'](?:Play|Resume)["']/g],
 ];
 
 const MESSAGES = {
   'raw-colour': 'raw colour: use a token (var(--…)) or a library component',
   'box-shadow': 'box-shadow recipe: glass depth comes from the library',
   'backdrop-filter': 'backdrop-filter recipe: glass blur comes from the library',
+  'play-word':
+    'Play or Resume as a visible word: show the play triangle (GlassPlayButton) and keep the word as aria-label',
 };
 
 const libraryNames = Object.values(LIBRARY).flat();
