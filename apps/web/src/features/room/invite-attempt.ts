@@ -1,6 +1,7 @@
 import type { RefObject } from 'react';
 import { PROTOCOL_VERSION, type AuthorityMode, type RoomPin } from '@ogm/contracts/browser';
 import { api } from '../../lib/api/client';
+import { createRoom } from './create-room';
 
 export type CreatedRoom = { roomId: string; grant: string; pin: RoomPin; roomsUrl: string };
 export type RoomInvite = { url: string; code: string };
@@ -12,6 +13,7 @@ type InviteAttempt = {
   branchId: string;
   buildId: string;
   maxPlayers: number;
+  minPlayers?: number;
   authorityMode?: AuthorityMode;
   initialPhase: 'editing' | 'playing';
   roomId?: string;
@@ -21,17 +23,23 @@ type InviteAttempt = {
   onRoomCreated?: RoomCreated;
 };
 
-async function createRoom({ gameId, branchId, buildId, maxPlayers, authorityMode, initialPhase }: InviteAttempt) {
-  return api<CreatedRoom>(`/games/${encodeURIComponent(gameId)}/rooms`, {
-    method: 'POST',
-    json: {
-      branchId,
-      buildId,
-      maxPlayers,
-      protocol: PROTOCOL_VERSION,
-      initialPhase,
-      ...(authorityMode ? { mode: authorityMode } : {}),
-    },
+function requestRoom({
+  gameId,
+  branchId,
+  buildId,
+  maxPlayers,
+  minPlayers,
+  authorityMode,
+  initialPhase,
+}: InviteAttempt) {
+  return createRoom(gameId, {
+    branchId,
+    buildId,
+    maxPlayers,
+    minPlayers,
+    protocol: PROTOCOL_VERSION,
+    initialPhase,
+    ...(authorityMode ? { mode: authorityMode } : {}),
   });
 }
 
@@ -39,7 +47,7 @@ async function createRoom({ gameId, branchId, buildId, maxPlayers, authorityMode
 export async function prepareRoomInvite(options: InviteAttempt): Promise<RoomInvite | undefined> {
   const { scope, pending, roomId, isCurrent, onRoomCreated } = options;
   const existing = pending.current?.scope === scope ? pending.current : undefined;
-  const created = roomId === undefined ? (existing?.room ?? (await createRoom(options))) : undefined;
+  const created = roomId === undefined ? (existing?.room ?? (await requestRoom(options))) : undefined;
   if (!isCurrent()) return undefined;
   if (created && !existing) pending.current = { scope, room: created };
   const id = created?.roomId ?? roomId!;

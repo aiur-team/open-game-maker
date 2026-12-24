@@ -14,6 +14,8 @@ type RoomLayerProps = {
   camera: 'follow' | 'free';
   gameTitle: string;
   lastSaveAt?: string;
+  /** Fewest players a match needs; Start waits for them. */
+  minPlayers?: number;
   onCamera(mode: 'follow' | 'free'): void;
   onLeave(): void;
   onMode(mode: 'play' | 'edit'): void;
@@ -77,6 +79,7 @@ export function RoomLayer({
   camera,
   gameTitle,
   lastSaveAt,
+  minPlayers = 1,
   onCamera,
   onLeave,
   onMode,
@@ -137,7 +140,8 @@ export function RoomLayer({
               <GlassButton
                 tone="go"
                 size="lg"
-                disabled={!live.every((seat) => seat.ready)}
+                disabled={live.length < minPlayers || !live.every((seat) => seat.ready)}
+                title={live.length < minPlayers ? `Needs ${minPlayers} players` : undefined}
                 onClick={() => session.send({ t: 'net.start.request' })}
               >
                 Start

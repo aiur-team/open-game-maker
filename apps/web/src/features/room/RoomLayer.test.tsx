@@ -243,3 +243,45 @@ it('lets an invitee ready up in the room until the scheduled match takes over', 
   fireEvent.click(start);
   expect(session.sent().at(-1)).toEqual({ t: 'net.start.request' });
 });
+
+it('keeps Start off until the game has the players it needs', () => {
+  const seat = (index: number, userId: string) => ({
+    seat: index,
+    userId,
+    name: userId,
+    team: 0,
+    connected: true,
+    ready: true,
+    forfeited: false,
+    spectator: false,
+  });
+  const panel = (minPlayers: number, seats: ReturnType<typeof seat>[]) => (
+    <QueryClientProvider client={new QueryClient()}>
+      <RoomLayer
+        camera="follow"
+        showLobby
+        minPlayers={minPlayers}
+        gameTitle="Goblin Cellar"
+        onCamera={vi.fn()}
+        onLeave={vi.fn()}
+        onMode={vi.fn()}
+        onSelection={vi.fn()}
+        session={fakeSession()}
+        snapshot={{
+          ...watcher,
+          phase: 'playing',
+          role: 'host',
+          you: { userId: 'owner', playerIndex: 0, sessionId: 'owner-session' },
+          matchLobby: { seats, hasStarted: false },
+        }}
+      />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(panel(2, [seat(0, 'owner')]));
+  expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Start' })).toHaveAttribute('title', 'Needs 2 players');
+  rerender(panel(2, [seat(0, 'owner'), seat(1, 'guest')]));
+  expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled();
+  rerender(panel(1, [seat(0, 'owner')]));
+  expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled();
+});

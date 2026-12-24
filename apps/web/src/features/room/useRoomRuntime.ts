@@ -10,7 +10,7 @@ import { roomGrantState, storeRoomGrant, type RoomGrant } from '../../routes/joi
 import type { GameFrameController } from '../editor/frame';
 import { fromRoomClient, type RoomSession, type RoomSessionSnapshot } from './session';
 import { fakeSession, type FakeRoomSession } from './testing/fake-session';
-import { handleGameRoomRequest } from './game-room-request';
+import { handleGameRoomRequest, frameRoomFacts } from './game-room-request';
 import type { CreatedRoom } from './InviteButton';
 
 type RoomFrame = Pick<GameFrameController, 'sendRoomMessage'> & Partial<Pick<GameFrameController, 'state'>>;
@@ -77,7 +77,7 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
           gameId: current.gameId,
           branchId: current.branchId,
           buildId: current.buildId,
-          authorityMode: current.frame.state?.().manifest?.net?.authority ?? current.authorityMode,
+          ...frameRoomFacts(current.frame.state?.().manifest, current.authorityMode),
           roomId: wasPending ? 'pending' : current.roomId,
           leave: async () => {
             if (wasPending) throw new Error('Room request already in progress');

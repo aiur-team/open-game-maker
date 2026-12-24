@@ -85,6 +85,7 @@ const createRoomBody = z
     buildId: z.string().min(1),
     initialPhase: z.enum(['playing', 'editing']).optional(),
     maxPlayers: z.number().int().optional(),
+    minPlayers: z.number().int().min(1).optional(),
     /* Protocol 2 room options (#497 §4.7); a body without them still creates a v1 room. */
     protocol: z.union([z.literal(1), z.literal(2)]).optional(),
     teams: z.enum(['none', 'alternate']).optional(),

@@ -138,7 +138,7 @@ import { restartSnapshot, useStableLaunchSnapshot } from './launch-snapshot';
 import { getRunningReleaseId } from './published-release';
 import { useReadyBuild } from './use-ready-build';
 import { UpdateIndicator } from './UpdateIndicator';
-import { GameExtras, gameExtraElements, type GameExtraProps } from './extras';
+import { GameExtras, gameExtraElements, frameRoomFacts, type GameExtraProps } from './extras';
 import './game.css';
 import './game-prototype.css';
 import { useCreatorCapability } from '../../lib/api/capability';
@@ -1273,7 +1273,6 @@ export function GameScreen({
       if (frameUsedInEditor.current === controller) frameUsedInEditor.current = undefined;
     };
   };
-
   const mountPreparedFrame = (prepared: PreparedFrame) => {
     const { snapshot, framePreview, generation } = prepared;
     if (wasmRuntime) {
@@ -1796,7 +1795,7 @@ export function GameScreen({
       mode,
       canEdit,
       canViewVersions: verified && me.data?.platformRole === 'qa',
-      authorityMode: frameState.manifest?.net?.authority,
+      ...frameRoomFacts(frameState.manifest),
       onNavigate: closeMenu,
       onRoomCreated,
       pendingRoom,
@@ -2334,6 +2333,7 @@ export function GameScreen({
           showLobby={lobby === 'app'}
           session={room.session}
           gameTitle={game.data?.title ?? ''}
+          minPlayers={frameState.manifest?.minPlayers}
           lastSaveAt={lastSaveAt}
           camera={watcherCamera}
           onCamera={setWatcherCamera}
