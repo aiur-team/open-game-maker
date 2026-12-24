@@ -5,7 +5,7 @@ check_name() {
     review) echo qa-review-creator-e2e ;;
     ticket-chat) echo qa-ticket-chat-creator ;;
     new-game) echo qa-new-game-preflight ;;
-    games-cache | game-boot | game-play | paid-apis | executor-notify | phone-performance | app-routes | test-games | catalogue-check)
+    games-cache | game-boot | game-play | paid-apis | executor-notify | phone-performance | app-routes | test-games | catalogue-check | blobs-online)
       echo "qa-$1" ;;
     *) echo "qa-$1-e2e" ;;
   esac

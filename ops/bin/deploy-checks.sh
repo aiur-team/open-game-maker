@@ -2,10 +2,11 @@
 # Sourced, never run; the caller sets say() and $qa_root.
 
 # MVP items that no deploy checks by itself (ogm-qa-mvp `unchecked`). Any other unchecked item blocks the deploy.
-manual_items=' create-edit-play chat-open-task blobs-online first-playable '
+manual_items=' create-edit-play chat-open-task first-playable '
 
-# MVP items that only a person can check. Each needs a record of ops/bin/ogm-qa-hand-record for exactly this SHA.
-hand_items=' chat-executor voice-executor chat-ticket executor-notify '
+# MVP items that a person checks when no check can, or when the online match was inconclusive (a slow machine, or no
+# room invitation left). Each needs a record of ops/bin/ogm-qa-hand-record for exactly this SHA.
+hand_items=' chat-executor voice-executor chat-ticket executor-notify blobs-online '
 
 # hand_checked <sha> <item>: prints who checked it and when, if there is a record for this SHA with its proof unchanged.
 hand_checked() {

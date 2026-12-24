@@ -1090,6 +1090,15 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    test game. The journey creates and ends rooms under the QA accounts. Its log is
    `~/.local/state/ogm/qa/rooms-e2e/<sha>.log`.
 
+   The same changes, every app upload and every Blobs publish also run `ops/bin/ogm-qa-blobs-online.ts`, and the
+   preview's MVP check runs it as `blobs-online`. The QA maker and player play a whole online Blobs match at phone size,
+   one in WebKit and one in Chromium: room and Copy link, join, start, attacks both ways, 10 seconds without a
+   connection, one winner, rematch, leave and return. It takes at most about six minutes and spends one of an account's
+   ten room invitations a day. Exit 75 is inconclusive (a slow machine, no session or no invitation left), never a pass.
+   Pictures and traces of a step that did not pass are in `~/.local/state/ogm/qa/blobs-online/`; the traces hold
+   session cookies, so they stay on the host. `--public` runs it once against the public app, and `--chromium --minutes 28`
+   looks into a fault on a machine too slow for the real run; no hook passes either.
+
    Every app deploy also measures phone performance after signing in the QA creator. The check uses a fresh Chromium
    context for each surface, an Android-sized viewport, 4x CPU slowdown and a 4G network profile (150 ms latency,
    1.6 Mbps down); it is an emulation, not a physical-phone benchmark. Service workers are blocked to prevent writes
