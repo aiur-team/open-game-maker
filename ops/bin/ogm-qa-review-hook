@@ -125,14 +125,15 @@ only_inconclusive() {
 }
 
 # Exit 75 from the online match means that it could not tell (a slow machine, no room invitation left): no pass, no
-# failure. A publish or deploy keeps this machine busy, so it plays once more later.
+# failure. A publish or deploy keeps this machine busy, so it plays once more later. The limit is ten minutes for a free
+# browser slot and six for the match, with room to close.
 online_match() {
   local log=$1 rc
-  timeout --kill-after=30 "${OGM_QA_TIMEOUT_SEC:-3600}" "${OGM_QA_BLOBS_ONLINE:-$repo/ops/bin/ogm-qa-blobs-online.ts}" >> "$log" 2>&1
+  timeout --kill-after=30 1200 "${OGM_QA_BLOBS_ONLINE:-$repo/ops/bin/ogm-qa-blobs-online.ts}" >> "$log" 2>&1
   rc=$?
   ((rc == 75)) || return "$rc"
   host_retry_wait
-  timeout --kill-after=30 "${OGM_QA_TIMEOUT_SEC:-3600}" "${OGM_QA_BLOBS_ONLINE:-$repo/ops/bin/ogm-qa-blobs-online.ts}" >> "$log" 2>&1
+  timeout --kill-after=30 1200 "${OGM_QA_BLOBS_ONLINE:-$repo/ops/bin/ogm-qa-blobs-online.ts}" >> "$log" 2>&1
 }
 
 online_attention() {

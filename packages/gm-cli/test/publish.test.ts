@@ -415,6 +415,7 @@ async function publish(argv: string[], options: { home?: string; cwd?: string; e
     OGM_QA_GM: 'true',
     OGM_QA_GAME_BOOT: 'true',
     OGM_QA_GAME_PLAY: 'true',
+    OGM_QA_BLOBS_ONLINE: 'true',
     OGM_QA_GAME_HEALTH_QUEUE: 'true',
     GITHUB_TOKEN: 'test-token',
     ...options.env,
