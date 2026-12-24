@@ -964,8 +964,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             resolve(undefined);
           });
       }),
-    captureStill: (offsetMs) =>
-      disposed || frame.captureStill === undefined ? Promise.resolve(undefined) : frame.captureStill(offsetMs),
+    captureStill: async (...asked) => (disposed ? undefined : frame.captureStill?.(...asked)),
     onSaveWrite: (callback) => {
       startupWriteWindow = false;
       saveWriteSubscribers += 1;

@@ -1,5 +1,7 @@
-import type { GameFrameController, ReplayRecord } from '@gm/host';
+import type { ReplayRecord } from '@gm/host';
 import type { ReportStillOffset } from '@ogm/contracts';
+
+import type { GameFrameController } from '../editor/frame';
 
 export type BugCapture = { label: string; image: string; fallback?: boolean };
 /** The moments a bug report asks the game for, newest first, with the label each still is stored under. */
