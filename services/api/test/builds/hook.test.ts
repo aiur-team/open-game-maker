@@ -63,6 +63,8 @@ function workspace(build = COPY_WEB, test = "node -e \"require('fs').accessSync(
       scripts: { build: 'node build.mjs', test },
     }),
   );
+  // A machine's global pnpm can differ from the pin above. Run the installed one; never download another mid-test.
+  writeFileSync(join(dir, '.npmrc'), 'manage-package-manager-versions=false\n');
   writeFileSync(join(dir, '.gitignore'), 'dist/\n.gm/\n.test-bin/\n');
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
   git('init', '-q', '-b', 'aiur/12');
