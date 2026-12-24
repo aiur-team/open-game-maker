@@ -502,12 +502,6 @@
   opacity: 0.55;
 }
 
-@starting-style {
-  .is-selected .showcase-ambient {
-    opacity: 0;
-  }
-}
-
 .showcase-ambient video {
   width: 100%;
   height: 100%;

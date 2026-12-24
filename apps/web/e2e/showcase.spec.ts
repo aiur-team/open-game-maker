@@ -26,7 +26,7 @@ test('renders prototype showcase art and opens a detail sheet', async ({ page })
   await expect(tile.locator('img')).toBeVisible();
   await tile.click();
   await expect(page.getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
-  const media = page.locator('.is-selected > .game-cell-spotlight .games-spotlight-media');
+  const media = page.locator('.game-cell-spotlight:not(.game-cell-exiting) .games-spotlight-media');
   await expect(media.locator('img')).toBeVisible();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === '/g/g_2' && url.searchParams.get('mode') === 'play');

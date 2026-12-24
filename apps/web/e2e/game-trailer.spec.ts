@@ -130,7 +130,7 @@ test("keeps a Coming soon trailer's last frame in colour while the next game ope
       original(callback, delay === 300 ? 60_000 : delay, ...args)) as typeof window.setTimeout;
   });
   await page.locator('[data-game-id="g_3"] .game-tile').click();
-  const outgoing = page.locator('[data-game-id="g_2"] .game-cell-exiting');
+  const outgoing = page.locator('[data-spotlight-game-id="g_2"].game-cell-exiting');
   await expect(outgoing.locator('canvas.is-held')).toBeAttached();
   await expectInColour(outgoing.locator('.games-spotlight-media'), 'held frame');
 });
