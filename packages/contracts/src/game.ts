@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { gameAppAbilitiesSchema } from './app-abilities.js';
 import { editorCategoriesSchema } from './editor-categories.js';
 import { editorPanelSchema, gamePaletteSchema } from './game-editor.js';
 import {
@@ -18,6 +19,7 @@ import { viewIdSchema } from './input.js';
 import { gameInputSchema } from './game-input.js';
 import { builtRoomManifestFields, roomManifestFields } from './net.js';
 import { importedSaveManifestFields } from './imported-saves.js';
+import { manifestOverridesSchema } from './manifest-overrides.js';
 import { ownedDataSchema } from './owned-data.js';
 import { portableManifestSchema } from './portable.js';
 
@@ -178,11 +180,8 @@ export const gameManifestSchema = z.looseObject({
   ...roomManifestFields,
   assetBudgets: assetBudgetsSchema.nullish(),
   portable: portableManifestSchema.optional(),
-  overrides: z.looseObject({
-    aliases: z.record(z.string(), z.string()),
-    retired: z.array(z.string()),
-    migrate: z.array(z.string()).optional(),
-  }),
+  overrides: manifestOverridesSchema,
+  appAbilities: gameAppAbilitiesSchema.optional(),
 });
 export type GameManifest = z.infer<typeof gameManifestSchema>;
 
@@ -194,6 +193,7 @@ export const builtGameManifestSchema = gameManifestSchema.extend({
   ...builtRoomManifestFields,
   assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
   portable: compatibleManifestField(gameManifestSchema.shape.portable),
+  appAbilities: compatibleManifestField(gameManifestSchema.shape.appAbilities),
 });
 
 export const gameSchemas = {

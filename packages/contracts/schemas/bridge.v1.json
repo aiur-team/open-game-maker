@@ -6468,7 +6468,8 @@
                         "retired"
                       ],
                       "additionalProperties": {}
-                    }
+                    },
+                    "appAbilities": {}
                   },
                   "required": [
                     "id",
