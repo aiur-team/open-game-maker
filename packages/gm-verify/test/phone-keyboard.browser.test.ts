@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -40,10 +41,12 @@ beforeAll(async () => {
 });
 afterAll(() => void server.close());
 
-describe.each([
+/** The engines that are installed here. CI has no WebKit in this job. */
+const phones = [
   ['ios', webkit, devices['iPhone 13']],
   ['android', chromium, devices['Pixel 7']],
-] as const)('%s', (platform, engine, device) => {
+] as const;
+describe.each(phones.filter(([, engine]) => existsSync(engine.executablePath())))('%s', (platform, engine, device) => {
   let browser: Browser;
   beforeAll(async () => {
     browser = await engine.launch();
