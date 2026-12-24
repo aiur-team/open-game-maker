@@ -47,10 +47,7 @@ export interface PrebuiltBootOptions {
   /** Subscribe to the preset's validated text-input activation requests. */
   listenTextInput?(receive: (request: ExternalTextInputRequest) => void): () => void;
   onTextInputActive?(active: boolean): void;
-  /**
-   * The host's own text entry, for a field the game declared. A touchscreen takes the game's request to it: a host that
-   * forwards touches never gives the frame the tap an iPhone needs before it shows its keyboard (#4014).
-   */
+  /** The host's text entry for a declared field; a touchscreen takes the request there, as the frame gets no tap (#4014). */
   askText?(options: NonNullable<ExternalTextInputRequest['options']>): Promise<string | null>;
   fitViewport?(view: Viewport): ReturnType<typeof fitEmscriptenViewport>;
   /** Invoke main explicitly after initialization and verify its status. */
