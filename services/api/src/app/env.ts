@@ -31,7 +31,6 @@ export const apiEnvSpec = {
   OGM_NEW_GAME_LOGO_WORKSPACE: { kind: 'path', required: false },
   OGM_ASSETS_ROOT: { kind: 'path', required: false },
   OGM_GAMES_ORIGIN: { kind: 'url' },
-  OGM_GAMES_CDN_ORIGIN: { kind: 'url', required: false },
   OGM_INTERNAL_TOKEN: { kind: 'secret' },
   OGM_PROMOTION_TOKEN: { kind: 'secret', required: false },
   OGM_PROD_API_URL: { kind: 'url', required: false },

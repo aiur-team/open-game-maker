@@ -32,8 +32,7 @@ import { creationLook } from './creation-look.js';
 import { gameMedia, gameMediaBuilds } from './media.js';
 import { editorGallery } from './editor-gallery.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
-import { directCardJson, directCardMedia } from '../artifacts/card-media.js';
-import { listArt, withCdnMedia } from './cdn-media.js';
+import { directCardJson, listedCardMedia } from '../artifacts/card-media.js';
 import { authorizedGameById } from './authorize.js';
 import { gameStats } from './stats.js';
 import { assertGameListable, listedGameResponse } from './listing.js';
@@ -276,7 +275,7 @@ const routes = new Hono<ApiBindings>()
           game.releaseState === 'coming_soon'
             ? { ...publicCardMedia(game.id, card, apiOrigin), ...editorGallery(viewerMedia) }
             : viewerMedia;
-        const answer = await withCdnMedia(c.get('deps'), {
+        return listedCardMedia(c, cardBuildIds.get(game.id), {
           ...listedGameResponse(db, game),
           creatorName: creatorNames.get(game.id),
           ...(canPlay ? {} : { repo: null, ownerId: '' }),
@@ -299,7 +298,6 @@ const routes = new Hono<ApiBindings>()
           lastPlayedAt: playedAt.get(game.id) ?? null,
           live: live.has(game.id),
         });
-        return listArt(directCardMedia(c, cardBuildIds.get(game.id), answer));
       }),
     );
     return c.json({ games: responseGames });
@@ -336,7 +334,7 @@ const routes = new Hono<ApiBindings>()
       game.releaseState === 'coming_soon'
         ? { ...publicCardMedia(game.id, card, apiOrigin), ...editorGallery(viewerMedia) }
         : viewerMedia;
-    const answer = await withCdnMedia(c.get('deps'), {
+    return directCardJson(c, cardBuilds[0]?.buildId, {
       ...gameResponse(game, c.get('deps').db),
       creatorName: gameCreatorName(c.get('deps').db, game),
       canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
@@ -353,7 +351,6 @@ const routes = new Hono<ApiBindings>()
       ...creationLook(c.get('deps').db, game),
       stats: gameStats(c.get('deps').db, [game]).get(game.id),
     });
-    return directCardJson(c, cardBuilds[0]?.buildId, answer);
   })
   // Every shareable `/play/<ref>` link lands here: the current slug, a slug the game has outgrown, or its id.
   .get('/games/resolve/:ref', (c) => {

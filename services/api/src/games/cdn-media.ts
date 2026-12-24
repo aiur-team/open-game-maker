@@ -3,6 +3,7 @@ import { createReadStream } from 'node:fs';
 import { extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
+import { loadEnv } from '@ogm/config';
 import type { SlotId, ViewportId } from '@ogm/contracts';
 import { buildDir, resolveFile } from '@ogm/games-host/layout';
 
@@ -60,13 +61,18 @@ const ART = [
 ] as const;
 type Art = Pick<GameMedia, (typeof ART)[number]>;
 
+const workerOrigin = (deps: AppDeps): string | undefined =>
+  deps.config.gamesCdnOrigin ??
+  loadEnv('api', { OGM_GAMES_CDN_ORIGIN: { kind: 'url', required: false } }).OGM_GAMES_CDN_ORIGIN;
+
 /**
  * Studio: a game's pictures and trailer from the games Worker, each under its hash, so that a new build with the same
  * picture keeps its address. The caller has checked that the user may see them. A file that the Worker does not have yet
  * keeps its address on this host.
  */
 export async function withCdnMedia<T extends { id: string }>(deps: AppDeps, game: T): Promise<T> {
-  const { gamesCdnOrigin, gamesRoot, production } = deps.config;
+  const { gamesRoot, production } = deps.config;
+  const gamesCdnOrigin = workerOrigin(deps);
   const secret = playTokenSecret(deps);
   const card = !production && gamesCdnOrigin && secret && storedCards(deps.db, [game.id]).get(game.id);
   if (!card) return game;
