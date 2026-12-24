@@ -31,11 +31,13 @@ import {
   listSince,
   newMessageId,
   shownInChat,
+  shownText,
   toMessage,
   type ChatRow,
 } from './store.js';
 import { createChatHub, formatChatFrame, type ChatHub } from './stream.js';
-import { answerTask } from '../game-conversation/task-turns.js';
+import { hasNoLimit, requireRate } from '../game-conversation/limits.js';
+import { answerTask, getsTaskAnswer } from '../game-conversation/task-turns.js';
 import { allowsMeteredDispatch } from '../gameplay/policy.js';
 import { getNarrationRenderer } from '../narration/render.js';
 import { acceptDraftMessage } from '../new-game/draft-turns.js';
@@ -149,7 +151,7 @@ function allow(window: Map<string, number[]>, key: string, limit: number, now = 
 // Creator rows carry their attachments; other rows never do, so they skip the lookup.
 function messageOf(deps: AppDeps, row: ChatRow, origin: string) {
   const attachments = row.actor === 'creator' ? messageAttachments(deps.sqlite, row.id).map(toChatAttachment) : [];
-  return toMessage(row, origin, attachments);
+  return toMessage({ ...row, text: shownText(deps.sqlite, row) }, origin, attachments);
 }
 
 function chatStream(c: Context<ApiBindings>, job: ChatJob, since: number) {
@@ -288,6 +290,12 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     const runtime = getChatRuntime(deps);
     if (!allow(runtime.posts, job.jobId, POSTS_PER_MINUTE)) throw new HttpError(429, 'rate_limited');
+    const principal = requirePrincipal(c, ['user']);
+    const { userId } = principal;
+    // Playing never spends model time, so a message from a game's own page is delivered but gets no answer here.
+    const answered = allowsMeteredDispatch(c) && getsTaskAnswer(deps, userId, job.jobId);
+    // An answer costs as much here as in the game's other chats, so a page that sends by itself waits here too.
+    if (answered && hasNoLimit(deps, principal)) requireRate(deps, 'burst', userId);
 
     const { row, attachments } = deps.sqlite.transaction(() => {
       requireDraftChatOpen(deps.db, job.jobId);
@@ -299,7 +307,7 @@ export default new Hono<ApiBindings>()
           : claimAttachments(deps.sqlite, {
               ids: body.attachments,
               jobId: job.jobId,
-              creatorId: requirePrincipal(c, ['user']).userId,
+              creatorId: userId,
               messageId: id,
             });
       const inserted = insertChatRow(deps.sqlite, {
@@ -329,10 +337,7 @@ export default new Hono<ApiBindings>()
       .catch((error: unknown) => {
         deps.log({ event: 'chat-mirror-error', jobId: job.jobId, error: (error as Error).name });
       });
-    // Playing never spends model time, so a message from a game's own page is delivered but gets no answer here.
-    const answering = allowsMeteredDispatch(c)
-      ? answerTask(deps, requirePrincipal(c, ['user']).userId, row)
-      : undefined;
+    const answering = answered ? answerTask(deps, userId, row) : undefined;
     const message = await toMessage(row, resourceOrigin(deps.config, c.req.raw), attachments.map(toChatAttachment));
     // `answering` is the id of the reply on its way, so the chat can show one is coming.
     return c.json({ ...message, ...(answering ? { answering } : {}) }, 201);

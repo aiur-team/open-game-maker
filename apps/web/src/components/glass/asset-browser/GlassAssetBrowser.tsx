@@ -1,11 +1,12 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { apiMediaProps } from '../../../lib/api/origin';
 import { CatalogueIcon } from '../CatalogueIcon';
+import { CatalogueSearch } from '../CatalogueSearch';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassToast } from '../GlassChrome';
 import { GlassSegmented } from '../GlassForms';
 import { activateGlassOnEnter } from '../activation';
-import { BrowserAssetCard, BrowserCategoryCard, BrowserDislikeSheet } from './AssetBrowserCards';
+import { BrowserAssetCard, BrowserCategoryCard } from './AssetBrowserCards';
 import { AssetBrowserCardGroup } from './AssetBrowserCardGroup';
 import { AssetBrowserTracks } from './AssetBrowserTracks';
 import { AssetBrowserSelection } from './AssetBrowserSelection';
@@ -32,6 +33,7 @@ export function GlassAssetBrowser({
   game,
   scope = 'allowed',
   onScopeChange,
+  search,
   breadcrumbs,
   categories,
   groups,
@@ -45,7 +47,6 @@ export function GlassAssetBrowser({
   reviewQueue,
   reviewTotals,
   ratings,
-  draftReviews,
   onSelectionNote,
   packs,
   facet,
@@ -54,9 +55,7 @@ export function GlassAssetBrowser({
   onToggle,
   onClear,
   selectionVote,
-  onRestore,
-  onAttach,
-  pick,
+  done,
   onOpenAsset,
   loadWaveform,
   status,
@@ -66,7 +65,6 @@ export function GlassAssetBrowser({
   const [showFilter, setShowFilter] = useState(false);
   const closeFilter = useCallback(() => setShowFilter(false), []);
   const filterRef = useRef<HTMLButtonElement>(null);
-  const [disliked, setDisliked] = useState<AssetBrowserItem>();
   const [review, setReview] = useState<{ details: AssetBrowserReview; anchor: HTMLElement }>();
   const openReview = (details: AssetBrowserReview, anchor: HTMLElement) => setReview({ details, anchor });
   const selectedIds = useMemo(() => new Set(selected.map((item) => item.id)), [selected]);
@@ -85,8 +83,7 @@ export function GlassAssetBrowser({
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [pathKey]);
 
-  const hasReviews =
-    draftReviews && !!reviewTotals && reviewTotals.up + reviewTotals.down + (reviewTotals.notes ?? 0) > 0;
+  const hasReviews = !!reviewTotals && reviewTotals.up + reviewTotals.down + reviewTotals.notes > 0;
   const assetCard = (item: AssetBrowserItem) => (
     <BrowserAssetCard
       key={item.id}
@@ -94,8 +91,7 @@ export function GlassAssetBrowser({
       selected={selectedIds.has(item.id)}
       onToggle={() => onToggle(item)}
       onOpen={onOpenAsset ? () => onOpenAsset(item) : undefined}
-      onDisliked={() => setDisliked(item)}
-      review={itemReview?.(item)}
+      review={itemReview(item)}
       onReview={openReview}
     />
   );
@@ -107,19 +103,24 @@ export function GlassAssetBrowser({
       data-audio-layout={audioLayout || undefined}
       onKeyDown={activateGlassOnEnter}
     >
-      {game && (
+      {(game || search) && (
         <div className="asset-browser-context">
-          <span className="asset-browser-game" data-coming-soon-logo={game.comingSoonLogo || undefined}>
-            {game.image && <img {...apiMediaProps(game.image)} alt="" />}
-            <span>{game.name}</span>
-          </span>
-          <GlassSegmented
-            label="Which assets"
-            value={scope}
-            options={scopeOptions}
-            disabled={!onScopeChange}
-            onValueChange={(value) => onScopeChange?.(value === 'all' ? 'all' : 'allowed')}
-          />
+          {game && (
+            <span className="asset-browser-game" data-coming-soon-logo={game.comingSoonLogo || undefined}>
+              {game.image && <img {...apiMediaProps(game.image)} alt="" />}
+              <span>{game.name}</span>
+            </span>
+          )}
+          {search && <CatalogueSearch {...search} />}
+          {game && (
+            <GlassSegmented
+              label="Which assets"
+              value={scope}
+              options={scopeOptions}
+              disabled={!onScopeChange}
+              onValueChange={(value) => onScopeChange?.(value === 'all' ? 'all' : 'allowed')}
+            />
+          )}
         </div>
       )}
       <div className="asset-browser-results">
@@ -182,7 +183,7 @@ export function GlassAssetBrowser({
           <div
             className="asset-browser-body"
             ref={bodyRef}
-            data-selection={!!(selected.length || reviewQueue?.count || hasReviews)}
+            data-selection={!!(selected.length || reviewQueue || hasReviews)}
           >
             {view ? (
               <AssetBrowserViewHead view={view} onReview={openReview} />
@@ -218,9 +219,8 @@ export function GlassAssetBrowser({
                 selected={selectedIds}
                 onToggle={onToggle}
                 onOpenAsset={onOpenAsset}
-                onDisliked={setDisliked}
                 itemReview={itemReview}
-                onReview={itemReview ? openReview : undefined}
+                onReview={openReview}
                 loadWaveform={loadWaveform}
               />
             )}
@@ -234,31 +234,15 @@ export function GlassAssetBrowser({
           reviewQueue,
           reviewTotals,
           ratings,
-          draftReviews,
           onClear,
           selectionVote,
           onSelectionNote,
-          onAttach,
-          pick,
+          done,
           audioLayout,
           openReview,
         }}
       />
       {notice && <GlassToast className="asset-browser-toast">{notice}</GlassToast>}
-      {disliked && (
-        <BrowserDislikeSheet
-          item={disliked}
-          onClose={() => setDisliked(undefined)}
-          onAllow={
-            onRestore
-              ? () => {
-                  onRestore([disliked]);
-                  setDisliked(undefined);
-                }
-              : undefined
-          }
-        />
-      )}
       {showFilter && (packs || siblings) && (
         <AssetBrowserFilterSheet packs={packs} siblings={siblings} trigger={filterRef} onClose={closeFilter} />
       )}

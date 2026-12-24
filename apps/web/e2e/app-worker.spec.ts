@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { connect as tlsConnect } from 'node:tls';
 
 import {
   chromium,
@@ -15,6 +17,7 @@ import {
 } from '@playwright/test';
 
 import { checkApp } from '../tools/check-app.mjs';
+import { checkGame, openGame } from '../tools/check-game.mjs';
 import { BUILD_SHA, REAL_GAME, startDirectOriginSystem } from './support/direct-origin-system';
 import { launchArgs } from './support/gpu';
 
@@ -48,11 +51,11 @@ const showEmailForm = (page: Page) =>
   page.route('**/auth/providers', (route) => route.fulfill({ json: { providers: ['magic-link', 'passkey'] } }));
 
 /** Ask for a sign-in email on the app and read it. */
-async function requestEmail(page: Page, stack: Stack): Promise<string> {
+async function requestEmail(page: Page, stack: Stack, email = 'player@example.test'): Promise<string> {
   const sent = stack.system.outbox().length;
   await showEmailForm(page);
   await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
-  await page.getByLabel('Email').fill('player@example.test');
+  await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Send sign-in link' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   return stack.system.outbox()[sent]?.text ?? '';
@@ -73,8 +76,8 @@ async function finishSignIn(page: Page, stack: Stack, answer: 'Add a passkey' | 
   }
 }
 
-async function signInWithLink(page: Page, stack: Stack) {
-  const link = (await requestEmail(page, stack)).match(/https?:\/\/\S+/u)?.[0];
+async function signInWithLink(page: Page, stack: Stack, email?: string) {
+  const link = (await requestEmail(page, stack, email)).match(/https?:\/\/\S+/u)?.[0];
   if (!link) throw new Error('No email link in the test outbox');
   expect(new URL(link).origin).toBe(stack.appOrigin);
   await page.goto(link, { waitUntil: 'domcontentloaded' });
@@ -189,6 +192,120 @@ test('the public app reads /api and /auth on its origin and every asset byte fro
   } finally {
     await testInfo.attach('request log', { body: log.join('\n'), contentType: 'text/plain' });
     await writeFile(testInfo.outputPath('request-log.txt'), log.join('\n'));
+  }
+});
+
+/** The test game belongs to the first account that signs in. Players and owners take different ways into a game. */
+const accounts = { owner: 'player@example.test', player: 'peer@example.test' };
+type Who = keyof typeof accounts;
+const sessions: Partial<Record<Who, { name: string; value: string }>> = {};
+async function signedIn(who: Who) {
+  if (sessions[who]) return sessions[who];
+  const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
+  try {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
+    await signInWithLink(await context.newPage(), stack, accounts[who]);
+    const { name, value } = (await sessionCookies(context, stack))[0]!;
+    return (sessions[who] = { name, value });
+  } finally {
+    await browser.close();
+  }
+}
+
+/** Chromium keeps no file from a server whose certificate it only tolerates. This names the edge's key as a good one. */
+const trustEdge = () =>
+  new Promise<string>((resolve, reject) => {
+    const socket = tlsConnect({ host: '127.0.0.1', port: stack.edgePort, rejectUnauthorized: false }, () => {
+      const key = socket.getPeerX509Certificate()!.publicKey.export({ type: 'spki', format: 'der' });
+      socket.destroy();
+      resolve(`--ignore-certificate-errors-spki-list=${createHash('sha256').update(key).digest('base64')}`);
+    }).once('error', reject);
+  });
+
+/** The check that ogm-railway-deploy runs before a new API stays (#3308), on the test game. Returns what it said. */
+async function deployCheck(who: Who = 'player', openMs?: number): Promise<string[]> {
+  await signedIn('owner');
+  const { gameId } = await stack.publishGame();
+  const said: string[] = [];
+  const check = checkGame({
+    origin: stack.appOrigin,
+    game: gameId,
+    cookie: await signedIn(who),
+    delivery: true,
+    launch: { args: [...launchArgs(), await trustEdge()], proxy: viaEdge() },
+    openMs,
+    limitMs: REAL_GAME ? 400_000 : 100_000,
+    picture: test.info().outputPath(`${who}.png`),
+    say: (line: string) => said.push(line),
+  });
+  await check.catch((error: Error) => {
+    throw new Error([`${who}: ${error.message}`, ...said].join('\n'));
+  });
+  return said;
+}
+
+/** A shared link and an email invitation name no mode. Production has only the live version to open (#3723). */
+async function openSharedLink(who: Who) {
+  const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
+  try {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
+    await context.addCookies([{ ...(await signedIn(who)), url: stack.appOrigin }]);
+    const address = `${stack.appOrigin}/g/${(await stack.publishGame()).gameId}`;
+    await openGame(await context.newPage(), address, 60_000, (said: string) => new Error(`${who}: ${said}`));
+  } finally {
+    await browser.close();
+  }
+}
+
+// Runs before anything uploads the game: until then its files come through the API.
+test('the deploy check plays a game, and refuses one that comes through the API or does not open', async () => {
+  test.setTimeout(REAL_GAME ? 1_500_000 : 480_000);
+  await expect(deployCheck()).rejects.toThrow('a game file came through the API');
+  await stack.uploadGame();
+  const plays = [
+    expect.stringMatching(/^PASS the game opens/u),
+    'PASS it draws a picture',
+    expect.stringMatching(/^PASS it answers/u),
+    expect.stringMatching(/^files: \d+ from https:\/\/app\.ogm\.test:\d+, \d+ from https:\/\/games\.ogm\.test:\d+ \(/u),
+    'PASS no file came through the API, and hashed files are kept for good',
+    expect.stringMatching(/^PASS a second visit downloads /u),
+  ];
+  // A real game's loading picture still comes through the studio's API (#3723).
+  if (!REAL_GAME) expect(await deployCheck()).toEqual(plays);
+  const back = await stack.switchToProductionApi();
+  try {
+    // Production opens a game only once the studio has stored the design of its live version (#3723).
+    await expect(deployCheck('player', 60_000)).rejects.toThrow(
+      /the game does not open: .*refused: HTTP 404 \/api\/v1\//u,
+    );
+    await stack.system.storePublishedDesigns();
+    expect(await deployCheck()).toEqual(plays);
+    expect(await deployCheck('owner')).toEqual(plays);
+    await openSharedLink('player');
+    await openSharedLink('owner');
+  } finally {
+    await back();
+  }
+});
+
+test('a published game opens and plays with the API from its Railway image', async () => {
+  // eslint-disable-next-line no-restricted-properties
+  test.skip(!process.env.OGM_DELIVERY_DRY_RUN, 'ops/bin/ogm-delivery-dry-run runs this: it builds two images');
+  test.setTimeout(900_000);
+  // Both accounts, the published game and its design have to be in the copy of the data.
+  await signedIn('owner');
+  await signedIn('player');
+  await stack.publishGame();
+  await stack.uploadGame();
+  await stack.system.storePublishedDesigns();
+  const back = await stack.switchToProductionApi(true);
+  try {
+    await deployCheck('player');
+    await deployCheck('owner');
+    await openSharedLink('player');
+    await openSharedLink('owner');
+  } finally {
+    await back();
   }
 });
 

@@ -6,6 +6,8 @@ import type { SaveContext } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
+import { roomNote } from '../../features/room/RoomEntry';
+import type { RoomSessionSnapshot } from '../../features/room/session';
 import { useGameSettings } from '../../features/settings/useGameSettings';
 import { pushToast } from '../../lib/notify/slice';
 import { Icon } from '../../components/Icon';
@@ -50,9 +52,7 @@ type PlatformHudProps = {
   paused: boolean;
   resumeDisabled?: boolean;
   checkpointing?: boolean;
-  pauseName?: string;
-  resumeAt?: number;
-  serverOffsetMs?: number;
+  room?: RoomSessionSnapshot;
   saveContext: SaveContext;
   saves: boolean;
   manualSaveSlots?: boolean;
@@ -75,7 +75,7 @@ type PlatformHudProps = {
   /** Starts the game over from a fresh frame; absent in room play, where one player cannot restart the match. */
   onRestart?(): void;
   onEdit?(): void;
-  editDisabled?: boolean;
+  editDisabled?: boolean | string;
   playerOnly?: boolean;
   hideDownload?: boolean;
   /** Receives the More page's container, where the studio menu shows the rest of the actions. */
@@ -110,9 +110,7 @@ export function PlatformHud({
   paused,
   resumeDisabled,
   checkpointing = false,
-  pauseName,
-  resumeAt,
-  serverOffsetMs = 0,
+  room,
   saveContext,
   saves,
   manualSaveSlots = false,
@@ -168,6 +166,8 @@ export function PlatformHud({
   );
   const [credits, setCredits] = useState<CreditsDocument>();
   const [creditsFailed, setCreditsFailed] = useState(false);
+  const resumeAt = room?.matchPause?.resumeAt;
+  const serverOffsetMs = room?.serverOffsetMs ?? 0;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!resumeAt) return;
@@ -404,8 +404,7 @@ export function PlatformHud({
     body = (
       <>
         <CreditsList lines={frame.state().manifest?.credits} packs={credits?.packs} />
-        {credits === undefined && !creditsFailed ? <p className="mf-note">Loading…</p> : null}
-        {creditsFailed ? <p role="alert">Unavailable</p> : null}
+        {creditsFailed ? <p role="alert">Unavailable</p> : credits ? null : <p className="mf-note">Loading…</p>}
       </>
     );
 
@@ -516,11 +515,12 @@ export function PlatformHud({
             title={page === 'pause' ? (gameTitle ?? label) : (title ?? label)}
             onBack={page === 'pause' ? undefined : back}
             backRef={backRef}
+            moreLabel={page === 'credits' ? 'Show more credits' : undefined}
             onKeyDown={page === 'more' ? undefined : handleMenuKeyDown}
           >
             {page === 'pause' ? (
               <PlayRoot
-                pauseName={pauseName}
+                note={roomNote(room, gameTitle ?? '')}
                 countdown={resumeAt ? Math.max(1, Math.ceil((resumeAt - (now + serverOffsetMs)) / 1000)) : undefined}
                 settings={settings}
                 onSettings={update}

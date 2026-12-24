@@ -1,15 +1,11 @@
 import { apiMediaProps } from '../../lib/api/origin';
 import { useState } from 'react';
-import type { MemberJob } from '@ogm/contracts';
 import { Link } from 'react-router';
 import { commandSource, type ReviewCommand } from './review-command';
-import { openConversation } from '../build-chat/conversation';
-import { TicketConversation } from './TicketConversation';
-import { TicketDetail } from './TicketDetail';
+import { TicketConversation, type ConversationTarget } from './TicketConversation';
 import { BuildOrder } from './BuildOrder';
 import { GlassButton, GlassDialog, GlassMenuItem, GlassOrb, GlassPane } from '../../components/glass';
 import type { PastTicket } from './usePastTickets';
-import type { ConversationTarget } from './TicketConversation';
 import type { WorkerReview } from './useWorkerReviews';
 import type { FinishedWorker } from './useWorkerFinishes';
 import { useNotify, type Update } from '../../lib/notify/slice';
@@ -49,7 +45,6 @@ type PanelProps = {
   historyError?: boolean;
   historyLoading?: boolean;
   creatorId?: string;
-  jobs?: readonly MemberJob[];
   finished?: readonly FinishedWorker[];
 };
 export function BuildPanel({
@@ -58,7 +53,6 @@ export function BuildPanel({
   historyError,
   historyLoading,
   creatorId,
-  jobs = [],
   finished = [],
   id,
   gameId,
@@ -70,7 +64,6 @@ export function BuildPanel({
   const [modal, setModal] = useState<'completed' | undefined>();
   const [expandedWorker, setExpandedWorker] = useState<string>();
   const [conversation, setConversation] = useState<ConversationTarget>();
-  const [detail, setDetail] = useState<DetailTarget>();
   const [showBuildOrder, setShowBuildOrder] = useState(false);
   if (showBuildOrder && gameId)
     return (
@@ -152,7 +145,10 @@ export function BuildPanel({
               onToggle={() => setExpandedWorker(expandedWorker === worker.ticket ? undefined : worker.ticket)}
             />
             {expandedWorker === worker.ticket && splitTicket(worker.ticket) && (
-              <GlassButton size="sm" onClick={() => setDetail({ ...splitTicket(worker.ticket)!, title: worker.title })}>
+              <GlassButton
+                size="sm"
+                onClick={() => setConversation({ ...splitTicket(worker.ticket)!, title: worker.title })}
+              >
                 Details
               </GlassButton>
             )}
@@ -190,15 +186,15 @@ export function BuildPanel({
           <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={() => setModal(undefined)}>
             <Icon name="close" />
           </GlassOrb>
-          {historyLoading && <p>Loading completed tickets…</p>}
-          {historyError && <p role="alert">Could not load completed tickets.</p>}
+          {historyLoading && <p>Loading completed tasks…</p>}
+          {historyError && <p role="alert">Could not load completed tasks.</p>}
           <ul className="worker-tracker-list">
             {past.map((ticket) => (
               <li key={`${ticket.gameId}:${ticket.ticket}`}>
                 <GlassMenuItem
                   onClick={() => {
                     setModal(undefined);
-                    setDetail(ticket);
+                    setConversation({ gameId: ticket.gameId, ticket: ticket.ticket, title: ticket.title });
                   }}
                 >
                   {ticket.title} · {ticket.outcome}
@@ -208,29 +204,17 @@ export function BuildPanel({
           </ul>
         </GlassDialog>
       )}
-      {detail && (
-        <TicketDetail
-          gameId={detail.gameId}
-          ticket={detail.ticket}
-          title={detail.title}
-          creatorId={creatorId}
-          onClose={() => setDetail(undefined)}
-          onConversation={() => {
-            const talk = conversationOf(detail, jobs);
-            setDetail(undefined);
-            if (typeof talk === 'string') openConversation(talk);
-            else setConversation(talk);
-          }}
-        />
-      )}
       {conversation && (
-        <TicketConversation creatorId={creatorId} ticket={conversation} onClose={() => setConversation(undefined)} />
+        <TicketConversation
+          creatorId={creatorId}
+          ticket={conversation}
+          initialTab="ticket"
+          onClose={() => setConversation(undefined)}
+        />
       )}
     </GlassPane>
   );
 }
-
-type DetailTarget = { gameId: string; ticket: string; title: string } | PastTicket;
 
 // A worker's ticket is `<gameId>:<ticket>`; one without its game has no detail to open.
 function splitTicket(ticket: string): { gameId: string; ticket: string } | undefined {
@@ -244,16 +228,6 @@ function WorkerRow({ worker, expanded, onToggle }: { worker: WorkerBuild; expand
       <strong>{worker.title}</strong>
     </GlassMenuItem>
   );
-}
-
-// A ticket's conversation from its detail: its job's build chat when a job filed it, else the ticket's own
-// creator-visible discussion, running or closed.
-function conversationOf(target: DetailTarget, jobs: readonly MemberJob[]): string | ConversationTarget {
-  const past = 'outcome' in target ? target : undefined;
-  const job =
-    (past?.jobId ? jobs.find((item) => item.id === past.jobId) : undefined) ??
-    jobs.find((item) => item.gameId === target.gameId && String(item.aiurIssueNumber) === target.ticket);
-  return job?.id ?? target;
 }
 
 export function missingReviewTargets(

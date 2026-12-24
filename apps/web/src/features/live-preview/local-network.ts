@@ -5,11 +5,10 @@ import { useEffect, useState } from 'react';
 const TIMEOUT_MS = 5_000;
 const ANSWER_MS = 1_000;
 
-/** With the words that Chrome 159 shows for its question, the menu and the switch. */
+/** The first one with the words of Chrome 159's own question. Its switch stands behind the icon left of the address. */
 export const LOCAL_NETWORK_WORDS = {
   prompt: 'If your browser asks to access other devices on your local network, choose Allow.',
-  denied:
-    'Your browser blocks this site from your local network. Use the icon left of the address (View site information) to switch Local network on.',
+  denied: 'Your browser blocks your local network. Allow it left of the address.',
 };
 type LocalNetwork = keyof typeof LOCAL_NETWORK_WORDS;
 

@@ -1,0 +1,73 @@
+/* Join.dc.html:16-24 on the board controls in components/glass/glass-board-controls.css. The board is 390x844; its places
+   are kept there, and the gaps above and below the logo shrink on lower screens. The page scrolls when it is taller. */
+.g.ji {
+  position: fixed;
+  inset: 0;
+}
+.ji-town img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(6px) brightness(0.55) saturate(1.1);
+  transform: scale(1.06);
+}
+.ji-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  padding: max(min(70px, 8.4svh), env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.ji-logo {
+  flex: none;
+  width: 240px;
+  height: auto;
+}
+.ji-card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 18px;
+  width: min(100%, 32rem);
+  margin-top: min(134px, 16svh);
+  padding: 24px 20px;
+}
+.ji-card h1 {
+  margin: 0;
+  font: 700 calc(30px * var(--ogm-text-scale, 1)) / 1.1 var(--display);
+  letter-spacing: 0.005em;
+}
+/* The board's buttons here take the page's own text (glass.css:19). */
+.ji-card .btn {
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--body);
+}
+.ji-card .btn.ghost {
+  border-color: var(--rule);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-2);
+}
+.ji-card .auth-error {
+  color: var(--text-danger);
+}
+/* No board shows a phone on its side: logo and card stand beside each other. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .ji-page {
+    flex-direction: row;
+    justify-content: safe center;
+    align-items: safe center;
+    gap: 32px;
+    padding-block: 16px;
+  }
+  .ji-card {
+    width: min(55%, 26rem);
+    margin-block: auto;
+    gap: 12px;
+    padding-block: 18px;
+  }
+}

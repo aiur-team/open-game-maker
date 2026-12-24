@@ -4,306 +4,194 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Open Game Maker</title>
-    <meta name="description" content="Game Factory that Supports Humans: bring human art, agents write code." />
-    <link rel="stylesheet" href="/factory/factory.css" />
-    <link rel="stylesheet" href="/factory/duo-tokens.css" />
-    <link rel="stylesheet" href="/factory/sections.css" />
-    <link rel="stylesheet" href="/factory/responsive.css" />
-    <link rel="stylesheet" href="/factory/site-new.css" />
+    <meta
+      name="description"
+      content="Make open games by talking. Bring your own assets, edit while you play, and play together on any screen."
+    />
+    <link rel="preload" href="/factory/fonts/Geist-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/home/home-v4-1-base.css" />
+    <link rel="stylesheet" href="/home/home-v4-2-cover-to-edit.css" />
+    <link rel="stylesheet" href="/home/home-v4-3-editor-to-screens.css" />
+    <link rel="stylesheet" href="/home/home-v4-4-phone.css" />
+    <style>
+      /* The page around the design (round 8, canvas "Home page v4"): its font, the skip link and the match film's screens. */
+      @font-face {
+        font-family: Geist;
+        src: url(/factory/fonts/Geist-400.woff2) format('woff2');
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      body {
+        margin: 0;
+      }
+      .ow-skip {
+        position: absolute;
+        left: -999px;
+        top: 8px;
+        z-index: 30;
+        padding: 8px 16px;
+        border-radius: 9999px;
+        background: var(--paper);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .ow .ow-skip:focus {
+        left: 16px;
+      }
+      #live .dv-phone canvas {
+        position: absolute;
+        inset: 5px;
+        width: calc(100% - 10px);
+        height: calc(100% - 10px);
+        border-radius: 39px;
+      }
+      #live .dv-phone video {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+      }
+      @container (max-width: 1100px) {
+        #live .dv-phone canvas {
+          inset: 4px;
+          width: calc(100% - 8px);
+          height: calc(100% - 8px);
+          border-radius: 24px;
+        }
+      }
+    </style>
   </head>
-  <body class="site">
-    <a class="skip" href="#main">Skip to content</a>
-    <section class="ns-splash" id="splash">
-      <div class="ns-glow" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-      <img src="/hero/logo.webp" alt="Open Game Maker" />
-      <h1><span>Make open games.</span> <span>Play open games.</span></h1>
-    </section>
-    <main id="main">
-      <div class="factory-run">
-        <div class="factory-nav">
-          <nav aria-label="Main">
-            <a class="brand" href="#top"><img src="/hero/logo.webp" alt="Open Game Maker" /></a>
-            <div class="links">
-              <a href="#create">Create</a><a href="#factory">Factory</a><a href="#editor">Editor</a
-              ><a href="#review">Review</a><a href="#devices">Devices</a><a href="/docs/">Docs</a
-              ><a class="go" href="/signin">Try it</a>
-            </div>
-          </nav>
-        </div>
-        <header class="hero" id="top">
-          <div class="plan" aria-hidden="true"></div>
-          <div class="hero-top">
-            <div>
-              <h2>Game Factory that Supports Humans</h2>
-              <p class="sub">bring human art, agents write code.</p>
-              <div class="acts">
-                <a class="btn dark" href="/signin">Start a game<span class="icon" data-icon="play"></span></a>
-              </div>
-              <p class="access-note">Invite only. Request access.</p>
-            </div>
-            <div class="crate">
-              <img src="/hero/logo.webp" alt="Open Game Maker" />
-            </div>
-          </div>
-          <div class="line" aria-label="The development line: idea, mocks, prototype, review, build, publish">
-            <div class="stations" id="stations"></div>
-            <div class="cargo" id="cargo" aria-hidden="true"></div>
-            <div class="belt" aria-hidden="true">
-              <div class="treads"></div>
-              <div class="rollers" id="rollers"></div>
-            </div>
-          </div>
-        </header>
-
-        <section id="create">
-          <div class="wrap">
-            <div class="sh reveal">
-              <span class="step">1</span>
-              <div><h2>Create a game</h2></div>
-              <div><p>Pick a style family, then pour in the assets you own.</p></div>
-            </div>
-            <div class="molds reveal" id="molds"></div>
-            <div class="press reveal">
-              <div>
-                <ul class="bul" style="margin-bottom: 32px">
-                  <li>
-                    <span class="icon" data-icon="chest"></span
-                    ><span><b>Human-made assets.</b> From Humble, Unity, Unreal and itch, plus map libraries.</span>
-                  </li>
-                  <li>
-                    <span class="icon" data-icon="search"></span
-                    ><span><b>Metadata on every asset.</b> So agents find the right piece first time.</span>
-                  </li>
-                  <li>
-                    <span class="icon" data-icon="build"></span
-                    ><span
-                      ><b>Curated tools.</b> Agents use tools such as Sprite Forge to make and check game art.</span
-                    >
-                  </li>
-                  <li>
-                    <span class="icon" data-icon="admin"></span
-                    ><span
-                      ><b>Licences kept.</b> Rights tracked per asset from intake. No-AI assets never reach image
-                      generation, private assets never ship, credits stay attached.</span
-                    >
-                  </li>
-                </ul>
-                <ol class="feed">
-                  <li>Licence<span class="icon" data-icon="admin"></span></li>
-                  <li>Unpack<span class="icon" data-icon="layers"></span></li>
-                  <li>Catalog<span class="icon" data-icon="games"></span></li>
-                  <li>Previews<span class="icon" data-icon="eye"></span></li>
-                  <li>Tags<span class="icon" data-icon="pencil"></span></li>
-                  <li>Style family<span class="icon" data-icon="brush"></span></li>
-                  <li>Pixel finish<span class="icon" data-icon="pixel"></span></li>
-                  <li>Search card<span class="icon" data-icon="search"></span></li>
-                </ol>
-              </div>
-              <div class="card">
-                <span class="ok">Licence read</span>
-                <div class="pic">
-                  <img src="/factory/assets/kk-sword_a.webp" alt="Sword from KayKit Fantasy Weapons" />
-                </div>
-                <dl class="mono">
-                  <dt>source</dt>
-                  <dd>KayKit Fantasy Weapons</dd>
-                  <dt>licence</dt>
-                  <dd>CC0 1.0</dd>
-                  <dt>kind</dt>
-                  <dd>weapon / sword</dd>
-                  <dt>family</dt>
-                  <dd>low poly</dd>
-                  <dt>views</dt>
-                  <dd>4 angles, 1 sheet</dd>
-                </dl>
-                <div class="chips">
-                  <span>public site ok</span><span>image gen ok</span><span>one handed</span
-                  ><span>pixel finish ready</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="factory" class="floor">
-          <div class="wrap">
-            <div class="sh reveal">
-              <span class="step">2</span>
-              <div><h2>Software factory</h2></div>
-              <div>
-                <ul class="bul">
-                  <li>
-                    <span class="icon" data-icon="agent"></span
-                    ><span><b>Parallel agents.</b> Tickets run in waves; a merge queue lands them.</span>
-                  </li>
-                  <li>
-                    <span class="icon" data-icon="person"></span
-                    ><span><b>Role based.</b> Each station loads its own skills.</span>
-                  </li>
-                </ul>
-                <a class="aiur" href="https://aiur.team">Powered by Aiur<span class="icon" data-icon="link"></span></a>
-              </div>
-            </div>
-            <div class="grid reveal" id="floorgrid" aria-label="Seven role stations and the merge queue"></div>
-            <div class="perks reveal">
-              <div class="perk">
-                <span class="icon" data-icon="hammer"></span>
-                <div>
-                  <b>Agent <code>gm</code> CLI</b
-                  ><span>Each agent gets exactly the skills, tools, libraries and assets its job needs.</span>
-                </div>
-              </div>
-              <div class="perk">
-                <span class="icon" data-icon="chat"></span>
-                <div>
-                  <b>Shared bus</b
-                  ><span>Agents emit and subscribe to events, declare blockers and unblock each other's work.</span>
-                </div>
-              </div>
-              <div class="perk">
-                <span class="icon" data-icon="bots"></span>
-                <div>
-                  <b>Claude and Codex</b><span>Story points route each ticket to the right model size and skills.</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="editor" class="edit">
-          <div class="plan" aria-hidden="true"></div>
-          <div class="wrap">
-            <div class="sh reveal">
-              <span class="step">3</span>
-              <div><h2>Get your hands dirty</h2></div>
-              <div>
-                <ul class="bul">
-                  <li>
-                    <span class="icon" data-icon="edit"></span
-                    ><span><b>An editor with every game.</b> The agents build it alongside the game.</span>
-                  </li>
-                  <li>
-                    <span class="icon" data-icon="map"></span><span><b>Make maps</b> with the agent.</span>
-                  </li>
-                  <li>
-                    <span class="icon" data-icon="settings"></span
-                    ><span><b>Adjust difficulty</b> and tweak the settings that matter for that game.</span>
-                  </li>
-                </ul>
-              </div>
-            </div>
-            <div class="bench reveal">
-              <span class="tape" aria-hidden="true"></span>
-              <div class="laptop">
-                <div class="scr">
-                  <img src="/factory/assets/editor-reference.png" alt="Goblin Cellar editor, still reference" />
-                </div>
-                <div class="base"></div>
-              </div>
-              <div
-                class="phone"
-                style="
-                  display: grid;
-                  place-items: center;
-                  color: white;
-                  font-weight: 700;
-                  text-align: center;
-                  padding: 12px;
-                "
-              >
-                Mobile editor loop pending
-              </div>
-            </div>
-            <p class="quote reveal" style="margin-top: 72px">Don't let agents have all the fun.</p>
-          </div>
-        </section>
-
-        <section id="review">
-          <div class="wrap">
-            <div class="sh reveal">
-              <span class="step">4</span>
-              <div><h2>Continuous review</h2></div>
-              <div>
-                <ul class="bul">
-                  <li>
-                    <span class="icon" data-icon="decisions"></span
-                    ><span><b>Pictures on every option.</b> Decide by looking.</span>
-                  </li>
-                  <li>
-                    <span class="icon" data-icon="send"></span
-                    ><span><b>Picks go straight to the agents.</b> The next round follows.</span>
-                  </li>
-                  <li>
-                    <span class="icon" data-icon="check"></span
-                    ><span><b>Rounds until approved.</b> Then it ships.</span>
-                  </li>
-                </ul>
-              </div>
-            </div>
-            <div class="reveal">
-              <div class="toggle" role="group" aria-label="Orientation">
-                <button type="button" aria-pressed="true" data-set="h">
-                  <span class="ori h" aria-hidden="true"></span>Horizontal
-                </button>
-                <button type="button" aria-pressed="false" data-set="v">
-                  <span class="ori v" aria-hidden="true"></span>Vertical
-                </button>
-              </div>
-              <div class="set h" id="set-h"></div>
-              <div class="set v" id="set-v" hidden></div>
-            </div>
-            <div class="cycle reveal" aria-label="The development line">
-              <span class="k">Idea</span><span>Concept mocks</span><span>Prototype</span><span>Playable review</span
-              ><span>Build</span><span class="k">Publish</span>
-            </div>
-          </div>
-        </section>
-
-        <section id="devices" class="devices">
-          <div class="plan" aria-hidden="true"></div>
-          <div class="wrap">
-            <div class="sh reveal">
-              <span class="step">5</span>
-              <div><h2>Support every device</h2></div>
-              <div>
-                <ul class="bul">
-                  <li>
-                    <span class="icon" data-icon="games"></span
-                    ><span><b>Phone, tablet and desktop.</b> Games receive the live viewport and safe areas.</span>
-                  </li>
-                  <li>
-                    <span class="icon" data-icon="layers"></span
-                    ><span><b>Art as aspect sets.</b> Phone portrait first, then landscape, tablet and desktop.</span>
-                  </li>
-                  <li>
-                    <span class="icon" data-icon="pointer"></span
-                    ><span><b>Touch controls built in.</b> Sticks and buttons with action icons.</span>
-                  </li>
-                  <li>
-                    <span class="icon" data-icon="cloud"></span
-                    ><span><b>Cloud saves.</b> Saves sync to the server every 30 seconds and on pause.</span>
-                  </li>
-                </ul>
-              </div>
-            </div>
-            <div
-              class="desk reveal"
-              id="desk"
-              aria-label="The same scene on a monitor, a laptop, a tablet, and a phone in landscape and portrait"
-            ></div>
-          </div>
-        </section>
+  <body>
+    <div class="ow" data-theme="light">
+      <script>
+        /* Before the first picture: the visitor's own choice, else what their device asks for. */
+        document.currentScript.parentElement.dataset.theme =
+          localStorage.getItem('ogm-site-theme') ??
+          (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      </script>
+      <a class="ow-skip" href="#main">Skip to content</a>
+      <div class="ow-nav-wrap">
+        <nav class="ow-nav" aria-label="Main">
+          <a href="#top"><img src="/hero/logo.webp" width="1388" height="554" alt="Open Game Maker" /></a>
+          <a class="in" href="#create">Create</a><a class="in" href="#editor">Editor</a
+          ><a class="in" href="#factory">Factory</a><a class="in" href="#review">Review</a
+          ><a class="in" href="#devices">Devices</a><a class="in doc" href="/docs/">Docs</a>
+          <button type="button" aria-label="Dark mode" aria-pressed="false">
+            <svg viewBox="0 0 256 256" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M216 152A92 92 0 1 1 104 40a72 72 0 0 0 112 112Z" />
+              </g>
+            </svg>
+          </button>
+          <a class="ow-btn sm go" href="/signin">Try it</a>
+        </nav>
       </div>
-      <section class="ns ns-lt" id="s10">
-        <div class="ns-glow" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-        <div class="ns-wrap">
-          <div class="ns-sh">
-            <span class="ns-step">6</span>
-            <div><h2>Edit while you play</h2></div>
+      <main id="main">
+        <section class="ow-sec s-top" id="top">
+          <div class="ow-field" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="ow-wrap ow-cover">
+            <img src="/hero/logo.webp" width="1388" height="554" alt="Open Game Maker" />
+            <h1>Game Factory that Supports Humans</h1>
+            <p class="sub">Humans bring art, agents bring code</p>
+            <div class="cta">
+              <a class="ow-btn" href="/signin"
+                >Start a game<svg viewBox="0 0 256 256" aria-hidden="true">
+                  <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M80 48v160l128-80Z" />
+                  </g></svg></a
+              ><small>Invite only. <a href="/signin">Request access.</a></small>
+            </div>
+          </div>
+          <div class="ow-line">
+            <ol class="ow-stages">
+              <li><span>Idea</span></li>
+              <li><span>Mocks</span></li>
+              <li><span>Prototype</span></li>
+              <li><span>Review</span></li>
+              <li><span>Build</span></li>
+              <li><span>Publish</span></li>
+            </ol>
+            <div class="ow-belt" aria-hidden="true">
+              <div class="row">
+                <img src="/factory/assets/kk-knight.webp" alt="" /><img
+                  src="/factory/assets/k2-tower.webp"
+                  alt=""
+                /><img src="/factory/assets/k2-slime.webp" class="k2" alt="" style="width: 97px" /><img
+                  src="/factory/assets/kk-chest_gold.webp"
+                  alt=""
+                /><img src="/factory/assets/k2-bee.webp" class="k2" alt="" style="width: 97px" /><img
+                  src="/factory/assets/px-wizard.png"
+                  class="px"
+                  alt=""
+                /><img src="/factory/assets/k2-house.webp" alt="" /><img
+                  src="/factory/assets/k2-hero-pink.webp"
+                  class="k2"
+                  alt=""
+                  style="width: 66px"
+                /><img src="/factory/assets/kk-skeleton.webp" alt="" /><img
+                  src="/factory/assets/kk-barrel_large_decorated.webp"
+                  alt=""
+                /><img src="/factory/assets/k2-hero.webp" class="k2" alt="" style="width: 66px" /><img
+                  src="/factory/assets/kk-tower.webp"
+                  alt=""
+                /><img src="/factory/assets/k2-snail.webp" class="k2" alt="" style="width: 97px" /><img
+                  src="/factory/assets/px-demon.png"
+                  class="px"
+                  alt=""
+                /><img src="/factory/assets/k2-house.webp" alt="" /><img
+                  src="/factory/assets/px-knight.png"
+                  class="px"
+                  alt=""
+                /><img src="/factory/assets/kk-knight.webp" alt="" /><img
+                  src="/factory/assets/k2-tower.webp"
+                  alt=""
+                /><img src="/factory/assets/k2-slime.webp" class="k2" alt="" style="width: 97px" /><img
+                  src="/factory/assets/kk-chest_gold.webp"
+                  alt=""
+                /><img src="/factory/assets/k2-bee.webp" class="k2" alt="" style="width: 97px" /><img
+                  src="/factory/assets/px-wizard.png"
+                  class="px"
+                  alt=""
+                /><img src="/factory/assets/k2-house.webp" alt="" /><img
+                  src="/factory/assets/k2-hero-pink.webp"
+                  class="k2"
+                  alt=""
+                  style="width: 66px"
+                /><img src="/factory/assets/kk-skeleton.webp" alt="" /><img
+                  src="/factory/assets/kk-barrel_large_decorated.webp"
+                  alt=""
+                /><img src="/factory/assets/k2-hero.webp" class="k2" alt="" style="width: 66px" /><img
+                  src="/factory/assets/kk-tower.webp"
+                  alt=""
+                /><img src="/factory/assets/k2-snail.webp" class="k2" alt="" style="width: 97px" /><img
+                  src="/factory/assets/px-demon.png"
+                  class="px"
+                  alt=""
+                /><img src="/factory/assets/k2-house.webp" alt="" /><img
+                  src="/factory/assets/px-knight.png"
+                  class="px"
+                  alt=""
+                />
+              </div>
+              <div class="track"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="ow-sec s-create" id="create">
+          <div class="ow-field" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="ow-wrap c-grid">
             <div>
-              <ul class="ns-bul">
-                <li>
-                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+              <div class="ow-head">
+                <span class="ow-num" aria-hidden="true">1</span>
+                <div>
+                  <h2>Create a game</h2>
+                  <p class="lead">Pick a style, then say what you want to play.</p>
+                </div>
+              </div>
+              <ul class="c-styles">
+                <li class="">
+                  <svg viewBox="0 0 256 256" aria-hidden="true">
                     <g
                       fill="none"
                       stroke="currentColor"
@@ -311,13 +199,618 @@
                       stroke-linecap="round"
                       stroke-linejoin="round"
                     >
-                      <path d="m48 176-8 40 40-8L200 88l-32-32Z" />
-                      <path d="m144 80 32 32" />
+                      <path d="m32 96 96-56 96 56-96 56Z" />
+                      <path d="m32 144 96 56 96-56" />
                     </g></svg
-                  ><span>Jump from play to edit in the same game.</span>
+                  ><span>Isometric pixel</span>
                 </li>
-                <li>
-                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <li class="">
+                  <svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="40" y="40" width="176" height="176" rx="8" />
+                      <path d="M40 98h176M40 156h176M98 40v176M156 40v176" />
+                    </g></svg
+                  ><span>3D to pixel</span>
+                </li>
+                <li class="on">
+                  <svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <circle cx="64" cy="192" r="20" />
+                      <circle cx="192" cy="176" r="20" />
+                      <circle cx="128" cy="56" r="20" />
+                      <path d="M76 174 118 74M140 74l44 84M84 190l88-12" />
+                    </g></svg
+                  ><span>Low poly</span>
+                </li>
+                <li class="">
+                  <svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <circle cx="128" cy="128" r="96" />
+                      <path d="M88 152c20 24 60 24 80 0M96 108h.5M160 108h.5" />
+                    </g></svg
+                  ><span>Cartoon</span>
+                </li>
+                <li class="">
+                  <svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M48 208h160M152 48l40 40-104 104H48v-40Z" />
+                    </g></svg
+                  ><span>Sketch</span>
+                </li>
+              </ul>
+              <div class="c-row">
+                <ul class="ow-parts">
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M45 192 32 224l48-16a96 96 0 1 0-35-16Z" />
+                        </g></svg></span
+                    ><span>The agent asks when it needs a choice.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M32 80 128 32l96 48v96l-96 48-96-48Z" />
+                          <path d="m32 80 96 48 96-48M128 128v96" />
+                        </g></svg></span
+                    ><span>Human-made assets from Humble, Unity, Unreal and itch.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <circle cx="112" cy="112" r="72" />
+                          <path d="m168 168 56 56" />
+                        </g></svg></span
+                    ><span>Every asset carries its details, so agents find the right piece.</span>
+                  </li>
+                </ul>
+                <div class="c-spec">
+                  <img
+                    src="/factory/assets/kk-sword_a.webp"
+                    width="78"
+                    height="256"
+                    alt="Sword from KayKit Fantasy Weapons"
+                  />
+                  <dl>
+                    <dt>source</dt>
+                    <dd>KayKit Fantasy Weapons</dd>
+                    <dt>licence</dt>
+                    <dd>CC0 1.0</dd>
+                    <dt>kind</dt>
+                    <dd>weapon / sword</dd>
+                    <dt>style</dt>
+                    <dd>low poly</dd>
+                  </dl>
+                </div>
+              </div>
+            </div>
+            <div class="dv-phone c-phone">
+              <img
+                src="/home/talk-816.webp"
+                srcset="/home/talk-320.webp 320w, /home/talk-640.webp 640w, /home/talk-816.webp 816w"
+                sizes="(max-width: 1100px) 300px, 380px"
+                loading="lazy"
+                width="816"
+                height="1766"
+                alt='Talking to the agent on a phone: "I want to make a roguelike adventure multiplayer game in space."'
+              />
+            </div>
+          </div>
+        </section>
+
+        <section class="ow-sec s-assets" id="assets">
+          <div class="ow-field" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="ow-wrap a-grid">
+            <div class="dv-lap">
+              <div class="lid">
+                <img
+                  src="/home/catalogue-2000.webp"
+                  srcset="
+                    /home/catalogue-720.webp   720w,
+                    /home/catalogue-1320.webp 1320w,
+                    /home/catalogue-2000.webp 2000w
+                  "
+                  sizes="(max-width: 1100px) calc(100vw - 40px), 700px"
+                  loading="lazy"
+                  width="2000"
+                  height="1250"
+                  alt="The asset catalogue, open at a pack of low poly characters"
+                />
+              </div>
+              <div class="base"></div>
+            </div>
+            <div>
+              <div class="ow-head">
+                <span class="ow-num" aria-hidden="true">2</span>
+                <div><h2>Bring your own assets</h2></div>
+              </div>
+              <div class="ow-pbox">
+                <img src="/factory/assets/kk-chest_gold.webp" class="ow-buddy" alt="" />
+                <ul class="ow-parts">
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="m32 88 96 48 96-48-96-48Z" />
+                          <path d="m32 136 96 48 96-48M32 184l96 48 96-48" />
+                        </g></svg></span
+                    ><span>Models, sprites, music and sounds in one catalogue.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M128 32v40M128 184v40M32 128h40M184 128h40" />
+                          <path d="m128 96 10 22 22 10-22 10-10 22-10-22-22-10 22-10Z" />
+                        </g></svg></span
+                    ><span>Generate assets that match the rest of your game.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M40 56h176v56c0 72-88 104-88 104S40 184 40 112Z" />
+                          <path d="m92 128 24 24 48-48" />
+                        </g></svg></span
+                    ><span>Every asset keeps its licence and credits.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="ow-sec s-games" id="games">
+          <div class="ow-field" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="ow-wrap g-grid">
+            <div>
+              <div class="ow-head">
+                <span class="ow-num" aria-hidden="true">3</span>
+                <div><h2>Pick a game</h2></div>
+              </div>
+              <div class="ow-pbox">
+                <img src="/factory/assets/kk-knight.webp" class="ow-buddy" alt="" />
+                <ul class="ow-parts">
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <rect x="40" y="40" width="72" height="72" rx="12" />
+                          <rect x="144" y="40" width="72" height="72" rx="12" />
+                          <rect x="40" y="144" width="72" height="72" rx="12" />
+                          <rect x="144" y="144" width="72" height="72" rx="12" />
+                        </g></svg></span
+                    ><span>Play or edit any game from the launcher.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M128 32v128M80 112l48 48 48-48" />
+                          <path d="M40 176v32h176v-32" />
+                        </g></svg></span
+                    ><span>Import an open source game into the engine and play it from the launcher.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path
+                            d="M84 64h88a56 56 0 0 1 54 72l-14 50a28 28 0 0 1-48 10l-26-36h-20l-26 36a28 28 0 0 1-48-10l-14-50a56 56 0 0 1 54-72Z"
+                          />
+                          <path d="M84 104v40M64 124h40M168 116h.5M192 132h.5" />
+                        </g></svg></span
+                    ><span>Play your games on Steam Deck.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div class="dv-phone">
+              <img
+                src="/home/games-816.webp"
+                srcset="/home/games-320.webp 320w, /home/games-640.webp 640w, /home/games-816.webp 816w"
+                sizes="(max-width: 1100px) 300px, 440px"
+                loading="lazy"
+                width="816"
+                height="1766"
+                alt="The games list on a phone: The House of Loki, Goblin Cellar, Blobs VS Blocks and RestoreBound"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section class="ow-sec s-edit" id="edit">
+          <div class="ow-field" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="ow-wrap">
+            <div class="e-top">
+              <div class="ow-head">
+                <span class="ow-num" aria-hidden="true">4</span>
+                <div><h2>Edit while you play</h2></div>
+              </div>
+              <div class="ow-pbox">
+                <img src="/factory/assets/kk-skeleton.webp" class="ow-buddy" alt="" />
+                <ul class="ow-parts">
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M168 40 216 88 96 208H48v-48Z" />
+                          <path d="m136 72 48 48" />
+                        </g></svg></span
+                    ><span>Switch from playing to editing in the same game.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M128 40v176M40 128h176" />
+                        </g></svg></span
+                    ><span>Find a new asset and add it.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M45 192 32 224l48-16a96 96 0 1 0-35-16Z" />
+                        </g></svg></span
+                    ><span>Ask for a change. Agents build it.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div class="dv-lap e-lap">
+              <div class="lid">
+                <img
+                  src="/home/river-2048.webp"
+                  srcset="/home/river-800.webp 800w, /home/river-1440.webp 1440w, /home/river-2048.webp 2048w"
+                  sizes="(max-width: 1100px) calc(100vw - 40px), min(1152px, 100vw - 96px)"
+                  loading="lazy"
+                  width="2048"
+                  height="1280"
+                  alt="Dusk Helm: the hero at the river, in falling leaves and drifting light"
+                />
+              </div>
+              <div class="base"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="ow-sec s-editor" id="editor">
+          <div class="ow-field" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="ow-wrap">
+            <div class="d-grid">
+              <div>
+                <div class="ow-head">
+                  <span class="ow-num" aria-hidden="true">5</span>
+                  <div><h2>Get your hands dirty</h2></div>
+                </div>
+                <div class="ow-pbox">
+                  <img src="/factory/assets/k2-tower.webp" class="ow-buddy" alt="" />
+                  <ul class="ow-parts">
+                    <li>
+                      <span class="ow-ic"
+                        ><svg viewBox="0 0 256 256" aria-hidden="true">
+                          <g
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="16"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          >
+                            <path d="M152 40a56 56 0 0 0-44 82L40 190l26 26 68-68a56 56 0 0 0 82-44l-36 12-30-30Z" />
+                          </g></svg></span
+                      ><span>An editor with every game. The agents build it alongside the game.</span>
+                    </li>
+                    <li>
+                      <span class="ow-ic"
+                        ><svg viewBox="0 0 256 256" aria-hidden="true">
+                          <g
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="16"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          >
+                            <path d="M96 48 32 72v136l64-24 64 24 64-24V48l-64 24Z" />
+                            <path d="M96 48v136M160 72v136" />
+                          </g></svg></span
+                      ><span>Make maps with the agent.</span>
+                    </li>
+                    <li>
+                      <span class="ow-ic"
+                        ><svg viewBox="0 0 256 256" aria-hidden="true">
+                          <g
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="16"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          >
+                            <path d="M48 80h48M144 80h64M48 176h112M208 176h0" />
+                            <circle cx="120" cy="80" r="24" />
+                            <circle cx="184" cy="176" r="24" />
+                          </g></svg></span
+                      ><span>Adjust difficulty and the settings that matter for that game.</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+              <div class="dv-lap">
+                <div class="lid">
+                  <img
+                    src="/home/editor-2000.webp"
+                    srcset="/home/editor-720.webp 720w, /home/editor-1320.webp 1320w, /home/editor-2000.webp 2000w"
+                    sizes="(max-width: 1100px) calc(100vw - 40px), 680px"
+                    loading="lazy"
+                    width="2000"
+                    height="1250"
+                    alt="The Goblin Cellar editor: goblins placed in the arena, the asset catalogue beside it and the message bar below"
+                  />
+                </div>
+                <div class="base"></div>
+              </div>
+            </div>
+            <p class="d-tag">
+              <span>Don't</span> <span>let</span> <span>agents</span> <span>have</span> <span>all</span>
+              <span>the</span> <span>fun.</span>
+            </p>
+          </div>
+        </section>
+
+        <section class="ow-sec s-factory" id="factory">
+          <div class="ow-field" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="ow-wrap">
+            <div class="f-top">
+              <div class="ow-head">
+                <span class="ow-num" aria-hidden="true">6</span>
+                <div><h2>Oversee the Software Factory</h2></div>
+              </div>
+              <div class="ow-pbox">
+                <img src="/factory/assets/kk-tower.webp" class="ow-buddy" alt="" />
+                <ul class="ow-parts">
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <circle cx="72" cy="64" r="24" />
+                          <circle cx="72" cy="192" r="24" />
+                          <circle cx="184" cy="160" r="24" />
+                          <path d="M72 88v80M72 88c0 48 112 24 112 48" />
+                        </g></svg></span
+                    ><span>Agents work in parallel. A merge queue lands their work.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <circle cx="128" cy="96" r="48" />
+                          <path d="M40 216c16-40 48-64 88-64s72 24 88 64" />
+                        </g></svg></span
+                    ><span>One station for each kind of work.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="m112 144 32-32" />
+                          <path d="m136 176-24 24a40 40 0 0 1-56-56l24-24M120 80l24-24a40 40 0 0 1 56 56l-24 24" />
+                        </g></svg></span
+                    ><span><a href="https://aiur.team">Powered by Aiur</a></span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div class="f-board">
+              <div class="f-st" style="--k: #ffc53d; --p: 66%">
+                <b
+                  ><svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M224 32 120 136M96 160c-40 0-48 32-56 64 32-8 64-16 64-56l16-24-24-8Z" />
+                    </g></svg
+                  >Visual</b
+                ><span>pixel finish</span>
+                <div class="bar"></div>
+                <img src="/factory/assets/k2-slime.webp" alt="" style="width: 77px; --fa: 121 / 100" />
+              </div>
+              <div class="f-st" style="--k: #5fe08f; --p: 78%">
+                <b
+                  ><svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M80 48v160l128-80Z" />
+                    </g></svg
+                  >Gameplay</b
+                ><span>combat loop</span>
+                <div class="bar"></div>
+                <img src="/factory/assets/k2-hero-pink.webp" alt="" style="width: 53px; --fa: 133 / 160" />
+              </div>
+              <div class="f-st" style="--k: #6fb8ff; --p: 34%">
+                <b
+                  ><svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M48 96h40l56-48v160l-56-48H48Z" />
+                      <path d="M184 96a48 48 0 0 1 0 64" />
+                    </g></svg
+                  >Audio</b
+                ><span>town voices</span>
+                <div class="bar"></div>
+                <img src="/factory/assets/k2-snail.webp" alt="" style="width: 77px; --fa: 121 / 100" />
+              </div>
+              <div class="f-st" style="--k: #ff7a8a; --p: 88%">
+                <b
+                  ><svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="72" y="72" width="112" height="144" rx="56" />
+                      <path
+                        d="M128 72v144M72 136H32M224 136h-40M80 96 48 72M176 96l32-24M80 184l-32 24M176 184l32 24"
+                      />
+                    </g></svg
+                  >QA</b
+                ><span>phone playtest</span>
+                <div class="bar"></div>
+                <img src="/factory/assets/k2-slime.webp" alt="" style="width: 77px; --fa: 121 / 100" />
+              </div>
+              <div class="f-st" style="--k: #ffa24d; --p: 52%">
+                <b
+                  ><svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="40" y="56" width="176" height="152" rx="8" />
+                      <path d="M40 104h176M104 104v104M152 104v104" />
+                    </g></svg
+                  >Assets</b
+                ><span>asset intake</span>
+                <div class="bar"></div>
+                <img src="/factory/assets/k2-hero.webp" alt="" style="width: 53px; --fa: 133 / 160" />
+              </div>
+              <div class="f-st" style="--k: #5fe08f; --p: 40%">
+                <b
+                  ><svg viewBox="0 0 256 256" aria-hidden="true">
                     <g
                       fill="none"
                       stroke="currentColor"
@@ -328,300 +821,14 @@
                       <path d="M96 48 32 72v136l64-24 64 24 64-24V48l-64 24Z" />
                       <path d="M96 48v136M160 72v136" />
                     </g></svg
-                  ><span>Pick tiles and props from the game&#39;s packs.</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                    <g
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="16"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <path d="M44 56h168v112H120l-48 40v-40H44Z" />
-                      <path d="M92 112h.01M128 112h.01M164 112h.01" stroke-width="24" />
-                    </g></svg
-                  ><span>Ask for a change. Agents build it.</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-          <div class="ns-row">
-            <div class="ns-dev" role="img" aria-label="Editor">
-              <div class="ns-scr" data-screen="paired-phone">
-                <img src="/step6-phone-edit.webp" loading="lazy" alt="" />
+                  >Setting</b
+                ><span>forest edge</span>
+                <div class="bar"></div>
+                <img src="/factory/assets/k2-hero.webp" alt="" style="width: 53px; --fa: 133 / 160" />
               </div>
-            </div>
-            <div class="ns-dev" role="img" aria-label="Editor picks">
-              <div class="ns-scr" data-screen="paired-phone">
-                <img src="/step6-phone-picks.webp" loading="lazy" alt="" />
-              </div>
-            </div>
-            <div class="ns-lap" role="img" aria-label="Editor, desktop">
-              <div class="ns-scr" data-screen="wide-laptop">
-                <img src="/step6-desktop-edit.webp" loading="lazy" alt="" />
-              </div>
-              <div class="ns-base"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="ns ns-y" id="s6">
-        <div class="ns-wrap">
-          <div class="ns-sh">
-            <span class="ns-step">7</span>
-            <div><h2>Play together, live</h2></div>
-            <div>
-              <ul class="ns-bul">
-                <li><span class="icon" data-icon="person"></span><span>Rooms for up to 4 players.</span></li>
-                <li><span class="icon" data-icon="games"></span><span>Every board in sync.</span></li>
-                <li><span class="icon" data-icon="play"></span><span>Drop out, jump back in.</span></li>
-              </ul>
-            </div>
-          </div>
-          <div
-            class="ns-duo"
-            id="duo"
-            role="img"
-            aria-label="Two Blobs VS Blocks screens. Playback shows Player 1 sending trash in a match against the CPU."
-          >
-            <svg class="ns-pipe" viewBox="0 0 1000 1200" aria-hidden="true">
-              <defs>
-                <filter id="goo-f">
-                  <feGaussianBlur in="SourceGraphic" stdDeviation="9" />
-                  <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 28 -12" />
-                </filter>
-                <radialGradient id="goo-g" cx="0.35" cy="0.3" r="0.75">
-                  <stop offset="0" stop-color="var(--duo-goo-light)" />
-                  <stop offset="0.45" stop-color="var(--duo-goo-middle)" />
-                  <stop offset="1" stop-color="var(--duo-goo-dark)" />
-                </radialGradient>
-              </defs>
-              <path class="edge" d="M240 290V190a80 80 0 0 1 80-80h360a80 80 0 0 1 80 80v100" />
-              <path class="glass" id="pipe-path" d="M240 290V190a80 80 0 0 1 80-80h360a80 80 0 0 1 80 80v100" />
-              <g class="goo" id="goo">
-                <circle cx="500" cy="110" r="26" />
-                <circle cx="462" cy="110" r="18" />
-                <circle cx="434" cy="110" r="11" />
-              </g>
-              <path class="shine" d="M222 290V190a98 98 0 0 1 98-98h360a98 98 0 0 1 98 98v100" />
-              <g class="joint">
-                <rect x="186" y="262" width="108" height="36" rx="8" />
-                <rect x="706" y="262" width="108" height="36" rx="8" />
-                <rect x="372" y="62" width="32" height="96" rx="8" />
-                <rect x="596" y="62" width="32" height="96" rx="8" />
-              </g>
-              <g class="rivet">
-                <circle cx="206" cy="280" r="6" />
-                <circle cx="274" cy="280" r="6" />
-                <circle cx="726" cy="280" r="6" />
-                <circle cx="794" cy="280" r="6" />
-                <circle cx="388" cy="80" r="6" />
-                <circle cx="388" cy="140" r="6" />
-                <circle cx="612" cy="80" r="6" />
-                <circle cx="612" cy="140" r="6" />
-              </g>
-            </svg>
-            <div class="ns-dev ns-hand p1">
-              <div class="ns-scr">
-                <video muted playsinline preload="metadata" poster="/factory/canvas/blobs-player-one.jpg"></video>
-              </div>
-            </div>
-            <div class="ns-dev ns-hand p2">
-              <div class="ns-scr">
-                <video muted playsinline preload="metadata" poster="/factory/canvas/blobs-player-two.jpg"></video>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section class="ns ns-lt" id="s7">
-        <div class="ns-glow" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-        <div class="ns-wrap">
-          <div class="ns-sh">
-            <span class="ns-step">8</span>
-            <div><h2>Every screen</h2></div>
-            <div>
-              <ul class="ns-bul">
-                <li>
-                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                    <g
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="16"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <rect x="40" y="40" width="72" height="72" rx="12" />
-                      <rect x="144" y="40" width="72" height="72" rx="12" />
-                      <rect x="40" y="144" width="72" height="72" rx="12" />
-                      <rect x="144" y="144" width="72" height="72" rx="12" />
-                    </g></svg
-                  ><span>Phone, tablet and desktop.</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                    <g
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="16"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <path d="m32 176 96 56 96-56" />
-                      <path d="m32 128 96 56 96-56" />
-                      <path d="m32 80 96 56 96-56-96-56Z" />
-                    </g></svg
-                  ><span>Portrait or landscape.</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-          <div class="ns-row">
-            <div class="ns-lapw">
-              <div class="ns-lap" role="img" aria-label="Desktop">
-                <div class="ns-scr" data-screen="laptop">
-                  <img src="/factory/canvas/dusk-helm-desktop.jpg" loading="lazy" alt="" />
-                </div>
-                <div class="ns-base"></div>
-              </div>
-              <img
-                class="ns-pad"
-                src="/factory/canvas/controller.svg"
-                loading="lazy"
-                alt="A game controller in front of the laptop"
-              />
-            </div>
-            <div class="ns-dev ns-tab" role="img" aria-label="Tablet">
-              <div class="ns-scr" data-screen="tablet">
-                <img src="/factory/canvas/dusk-helm-tablet.jpg" loading="lazy" alt="" />
-              </div>
-            </div>
-            <div class="ns-dev ns-portrait" role="img" aria-label="Phone portrait">
-              <div class="ns-scr" data-screen="phone-portrait">
-                <img src="/factory/canvas/dusk-helm-phone-portrait.jpg" loading="lazy" alt="" />
-              </div>
-            </div>
-            <div class="ns-dev" role="img" aria-label="Phone landscape">
-              <div class="ns-scr" data-screen="phone-landscape">
-                <img src="/factory/canvas/dusk-helm-phone-landscape.jpg" loading="lazy" alt="" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section class="ns ns-y" id="s8">
-        <div class="ns-wrap">
-          <div class="ns-sh">
-            <span class="ns-step">9</span>
-            <div><h2>Pick a game</h2></div>
-            <div>
-              <ul class="ns-bul">
-                <li>
-                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                    <g
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="16"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <rect x="40" y="40" width="72" height="72" rx="12" />
-                      <rect x="144" y="40" width="72" height="72" rx="12" />
-                      <rect x="40" y="144" width="72" height="72" rx="12" />
-                      <rect x="144" y="144" width="72" height="72" rx="12" />
-                    </g></svg
-                  ><span>Every game you can play or edit.</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                    <g
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="16"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <path d="M128 56C48 56 16 128 16 128s32 72 112 72 112-72 112-72-32-72-112-72Z" />
-                      <circle cx="128" cy="128" r="40" />
-                    </g></svg
-                  ><span>Trailer, tags and plays up front.</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                    <g
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="16"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <path d="M88 56v144l112-72Z" />
-                    </g></svg
-                  ><span>Play or Edit in one tap.</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-          <div class="ns-row">
-            <div class="ns-dev" role="img" aria-label="Games">
-              <div class="ns-scr" data-screen="games-portrait">
-                <div class="ns-fit">
-                  <img src="/factory/canvas/games-phone.webp" loading="lazy" alt="" />
-                </div>
-              </div>
-            </div>
-            <div class="ns-dev" role="img" aria-label="Games, landscape">
-              <div class="ns-scr" data-screen="games-landscape">
-                <div class="ns-fit">
-                  <img src="/factory/canvas/games-landscape.webp" loading="lazy" alt="" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section class="ns ns-lt" id="s9">
-        <div class="ns-glow" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-        <div class="ns-wrap">
-          <div class="ns-sh">
-            <span class="ns-step">10</span>
-            <div><h2>Every asset you own</h2></div>
-            <div>
-              <ul class="ns-bul">
-                <li>
-                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                    <g
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="16"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <g transform="scale(10.667)" stroke-width="1.5">
-                        <rect x="3" y="9" width="18" height="11" rx="1" />
-                        <path d="M3 9a9 4 0 0 1 18 0M12 12v3" />
-                      </g>
-                    </g></svg
-                  ><span>Bring your own assets.</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-                    <g
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="16"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <path d="M128 216S28 160 28 92a50 50 0 0 1 100-16 50 50 0 0 1 100 16c0 68-100 124-100 124Z" />
-                    </g></svg
-                  ><span>Support human artists, made easy.</span>
-                </li>
-                <li>
-                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+              <div class="f-st" style="--k: #c79bff; --p: 70%">
+                <b
+                  ><svg viewBox="0 0 256 256" aria-hidden="true">
                     <g
                       fill="none"
                       stroke="currentColor"
@@ -630,58 +837,436 @@
                       stroke-linejoin="round"
                     >
                       <path
-                        d="M128 24 40 56v64c0 56 36 96 88 112 52-16 88-56 88-112V56Zm0 72a24 24 0 1 0 0 48 24 24 0 0 0 0-48Zm-40 80c12-18 27-24 40-24s28 6 40 24"
+                        d="M96 208h64M104 232h48M128 32a64 64 0 0 0-40 114c8 7 16 18 16 30h48c0-12 8-23 16-30A64 64 0 0 0 128 32Z"
                       />
                     </g></svg
-                  ><span>Asset licenses are guard rails.</span>
-                </li>
-              </ul>
+                  >Game design</b
+                ><span>decision set</span>
+                <div class="bar"></div>
+                <img src="/factory/assets/k2-bee.webp" alt="" style="width: 78px; --fa: 134 / 110" />
+              </div>
+              <div class="f-st q" style="--k: #36cfe0">
+                <b
+                  ><svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <circle cx="72" cy="64" r="24" />
+                      <circle cx="72" cy="192" r="24" />
+                      <circle cx="184" cy="160" r="24" />
+                      <path d="M72 88v80M72 88c0 48 112 24 112 48" />
+                    </g></svg
+                  >Merge queue</b
+                >
+                <ul>
+                  <li>pixel finish<em style="color: #5fe08f">green</em></li>
+                  <li>combat loop<em style="color: #ffc53d">testing</em></li>
+                  <li>town voices<em style="color: #c9c6d3">queued</em></li>
+                </ul>
+              </div>
             </div>
+            <ul class="f-notes">
+              <li>
+                <span class="ow-ic"
+                  ><svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M152 40a56 56 0 0 0-44 82L40 190l26 26 68-68a56 56 0 0 0 82-44l-36 12-30-30Z" />
+                    </g></svg></span
+                ><span
+                  ><b>Agent gm CLI.</b> Each agent gets the skills and tools its job needs, such as Sprite Forge.</span
+                >
+              </li>
+              <li>
+                <span class="ow-ic"
+                  ><svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="48" y="40" width="160" height="152" rx="24" />
+                      <path d="M48 112h160M80 192v24M176 192v24M88 160h.5M168 160h.5" />
+                    </g></svg></span
+                ><span><b>Shared bus.</b> Agents declare blockers and unblock each other's work.</span>
+              </li>
+              <li>
+                <span class="ow-ic"
+                  ><svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="64" y="64" width="128" height="128" rx="16" />
+                      <path d="M104 32v32M152 32v32M104 192v32M152 192v32M32 104h32M32 152h32M192 104h32M192 152h32" />
+                    </g></svg></span
+                ><span><b>Claude and Codex.</b> Each task goes to the right model size.</span>
+              </li>
+            </ul>
           </div>
-          <div class="ns-row">
-            <div class="ns-lap" role="img" aria-label="Catalogue, desktop">
-              <div class="ns-scr" data-screen="wide-laptop">
-                <div class="ns-fit">
-                  <img src="/factory/canvas/catalogue-desktop.webp" loading="lazy" alt="" />
-                </div>
-              </div>
-              <div class="ns-base"></div>
-            </div>
-            <div class="ns-dev" role="img" aria-label="Audio preview">
-              <div class="ns-scr" data-screen="paired-phone">
-                <div class="ns-fit">
-                  <img src="/factory/canvas/catalogue-audio.webp" loading="lazy" alt="" />
-                </div>
-              </div>
-            </div>
-            <div class="ns-dev" role="img" aria-label="Model preview">
-              <div class="ns-scr" data-screen="paired-phone">
-                <div class="ns-fit">
-                  <img src="/factory/canvas/catalogue-model.webp" loading="lazy" alt="" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section class="ns ns-end" id="end">
-        <img class="ns-mark" src="/hero/logo.webp" alt="Open Game Maker" />
-        <div class="ns-acts">
-          <a class="ns-btn btn hz" href="/signin"
-            >Try it<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-              <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M88 56v144l112-72Z" />
-              </g></svg></a
-          ><a class="ns-btn btn ol" href="/setup"
-            >Host it<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-              <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
-                <g transform="rotate(35 128 136)"><path d="M68 52h104v48H68ZM120 100v128M172 64h20v24h-20" /></g>
-              </g></svg
-          ></a>
-        </div>
-      </section>
-    </main>
+        </section>
 
-    <script type="module" src="/page/factory.js"></script>
+        <section class="ow-sec s-review" id="review">
+          <div class="ow-field" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="ow-wrap">
+            <div class="r-top">
+              <div class="ow-head">
+                <span class="ow-num" aria-hidden="true">7</span>
+                <div><h2>Continuous review</h2></div>
+              </div>
+              <div class="ow-pbox">
+                <img src="/factory/assets/kk-barrel_large_decorated.webp" class="ow-buddy" alt="" />
+                <ul class="ow-parts">
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <rect x="32" y="48" width="192" height="160" rx="16" />
+                          <circle cx="92" cy="100" r="16" />
+                          <path d="m32 168 56-56 64 64 32-32 40 40" />
+                        </g></svg></span
+                    ><span>Pictures on every option. Decide by looking.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M224 32 32 104l80 32 32 80Z" />
+                          <path d="m112 136 48-48" />
+                        </g></svg></span
+                    ><span>Picks go straight to the agents. The next round follows.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="m48 136 48 48 112-112" />
+                        </g></svg></span
+                    ><span>Rounds until approved. Then it ships.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div class="r-opts">
+              <figure class="r-opt" style="margin: 0">
+                <img
+                  src="/home/option-a-800.webp"
+                  srcset="/home/option-a-480.webp 480w, /home/option-a-800.webp 800w"
+                  sizes="(max-width: 1100px) calc(100vw - 40px), 368px"
+                  loading="lazy"
+                  width="800"
+                  height="450"
+                  alt="Goblin Cellar floor: Goblin Shrine"
+                />
+                <p>Goblin Shrine</p>
+              </figure>
+              <figure class="r-opt on" style="margin: 0">
+                <img
+                  src="/home/option-b-800.webp"
+                  srcset="/home/option-b-480.webp 480w, /home/option-b-800.webp 800w"
+                  sizes="(max-width: 1100px) calc(100vw - 40px), 368px"
+                  loading="lazy"
+                  width="800"
+                  height="450"
+                  alt="Goblin Cellar floor: Old Mine, approved"
+                />
+                <p>
+                  Old Mine<svg viewBox="0 0 256 256" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="m48 136 48 48 112-112" />
+                    </g>
+                  </svg>
+                </p>
+              </figure>
+              <figure class="r-opt" style="margin: 0">
+                <img
+                  src="/home/option-c-800.webp"
+                  srcset="/home/option-c-480.webp 480w, /home/option-c-800.webp 800w"
+                  sizes="(max-width: 1100px) calc(100vw - 40px), 368px"
+                  loading="lazy"
+                  width="800"
+                  height="450"
+                  alt="Goblin Cellar floor: Crypt"
+                />
+                <p>Crypt</p>
+              </figure>
+            </div>
+          </div>
+        </section>
+
+        <section class="ow-sec s-live" id="live">
+          <div class="ow-field" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="ow-wrap">
+            <div class="l-top">
+              <div class="ow-head">
+                <span class="ow-num" aria-hidden="true">8</span>
+                <div><h2>Play together, live</h2></div>
+              </div>
+              <div class="ow-pbox">
+                <img src="/factory/assets/px-demon.png" class="ow-buddy px" alt="" />
+                <ul class="ow-parts">
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="m112 144 32-32" />
+                          <path d="m136 176-24 24a40 40 0 0 1-56-56l24-24M120 80l24-24a40 40 0 0 1 56 56l-24 24" />
+                        </g></svg></span
+                    ><span>Invite friends with a link.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <circle cx="88" cy="104" r="40" />
+                          <circle cx="176" cy="104" r="32" />
+                          <path d="M24 208c12-32 36-48 64-48s52 16 64 48M160 160c28 0 52 16 64 48" />
+                        </g></svg></span
+                    ><span>Up to four players, every board in sync.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div class="l-phones">
+              <div class="dv-phone">
+                <img
+                  src="/home/match-1-352.webp"
+                  loading="lazy"
+                  width="352"
+                  height="762"
+                  alt="Player 1 of the same four player match, playing as Chud"
+                />
+              </div>
+              <div class="dv-phone">
+                <img
+                  src="/home/match-2-352.webp"
+                  loading="lazy"
+                  width="352"
+                  height="762"
+                  alt="Player 2 of the same four player match, playing as Snivel"
+                />
+              </div>
+              <div class="dv-phone">
+                <img
+                  src="/home/match-3-352.webp"
+                  loading="lazy"
+                  width="352"
+                  height="762"
+                  alt="Player 3 of the same four player match, playing as Husk"
+                />
+              </div>
+              <div class="dv-phone">
+                <img
+                  src="/home/match-4-352.webp"
+                  loading="lazy"
+                  width="352"
+                  height="762"
+                  alt="Player 4 of the same four player match, playing as Tilly"
+                />
+              </div>
+              <span class="l-link"
+                ><svg viewBox="0 0 256 256" aria-hidden="true">
+                  <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m112 144 32-32" />
+                    <path d="m136 176-24 24a40 40 0 0 1-56-56l24-24M120 80l24-24a40 40 0 0 1 56 56l-24 24" />
+                  </g></svg
+              ></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="ow-sec s-screens" id="devices">
+          <div class="ow-field" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="ow-wrap">
+            <div class="x-top">
+              <div>
+                <div class="ow-head">
+                  <span class="ow-num" aria-hidden="true">9</span>
+                  <div><h2>Every screen</h2></div>
+                </div>
+                <div class="x-acts">
+                  <a class="ow-btn" href="/signin"
+                    >Try it<svg viewBox="0 0 256 256" aria-hidden="true">
+                      <g
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="16"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M80 48v160l128-80Z" />
+                      </g></svg></a
+                  ><a class="ow-btn ghost" href="/setup"
+                    >Host it<svg viewBox="0 0 256 256" aria-hidden="true">
+                      <g
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="16"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M64 192 192 64M96 64h96v96" />
+                      </g></svg
+                  ></a>
+                </div>
+              </div>
+              <div class="ow-pbox">
+                <img src="/factory/assets/k2-house.webp" class="ow-buddy" alt="" />
+                <ul class="ow-parts">
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <rect x="24" y="48" width="160" height="112" rx="12" />
+                          <path d="M64 200h80M104 160v40" />
+                          <rect x="176" y="96" width="56" height="112" rx="10" />
+                        </g></svg></span
+                    ><span>Phone, tablet and desktop.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path
+                            d="M84 64h88a56 56 0 0 1 54 72l-14 50a28 28 0 0 1-48 10l-26-36h-20l-26 36a28 28 0 0 1-48-10l-14-50a56 56 0 0 1 54-72Z"
+                          />
+                          <path d="M84 104v40M64 124h40M168 116h.5M192 132h.5" />
+                        </g></svg></span
+                    ><span>Touch, keyboard or controller.</span>
+                  </li>
+                  <li>
+                    <span class="ow-ic"
+                      ><svg viewBox="0 0 256 256" aria-hidden="true">
+                        <g
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="16"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <path d="M80 200a52 52 0 0 1-4-104 68 68 0 0 1 128 16 44 44 0 0 1-4 88Z" />
+                        </g></svg></span
+                    ><span>Cloud saves follow you between devices.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div class="x-dev">
+              <div class="dv-lap">
+                <div class="lid">
+                  <img
+                    src="/home/screen-laptop-1100.webp"
+                    srcset="/home/screen-laptop-640.webp 640w, /home/screen-laptop-1100.webp 1100w"
+                    sizes="(max-width: 1100px) calc(100vw - 40px), 560px"
+                    loading="lazy"
+                    width="1100"
+                    height="688"
+                    alt="Dusk Helm on a laptop"
+                  />
+                </div>
+                <div class="base"></div>
+              </div>
+              <div class="dv-tab">
+                <img
+                  src="/home/screen-tablet-440.webp"
+                  srcset="/home/screen-tablet-320.webp 320w, /home/screen-tablet-440.webp 440w"
+                  sizes="(max-width: 1100px) 150px, 220px"
+                  loading="lazy"
+                  width="440"
+                  height="634"
+                  alt="Dusk Helm on a tablet"
+                />
+              </div>
+              <div class="dv-phone">
+                <img
+                  src="/home/screen-phone-320.webp"
+                  srcset="/home/screen-phone-180.webp 180w, /home/screen-phone-320.webp 320w"
+                  sizes="(max-width: 1100px) 84px, 120px"
+                  loading="lazy"
+                  width="320"
+                  height="692"
+                  alt="Dusk Helm on a phone"
+                />
+              </div>
+              <div class="wide">
+                <img
+                  src="/home/screen-wide-640.webp"
+                  srcset="/home/screen-wide-440.webp 440w, /home/screen-wide-640.webp 640w"
+                  sizes="(max-width: 1100px) calc(100vw - 40px), 300px"
+                  loading="lazy"
+                  width="640"
+                  height="296"
+                  alt="Dusk Helm on a phone held sideways"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/page/theme.js"></script>
+    <script type="module" src="/page/match.js"></script>
   </body>
 </html>

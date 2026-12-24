@@ -5,6 +5,7 @@ import { GlassBoardButton, GlassBoardInput } from '../../components/glass';
 import { refreshAssetPass } from '../../lib/api/asset-pass';
 import { authClient, authErrorMessage, getAuthCapabilities, safeNext, useSession } from '../../lib/api/auth';
 import { CheckEmail, readSentEmail, storeSentEmail } from './CheckEmail';
+import { InviteSignIn } from './InviteSignIn';
 import { PasskeyOffer } from './PasskeyOffer';
 import './signin.css';
 import './signin-board.css';
@@ -158,28 +159,25 @@ export function SignInScreen() {
     );
   }
 
-  const passkeyButton = passkeyAvailable && (
-    <GlassBoardButton
-      className="btn lg block light"
-      type="button"
-      disabled={pending !== null}
-      onClick={() =>
-        void run('passkey', async () => {
-          const result = await authClient.signIn.passkey();
-          if (reauth && !result.error) finish();
-          return result;
-        })
-      }
-    >
-      {pending === 'passkey' ? 'Opening passkey…' : 'Use a passkey'}
-    </GlassBoardButton>
-  );
-  const passkeyChoice = passkeyButton && (
+  const signInWithPasskey = () =>
+    void run('passkey', async () => {
+      const result = await authClient.signIn.passkey();
+      if (reauth && !result.error) finish();
+      return result;
+    });
+  const passkeyChoice = passkeyAvailable && (
     <>
       <div className="si-or" aria-hidden="true">
         or
       </div>
-      {passkeyButton}
+      <GlassBoardButton
+        className="btn lg block light"
+        type="button"
+        disabled={pending !== null}
+        onClick={signInWithPasskey}
+      >
+        {pending === 'passkey' ? 'Opening passkey…' : 'Use a passkey'}
+      </GlassBoardButton>
     </>
   );
   const errorMessage = error || (googleFailed ? 'Could not sign in with Google.' : '');
@@ -188,6 +186,20 @@ export function SignInScreen() {
       {errorMessage}
     </p>
   );
+
+  if (fromInvite && !reauth) {
+    return (
+      <InviteSignIn
+        role="player"
+        email={email}
+        pending={pending}
+        error={errorMessage}
+        onEmail={setEmail}
+        onSubmit={sendMagicLink}
+        onPasskey={passkeyAvailable ? signInWithPasskey : undefined}
+      />
+    );
+  }
 
   // SignIn.dc.html:27-40: the default theme is this board; Sunrise and Prism swap its tokens (signin-board.css).
   if (googleAvailable && !fromInvite && !reauth) {

@@ -224,7 +224,7 @@ export interface HostApi {
    * has no sheet (`capabilities.has('host.runOptions')` is false).
    */
   runOptions?(options: { title: string; options: readonly string[] }): Promise<boolean>;
-  /** Open the host's text grid. Resolves with the accepted text, or null on cancellation. */
+  /** Open the host's text entry. Resolves with the accepted text, or null on cancellation. */
   textEntry?: { open(options: TextEntryOptions): Promise<string | null> };
   /** Requests from an imported game; host implementations may choose how to present them. */
   external?: { openURL(url: string): void; textInput(request: ExternalTextInputRequest): void };

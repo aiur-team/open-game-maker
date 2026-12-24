@@ -8,7 +8,7 @@ Env (through `@ogm/config`): `OGM_API_PORT`, `OGM_PUBLIC_API_PORT`, `OGM_ANALYTI
 `OGM_GAMES_ORIGIN`, `OGM_INTERNAL_TOKEN`, `OGM_JOB_TOKEN_SECRET`, `OGM_BLOB_ROOT`, `OGM_BLOB_SIGNING_KEY`,
 `OGM_PUBLIC_ORIGIN`; the auth
 context adds `OGM_APP_ORIGIN`, `OGM_SESSION_SECRET`, `OGM_WS_TOKEN_SECRET` and the optional
-`OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SMTP_URL`, `SMTP_FROM`, `OGM_QA_EMAILS`, `OGM_PREVIEW_ORIGINS` (see
+`OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SMTP_URL`, `SMTP_FROM`, `RESEND_API_KEY`, `OGM_QA_EMAILS`, `OGM_PREVIEW_ORIGINS` (see
 `docs/ops/netlify-proxy.md`). Room lifecycle calls add `OGM_ROOMS_INTERNAL_URL` and `OGM_ROOMS_INTERNAL_SECRET`.
 Startup requires `OGM_ARTIFACT_PROOF_SECRET` in `api.env`. Use the same key in `games.env` for authenticated asset requests.
 The sign-in allow list lives in the `allowed_users` table (lowercase email, `player` / `maker` / `admin` role,
@@ -23,17 +23,19 @@ Agent-facing routes require a creator session authenticated by passkey or magic 
 Commands and the Executor thread also require the configured instance owner. Players can still play and submit reports.
 The public listener rejects internal paths; only the private listener serves them. See `docs/ops/ingress.md` for rollout order.
 Both listeners bind `127.0.0.1` unless `OGM_LISTEN_HOST` is set; a `PORT` value replaces `OGM_PUBLIC_API_PORT`.
-On Railway (#3320) the prod role runs from `services/api/Dockerfile` with `services/api/railway.json` (set the service's
-config file path to it). The image sets `OGM_API_ROLE=prod`, listens on `::`, serves the public listener on `PORT`
-(8080) and keeps `OGM_API_PORT` private, reached by rooms at `http://api.railway.internal:<OGM_API_PORT>`. Mount a volume
-at `/data` (`OGM_DATA_DIR`; the blob root and VAPID key live there too) and set `OGM_ROOMS_INTERNAL_URL` to
-`http://rooms.railway.internal:8080`, and `OGM_ROOMS_PUBLIC_URL` to the rooms service's public `wss://` domain. The image starts as root only to hand the `/data` mount to `node`, then runs the
-API as `node`. The public listener 404s every `/internal/*` path, so the studio's calls to prod (`/internal/promotions`,
-`/internal/sync/identities`, #3321/#3322) go to the private listener: give the API service a second Railway domain
-whose target port is `OGM_API_PORT`, and keep it secret-gated (`/internal/*` checks `x-ogm-internal` against
-`OGM_INTERNAL_TOKEN`). That domain is internet-reachable, unlike the loopback listener on the NUC, so the token is the
-only gate. Set `OGM_ASSET_CDN_ROOT` (#3584) in the prod service env once that change lands.
+On Railway (#3320) the prod role runs from `services/api/Dockerfile`; `ops/bin/ogm-railway-setup` creates the service with
+its volume at `/data`, and `ops/bin/ogm-railway-env` sets its variables, ports and addresses included. The image sets
+`OGM_API_ROLE=prod`, listens on `::`, serves the public listener on `PORT` (8080) and keeps `OGM_API_PORT` private, reached
+by rooms at `http://api.railway.internal:4300`. The blob root and VAPID key live on the volume too. The image starts as
+root only to hand the `/data` mount to `node`, then runs the
+API as `node`. The public listener 404s every `/internal/*` path. The studio's calls to prod (`/internal/promotions`,
+`/internal/sync/identities`, #3321/#3322) reach the private listener through `ogm-prod-tunnel.service`, an SSH tunnel to
+Railway: set `OGM_PROD_API_URL=http://127.0.0.1:14300` on the studio. Railway gives a service only one address of its own,
+and `/internal` stays off the internet.
 `ops/railway/compose-test.sh` is the local two-container check.
+Prod serves only what `src/app/roles.ts` lists. Of the admin's pages that is the account list, invitations and early access.
+A bug report filed on prod is stored there with its replay and starts nothing: the inbox, agents and repair jobs are on the
+studio, which does not copy these reports yet (#3723).
 Temporary game-scope tickets reserve their full hard cap against the creator and the platform cap before dispatch. The reservation
 stays charged for each day the worker may run, including its confirmed stop day; cleanup retains it if cancellation
 cannot be confirmed. This is conservative when exact draft usage is unavailable.

@@ -1,0 +1,42 @@
+name: design kit
+
+# Exports the app's real components to prototypes/ui/_kit, so designs are made of the app's own parts (#3945). A pull
+# request opened here would get no CI run, so the files go to the branch design/kit, and the host's design sync puts
+# them on its "Published designs" pull request.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/src/components/glass/**'
+      - 'apps/web/src/routes/admin/ui/**'
+      - 'apps/web/src/*tokens.css'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: design-kit
+  cancel-in-progress: true
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable || npm i -g pnpm@10.33.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "@ogm/web^..." -r --if-present run build
+      - run: pnpm --filter @ogm/web exec vitest run src/routes/admin/ui/design-kit.test.tsx
+        env:
+          OGM_DESIGN_KIT: write
+      - name: Keep the export on its branch
+        run: |
+          git add prototypes/ui/_kit
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=design-kit -c user.email=design-kit@users.noreply.github.com commit -qm 'Export the design kit'
+          git push -qf origin HEAD:refs/heads/design/kit

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { GlassChatMessage } from '../../../components/glass';
 import { api } from '../../../lib/api/client';
 import { CommandCard, type CommandBudget } from '../command-card';
 import { useChatAnswer } from '../commands';
@@ -9,6 +10,7 @@ export function CommandRow({ message, messages }: { message: StreamedChatMessage
   const command = message.command;
   const [budget, setBudget] = useState<CommandBudget>();
   const [answering, setAnswering] = useState(false);
+  const [failed, setFailed] = useState(false);
   const answerCommand = useChatAnswer();
 
   useEffect(() => {
@@ -27,20 +29,29 @@ export function CommandRow({ message, messages }: { message: StreamedChatMessage
 
   const answer = async (optionId: string) => {
     setAnswering(true);
+    setFailed(false);
     try {
       await answerCommand(message.job_id, message.id, optionId);
     } catch {
       setAnswering(false);
+      setFailed(true);
     }
   };
 
   return (
-    <CommandCard
-      message={message}
-      mediaById={(id) => messages.find((candidate) => candidate.id === id)}
-      budget={budget}
-      busy={answering}
-      onAnswer={(optionId) => void answer(optionId)}
-    />
+    <>
+      <CommandCard
+        message={message}
+        mediaById={(id) => messages.find((candidate) => candidate.id === id)}
+        budget={budget}
+        busy={answering}
+        onAnswer={(optionId) => void answer(optionId)}
+      />
+      {failed && command.status === 'open' && (
+        <GlassChatMessage tone="system" role="alert">
+          Your answer could not be sent. Try again.
+        </GlassChatMessage>
+      )}
+    </>
   );
 }

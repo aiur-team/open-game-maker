@@ -163,7 +163,7 @@ for (const viewport of [
           expect(new URL(peer.url()).searchParams.get('next')).toBe(invitePath);
           await peer.getByLabel('Email').fill('peer@example.test');
           const beforeSignIn = system.outbox().length;
-          await peer.getByRole('button', { name: 'Send sign-in link' }).tap();
+          await peer.getByRole('button', { name: 'Join', exact: true }).tap();
           await expect(peer.getByRole('heading', { name: 'Check your email' })).toBeVisible();
           const magic = system.outbox()[beforeSignIn]?.text.match(/https?:\/\/\S+/)?.[0];
           if (!magic) throw new Error('missing sign-in link');
@@ -394,10 +394,10 @@ for (const viewport of [
       system.setInstanceOwner();
       system.seedReview();
       await page.goto('/test-game/review', { waitUntil: 'domcontentloaded' });
-      const review = page.getByRole('region', { name: 'Review for ticket 42' });
+      const review = page.getByRole('region', { name: 'Review for task 42' });
       await expect(review.getByText('Is the lantern ready?')).toBeVisible({ timeout: 30_000 });
-      await review.getByLabel('Note (optional)').fill('Make the glow softer');
-      await review.getByRole('button', { name: 'Needs work' }).tap();
+      await review.getByLabel('Review note').fill('Make the glow softer');
+      await review.getByRole('button', { name: 'Send review' }).tap();
       await expect
         .poll(() => system.reviewVerdict())
         .toMatchObject({ verdict: 'needs_work', notes: 'Make the glow softer' });

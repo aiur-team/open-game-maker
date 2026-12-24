@@ -9,7 +9,7 @@
     "capturesStored": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 3
+      "maximum": 4
     },
     "signature": {
       "type": "string",
@@ -24,6 +24,10 @@
         "editor_hint",
         "stored"
       ]
+    },
+    "storedOnly": {
+      "type": "boolean",
+      "const": true
     },
     "jobId": {
       "type": "string",

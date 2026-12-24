@@ -23,7 +23,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "pnpm --filter @ogm/contracts --filter @ogm/commit --filter @ogm/design-log --filter @ogm/iframe-bridge --filter @gm/sdk --filter @ogm/config --filter @ogm/asset-cards --filter @ogm/asset-measure --filter @ogm/asset-previews --filter @ogm/blob-store --filter @ogm/game-repo-template --filter @ogm/gm-verify --filter @gm/pack-smallscaleint build",
     "test": "vitest run",
-    "pretest:browser": "if [ -n \"$CI\" ]; then pnpm --filter @ogm/gm-verify exec playwright install --with-deps webkit && if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg=7:6.1.1-3ubuntu5; fi; fi",
+    "pretest:browser": "if [ -n \"$CI\" ]; then bash ../../.github/scripts/browser-deps.sh ../gm-verify webkit && if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg=7:6.1.1-3ubuntu5; fi; fi",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "lint": "eslint src"
   },

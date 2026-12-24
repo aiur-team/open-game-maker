@@ -1,11 +1,12 @@
 import { apiMediaProps } from '../../lib/api/origin';
 import { useState } from 'react';
+import { AssetBrowserArt } from './asset-browser/AssetBrowserArt';
+import type { AssetBrowserItem } from './asset-browser/types';
 import './glass-asset-flag.css';
 
-type FlagImage = { title: string; image: string };
-type FlagGame = FlagImage & { id: string; comingSoonLogo?: boolean };
+type FlagGame = { id: string; title: string; image: string; comingSoonLogo?: boolean };
 type Props = {
-  asset: FlagImage & { pack: string };
+  asset: AssetBrowserItem;
   games: FlagGame[];
   note: string;
   pending?: boolean;
@@ -59,9 +60,9 @@ export function GlassAssetFlag({
     <section className="ogm-asset-flag" aria-label="Useful for a game">
       <div className="ogm-asset-flag-handle" aria-hidden="true" />
       <div className="ogm-asset-flag-header">
-        {asset.image && <img src={asset.image} alt="" />}
+        <AssetBrowserArt item={asset} />
         <div className="ogm-asset-flag-heading">
-          <div className="ogm-asset-flag-title">{asset.title}</div>
+          <div className="ogm-asset-flag-title">{asset.name}</div>
           <div className="ogm-asset-flag-pack">{asset.pack}</div>
         </div>
         <button type="button" className="ogm-asset-flag-button" aria-label="Close" onClick={onClose}>

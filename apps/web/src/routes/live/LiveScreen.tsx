@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { mountGameFrame, type GameFrameController, type GameFrameState } from '../../features/editor/frame';
+import { BUG_STILLS } from '../../features/game-menu/bug-capture';
 import { FrameCover } from '../../features/live-preview/FrameCover';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
@@ -99,13 +100,8 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
   const failed = game.isError || access.isError || state === 'error';
   const captureBugStills = useCallback(async () => {
     if (!frame) return [];
-    const requests = [
-      [0, 'Now'],
-      [5_000, '−5 s'],
-      [10_000, '−10 s'],
-    ] as const;
-    const images = await Promise.all(requests.map(([offset]) => frame.captureStill(offset)));
-    return requests.flatMap(([, label], index) => (images[index] ? [{ label, ...images[index]! }] : []));
+    const images = await Promise.all(BUG_STILLS.map(([offset]) => frame.captureStill(offset)));
+    return BUG_STILLS.flatMap(([, label], index) => (images[index] ? [{ label, ...images[index]! }] : []));
   }, [frame]);
   useEffect(() => {
     const gameId = live?.gameId;

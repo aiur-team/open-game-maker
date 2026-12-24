@@ -1,6 +1,11 @@
 import type { ControlDecl } from '@ogm/contracts/browser';
 
+import type { Asset } from '../../routes/catalogue/api';
 import type { ControlContext } from './Inspector';
+
+type Slot = Pick<ControlContext, 'control' | 'value'>;
+/** An asset in a slot, and for an animation the one clip of it that plays there. */
+export type SlotPick = { id: string; clip?: string };
 
 /** What a sound slot plays. Every other control, an animation slot too, has none. */
 export function soundKind({ widget }: ControlDecl): 'music' | 'sfx' | undefined {
@@ -17,9 +22,6 @@ export function isPool({ widget }: ControlDecl): boolean {
   return widget.kind === 'asset' && widget.list === true;
 }
 
-type Slot = Pick<ControlContext, 'control' | 'value'>;
-type SlotPick = { id: string };
-
 /** The assets in a slot, in order: one at most, except in a pool. */
 export function slotPicks({ value }: Slot): SlotPick[] {
   const picks: unknown[] = Array.isArray(value) ? value : [value];
@@ -29,14 +31,29 @@ export function slotPicks({ value }: Slot): SlotPick[] {
 }
 
 /**
- * The slot's value with these assets: more of them in a pool, another one in a single slot. A slot never holds the same
- * asset twice, so `undefined` means that nothing changes.
+ * The slot's value with these picks: more of them in a pool, another one in a single slot. A slot never holds the same
+ * pick twice, so `undefined` means that nothing changes.
  */
-export function withPicks(slot: Slot, ids: readonly string[]): SlotPick | SlotPick[] | undefined {
+export function withPicks(slot: Slot, chosen: readonly SlotPick[]): SlotPick | SlotPick[] | undefined {
   const picks = slotPicks(slot);
-  const added = [...new Set(ids)].filter((id) => !picks.some((pick) => pick.id === id)).map((id) => ({ id }));
+  const added = chosen.filter(({ id, clip }) => !picks.some((pick) => pick.id === id && pick.clip === clip));
   if (added.length === 0) return undefined;
   return isPool(slot.control) ? [...picks, ...added] : added[0];
+}
+
+/**
+ * The clip an animation slot plays of an asset unless the creator chooses another one: the move it plays now, because
+ * the characters of a pack name their moves alike, or else the first clip.
+ */
+export function startingClip(slot: Slot, { clips = [] }: Pick<Asset, 'clips'>): string | undefined {
+  const now = slotPicks(slot)[0]?.clip;
+  return (clips.find(({ name }) => name === now) ?? clips[0])?.name;
+}
+
+/** `t1:pack/dark-whispers@1` as "Dark whispers", for an asset the catalogue has not named (yet). */
+export function nameFromId(id: string): string {
+  const file = id.slice(id.lastIndexOf('/') + 1).split('@')[0]!;
+  return file.replaceAll(/[-_.]+/gu, ' ').replace(/^./u, (initial) => initial.toUpperCase());
 }
 
 /** The slot's value without an asset. A sound slot that is emptied plays nothing. */

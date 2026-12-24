@@ -38,6 +38,7 @@ const timings = {
   seatReconnectSec: 0.2,
   seatSilentSec: 10,
   idleDisposeSec: 1,
+  lobbyIdleSec: 30,
   callbackTimeoutMs: 50,
   callbackRetryMs: [1, 2, 3],
 };
@@ -60,12 +61,7 @@ describe('RoomClient with GameRoom', () => {
     const room = await testServer.createRoom('game', { ...pin, ownerId: 'owner-1', maxPlayers: 2, protocol: 2 });
     const stores = [createRoomStore(), createRoomStore()];
     const clients = stores.map(
-      (store) =>
-        new RoomClient({
-          roomsUrl: `ws://127.0.0.1:${port}`,
-          store,
-          clientFactory: () => testServer!.sdk,
-        }),
+      (store) => new RoomClient({ roomsUrl: `ws://127.0.0.1:${port}`, store, clientFactory: () => testServer!.sdk }),
     );
     const starts: unknown[][] = [[], []];
     let controllers: NetController[] = [];

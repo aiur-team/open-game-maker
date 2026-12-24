@@ -22,7 +22,7 @@
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: start;
-  padding-inline: 12px;
+  padding: 0 12px 10px;
 }
 
 .composer-asset-drawer-header > .ogm-asset-drawer-grip {

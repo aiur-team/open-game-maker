@@ -19,13 +19,18 @@ initials.id = 'initials-result';
 if (params.has('textEntry')) document.body.append(initials);
 
 const naming = params.get('textEntry') === 'name';
+/* The request that Blobs sends for a room code. */
+const code = params.get('textEntry') === 'code';
+const codeCharacters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_/.:[]';
 
 async function enterText() {
   initials.textContent = '';
   const value = await host?.textEntry?.open(
     naming
       ? { kind: 'name', maxLength: 10, initial: 'Marigold', title: "Your ship's name" }
-      : { kind: 'initials', maxLength: 3 },
+      : code
+        ? { kind: 'code', maxLength: 256, charset: codeCharacters }
+        : { kind: 'initials', maxLength: 3 },
   );
   initials.textContent = value === null ? 'Cancelled' : (value ?? 'Text entry unavailable');
 }
@@ -88,9 +93,9 @@ title.querySelector('#play')!.addEventListener('click', () => {
   title.hidden = true;
   if (titleControls) host?.controls?.set({ layout: 'gameplay' });
 });
-if (naming || params.get('textEntry') === '1') {
+if (naming || code || params.get('textEntry') === '1') {
   const entry = title.querySelector<HTMLButtonElement>('#settings')!;
-  entry.textContent = naming ? 'Enter name' : 'Enter initials';
+  entry.textContent = naming ? 'Enter name' : code ? 'Enter code' : 'Enter initials';
   entry.addEventListener('click', enterText);
 }
 /* A DOM title has no canvas for the games host to observe, so the game reports its first frame itself. */

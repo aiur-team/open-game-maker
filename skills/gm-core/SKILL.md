@@ -26,10 +26,10 @@ Start from approved work: `gm context` lists what this game's earlier tickets go
 **An inaccessible pack blocks asset work.** If `gm assets search` fails or the library or a card's files are inaccessible,
 give the Executor the path and error under `Executor:` in the workpad. Keep stand-ins, primitives and placeholders out of creator choices.
 
-DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved UI: `prototypes/ogm-glass/`); both load [impeccable](../vendor/impeccable/impeccable/SKILL.md), whose worker environment is set in `gm-build`.
+DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved designs: `prototypes/ui/`); both load [impeccable](../vendor/impeccable/impeccable/SKILL.md), whose worker environment is set in `gm-build`.
 
 ## Product guardrails
-Generic core, games supply data; stylised web games; no disallowed content; never auto-publish; never cut scope silently; agents never invite: [guardrails.md](references/guardrails.md).
+Generic core, games supply data; stylised web games; nothing sexually explicit, ever; never auto-publish; never cut scope silently; agents never invite: [guardrails.md](references/guardrails.md).
 
 ## Build loop
 For a new external import, load [gm-import-game](../gm-import-game/SKILL.md). For adapter work, follow the [external adapter guide](../gm-input/references/external-game-adapter.md). Before building any core or game ticket, run `gm work search <ticket topic>` from the relevant repository. Read matching tickets, open/recent PRs and tracked package, service, and skill paths. Reuse or extend a fit, and record why none apply in the workpad. If no Aiur feature matches, use ticket and path matches too; do not treat that as an empty result.<br>

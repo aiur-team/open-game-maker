@@ -64,10 +64,21 @@
   padding: 16px;
 }
 
+/* The date stands at the top right (Kevin 12-18). */
 .report-review-meta {
-  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
   color: var(--ogm-ink-muted);
   font: 700 calc(13px * var(--ogm-text-scale, 1))/1.4 var(--body);
+}
+
+.report-review-meta > p {
+  min-width: 0;
+  margin: 0;
+}
+.report-review-meta > time {
+  flex: none;
 }
 
 .report-review-quote {

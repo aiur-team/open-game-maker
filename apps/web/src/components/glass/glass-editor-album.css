@@ -84,7 +84,7 @@
   place-items: center;
   color: var(--ogm-component-white);
 }
-.ev .ab-art > img + .pp {
+.ev .ab-art > :is(img, .asset-browser-audio-art) + .pp {
   background: color-mix(in srgb, var(--night) 35%, transparent);
 }
 .ev .ab-art[aria-pressed='true'] > .pp {
