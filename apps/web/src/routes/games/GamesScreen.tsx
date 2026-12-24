@@ -165,6 +165,7 @@ export function GamesScreen({
     library: games,
     publishedVersion,
     directoryFailed,
+    directoryUnavailable,
     retryDirectory,
   } = useModerationDirectory(
     realGames,
@@ -175,7 +176,6 @@ export function GamesScreen({
   const jobs = editSnapshot?.jobs ?? (canCreate ? (jobsQuery.data ?? []) : []);
   const selected = games.find((game) => game.id === selectedId) ?? null;
   const autoSpotlight = selectedId === spotlightState?.autoSpotlight;
-  const activeTrailer = autoSpotlight ? undefined : selected?.trailerUrl;
   const setupBlocked = selected && isGameSetupIncomplete(selected);
   const branchesQuery = useBranches(selected?.delistedAt || setupBlocked ? null : (selected?.id ?? null));
   const branches = branchesQuery.data ?? [];
@@ -203,7 +203,7 @@ export function GamesScreen({
     return () => setMusic('off');
   }, []);
   useEffect(() => () => scrollSettling.current?.finish(), []);
-  useListTrailers(gridRef, sortedGames, activeTrailer, !selectedId);
+  useListTrailers(gridRef, sortedGames, autoSpotlight ? undefined : selected?.trailerUrl, !selectedId);
   useLayoutEffect(() => {
     if (!selectedId) return;
     return () => {
@@ -462,7 +462,7 @@ export function GamesScreen({
                           sharedCover
                           onPlay={setupBlocked ? undefined : () => open(selectedIndex ?? -1, 'play')}
                           onEdit={
-                            canCreate && selected.canEdit && !setupBlocked
+                            canCreate && !directoryUnavailable && selected.canEdit && !setupBlocked
                               ? () => open(selectedIndex ?? -1, 'edit')
                               : undefined
                           }
@@ -486,7 +486,7 @@ export function GamesScreen({
         </>
       )}
 
-      {!selected && canCreate && !editLoading && !libraryDenied && !denied && (
+      {!selected && canCreate && !directoryUnavailable && !editLoading && !libraryDenied && !denied && (
         <GlassOrb tone="create" size="fab" className="games-new" aria-label="New game" onClick={() => navigate('/new')}>
           <span className="plus" aria-hidden="true">
             <svg viewBox="0 0 16 16" width="14" height="14">
