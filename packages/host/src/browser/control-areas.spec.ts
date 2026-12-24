@@ -142,3 +142,87 @@ test('counts every quick tap beside a button, at touch down', async ({ page }) =
   for (let tap = 0; tap < 8; tap++) expect((await finger([[2, button.y]])).held).toEqual(['jump']);
   expect((await frames.jsonValue()).filter(Boolean)).toHaveLength(8);
 });
+
+/* An iPhone can send the lift to the element that the finger came down on, or lose it (the arrow then held for good). */
+test('a button lets go when the lift goes elsewhere or is lost', async ({ page }) => {
+  const { centre } = await open(page, screens.portrait, pairs);
+  const [a, b] = await Promise.all(['jump', 'use'].map(centre));
+  const result = await page.evaluate(
+    async ([a, b]) => {
+      const { overlay } = window.__host.frame as unknown as {
+        overlay: { actions: Record<string, unknown>; refreshVisibility(): void };
+      };
+      const at = (x: number, y: number) => document.elementFromPoint(x, y)!;
+      const send = (type: string, target: Element, x: number, y: number, pointerId = 9) =>
+        target.dispatchEvent(
+          new PointerEvent(type, { pointerId, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }),
+        );
+      const held = () =>
+        Object.keys(overlay.actions)
+          .filter((action) => overlay.actions[action] === true)
+          .join('+');
+      const seen: string[] = [];
+      /* Down beside the button, up on that same place. */
+      const area = at(a.x, a.y + a.r + 8);
+      send('pointerdown', area, a.x, a.y + a.r + 8);
+      seen.push(held());
+      send('pointerup', area, a.x, a.y + a.r + 8);
+      seen.push(held());
+      /* A slide to the neighbour, then up on the first button. */
+      const first = at(a.x, a.y);
+      send('pointerdown', first, a.x, a.y);
+      send('pointermove', first, b.x, b.y);
+      seen.push(held());
+      send('pointerup', first, b.x, b.y);
+      seen.push(held());
+      /* The areas stay while a finger is down, and the lift is lost: no finger is left on the screen. */
+      send('pointerdown', area, a.x, a.y + a.r + 8);
+      overlay.refreshVisibility();
+      seen.push(`${held()} ${area.isConnected}`);
+      document.dispatchEvent(new TouchEvent('touchend', { touches: [], bubbles: true }));
+      await new Promise((done) => setTimeout(done, 20));
+      seen.push(held());
+      const again = at(b.x, b.y);
+      send('pointerdown', again, b.x, b.y);
+      seen.push(held());
+      send('pointerup', again, b.x, b.y);
+      return seen;
+    },
+    [a!, b!] as const,
+  );
+  expect(result).toEqual(['jump', '', 'use', '', 'jump true', '', 'use']);
+});
+
+test('two thumbs that press, slide and lift in any order leave nothing held', async ({ page }) => {
+  const { centre } = await open(page, screens.portrait, pairs);
+  const [a, b, c, d] = await Promise.all(['jump', 'use', 'run', 'attack'].map(centre));
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: { id: number; x: number; y: number }[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  const held = () =>
+    page.evaluate(() => {
+      const { actions } = window.__host.frame.overlay as unknown as { actions: Record<string, unknown> };
+      return Object.keys(actions)
+        .filter((action) => actions[action] === true)
+        .sort();
+    });
+  const [left, right] = [
+    { id: 1, x: a!.x, y: a!.y + a!.r + 6 },
+    { id: 2, x: d!.x, y: d!.y + d!.r + 6 },
+  ];
+  for (let round = 0; round < 10; round += 1) {
+    await touch('touchStart', left);
+    await touch('touchStart', left, right);
+    expect(await held()).toEqual(['attack', 'jump']);
+    const [slidLeft, slidRight] = [
+      { ...left, x: b!.x },
+      { ...right, x: c!.x },
+    ];
+    await touch('touchMove', slidLeft, slidRight);
+    expect(await held()).toEqual(['run', 'use']);
+    await touch('touchEnd', round % 2 ? slidLeft : slidRight);
+    expect(await held()).toEqual([round % 2 ? 'run' : 'use']);
+    await touch('touchEnd');
+    expect(await held()).toEqual([]);
+  }
+});
