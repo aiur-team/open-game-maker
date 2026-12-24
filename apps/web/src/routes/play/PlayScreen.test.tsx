@@ -113,4 +113,37 @@ describe('a shared /play link', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('This link doesn’t point at a game.');
   });
+
+  it('asks again by itself after a lost request and opens the game', async () => {
+    mockedApi.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue({ game });
+
+    renderPlay('/play/castle-game');
+
+    expect(await screen.findByText('/g/g_castle?mode=play', {}, { timeout: 4_000 })).toBeVisible();
+    expect(mockedApi).toHaveBeenCalledTimes(2);
+  });
+
+  it('says so when no answer comes, and still opens the game once it does', async () => {
+    mockedApi
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue({ game });
+
+    renderPlay('/play/castle-game');
+
+    expect(await screen.findByRole('status', {}, { timeout: 6_000 })).toHaveTextContent(
+      'Couldn’t open that game. Try again.',
+    );
+    expect(await screen.findByText('/g/g_castle?mode=play', {}, { timeout: 6_000 })).toBeVisible();
+  }, 20_000);
+
+  it('does not ask again after a refusal', async () => {
+    mockedApi.mockRejectedValue(new ApiError(403, { error: 'private_game' }));
+
+    renderPlay('/play/castle-game');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('You don’t have access to this game.');
+    expect(mockedApi).toHaveBeenCalledTimes(1);
+  });
 });

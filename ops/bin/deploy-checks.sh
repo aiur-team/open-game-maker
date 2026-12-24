@@ -24,6 +24,14 @@ value() {
   sed -n "s/^$2=//p" "$1" | tail -n 1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
 }
 
+# hand_waived <sha> <item>: prints who let this SHA out without the check by hand, when and why, if somebody did.
+hand_waived() {
+  [[ $hand_items == *" $2 "* ]] || return 1
+  jq -er --arg sha "$1" --arg item "$2" \
+    'select(.sha == $sha and .item == $item and ([.by, .at, .waived] | all(. // "" | test("[^ ]")))) |
+      "by \(.by) at \(.at): \(.waived)"' "$qa_root/mvp/${1:0:12}/hand/$2.waived.json" 2> /dev/null
+}
+
 # staged <sha>: the preview's MVP report for this SHA has no failure and no unchecked item that has a check.
 staged() {
   local report=$qa_root/mvp/${1:0:12}/report.md result item who passes=0
@@ -41,6 +49,8 @@ staged() {
       unchecked)
         if who=$(hand_checked "$1" "$item"); then
           say "MVP item $item was checked by hand $who"
+        elif who=$(hand_waived "$1" "$item"); then
+          say "MVP item $item was waived, not checked, $who"
         elif [[ $hand_items == *" $item "* ]]; then
           say "MVP item $item needs a check by hand; record it with ops/bin/ogm-qa-hand-record"
           return 1
