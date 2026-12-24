@@ -10,6 +10,7 @@ const PICTURE_GAP = 8;
 const SLIDE = 6;
 
 type Box = { left: number; top: number; right: number; bottom: number };
+type Finger = Pick<PointerEvent, 'pointerId' | 'pointerType' | 'clientX' | 'clientY'>;
 type Cluster = { box: Box; size: number; buttons: HTMLElement[] };
 
 const boxOf = (element: HTMLElement): Box => {
@@ -59,6 +60,9 @@ export class ControlAreas {
   private areas: HTMLElement[] = [];
   private found: Cluster[] = [];
   private readonly held = new Map<number, HTMLElement>();
+  private late = false;
+  private sending = false;
+  private fingers = 0;
   private readonly lifecycle = new AbortController();
 
   constructor(
@@ -76,14 +80,29 @@ export class ControlAreas {
     }
     layer.addEventListener('pointerdown', (event) => this.down(event), { signal });
     layer.addEventListener('pointermove', (event) => this.slide(event), { signal });
+    const page = layer.ownerDocument;
     for (const type of ['pointerup', 'pointercancel'] as const)
-      layer.addEventListener(type, (event) => this.held.delete(event.pointerId), { signal });
+      page.addEventListener(type, (event) => this.lift(event), { signal, capture: true });
+    for (const type of ['touchstart', 'touchend', 'touchcancel'] as const)
+      page.addEventListener(
+        type,
+        (event) => {
+          this.fingers = event.touches.length;
+          /* After this touch's own pointer events, whichever the browser sends first. */
+          setTimeout(() => signal.aborted || this.dropLost());
+        },
+        { signal, capture: true, passive: true },
+      );
   }
 
   /** Lay the areas out for the controls now drawn. */
   update(): void {
+    const show = !this.layer.hidden && this.wanted();
+    /* A phone can lose a finger whose area goes away under it, so the areas wait until it lifts. */
+    this.late = show && this.held.size > 0;
+    if (this.late) return;
     this.clear();
-    if (this.layer.hidden || !this.wanted()) return;
+    if (!show) return;
     const hostTouches = this.hostTouches();
     const all = (selector: string) => [...this.layer.querySelectorAll<HTMLElement>(selector)].filter(drawn);
     const screen = boxOf(this.layer);
@@ -149,6 +168,24 @@ export class ControlAreas {
     });
   }
 
+  /** A lift counts for the button that the finger holds, also when the browser sends it to where the finger came down. */
+  private lift(event: PointerEvent): void {
+    if (this.sending) return;
+    const button = this.held.get(event.pointerId);
+    this.held.delete(event.pointerId);
+    if (button && !button.contains(event.target as Node)) this.send(event.type, button, event);
+    if (this.late && this.held.size === 0) this.update();
+  }
+
+  /** Buttons can't be held by more fingers than there are on the screen: the oldest ones missed their lift. */
+  private dropLost(): void {
+    for (const [pointerId, button] of [...this.held].slice(0, Math.max(0, this.held.size - this.fingers))) {
+      this.held.delete(pointerId);
+      this.send('pointercancel', button, { pointerId, pointerType: 'touch', clientX: 0, clientY: 0 });
+    }
+    if (this.late && this.held.size === 0) this.update();
+  }
+
   private nearest({ buttons }: Cluster, x: number, y: number): HTMLElement {
     return buttons.reduce((best, button) => (distance(button, x, y) < distance(best, x, y) ? button : best));
   }
@@ -177,9 +214,11 @@ export class ControlAreas {
   }
 
   /** The button captures the pointer itself, so the finger's later events reach it on their own. */
-  private send(type: string, button: HTMLElement, { pointerId, pointerType, clientX, clientY }: PointerEvent): void {
+  private send(type: string, button: HTMLElement, { pointerId, pointerType, clientX, clientY }: Finger): void {
+    this.sending = true;
     button.dispatchEvent(
       new PointerEvent(type, { bubbles: true, cancelable: true, pointerId, pointerType, clientX, clientY }),
     );
+    this.sending = false;
   }
 }
