@@ -1,8 +1,9 @@
 import type { ActionFrame, ActionValue, GameInstance, GameToHost, GmTestHooks, HostApi } from '@ogm/contracts';
 
-import { FixedClock, MAX_ONLINE_FRAME_MS, stepBudget, type Clock, type StepListener } from './clock.js';
+import { FixedClock, type Clock, type StepListener } from './clock.js';
 import { EventRing } from './events.js';
 import type { SdkHostApi, SendEnvelope } from './host-api.js';
+import { createLiveLoop, type LiveLoop } from './live-loop.js';
 import { SeededRng, type Rng } from './rng.js';
 import { zeroRenderInfo } from './runtime-render-info.js';
 import type { LoadSender } from '../assets/cache.js';
@@ -75,8 +76,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private readonly netListeners = new Set<(type: string, payload: unknown) => void>();
   private readonly cleanupCallbacks = new Set<() => void>();
   private renderInfoProvider: () => RenderInfo = zeroRenderInfo;
-  private liveFrame: number | undefined;
-  private lastFrameMs: number | undefined;
+  private liveLoop: LiveLoop | undefined;
   private inputMerger: InputMerger | undefined;
   private keyboardBindings: Record<string, string> | undefined;
   private defaultKeyboardBindings: Record<string, string> = {};
@@ -419,26 +419,24 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   }
 
   startLiveLoop(): void {
-    if (typeof requestAnimationFrame !== 'function' || this.liveFrame !== undefined) return;
-    const frame = (nowMs: number) => {
-      if (this.disposed) return;
-      if (this.lastFrameMs === undefined) this.lastFrameMs = nowMs;
-      const online = this.net?.started === true;
-      const elapsed = Math.min(online ? MAX_ONLINE_FRAME_MS : 50, Math.max(0, nowMs - this.lastFrameMs));
-      this.lastFrameMs = nowMs;
-      this.clock.advance(elapsed * (this.netController?.pace ?? 1), online ? stepBudget(elapsed) : undefined);
-      this.render();
-      this.liveFrame = requestAnimationFrame(frame);
-    };
-    this.liveFrame = requestAnimationFrame(frame);
+    if (this.disposed || this.liveLoop || typeof requestAnimationFrame !== 'function') return;
+    this.liveLoop = createLiveLoop({
+      isOnline: () => this.net?.started === true,
+      pace: () => this.netController?.pace ?? 1,
+      isPaused: () => this.clock.paused,
+      advance: (ms, mayContinue) => this.clock.advance(ms, mayContinue),
+      render: () => this.render(),
+      onFailed: (message) => {
+        if (this.sender) this.send('error', { code: 'runtime_failed', message });
+      },
+    });
+    this.liveLoop.start();
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.liveFrame !== undefined && typeof cancelAnimationFrame === 'function')
-      cancelAnimationFrame(this.liveFrame);
-    this.liveFrame = undefined;
+    this.liveLoop?.stop();
     this.clock.pause();
 
     let firstFailure: unknown;
