@@ -7,5 +7,6 @@ export * from './drive.js';
 export * from './room.js';
 export * from './look.js';
 export * from './playtest.js';
+export * from './reach.js';
 export * from './save-round-trip.js';
 export * from '../handheld/pad.js';
