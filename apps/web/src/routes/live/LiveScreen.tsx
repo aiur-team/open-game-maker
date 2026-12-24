@@ -19,6 +19,7 @@ import { JobConversationModal } from '../../features/build-chat/JobConversationM
 import { gameJobsQueryKey, myJobsQueryKey } from '../../features/build-chat/jobs';
 import { FreshSignIn, needsFreshSignIn } from '../admin/AdminError';
 import { useEarlyAwayHold } from '../game/away-pause';
+import { usePlayKeyboard } from '../game/use-play-keyboard';
 import { playLinkDenial } from '../play/api';
 import '../../features/commands-inbox/review-deck.css';
 import '../games/games.css';
@@ -149,6 +150,7 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
   useEffect(() => {
     if (state === 'ready' && awayHold.current) frame?.pause();
   }, [frame, state]);
+  usePlayKeyboard(frame, state === 'ready' && !paused);
   return (
     <main className="slice-screen review-deck-playable is-game-playing">
       <div className="review-deck-playable-frame" ref={container} />

@@ -113,8 +113,8 @@ import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorksp
 import { useEditConversation } from './useEditConversation';
 import { useCreatorPlayEvents } from './creator-play-events';
 import { gameLoadActivity } from './load-analytics';
+import { useGameHandoff } from './use-game-handoff';
 import { loadGameDesign } from './load-design';
-import { useLoadingAudio } from './use-loading-audio';
 import { useGamePreferenceActions } from './game-preferences';
 import { useFreshStartAfterEditor, useLastEdit } from './after-editor';
 import { useAwayPause, useEarlyAwayHold } from './away-pause';
@@ -1389,7 +1389,7 @@ export function GameScreen({
      silent, it fades out once the game is on screen. */
   const firstFrame = frameState.firstFrame && (!playtestHead || selectedSceneStatus === 'loaded');
   const gameShown = frameState.load?.done === true && firstFrame === true;
-  useLoadingAudio({
+  useGameHandoff({
     holdingList,
     entryWasHeld,
     frameController,
