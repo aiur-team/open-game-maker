@@ -304,12 +304,12 @@ test('drives the arrow keys from the host stick and Escape from its Back button,
     await player.touches('touchEnd', []);
     await player.sees('release|escape');
     expect(presses(await player.log())).toEqual(['press|right', 'press|up', 'press|escape']);
-    /* A tap there that does not steer is for the game's own interface under it. */
+    /* A tap by the drawn stick is the controls'. Farther off, one that does not steer is the game's. */
     await player.touches('touchStart', [await player.on(20, 160, 3)]);
+    await player.touches('touchStart', [await player.on(20, 160, 3), await player.on(80, 100, 4)]);
     await player.touches('touchEnd', []);
-    await player.sees('touch|start|20|160');
-    await player.sees('touch|end|20|160');
-    expect(presses(await player.log())).toHaveLength(3);
+    await player.sees('touch|end|80|100');
+    expect((await player.log()).filter((line) => /^press|start/.test(line))).toHaveLength(4);
     expect(await player.host()).toMatchObject({ pauses: 0, errors: [] });
   } finally {
     await player.page.close();
