@@ -1,0 +1,56 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
+
+import type { AppDeps } from '../app/types.js';
+import { PUBLISH_ACTOR } from '../app/internal-auth.js';
+import { ensureCommit } from '../operator/ensure-commit.js';
+import { reviewDaemonForGame } from '../review-rounds/daemon.js';
+import { reviewCheckout } from '../review-rounds/tracks.js';
+
+const exec = promisify(execFile);
+const SHA = /^[0-9a-f]{40}$/u;
+
+// Whether the branch's newest build already holds this job's commit: the build of an older commit then arrived late
+// and must not replace it (#3948). `gm publish` builds an older commit on purpose, so its jobs are never late. When
+// git can't say, the build publishes as usual.
+export async function arrivedLate(
+  deps: AppDeps,
+  job: typeof schema.jobs.$inferSelect,
+  newestBuildId: string,
+  gitSha: string,
+): Promise<boolean> {
+  if (job.creatorId === PUBLISH_ACTOR || job.aiurIssueNumber === null) return false;
+  const newest = deps.db.select().from(schema.builds).where(eq(schema.builds.id, newestBuildId)).get()?.gitSha;
+  const daemon = reviewDaemonForGame(deps.db, job.gameId);
+  if (!daemon || !newest || newest === gitSha || !SHA.test(newest) || !SHA.test(gitSha)) return false;
+  try {
+    const checkout = await reviewCheckout(daemon.checkoutPath, String(job.aiurIssueNumber), daemon.repo);
+    await ensureCommit(checkout, newest);
+    await exec('git', ['-C', checkout, 'merge-base', '--is-ancestor', gitSha, newest], { timeout: 15_000 });
+    return true;
+  } catch (error) {
+    // Exit 1 is git's "not contained"; anything else is a checkout that can't answer.
+    if ((error as { code?: unknown }).code !== 1)
+      deps.log({ event: 'build_order_unknown', jobId: job.id, gameId: job.gameId });
+    return false;
+  }
+}
+
+// A late build is dropped: its checks release nothing.
+export function skipLateBuild(
+  deps: AppDeps,
+  job: typeof schema.jobs.$inferSelect,
+  checkId: string,
+  newestBuildId: string,
+): void {
+  if (checkId)
+    deps.db
+      .update(schema.publishChecks)
+      .set({ publishResult: 'skipped' })
+      .where(eq(schema.publishChecks.id, checkId))
+      .run();
+  deps.log({ event: 'build_superseded', jobId: job.id, gameId: job.gameId, buildId: newestBuildId });
+}

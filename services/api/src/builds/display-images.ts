@@ -178,3 +178,12 @@ export function mapImagePaths(image: DisplayImage, to: (path: string) => string)
     ) as DisplayImage['sources'],
   };
 }
+
+// A new build's manifest art, marked so readers use the originals until the variants exist.
+export async function writePendingDisplay(target: string, manifest: Record<string, unknown>): Promise<void> {
+  const keys = ['logo', 'logoInArt', 'loading', 'images', 'uiLibrary', 'genres', 'description', 'tags'];
+  await writeFile(
+    join(target, '.ogm-display.json'),
+    JSON.stringify({ ...Object.fromEntries(keys.map((key) => [key, manifest[key]])), pending: true }),
+  );
+}
