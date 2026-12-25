@@ -16,6 +16,7 @@ import {
 import { api } from '../lib/api/client';
 import { untilAnswered } from './room-answer';
 import { useRoom, type RoomStoreApi } from './room-store';
+import { MatchPause } from './match-pause';
 import { epochOf, roomStateV1From, serverMessageV1 } from './room-state-v1';
 
 type Signal<Listener extends (...args: never[]) => unknown> = {
@@ -78,14 +79,13 @@ export class RoomClient {
   private roomCleanup: Array<() => void> = [];
   private grantTimer?: ReturnType<typeof setTimeout>;
   private pingTimer?: ReturnType<typeof setTimeout>;
-  private matchResumeTimer?: ReturnType<typeof setTimeout>;
+  private readonly pause: MatchPause;
   private bestPingRtt?: number;
   private pingPhaseUnsubscribe?: () => void;
   private refreshInFlight?: { operationId: number; promise: Promise<void> };
   private consentedLeave = false;
   private reconnectingOperationId?: number;
   private welcomed = false;
-  private knownToVote = false;
   private seatsFingerprint = '';
   private operationId = 0;
 
@@ -97,6 +97,7 @@ export class RoomClient {
     this.now = options.now ?? Date.now;
     this.pingInterval = options.pingIntervalMs ?? defaultPingInterval;
     this.store.getState().bind(this);
+    this.pause = new MatchPause(this.store, this.now, (message) => this.send(message));
   }
 
   async join(input: JoinRoom): Promise<void> {
@@ -190,9 +191,7 @@ export class RoomClient {
     if (!this.isCurrent(operationId)) return;
     this.detachRoom();
     this.room = room;
-    this.knownToVote = false;
-    // The room tells every page that comes in who is missing, and nothing when nobody is.
-    this.store.setState({ matchAway: undefined });
+    this.pause.connected();
     this.welcomed = connected && this.store.getState().you !== undefined;
     if (room.reconnection !== undefined) room.reconnection.enabled = false;
 
@@ -222,7 +221,7 @@ export class RoomClient {
     const onLeave = () => {
       if (!this.isAttached(room, operationId) || this.consentedLeave || this.store.getState().status === 'ended')
         return;
-      this.cancelMatchResume();
+      this.pause.cancel();
       const pause = this.store.getState().matchPause;
       if (pause) this.store.setState({ matchPause: { ...pause, resumeAt: 0 } });
       void this.reconnect(room.reconnectionToken, operationId);
@@ -249,30 +248,7 @@ export class RoomClient {
     const parsed = RoomServerMessageSchema.safeParse(candidate);
     if (parsed.success) {
       const message = parsed.data;
-      if (message.t === 'match.pause') {
-        this.cancelMatchResume();
-        this.store.setState({ matchPause: { by: message.by, name: message.name, resumeAt: 0 } });
-        return;
-      }
-      if (message.t === 'match.away') {
-        const { epoch, away, voters, opensAt } = message;
-        this.store.setState({ matchAway: away.length > 0 ? { epoch, away, voters, opensAt } : undefined });
-        // Says that this page can vote. The room waits for the tick of no page that cannot.
-        if (away.length > 0 && !this.knownToVote) this.send({ t: 'match.away.vote', epoch, yes: false });
-        this.knownToVote ||= away.length > 0;
-        return;
-      }
-      if (message.t === 'match.resume') {
-        const current = this.store.getState().matchPause;
-        if (current !== undefined) this.store.setState({ matchPause: { ...current, resumeAt: message.at } });
-        if (current !== undefined) this.scheduleMatchResume(message.at);
-        return;
-      }
-      if (message.t === 'match.resumed') {
-        this.cancelMatchResume();
-        this.store.setState({ matchPause: undefined });
-        return;
-      }
+      if (this.pause.receive(message)) return;
       if (message.t.startsWith('net.')) {
         if (!this.welcomed) return;
         if (message.t === 'net.start') {
@@ -336,28 +312,14 @@ export class RoomClient {
         ? { by: matchPausedBy, name: matchPauseName || matchPausedBy, resumeAt: matchResumeAt ?? 0 }
         : undefined,
     });
-    if (matchPausedBy && matchResumeAt) this.scheduleMatchResume(matchResumeAt);
-    else this.cancelMatchResume();
+    if (matchPausedBy && matchResumeAt) this.pause.schedule(matchResumeAt);
+    else this.pause.cancel();
     const fingerprint = JSON.stringify({ seats, spectators, epoch });
     if (fingerprint !== this.seatsFingerprint) {
       this.seatsFingerprint = fingerprint;
       const message: NetServerMessage = { t: 'net.seats', seats, spectators, epoch };
       for (const listener of this.netListeners) listener(message);
     }
-  }
-
-  private scheduleMatchResume(at: number): void {
-    this.cancelMatchResume();
-    const delay = Math.max(0, at - (this.now() + (this.store.getState().serverOffsetMs ?? 0)));
-    this.matchResumeTimer = setTimeout(() => {
-      this.matchResumeTimer = undefined;
-      if (this.store.getState().matchPause?.resumeAt === at) this.store.setState({ matchPause: undefined });
-    }, delay);
-  }
-
-  private cancelMatchResume(): void {
-    if (this.matchResumeTimer !== undefined) clearTimeout(this.matchResumeTimer);
-    this.matchResumeTimer = undefined;
   }
 
   private async reconnect(token: string, operationId: number): Promise<void> {
@@ -439,7 +401,7 @@ export class RoomClient {
   }
 
   private clearTimers(): void {
-    this.cancelMatchResume();
+    this.pause.cancel();
     if (this.grantTimer !== undefined) clearTimeout(this.grantTimer);
     if (this.pingTimer !== undefined) clearTimeout(this.pingTimer);
     this.grantTimer = undefined;

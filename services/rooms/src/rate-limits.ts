@@ -33,3 +33,22 @@ export const RATE_LIMITS = {
   'match.resume.request': 2,
   'match.away.vote': 4,
 } satisfies Record<RoomClientMessage['t'], number>;
+
+/** Messages that the room refused, per connection and minute. */
+export class Violations {
+  private readonly windows = new Map<string, { count: number; startedAt: number }>();
+
+  /** True once the connection has sent so many that it has to go. */
+  add(sessionId: string): boolean {
+    const now = Date.now();
+    const previous = this.windows.get(sessionId);
+    const isNew = previous === undefined || now - previous.startedAt >= 60_000;
+    const window = isNew ? { count: 1, startedAt: now } : { ...previous, count: previous.count + 1 };
+    this.windows.set(sessionId, window);
+    return window.count >= 1_000;
+  }
+
+  delete(sessionId: string): void {
+    this.windows.delete(sessionId);
+  }
+}

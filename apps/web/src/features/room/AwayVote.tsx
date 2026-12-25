@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
-
 import { GlassCheckbox } from '../../components/glass';
 import type { RoomSessionSnapshot } from './session';
+import { useSecondsLeft } from './useSecondsLeft';
 
 import './away-vote.css';
 
@@ -17,13 +16,7 @@ export function AwayVote({
   onVote(yes: boolean): void;
 }) {
   const { away = [], voters = [], opensAt = 0 } = room.matchAway ?? {};
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 200);
-    return () => clearInterval(timer);
-  }, [opensAt]);
-  const seconds = Math.max(0, Math.ceil((opensAt - (now + (room.serverOffsetMs ?? 0))) / 1_000));
+  const seconds = useSecondsLeft(opensAt, room.serverOffsetMs);
   const question = `Go on without ${away.map(({ name }) => name).join(' and ')}?`;
   return (
     <div className="away-vote" role="group" aria-label={question}>

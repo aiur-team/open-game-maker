@@ -28,11 +28,11 @@ it('keeps room sends on the reviewed literal-message allowlist', () => {
     "src/features/room/useMenuRoomPause.ts: if (awayIntent.current && !awayRequested.current) room.session.send({ t: 'match.pause.request', away: true });",
     "src/features/room/useMenuRoomPause.ts: room.session?.send({ t: 'match.pause.request', away: false });",
     "src/features/room/useMenuRoomPause.ts: room.session?.send({ t: 'match.resume.request' });",
+    "src/features/room/useRoomResume.ts: session?.send({ t: 'match.resume.request' });",
+    "src/features/room/useRoomResume.ts: if (epoch !== undefined) session?.send({ t: 'match.away.vote', epoch, yes });",
     "src/features/room/useRoomRuntime.ts: play: () => session.send({ t: 'phase', to: 'playing' }),",
     "src/features/room/useRoomRuntime.ts: edit: () => session.send({ t: 'phase', to: 'editing' }),",
-    "src/routes/game/GameScreen.tsx: room.session?.send({ t: 'match.resume.request' });",
     "src/routes/game/GameScreen.tsx: if (roomId !== undefined && awayHold.current) room.session?.send({ t: 'match.resume.request' });",
-    "src/routes/game/GameScreen.tsx: if (epoch !== undefined) room.session?.send({ t: 'match.away.vote', epoch, yes });",
     "src/routes/game/save-mode.ts: if (role === 'host') session?.send({ t: 'phase', to: next === 'play' ? 'playing' : 'editing' });",
   ]);
 });

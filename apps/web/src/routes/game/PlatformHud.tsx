@@ -8,6 +8,7 @@ import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
 import { AwayVote } from '../../features/room/AwayVote';
 import { roomNote } from '../../features/room/RoomEntry';
+import { useSecondsLeft } from '../../features/room/useSecondsLeft';
 import type { RoomSessionSnapshot } from '../../features/room/session';
 import { useGameSettings } from '../../features/settings/useGameSettings';
 import { pushToast } from '../../lib/notify/slice';
@@ -156,14 +157,7 @@ export function PlatformHud({
   const [creditsFailed, setCreditsFailed] = useState(false);
   const resumeAt = room?.matchPause?.resumeAt;
   const votes = onAwayVote && room?.status === 'connected' && room.matchAway !== undefined;
-  const serverOffsetMs = room?.serverOffsetMs ?? 0;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!resumeAt) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(timer);
-  }, [resumeAt]);
+  const secondsLeft = useSecondsLeft(resumeAt, room?.serverOffsetMs);
   const resumeRef = useRef<HTMLButtonElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
@@ -512,7 +506,7 @@ export function PlatformHud({
               <PlayRoot
                 note={votes ? undefined : roomNote(room, gameTitle ?? '')}
                 vote={votes ? <AwayVote room={room} onVote={onAwayVote} /> : undefined}
-                countdown={resumeAt ? Math.max(1, Math.ceil((resumeAt - (now + serverOffsetMs)) / 1000)) : undefined}
+                countdown={resumeAt ? Math.max(1, secondsLeft) : undefined}
                 settings={settings}
                 onSettings={update}
                 resumeRef={resumeRef}

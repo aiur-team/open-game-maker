@@ -43,6 +43,7 @@ import {
   seatsSnapshot,
   syncMembersFromSeats,
   teamOf,
+  youIn,
 } from './seats.js';
 import {
   DraftState,
@@ -53,7 +54,7 @@ import {
   roomStateJson,
   setPresence,
 } from './state.js';
-import { RATE_LIMITS } from './rate-limits.js';
+import { RATE_LIMITS, Violations } from './rate-limits.js';
 import { SilentSeats } from './silent-seats.js';
 
 const liveRooms = new Map<string, GameRoom>();
@@ -96,7 +97,6 @@ export type GameRoomOptions = {
 };
 
 type ForcedLeave = 'kick' | 'rate' | 'revoked';
-type ViolationWindow = { count: number; startedAt: number };
 
 export class GameRoom extends Room<{ state: GameRoomState }> {
   /** Internal API: compare a reused room without granting additional access. */
@@ -118,7 +118,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private runtime!: RuntimeOptions;
   private timings!: RoomTimings;
   private readonly rates = new RateTable();
-  private readonly violations = new Map<string, ViolationWindow>();
+  private readonly violations = new Violations();
   private readonly revokedJtis = new Set<string>();
   private readonly revokedUsers = new Set<string>();
   private readonly invalidatedUsers = new Map<string, number>();
@@ -554,14 +554,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (seat !== undefined) this.broadcastSeatEvent('net.seat.online', seat.seat);
     if (!back) this.broadcastSeats();
 
-    const you = {
-      userId: grant.sub,
-      seat: seat?.seat ?? null,
-      playerIndex: seat?.seat ?? -1,
-      sessionId: client.sessionId,
-      spectator: seat === undefined,
-      team: seat?.team ?? 0,
-    };
+    const you = youIn(seat, grant.sub, client.sessionId);
     this.clock.setTimeout(() => {
       client.send('welcome', {
         you,
@@ -1225,14 +1218,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const metric = Object.hasOwn(RATE_LIMITS, type) ? type : 'invalid';
     this.droppedCounts[metric] = (this.droppedCounts[metric] ?? 0) + 1;
     recordDropped(metric);
-    const now = Date.now();
-    const previous = this.violations.get(client.sessionId);
-    const window =
-      previous === undefined || now - previous.startedAt >= 60_000
-        ? { count: 1, startedAt: now }
-        : { count: previous.count + 1, startedAt: previous.startedAt };
-    this.violations.set(client.sessionId, window);
-    if (window.count >= 1_000) {
+    if (this.violations.add(client.sessionId)) {
       this.forcedLeaves.set(client.sessionId, 'rate');
       client.leave(4002);
     }

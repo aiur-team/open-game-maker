@@ -150,3 +150,13 @@ export function releaseForfeited(state: GameRoomState, policy: TeamPolicy): void
     seat.ready = false;
   }
 }
+
+/** What a page hears of itself when it comes in. Without a seat it watches. */
+export const youIn = (seat: SeatState | undefined, userId: string, sessionId: string) => ({
+  userId,
+  seat: seat?.seat ?? null,
+  playerIndex: seat?.seat ?? -1,
+  sessionId,
+  spectator: seat === undefined,
+  team: seat?.team ?? 0,
+});
