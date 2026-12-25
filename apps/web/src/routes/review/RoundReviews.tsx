@@ -264,7 +264,12 @@ export function RoundCard({
         playUrl={round.playUrl ? inAppPath(round.playUrl) : undefined}
         onPlay={round.playUrl ? onPlay : undefined}
       >
-        {(round.sliceUrl || round.playUrl) && <UnreachableLine published={round.track === 'prototype-publish'} />}
+        {(round.sliceUrl || round.playUrl) && (
+          <UnreachableLine
+            gameId={gameId}
+            build={round.track === 'prototype-publish' ? buildIn((round.sliceUrl ?? round.playUrl)!) : null}
+          />
+        )}
         {round.playUnchecked && <p role="status">{playCheckWords[round.playCheck ?? 'unchecked']}</p>}
         {round.buildId && !round.playUrl && !round.sliceUrl && !round.playUnchecked && (
           <p role="alert">The playable review is unavailable. Try again later.</p>
@@ -300,6 +305,8 @@ export function RoundCard({
     </section>
   );
 }
+
+const buildIn = (url: string) => new URL(url, window.location.origin).searchParams.get('build');
 
 function inAppPath(url: string): string {
   const parsed = new URL(url, window.location.origin);

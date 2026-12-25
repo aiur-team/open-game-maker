@@ -296,7 +296,7 @@ export function PreviewCard({
         initialDraft={pendingDraft ?? initialDraft}
         playing={playing && playable}
       >
-        {playing ? null : gate.words ? <p role="status">{gate.words}</p> : <UnreachableLine published={false} />}
+        {playing ? null : gate.words ? <p role="status">{gate.words}</p> : <UnreachableLine gameId={gameId} />}
       </ReviewCard>
       {answer.isSuccess && (
         <p role="status">
