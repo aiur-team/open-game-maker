@@ -65,7 +65,7 @@ async function stickPoint(page: Page, stick: string) {
  * Touches a control the host draws on the phone. Returns the name it counts under (`move stick`, `attack`), or null
  * when the game shows no such control right now.
  */
-async function touchControl(
+export async function touchControl(
   page: Page,
   touch: CDPSession,
   move: Extract<BotMove, { kind: 'stick' | 'stick-tap' | 'button' }>,
