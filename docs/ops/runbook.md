@@ -1412,7 +1412,12 @@ in WebKit with an iPhone profile and Chromium with an Android profile. The iPhon
 matrix output and the saved report identify the emulated DPR. Check native-DPR rendering on a physical iPhone separately.
 The checker uses live launch and artifact requests and verifies each session's identity and relationship to the game
 before play. A missing path, wrong or expired session, bridge error, Try again, game asset 403/404 or browser error
-prevents a passing check. An unprovisioned maker or admin session is reported as a skipped leg. Session setup errors,
+prevents a passing check.
+The player leg then opens the game a second time through its link (`/g/<id>`), as a player does who was sent one, in a
+page that opens before the running game closes. `Try again` there is a game failure, also when the API refused the
+request (401 or 403); a 429 or a 5xx leaves the check incomplete, as on the way through the list. A link whose game
+never starts is a failure only on a healthy host: the frame controls, and the game frame's own rate, are read again
+first, and a starved host is inconclusive (exit 75). An unprovisioned maker or admin session is reported as a skipped leg. Session setup errors,
 capture-slot timeouts and browser deadline timeouts report an incomplete check (exit 2). A game that starts directly
 in play declares `"playArea": { "tap": "" }`. An absent tap path is a failure.
 Blank-page and rendered-page frame controls check the host before each leg and again after a first-frame or tap
@@ -1460,7 +1465,10 @@ slugs or IDs. The check reports each skip and does not treat it as a failure. Re
 `OGM_QA_HEALTH_TIMEOUT_SEC` in `qa-hook.env` limits the deploy hook's matrix in seconds (default 0, no overall limit;
 each individual check remains bounded).
 The release-health timer consumes committed publish, rollback, activation and relisting events, retaining its cursor in
-the database when a check cannot start. A separate retry timer drains retained hourly requests after the worker exits.
+the database when a check cannot start. A publish to main of a public game that has a release, and that released nothing
+(mostly a refused one), queues the same check as an activation (`game_health_events`). Its check does not use a pass from
+before the publish. A Coming soon, private, test or delisted game queues none, and a queued check of a game that has
+become Coming soon is dropped without a report. A separate retry timer drains retained hourly requests after the worker exits.
 The first sweep checks release events committed since the monitoring migration was applied.
 It skips ineligible rows and reports a P0 if a release was superseded before it could be checked.
 On mobile, the check uses a visible game
@@ -1469,6 +1477,10 @@ drag through Playwright. It never substitutes a mouse or keyboard gesture for th
 The health check verifies that the game stays running after input and that pause opens. Games may expose
 `window.__ogmHealth.inputRevision` and increment it after an input changes game state; when present it must advance.
 Without that optional signal, the check confirms input was sent but cannot verify its effect on game state.
+One publish costs, with all three health accounts provisioned: a released one, one matrix (6 game openings) plus the
+link in its 2 player legs; a refused one, which had no check before, the same 6 openings plus 2. Every other sweep of
+the matrix, the one after a deploy included, now also opens each game's link twice.
+
 To protect existing progress, the browser blocks service workers and save and play-lease writes while leaving their
 reads and launch authorization real. This does not verify a returning player's service-worker cache or save writes.
 A game that cannot reach play without those writes fails the check rather than modifying a save.
@@ -1519,8 +1531,10 @@ Phone and tablet WebKit simulate visibility changes after 30 seconds and five mi
 request categories, service-worker control, image decode samples and stills. This does not simulate physical iOS suspension; check that on a device.
 Before each sample, a blank-page WebKit control below 20 fps reports an inconclusive check/host problem (exit 75); retry on a host with capacity. After a failed sample, a neutral rendered-page control also checks for browser starvation that a blank page may miss. The report identifies each control by viewport, background interval and kind. If a games or deploy request fails during resume, a slow rendered control does not mask that independent failure. Neither control waives the one-second resume threshold; a healthy control cannot rule out starvation affecting the loaded page alone.
 
-`ops/bin/ogm-qa-game-play` is a diagnostic replay of each published game's latest tested build
-(#1272). For each game it runs `gm qa play-check <game id> <build id>`: production's app shell at 390×844 and 844×390, signed in as
+`ops/bin/ogm-qa-game-play` is a diagnostic replay of each published game (#1272). It plays the version the game's
+players get: a public game's live release, even when a newer version on main was refused, and for any other game, or a
+public one without a usable release, main's newest tested build. With `OGM_ARTIFACT_RELEASE_GATE` on it always plays
+the release. For each game it runs `gm qa play-check <game id> <build id>`: production's app shell at 390×844 and 844×390, signed in as
 the QA creator (`qa.env`), waits for the bridge handshake and the game's `load.frame`, takes the game's first tap path
 from its hosted `manifest.json` (the first mode's `tap`, else `playArea.tap`), and makes one input: a drag on the
 host's move stick, else a key bound to `move.right`, else a swipe. It fails when the bridge is not ready, the shell

@@ -133,8 +133,8 @@ assert_eq '' "$(cursor activation)" 'host starvation retains the activation curs
 [[ ! -s "$scratch/attention" ]] || fail 'host starvation must not generate a P0'
 : > "$CALLS"
 HEALTH_RC=3 "$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout"
-assert_eq 1 "$(wc -l < "$CALLS")" 'activation runs once after retry'
-assert_grep '--game g2' "$CALLS"
+assert_eq "--repo $scratch/checkout --game g2 --since 2026-06-01T00:00:05.000Z" "$(cat "$CALLS")" \
+  'activation runs once after retry, and asks for a result from after it'
 assert_eq 1 "$(cursor activation)" 'activation cursor advances after a check'
 python3 - "$scratch/data/ogm.sqlite3" <<'PY'
 import sqlite3, sys
@@ -205,4 +205,42 @@ assert_eq "--repo $scratch/checkout --game g1 --build b4" "$(cat "$CALLS")" 'com
 "$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout"
 assert_eq 9 "$(cursor release)" 'the cursor includes the already completed event once the gap closes'
 assert_eq '' "$(cursor release:completed:9)" 'completed event markers are removed after the cursor advances'
+
+# A refused publish changes neither the game's release nor the app, so its check must not settle for an earlier pass
+# (#3766). This part runs the real health check, with a fake browser.
+event() {
+  python3 - "$scratch/data/ogm.sqlite3" "$1" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("insert into game_health_events (game_id, created_at, game_slug) values ('g1', ?, 'blobs')", (sys.argv[2],)); c.commit()
+PY
+}
+now() { date -u +%Y-%m-%dT%H:%M:%S.%3NZ; }
+python3 - "$scratch/data/ogm.sqlite3" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute('create table branches (game_id text, name text, latest_build_id text)')
+c.execute('create table builds (id text, game_id text)')
+c.execute("insert into branches values ('g1', 'main', 'b4')")
+c.execute("insert into builds values ('b4', 'g1')"); c.commit()
+PY
+cat > "$scratch/gm" <<'GM'
+#!/usr/bin/env bash
+printf '%s %s\n' "$6" "$8" >> "$CALLS"
+printf -v hash '%064d' 0
+case $6 in player) hash=${hash//0/b} ;; maker) hash=${hash//0/c} ;; admin) hash=${hash//0/d} ;; esac
+printf '{"failures":[],"actualRole":"%s","sessionUserHash":"%s"}\n' "$6" "$hash" > "${10}/health-check.json"
+GM
+printf '#!/usr/bin/env bash\nprintf "%%040d %%040d %%040d\\n" 1 2 3\n' > "$scratch/identity"
+chmod +x "$scratch/gm" "$scratch/identity"
+export OGM_QA_GM=$scratch/gm OGM_QA_HEALTH_IDENTITY_CMD=$scratch/identity
+export OGM_QA_GAME_HEALTH=$repo/ops/bin/ogm-qa-game-health
+opened() { : > "$CALLS"; "$@" > "$scratch/out"; wc -l < "$CALLS"; }
+assert_eq 6 "$(opened "$OGM_QA_GAME_HEALTH" --repo "$scratch/checkout" --game g1)" 'the game passes with every account and browser'
+assert_eq 0 "$(opened "$OGM_QA_GAME_HEALTH" --repo "$scratch/checkout" --game g1)" 'a second check uses that pass'
+refused=$(now)
+event "$refused"
+assert_eq 6 "$(opened "$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout")" 'a publish refused after the pass opens the game again'
+event "$refused"
+assert_eq 0 "$(opened "$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout")" 'one check covers every publish refused before it'
 printf 'qa-release-health: ok\n'
