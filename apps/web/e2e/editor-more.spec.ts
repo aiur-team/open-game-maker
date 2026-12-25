@@ -126,12 +126,6 @@ for (const panels of [false, true])
       const rows = await more
         .locator('button:visible, a:visible, input:visible, select:visible')
         .evaluateAll((all) => all.map((row) => row.getAttribute('aria-label') ?? row.textContent?.trim()));
-      expect(rows).toEqual([
-        'Share this moment',
-        'Settings',
-        expect.stringMatching(/^Minerals .*Gas /),
-        'Sign out',
-        'Invite',
-        'Catalogue',
-      ]);
+      /* Kevin, 2026-12-22: "remove catalogue, reousrces, combine invite + share on same row". */
+      expect(rows).toEqual(['Share this moment', 'Invite', 'Settings', 'Sign out']);
     });

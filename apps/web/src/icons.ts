@@ -39,6 +39,14 @@ const artwork: Record<string, string> = {
   ),
   menuAdmin: newGame('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/>'),
   menuSignOut: newGame('<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>'),
+  // GameMore.dc.html.
+  menuControls: newGame(
+    '<path d="M7 8h10a5 5 0 0 1 4.9 6l-.6 3a2.5 2.5 0 0 1-4.3 1.1L15 16H9l-2 2.1A2.5 2.5 0 0 1 2.7 17l-.6-3A5 5 0 0 1 7 8z"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".9" fill="currentColor"/><circle cx="18" cy="13.5" r=".9" fill="currentColor"/>',
+  ),
+  menuSaves: newGame(
+    '<path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5"/><path d="M12 11v8M9 14l3-3 3 3"/>',
+  ),
+  menuCredits: newGame('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'),
   toastReady: line('<g transform="scale(10.667)" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></g>'),
   toastPlay: svg('<path d="M69.33 58.67v138.66L186.67 128z"/>'),
   activityList: mock(
@@ -391,6 +399,8 @@ const CENTRE: Record<string, [number, number]> = {
   rollback: [2, 23],
   play: [16, 0],
   menuSignOut: [5, 0],
+  menuControls: [0, 16],
+  menuSaves: [4, -4],
   toastReady: [0, 3],
   replay: [-2, 23],
   rpg: [-4, 4],

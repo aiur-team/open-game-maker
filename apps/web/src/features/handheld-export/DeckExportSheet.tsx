@@ -60,17 +60,7 @@ function DeckInstallGuide({ bytes }: { bytes: number }) {
   );
 }
 
-export function DeckExportSheet({
-  onBack,
-  onClose,
-  onReport,
-  resumeDisabled,
-}: {
-  onBack(): void;
-  onClose(): void;
-  onReport?(): void;
-  resumeDisabled: boolean;
-}) {
+export function DeckExportSheet({ onBack, onClose }: { onBack(): void; onClose(): void }) {
   const titleId = useId();
   const [download, setDownload] = useState<Download>({ status: 'picker' });
   const backRef = useRef<HTMLButtonElement>(null);
@@ -80,9 +70,9 @@ export function DeckExportSheet({
   const done = download.status === 'done';
   const loading = download.status === 'loading';
   useEffect(() => {
-    const target = loading || (done && resumeDisabled) ? backRef : done ? doneRef : deckRef;
+    const target = loading ? backRef : done ? doneRef : deckRef;
     target.current?.focus();
-  }, [done, loading, resumeDisabled]);
+  }, [done, loading]);
   useEffect(() => () => requestRef.current?.abort(), []);
 
   const back = () => {
@@ -124,7 +114,7 @@ export function DeckExportSheet({
           <Icon name="caretLeft" />
         </GlassOrb>
         <h2 id={titleId}>Play on a handheld</h2>
-        <GlassOrb aria-label="Close" size="sm" onClick={onClose} disabled={resumeDisabled}>
+        <GlassOrb aria-label="Close" size="sm" onClick={onClose}>
           <Icon name="close" />
         </GlassOrb>
       </header>
@@ -161,7 +151,6 @@ export function DeckExportSheet({
             {download.status === 'failed' && (
               <div className="deck-export-error">
                 <p role="alert">Couldn’t download the installer. Select Steam Deck to try again.</p>
-                {onReport && <GlassButton onClick={onReport}>Report a bug</GlassButton>}
               </div>
             )}
           </>
@@ -170,7 +159,7 @@ export function DeckExportSheet({
 
       {done && (
         <footer className="deck-export-footer">
-          <GlassButton ref={doneRef} tone="go" size="sheet" block onClick={onClose} disabled={resumeDisabled}>
+          <GlassButton ref={doneRef} tone="go" size="sheet" block onClick={onClose}>
             Done
           </GlassButton>
         </footer>

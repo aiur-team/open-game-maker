@@ -11,7 +11,7 @@ export function moveMenuFocus(event: KeyboardEvent | ReactKeyboardEvent<HTMLElem
   const tab = trapTab && event.key === 'Tab';
   if (!forward && !backward && !tab) return;
 
-  const buttonsAndLinks = 'button:not(:disabled, [aria-disabled="true"]), a[href]';
+  const buttonsAndLinks = `button:not(:disabled, [aria-disabled="true"]), a[href]${tab ? ', input:not(:disabled)' : ''}`;
   const selector = tab ? `${buttonsAndLinks}, [tabindex="0"]:not(:disabled, [aria-disabled="true"])` : buttonsAndLinks;
   const controls = [...menu.querySelectorAll<HTMLElement>(selector)].filter((control) => !control.closest('[hidden]'));
   const current = controls.findIndex((control) => control === document.activeElement);
@@ -36,4 +36,23 @@ export function moveMenuFocus(event: KeyboardEvent | ReactKeyboardEvent<HTMLElem
     return;
   event.preventDefault();
   controls[(next + controls.length) % controls.length]?.focus();
+}
+
+/** Puts the keyboard on a menu page's first control. `quiet` shows the focus ring only once a key is pressed. */
+export function focusMenuControl(target: HTMLElement | null, quiet: boolean): (() => void) | undefined {
+  if (!target) return;
+  if (!quiet) {
+    target.focus();
+    return;
+  }
+  target.dataset.programmaticFocus = 'true';
+  const revealFocus = () => delete target.dataset.programmaticFocus;
+  document.addEventListener('keydown', revealFocus);
+  target.addEventListener('blur', revealFocus);
+  target.focus();
+  return () => {
+    revealFocus();
+    document.removeEventListener('keydown', revealFocus);
+    target.removeEventListener('blur', revealFocus);
+  };
 }

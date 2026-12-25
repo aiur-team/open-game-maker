@@ -100,3 +100,18 @@ test('keeps the changes made while the server is away, says that they are not sa
   await button('Settings').click();
   await expect(dark).not.toBeChecked();
 });
+
+test('says that a change is lost when the creator leaves the editor through its menu', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true });
+  await installGameApi(page);
+  await page.goto('/g/game?mode=edit&test');
+  await expect.poll(() => bridgeState(page)).toBe('ready');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await goOffline(page);
+  await page.getByRole('switch', { name: 'Dark' }).click();
+  await expect(page.locator('.notify-stays')).toHaveText('Not saved yet');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Menu' }).getByLabel('Leave game').click();
+  await expect(page).toHaveURL(/\/all/);
+  await expect(page.locator('.notify-stack').getByText('Not saved', { exact: true })).toBeVisible();
+});
