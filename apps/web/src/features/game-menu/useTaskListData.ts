@@ -115,7 +115,7 @@ export function useTaskListData(input: Input) {
       canReadLedger,
       onScopeChange: setActiveScope,
       onVisibleTicketsChange: setVisibleTickets,
-      error: input.error || Boolean(needsOther && (otherWorkers.error || otherReviews.error)),
+      error: input.error || Boolean(needsOther && (otherWorkers.unread || otherReviews.error)),
       incomplete: input.incomplete || Boolean(needsOther && (otherWorkers.loading || otherReviews.loading)),
       onRetry: () => {
         for (const key of [
