@@ -86,24 +86,6 @@ describe('edits that waited when the page ended', () => {
     expect(onDevice()).toEqual([]);
   });
 
-  it('do not go on top of a change made between the answer that never came and the reload', async () => {
-    const editor = open({ branch: BRANCH, sleep: never });
-    let answer: () => void = () => undefined;
-    editor.postTransaction.mockImplementationOnce(
-      () => new Promise((_, lose) => (answer = () => lose(new Error('offline')))),
-    );
-    const edit = editor.edit('light', 'night');
-    await vi.waitFor(() => expect(editor.postTransaction).toHaveBeenCalled());
-    const theirs = editor.another('light', 'day');
-    editor.store.getState().receive(theirs);
-    await edit;
-    answer();
-    const { saved, later } = await editor.next();
-    await later();
-    expect(saved()).toEqual(['other light']);
-    expect(toasts()).toContain(REFUSED);
-  });
-
   it('wait for a page with the newest build', async () => {
     const { next, server } = await gone();
     const { buildId } = server;
@@ -142,6 +124,24 @@ describe('edits that waited when the page ended', () => {
 });
 
 describe('edits that wait', () => {
+  it('do not go on top of a change made between the answer that never came and the reload', async () => {
+    const editor = open({ branch: BRANCH, sleep: never });
+    let answer: () => void = () => undefined;
+    editor.postTransaction.mockImplementationOnce(
+      () => new Promise((_, lose) => (answer = () => lose(new Error('offline')))),
+    );
+    const edit = editor.edit('light', 'night');
+    await vi.waitFor(() => expect(editor.postTransaction).toHaveBeenCalled());
+    const theirs = editor.another('light', 'day');
+    editor.store.getState().receive(theirs);
+    await edit;
+    answer();
+    const { saved, later } = await editor.next();
+    await later();
+    expect(saved()).toEqual(['other light']);
+    expect(toasts()).toContain(REFUSED);
+  });
+
   it('stay when the editor closes, and it says that they are not saved yet', async () => {
     const { store, next } = await gone();
     await store.getState().leave();

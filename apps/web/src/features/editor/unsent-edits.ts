@@ -5,7 +5,7 @@ import type { StoreApi } from 'zustand/vanilla';
 import { ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { holdToast, pushToast } from '../../lib/notify/slice';
-import type { DesignSnapshot, TransactionPostResult } from './api';
+import type { DesignSnapshot, TransactionBody, TransactionPostResult } from './api';
 import { replayChecked } from './asset-selection';
 import type { EditorSessionOptions, EditorSessionState } from './session';
 import { inverseIntent } from './session-history';
@@ -20,6 +20,7 @@ const LONGEST_PAUSE_MS = 5_000;
 const ERRORS_TO_REFUSE = 8;
 /** Signed out, not allowed any more, or the game or the branch is gone. */
 const ALL_OVER = [401, 403, 404];
+const ASSET_POST_MS = 120_000;
 
 const NOT_SAVED_YET = 'Not saved yet';
 
@@ -263,7 +264,7 @@ export class UnsentEdits {
   private async catchUp(): Promise<boolean> {
     const { store, options } = this.session;
     const { getSnapshot, getTransactions } = options.api;
-    const { headRev, buildId } = store.getState();
+    const { buildId } = store.getState();
     this.behind = false;
     try {
       const after = this.rev;
@@ -388,6 +389,10 @@ export function answerOf(post: Promise<TransactionPostResult>): Promise<Transact
     message: error instanceof Error ? error.message : 'network error',
   }));
 }
+
+/** The server copies a picked asset into the game before it saves the edit. */
+export const postAsset = (api: EditorSessionOptions['api'], body: TransactionBody) =>
+  withDeadline(undefined, (signal) => api.postTransaction(body, signal), ASSET_POST_MS);
 
 /** The answer, or nothing when it takes long. */
 export async function soon<Answer>(answer: Promise<Answer>): Promise<Answer | undefined> {

@@ -11,7 +11,7 @@ import { previewInstanceReset } from './preview-instance-reset';
 import { takeBackRefused } from './refused-edits';
 import { inverseIntent, isLocal, rewound, withCreated, type HistoryEntry, type LocalChange } from './session-history';
 import { intentSfx, type EditorSfx } from './sfx';
-import { answerOf, isUnanswered, samePatches, soon, UnsentEdits, type UnsentEdit } from './unsent-edits';
+import { answerOf, isUnanswered, postAsset, samePatches, soon, UnsentEdits, type UnsentEdit } from './unsent-edits';
 import type { DesignSnapshot, InstanceResetRequest, LeaseResult, TransactionBody, TransactionPostResult } from './api';
 import { coalesceIntents, toTransactionBody, type EditorIntent } from './transactions';
 
@@ -84,7 +84,6 @@ type HistoryMode = { kind: 'normal' } | { kind: 'undo'; entry: HistoryEntry } | 
 
 const REFUSED = 'Could not apply this change. Please try again.';
 const ASSET_NOT_SAVED = 'Could not save this asset. Reload and try again.';
-const ASSET_POST_MS = 120_000;
 
 export function createEditorSession(options: EditorSessionOptions): StoreApi<EditorSessionState> {
   let history: HistoryEntry[] = [];
@@ -587,7 +586,3 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
 
   return store;
 }
-
-/** The server copies a picked asset into the game before it saves the edit. */
-const postAsset = (api: SessionApi, body: TransactionBody) =>
-  withDeadline(undefined, (signal) => api.postTransaction(body, signal), ASSET_POST_MS);
