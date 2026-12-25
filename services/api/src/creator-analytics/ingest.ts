@@ -92,14 +92,23 @@ function validateEvent(raw: unknown): { ok: true; event: PlayEvent } | { ok: fal
   return { ok: true, event };
 }
 
-export function ingestPlayEvents(db: Db, userId: string, gameId: string, rawEvents: readonly unknown[]): IngestResult {
+export function checkPlayEvents(rawEvents: readonly unknown[]) {
   const reasons: IngestResult['reasons'] = [];
   const accepted: PlayEvent[] = [];
+  const sent: unknown[] = [];
   for (const [index, raw] of rawEvents.entries()) {
     const result = validateEvent(raw);
-    if (result.ok) accepted.push(result.event);
-    else reasons.push({ index, reason: result.reason });
+    if (result.ok) {
+      accepted.push(result.event);
+      sent.push(raw);
+    } else reasons.push({ index, reason: result.reason });
   }
+  const result: IngestResult = { accepted: accepted.length, rejected: reasons.length, reasons };
+  return { accepted, sent, result };
+}
+
+export function ingestPlayEvents(db: Db, userId: string, gameId: string, rawEvents: readonly unknown[]): IngestResult {
+  const { accepted, result } = checkPlayEvents(rawEvents);
 
   if (accepted.length > 0) {
     const pseudonym = pseudonymForUser(db, gameId, userId);
@@ -124,7 +133,7 @@ export function ingestPlayEvents(db: Db, userId: string, gameId: string, rawEven
       .run();
   }
 
-  return { accepted: accepted.length, rejected: reasons.length, reasons };
+  return result;
 }
 
 export function deleteUserEvents(db: Db, userId: string): number {

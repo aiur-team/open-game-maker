@@ -11,7 +11,8 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
 import { findVisibleGame, getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
-import { ingestPlayEvents } from './ingest.js';
+import { keepForStudio } from '../prod-intake/store.js';
+import { checkPlayEvents, ingestPlayEvents } from './ingest.js';
 import { queryAttempts, queryFunnel, queryOverview, queryReleases, type AnalyticsRange } from './query.js';
 
 export const prefix = '/api/v1';
@@ -87,7 +88,11 @@ const routes = new Hono<ApiBindings>()
     for (const sessionId of sessions) {
       if (!limiter(`${principal.userId}:${game.id}:${sessionId}`)) throw new HttpError(429, 'rate_limited');
     }
-    return c.json(ingestPlayEvents(c.get('deps').db, principal.userId, game.id, body.events), 202);
+    const { db, config } = c.get('deps');
+    if (!config.production) return c.json(ingestPlayEvents(db, principal.userId, game.id, body.events), 202);
+    const { sent, result } = checkPlayEvents(body.events);
+    keepForStudio(db, 'play', principal.userId, game.id, sent);
+    return c.json(result, 202);
   })
   .get('/games/:gameId/analytics/overview', (c) => {
     const game = ownedGame(c);
