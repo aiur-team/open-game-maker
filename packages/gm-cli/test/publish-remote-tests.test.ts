@@ -1,9 +1,9 @@
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { runRemoteTests } from '../src/publish-remote-tests.js';
+import { runRemoteTests, testedElsewhere } from '../src/publish-remote-tests.js';
 import { tempDir } from './helpers.js';
 
 const SHA = 'a'.repeat(40);
@@ -61,5 +61,66 @@ describe('runRemoteTests (#4207)', () => {
     const cmd = command('echo "exit=0 $1"');
     for (const folder of ['', '../x', 'games/../x', '/abs', 'games/a b', 'a;rm', '-games/x'])
       expect(run(cmd, 10_000, folder).result).toBe('unavailable');
+  });
+});
+
+/* What gm publish does with each answer: the release check it records, and whether it still tests here. */
+describe('testedElsewhere (#4207)', () => {
+  const decide = (cmd: string | undefined, extra: { eligible?: boolean; label?: string; timeout?: number } = {}) => {
+    const said: string[] = [];
+    const warned: string[] = [];
+    const failed: string[] = [];
+    const outcome = testedElsewhere({
+      env: {
+        ...(cmd ? { OGM_PUBLISH_REMOTE_TESTS: cmd } : {}),
+        OGM_PUBLISH_REMOTE_TESTS_LABEL: extra.label ?? 'fast box',
+        OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS: extra.timeout ?? 10_000,
+      },
+      eligible: extra.eligible ?? true,
+      manager: 'pnpm',
+      commit: SHA,
+      folder: 'games/blobs',
+      childEnv: { PATH: '/usr/bin:/bin' },
+      say: (line) => said.push(line),
+      warn: (line) => warned.push(line),
+      failCheck: async (name) => void failed.push(name),
+    });
+    return { outcome, said, warned, failed };
+  };
+
+  it('returns the label for a pass of this commit, so the local run is skipped', async () => {
+    const run = decide(command('echo "exit=0 $1"'));
+    await expect(run.outcome).resolves.toBe('fast box');
+    expect(run.said).toEqual([`the game's tests passed on fast box at ${SHA}`]);
+    expect(run.failed).toEqual([]);
+  });
+
+  it('fails the publish on a failure of this commit and records the failed check, with no local run', async () => {
+    const run = decide(command('echo "FAIL tests/a.test.ts"\necho "exit=1 $1"\nexit 1'));
+    await expect(run.outcome).rejects.toThrow("the game's tests failed on fast box:");
+    expect(run.failed).toEqual(['pnpm run test on fast box']);
+  });
+
+  it('tests here when the answer is for another commit, unreachable or late', async () => {
+    for (const body of [`echo "exit=0 ${OTHER}"`, 'exit 255', 'exec sleep 30']) {
+      const run = decide(command(body), { timeout: 300 });
+      await expect(run.outcome).resolves.toBeNull();
+      expect(run.warned[0]).toMatch(/^no test result from fast box \(.*\); testing here$/u);
+      expect(run.failed).toEqual([]);
+    }
+  });
+
+  it('changes nothing without the setting or for a game the other machine cannot test', async () => {
+    const marker = join(tempDir('gm-remote-tests-'), 'ran');
+    const cmd = command(`touch ${marker}\necho "exit=0 $1"`);
+    await expect(decide(undefined).outcome).resolves.toBeNull();
+    await expect(decide(cmd, { eligible: false }).outcome).resolves.toBeNull();
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it('refuses a label that cannot name a release check, and a wait that is not positive', async () => {
+    const cmd = command('echo "exit=0 $1"');
+    await expect(decide(cmd, { label: 'x'.repeat(61) }).outcome).rejects.toThrow('OGM_PUBLISH_REMOTE_TESTS_LABEL');
+    await expect(decide(cmd, { timeout: 0 }).outcome).rejects.toThrow('OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS');
   });
 });

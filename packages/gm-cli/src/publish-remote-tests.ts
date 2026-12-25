@@ -4,6 +4,8 @@
  */
 import { spawnSync } from 'node:child_process';
 
+import { CommandError, UsageError } from './command.js';
+
 export type RemoteTests =
   { result: 'passed' } | { result: 'failed'; detail: string } | { result: 'unavailable'; detail: string };
 
@@ -41,4 +43,53 @@ export function runRemoteTests(
   if (run.status === 0 && last === `exit=0 ${sha}`) return { result: 'passed' };
   if (run.status === 1 && last === `exit=1 ${sha}`) return { result: 'failed', detail: tail };
   return { result: 'unavailable', detail: `exit status ${run.status}, last line "${last.slice(0, 200)}"` };
+}
+
+export interface Elsewhere {
+  env: {
+    OGM_PUBLISH_REMOTE_TESTS?: string;
+    OGM_PUBLISH_REMOTE_TESTS_LABEL: string;
+    OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS: number;
+  };
+  /** Only a pnpm game in the games repository with no recipe and no test-mode build: the other machine sees no more. */
+  eligible: boolean;
+  manager: string;
+  commit: string;
+  folder: string;
+  childEnv: Record<string, string | undefined>;
+  say: (line: string) => void;
+  warn: (line: string) => void;
+  failCheck: (name: string) => Promise<void>;
+}
+
+/**
+ * The label of the machine whose pass for this commit replaces the local test run, or null to test here. Its
+ * failure for this commit fails the publish: no second try on this host.
+ */
+export async function testedElsewhere(o: Elsewhere): Promise<string | null> {
+  const command = o.env.OGM_PUBLISH_REMOTE_TESTS;
+  const label = o.env.OGM_PUBLISH_REMOTE_TESTS_LABEL;
+  if (!command || !o.eligible) return null;
+  // The label becomes part of a release check name, which the API caps at 120 characters.
+  if (!/^[\w.-][\w .-]{0,59}$/u.test(label))
+    throw new UsageError(
+      'OGM_PUBLISH_REMOTE_TESTS_LABEL must be 1-60 letters, digits, spaces, dots or dashes',
+      'fix it in api.env',
+    );
+  if (o.env.OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS < 1)
+    throw new UsageError(
+      'OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS must be positive',
+      'set a positive millisecond value in api.env',
+    );
+  const remote = runRemoteTests(command, o.commit, o.folder, o.env.OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS, o.childEnv);
+  if (remote.result === 'passed') {
+    o.say(`the game's tests passed on ${label} at ${o.commit}`);
+    return label;
+  }
+  if (remote.result === 'failed') {
+    await o.failCheck(`${o.manager} run test on ${label}`);
+    throw new CommandError(`the game's tests failed on ${label}:\n${remote.detail}`);
+  }
+  o.warn(`no test result from ${label} (${remote.detail}); testing here`);
+  return null;
 }
