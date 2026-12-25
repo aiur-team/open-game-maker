@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto';
 
 import { ActivityEvent, ClientEventBatch } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { lt, sql, inArray } from 'drizzle-orm';
+import { eq, inArray, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { storeActivity } from '../analytics/store.js';
 import { ingestPlayEvents } from '../creator-analytics/ingest.js';
 import { recordEvents } from '../telemetry/store.js';
+import { INTAKE_BYTES_PER_ACCOUNT, INTAKE_BYTES_TOTAL, INTAKE_ROW_BYTES } from './limits.js';
 
 // Prod stores none of these itself: the studio holds the creator's numbers and hears the crashes, so prod keeps each
 // accepted request here until the studio has fetched it (#3738).
@@ -30,6 +32,16 @@ function prune(db: Db, now: Date): void {
   db.delete(schema.prodIntake).where(lt(schema.prodIntake.receivedAt, cutoff)).run();
 }
 
+function waitingBytes(db: Db, userId?: string): number {
+  const table = schema.prodIntake;
+  const found = db
+    .select({ bytes: sql<number>`coalesce(sum(${table.bytes}), 0)` })
+    .from(table)
+    .where(userId === undefined ? undefined : eq(table.userId, userId))
+    .get();
+  return found?.bytes ?? 0;
+}
+
 /** Prod: keeps what one request was accepted with, after its sign-in, access, size and rate checks. */
 export function keepForStudio(
   db: Db,
@@ -41,15 +53,21 @@ export function keepForStudio(
 ): void {
   prune(db, now);
   if (events.length === 0) return;
-  const row = { id: randomUUID(), kind, userId, gameId, receivedAt: now.toISOString(), body: JSON.stringify(events) };
+  const body = JSON.stringify(events);
+  const bytes = Buffer.byteLength(body) + INTAKE_ROW_BYTES;
+  if (waitingBytes(db, userId) + bytes > INTAKE_BYTES_PER_ACCOUNT || waitingBytes(db) + bytes > INTAKE_BYTES_TOTAL)
+    throw new HttpError(429, 'intake_full');
+  const row = { id: randomUUID(), kind, userId, gameId, receivedAt: now.toISOString(), body, bytes };
   db.insert(schema.prodIntake).values(row).run();
 }
 
 /** Prod: the oldest requests the studio has not taken. */
 export function waitingForStudio(db: Db): IntakeItem[] {
   prune(db, new Date());
+  const { id, kind, userId, gameId, receivedAt, body } = schema.prodIntake;
+  const columns = { id, kind, userId, gameId, receivedAt, body };
   return db
-    .select()
+    .select(columns)
     .from(schema.prodIntake)
     .orderBy(sql`rowid`)
     .limit(PAGE)
@@ -82,7 +100,7 @@ export function storeFromProd(deps: AppDeps, items: readonly IntakeItem[]): numb
   prune(deps.db, new Date());
   let added = 0;
   for (const item of items) {
-    const marker = { ...item, body: '' };
+    const marker = { ...item, body: '', bytes: 0 };
     const mark = () => deps.db.insert(schema.prodIntake).values(marker).onConflictDoNothing().run().changes > 0;
     try {
       deps.sqlite.transaction(() => {

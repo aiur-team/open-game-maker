@@ -127,7 +127,7 @@ describe('play statistics and app errors from production (#3738)', () => {
     const big = { events: ['x'.repeat(70_000)] };
     expect((await post('/api/v1/telemetry/client-events', ids.player, big)).status).toBe(413);
     expect((await post('/api/v1/telemetry/client-events', ids.player, { events: [{}] })).status).toBe(400);
-    const tooMany = { events: Array.from({ length: 501 }, () => load().events[0]) };
+    const tooMany = { events: Array.from({ length: 501 }, () => 0) };
     expect((await post('/api/v1/analytics/events', ids.player, tooMany)).status).toBe(400);
     const bad = await post(playPath(), ids.player, { events: [{ name: 'nothing' }] });
     expect(await bad.json()).toMatchObject({ accepted: 0, rejected: 1 });

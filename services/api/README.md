@@ -37,7 +37,8 @@ Prod serves only what `src/app/roles.ts` lists. Of the admin's pages that is the
 A bug report filed on prod is stored there with its replay and starts nothing: the inbox, agents and repair jobs are on the
 studio. `ops/bin/ogm-sync-identities` copies it there without the replay, and the game's owner gets a card (#3723).
 Play statistics, load times and app errors are checked on prod as in the studio and kept in `prod_intake` until the same
-timer has fetched them, for at most 30 days (#3738).
+timer has fetched them, for at most 30 days (#3738). Size and rate limits for this intake are in
+`src/prod-intake/limits.ts`.
 Temporary game-scope tickets reserve their full hard cap against the creator and the platform cap before dispatch. The reservation
 stays charged for each day the worker may run, including its confirmed stop day; cleanup retains it if cancellation
 cannot be confirmed. This is conservative when exact draft usage is unavailable.

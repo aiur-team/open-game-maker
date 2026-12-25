@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "907da252-3fab-4537-ac8a-4e00b71c00eb",
+  "id": "e079abe3-578a-4c77-9bc3-c96ac5073614",
   "prevId": "b9b0d081-3b0a-492a-affb-ae999f7b8e1f",
   "tables": {
     "app_meta": {
@@ -9123,12 +9123,25 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         }
       },
       "indexes": {
         "prod_intake_received_idx": {
           "name": "prod_intake_received_idx",
           "columns": ["received_at"],
+          "isUnique": false
+        },
+        "prod_intake_user_bytes_idx": {
+          "name": "prod_intake_user_bytes_idx",
+          "columns": ["user_id", "bytes"],
           "isUnique": false
         }
       },
