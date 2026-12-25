@@ -647,10 +647,11 @@ export const command: GmCommand = {
         testArtifactSha256 = createHash('sha256').update(readFileSync(testArchive)).digest('hex');
         testBuildHash = publishBuildHash(dist);
       }
-      /* A test-mode build and a standalone repository are tested here: the other machine sees neither (#4207). */
+      /* Test-mode builds, standalone repositories and npm recipes are tested here: the other machine runs pnpm in the
+       * games repository only (#4207). */
       const label = env.OGM_PUBLISH_REMOTE_TESTS_LABEL;
       const remote =
-        env.OGM_PUBLISH_REMOTE_TESTS && !standalone && !needsTestBuild
+        env.OGM_PUBLISH_REMOTE_TESTS && !standalone && !needsTestBuild && !recipe && manager === 'pnpm'
           ? runRemoteTests(
               env.OGM_PUBLISH_REMOTE_TESTS,
               commit,

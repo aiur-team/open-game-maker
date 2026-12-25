@@ -711,7 +711,9 @@ publish fails without testing again. Anything else (another commit, another stat
 `OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS`, default 10 min) runs the tests on the publishing machine as before. The release
 checks record `pnpm run test on <OGM_PUBLISH_REMOTE_TESTS_LABEL>`. The build, its integrity, source and artifact checks
 always run on the publishing machine, and so do the tests of standalone games and of games tested on a test-mode
-build. `ops/bin/ogm-game-suite <sha> <folder>` runs on the testing machine against a checkout of the games repository:
+build, or with an npm recipe. `ops/bin/ogm-game-suite <sha> <folder>` runs on the testing machine against a checkout of
+the games repository. It runs the game's code without the publish sandbox, so use it only on a machine and games
+repository the operator trusts; it waits up to 5 min for a run already in progress, then answers unavailable:
 
 ```
 OGM_PUBLISH_REMOTE_TESTS=ssh -o BatchMode=yes <test-host> env OGM_SUITE_REPO=<games checkout> <core checkout>/ops/bin/ogm-game-suite

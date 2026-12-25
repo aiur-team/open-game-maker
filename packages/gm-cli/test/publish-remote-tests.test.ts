@@ -59,7 +59,7 @@ describe('runRemoteTests (#4207)', () => {
 
   it('refuses a folder that is not a plain relative path before running anything', () => {
     const cmd = command('echo "exit=0 $1"');
-    for (const folder of ['', '../x', 'games/../x', '/abs', 'games/a b', 'a;rm'])
+    for (const folder of ['', '../x', 'games/../x', '/abs', 'games/a b', 'a;rm', '-games/x'])
       expect(run(cmd, 10_000, folder).result).toBe('unavailable');
   });
 });

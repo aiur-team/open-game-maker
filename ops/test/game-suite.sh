@@ -25,6 +25,8 @@ suite() {
 
 [[ $(suite "$sha" games/demo) == "0 exit=0 $sha" ]]
 [[ $(FAKE_TEST=1 suite "$sha" games/demo) == "1 exit=1 $sha" ]]
+[[ $(FAKE_TEST=137 suite "$sha" games/demo) == "2 exit=2 $sha" ]]
+[[ $(suite "$sha" -games/demo) == "2 exit=2 $sha" ]]
 [[ $(FAKE_SLEEP=5 OGM_SUITE_TIMEOUT=1s suite "$sha" games/demo) == "2 exit=2 $sha" ]]
 [[ $(suite "$sha" games/missing) == "2 exit=2 $sha" ]]
 [[ $(suite "$sha" games/../demo) == "2 exit=2 $sha" ]]

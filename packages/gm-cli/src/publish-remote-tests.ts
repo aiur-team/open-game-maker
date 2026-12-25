@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 export type RemoteTests =
   { result: 'passed' } | { result: 'failed'; detail: string } | { result: 'unavailable'; detail: string };
 
-const FOLDER = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+-]+)*$/u;
+const FOLDER = /^(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_][A-Za-z0-9._@+-]*(?:\/[A-Za-z0-9._@+-]+)*$/u;
 
 /**
  * Runs `<command> <sha> <folder>`. Passed: exit status 0 and last stdout line `exit=0 <sha>`. Failed: exit status 1
