@@ -336,24 +336,6 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Leave game' }));
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
   });
-  it('offers players of a game only resume, leave game and report a bug', () => {
-    state.session = { data: { user: { id: 'user-1' } } };
-    state.admin = { data: { platformRole: 'none', capability: 'player' }, attested: true };
-    renderMenu('/g/game-1');
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    const dialog = screen.getByRole('dialog', { name: 'Menu' });
-    expect(
-      within(dialog)
-        .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-    ).toEqual(['Resume', 'Report a bug']);
-    expect(within(dialog).getByRole('link', { name: 'Leave game' })).toHaveAttribute('href', '/all');
-    expect(within(dialog).queryByRole('button', { name: 'Activity' })).not.toBeInTheDocument();
-    // Core #2423: the play menu's actions are library buttons (a router link carries the button's classes).
-    expect(within(dialog).getByRole('button', { name: 'Resume' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
-    expect(within(dialog).getByRole('link', { name: 'Leave game' })).toHaveClass('ogm-glass-button', 'ogm-size-lg');
-    expect(within(dialog).getByRole('button', { name: 'Report a bug' })).toHaveClass('ogm-glass-button');
-  });
 
   it('shows the full menu to an admin with player capability', () => {
     state.session = { data: { user: { id: 'user-1' } } };

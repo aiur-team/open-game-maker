@@ -160,6 +160,9 @@
   flex-direction: column;
   gap: 10px;
 }
+.mf-more {
+  gap: 6px;
+}
 .mf .mf-close {
   position: absolute;
   top: 18px;
@@ -173,10 +176,6 @@
 /* Links drawn as library buttons and rows. */
 .mf a:is(.ogm-glass-button, .ogm-glass-row) {
   text-decoration: none;
-}
-.mf-more img {
-  width: 20px;
-  height: 20px;
 }
 
 /* Buttons */
@@ -303,7 +302,7 @@
   border-bottom-right-radius: 18px;
   border-bottom-left-radius: 18px;
 }
-.mf .mf-row {
+.mf :is(.mf-row, .pause-more-host .ogm-glass-menu-item) {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -316,7 +315,7 @@
   text-align: left;
   text-decoration: none;
 }
-.mf .mf-rows > .mf-row {
+.mf :is(.mf-rows > .mf-row, .pause-more-host .ogm-glass-menu-item) {
   background: var(--m-fill-2);
 }
 .mf-grow {
@@ -440,11 +439,6 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-}
-
-/* The bug composer inside the panel */
-.mf .game-menu-head {
-  flex: none;
 }
 
 @media (orientation: landscape) and (max-height: 500px) {

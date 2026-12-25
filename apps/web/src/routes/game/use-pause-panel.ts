@@ -13,9 +13,10 @@ export function usePausePanel(
 ): void {
   const wasVisible = useRef(false);
   useLayoutEffect(() => {
-    setVisible?.(visible);
     if (wasVisible.current && !visible) frame.focusGame?.();
     wasVisible.current = visible;
+    if (!visible) return;
+    setVisible?.(true);
     return () => setVisible?.(false);
   }, [frame, setVisible, visible]);
 }
