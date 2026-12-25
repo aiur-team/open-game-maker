@@ -191,6 +191,8 @@ export class RoomClient {
     this.detachRoom();
     this.room = room;
     this.knownToVote = false;
+    // The room tells every page that comes in who is missing, and nothing when nobody is.
+    this.store.setState({ matchAway: undefined });
     this.welcomed = connected && this.store.getState().you !== undefined;
     if (room.reconnection !== undefined) room.reconnection.enabled = false;
 

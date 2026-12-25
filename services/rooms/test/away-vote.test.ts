@@ -62,7 +62,16 @@ async function open(room: GameRoom, userId: string, old = false) {
     news: () => heard.at(-1),
     votes: (yes = true) => page.send('match.away.vote', { epoch: epoch || room.state.epoch, yes }),
     putsAway: () => page.send('match.pause.request', { away: true }),
+    /** What an older page's Resume says. */
     resumes: () => page.send('match.resume.request', {}),
+    /** What a page says by itself when its player looks at it again. */
+    isBack: () => page.send('match.pause.request', { away: false }),
+    opensMenu: () => page.send('match.pause.request', {}),
+    /** What a hidden page says: an ordinary pause first, and right after that it is away. */
+    hides() {
+      page.send('match.pause.request', {});
+      page.send('match.pause.request', { away: true });
+    },
     /** The page closes, or its connection breaks: the room cannot tell. */
     async drops() {
       await page.leave(false);
@@ -214,14 +223,67 @@ describe('a missing player who comes back', () => {
 
   it('finds his own pause when he had opened the menu before he went away', async () => {
     const { room, owner, ann, ben } = await matchOf(['ann', 'ben']);
-    ben.page.send('match.pause.request', {});
+    ben.opensMenu();
     await waitFor(() => isPaused(room), 'paused');
+    await passes(1);
     ben.putsAway();
     await knows(ann, ['ann', 'owner']);
-    ben.page.send('match.pause.request', { away: false });
+    ben.isBack();
     await waitFor(() => owner.news()!.away.length === 0, 'he is back');
     await sleep(300);
     expect(room.state).toMatchObject({ matchPausedBy: 'ben', matchResumeAt: 0 });
+  });
+});
+
+describe('absences that overlap, and a pause from the menu', () => {
+  it.each(['drops', 'hides'] as const)('goes on once the last of two who %s is back', async (goes) => {
+    const { room, owner, ben, cleo } = await matchOf(['ann', 'ben', 'cleo']);
+    const back = async (name: 'ben' | 'cleo', player: Player) =>
+      goes === 'drops' ? void (await open(room, name)) : player.isBack();
+    await ben[goes]();
+    await waitFor(() => owner.news()?.away.length === 1, 'ben is missing');
+    await back('ben', ben);
+    await waitFor(() => owner.news()!.away.length === 0, 'ben is back');
+    await cleo[goes]();
+    await waitFor(() => owner.news()!.away.length === 1, 'cleo is missing');
+    await back('cleo', cleo);
+    await goesOn(room);
+  });
+
+  it('keeps the pause of a player who is there when the other one of two comes back', async () => {
+    const { room, owner, ben } = await matchOf(['ben']);
+    owner.opensMenu();
+    await waitFor(() => isPaused(room), 'paused');
+    ben.hides();
+    await waitFor(() => owner.news()?.away.length === 1, 'he is missing');
+    ben.isBack();
+    await waitFor(() => owner.news()!.away.length === 0, 'he is back');
+    await sleep(500);
+    expect(room.state).toMatchObject({ matchPausedBy: 'owner', matchResumeAt: 0 });
+    owner.resumes();
+    await goesOn(room);
+  });
+
+  it('keeps the pause of a player whose own connection breaks for a moment', async () => {
+    const { room, ann, owner } = await matchOf(['ann', 'ben']);
+    ann.opensMenu();
+    await waitFor(() => isPaused(room), 'paused');
+    await ann.drops();
+    const back = await open(room, 'ann');
+    await waitFor(() => owner.news()?.away.length === 0, 'she is back');
+    await sleep(500);
+    expect(room.state).toMatchObject({ matchPausedBy: 'ann', matchResumeAt: 0 });
+    back.resumes();
+    await goesOn(room);
+  });
+
+  it('goes on by itself after a page that was hidden without its menu', async () => {
+    const { room, owner, ben } = await matchOf(['ann', 'ben']);
+    ben.hides();
+    await waitFor(() => owner.news()?.away.length === 1, 'he is missing');
+    await sleep(600);
+    ben.isBack();
+    await goesOn(room);
   });
 });
 
@@ -235,7 +297,13 @@ describe('who counts', () => {
     ann.votes();
     await waitFor(() => ticked(owner).length === 2, 'two ticks');
     cleo.putsAway();
-    await waitFor(() => givenUp(room, 'ben') === true, 'ben is out');
+    await waitFor(() => owner.news()!.away.length === 2, 'cleo is missing too');
+    // A blip is no yes: she counts for five more seconds.
+    await passes(3);
+    await sleep(1_100);
+    expect(givenUp(room, 'ben')).toBe(false);
+    await passes(1);
+    await waitFor(() => givenUp(room, 'ben') === true, 'ben is out', 3_000);
     expect(givenUp(room, 'cleo')).toBe(false);
     expect(isPaused(room)).toBe(true);
     expect(owner.news()!.away.map(({ userId }) => userId)).toEqual(['cleo']);

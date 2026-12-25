@@ -1,5 +1,6 @@
 import type { NetSeat, TeamPolicy } from '@ogm/contracts';
 
+import type { SeatRecord } from './routing.js';
 import { MembershipState, type GameRoomState, type SeatState } from './state.js';
 
 /*
@@ -26,6 +27,29 @@ export function seatsSnapshot(state: GameRoomState): NetSeat[] {
     forfeited: seat.forfeited,
     spectator: seat.spectator,
   }));
+}
+
+/** The seat table as the routing rules read it. */
+export function seatRecords(state: GameRoomState, sessionsOf: (userId: string) => string[]): SeatRecord[] {
+  return [...state.seats].map((seat) => ({
+    seat: seat.seat,
+    userId: seat.userId,
+    team: seat.team,
+    connected: seat.connected,
+    forfeited: seat.forfeited,
+    sessions: seat.userId === '' ? [] : sessionsOf(seat.userId),
+  }));
+}
+
+export function attachSession(state: GameRoomState, userId: string, sessionId: string): void {
+  let member = state.members.get(userId);
+  if (member === undefined) {
+    member = new MembershipState();
+    member.userId = userId;
+    state.members.set(userId, member);
+  }
+  if (!member.sessions.includes(sessionId)) member.sessions.push(sessionId);
+  member.connected = true;
 }
 
 export function seatOfUser(state: GameRoomState, userId: string): SeatState | undefined {

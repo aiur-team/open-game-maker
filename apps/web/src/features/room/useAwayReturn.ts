@@ -4,7 +4,8 @@ import type { RoomRuntime } from './useRoomRuntime';
 
 /**
  * A player who looks at his page again is back in the match without a Resume. The room says whom it counts as missing, so
- * this also works after a lost connection. Whoever had opened the menu before he left finds his own pause again.
+ * this also works after a lost connection. His page only says that he is back: whether the match goes on is up to the room,
+ * because somebody may have paused it. A menu that he had opened before he left stays open.
  */
 export function useAwayReturn({
   room,
@@ -15,7 +16,7 @@ export function useAwayReturn({
   room: Pick<RoomRuntime, 'snapshot'>;
   isMenuOpen(): boolean;
   isGone(): boolean;
-  onBack(keepsPause: boolean): void;
+  onBack(menuStays: boolean): void;
 }): { leaving(): void } {
   const hadMenuOpen = useRef(false);
   const { matchAway, status, you } = room.snapshot ?? {};

@@ -5,6 +5,8 @@ import type { GameRoomState, SeatState } from './state.js';
 
 /** A missing player has this long to come back before the others may go on without him. */
 export const VOTE_AFTER_MS = 10_000;
+/** A voter who goes missing himself still counts for this long, so that a blip is no yes. */
+export const VOTER_GRACE_MS = 5_000;
 
 const userOf = (page: Client) => (page.auth as RoomGrant).sub;
 
@@ -14,6 +16,8 @@ const userOf = (page: Client) => (page.auth as RoomGrant).sub;
  */
 export class AwayVote {
   private readonly ticks = new Set<string>();
+  /** Whose page has answered a vote in this room. */
+  private readonly known = new Set<string>();
   private missing: readonly string[] = [];
   private told = '';
   private hasNewPage = false;
@@ -53,6 +57,7 @@ export class AwayVote {
   tick(page: Client, epoch: string, yes: boolean): void {
     page.userData = { ...page.userData, votes: true };
     const userId = userOf(page);
+    this.known.add(userId);
     this.ticks.delete(userId);
     const from = this.seats((seat) => this.holds.has(seat.userId)).map((seat) => this.votesFrom(seat));
     const counts = this.decides && epoch === this.state.epoch && Date.now() >= Math.min(...from);
@@ -66,7 +71,10 @@ export class AwayVote {
     if (this.missing.some((userId) => !away.some((seat) => seat.userId === userId))) this.ticks.clear();
     this.missing = away.map((seat) => seat.userId);
     const voters = away.length > 0 ? this.voters : [];
-    const goOn = voters.length > 0 && voters.every((seat) => this.ticks.has(seat.userId));
+    const blinked = away.some(
+      ({ userId }) => this.known.has(userId) && Date.now() - this.holds.get(userId)! < VOTER_GRACE_MS,
+    );
+    const goOn = !blinked && voters.length > 0 && voters.every((seat) => this.ticks.has(seat.userId));
     const goOnWithout = goOn ? away.filter((seat) => Date.now() >= this.votesFrom(seat)) : [];
     if (goOnWithout.length > 0) return { goOnWithout };
     const news = {

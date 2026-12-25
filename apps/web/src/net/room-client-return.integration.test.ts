@@ -178,6 +178,7 @@ it('is back in a running match before its time is up, and the others play on', a
   });
 
   const send = vi.spyOn(host.client, 'send');
+  sleeper.store.setState({ matchAway: { epoch, away: [], voters: [], opensAt: 1 } });
   await sleeper.cut();
   const missing = () => others.map(({ store }) => store.getState().matchAway?.away[0]?.userId);
   await vi.waitFor(() => expect(missing()).toEqual(others.map(() => 'sleeper')));
@@ -190,6 +191,8 @@ it('is back in a running match before its time is up, and the others play on', a
   // The others hear of the resume a moment before his own page is welcomed.
   const inHisSeat = { status: 'connected', epochAtWelcome: epoch, you: { playerIndex: 1 } };
   await vi.waitFor(() => expect(sleeper.store.getState()).toMatchObject(inHisSeat));
+  // What the old connection said last about a vote is over.
+  expect(sleeper.store.getState().matchAway).toBeUndefined();
   expect(room.state.seats[1]).toMatchObject({ userId: 'sleeper', connected: true, forfeited: false });
   expect(room.state).toMatchObject({ epoch, pausedAt: 0 });
 }, 20_000);

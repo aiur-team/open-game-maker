@@ -1056,7 +1056,7 @@ export function GameScreen({
   }, [room.snapshot?.matchPause, setMenuOpen]);
   /* The running game knows best; until it has loaded, the API says what its build declares. */
   const lobby = roomLobby(roomId, location.state, frameState.manifest ?? game.data);
-  const { request: requestRoomPause, stay: stayPaused } = useMenuRoomPause({
+  const { request: requestRoomPause, back: sayBack } = useMenuRoomPause({
     menuOpen: menuOpen || globalOpen,
     mode,
     roomId,
@@ -1080,7 +1080,12 @@ export function GameScreen({
     room,
     isMenuOpen: () => menuOpenRef.current,
     isGone: () => awayHold.current,
-    onBack: (keepsPause) => (keepsPause ? stayPaused() : resumePlay()),
+    onBack: (menuStays) => {
+      sayBack();
+      awayHold.current = false;
+      setCloseLocked(false);
+      if (!menuStays) setMenuOpen(false);
+    },
   });
   useEffect(() => {
     if (roomId !== undefined && awayHold.current && frameState.bridgeState === 'ready') frameController?.pause();

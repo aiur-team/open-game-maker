@@ -22,7 +22,7 @@ export function useMenuRoomPause({
   roomId?: string;
   room: Pick<RoomRuntime, 'session' | 'snapshot'>;
   lobby?: ReturnType<typeof roomLobby>;
-}): { request(away?: boolean): void; stay(): void } {
+}): { request(away?: boolean): void; back(): void } {
   /* No match runs in the lobby yet, and a pause would cover every player's lobby until someone lifts it (#3370). */
   const inLobby = showsMatchLobby(room.snapshot, lobby !== undefined);
   const pauseRequested = useRef(false);
@@ -51,8 +51,8 @@ export function useMenuRoomPause({
     },
     [inLobby, roomId, room.session, room.snapshot?.status, room.snapshot?.phase],
   );
-  /** He is back, but had opened the menu himself: only his absence ends, and he may leave again. */
-  const stay = useCallback(() => {
+  /** He looks at the page again. Only his absence ends, and he may leave once more. */
+  const back = useCallback(() => {
     room.session?.send({ t: 'match.pause.request', away: false });
     awayRequested.current = false;
     awayIntent.current = false;
@@ -81,5 +81,5 @@ export function useMenuRoomPause({
     liftBy.current = 0;
     requestPause(awayIntent.current);
   }, [menuOpen, mode, room.session, room.snapshot?.matchPause, requestPause]);
-  return { request: requestPause, stay };
+  return { request: requestPause, back };
 }
