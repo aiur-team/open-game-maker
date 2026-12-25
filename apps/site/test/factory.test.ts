@@ -27,6 +27,7 @@ describe('home page', () => {
       ['review', 'Continuous review'],
       ['live', 'Play together, live'],
       ['devices', 'Every screen'],
+      ['invite', 'Request an Invite'],
     ]);
   });
 
@@ -39,7 +40,7 @@ describe('home page', () => {
 
   it('shows one device per section, four for the four player match, and several in Every screen', () => {
     expect(sections.map((section) => section.querySelectorAll('.dv-phone, .dv-lap, .dv-tab, .wide').length)).toEqual([
-      0, 1, 1, 1, 1, 1, 0, 0, 4, 4,
+      0, 1, 1, 1, 1, 1, 0, 0, 4, 4, 0,
     ]);
   });
 
@@ -66,24 +67,41 @@ describe('home page', () => {
       expect(logo.getAttribute('src')).toBe(`/hero/logo.webp?v=${version}`);
   });
 
-  it('ends in Every screen, with the two ways in', () => {
-    expect(page.querySelector('main')!.lastElementChild!.id).toBe('devices');
-    expect(
-      [...page.querySelectorAll('#devices .x-acts a')].map((link) => [
-        link.textContent?.trim(),
-        link.getAttribute('href'),
-      ]),
-    ).toEqual([
-      ['Try it', '/signin'],
-      ['Host it', '/setup'],
+  it('ends in the invite form, which the cover links to', () => {
+    expect(page.querySelector('main')!.lastElementChild!.id).toBe('invite');
+    expect(page.querySelector('#top small a')!.getAttribute('href')).toBe('#invite');
+    expect([...page.querySelectorAll('#devices .x-acts a')].map((link) => link.getAttribute('href'))).toEqual([
+      '/setup',
     ]);
+  });
+
+  /* Netlify reads these out of the page at deploy time; without them the requests go nowhere. */
+  it('is a form that Netlify Forms collects, with its spam trap', () => {
+    const form = page.querySelector('#invite form')!;
+    expect(form.getAttribute('data-netlify')).toBe('true');
+    expect([form.getAttribute('method'), form.getAttribute('action')]).toEqual(['POST', '/']);
+    expect(form.querySelector('[name=form-name]')!.getAttribute('value')).toBe(form.getAttribute('name'));
+    expect(form.querySelector(`[name=${form.getAttribute('netlify-honeypot')}]`)!.closest('[hidden]')).not.toBeNull();
+    expect(form.querySelector('[name=email]')!.getAttribute('type')).toBe('email');
   });
 
   it('gives each section a colour of its own in both modes, the whole rainbow down the page', () => {
     const css = ['1-base', '2-cover-to-edit', '3-editor-to-screens', '4-phone']
       .map((part) => readFileSync(`${dist}/home/home-v4-${part}.css`, 'utf8'))
       .join('\n');
-    const names = ['top', 'create', 'assets', 'games', 'edit', 'editor', 'factory', 'review', 'live', 'screens'];
+    const names = [
+      'top',
+      'create',
+      'assets',
+      'games',
+      'edit',
+      'editor',
+      'factory',
+      'review',
+      'live',
+      'screens',
+      'invite',
+    ];
     const colour = (pattern: string) => names.map((name) => css.match(new RegExp(pattern.replace('NAME', name)))?.[1]);
     const light = colour('\\.s-NAME \\{\\s*--base: (#[0-9a-f]{6});');
     const dark = colour("\\.ow\\[data-theme='dark'\\] \\.s-NAME \\{\\s*--deep: (#[0-9a-f]{6});");

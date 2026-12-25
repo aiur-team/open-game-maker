@@ -66,22 +66,28 @@
     height: 16px;
   }
   .ow-belt {
-    height: 120px;
+    --slot: 112px;
+    --dot: 32px;
+    --tall: 80px;
+    --stem: 16px;
   }
   .ow-belt .row {
-    gap: 32px;
-    bottom: 32px;
+    animation-duration: 48s;
+  }
+  .ow-belt .row::after {
+    background-image: radial-gradient(circle, #3a3942 5px, transparent 6px);
+  }
+  .ow-belt b {
+    padding: 2px 8px;
+    border-width: 1.5px;
+    font-size: 12px;
+    line-height: 16px;
   }
   .ow-belt .row img {
     height: 64px;
   }
   .ow-belt .row img.px {
     height: 48px;
-  }
-  .ow-belt .track {
-    height: 32px;
-    background-size: 32px 32px;
-    background-image: radial-gradient(circle at 16px 16px, #3a3942 5px, transparent 6px);
   }
   .ow-head {
     gap: 12px;
@@ -289,5 +295,15 @@
   }
   .x-dev .wide {
     width: 100%;
+  }
+  .s-invite .ow-wrap {
+    gap: 24px;
+  }
+  .s-invite h2 {
+    font-size: 36px;
+    line-height: 40px;
+  }
+  .i-field input {
+    font-size: 16px;
   }
 }
