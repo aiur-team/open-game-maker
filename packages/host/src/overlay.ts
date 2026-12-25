@@ -104,7 +104,7 @@ export class TouchOverlay {
       styleElement.textContent = style.LANDSCAPE_CSS;
       this.hostDocument.head.append(styleElement);
     }
-    Object.assign(options.layer.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
+    style.placeLayer(options.layer);
     this.hostWindow.addEventListener('keydown', this.onKeydown);
     this.hostDocument.addEventListener('gesturestart', this.preventGesture, { passive: false });
     this.stopTouch = watchTouch(this.hostDocument, options.layer, this);
