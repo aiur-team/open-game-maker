@@ -19,8 +19,8 @@ describe('gm skill pack', () => {
 
     expect(Buffer.byteLength(text)).toBeLessThan(36_000);
     expect(core.length).toBeLessThanOrEqual(
-      125,
-    ); /* 12-24: +gm-controls; 12-23: +gm-qa-mobile; 12-14: +2 pixel bake-off rows, +1 resources rule (#2979) */
+      126,
+    ); /* 12-24: +gm-qa-control, +gm-controls; 12-23: +gm-qa-mobile; 12-14: +2 pixel bake-off rows, +1 resources rule (#2979) */
     expect(text).toContain('](references/creator-preferences.md)');
     for (const name of firstParty) expect(text).toContain(`| ${name} |`);
     for (const activity of [
