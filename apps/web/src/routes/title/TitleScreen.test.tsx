@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,6 +19,8 @@ vi.mock('../../lib/sound', () => ({
   },
 }));
 vi.mock('../games/WarmGames', () => ({ WarmGames: () => <i data-testid="warm" /> }));
+const markTitleShown = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/title-start', () => ({ markTitleShown }));
 vi.mock('./TitleTown', () => ({ TitleTown: () => null }));
 vi.mock('../../app/StudioMenu', () => ({ StudioMenu: () => <button>Menu</button> }));
 vi.mock('../../lib/input', async () => {
@@ -75,6 +77,14 @@ describe('title screen', () => {
   it('shows the recolored default logo', () => {
     renderTitle();
     expect(screen.getByRole('img', { name: 'Open Game Maker' })).toHaveAttribute('src', '/brand/logo.webp');
+  });
+
+  it.each(['load', 'error'] as const)('lets the rest of the app load after the logo fires %s', (event) => {
+    markTitleShown.mockClear();
+    renderTitle();
+    expect(markTitleShown).not.toHaveBeenCalled();
+    fireEvent[event](screen.getByRole('img', { name: 'Open Game Maker' }));
+    expect(markTitleShown).toHaveBeenCalledOnce();
   });
 
   // #4101: the title's one button shows the triangle alone, on the glossy green pill; the word is its accessible name.

@@ -22,6 +22,8 @@ vi.mock('../../lib/sound', () => ({
   },
 }));
 
+vi.mock('../../lib/title-start', () => ({ appLoaded: Promise.resolve() }));
+
 import { TitleTown, TOWN_SRC } from './TitleTown';
 
 const frameOf = (c: HTMLElement) => c.querySelector('iframe');
@@ -54,7 +56,7 @@ async function mountActive() {
   const view = render(<TitleTown active />);
   await act(async () => {
     sound.resolveTitleReady();
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
   });
   return view;
 }
@@ -67,7 +69,7 @@ describe('TitleTown', () => {
     view.rerender(<TitleTown active />);
     await act(async () => {
       sound.resolveTitleReady();
-      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(0);
     });
 
     const f = frameOf(view.container)!;
@@ -82,14 +84,12 @@ describe('TitleTown', () => {
 
     expect(frame.getAttribute('src')).toBeNull();
     await act(async () => {
-      vi.advanceTimersByTime(2499);
-      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(2499);
     });
     expect(frame.getAttribute('src')).toBeNull();
 
     await act(async () => {
-      vi.advanceTimersByTime(1);
-      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(1);
     });
     expect(frame.getAttribute('src')).toBe(TOWN_SRC);
   });

@@ -1,0 +1,114 @@
+import type { ComponentType, ReactNode } from 'react';
+import { Navigate, useLocation, type RouteObject } from 'react-router';
+
+import { NameForm } from '../features/account/NameForm';
+import { GlassPane } from '../components/glass/Glass';
+import { useSession } from '../lib/api/session';
+import { useCapability } from '../lib/api/capability';
+import { AccountGap, SessionGate, useGap } from './AccountGap';
+import { RouteCrash, ScreenErrorBoundary } from './ScreenErrorBoundary';
+import { GameMenuProvider } from './GameMenu';
+import type { ScreenRoute } from './screen';
+
+export type ScreenModule = { route?: ScreenRoute };
+type Chrome = ComponentType<{ children: ReactNode }>;
+
+/** Wrap each screen in its session gate and shared providers; `AppChrome` frames the screens that ask for it. */
+export function screenRoutes(routeModules: Record<string, ScreenModule>, AppChrome?: Chrome): RouteObject[] {
+  return Object.entries(routeModules)
+    .map(([filename, module]) => {
+      if (!module.route) {
+        throw new Error(`${filename} must export a route`);
+      }
+
+      return module.route;
+    })
+    .sort((left, right) => left.path.localeCompare(right.path))
+    .map((screen) => {
+      let element = screen.element;
+
+      if (screen.chrome === 'app' && AppChrome) {
+        element = (
+          <AppChrome>
+            <ScreenErrorBoundary>{element}</ScreenErrorBoundary>
+          </AppChrome>
+        );
+      }
+      if (screen.auth === 'required') {
+        element = <RequireSession loading={screen.loading}>{element}</RequireSession>;
+      } else if (screen.path === '/' || screen.path === '/play/:ref') {
+        // Only the title has something to show while an optional session is read.
+        const loading = screen.path === '/' ? screen.loading : undefined;
+        element = <RequireNameIfSignedIn loading={loading}>{element}</RequireNameIfSignedIn>;
+      }
+      // The title page needs no account, so it shows without an answer.
+      if (screen.auth === 'required' || screen.path === '/play/:ref' || screen.path === '/signin') {
+        element = <SessionGate>{element}</SessionGate>;
+      }
+      element = <GameMenuProvider>{element}</GameMenuProvider>;
+
+      return {
+        path: screen.path,
+        element,
+        errorElement: <RouteCrash />,
+        children: screen.children?.map((child) => ({
+          path: child.path,
+          element: child.element,
+        })),
+      };
+    });
+}
+
+function RequireSession({ loading = null, children }: { loading?: ReactNode; children: ReactNode }) {
+  const { data: session, isPending } = useSession();
+  const location = useLocation();
+
+  if (isPending) return loading;
+  if (session === null) {
+    const next = encodeURIComponent(sessionReturnPath(location.pathname, location.search));
+    return <Navigate replace to={`/signin?next=${next}`} />;
+  }
+
+  return (
+    <>
+      <FirstAccountCheck>{loading}</FirstAccountCheck>
+      <RequireName>{children}</RequireName>
+    </>
+  );
+}
+
+/** Fills the page while `RequireName` waits for the first answer. After a failed check that screen speaks for itself. */
+function FirstAccountCheck({ children }: { children: ReactNode }) {
+  const account = useCapability();
+  return account.isPending && !account.errorUpdateCount ? children : null;
+}
+
+function RequireNameIfSignedIn({ children, loading = null }: { children: ReactNode; loading?: ReactNode }) {
+  const { data: session, isPending } = useSession();
+  if (isPending) return loading;
+  return session ? <RequireName loading={loading}>{children}</RequireName> : children;
+}
+
+function RequireName({ children, loading = null }: { children: ReactNode; loading?: ReactNode }) {
+  const account = useCapability();
+  const gap = useGap(!account.data && account.isError, account.isPending);
+  if (gap) return <AccountGap ask={account.refetch} />;
+  if (account.isPending) return loading;
+  if (account.data?.nameSetupRequired)
+    return (
+      <main className="auth-screen signin-screen">
+        <GlassPane strong className="auth-card">
+          <h1>Your name</h1>
+          <NameForm />
+        </GlassPane>
+      </main>
+    );
+  return children;
+}
+
+function sessionReturnPath(pathname: string, search: string): string {
+  const params = new URLSearchParams(search);
+  if (!pathname.startsWith('/join/')) params.delete('test');
+  const query = params.toString();
+  return `${pathname}${query ? `?${query}` : ''}`;
+}

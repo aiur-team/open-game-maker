@@ -3,10 +3,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './app/App';
+import 'virtual:screen-styles';
 import { watchForNewDeploy } from './app/app-version';
 import { applyHashRedirect } from './app/hashRedirect';
 import { queryClient } from './app/query';
-import { createAppRouter } from './app/router';
+import { createAppRouter } from './app/app-router';
 import { registerServiceWorker } from './app/sw-register';
 import { installTestHook } from './app/testHook';
 import { flushQueue, installErrorCapture } from './features/bug-report';
@@ -34,9 +35,11 @@ if (!preparePlayDocument()) {
   installTheme();
   watchAwake();
 
-  const router = createAppRouter();
-  watchPlayDocument(router, new URL(window.location.href), () => window.location.reload());
-  installTestHook(router);
+  const opening = createAppRouter().then((router) => {
+    watchPlayDocument(router, new URL(window.location.href), () => window.location.reload());
+    installTestHook(router);
+    return router;
+  });
   registerServiceWorker();
   if (import.meta.env.PROD) watchForNewDeploy();
   installErrorCapture();
@@ -51,7 +54,8 @@ if (!preparePlayDocument()) {
 
   // Media and blob URLs built during the first render already carry the session's asset pass; a stalled request
   // only delays the first paint briefly.
-  void Promise.race([refreshAssetPass(), new Promise((resolve) => setTimeout(resolve, 1500))]).finally(() =>
+  const pass = Promise.race([refreshAssetPass(), new Promise((resolve) => setTimeout(resolve, 1500))]);
+  void Promise.all([opening, pass]).then(([router]) =>
     createRoot(root).render(
       <StrictMode>
         <QueryClientProvider client={queryClient}>
