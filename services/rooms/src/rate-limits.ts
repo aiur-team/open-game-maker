@@ -28,6 +28,8 @@ export const RATE_LIMITS = {
   'net.pause.late': 2,
   /** A page answers once per pause and once per player who joins during it, and several may come back at once. */
   'net.pause.position': 10,
-  'match.pause.request': 2,
+  /** The menu, a look into another app and back again within a second are three. */
+  'match.pause.request': 5,
   'match.resume.request': 2,
+  'match.away.vote': 4,
 } satisfies Record<RoomClientMessage['t'], number>;

@@ -100,6 +100,7 @@ import { DiagnosticsOverlay } from '../../net/diagnostics/DiagnosticsOverlay';
 import { playsWithOthers, RoomLayer, roomLobby } from '../../features/room/RoomLayer';
 import { useRoomRuntime } from '../../features/room/useRoomRuntime';
 import { useMenuRoomPause } from '../../features/room/useMenuRoomPause';
+import { useAwayReturn } from '../../features/room/useAwayReturn';
 import { useMatchWait } from '../../features/room/useMatchWait';
 import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
@@ -1055,8 +1056,32 @@ export function GameScreen({
   }, [room.snapshot?.matchPause, setMenuOpen]);
   /* The running game knows best; until it has loaded, the API says what its build declares. */
   const lobby = roomLobby(roomId, location.state, frameState.manifest ?? game.data);
-  const requestRoomPause = useMenuRoomPause({ menuOpen: menuOpen || globalOpen, mode, roomId, room, lobby });
+  const { request: requestRoomPause, stay: stayPaused } = useMenuRoomPause({
+    menuOpen: menuOpen || globalOpen,
+    mode,
+    roomId,
+    room,
+    lobby,
+  });
   requestEarlyRoomPause.current = () => requestRoomPause(true);
+  /* A disconnected room cannot resume a held match; a menu opened over a running one still closes. */
+  const roomHeld =
+    roomId !== undefined &&
+    room.snapshot?.status !== 'connected' &&
+    (room.snapshot?.matchPause !== undefined || awayHold.current);
+  const resumePlay = () => {
+    if (roomHeld || checkpointInProgress.current) return;
+    setCloseLocked(false);
+    if (roomId !== undefined && (room.snapshot?.matchPause || awayHold.current))
+      room.session?.send({ t: 'match.resume.request' });
+    setMenuOpen(false);
+  };
+  const { leaving } = useAwayReturn({
+    room,
+    isMenuOpen: () => menuOpenRef.current,
+    isGone: () => awayHold.current,
+    onBack: (keepsPause) => (keepsPause ? stayPaused() : resumePlay()),
+  });
   useEffect(() => {
     if (roomId !== undefined && awayHold.current && frameState.bridgeState === 'ready') frameController?.pause();
   }, [frameController, frameState.bridgeState, roomId]);
@@ -1982,6 +2007,7 @@ export function GameScreen({
     menuOpen,
     requestRoomPause: () => requestRoomPause(true),
     openMenu: () => {
+      leaving();
       awayHold.current = true;
       setMenuOpen(true);
       if (roomId !== undefined) setCloseLocked(true);
@@ -2066,11 +2092,6 @@ export function GameScreen({
     failed: playFailed,
     designLoadFailed,
   });
-  /* A disconnected room cannot resume a held match; a menu opened over a running one still closes. */
-  const roomHeld =
-    roomId !== undefined &&
-    room.snapshot?.status !== 'connected' &&
-    (room.snapshot?.matchPause !== undefined || awayHold.current);
   const hasDesign = !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
   const panelEditor = !!frameState.manifest?.editorPanels?.length && hasDesign;
   const editorShell = mode === 'edit' && usesShell;
@@ -2295,12 +2316,10 @@ export function GameScreen({
             }
             onMoreHost={setMoreHost}
             bug={bugControls}
-            onResume={() => {
-              if (roomHeld || checkpointInProgress.current) return;
-              setCloseLocked(false);
-              if (roomId !== undefined && (room.snapshot?.matchPause || awayHold.current))
-                room.session?.send({ t: 'match.resume.request' });
-              setMenuOpen(false);
+            onResume={resumePlay}
+            onAwayVote={(yes) => {
+              const epoch = room.snapshot?.matchAway?.epoch;
+              if (epoch !== undefined) room.session?.send({ t: 'match.away.vote', epoch, yes });
             }}
           />
         ) : null}

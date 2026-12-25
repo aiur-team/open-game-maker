@@ -149,7 +149,13 @@ it('knows from its welcome whether the match it left still runs', async () => {
   expect(await back()).toBe(room.state.epoch);
 
   await friend.cut();
+  // The host goes on without him, which he may after ten seconds.
+  await vi.waitFor(() => expect(host.store.getState().matchAway?.voters).toHaveLength(1), 5_000);
+  const now = Date.now.bind(Date);
+  vi.spyOn(Date, 'now').mockImplementation(() => now() + 11_000);
+  host.client.send({ t: 'match.away.vote', epoch: room.state.epoch, yes: true });
   await vi.waitFor(() => expect(room.state.seats[1].forfeited).toBe(true), 5_000);
+  vi.mocked(Date.now).mockRestore();
   host.client.send({ t: 'net.end.request', epoch: room.state.epoch });
   await vi.waitFor(() => expect(room.state.epoch).toBe(''));
   expect(await back()).toBe('');
@@ -171,10 +177,16 @@ it('is back in a running match before its time is up, and the others play on', a
     return pauses;
   });
 
+  const send = vi.spyOn(host.client, 'send');
   await sleeper.cut();
-  await vi.waitFor(() => expect(heard).toEqual(others.map(() => ['net.pause'])));
+  const missing = () => others.map(({ store }) => store.getState().matchAway?.away[0]?.userId);
+  await vi.waitFor(() => expect(missing()).toEqual(others.map(() => 'sleeper')));
   sleeper.restore();
-  await vi.waitFor(() => expect(heard).toEqual(others.map(() => ['net.pause', 'net.resume'])), 3_000);
+  await vi.waitFor(() => expect(heard).toEqual(others.map(() => ['net.pause', 'net.resume'])), 9_000);
+  expect(missing()).toEqual(others.map(() => undefined));
+  // Each page says once that it knows the vote, however much news of it there is.
+  const votes = send.mock.calls.filter(([message]) => message.t === 'match.away.vote');
+  expect(votes).toEqual([[{ t: 'match.away.vote', epoch, yes: false }]]);
   // The others hear of the resume a moment before his own page is welcomed.
   const inHisSeat = { status: 'connected', epochAtWelcome: epoch, you: { playerIndex: 1 } };
   await vi.waitFor(() => expect(sleeper.store.getState()).toMatchObject(inHisSeat));

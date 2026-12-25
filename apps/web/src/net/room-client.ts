@@ -85,6 +85,7 @@ export class RoomClient {
   private consentedLeave = false;
   private reconnectingOperationId?: number;
   private welcomed = false;
+  private knownToVote = false;
   private seatsFingerprint = '';
   private operationId = 0;
 
@@ -189,6 +190,7 @@ export class RoomClient {
     if (!this.isCurrent(operationId)) return;
     this.detachRoom();
     this.room = room;
+    this.knownToVote = false;
     this.welcomed = connected && this.store.getState().you !== undefined;
     if (room.reconnection !== undefined) room.reconnection.enabled = false;
 
@@ -248,6 +250,14 @@ export class RoomClient {
       if (message.t === 'match.pause') {
         this.cancelMatchResume();
         this.store.setState({ matchPause: { by: message.by, name: message.name, resumeAt: 0 } });
+        return;
+      }
+      if (message.t === 'match.away') {
+        const { epoch, away, voters, opensAt } = message;
+        this.store.setState({ matchAway: away.length > 0 ? { epoch, away, voters, opensAt } : undefined });
+        // Says that this page can vote. The room waits for the tick of no page that cannot.
+        if (away.length > 0 && !this.knownToVote) this.send({ t: 'match.away.vote', epoch, yes: false });
+        this.knownToVote ||= away.length > 0;
         return;
       }
       if (message.t === 'match.resume') {

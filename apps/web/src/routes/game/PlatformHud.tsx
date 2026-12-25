@@ -6,6 +6,7 @@ import type { SaveContext } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
+import { AwayVote } from '../../features/room/AwayVote';
 import { roomNote } from '../../features/room/RoomEntry';
 import type { RoomSessionSnapshot } from '../../features/room/session';
 import { useGameSettings } from '../../features/settings/useGameSettings';
@@ -82,6 +83,8 @@ type PlatformHudProps = {
   /** Files a bug from the play menu; without it the menu offers none. */
   bug?: GameMenuControls['bug'];
   onResume(): void;
+  /** Ticks or clears this player's box: go on without the players who are missing from the match. */
+  onAwayVote?(yes: boolean): void;
 };
 
 const pausedHudOwners = new WeakMap<GameFrameController, symbol>();
@@ -126,6 +129,7 @@ export function PlatformHud({
   onMoreHost,
   bug,
   onResume,
+  onAwayVote,
 }: PlatformHudProps) {
   const visible = open ?? paused;
   const gameMenu = useOptionalGameMenu();
@@ -151,6 +155,7 @@ export function PlatformHud({
   const [credits, setCredits] = useState<CreditsDocument>();
   const [creditsFailed, setCreditsFailed] = useState(false);
   const resumeAt = room?.matchPause?.resumeAt;
+  const votes = onAwayVote && room?.status === 'connected' && room.matchAway !== undefined;
   const serverOffsetMs = room?.serverOffsetMs ?? 0;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -505,13 +510,14 @@ export function PlatformHud({
           >
             {page === 'pause' ? (
               <PlayRoot
-                note={roomNote(room, gameTitle ?? '')}
+                note={votes ? undefined : roomNote(room, gameTitle ?? '')}
+                vote={votes ? <AwayVote room={room} onVote={onAwayVote} /> : undefined}
                 countdown={resumeAt ? Math.max(1, Math.ceil((resumeAt - (now + serverOffsetMs)) / 1000)) : undefined}
                 settings={settings}
                 onSettings={update}
                 resumeRef={resumeRef}
                 moreRef={moreRef}
-                resumeDisabled={resumeDisabled}
+                resumeDisabled={resumeDisabled || votes}
                 editDisabled={editDisabled}
                 onResume={onResume}
                 onRestart={onRestart}

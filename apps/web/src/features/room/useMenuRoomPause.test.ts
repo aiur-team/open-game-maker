@@ -37,7 +37,7 @@ function setup(initial: Props) {
       }),
     { initialProps: initial },
   );
-  return { send, rerender: hook.rerender, requestPause: hook.result.current };
+  return { send, rerender: hook.rerender, requestPause: hook.result.current.request, stay: hook.result.current.stay };
 }
 
 const resumes = (send: ReturnType<typeof vi.fn>) =>
@@ -136,4 +136,17 @@ describe('room pause from the game menu', () => {
     rerender({ menuOpen: false, mode: 'play', paused: true });
     expect(resumes(send)).toBe(0);
   });
+});
+
+it('ends only the absence of a player whose menu was open before, and he may leave again', () => {
+  const { send, requestPause, stay } = setup({ menuOpen: true, mode: 'play', paused: false });
+  requestPause(true);
+  stay();
+  requestPause(true);
+  expect(send.mock.calls.map(([message]) => (message as { away?: boolean }).away)).toEqual([
+    undefined,
+    true,
+    false,
+    true,
+  ]);
 });
