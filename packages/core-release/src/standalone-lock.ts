@@ -9,7 +9,7 @@ import { ReleaseError } from './graph.js';
 import { DEFAULT_SCOPE } from './profile.js';
 import { standaloneRegistryPackages } from './registry-release.js';
 import { isCorePackageName, type CoreReleaseSet } from './release-set.js';
-import { readCorePin, shortCoreSha } from './version.js';
+import { coreIdentifier, readCorePin, shortCoreSha } from './version.js';
 
 const SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const;
 const DIRECT = ['dependencies', 'devDependencies', 'optionalDependencies'] as const;
@@ -155,7 +155,7 @@ async function vendoredInventory(root: string, sha: string) {
       !isCorePackageName(source) ||
       typeof entry.file !== 'string' ||
       typeof entry.version !== 'string' ||
-      !entry.version.endsWith(`core.${shortCoreSha(sha)}`) ||
+      !entry.version.endsWith(`core.${coreIdentifier(sha)}`) ||
       fromPin.file !== entry.file ||
       fromPin.version !== entry.version ||
       fromPin.integrity !== entry.integrity ||
