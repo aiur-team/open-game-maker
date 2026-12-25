@@ -2,6 +2,7 @@ import { passkeyClient } from '@better-auth/passkey/client';
 import { createAuthClient } from 'better-auth/react';
 import { emailOTPClient, magicLinkClient } from 'better-auth/client/plugins';
 
+import { forgetUnsavedEdits } from '../unsaved-edits';
 import { api, ApiError } from './client';
 import { apiOrigin, apiUrl } from './origin';
 import { clearViewAs } from './view-as';
@@ -84,6 +85,7 @@ export async function signOut(expectedSessionId?: string): Promise<void> {
   );
   if (result.error) throw result.error;
   clearViewAs();
+  forgetUnsavedEdits();
   navigate('/');
 }
 
