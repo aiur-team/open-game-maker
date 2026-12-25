@@ -16,7 +16,7 @@ import { inventoryDigest, serializeLibraryInventory } from './inventory-snapshot
 import { inventoryHasPrivateData } from './inventory-snapshot-privacy.js';
 import { assertUniqueJsonKeys } from './inventory-snapshot-json.js';
 import { MAX_LIBRARY_INVENTORY_BYTES } from './inventory-snapshot-limits.js';
-import { packsOf, scanInventory } from './inventory-snapshot-scan.js';
+import { scanInventory } from './inventory-snapshot-scan.js';
 import { validateCatalogue } from './vendored-inventory.js';
 import { issueAssetSources, type Source } from './verified-sources.js';
 
@@ -139,18 +139,11 @@ export function inventoryHasHash(inventory: LibraryInventory, hash: string): boo
   return false;
 }
 
-function incomplete(error: unknown): Error {
-  if (['EACCES', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) return error as Error;
-  const pack = (error as { pack?: string }).pack;
-  const message = `inventory mismatch: host library is incomplete or changed${pack ? `: ${pack}` : ''}`;
-  return new Error(message, { cause: error });
-}
-
 async function snapshot(
   root: string,
   sourceIds: readonly string[],
   prior: readonly InventoryStamp[] = [],
-  assetIds: readonly string[] = [],
+  assetIds?: readonly string[],
 ): Promise<{ inventory: LibraryInventory; stamps: InventoryStamp[] }> {
   await readdir(root); // Preserve errors for a host library that is actually unreachable.
   try {
@@ -163,7 +156,10 @@ async function snapshot(
       (error instanceof Error && error.message === 'private source metadata cannot be included in inventory')
     )
       throw error;
-    throw incomplete(error);
+    if (['EACCES', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+    const pack = (error as { pack?: string }).pack;
+    const message = `inventory mismatch: host library is incomplete or changed${pack ? `: ${pack}` : ''}`;
+    throw new Error(message, { cause: error });
   }
 }
 
@@ -171,13 +167,12 @@ async function snapshot(
 export async function createLibraryInventory(
   root: string,
   sourceIds: readonly string[],
-  /** `assetIds` are the game's own assets: their packs must be complete, as must those of `sourceIds`. */
+  /** With the game's own `assetIds`, only their packs and those of `sourceIds` have to be complete. */
   options: { cacheDir?: string; assetIds?: readonly string[] } = {},
 ): Promise<string> {
   root = await realpath(resolve(root));
   const cached = await inventoryCacheLatest(root, options.cacheDir);
   let prior: InventoryStamp[] = [];
-  let broken: Error | undefined;
   if (cached) {
     try {
       const inventory = parseLibraryInventory(cached.text);
@@ -187,18 +182,13 @@ export async function createLibraryInventory(
           JSON.stringify(inventory.sourceIds) === JSON.stringify([...new Set(sourceIds)].sort()) &&
           (await inventoryStampsCurrent(root, prior))
         ) {
-          // The cached scan may have been made for other assets, so this game's packs are checked again.
-          const used = [...inventory.sourceIds, ...inventorySources(inventory).keys(), ...(options.assetIds ?? [])];
-          await validateCatalogue(root, packsOf(used)).catch((error: unknown) => {
-            throw (broken = incomplete(error));
-          });
           if (Buffer.byteLength(cached.text) + 1 > MAX_LIBRARY_INVENTORY_BYTES)
             throw new InventorySizeError('inventory exceeds the 80 MiB metadata boundary');
           return `${cached.text}\n`;
         }
       }
     } catch (error) {
-      if (error instanceof InventorySizeError || error === broken) throw error;
+      if (error instanceof InventorySizeError) throw error;
       // An unusable cache can never authorize an inventory; scan the host instead.
     }
   }
@@ -206,7 +196,14 @@ export async function createLibraryInventory(
   const text = JSON.stringify(result.inventory);
   if (Buffer.byteLength(text) + 1 > MAX_LIBRARY_INVENTORY_BYTES)
     throw new InventorySizeError('inventory exceeds the 80 MiB metadata boundary');
-  await inventoryCacheSet(root, result.inventory.sha256, result.stamps, text, options.cacheDir);
+  // A cached snapshot also answers verification, so one that skipped part of the library is kept only if all is well.
+  const complete =
+    !options.assetIds ||
+    (await validateCatalogue(root).then(
+      () => true,
+      () => false,
+    ));
+  if (complete) await inventoryCacheSet(root, result.inventory.sha256, result.stamps, text, options.cacheDir);
   return `${text}\n`;
 }
 

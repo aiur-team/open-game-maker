@@ -161,18 +161,22 @@ describe('packs the game does not use', () => {
     return root;
   }
 
-  it('does not block the game, and still counts their files', async () => {
+  it('does not block making the inventory, which still counts their files', async () => {
     const root = withDamagedPack();
     const inventory = parseLibraryInventory(await createLibraryInventory(root, [], { assetIds: [used] }));
     const hashes = new Set([hash('edited after intake'), hash('half imported')]);
     expect(inventoryMatches(inventory, hashes)).toEqual(hashes);
-    await expect(verifyLibraryInventory(root, inventory, { fresh: true })).resolves.toBeDefined();
+    /* Verification stays strict about the whole library, warm cache or not. */
+    await expect(verifyLibraryInventory(root, inventory)).rejects.toThrow(/: damaged$/u);
   });
 
-  it('still refuses an uncatalogued folder, and names it', async () => {
-    const root = withDamagedPack();
+  it('verifies past an uncatalogued dot folder, and names any other uncatalogued folder', async () => {
+    const root = library();
+    mkdirSync(join(root, 'packs', '.other.part'));
+    const inventory = parseLibraryInventory(await createLibraryInventory(root, []));
+    await expect(verifyLibraryInventory(root, inventory, { fresh: true })).resolves.toBeDefined();
     mkdirSync(join(root, 'packs', 'omitted'));
-    await expect(createLibraryInventory(root, [], { assetIds: [used] })).rejects.toThrow(/: omitted$/u);
+    await expect(verifyLibraryInventory(root, inventory, { fresh: true })).rejects.toThrow(/: omitted$/u);
   });
 
   it('names a damaged pack the game does use, even with a cached snapshot', async () => {

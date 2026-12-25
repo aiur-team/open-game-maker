@@ -139,12 +139,7 @@ const namingPack = (pack: string, check: Promise<void>) =>
  * Validate the catalogue's shape for every collection, and file completeness only for the packs in `packs` when given:
  * a game's check covers the packs it ships, so an unrelated pack with a stale count never blocks it.
  */
-export async function validateCatalogue(
-  root: string,
-  packs?: ReadonlySet<string>,
-  /** Also refuse an uncatalogued folder outside `packs`. Dot folders are mounts and unfinished imports. */
-  everyFolder = false,
-): Promise<void> {
+export async function validateCatalogue(root: string, packs?: ReadonlySet<string>): Promise<void> {
   const value: unknown = JSON.parse(await readFile(join(root, 'catalog.json'), 'utf8'));
   if (
     !value ||
@@ -170,7 +165,7 @@ export async function validateCatalogue(
     if (!Number.isSafeInteger(pack.files) || pack.files < 0) throw new Error('library pack has no file inventory');
     if (!packs || packs.has(pack.id)) await namingPack(pack.id, validateVersions(root, pack.id, version, pack.files));
   }
-  await requireDeclared(root, 'packs', 'pack.json', declared, packs, everyFolder);
+  await requireDeclared(root, 'packs', 'pack.json', declared, packs);
   const inspirationIds = new Set<string>();
   for (const item of value.inspiration) {
     if (!item || typeof item.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(item.id)) {
@@ -180,7 +175,7 @@ export async function validateCatalogue(
     inspirationIds.add(item.id);
     if (!packs || packs.has(item.id)) await namingPack(item.id, validateInspiration(root, item.id));
   }
-  await requireDeclared(root, 'inspiration', 'collection.card.json', inspirationIds, packs, everyFolder);
+  await requireDeclared(root, 'inspiration', 'collection.card.json', inspirationIds, packs);
 }
 
 async function requireDeclared(
@@ -189,12 +184,12 @@ async function requireDeclared(
   metadata: string,
   declared: Set<string>,
   packs?: ReadonlySet<string>,
-  everyFolder = false,
 ): Promise<void> {
   const parent = join(root, top);
   for (const name of await directories(parent)) {
-    const unused = packs && !packs.has(name);
-    if (unused && (!everyFolder || name.startsWith('.') || declared.has(name))) continue;
+    if (packs && !packs.has(name)) continue;
+    /* Uncatalogued dot folders are sandbox mounts and unfinished imports. Their files are still hashed. */
+    if (name.startsWith('.') && !declared.has(name)) continue;
     await namingPack(name, requireCollection(join(parent, name, metadata), declared.has(name)));
   }
 }

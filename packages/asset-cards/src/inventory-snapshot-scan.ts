@@ -189,7 +189,7 @@ export async function scanInventory(
   root: string,
   sourceIds: readonly string[],
   prior: readonly InventoryStamp[] = [],
-  assetIds: readonly string[] = [],
+  assetIds?: readonly string[],
 ): Promise<{
   records: InventoryRecord[];
   sources: Source[];
@@ -203,8 +203,9 @@ export async function scanInventory(
     prior: new Map(prior.map((stamp) => [stamp.path, stamp])),
   };
   await remember(scan, '');
-  const used = packsOf([...sourceIds, ...assetIds]);
-  await validateCatalogue(root, used, true);
+  // Without the game's assets, as in every verification, the whole library has to be complete.
+  const used = assetIds && packsOf([...sourceIds, ...assetIds]);
+  await validateCatalogue(root, used);
   await file(scan, 'catalog.json');
   try {
     await remember(scan, 'private');
@@ -217,7 +218,7 @@ export async function scanInventory(
     a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
   );
   // Recorded ancestors are part of the game too, and only the cards say which packs they are in.
-  const ancestors = [...packsOf(sources.map(({ id }) => id))].filter((pack) => !used.has(pack));
+  const ancestors = used ? [...packsOf(sources.map(({ id }) => id))].filter((pack) => !used.has(pack)) : [];
   if (ancestors.length) await validateCatalogue(root, new Set(ancestors));
   const stamps = [...scan.stamps.values()];
   if (!(await inventoryStampsCurrent(root, stamps))) throw new Error('library changed during inventory scan');
