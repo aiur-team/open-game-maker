@@ -17,6 +17,8 @@ const fresh = { staleTime: 30_000, retry: false } as const;
 const MAX_PACKS = 50;
 const MAX_ALLOWED_PACKS = 100;
 const none = {};
+/** Where a chip without a path looks. Sounds, clips and tools have no place on a canvas. */
+const placeable = [['visual'], ['vfx']];
 
 /** What a game may place from the catalogue: the assets it approved, and of those only what its asset scope admits. */
 function useApproval(gameId: string, enabled: boolean) {
@@ -56,20 +58,21 @@ export function useApprovedAssets(gameId: string, catalogue: AssetsChip['catalog
     if (!catalogue || !approval || packs?.length === 0) return [];
     const { ids, packs: whole, excluded } = approval.allowed;
     if (ids.length + whole.length === 0) return [];
-    return Array.from({ length: Math.max(1, Math.ceil(whole.length / MAX_ALLOWED_PACKS)) }, (_, part) => ({
-      // Sounds, clips and tools have no place on a canvas.
-      path: catalogue.path ?? ['visual'],
-      q: words || undefined,
-      packs,
-      use: 'in-game',
-      allowed: {
-        ids: part === 0 ? ids : [],
-        packs: whole.slice(part * MAX_ALLOWED_PACKS, (part + 1) * MAX_ALLOWED_PACKS),
-        excluded,
-      },
-      results: true,
-      includeWaveforms: false,
-    }));
+    return (catalogue.path ? [catalogue.path] : placeable).flatMap((path) =>
+      Array.from({ length: Math.max(1, Math.ceil(whole.length / MAX_ALLOWED_PACKS)) }, (_, part) => ({
+        path,
+        q: words || undefined,
+        packs,
+        use: 'in-game' as const,
+        allowed: {
+          ids: part === 0 ? ids : [],
+          packs: whole.slice(part * MAX_ALLOWED_PACKS, (part + 1) * MAX_ALLOWED_PACKS),
+          excluded,
+        },
+        results: true,
+        includeWaveforms: false,
+      })),
+    );
   }, [catalogue, approval, packs, words]);
   const pages = useInfiniteQuery({
     queryKey: ['editor-approved-assets', user, gameId, requests],
@@ -88,7 +91,7 @@ export function useApprovedAssets(gameId: string, catalogue: AssetsChip['catalog
     const found = new Map<string, AssetBrowserItem>();
     for (const asset of pages.data?.pages.flatMap((page) => page.assets) ?? []) {
       const item = asBrowserItem(asset, approval.allowed);
-      if (item.state === 'allowed' && approval.inScope(item.id)) found.set(item.id, item);
+      if (item.kind !== 'tool' && item.state === 'allowed' && approval.inScope(item.id)) found.set(item.id, item);
     }
     return [...found.values()];
   }, [requests, approval, pages.data]);

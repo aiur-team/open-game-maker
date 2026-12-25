@@ -33,7 +33,7 @@ function addOrdinaryRows(groups: Accumulators, catalogue: PublishedCatalog) {
     if (asset.cardType === 'collection') continue;
     asset.pack.title = packTitles.get(asset.pack.id) ?? asset.pack.id;
     const path = catalogBrowserPath(asset, generatedSets.get(asset));
-    if (path[0]?.id !== 'visual' && path[0]?.id !== 'animation') continue;
+    if (!['visual', 'animation', 'vfx'].includes(path[0]!.id)) continue;
     // Older projections omitted the source of unindexed raster cards from their lean rows.
     if (asset.unindexed && catalogSourceTileKind(asset.kind) && !catalogTileImage(asset))
       asset.previews = full().previews;
@@ -68,7 +68,7 @@ async function addAtlasRows(groups: Accumulators, catalogue: PublishedCatalog, p
   }
 }
 
-/** The samples that paint visual and animation navigation tiles, without loading every full card. */
+/** The samples that paint visual, animation and effect navigation tiles, without loading every full card. */
 export async function browserThumbnailGroups(catalogue: PublishedCatalog): Promise<BrowserThumbnailGroup[]> {
   const groups: Accumulators = new Map();
   addOrdinaryRows(groups, catalogue);

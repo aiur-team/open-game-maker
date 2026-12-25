@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-import { browserPackAliases, catalogBrowserPath, type BrowserCategory } from './catalog-browser.js';
+import { browserPackAliases, catalogBrowserPath, setPackIds, type BrowserCategory } from './catalog-browser.js';
 import { catalogBrowserAggregate, type BrowserAggregateState } from './catalog-browser-aggregate.js';
 import { generatedSets } from './catalog-state.js';
 import {
@@ -194,11 +194,8 @@ function browsePathPacks(paths: SavedBrowserPaths | undefined, query: CatalogQue
   const id = path[depth]!;
   const category = saved.browser.categories.find((item) => item.id === id);
   // A pack that curation moved into a set keeps its old path (`browserPathForQuery`), which no summary lists.
-  // A pack of effects that left Visual is only in the summary of the page that held it.
-  const own = path.slice(0, 3).join('/');
-  const moved = Object.prototype.hasOwnProperty.call(paths.all, own) ? paths.all[own] : undefined;
-  const packs = [category, ...(moved?.browser.categories ?? [])].flatMap((item) => item?.packIds ?? []);
-  return [...new Set([...packs, id])];
+  // A set's own packs can have left it for VFX, and its old pages still list them.
+  return [...new Set([...(category?.packIds ?? []), ...setPackIds(id), id])];
 }
 
 /** Narrow an opened pack and game allowlists in SQLite before hydrating rows; the shared filter still checks them. */

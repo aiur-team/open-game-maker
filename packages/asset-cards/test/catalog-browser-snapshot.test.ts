@@ -197,10 +197,21 @@ it('opens a pack by reading that pack, not the whole library', async () => {
   const effect = { kind: 'effect', style: 'flat-cartoon', type: 'fx' } as const;
   catalogue.packs.push({ ...catalogue.packs.find(({ id }) => id === model.pack.id)!, ...pack });
   catalogue.assets.push({ ...model, ...effect, id: 'boom', title: 'Boom', pack, previews: {} });
+  // So does the Effects page of a set that keeps its other art under Visual.
+  const spells = ['visual', 'pixel', 'smallscaleint', 'effects'];
+  for (const [id, fields] of [
+    ['smallscaleint-2d-projectiles-character-pack-1', { ...effect, style: 'pixel-art', id: 'fire-bolt' }],
+    ['smallscaleint-2d-character-knight', { kind: 'sprite', style: 'pixel-art', id: 'knight' }],
+  ] as const) {
+    const pack = { ...model.pack, id, title: id };
+    catalogue.packs.push({ ...catalogue.packs.find(({ id }) => id === model.pack.id)!, ...pack });
+    catalogue.assets.push({ ...model, ...fields, pack, title: fields.id, previews: {} });
+  }
   await writeCatalogSnapshot(root, catalogue, cards, Date.now());
   const published = openPublishedCatalog(root)!.snapshot;
-  const queries: CatalogQuery[] = [{ browse: { path: moved, mode: 'results' } }];
+  const queries: CatalogQuery[] = [moved, spells].map((path) => ({ browse: { path, mode: 'results' } }));
   expect((await published.search(queries[0]!, 48)).assets.map(({ id }) => id)).toEqual(['boom']);
+  expect((await published.search(queries[1]!, 48)).assets.map(({ id }) => id)).toEqual(['fire-bolt']);
   for (const branch of ['visual', 'audio', 'animation', 'vfx', 'tools']) {
     const looks = await published.search({ browse: { path: [branch], mode: 'categories' } }, 48);
     for (const look of looks.browser?.categories ?? []) {

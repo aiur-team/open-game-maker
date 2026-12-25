@@ -46,6 +46,21 @@ describe('the cards', () => {
     );
   });
 
+  it('include approved effects, which have a category of their own', async () => {
+    const boom = asset('t1:dungeon/boom@1', 'Boom', { kind: 'effect' });
+    const library = asset('t1:dungeon/library@1', 'Library', { kind: 'tool' });
+    const requests = stubAssets({
+      assets: ({ path }) => ((path as string[])[0] === 'vfx' ? [boom, library] : [orc]),
+      approved: [orc.id, boom.id, library.id],
+    });
+    const [arena] = arenaCategories;
+    const chip = { id: 'all', label: 'All', kind: 'assets', items: [], catalogue: {} } satisfies EditorSubcategory;
+    openEditor({ categories: [{ ...arena!, subcategories: [chip] }] });
+    expect(await screen.findByRole('button', { name: 'Boom' })).toBeVisible();
+    expect(names()).toEqual(['Orc', 'Boom', 'More from the catalogue']);
+    expect(requests.filter(({ use }) => use === 'in-game').map(({ path }) => path)).toEqual([['visual'], ['vfx']]);
+  });
+
   it('never show an asset outside the game’s scope, approved or searched for', async () => {
     const requests = stubAssets({
       // As if the catalogue ignored what it was asked for.

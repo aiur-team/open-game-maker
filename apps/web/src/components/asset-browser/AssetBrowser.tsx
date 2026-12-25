@@ -27,7 +27,7 @@ import { artistName, browserCategory, categoryItem, startingAssets } from './bro
 import { useAllowlist } from './use-allowlist';
 import { useAssetRatings, type RatingsDraft } from './use-asset-ratings';
 import { useAssetSelection, type AssetGroup } from './use-asset-selection';
-import { branchPage, browserRoot } from './effects-branch';
+import { branchPage, browserPlace } from './effects-branch';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 import { usePackFilter } from './use-pack-filter';
 import { useSearchText } from './use-search-text';
@@ -73,9 +73,6 @@ type Props = {
 };
 
 const names: Record<string, string> = {
-  visual: 'Visual',
-  audio: 'Audio',
-  animation: 'Animation',
   vfx: 'VFX',
   pixel: 'Pixel art',
   lowpoly: 'Low poly',
@@ -148,8 +145,7 @@ export function AssetBrowser({
   const query = screenQuery ?? search.query;
   const [localPath, setPath] = useState(initialPath);
   const requestedPath = onPathChange ? initialPath : localPath;
-  const rootPath = browserRoot(homePath, requestedPath);
-  const path = rootPath.every((id, index) => requestedPath[index] === id) ? requestedPath : rootPath;
+  const { rootPath, path } = browserPlace(homePath, requestedPath);
   const [scope, setScope] = useState(initialScope);
   const [sort, setSort] = useState<AssetBrowserSort>('pack');
   const [view, setView] = useState<View>();
@@ -306,7 +302,7 @@ export function AssetBrowser({
   });
   useEffect(() => () => leaving.current?.(), []);
   function open(next: readonly string[]) {
-    if (!browserRoot(homePath, next).every((id, index) => next[index] === id)) return;
+    if (browserPlace(homePath, next).path !== next) return;
     if (onPathChange) onPathChange(next);
     else setPath(next);
     if (surface !== 'catalogue' || game || next.length === 0) setPacks([]);

@@ -25,6 +25,8 @@ const threeD = { id: '3d', label: '3D' };
 const families = loadFamilies();
 const styles = new Map(families.flatMap(({ sets }) => sets.map((set) => [set.id, set] as const)));
 const packSets = new Map([...styles.values()].flatMap((set) => set.packs.map(({ id }) => [id, set] as const)));
+/** The packs of a curated set, wherever the browser files them. */
+export const setPackIds = (id: string): string[] => styles.get(id)?.packs.map((pack) => pack.id) ?? [];
 const taxonomySets = new Map([...packSets].map(([id, set]) => [id, set.id]));
 const node = (id: string, label: string): BrowserNode => ({ id, label });
 const humanize = (id: string) => id.replace(/[-_]+/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
