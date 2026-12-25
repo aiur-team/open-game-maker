@@ -151,6 +151,16 @@ describe('edits that wait', () => {
     expect(saved()).toEqual(['light night', 'fog true']);
   });
 
+  it('are still said to wait after the notice on the closed editor is gone', async () => {
+    const { store, server, edit } = open({ branch: BRANCH, sleep: never });
+    server.is = 'away';
+    await edit('light', 'night');
+    expect(notifyState().toasts).toMatchObject([{ text: 'Not saved yet', stays: true }]);
+    await store.getState().leave();
+    expect(toasts()).toEqual(['Not saved yet']);
+    expect(notifyState().toasts[0]).not.toHaveProperty('stays');
+  });
+
   it.each([
     ['the sign-in has run out', 401 as const],
     ['somebody else has taken over', 'taken' as const],

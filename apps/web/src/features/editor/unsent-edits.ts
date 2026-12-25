@@ -117,8 +117,11 @@ export class UnsentEdits {
     if (isEnded) this.forget();
     else if (this.line.length > 0) this.keep();
     if (this.line.splice(0).length > 0) {
-      if (this.isKept) pushToast(NOT_SAVED_YET);
-      else {
+      if (this.isKept) {
+        /* The held notice says the same words, and would swallow this one. */
+        this.letGo();
+        pushToast(NOT_SAVED_YET);
+      } else {
         /* A game that starts now must not show what is lost. */
         isLost = true;
         this.session.store.setState({ doc: this.saved!, saved: 'saved' });
