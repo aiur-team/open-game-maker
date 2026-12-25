@@ -54,7 +54,7 @@ describe('UI library catalogue', () => {
       </MemoryRouter>,
     );
     for (const collection of COLLECTIONS) {
-      const links = screen.getAllByRole('link', { name: collection.title });
+      const links = [...document.querySelectorAll('a[href]')].filter((link) => link.textContent === collection.title);
       expect(links.map((link) => link.getAttribute('href'))).toEqual([`#${collection.id}`, `#${collection.id}`]);
       expect(document.getElementById(collection.id)).not.toBeNull();
     }
@@ -84,8 +84,8 @@ describe('UI library catalogue', () => {
         <UiLibrary />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Light' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
+    const header = within(document.querySelector<HTMLElement>('.ui-library-head')!); /* whole page: slow, #3816 */
+    for (const name of ['Light', 'Phone']) fireEvent.click(header.getByRole('button', { name }));
     const specimens = [...document.querySelectorAll('.ui-specimen')];
     expect(specimens.every((s) => s.classList.contains('is-light') && s.classList.contains('is-phone'))).toBe(true);
   });
@@ -129,7 +129,7 @@ describe('UI library catalogue', () => {
     expect(slot.getByRole('button', { name: 'Select Character human' })).toHaveAttribute('aria-pressed', 'true');
     expect(slot.getByRole('button', { name: 'Use for Attack' })).toBeEnabled();
   });
-}, 30_000); // Some draw the whole library more than once: over 5 seconds on a busy machine (#3816).
+}, 30_000); // One cold render of the whole library can pass 5 seconds on a badly loaded machine (#3816).
 
 describe('glass rim token', () => {
   /* Kevin 2026-12-11: the #2156 edge change "didn't show up on most elements because they don't read the shared token". */
