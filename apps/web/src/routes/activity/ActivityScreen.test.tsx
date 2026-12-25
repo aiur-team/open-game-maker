@@ -137,7 +137,7 @@ vi.mock('@tanstack/react-query', () => ({
   useQuery: (query: { queryKey: unknown[]; queryFn: () => Promise<unknown> }) => {
     if (query.queryKey[0] === 'build-order-features')
       return {
-        isLoading: Boolean(query.queryKey[2]) && state.buildOrderState === 'loading',
+        isPending: Boolean(query.queryKey[2]) && state.buildOrderState === 'loading',
         isError: Boolean(query.queryKey[2]) && state.buildOrderState === 'error',
       };
     if (query.queryKey[0] === 'build-order') return {};
