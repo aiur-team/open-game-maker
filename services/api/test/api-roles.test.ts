@@ -88,6 +88,7 @@ describe('API roles', () => {
       'reports',
       'rooms',
       'saves',
+      'short-codes',
       'users',
     ]);
     const prodOnly = Object.entries(contextRoles).filter(([, roles]) => !roles.includes('studio'));

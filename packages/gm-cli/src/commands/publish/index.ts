@@ -25,7 +25,7 @@ import { ROOT_GAME_PATH, type ReviewSubmission } from '@ogm/contracts';
 import { checkPublishDist } from '../../dist-validation.js';
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
-import { request, RequestUncertain, waitingOutRestarts } from '../../publish-request.js';
+import { playLink, request, RequestUncertain, waitingOutRestarts } from '../../publish-request.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
 import { inventoryCandidates, mergeInventory } from '../../decision-inventory.js';
 import { saveMain, scanMain } from '../../used-in.js';
@@ -856,7 +856,7 @@ export const command: GmCommand = {
         if (usedIn && assetsRoot) await saveMain(assetsRoot, usedIn, revParse('refs/remotes/origin/main'), ctx.err);
         const buildId = String(answer.buildId ?? '');
         const coreRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
-        const play = `${env.OGM_APP_ORIGIN?.replace(/\/+$/, '') ?? ''}/g/${encodeURIComponent(facts.gameId)}?build=${encodeURIComponent(buildId)}`;
+        const play = playLink(env.OGM_APP_ORIGIN, facts.gameId, answer);
         if (answer.publishResult === 'pending') {
           const result = await new Promise<{ publishResult: string; skipReason?: 'private' }>((done) => {
             const child = spawn(

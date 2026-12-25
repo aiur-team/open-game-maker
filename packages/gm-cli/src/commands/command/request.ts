@@ -279,7 +279,7 @@ export async function requestCommand(
   if ((needsPlay || rawPlayLink) && !playLink)
     throw new UsageError(
       'gameplay, rules, feel and controls decisions need a published play link',
-      'ship your recommendation and raise the review once a playable build exists; use /play/<slug>, /live/<slug>/<ticket>, or /g/<game>?build=<id>',
+      'ship your recommendation and raise the review once a playable build exists; use /play/<slug>, /live/<slug>/<ticket>, /<slug>/build/<code>, or /g/<game>?build=<id>',
     );
   const parity = typeof flags.parity === 'string' ? resolve(ctx.cwd, flags.parity) : undefined;
   if (parity && (!parity.endsWith('.json') || /\s/.test(parity) || !existsSync(parity)))

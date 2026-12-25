@@ -1,3 +1,6 @@
+import type { AppDeps } from '../app/types.js';
+import { buildOfCode } from '../short-codes/builds.js';
+
 /*
  * The in-app link to one build: the game's editor page on the app's own origin, so a tap on a phone's home-screen app
  * stays in the app. Never the games origin, which opens the browser. A scenario starts the build at that moment.
@@ -16,4 +19,18 @@ export function sliceUrl(appOrigin: string, gameId: string, buildId: string, sce
   url.searchParams.set('build', buildId);
   url.searchParams.set('scenario', scenario);
   return url.toString();
+}
+
+/* The app's address of this path: for `/<game>/build/<code>` the long link of that build, else the path as it is. */
+export function longBuildLink(deps: AppDeps, game: { id: string; slug: string | null }, path: string): URL {
+  /* Joined, not resolved: a path that starts with two slashes must not name another host. */
+  const link = new URL(`${new URL(deps.config.appOrigin).origin}${path}`);
+  const [, slug, code] = /^\/([^/]+)\/build\/([^/]+)$/u.exec(link.pathname) ?? [];
+  const build = slug && slug === game.slug ? buildOfCode(deps, game.id, code!) : undefined;
+  if (!build) return link;
+  const rest = new URLSearchParams(link.search);
+  rest.delete('build');
+  const long = new URL(`/g/${encodeURIComponent(game.id)}`, link);
+  long.search = new URLSearchParams([['build', build], ...rest]).toString();
+  return long;
 }

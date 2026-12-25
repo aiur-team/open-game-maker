@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 
 import { isFitShortCode, SHORT_CODE_ALPHABET, SHORT_CODE_LENGTH } from '@ogm/contracts';
 
@@ -24,4 +24,16 @@ export function newShortCode(isTaken: (code: string) => boolean, next: () => str
     if (!isTaken(code)) return code;
   }
   throw new HttpError(503, 'short_codes_unavailable');
+}
+
+/** The code that always belongs to this name, so the studio and production agree on it without telling each other. */
+export function derivedShortCode(name: string): string {
+  for (let round = 0; ; round += 1) {
+    const digest = createHash('sha256').update(`${name}:${round}`).digest();
+    const code = Array.from(
+      digest.subarray(0, SHORT_CODE_LENGTH),
+      (byte) => SHORT_CODE_ALPHABET[byte % SHORT_CODE_ALPHABET.length],
+    ).join('');
+    if (isFitShortCode(code)) return code;
+  }
 }
