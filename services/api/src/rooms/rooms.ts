@@ -1,4 +1,4 @@
-import { gameJoinPath, readRoomCode, type Principal } from '@ogm/contracts';
+import { readRoomCode, type Principal } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
@@ -207,13 +207,7 @@ export async function createRoomInvitation(
     : openRoomShare(deps, room, nowMs, ROOM_INVITE_TTL_MS);
   const base = origin.replace(/\/$/, '');
   if ('token' in created) return { url: `${base}/join/${created.token}`, expiresAt: created.expiresAt };
-  const { code, expiresAt } = created;
-  const game = deps.db
-    .select({ slug: schema.games.slug })
-    .from(schema.games)
-    .where(eq(schema.games.id, room.gameId))
-    .get();
-  return { url: `${base}${game?.slug ? gameJoinPath(game.slug, code) : `/join/${code}`}`, expiresAt, code };
+  return { url: `${base}${created.path}`, code: created.code, expiresAt: created.expiresAt };
 }
 
 export async function joinRoom(

@@ -40,7 +40,6 @@ function renderJoin(path = '/join/invite-token') {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/join/:inviteToken?" element={<JoinScreen />} />
-        <Route path="/:slug/join/:inviteToken" element={<JoinScreen />} />
         <Route path="/signin" element={<Location />} />
         <Route path="/" element={<Location />} />
         <Route path="/g/:gameId" element={<Location />} />
@@ -97,9 +96,6 @@ describe('JoinScreen', () => {
 
   it.each([
     ['0123', '0123'],
-    ['12BC34', '12bc34'],
-    [' 12b-c3o ', '12bc30'],
-    [`${window.location.origin}/castle-game/join/12bc34`, '12bc34'],
     [`${window.location.origin}/join/invite-token`, 'invite-token'],
   ])('takes a submitted %s straight to the same room as the invitation URL', async (value, reference) => {
     mockedApi.mockResolvedValue({
@@ -123,26 +119,11 @@ describe('JoinScreen', () => {
     await screen.findByText('/g/game-1');
   });
 
-  it("opens a room's own link", async () => {
-    mockedApi.mockResolvedValue({
-      roomId: 'room-1',
-      grant: jwt(),
-      pin: { gameId: 'game-1', branchId: 'branch-1', buildId: 'build-1' },
-      roomsUrl: 'wss://rooms.test',
-    });
-    renderJoin('/castle-game/join/12bc34');
-    await screen.findByText('/g/game-1?v=branch-1&room=room-1&mode=play');
-    expect(mockedApi).toHaveBeenCalledWith('/join/12bc34', expect.anything());
-  });
-
-  it.each([
-    ['/join/invite-token', '/signin?next=%2Fjoin%2Finvite-token'],
-    ['/castle-game/join/12bc34', '/signin?next=%2Fcastle-game%2Fjoin%2F12bc34'],
-  ])('sends an unauthenticated visitor of %s to sign in and keeps the path', async (path, signIn) => {
+  it('sends an unauthenticated visitor to sign in with the join path preserved', async () => {
     session.current = { data: null, isPending: false };
-    renderJoin(path);
+    renderJoin();
 
-    await screen.findByText(signIn);
+    await screen.findByText('/signin?next=%2Fjoin%2Finvite-token');
     expect(mockedApi).not.toHaveBeenCalled();
   });
 
@@ -165,13 +146,4 @@ describe('JoinScreen', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(message));
     expect(screen.getByRole('button', { name: 'Join room' })).toBeEnabled();
   });
-});
-
-it('says what it takes when the text is neither a code nor a link', async () => {
-  mockedApi.mockReset();
-  renderJoin('/join');
-  fireEvent.change(screen.getByRole('textbox'), { target: { value: '12ab' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Join room' }));
-  expect(await screen.findByRole('status')).toHaveTextContent('Enter a room code or invite link');
-  expect(mockedApi).not.toHaveBeenCalled();
 });

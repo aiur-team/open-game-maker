@@ -1,5 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 
+import { gameJoinPath } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq, isNotNull, lte, or } from 'drizzle-orm';
 
@@ -21,9 +22,9 @@ export function openRoomShare(
   room: typeof schema.rooms.$inferSelect,
   nowMs: number,
   ttlMs: number,
-): { code: string; expiresAt: string } {
+): { path: string; code: string; expiresAt: string } {
   const createdAt = new Date(nowMs).toISOString();
-  return deps.db.transaction(
+  const share = deps.db.transaction(
     (tx) => {
       tx.update(schema.invitations)
         .set({ roomCode: null })
@@ -75,4 +76,10 @@ export function openRoomShare(
     },
     { behavior: 'immediate' },
   );
+  const game = deps.db
+    .select({ slug: schema.games.slug })
+    .from(schema.games)
+    .where(eq(schema.games.id, room.gameId))
+    .get();
+  return { ...share, path: game?.slug ? gameJoinPath(game.slug, share.code) : `/join/${share.code}` };
 }
