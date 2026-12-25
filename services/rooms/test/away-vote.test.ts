@@ -140,6 +140,16 @@ describe.each(WAYS)('a player who %s', (_, goes) => {
     expect(givenUp(room, 'ben')).toBe(false);
   });
 
+  it('stops the clock of the room for as long as he is missing', async () => {
+    const { room, ann, ben } = await matchOf(['ann', 'ben']);
+    await goes(ben);
+    await knows(ann, ['ann', 'owner']);
+    await waitFor(() => room.state.pausedAt !== 0, 'the clock stops');
+    const { startAt, pausedAt } = room.state;
+    await passes(9);
+    expect(room.state).toMatchObject({ startAt, pausedAt });
+  });
+
   it('is out once everybody has ticked, and the match goes on after a countdown', async () => {
     const { room, epoch, owner, ann, ben } = await matchOf(['ann', 'ben']);
     await goes(ben);

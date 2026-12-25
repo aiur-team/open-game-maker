@@ -747,7 +747,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.matchPauseAcks.clear();
     this.matchPausePositions.clear();
     this.matchResumeRequested = false;
-    this.matchUsesBarrier = this.state.epoch !== '' && this.authorityMode === 'per-seat';
+    // A lost connection cannot say where its game stands, so then the clock stops at once.
+    this.matchUsesBarrier = this.state.epoch !== '' && this.authorityMode === 'per-seat' && !this.anySeatOffline();
     if (this.state.epoch !== '' && this.state.pausedAt === 0) {
       if (this.matchUsesBarrier) this.probeMatchPositions();
       else this.pauseClockNow();
