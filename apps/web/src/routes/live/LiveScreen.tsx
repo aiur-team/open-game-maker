@@ -154,7 +154,7 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
   }, [frame, state]);
   usePlayKeyboard(frame, state === 'ready' && !paused);
   /* A refused or failed lookup leaves no game and no menu, so it needs its own way back (#3968). */
-  if ((game.isError || access.isError) && !signInAgain && !comingSoon) {
+  if (((game.isError && !game.data) || access.isError) && !signInAgain && !comingSoon) {
     return (
       <div className="app-chrome">
         <StudioBackdrop />

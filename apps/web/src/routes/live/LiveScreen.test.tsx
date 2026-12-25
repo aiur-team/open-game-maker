@@ -375,3 +375,38 @@ it('reloads live permissions after switching accounts', async () => {
     expect(request.mock.calls.filter(([url]) => String(url).includes('/live-resolve/'))).toHaveLength(2),
   );
 }, 15000);
+
+it('keeps a running preview when a later lookup of its address fails', async () => {
+  let resolveFails = false;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (!String(url).includes('/live-resolve/'))
+        return Response.json({ gameId: 'g1', accessId: 'pv-token', version: 'v1', design: { rev: 0, doc: {} } });
+      return resolveFails
+        ? Response.json({ error: 'server_error' }, { status: 500 })
+        : Response.json({ game: { id: 'g1', owner: false } });
+    }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/live/demo/12']}>
+        <Routes>
+          <Route path="/live/:slug/:ticket" element={<LiveScreen />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(mounts).toHaveLength(1));
+
+  resolveFails = true;
+  await act(() => client.refetchQueries({ queryKey: ['live-resolve'] }));
+  await waitFor(() =>
+    expect(client.getQueryCache().find({ queryKey: ['live-resolve'], exact: false })?.state.status).toBe('error'),
+  );
+
+  expect(screen.getByRole('button', { name: 'Menu' })).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Your games' })).toBeNull();
+  expect(frame.dispose).not.toHaveBeenCalled();
+});
