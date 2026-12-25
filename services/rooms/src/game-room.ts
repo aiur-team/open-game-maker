@@ -970,9 +970,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
   /** A match forfeits the seat. Without one it is emptied, and kept for the same account (#3857) unless it was sent out. */
   private loseSeat(seat: SeatState, why: 'late' | 'left' | 'sent-out'): void {
-    this.matchAwayHolds.delete(seat.userId);
     this.matchLostUsers.delete(seat.userId);
     if (this.matchMenuPause?.userId === seat.userId) this.matchMenuPause = undefined;
+    this.endAbsence(seat.userId);
     this.cancelRejoinTimer(seat.seat);
     /* The others may have waited for this seat's input, so their time to stop counts from now. */
     if (this.matchUsesBarrier && this.state.matchPausedBy && this.state.pausedAt !== 0) this.armMatchAckTimeout();
@@ -1043,7 +1043,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
           const resumeRequested = this.matchResumeRequested;
           this.state.matchPausedBy = '';
           this.state.matchPauseName = '';
-          this.pauseSeat(pauser, false, () => !pauser.forfeited);
+          this.pauseSeat(pauser, this.matchAwayHolds.has(pauser.userId), () => !pauser.forfeited);
           this.matchResumeRequested = resumeRequested;
           this.stopOrResumeWhenReady();
         },

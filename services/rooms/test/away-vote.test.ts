@@ -81,7 +81,12 @@ async function open(room: GameRoom, userId: string, old = false) {
 }
 type Player = Awaited<ReturnType<typeof open>>;
 
-async function matchOf(names: string[], old: string[] = [], options: Partial<GameRoomOptions> = {}) {
+async function matchOf(
+  names: string[],
+  old: string[] = [],
+  options: Partial<GameRoomOptions> = {},
+  beforeStart?: (players: Record<string, Player>, room: Awaited<ReturnType<typeof newRoom>>) => Promise<void>,
+) {
   const room = await newRoom(harness.testServer, {
     protocol: 2,
     mode: 'per-seat',
@@ -93,6 +98,7 @@ async function matchOf(names: string[], old: string[] = [], options: Partial<Gam
   });
   const players: Record<string, Player> = {};
   for (const name of ['owner', ...names]) players[name] = await open(room, name, old.includes(name));
+  await beforeStart?.(players, room);
   players.owner!.page.send('net.start.request', { force: true });
   await waitFor(() => room.state.epoch !== '', 'the match starts');
   await waitFor(() => Date.now() > room.state.startAt + 50, 'the match runs');
@@ -247,6 +253,30 @@ describe('absences that overlap, and a pause from the menu', () => {
     await cleo[goes]();
     await waitFor(() => owner.news()!.away.length === 1, 'cleo is missing');
     await back('cleo', cleo);
+    await goesOn(room);
+  });
+
+  it('goes on once the last of two who dropped is given up, though nobody can vote', async () => {
+    const names = ['ann', 'ben', 'cleo'];
+    const { room, ben, cleo } = await matchOf(names, ['owner', ...names], { timings: { seatReconnectSec: 2 } });
+    await ben.drops();
+    await waitFor(() => room.state.matchPausedBy === 'ben', 'ben holds the match');
+    await cleo.drops();
+    await open(room, 'ben', true);
+    await waitFor(() => givenUp(room, 'cleo') === true, 'cleo is out', 4_000);
+    expect(givenUp(room, 'ben')).toBe(false);
+    await goesOn(room);
+  });
+
+  it('goes on once a player is back who was away before a match from the editor began', async () => {
+    const { room, ben } = await matchOf(['ann', 'ben'], [], { initialPhase: 'editing' }, async (players, room) => {
+      players.owner!.page.send('phase', { to: 'playing' });
+      await waitFor(() => room.state.phase === 'playing', 'the game is opened from the editor');
+      players.ben!.putsAway();
+      await waitFor(() => room.state.matchPausedBy === 'ben', 'ben is away');
+    });
+    await waitFor(() => isPaused(room), 'the match waits');
+    ben.isBack();
     await goesOn(room);
   });
 
