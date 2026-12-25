@@ -36,6 +36,8 @@ export interface ShellOptions {
   gameConsole?: boolean;
   /** Install capture instrumentation before any page script runs. */
   initScript?: () => void;
+  /** Observe or bind the page before navigation starts. */
+  onPage?: (page: Page) => Promise<void> | void;
   /** Start the game in this declared scenario (`?scenario=`), the same entry a review slice uses. */
   scenario?: string;
   /** Seed the game runtime for a deterministic QA bot run. */
@@ -155,6 +157,31 @@ export function localAssetResponse(
   return { status: 200, headers, body: method === 'HEAD' ? '' : bytes };
 }
 
+async function waitForBridgeReady(page: Page, expected: ExpectedFrame, scenario?: string): Promise<void> {
+  await page.locator('.game-frame iframe').waitFor({ state: 'visible', timeout: 30_000 });
+  const state = await page.waitForFunction(
+    () => {
+      const status = (window as unknown as { __ogmHost?: { game?: { bridgeState?: string } } }).__ogmHost?.game
+        ?.bridgeState;
+      return status === 'ready' || status === 'error' ? status : false;
+    },
+    null,
+    { timeout: 30_000 },
+  );
+  if ((await state.jsonValue()) !== 'ready') throw new Error('game bridge did not become ready');
+  if (scenario) {
+    /* An undeclared name boots the game from its title, so a capture of it would pass while showing the wrong moment. */
+    const declared = await page.evaluate(
+      () => (window as unknown as { __ogmHost?: { game?: { scenarios?: string[] } } }).__ogmHost?.game?.scenarios ?? [],
+    );
+    if (!declared.includes(scenario))
+      throw new Error(
+        `scenario "${scenario}" is not declared by this build (declared: ${declared.join(', ') || 'none'})`,
+      );
+  }
+  await selectGameFrame(page, expected);
+}
+
 /** Opens the shell at one viewport and waits for the game bridge; the caller closes `context`. */
 export async function openShell(browser: Browser, options: ShellOptions): Promise<OpenShell> {
   const { width, height } = options;
@@ -188,6 +215,7 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
     await watchCspViolations(context, addError, entryUrl.origin);
     const recordingStartedAt = Date.now();
     const page = await context.newPage();
+    if (options.onPage) await options.onPage(page);
     page.on('pageerror', (error) => addError(error.message));
     if (options.gameConsole)
       page.on('console', (message) => {
@@ -207,28 +235,7 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
       // The shell only exposes bridge readiness and scenarios in test mode.
       entryUrl.searchParams.set('test', '1');
       await page.goto(entryUrl.href);
-      await page.locator('.game-frame iframe').waitFor({ state: 'visible', timeout: 30_000 });
-      const state = await page.waitForFunction(
-        () => {
-          const status = (window as unknown as { __ogmHost?: { game?: { bridgeState?: string } } }).__ogmHost?.game
-            ?.bridgeState;
-          return status === 'ready' || status === 'error' ? status : false;
-        },
-        null,
-        { timeout: 30_000 },
-      );
-      if ((await state.jsonValue()) !== 'ready') throw new Error('game bridge did not become ready');
-      await selectGameFrame(page, expected);
-      if (options.scenario) {
-        const declared = await page.evaluate(
-          () =>
-            (window as unknown as { __ogmHost?: { game?: { scenarios?: string[] } } }).__ogmHost?.game?.scenarios ?? [],
-        );
-        if (!declared.includes(options.scenario))
-          throw new Error(
-            `scenario "${options.scenario}" is not declared by this build (declared: ${declared.join(', ') || 'none'})`,
-          );
-      }
+      await waitForBridgeReady(page, expected, options.scenario);
       return { context, page, errors, recordingStartedAt };
     }
     await installAuthRoutes(page, { signedIn: true });
@@ -338,29 +345,7 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
     console.error(`shell capture: waiting for game entry at ${size}`);
     const response = await entry;
     if (!response.ok()) throw new Error(`game entry failed: ${response.status()}`);
-    await page.locator('.game-frame iframe').waitFor({ state: 'visible', timeout: 30_000 });
-    const state = await page.waitForFunction(
-      () => {
-        const host = (window as unknown as { __ogmHost?: { game?: { bridgeState?: string } } }).__ogmHost;
-        const status = host?.game?.bridgeState;
-        return status === 'ready' || status === 'error' ? status : false;
-      },
-      null,
-      { timeout: 30_000 },
-    );
-    if ((await state.jsonValue()) !== 'ready') throw new Error('game bridge did not become ready');
-    if (options.scenario) {
-      /* An undeclared name boots the game from its title, so a capture of it would pass while showing the wrong moment. */
-      const declared = await page.evaluate(
-        () =>
-          (window as unknown as { __ogmHost?: { game?: { scenarios?: string[] } } }).__ogmHost?.game?.scenarios ?? [],
-      );
-      if (!declared.includes(options.scenario))
-        throw new Error(
-          `scenario "${options.scenario}" is not declared by this build (declared: ${declared.join(', ') || 'none'})`,
-        );
-    }
-    await selectGameFrame(page, expected);
+    await waitForBridgeReady(page, expected, options.scenario);
     console.error(`shell capture: game ready at ${size}`);
     return { context, page, errors, recordingStartedAt };
   } catch (error) {
