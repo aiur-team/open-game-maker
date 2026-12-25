@@ -7,7 +7,7 @@ import { postRound } from '../../src/review-rounds/store.js';
 import { recordReview } from '../../src/reviews/store.js';
 import { markReviewAnswered, observeReviewState } from '../../src/review-rounds/answer-guard.js';
 import { describe, expect, it, vi } from 'vitest';
-import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
+import { asUser, installUsers, makeApp, makeDeps, lookupIn } from '../helpers.js';
 import { plain } from './plain-conversation.js';
 
 const user = 'u_60000000-0000-4000-8000-000000000001';
@@ -214,7 +214,7 @@ describe('worker progress route', () => {
             ],
           },
     );
-    deps.registry.trackerTickets = tracker;
+    Object.assign(deps.registry, { trackerTickets: tracker, trackerTicket: lookupIn(tracker) });
     const deniedHistory = await app.request(`/api/v1/games/${game}/tickets/completed`, { headers: asUser(outsider) });
     expect(deniedHistory.status).toBeGreaterThanOrEqual(400);
     expect(tracker).not.toHaveBeenCalled();
