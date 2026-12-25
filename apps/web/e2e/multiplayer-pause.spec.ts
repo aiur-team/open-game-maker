@@ -111,11 +111,7 @@ test('a room pause freezes both game frames until the shared countdown ends', as
       .toEqual(expect.any(Number));
     await peer.waitForTimeout(500);
     expect(await pausedFramePosition(peer)).toBe(pausedPosition);
-    // Who is in the room opens inside the panel, which cuts off whatever hangs out of it (#3827).
-    await owner.getByRole('button', { name: 'More', exact: true }).click();
-    await owner.getByRole('button', { name: '2 room members' }).click();
-    await expect.poll(() => hidden(owner.getByRole('dialog', { name: 'Room members' }))).toBe(0);
-    await owner.getByRole('button', { name: 'Back', exact: true }).click();
+    await seeMembersInPanel(owner);
     await peer.getByRole('button', { name: 'Resume' }).click();
     await expect(peer.getByRole('button', { name: 'Resume' })).toBeDisabled();
     await expect.poll(() => room.state.matchPausedBy, { timeout: 15_000 }).toBe('');
@@ -235,6 +231,14 @@ async function roomState(page: Page): Promise<string | undefined> {
     () =>
       (window as Window & { __ogmHost?: { room?: { state(): { status?: string } } } }).__ogmHost?.room?.state().status,
   );
+}
+
+/** Who is in the room opens inside the panel, which cuts off whatever hangs out of it (#3827). */
+async function seeMembersInPanel(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: '2 room members' }).click();
+  await expect.poll(() => hidden(page.getByRole('dialog', { name: 'Room members' }))).toBe(0);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
 }
 
 /** How many pixels of a list lie outside the menu's panel. */

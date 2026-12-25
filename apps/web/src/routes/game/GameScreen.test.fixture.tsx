@@ -305,12 +305,7 @@ export function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }
       {showBugComposer && globalOpen && controls?.bug ? (
         <MenuBugReportSheet bug={controls.bug} onBack={() => setGlobalOpen(false)} />
       ) : null}
-      <button
-        type="button"
-        aria-label="Open catalogue"
-        onClick={() => navigate({ pathname: '/g/game/assets', search })}
-      />
-      {/* Over a game to play the button opens the pause menu, and StudioMenu puts only the extras into its More page. */}
+      <button type="button" aria-label="Open catalogue" onClick={() => navigate(`/g/game/assets${search}`)} />
       {moreHost && controls ? createPortal(controls.extras, moreHost) : null}
       {open && controls && !hostsPlayMenu ? (
         <div role="group" aria-label="Menu">

@@ -9,6 +9,7 @@ import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
 import { AccessibilityPage } from '../../features/game-menu/family/SettingsPages';
 import { focusMenuControl, moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 import { useGameSettings } from '../../features/settings/useGameSettings';
+import type { RoomSessionSnapshot } from '../../features/room/session';
 import { openModals } from '../../lib/input/focus-dom';
 import { pushToast } from '../../lib/notify/slice';
 import type { PlatformHud } from './PlatformHud';
@@ -30,6 +31,21 @@ export type PlayMenuProps = Pick<
   | 'onMoreHost'
   | 'onResume'
 >;
+
+/** Who may edit from the pause menu, loading or running, and who only plays. */
+export function playMenuAccess(
+  me: { capability?: string; platformRole?: string } | undefined,
+  verified: boolean,
+  room: RoomSessionSnapshot | undefined,
+  inRoom: boolean,
+  inMatch: boolean,
+): Pick<PlayMenuProps, 'editDisabled' | 'playerOnly'> {
+  return {
+    editDisabled: room?.role === 'peer' || (inRoom && room?.status !== 'connected') || (inMatch && 'after the match'),
+    playerOnly:
+      !verified || !(me?.capability === 'creator' || me?.platformRole === 'admin' || me?.platformRole === 'maintainer'),
+  };
+}
 
 /** The pause menu of a game that is still loading: what doesn't need the running game (`PlatformHud`) works already. */
 export function LoadingMenu({

@@ -105,7 +105,7 @@ import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
 import { requireAdmin } from '../admin/guard';
-import { LoadingMenu, type PlayMenuProps } from './LoadingMenu';
+import { LoadingMenu, playMenuAccess, type PlayMenuProps } from './LoadingMenu';
 import { GameLoading, LoadingLine } from './GameLoading';
 import { LoadingLayer } from './LoadingLayer';
 import { gameUncreated, NoEditorStage, untilFirstBuild } from './no-editor';
@@ -117,7 +117,6 @@ import { useCreatorPlayEvents } from './creator-play-events';
 import { gameLoadActivity } from './load-analytics';
 import { useGameHandoff } from './use-game-handoff';
 import { loadGameDesign } from './load-design';
-import { useLoadingAudio } from './use-loading-audio';
 import { useLoadingMenu } from './use-loading-menu';
 import { useGamePreferenceActions } from './game-preferences';
 import { useFreshStartAfterEditor, useLastEdit } from './after-editor';
@@ -2110,17 +2109,7 @@ export function GameScreen({
             setMenuOpen(false);
           })
       : undefined,
-    editDisabled:
-      room.snapshot?.role === 'peer' ||
-      (roomId !== undefined && room.snapshot?.status !== 'connected') ||
-      (inMatch && 'after the match'),
-    playerOnly:
-      !verified ||
-      !(
-        me.data?.capability === 'creator' ||
-        me.data?.platformRole === 'admin' ||
-        me.data?.platformRole === 'maintainer'
-      ),
+    ...playMenuAccess(me.data, verified, room.snapshot, roomId !== undefined, inMatch),
     onMoreHost: setMoreHost,
     onResume: () => {
       if (roomHeld || checkpointInProgress.current) return;
