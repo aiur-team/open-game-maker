@@ -94,7 +94,7 @@ async function resolvePreviewImage(
     return undefined;
   }
   if (!(await isComplete(directory))) return undefined;
-  const relative = await ensureSocialImage(directory);
+  const relative = await ensureSocialImage(directory, deps.config.gamesRoot);
   if (!relative) return undefined;
   const file = basename(relative);
   const gamesCdnOrigin = deps.config.gamesCdnOrigin;
