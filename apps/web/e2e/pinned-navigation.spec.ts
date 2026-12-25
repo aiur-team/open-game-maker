@@ -175,7 +175,7 @@ test('the catalogue selection stays reachable while browsing a long list', async
     }),
   );
   await page.goto('/all/catalogue?browse=visual');
-  await page.getByRole('button', { name: 'Select Asset 0', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Select Asset 0', exact: true }).click();
   await expectClearNav(page.locator('.catalogue-header'));
   const selection = page.getByRole('group', { name: 'Asset selection' });
   await expect(selection).toBeInViewport();

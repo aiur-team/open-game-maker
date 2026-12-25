@@ -3,26 +3,29 @@ import { createContext, useContext, useEffect, useRef, useState, type Dispatch, 
 
 import type { Asset } from '../../routes/catalogue/api';
 import type { AssetBrowserItem, AssetBrowserVote } from '../glass/asset-browser/types';
-import { browserPage, type BrowseParams } from './data';
-
-/** An album, or everything the open view lists. */
-export type AssetGroup = {
-  id: string;
-  /** Set for an album: the pack its tracks come from. */
-  packId?: string;
-  count: number;
-  /** What has already loaded. */
-  items: readonly AssetBrowserItem[];
-};
+import {
+  filtersOf,
+  groupId,
+  idsInGroup,
+  loadGroup,
+  placedIn,
+  type AssetGroup,
+  type GroupItems,
+  type Place,
+} from './asset-groups';
+import type { BrowseParams } from './data';
+import { useSelectedCounts } from './use-selected-counts';
 
 type GroupOptions = {
   /** The most assets one selection can hold. */
   limit: number;
+  /** The user and the game whose catalogue this is. */
+  owner: readonly unknown[];
   browse: BrowseParams;
+  /** The category whose assets the open view lists. An album lists the same tracks whether it is opened or not. */
+  path: readonly string[];
   queryKey: QueryKey;
   generation?: string;
-  /** Names this list of assets however it is sorted. */
-  scope: string;
   toItem(asset: Asset): AssetBrowserItem;
   onNotice(text: string): void;
 };
@@ -34,9 +37,9 @@ export const SelectionVoteContext = createContext<readonly [Vote, Dispatch<SetSt
 );
 type Options = GroupOptions & {
   initial: readonly AssetBrowserItem[];
+  hasCategories?: boolean;
   onChange?(items: readonly AssetBrowserItem[]): void;
 };
-type GroupItems = ReadonlyMap<string, AssetBrowserItem>;
 
 const tooManyText = (limit: number) => `Select up to ${limit} assets at a time`;
 
@@ -44,64 +47,39 @@ const abortAll = (requests: ReadonlyMap<AbortController, string>) => {
   for (const request of requests.keys()) request.abort();
 };
 
-/** Everything in a group, under the open view's own filters. */
-async function loadGroup(
-  group: AssetGroup,
-  { browse, generation, limit, toItem }: GroupOptions,
-  signal: AbortSignal,
-): Promise<GroupItems | 'changed' | 'too many'> {
-  if (group.items.length >= group.count) return new Map(group.items.map((item) => [item.id, item]));
-  const input: BrowseParams = { ...browse, results: true, includeWaveforms: false, limit };
-  if (group.packId) input.packs = [group.packId];
-  const page = await browserPage(input, undefined, signal);
-  if (page.generation !== generation) return 'changed';
-  if (page.nextCursor) return 'too many';
-  return new Map(page.assets.map((asset) => [asset.id, toItem(asset)]));
-}
+/** What a category is known to hold, past the pages on screen. */
+type KnownList = { generation?: string; packs: Map<string, string | undefined>; whole: Set<string | undefined> };
 
 /** Loads whole groups, and remembers which assets each list holds past the pages on screen. */
 function useAssetGroups(options: GroupOptions) {
-  const { limit, queryKey, generation, scope, onNotice } = options;
+  const { limit, owner, browse, queryKey, generation, onNotice } = options;
   const client = useQueryClient();
-  const lists = useRef(new Map<string, { generation?: string; packs: Map<string, string | undefined> }>());
-  /** The group that each running request loads. */
+  const filters = filtersOf(owner, browse);
+  const lists = useRef(new Map<string, KnownList>());
+  /** The group that each running request loads. It goes on while the creator looks elsewhere in the catalogue. */
   const requests = useRef(new Map<AbortController, string>());
   const [selecting, setSelecting] = useState<ReadonlySet<string>>(new Set());
-  const queryId = JSON.stringify(queryKey);
-  useEffect(() => () => abortAll(requests.current), [queryId, generation]);
+  const ownerId = JSON.stringify(owner);
+  useEffect(() => () => abortAll(requests.current), [ownerId]);
 
-  /** What each list holds, for as long as the catalogue stays the same. */
-  const listed = () => {
-    const list = lists.current.get(scope);
-    return list && list.generation === generation ? list.packs : new Map<string, string | undefined>();
+  /** What a category holds, for as long as the catalogue stays the same. */
+  const listOf = (path: readonly string[]): KnownList => {
+    const list = lists.current.get(groupId(filters, { path }));
+    return list && list.generation === generation ? list : { generation, packs: new Map(), whole: new Set() };
   };
-  function knownIds(group: AssetGroup): ReadonlySet<string> {
-    const ids = new Set(group.items.map(({ id }) => id));
-    for (const [id, packId] of listed()) if (!group.packId || packId === group.packId) ids.add(id);
-    return ids;
+  function known({ path, packId, items, count }: AssetGroup) {
+    const ids = new Set(items.map(({ id }) => id));
+    const { packs, whole } = listOf(path);
+    for (const [id, pack] of packs) if (!packId || pack === packId) ids.add(id);
+    return { ids, whole: items.length >= count || whole.has(undefined) || whole.has(packId) };
   }
-  /** Loads the rest of a group, then applies the change to all of it. */
-  async function withGroup(group: AssetGroup, apply: (items: GroupItems) => void | boolean): Promise<boolean> {
-    if (group.count > limit) {
-      onNotice(tooManyText(limit));
-      return false;
-    }
+  /** Runs a request about a group, which its circle shows for as long as it takes. */
+  async function track(group: AssetGroup, run: (signal: AbortSignal) => Promise<boolean>): Promise<boolean> {
     const controller = new AbortController();
-    requests.current.set(controller, group.id);
+    requests.current.set(controller, groupId(filters, group));
     setSelecting(new Set(requests.current.values()));
     try {
-      const items = await loadGroup(group, options, controller.signal);
-      if (controller.signal.aborted) return false;
-      if (items === 'changed') void client.resetQueries({ queryKey, exact: true });
-      if (typeof items === 'string') {
-        onNotice(items === 'changed' ? 'The catalogue changed. Try again.' : tooManyText(limit));
-        return false;
-      }
-      if (!items.size || apply(items) === false) return false;
-      const packs = listed();
-      for (const { id, packId } of items.values()) packs.set(id, packId);
-      lists.current.set(scope, { generation, packs });
-      return true;
+      return await run(controller.signal);
     } catch {
       if (!controller.signal.aborted) onNotice('Could not select these assets. Try again.');
       return false;
@@ -110,28 +88,66 @@ function useAssetGroups(options: GroupOptions) {
       setSelecting(new Set(requests.current.values()));
     }
   }
-  return { selecting, knownIds, withGroup, cancel: () => abortAll(requests.current) };
+  /** Loads the rest of a group, then applies the change to all of it. */
+  async function withGroup(group: AssetGroup, apply: (items: GroupItems) => void | boolean): Promise<boolean> {
+    if (group.count > limit) {
+      onNotice(tooManyText(limit));
+      return false;
+    }
+    return track(group, async (signal) => {
+      const items = await loadGroup(group, options, signal);
+      if (signal.aborted) return false;
+      if (items === 'changed') void client.resetQueries({ queryKey, exact: true });
+      if (typeof items === 'string') {
+        onNotice(items === 'changed' ? 'The catalogue changed. Try again.' : tooManyText(limit));
+        return false;
+      }
+      if (!items.size || apply(items) === false) return false;
+      const list = listOf(group.path);
+      for (const { id, packId } of items.values()) list.packs.set(id, packId);
+      list.whole.add(group.packId);
+      lists.current.set(groupId(filters, { path: group.path }), list);
+      return true;
+    });
+  }
+  return {
+    filters,
+    selecting,
+    isSelecting: (group: AssetGroup) => selecting.has(groupId(filters, group)),
+    known,
+    track,
+    withGroup,
+    cancel: () => abortAll(requests.current),
+  };
 }
 
-/** The assets checked for bulk review, one at a time or a whole album or view at once. */
+/** The assets checked for bulk review: single ones, whole albums and whole categories, from anywhere in the catalogue. */
 export function useAssetSelection(options: Options) {
-  const { initial, limit, scope, onChange, onNotice } = options;
-  const { selecting, knownIds, withGroup, cancel } = useAssetGroups(options);
+  const { initial, limit, browse, path, generation, hasCategories, onChange, onNotice } = options;
+  const { filters, selecting, isSelecting, known, track, withGroup, cancel } = useAssetGroups(options);
   const [selected, setSelected] = useState(initial);
   const latest = useRef(selected);
   const ownVote = useState<Vote>();
   const [vote, setVote] = useContext(SelectionVoteContext) ?? ownVote;
   // The list each asset was picked from.
-  const origins = useRef(new Map<string, string>());
+  const places = useRef(new Map<string, Place>());
   // For each list still loading, what was unchecked since: that must not come back when the list arrives.
   const unchecked = useRef(new Set<Set<string>>());
+  const view: Place = { filters, path, generation };
+  const countInside = useSelectedCounts({
+    selected,
+    browse,
+    view,
+    placeOf: (id) => places.current.get(id),
+    hasCategories,
+  });
 
-  function choose(items: readonly AssetBrowserItem[]) {
+  function choose(items: readonly AssetBrowserItem[], from: readonly string[] = path) {
     const previous = new Set(latest.current.map(({ id }) => id));
     const kept = new Set(items.map(({ id }) => id));
     for (const ids of unchecked.current) for (const id of previous) if (!kept.has(id)) ids.add(id);
-    for (const id of origins.current.keys()) if (!kept.has(id)) origins.current.delete(id);
-    for (const id of kept) if (!previous.has(id)) origins.current.set(id, scope);
+    for (const id of places.current.keys()) if (!kept.has(id)) places.current.delete(id);
+    for (const id of kept) if (!previous.has(id)) places.current.set(id, { filters, path: from, generation });
     latest.current = items;
     setSelected(items);
     if (!items.length) setVote(undefined);
@@ -149,8 +165,7 @@ export function useAssetSelection(options: Options) {
     } else if (items.length < limit) choose([...items, item]);
     else onNotice(tooManyText(limit));
   }
-  function drop(items: readonly AssetBrowserItem[]) {
-    const ids = new Set(items.map(({ id }) => id));
+  function drop(ids: ReadonlySet<string>) {
     const rest = latest.current.filter(({ id }) => !ids.has(id));
     if (rest.length !== latest.current.length) choose(rest);
   }
@@ -159,30 +174,63 @@ export function useAssetSelection(options: Options) {
     choose([]);
   }
 
-  function groupState(group: AssetGroup): boolean | 'mixed' {
-    const ids = knownIds(group);
-    const count = selected.filter(({ id }) => ids.has(id)).length;
-    return count > 0 && (count === group.count || 'mixed');
+  /** The selected assets that a group holds, and those that only the server can place. */
+  function inside(group: AssetGroup, items = latest.current) {
+    const { ids, whole } = known(group);
+    const here = new Set<string>();
+    const unsure: AssetBrowserItem[] = [];
+    for (const item of items) {
+      if (ids.has(item.id)) here.add(item.id);
+      if (ids.has(item.id) || whole || (group.packId && item.packId !== group.packId)) continue;
+      const placed = placedIn(places.current.get(item.id), { filters, path: group.path, generation });
+      if (placed) here.add(item.id);
+      else if (placed === undefined) unsure.push(item);
+    }
+    return { here, unsure };
   }
-  async function toggleGroup(group: AssetGroup, select = groupState(group) !== true): Promise<boolean> {
-    if (!select) {
-      const ids = knownIds(group);
-      choose(latest.current.filter(({ id }) => !ids.has(id)));
+  function groupState(group: AssetGroup): boolean | 'mixed' {
+    const { here, unsure } = inside(group, selected);
+    const count = (unsure.length ? countInside(group) : undefined) ?? here.size;
+    return count > 0 && (count >= group.count || 'mixed');
+  }
+  /** Takes a group out of the selection, wherever its assets were checked. */
+  async function dropGroup(group: AssetGroup): Promise<boolean> {
+    const { here, unsure } = inside(group);
+    if (!unsure.length) {
+      drop(here);
       return true;
     }
+    return track(group, async (signal) => {
+      const found = await idsInGroup(group, unsure, options, signal);
+      if (signal.aborted) return false;
+      drop(new Set([...here, ...found]));
+      return true;
+    });
+  }
+  async function toggleGroup(group: AssetGroup, select?: boolean): Promise<boolean> {
+    const state = groupState(group);
+    // One that is too large to check can still lose what was checked inside it.
+    if (!(select ?? (state !== true && !(state && group.count > limit)))) return dropGroup(group);
     const dropped = new Set<string>();
     unchecked.current.add(dropped);
     const done = await withGroup(group, (items) => {
       // A refreshed catalogue can drop assets that were picked from this same list.
-      const current = latest.current.filter(
-        ({ id, packId }) =>
-          items.has(id) || origins.current.get(id) !== scope || (!!group.packId && packId !== group.packId),
-      );
+      const current = latest.current.filter(({ id, packId }) => {
+        const place = places.current.get(id);
+        const samePlace = place?.filters === filters && groupId('', place) === groupId('', { path: group.path });
+        return items.has(id) || !samePlace || (!!group.packId && packId !== group.packId);
+      });
       const ids = new Set(current.map(({ id }) => id));
       const next = [...current, ...[...items.values()].filter(({ id }) => !ids.has(id) && !dropped.has(id))];
-      if (next.length <= limit) return choose(next);
-      onNotice(tooManyText(limit));
-      return false;
+      if (next.length > limit) {
+        onNotice(tooManyText(limit));
+        return false;
+      }
+      choose(next, group.path);
+      // This list says more about an asset than the one above it, or a search, where it was checked first.
+      for (const id of items.keys())
+        if (places.current.has(id) && placedIn(places.current.get(id), { filters, path: group.path }) === undefined)
+          places.current.set(id, { filters, path: group.path, generation });
     });
     unchecked.current.delete(dropped);
     return done;
@@ -190,16 +238,21 @@ export function useAssetSelection(options: Options) {
 
   return {
     selected,
-    selecting,
+    /** Set while a list that was checked is still loading, so the selection is not all there yet. */
+    loading: selecting.size > 0,
+    isSelecting,
     vote,
     setVote,
     toggle,
     toggleGroup,
     withGroup,
     groupState,
-    knownIds,
-    drop,
-    cancel,
+    /** What a group holds, or nothing until all of it is known. */
+    knownIds: (group: AssetGroup) => {
+      const { ids } = known(group);
+      return ids.size === group.count ? ids : undefined;
+    },
+    drop: (items: readonly AssetBrowserItem[]) => drop(new Set(items.map(({ id }) => id))),
     clear,
   };
 }

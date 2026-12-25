@@ -92,7 +92,8 @@ it('goes back to the game when the page was opened by its address', () => {
 it('stages IDs on the canonical main branch before opening chat', async () => {
   visit('/g/game/assets?v=b_main', false, 'main');
   fireEvent.click(await screen.findByRole('button', { name: 'All assets' }, { timeout: 15_000 }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select several' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Knight' }));
   fireEvent.click(screen.getByRole('button', { name: 'Attach to chat' }));
   expect(calls.stage).toHaveBeenCalledWith('edit:game:main', [
     expect.objectContaining({ id: 'knight', name: 'Knight' }),
@@ -104,14 +105,16 @@ it('stages IDs on the canonical main branch before opening chat', async () => {
 it('returns to the scene and room of the editor that waits behind the page', async () => {
   const address = '?mode=edit&v=b_main&scene=cave&room=friends';
   visit(`/g/game/assets${address}`, false, 'main');
-  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select several' }, { timeout: 15_000 }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Knight' }, { timeout: 15_000 }));
   fireEvent.click(screen.getByRole('button', { name: 'Attach to chat' }));
   expect(screen.getByText('Editor')).toHaveAttribute('data-address', address);
 });
 
 it('queues a selection vote until Send updates the game and attaches it to chat', async () => {
   visit();
-  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select several' }, { timeout: 15_000 }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Knight' }, { timeout: 15_000 }));
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
   const vote = screen.getByRole('dialog', { name: '1 selected' });
   fireEvent.click(within(vote).getByRole('button', { name: 'Thumbs down' }));
@@ -137,7 +140,8 @@ it('queues a selection vote until Send updates the game and attaches it to chat'
 
 it('saves a thumb and its note straight to the game on a copy, which has no chat', async () => {
   visit('/g/game/assets?v=preview');
-  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select several' }, { timeout: 15_000 }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Knight' }, { timeout: 15_000 }));
   expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
   const review = within(screen.getByRole('dialog', { name: '1 selected' }));
@@ -160,7 +164,8 @@ it('saves a thumb and its note straight to the game on a copy, which has no chat
 
 it('does not open an edit draft when the route is read-only', async () => {
   visit('/g/game/assets', true);
-  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select several' }, { timeout: 15_000 }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Knight' }, { timeout: 15_000 }));
   expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Thumbs down on the selection' })).toBeNull();
   expect(calls.stage).not.toHaveBeenCalled();
@@ -177,7 +182,8 @@ it.each(['me', 'someone-else'])(
       calls.session = null;
     });
     visit('/g/game/assets', false, undefined, owner);
-    fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Select several' }, { timeout: 15_000 }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Knight' }, { timeout: 15_000 }));
     expect(screen.queryAllByRole('button', { name: 'Attach to chat' })).toHaveLength(owner === 'me' ? 1 : 0);
     // Rating works the same without the chat.
     for (const name of ['Review Knight, thumbs up', 'Thumbs down on the selection', 'Add a note to the selection'])

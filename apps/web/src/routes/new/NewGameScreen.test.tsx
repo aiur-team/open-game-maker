@@ -689,8 +689,9 @@ describe('NewGameScreen', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Back' })[0]!);
 
     expect(button('Skip')).toBeVisible();
-    fireEvent.click(button('Select Wilder'));
-    expect(button('Select Wilder')).toHaveAttribute('aria-pressed', 'true');
+    const wilder = screen.getByRole('checkbox', { name: 'Select Wilder' });
+    fireEvent.click(wilder);
+    expect(wilder).toBeChecked();
     fireEvent.click(button('Add a note to the selection'));
     const review = screen.getByRole('dialog', { name: '1 selected' });
     fireEvent.click(within(review).getByRole('button', { name: 'Thumbs up' }));

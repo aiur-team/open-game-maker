@@ -15,6 +15,7 @@ import type {
 } from './types';
 import './asset-browser.css';
 import './asset-browser-card-orbs.css';
+import './asset-browser-stack.css';
 
 export function BrowserImage({
   image,
@@ -78,11 +79,14 @@ export function itemArtKey(item: AssetBrowserItem): string | undefined {
 
 export function BrowserCategoryCard({
   category,
+  bulk,
   loadWaveform,
   onOpen,
   onReview,
 }: {
   category: AssetBrowserCategory;
+  /** The corner checks what the category holds instead of rating it. */
+  bulk?: boolean;
   loadWaveform?: AssetBrowserWaveformLoader;
   onOpen(event: MouseEvent<HTMLButtonElement>): void;
   onReview: AssetBrowserOpenReview;
@@ -108,13 +112,15 @@ export function BrowserCategoryCard({
     : !thumb && !category.audio && category.count > 4 && images.length >= 4;
   const image = thumb ?? images[0];
   const title = categoryTitle(category.label);
+  const selection = bulk ? category.selection : undefined;
   return (
-    <div className="asset-browser-card-wrap">
+    <div className="asset-browser-card-wrap" data-opens>
       <CatalogueTileFrame
         aria-label={`${title}, ${category.count} assets`}
         title={title}
         subtitle={category.subtitle}
         className="asset-browser-category"
+        data-selected={selection?.state === true || undefined}
         onClick={onOpen}
         media={
           <>
@@ -147,8 +153,18 @@ export function BrowserCategoryCard({
           </>
         }
       />
-      {category.review && (
+      {selection && (
+        <SelectAllCircle
+          title={title}
+          selected={selection.state}
+          selecting={selection.selecting}
+          review={category.review}
+          onToggle={selection.onToggle}
+        />
+      )}
+      {!selection && category.review && (
         <BrowserReviewCircle
+          action={bulk ? `Rate all of ${title}` : undefined}
           review={{ ...category.review, title: categoryTitle(category.review.title) }}
           onOpen={onReview}
         />
@@ -162,6 +178,7 @@ export function reviewLabel(review: AssetBrowserReview, action = `Review ${revie
   return [action, result, review.note && 'has a note'].filter(Boolean).join(', ');
 }
 
+/** Shows the thumb that was given, or a message where one can be: an empty circle would read as a checkbox. */
 export function BrowserReviewCircle({
   id,
   action,
@@ -183,7 +200,7 @@ export function BrowserReviewCircle({
       data-vote={review.vote}
       onClick={(event) => onOpen(review, event.currentTarget)}
     >
-      {review.vote && <CatalogueIcon name={review.vote === 'want' ? 'like' : 'dislike'} size={16} />}
+      <CatalogueIcon name={review.vote === 'want' ? 'like' : review.vote ? 'dislike' : 'message'} size={16} />
       {review.note && <span className="asset-browser-review-note-dot" aria-hidden="true" />}
     </GlassOrb>
   );
@@ -201,36 +218,99 @@ export function BrowserReviewCount({ of, count }: { of: keyof typeof reviewIcons
   );
 }
 
-/** The circle always controls bulk selection. The card body opens the individual review. */
-export function BrowserSelectionCircle({
-  item,
-  selected,
+/** The round checkbox of a bulk selection. Its ring keeps the colour of a thumb that was given. */
+export function BrowserCheckCircle({
+  id,
+  className = '',
+  label,
+  checked,
+  busy,
   review,
-  onToggle,
   describedBy,
+  onToggle,
 }: {
-  item: AssetBrowserItem;
-  selected: boolean;
-  review: AssetBrowserReview;
-  onToggle(): void;
+  id?: string;
+  className?: string;
+  label: string;
+  checked: boolean | 'mixed';
+  busy?: boolean;
+  review?: AssetBrowserReview;
   describedBy?: string;
+  onToggle(): void;
 }) {
-  const { vote, note } = review;
   return (
     <GlassOrb
-      className="asset-browser-review-circle"
-      aria-label={`Select ${item.name}`}
+      id={id}
+      className={`asset-browser-review-circle asset-browser-check ${className}`}
+      role="checkbox"
+      aria-label={label}
       aria-describedby={describedBy}
-      aria-pressed={selected}
-      data-vote={vote}
-      data-selected={selected || undefined}
+      aria-checked={checked}
+      aria-busy={busy || undefined}
+      disabled={busy}
+      data-vote={review?.vote}
       onClick={onToggle}
     >
-      {(selected || vote) && (
-        <CatalogueIcon name={selected ? 'check' : vote === 'want' ? 'like' : 'dislike'} size={16} />
-      )}
-      {note && <span className="asset-browser-review-note-dot" aria-hidden="true" />}
+      {checked && <CatalogueIcon name={checked === true ? 'check' : 'minus'} size={16} />}
+      {review?.note && <span className="asset-browser-review-note-dot" aria-hidden="true" />}
     </GlassOrb>
+  );
+}
+
+/** One circle for a whole category, album or view. */
+export function SelectAllCircle({
+  title,
+  selected = false,
+  selecting,
+  ...circle
+}: {
+  id?: string;
+  title: string;
+  selected?: boolean | 'mixed';
+  selecting?: boolean;
+  review?: AssetBrowserReview;
+  onToggle(): void;
+}) {
+  return (
+    <BrowserCheckCircle
+      {...circle}
+      className="asset-browser-select-all"
+      label={`Select all of ${title}`}
+      checked={selected}
+      busy={selecting}
+    />
+  );
+}
+
+/** An asset's corner: it opens the asset's review, or checks the asset while several are being selected. */
+export function BrowserAssetCircle({
+  item,
+  bulk,
+  selected,
+  review,
+  describedBy,
+  onToggle,
+  onReview,
+}: {
+  item: AssetBrowserItem;
+  bulk?: boolean;
+  selected: boolean;
+  review: AssetBrowserReview;
+  describedBy?: string;
+  onToggle(): void;
+  onReview: AssetBrowserOpenReview;
+}) {
+  return bulk ? (
+    <BrowserCheckCircle
+      label={`Select ${item.name}`}
+      checked={selected}
+      review={review}
+      describedBy={describedBy}
+      onToggle={onToggle}
+    />
+  ) : (
+    // Not the name of the picture beside it, which opens the same window.
+    <BrowserReviewCircle action={`Rate ${item.name}`} review={review} onOpen={onReview} />
   );
 }
 
@@ -238,6 +318,7 @@ const stateLabels = { allowed: undefined, unallowed: 'Not yet allowed', disliked
 
 export function BrowserAssetCard({
   item,
+  bulk,
   selected,
   onToggle,
   onOpen,
@@ -245,12 +326,14 @@ export function BrowserAssetCard({
   onReview,
 }: {
   item: AssetBrowserItem;
+  bulk?: boolean;
   selected: boolean;
   onToggle(): void;
   onOpen?: () => void;
   review: AssetBrowserReview;
   onReview: AssetBrowserOpenReview;
 }) {
+  const details = { ...review, onDetails: onOpen ?? review.onDetails };
   return (
     <div className="asset-browser-card-wrap">
       <CatalogueTileFrame
@@ -261,7 +344,7 @@ export function BrowserAssetCard({
         className="asset-browser-asset"
         data-asset-state={item.state}
         data-selected={selected || undefined}
-        onClick={(event) => onReview({ ...review, onDetails: onOpen ?? review.onDetails }, event.currentTarget)}
+        onClick={(event) => onReview(details, event.currentTarget)}
         media={
           <>
             <BrowserImage image={itemImage(item)} icon={item.kind} artKey={itemArtKey(item)} />
@@ -269,7 +352,14 @@ export function BrowserAssetCard({
           </>
         }
       />
-      <BrowserSelectionCircle item={item} selected={selected} review={review} onToggle={onToggle} />
+      <BrowserAssetCircle
+        item={item}
+        bulk={bulk}
+        selected={selected}
+        review={details}
+        onToggle={onToggle}
+        onReview={onReview}
+      />
     </div>
   );
 }

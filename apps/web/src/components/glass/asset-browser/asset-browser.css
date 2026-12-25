@@ -100,6 +100,13 @@
   width: 38px;
   height: 38px;
 }
+/* The gap around the circle belongs to it, for a target of 44 px. */
+.asset-browser-tools .ogm-glass-orb::before {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  content: '';
+}
 .asset-browser-tools .asset-browser-sort-order {
   min-height: 38px;
   padding-inline: 12px;
@@ -421,7 +428,7 @@
   padding: 0;
   border: 0;
   background: var(--ogm-component-field-fill);
-  box-shadow: inset 0 0 0 2px var(--ogm-ink-muted);
+  box-shadow: inset 0 0 0 2px var(--asset-browser-check-ring, var(--ogm-ink-muted));
 }
 .glass-asset-browser .asset-browser-card-wrap > .asset-browser-review-circle {
   position: absolute;
@@ -430,19 +437,31 @@
   right: 6px;
   margin: 0;
 }
-.glass-asset-browser .asset-browser-review-circle:is([data-vote], [data-selected='true']) {
+.glass-asset-browser .asset-browser-review-circle[data-vote]:not(.asset-browser-check) {
   color: var(--ogm-ink-dark);
   box-shadow: var(--ogm-component-shadow-soft);
 }
-.glass-asset-browser .asset-browser-review-circle[data-vote='want'] {
+.glass-asset-browser .asset-browser-review-circle[data-vote='want']:not(.asset-browser-check) {
   background: var(--ogm-role-go);
 }
-.glass-asset-browser .asset-browser-review-circle[data-vote='avoid'] {
+.glass-asset-browser .asset-browser-review-circle[data-vote='avoid']:not(.asset-browser-check) {
   background: var(--ogm-role-danger);
 }
-.glass-asset-browser .asset-browser-review-circle[data-selected='true'] {
+/* A checkbox is blue only once it is checked; before that, its ring keeps the colour of the thumb. */
+.asset-browser-check[data-vote='want'] {
+  --asset-browser-check-ring: var(--ogm-role-go);
+}
+.asset-browser-check[data-vote='avoid'] {
+  --asset-browser-check-ring: var(--ogm-role-danger);
+}
+.glass-asset-browser .asset-browser-check[aria-checked='true'] {
+  color: var(--ogm-ink-dark);
   background: var(--ogm-role-working);
   box-shadow: none;
+}
+.glass-asset-browser .asset-browser-check[aria-checked='mixed'] {
+  --asset-browser-check-ring: var(--ogm-role-working);
+  color: var(--ogm-role-working);
 }
 .asset-browser-review-note-dot {
   position: absolute;
@@ -459,14 +478,6 @@
   inset: -8px;
   background: none;
   pointer-events: auto;
-}
-.glass-asset-browser .asset-browser-select-all[aria-pressed='true'] {
-  color: var(--ogm-ink-dark);
-  background: var(--ogm-role-working);
-}
-.glass-asset-browser .asset-browser-select-all[aria-pressed='mixed'] {
-  color: var(--ogm-role-working);
-  box-shadow: inset 0 0 0 2px var(--ogm-role-working);
 }
 .asset-browser-review-form {
   display: grid;
@@ -685,7 +696,7 @@
   .asset-browser-audio-rail .asset-browser-facets .ogm-glass-button {
     min-height: 34px;
   }
-  .asset-browser-results:has(.asset-browser-audio-rail) .asset-browser-tools,
+  .asset-browser-results:has(.asset-browser-audio-rail) .asset-browser-tools > :not(.asset-browser-bulk),
   .asset-browser-results:has(.asset-browser-audio-rail) .asset-browser-column > .asset-browser-facets {
     display: none;
   }

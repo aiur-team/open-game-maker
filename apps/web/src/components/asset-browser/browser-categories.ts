@@ -2,12 +2,7 @@ import { showcaseThumb } from '../../routes/catalogue/api';
 import type { CatalogFamily } from '../../routes/new/catalog';
 import { itemArtKey } from '../glass/asset-browser/AssetBrowserCards';
 import { categoryTitle } from '../glass/asset-browser/category-title';
-import type {
-  AssetBrowserCategory,
-  AssetBrowserItem,
-  AssetBrowserReview,
-  AssetBrowserScope,
-} from '../glass/asset-browser/types';
+import type { AssetBrowserCategory, AssetBrowserItem, AssetBrowserScope } from '../glass/asset-browser/types';
 import { asBrowserItem, type BrowserCategory } from './data';
 import { categoryTaxonomyThumbnail, globalTaxonomyThumbnail, thumbnailTaxonomyPath } from './taxonomy-thumbnails';
 
@@ -57,11 +52,16 @@ type CategoryContext = {
   game?: { id: string };
   scope: AssetBrowserScope;
   open(path: readonly string[]): void;
-  review?: (item: AssetBrowserItem) => AssetBrowserReview;
+  /** How a whole category is rated and selected. */
+  choices?(
+    path: readonly string[],
+    category: AssetBrowserCategory,
+    item: AssetBrowserItem,
+  ): Pick<AssetBrowserCategory, 'review' | 'selection'>;
 };
 
 export function browserCategory(category: BrowserCategory, context: CategoryContext): AssetBrowserCategory {
-  const { path, catalogue, taxonomy, revision, browseThumbnails, thumbnailPending, user, game, scope, open, review } =
+  const { path, catalogue, taxonomy, revision, browseThumbnails, thumbnailPending, user, game, scope, open, choices } =
     context;
   const samples = category.samples.map((asset) => asBrowserItem(asset));
   const sample = samples[0];
@@ -73,7 +73,7 @@ export function browserCategory(category: BrowserCategory, context: CategoryCont
   const item = categoryItem(categoryPath, label, sample);
   const art = path.length > 0;
   const thumbnailPath = browseThumbnails ? thumbnailTaxonomyPath(categoryPath) : undefined;
-  return {
+  const shown: AssetBrowserCategory = {
     ...category,
     label,
     icon: item.kind,
@@ -91,9 +91,9 @@ export function browserCategory(category: BrowserCategory, context: CategoryCont
     varied: !art,
     audio: art ? sample?.audio : undefined,
     artKey: art ? itemArtKey(item) : undefined,
-    review: review?.(item),
     onClick: () => open(categoryPath),
   };
+  return { ...shown, ...choices?.(categoryPath, shown, item) };
 }
 
 /** More than the widest row holds; the grid shows as many as fill one. */

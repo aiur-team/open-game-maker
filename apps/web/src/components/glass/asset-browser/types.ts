@@ -43,6 +43,8 @@ export type AssetBrowserCategory = {
   /** Picks the generated art for audio without a cover. */
   artKey?: string;
   review?: AssetBrowserReview;
+  /** Checks everything in it. Missing where it can only be rated as one thing. */
+  selection?: { state: boolean | 'mixed'; selecting?: boolean; onToggle(): void };
   onClick(): void;
 };
 
@@ -159,6 +161,8 @@ export type AssetBrowserWaveformLoader = (
 
 export type GlassAssetBrowserProps = {
   surface?: AssetBrowserSurface;
+  /** Selects several assets from the start, where picking them is what the screen is for. Elsewhere a button does. */
+  startInBulk?: boolean;
   game?: { name: string; image?: string; comingSoonLogo?: boolean };
   scope?: AssetBrowserScope;
   onScopeChange?: (scope: AssetBrowserScope) => void;

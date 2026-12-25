@@ -14,7 +14,7 @@ test('Assets preserves a selection from phone to desktop and back from Music and
 
   const assets = page.getByRole('heading', { name: 'Assets', exact: true });
   const next = page.getByRole('button', { name: 'Next', exact: true });
-  const knight = page.getByRole('button', { name: 'Select Knight', exact: true });
+  const knight = page.getByRole('checkbox', { name: 'Select Knight', exact: true });
   await expect(assets).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeInViewport();
   await page.getByRole('button', { name: /^Pixel Art,/ }).click();
@@ -104,7 +104,7 @@ test('assets that scroll under the selection bar never take its taps', async ({ 
   for (const name of [/^Pixel Art,/, /^SSI \(SmallScaleInt\),/, /^Characters,/]) {
     await page.getByRole('button', { name }).click();
   }
-  await page.getByRole('button', { name: 'Select Knight', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Select Knight', exact: true }).click();
   const taken = await page.getByRole('group', { name: 'Asset selection' }).evaluate((bar) => {
     const list = document.querySelector('.asset-browser-body')!;
     const { left, right, top, height } = bar.getBoundingClientRect();
@@ -172,7 +172,7 @@ test('Assets and Music and sound retain independent review choices', async ({ pa
   for (const name of [/^Pixel Art,/, /^SSI \(SmallScaleInt\),/, /^Characters,/]) {
     await page.getByRole('button', { name }).click();
   }
-  const wizard = page.getByRole('button', { name: 'Select Wizard', exact: true });
+  const wizard = page.getByRole('checkbox', { name: 'Select Wizard', exact: true });
   await wizard.click();
   await page.getByRole('button', { name: 'Review Knight', exact: true }).click();
   await page.getByRole('button', { name: 'Thumbs up', exact: true }).click();
