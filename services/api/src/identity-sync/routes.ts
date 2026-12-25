@@ -1,17 +1,20 @@
 import { schema } from '@ogm/db';
 import { asc, eq, isNull, ne, or } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
+import { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
 import { bearerToken, requireOperator, sameSecret } from '../app/internal-auth.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
+import { parseBody } from '../app/validate.js';
 import { prodReportKey, recordProdReport, reportForStudio } from '../reports/from-prod.js';
+import { IntakeItem, PAGE, storeFromProd, takenByStudio, waitingForStudio } from '../prod-intake/store.js';
 import { findReport } from '../reports/store.js';
 import { applyIdentitySnapshot, parseSnapshot, readIdentitySnapshot, snapshotCursor } from './snapshot.js';
 
 // Prod answers the pulls with OGM_PROMOTION_TOKEN; the studio's host timer (ops/bin/ogm-sync-identities) asks its own
 // API to pull, so the NUC only ever dials out (#3322). After the accounts come the bug reports: prod has no page that
-// shows one (#3723).
+// shows one (#3723), and the play statistics and app errors prod kept (#3738).
 export const prefix = '/internal/sync';
 
 const CURSOR_KEY = 'identity_sync:cursor';
@@ -22,12 +25,16 @@ function requireStudio(c: Context<ApiBindings>): void {
   if (!token || !given || !sameSecret(given, token)) throw new HttpError(401, 'unauthenticated');
 }
 
-async function askProd({ config }: AppDeps, path: string): Promise<Record<string, unknown>> {
+const Taken = z.object({ ids: z.array(z.string().min(1).max(64)).max(PAGE) }).strict();
+
+async function askProd({ config }: AppDeps, path: string, body?: unknown): Promise<Record<string, unknown>> {
   if (config.identitySource !== 'prod' || !config.prodApiUrl || !config.promotionToken) {
     throw new HttpError(409, 'identity_source_not_prod');
   }
   const response = await fetch(new URL(`${prefix}/${path}`, config.prodApiUrl), {
-    headers: { authorization: `Bearer ${config.promotionToken}` },
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { authorization: `Bearer ${config.promotionToken}`, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) throw new HttpError(502, 'identity_source_failed', `prod answered ${response.status}`);
@@ -65,6 +72,29 @@ export default new Hono<ApiBindings>()
       return applied;
     })();
     return c.json({ changed: true, cursor, counts });
+  })
+  .get('/intake', (c) => {
+    requireStudio(c);
+    return c.json({ items: waitingForStudio(c.get('deps').db) });
+  })
+  .post('/intake/taken', async (c) => {
+    requireStudio(c);
+    takenByStudio(c.get('deps').db, (await parseBody(c, Taken)).ids);
+    return c.json({});
+  })
+  .post('/intake/pull', async (c) => {
+    requireOperator(c);
+    const deps = c.get('deps');
+    let added = 0;
+    // A few pages a run, so a long outage is caught up without holding the timer.
+    for (let page = 0; page < 20; page += 1) {
+      const items = z.array(IntakeItem).parse((await askProd(deps, 'intake')).items);
+      if (items.length === 0) break;
+      added += storeFromProd(deps, items);
+      await askProd(deps, 'intake/taken', { ids: items.map(({ id }) => id) });
+      if (items.length < PAGE) break;
+    }
+    return c.json({ added });
   })
   .get('/reports', (c) => {
     requireStudio(c);
