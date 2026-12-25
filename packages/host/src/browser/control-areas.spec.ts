@@ -126,6 +126,17 @@ for (const [name, screen] of Object.entries(screens)) {
   });
 }
 
+test('a tap between the two pairs of a narrow phone presses the nearest button of either side', async ({ page }) => {
+  const { finger, centre } = await open(page, screens.portrait, pairs);
+  const [left, right] = [await centre('use'), await centre('run')];
+  const middle = (left.x + right.x) / 2;
+  for (const [x, action] of [
+    [middle - 4, 'use'],
+    [middle + 4, 'run'],
+  ] as const)
+    expect(await finger([[x, left.y]]), action).toEqual({ game: false, got: false, held: [action] });
+});
+
 test('counts every quick tap beside a button, at touch down', async ({ page }) => {
   const { finger, centre } = await open(page, screens.portrait, pairs);
   const button = await centre('jump');
