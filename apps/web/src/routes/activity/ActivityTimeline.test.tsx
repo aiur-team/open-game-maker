@@ -95,6 +95,36 @@ it('shows the current run in its planned phase and preserves Play for a previous
   expect(history.getByRole('link', { name: 'Play Pave road' })).toHaveAttribute('href', '/g/game');
 });
 
+it.each([
+  ['25%', '25', { percent: 50 }],
+  ['N/A', '0', { percentUnread: true }],
+])('a phase always has its bar and percent, with what waits at 0%%: %s', (text, filled, reported) => {
+  showOrder(activityOrder());
+  const task = (ticket: string, title: string, entry: Partial<ActivityEntry>): ActivityEntry => ({
+    key: `game:${ticket}`,
+    gameId: 'game',
+    ticket,
+    title,
+    bucket: 'work',
+    status: 'Working',
+    open: vi.fn(),
+    ...entry,
+  });
+  render(
+    <ActivityTimeline
+      games={[{ id: 'game', title: 'Game' }]}
+      creatorId="owner"
+      entries={[task('42', 'Pave road', reported), task('41', 'Lay foundation', { bucket: 'next', status: 'Queued' })]}
+      media={new Map()}
+      openTicket={vi.fn()}
+      onPlan={vi.fn()}
+    />,
+  );
+  const phase = within(screen.getByRole('region', { name: 'Phase 1' }));
+  expect(phase.getByRole('progressbar', { name: 'Phase 1 progress' })).toHaveAttribute('aria-valuenow', filled);
+  expect(phase.getByText(text)).toBeVisible();
+});
+
 it.each(['List', 'Timeline'])('falls back to live rows when the %s working count is invalid', (view) => {
   const order = activityOrder({ status: 'known', by_status: { running: { count: 1 } } });
   const entries: ActivityEntry[] = [

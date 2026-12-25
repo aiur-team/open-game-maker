@@ -112,7 +112,8 @@ export interface Registry {
     client: import('@ogm/aiur-client').AiurClient;
     repo?: { owner: string; name: string };
   }[];
-  workerWorkpad: ((ticket: string, repo?: { owner: string; name: string }) => Promise<string>) | null;
+  workerWorkpad:
+    ((ticket: string, repo?: { owner: string; name: string }, updatedAt?: string | null) => Promise<string>) | null;
   workerTitle: ((ticket: string, repo?: { owner: string; name: string }) => Promise<string>) | null;
   trackerTickets:
     | ((
