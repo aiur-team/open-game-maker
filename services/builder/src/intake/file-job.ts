@@ -91,8 +91,6 @@ export function createIntake(deps: IntakeDeps) {
     if (found.job.state !== 'admitted' && !queuedPlannerChild) {
       if (!pendingPlanner || pendingPlanner.todoAt !== null) return { skipped: `state:${found.job.state}` };
     }
-    if (!queuedPlannerChild && !pendingPlanner && found.job.state !== 'admitted')
-      return { skipped: `state:${found.job.state}` };
     if (cancellationRequested(jobId)) return { skipped: 'cancellation_requested' };
     const repairTriage = found.job.kind === 'repair' ? triageForRepair(deps.db, jobId) : undefined;
     if (found.job.kind === 'repair' && !repairTriage?.ticket) return { deferred: 'triage' };
@@ -594,6 +592,8 @@ export function createIntake(deps: IntakeDeps) {
       .set({
         state: 'filed',
         failureReasons: null,
+        // A planner child is queued before it is admitted: the runner that queued it keeps it.
+        backend: found.job.backend ?? deps.backend,
         aiurRepo: repo,
         aiurIssueNumber: issueNumbers[0],
         aiurSpendCapMicroUsd: reservation.amountMicroUsd,
@@ -759,7 +759,6 @@ export function createIntake(deps: IntakeDeps) {
       return { deferred: 'aiur' };
     }
     // Make the planner visible to the lifecycle and chat before its dispatch label can wake a worker.
-    const updatedAt = now().toISOString();
     const reservation = Reservation.parse(JSON.parse(job.reservation));
     const transitioned = deps.db
       .update(schema.jobs)
@@ -768,7 +767,7 @@ export function createIntake(deps: IntakeDeps) {
         aiurRepo: repo,
         aiurIssueNumber: planner.issueNumber,
         aiurSpendCapMicroUsd: reservation.amountMicroUsd,
-        updatedAt,
+        updatedAt: now().toISOString(),
       })
       .where(and(eq(schema.jobs.id, job.id), eq(schema.jobs.state, 'admitted')))
       .run();
@@ -780,6 +779,7 @@ export function createIntake(deps: IntakeDeps) {
     deps.onJobChanged?.({ jobId: job.id, gameId: job.gameId, state: 'filed' });
     try {
       if (planner.todoAt === null) {
+        deps.db.update(schema.jobs).set({ backend: deps.backend }).where(eq(schema.jobs.id, job.id)).run();
         const labels = await deps.issues.labels(repo, planner.issueNumber);
         if (!labels.includes(todo)) await deps.issues.addLabel(repo, planner.issueNumber, todo);
         deps.db

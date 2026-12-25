@@ -37,7 +37,11 @@ function fakeRunner(deps: ReturnType<typeof makeDeps>) {
   return { runner, set };
 }
 
-export function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: 'work' | 'aiur' = 'work') {
+export function setup(
+  state: 'admitted' | 'filed' | 'running',
+  tickets: number[] = [142],
+  backend: 'work' | 'aiur' = 'work',
+) {
   const deps = makeDeps();
   deps.config.instanceOwnerId = 'u_1';
   deps.db
@@ -74,6 +78,7 @@ export function setup(state: 'filed' | 'running', tickets: number[] = [142], bac
       }),
       reservation: '{"amountMicroUsd":1000000,"sizeClass":"small","confidence":"low"}',
       hardCapMicroUsd: 1_000_000,
+      backend: backend === 'work' ? 'github' : 'aiur',
       aiurRepo: 'owner/games',
       aiurIssueNumber: tickets[0]!,
       createdAt: at,

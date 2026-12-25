@@ -1,4 +1,4 @@
-import type { Db } from '@ogm/db';
+import type { Db, schema } from '@ogm/db';
 import type { SkillPack } from '@ogm/game-repo-template';
 
 import type { IssuesClient } from '../github/issues.js';
@@ -26,6 +26,8 @@ export type IntakeDeps = {
         ensureDaemon(key: DaemonKey, kind: 'new_game' | 'feature' | 'repair'): Promise<EnsureResult>;
       };
   issues: IssuesClient;
+  // Who works the tickets this intake queues. Each job stores it, because its reservation settles by it (#3444).
+  backend: NonNullable<typeof schema.jobs.$inferSelect.backend>;
   // Keyed by the daemon the game resolved to: its own, or the registered daemon its repository shares.
   // The work runner (#3428) passes a client with no aiur behind it: OGM's own reservation is the budget fence.
   aiurForGame: (daemonSlug: string) => Promise<{

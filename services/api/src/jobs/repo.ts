@@ -9,9 +9,9 @@ import { hasUnfinishedTickets, jobHasOutstandingWork } from './creator-slot.js';
 export type JobRow = typeof schema.jobs.$inferSelect;
 
 /**
- * Whether the work runner dispatched this job's ticket (#3428): it then has no aiur usage to wait for, so its
- * reservation settles at the terminal, and only the runner polls, cancels and messages it. The stored filing or
- * queueing event decides, never the current mode or a progress read (which records for any ticket it reads).
+ * Whether the work runner dispatched this ticket (#3428), for a caller that has a ticket and no job; a job stores its
+ * own `backend`. The recorded filing or queueing event decides, never the current mode or a progress read (which
+ * records for any ticket it reads).
  */
 export function isWorkBacked(db: Db, job: Pick<JobRow, 'aiurRepo' | 'aiurIssueNumber'>): boolean {
   if (job.aiurRepo === null || job.aiurIssueNumber === null) return false;
