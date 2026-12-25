@@ -194,7 +194,7 @@ jobs:
       - name: Build the app for parity
         run: node packages/gm-cli/dist/index.js design app-build
       - name: Install Chromium
-        run: pnpm --filter @ogm/gm-verify exec playwright install --with-deps chromium
+        run: bash .github/scripts/browser-deps.sh packages/gm-verify chromium
       - name: Compare changed app screens
         env:
           APP_PARITY_SCREENS: ${{ needs.pr_body.outputs.app_parity_screens }}
@@ -487,7 +487,7 @@ jobs:
       - name: Typecheck
         run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=4 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
       - name: Install Chromium
-        run: pnpm --dir packages/gm-verify exec playwright install --with-deps chromium
+        run: bash .github/scripts/browser-deps.sh packages/gm-verify chromium
       - name: Ops shell tests (ops/test/*.sh, added by OGM-002/006/008)
         timeout-minutes: 10
         # Each script works in its own mktemp scratch, so they run across the runner's cores (#3229).
