@@ -59,6 +59,14 @@ for (const [width, height] of screens)
     await page.goto('/');
     await expect.poll(() => page.evaluate(() => window.__host.ready.length)).toBe(1);
     await page.addStyleTag({ content: '* { box-sizing: border-box; }' });
+    /* The app's own viewport: without it a phone lays the page out 980px wide. */
+    await page.evaluate(() => {
+      const meta = document.createElement('meta');
+      meta.name = 'viewport';
+      meta.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
+      document.head.append(meta);
+    });
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
 
     const five = await row(page, names);
     expect(five.map(({ action }) => action)).toEqual(names);
