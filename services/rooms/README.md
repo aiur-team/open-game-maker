@@ -8,7 +8,7 @@ The OGM-002 systemd unit starts it with:
 ExecStart=node services/rooms/dist/main.js
 ```
 
-Set `OGM_ROOMS_SEAT_RECONNECT_SEC` in the rooms environment to change how long a running match waits for a missing player; it defaults to 60 seconds and accepts 1–3600 seconds. A lobby waits 30 seconds at most.
+Set `OGM_ROOMS_SEAT_RECONNECT_SEC` in the rooms environment to change how long a running match waits for a missing player; it defaults to 60 seconds and accepts 1–3600 seconds. While at least two other players are there, the match waits 15 seconds at most and then goes on by itself, also without a player whose page is connected but out of sight. A lobby waits 30 seconds at most.
 
 It reads `OGM_ROOMS_PORT`, `OGM_WS_TOKEN_SECRET`, `OGM_ROOMS_INTERNAL_SECRET`, `OGM_API_INTERNAL_URL`, and `OGM_GAMES_ORIGIN` through `@ogm/config`. The process binds `127.0.0.1` unless `OGM_LISTEN_HOST` says otherwise; real values belong in `~/.config/ogm/env/rooms.env` with mode `0600`.
 

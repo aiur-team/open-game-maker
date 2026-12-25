@@ -21,8 +21,8 @@ import { clientGrant, rejection } from './room-errors.js';
 import { canStart, mintEpoch, pauseAt, resumeAt, startPayload, tickAt } from './epoch.js';
 import { KeptSeats, onlySeatOf } from './kept-seats.js';
 import { awayFromAll, isLeftBehind } from './left-behind.js';
-import { awayToGiveUp, awayTooLong, type EndReason, postEnded, rejoinWaitMs, roomTimings } from './lifecycle.js';
-import { type RoomTimings, shortWaitMs } from './lifecycle.js';
+import { awayToGiveUp, awayTooLong, type EndReason, missingWaitMs, postEnded } from './lifecycle.js';
+import { rejoinWaitMs, roomTimings, type RoomTimings, shortWaitMs } from './lifecycle.js';
 import { normalizePayload, payloadOf, restamp, withoutType } from './messages.js';
 import { recordDropped } from './metrics.js';
 import { type DropCode, type SeatRecord, recipientsFor } from './routing.js';
@@ -637,7 +637,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.cancelMatchResume();
     if (!this.silence.isAway(seat.userId) || !this.rejoinTimers.has(seat.seat)) {
       this.cancelRejoinTimer(seat.seat);
-      const waitMs = rejoinWaitMs(this.timings, this.state);
+      const waitMs = rejoinWaitMs(this.timings, this.state, this.othersThere(seat.userId));
       const timer = this.clock.setTimeout(() => {
         this.rejoinTimers.delete(seat.seat);
         const played = this.state.epoch === '' || !this.silence.isAway(seat.userId);
@@ -792,6 +792,23 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       this.sendAwayOverdue(this.unstoppedPages());
       this.armMatchAckTimeout();
     }, shortWaitMs(this.timings));
+  }
+
+  private othersThere(userId: string): number {
+    const there = (seat: SeatState) => seat.connected && !seat.forfeited && !this.matchAwayHolds.has(seat.userId);
+    return [...this.state.seats].filter((seat) => seat.userId !== userId && there(seat)).length;
+  }
+
+  /** With several others there, a match goes on by itself without a player who does not look at it. Two wait for Resume. */
+  private goOnWithoutAway(now: number): void {
+    if (now < this.state.startAt) return;
+    for (const [userId, since] of [...this.matchAwayHolds]) {
+      const others = this.othersThere(userId);
+      if (others < 2 || now - Math.max(since, this.state.startAt) < missingWaitMs(this.timings, others)) continue;
+      const seat = seatOfUser(this.state, userId);
+      if (this.hasConnectedSession(userId)) this.sendAwayLate(userId);
+      else if (seat?.forfeited === false) this.loseSeat(seat, 'late');
+    }
   }
 
   /** While a seat is offline the others may be waiting for its input, and its own window decides first. */
@@ -1167,6 +1184,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       const stopping = this.matchUsesBarrier && this.state.pausedAt !== 0 && this.state.matchResumeAt === 0;
       for (const peer of stopping ? this.unstoppedPages() : [])
         peer.send('net.pause.prepare', { epoch: this.state.epoch, tick: this.matchPauseTick });
+      this.goOnWithoutAway(serverTime);
       const held = this.state.pausedAt !== 0 || this.state.matchPausedBy !== '' || this.anySeatOffline();
       const running = !held && serverTime >= this.state.startAt;
       const seated = [...this.state.seats]

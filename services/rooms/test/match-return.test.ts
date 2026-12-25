@@ -82,6 +82,100 @@ async function passes(seconds: number) {
   await sleep(60);
 }
 
+/** The host and guests in a running match. Every page answers for its game, so a pause finds its common stop. */
+async function matchOf(...names: string[]) {
+  const room = await newLobby();
+  const pages = new Map<string, Client>();
+  for (const name of ['owner', ...names]) pages.set(name, await enter(room, name));
+  const epoch = await startMatch(room, pages.get('owner')!);
+  for (const page of pages.values()) {
+    page.send('net.pause.position', { epoch, tick: 0 });
+    page.onMessage('net.pause.prepare', (stop: unknown) => page.send('net.pause.ack', stop));
+  }
+  answers(...pages.values());
+  return { room, epoch, page: (name: string) => pages.get(name)! };
+}
+
+/** A phone that is put away: its page says so and stays connected. */
+async function putsAway(room: GameRoom, page: Client, userId: string) {
+  page.send('match.pause.request', { away: true });
+  await waitFor(() => room['matchAwayHolds'].has(userId) && room.state.pausedAt !== 0, `the match waits for ${userId}`);
+}
+
+const givenUp = (room: GameRoom, userId = 'guest') => seatOf(room, userId)?.forfeited;
+const goesOn = (room: GameRoom) =>
+  waitFor(() => room.state.pausedAt === 0 && room.state.matchPausedBy === '', 'the match goes on', 6_000);
+
+describe('a missing player while several others are there', () => {
+  it.each([
+    ['breaks the connection', async (room: GameRoom, page: Client) => drops(room, page)],
+    ['puts the phone away', async (room: GameRoom, page: Client) => putsAway(room, page, 'guest')],
+  ])('who %s is given up after 15 seconds, and the match goes on by itself', async (_, goes) => {
+    const { room, epoch, page } = await matchOf('guest', 'third');
+    await goes(room, page('guest'));
+    await passes(13);
+    await sleep(1_100);
+    expect(givenUp(room)).toBe(false);
+    await passes(2);
+    await waitFor(() => givenUp(room) === true, 'the seat is given up');
+    await goesOn(room);
+    expect(room.state.epoch).toBe(epoch);
+    expect(['owner', 'third'].map((name) => givenUp(room, name))).toEqual([false, false]);
+  });
+
+  it('is given up after the same 15 seconds when his sleeping phone loses the connection too', async () => {
+    const { room, page } = await matchOf('guest', 'third');
+    await putsAway(room, page('guest'), 'guest');
+    await passes(10);
+    await drops(room, page('guest'));
+    await passes(6);
+    await waitFor(() => givenUp(room) === true, 'the seat is given up');
+    await goesOn(room);
+  });
+
+  it('keeps his seat when he presses Resume in time', async () => {
+    const { room, page } = await matchOf('guest', 'third');
+    await putsAway(room, page('guest'), 'guest');
+    await passes(12);
+    page('guest').send('match.resume.request', {});
+    await goesOn(room);
+    await passes(20);
+    await sleep(1_100);
+    expect(givenUp(room)).toBe(false);
+  });
+
+  it('leaves a pause alone that somebody who is there asked for', async () => {
+    const { room, page } = await matchOf('guest', 'third');
+    page('owner').send('match.pause.request', {});
+    await waitFor(() => room.state.pausedAt !== 0, 'paused');
+    page('guest').send('match.pause.request', { away: true });
+    await waitFor(() => room['matchAwayHolds'].has('guest'), 'away');
+    await passes(16);
+    await waitFor(() => givenUp(room) === true, 'the seat is given up');
+    await sleep(300);
+    expect(room.state).toMatchObject({ matchPausedBy: 'owner', matchResumeAt: 0 });
+  });
+
+  it('does not count for two players: the one who stays waits, and decides', async () => {
+    const { room, page } = await matchOf('guest');
+    await putsAway(room, page('guest'), 'guest');
+    await passes(40);
+    await sleep(1_100);
+    expect(givenUp(room)).toBe(false);
+    expect(room.state.matchPausedBy).toBe('guest');
+  });
+
+  it('does not count for three when two are away: one alone has nobody to play with', async () => {
+    const { room, page } = await matchOf('guest', 'third');
+    await putsAway(room, page('guest'), 'guest');
+    page('third').send('match.pause.request', { away: true });
+    await waitFor(() => room['matchAwayHolds'].size === 2, 'both away');
+    await passes(20);
+    await sleep(1_100);
+    expect(['guest', 'third'].map((name) => givenUp(room, name))).toEqual([false, false]);
+  });
+});
+
 describe('a player whose connection breaks', () => {
   it('has a minute to come back, twice as long as in a lobby', async () => {
     const room = await newLobby();

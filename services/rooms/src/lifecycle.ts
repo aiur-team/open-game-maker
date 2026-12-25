@@ -41,8 +41,19 @@ export function roomTimings(overrides?: Partial<RoomTimings>): RoomTimings {
  */
 export const shortWaitMs = ({ seatReconnectSec }: RoomTimings): number => Math.min(seatReconnectSec, 30) * 1_000;
 
-export const rejoinWaitMs = (timings: RoomTimings, match: { epoch: string; startAt: number }): number =>
-  match.epoch !== '' && Date.now() >= match.startAt ? timings.seatReconnectSec * 1_000 : shortWaitMs(timings);
+/** With at least two others there to play on, a running match waits only this long for a missing player. */
+export const SEVERAL_WAIT_SEC = 15;
+
+/** `others` are the players who are there and could play on without him. One alone would have nobody to play with. */
+export const missingWaitMs = ({ seatReconnectSec }: RoomTimings, others: number): number =>
+  (others >= 2 ? Math.min(seatReconnectSec, SEVERAL_WAIT_SEC) : seatReconnectSec) * 1_000;
+
+export const rejoinWaitMs = (
+  timings: RoomTimings,
+  match: { epoch: string; startAt: number },
+  others: number,
+): number =>
+  match.epoch !== '' && Date.now() >= match.startAt ? missingWaitMs(timings, others) : shortWaitMs(timings);
 
 /**
  * A page that nobody looks at draws no frame, so its game stands still. It has as long as a missing player, and what it

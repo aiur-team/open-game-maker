@@ -470,8 +470,12 @@ describe('a player who stays away with a live connection', () => {
     expect(host.connection.isOpen).toBe(true);
   });
 
-  it('waits as long as nobody presses Resume, and he comes back into his own seat', async () => {
-    const { room, away, friend } = await awayMatch();
+  it('has only one player waiting for him: as long as nobody presses Resume, he comes back into his own seat', async () => {
+    const { room, host, friend } = await lobby(limit);
+    const away = await open(room, 'friend');
+    await start(room, host, away);
+    away.send('match.pause.request', { away: true });
+    await paused(room, 'friend');
     await sleep(2_500);
     expect(friend()).toMatchObject({ connected: true, forfeited: false });
     away.resume();
