@@ -6,12 +6,13 @@ import { z } from 'zod';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
-import { parseBody } from '../app/validate.js';
+import { readBoundedBody } from '../app/read-body.js';
 import { canAccessDraft } from '../artifacts/grants.js';
 import { authorizedGame, authorizedGameById } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
 import { readSnapshotRequest } from '../snapshots/request.js';
 import { createPlaySnapshot, getPlaySnapshot } from '../snapshots/store.js';
+import { countMoment, MAX_ACCESS_BYTES, requireMomentRoom } from './limits.js';
 import { liveDesign, momentDesign } from './open.js';
 
 export const prefix = '/api/v1';
@@ -28,6 +29,14 @@ function openMoment(deps: AppDeps, game: GameRow, snapshotId: string) {
 
 const AccessBody = z.object({ gameId: z.string(), buildId: z.string(), snapshotId: z.string() });
 
+function readJson(bytes: Uint8Array): unknown {
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new HttpError(400, 'invalid_json');
+  }
+}
+
 /**
  * Prod only: keeping and opening a moment of the live version (#3738). Prod has no drafts and no build folders, so the
  * only design it can keep is the one it serves; what a sender presents has to be exactly that.
@@ -36,9 +45,10 @@ const routes = new Hono<ApiBindings>()
   .post(SNAPSHOTS_ROUTE, async (c) => {
     const game = authorizedGame(c, 'game.play');
     const principal = requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    countMoment(deps, principal.userId);
     const data = await readSnapshotRequest(c);
     const { buildId, editorDesign, playingDesign, snapshotPermit, sourceSnapshotId } = data;
-    const deps = c.get('deps');
     if (editorDesign && !canAccessDraft(deps, game, principal)) throw new HttpError(404, 'snapshot_build_not_found');
     if (
       (snapshotPermit && !playingDesign && !editorDesign) ||
@@ -54,6 +64,8 @@ const routes = new Hono<ApiBindings>()
     const design = { rev: kept.rev, buildId, doc: DesignDocSchema.parse(kept.doc) };
     const presented = playingDesign ?? editorDesign;
     if (presented && !isDeepStrictEqual(presented, design)) throw new HttpError(404, 'snapshot_build_not_found');
+    const size = [JSON.stringify(data.save.data ?? null), JSON.stringify(design), data.save.thumbnail ?? ''];
+    requireMomentRoom(deps.sqlite, principal.userId, Buffer.byteLength(size.join('')));
     const snapshot = createPlaySnapshot(deps.sqlite, {
       ...data,
       gameId: game.id,
@@ -73,7 +85,10 @@ const routes = new Hono<ApiBindings>()
   // The app asks this once a minute while a moment is open, so that lost access closes it. Prod answers for moments only.
   .post('/artifacts/access', async (c) => {
     requirePrincipal(c, ['user']);
-    const { gameId, buildId, snapshotId } = await parseBody(c, AccessBody);
+    const bytes = await readBoundedBody(c.req.raw, MAX_ACCESS_BYTES, 'payload_too_large');
+    const body = AccessBody.safeParse(readJson(bytes));
+    if (!body.success) throw new HttpError(400, 'invalid_request');
+    const { gameId, buildId, snapshotId } = body.data;
     const game = authorizedGameById(c, 'game.play', gameId);
     if (openMoment(c.get('deps'), game, snapshotId)?.snapshot.buildId !== buildId) return c.notFound();
     return c.json({ allowed: true }, 200, { 'Cache-Control': 'no-store' });
