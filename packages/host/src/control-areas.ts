@@ -29,6 +29,10 @@ const distance = (element: HTMLElement, x: number, y: number) => {
   const box = boxOf(element);
   return Math.hypot(x - (box.left + box.right) / 2, y - (box.top + box.bottom) / 2);
 };
+const within = (area: HTMLElement, x: number, y: number) => {
+  const box = boxOf(area);
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+};
 /* A stick's zone takes its touches too. */
 const CONTROL = '[data-action], [data-stick], [data-ogm-stick-zone]';
 const drawn = (control: HTMLElement) =>
@@ -172,14 +176,13 @@ export class ControlAreas {
 
   /** Whether a touch here belongs to the controls, and not to what the game shows. */
   own({ clientX, clientY }: PointerEvent): boolean {
-    return this.areaAt(clientX, clientY) >= 0;
+    return this.areas.some((area) => within(area, clientX, clientY));
   }
 
-  private areaAt(x: number, y: number): number {
-    return this.areas.findIndex((area) => {
-      const box = boxOf(area);
-      return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
-    });
+  /** The buttons whose area is here. On a narrow screen two areas overlap, and the nearest button decides. */
+  private clusterAt(x: number, y: number): Cluster | undefined {
+    const near = (cluster: Cluster) => distance(this.nearest(cluster, x, y), x, y);
+    return this.found.filter((_, index) => within(this.areas[index]!, x, y)).sort((a, b) => near(a) - near(b))[0];
   }
 
   /** A lift counts for the control that the finger holds, also when the browser sends it to where the finger came down. */
@@ -214,7 +217,7 @@ export class ControlAreas {
     if (control) this.held.set(event.pointerId, { control, finger: event });
     if (target.dataset.ogmControlArea === undefined) return;
     event.preventDefault();
-    const cluster = this.found[this.areas.indexOf(target)];
+    const cluster = this.clusterAt(event.clientX, event.clientY);
     if (cluster) this.send('pointerdown', this.nearest(cluster, event.clientX, event.clientY), event);
   }
 
@@ -223,7 +226,7 @@ export class ControlAreas {
     const from = this.held.get(event.pointerId)?.control;
     const { clientX: x, clientY: y } = event;
     if (!from || from.dataset.dragStick !== undefined) return;
-    const cluster = this.found[this.areaAt(x, y)];
+    const cluster = this.clusterAt(x, y);
     if (!cluster?.buttons.includes(from)) return;
     const to = this.nearest(cluster, x, y);
     if (to === from || to.hasAttribute('aria-disabled') || distance(from, x, y) - distance(to, x, y) < SLIDE) return;
