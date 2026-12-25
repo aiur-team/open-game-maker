@@ -48,6 +48,9 @@ for (const [name, path] of [
       new Set(['Fredoka', 'Nunito', 'Press Start 2P', 'Bungee', 'Creepster', 'Lilita One', 'Russo One']),
     );
     expect(found.filter((face) => face.display !== 'swap')).toEqual([]);
+    // A missing or broken file would leave the page in its fallback font without any other sign.
+    expect(found.filter((face) => face.status === 'error')).toEqual([]);
+    expect(found.filter((face) => face.status === 'loaded')).not.toEqual([]);
     // Only what an English screen shows: the latin files of the two interface families, and no other subset or family.
     expect(
       requests.own.filter((file) => !/^\/assets\/(fredoka|nunito)-latin-wght-normal-[\w-]+\.woff2$/u.test(file)),
@@ -64,4 +67,9 @@ test('the title page shows its text while its fonts are still on the way', async
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => held).toBeGreaterThan(0);
   await expect(page.getByRole('button').first()).toBeVisible();
+  // Playwright counts text that is hidden for a loading font as visible; `swap` is what shows it in the fallback font.
+  const waiting = await page.evaluate(() =>
+    [...document.fonts].filter((face) => face.status === 'loading').map((face) => face.display),
+  );
+  expect(new Set(waiting)).toEqual(new Set(['swap']));
 });

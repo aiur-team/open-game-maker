@@ -51,10 +51,6 @@ test('the edit page names a blocked microphone, a refused voice token and a fail
 });
 
 async function openEditChat(page: Page): Promise<unknown[]> {
-  await page.route('https://fonts.googleapis.com/**', (route) =>
-    route.fulfill({ contentType: 'text/css; charset=utf-8', body: '' }),
-  );
-  await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   // Registered after installGameApi, so these win over its catch-all.

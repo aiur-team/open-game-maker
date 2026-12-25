@@ -51,10 +51,6 @@ test('an edit-chat request refused at zero Minerals shows the Limit reached shee
 });
 
 async function openEditChat(page: Page, reminders: unknown[]): Promise<void> {
-  await page.route('https://fonts.googleapis.com/**', (route) =>
-    route.fulfill({ contentType: 'text/css; charset=utf-8', body: '' }),
-  );
-  await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   // Registered after installGameApi, so these win over its catch-all.

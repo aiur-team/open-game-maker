@@ -46,10 +46,6 @@ for (const viewport of viewports) {
 }
 
 async function openEditPage(page: Page): Promise<void> {
-  await page.route('https://fonts.googleapis.com/**', (route) =>
-    route.fulfill({ contentType: 'text/css; charset=utf-8', body: '' }),
-  );
-  await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   await page.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands: [], sessions: [] } }));

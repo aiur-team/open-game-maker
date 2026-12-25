@@ -144,9 +144,6 @@ for (const viewport of viewports) {
     test.skip(testInfo.project.name !== 'desktop', 'the test sets each phone viewport itself');
     test.setTimeout(120_000);
     await page.setViewportSize(viewport);
-    await page.route('https://fonts.googleapis.com/**', (route) =>
-      route.fulfill({ contentType: 'text/css; charset=utf-8', body: '' }),
-    );
     await installAuthRoutes(page, { signedIn: true });
     await installGameApi(page);
     await installMenuData(page);

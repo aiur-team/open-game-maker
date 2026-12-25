@@ -38,10 +38,6 @@ test('flagging an asset sends the note, asset id and preview link to the chosen 
   // Three screenshots can take almost a minute on the parallel CI software renderer.
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route('https://fonts.googleapis.com/**', (route) =>
-    route.fulfill({ contentType: 'text/css; charset=utf-8', body: '' }),
-  );
-  await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
   await installAuthRoutes(page, { signedIn: true });
   const sent: { path: string; body: Record<string, unknown> }[] = [];
   await page.route('**/api/catalog/**', (route) => {

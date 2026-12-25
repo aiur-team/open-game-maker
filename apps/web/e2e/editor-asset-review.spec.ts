@@ -37,10 +37,6 @@ const tops = [
 ].map(([id, label, count]) => ({ id, label, count, packs: 3, samples: characters.slice(0, 4) }));
 
 async function installRoutes(page: Page) {
-  await page.route('https://fonts.googleapis.com/**', (route) =>
-    route.fulfill({ contentType: 'text/css; charset=utf-8', body: '' }),
-  );
-  await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   await page.route('**/api/v1/me/commands**', (route) => json(route, { commands: [], sessions: [] }));
