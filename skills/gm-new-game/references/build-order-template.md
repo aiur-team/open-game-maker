@@ -82,7 +82,7 @@ Roles: role:gameplay, role:qa
 
 | Asset | Ticket | Roles | Blocked by |
 |---|---|---|---|
-| Thumbnail | <composed art-only scene; follow the Thumbnail rule in game-media.md> | game:<slug>, role:visual | <graphics/look and any outstanding logo ticket> |
+| Thumbnail | <thumbnail ticket; made with gm-game-card> | game:<slug>, role:visual | <graphics/look and any outstanding logo ticket> |
 | Loading image | <loading image ticket> | game:<slug>, role:visual | <graphics/look tickets> |
 | Trailer | <trailer ticket; made with gm-trailer> | game:<slug>, role:visual, role:audio | <gameplay tickets> |
 

@@ -16,7 +16,8 @@ when its row comes up instead of guessing.
 |---|---|
 | the worker contract, asset tier order, rejection ledger | `gm-core` (always) |
 | raising decisions, options, never asking twice, never blocking | `gm-design-review` + `../gm-core/references/decision-inventory.md` |
-| the first look review (screens, scenes, moods, logo, name art) | `gm-design-loop` (mock step) → `gm-design-mock`, `gm-image-mock` |
+| the first look review (screens, scenes, moods, name art) | `gm-design-loop` (mock step) → `gm-design-mock`, `gm-image-mock` |
+| the game's logo, thumbnail and games-list card | `gm-game-card` |
 | character, prop or pack lineups | `gm-assets` (style family and set: `gm-set-<set>`) |
 | music and sound samples / voice samples | `gm-audio` / `gm-voiceover` |
 | world, map and level needs (player-facing only) | `gm-level-design`, `gm-map-inspiration` (agents pick map sources) |
@@ -87,8 +88,8 @@ Before any option set reaches the player, apply `gm-core`'s rejection ledger rul
 - **No filler.** No repeated "checking…", no reading back long summaries, no "last question" while important items
   remain. Track deferred topics (naming, logo) and come back to them before you finish.
 - **Naming and logo are real steps.** Offer short names drawn from the conversation; only claim a name was searched if
-  you actually searched; a web search is not clearance. Reuse the logo chosen in New Game when planning cover and
-  loading artwork. See [Game media](references/game-media.md).
+  you actually searched; a web search is not clearance. Follow [gm-game-card](../gm-game-card/SKILL.md) and
+  [Game media](references/game-media.md) for the game's logo and thumbnail card, reusing the logo chosen in New Game.
 - Ask questions as aiur Commands (`gm decide` wraps them) so the Executor, the app inbox and voice all see the
   same open questions. A new game has no Command cap (the three-Command cap is `gm-editor`'s).
 
