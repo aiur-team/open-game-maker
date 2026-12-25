@@ -18,6 +18,9 @@ export type GameApiFixture = {
   script(...results: ScriptedTransactionResult[]): void;
 };
 
+/** The API names the account on each of its answers. */
+const SESSION = { 'x-ogm-user-id': 'u1', 'x-ogm-capability': 'creator', 'x-ogm-platform-role': 'none' };
+
 type Logged = TransactionBody & { rev: number; inverseCommands?: EditorCommand[] };
 const since = (log: Logged[], query: URLSearchParams) => log.filter(({ rev }) => rev > Number(query.get('after')));
 
@@ -32,6 +35,7 @@ export async function installGameApi(
   gameId = 'game',
 ): Promise<GameApiFixture> {
   let rev = 4;
+  let lease = 6;
   let leaseTaken = false;
   let doc = initialDesign ?? (JSON.parse(readFileSync(buildDesign, 'utf8')) as DesignDoc);
   const baseline = doc;
@@ -77,14 +81,13 @@ export async function installGameApi(
     if (path === '/games/game/branches/main/editor/baseline')
       return json(route, { rev, doc: baseline, overrides: Object.keys(working.entries).sort() });
     if (path === '/games/game/branches/main/lease') {
-      if (request.method() === 'POST' || request.method() === 'DELETE') {
-        leaseTaken = false;
-        return json(route, { token: 7, expiresAt: '2026-11-02T03:00:00.000Z' });
-      }
+      if (request.method() === 'POST') lease += 1;
+      leaseTaken = false;
+      return json(route, { token: lease, expiresAt: '2026-11-02T03:00:00.000Z' }, 200, SESSION);
     }
     if (path === '/games/game/branches/main/lease/heartbeat' && request.method() === 'POST') {
       if (leaseTaken) return json(route, { holder: 'other-device' }, 423);
-      return json(route, { token: 7, expiresAt: '2026-11-02T03:01:00.000Z' });
+      return json(route, { token: lease, expiresAt: '2026-11-02T03:01:00.000Z' });
     }
     if (path === '/games/game/branches/main/transactions' && request.method() === 'GET') {
       if (url.searchParams.get('format') === 'json') return json(route, since(log, url.searchParams));
@@ -210,8 +213,8 @@ function applyPatches(doc: DesignDoc, patches: readonly Patch[]): DesignDoc {
   return next as DesignDoc;
 }
 
-async function json(route: Route, body: unknown, status = 200): Promise<void> {
-  await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+async function json(route: Route, body: unknown, status = 200, headers = {}): Promise<void> {
+  await route.fulfill({ status, headers, contentType: 'application/json', body: JSON.stringify(body) });
 }
 
 async function eventStream(route: Route): Promise<void> {
