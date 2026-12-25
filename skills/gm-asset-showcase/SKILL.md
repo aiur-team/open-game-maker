@@ -7,7 +7,7 @@ description: Load when an asset set needs a style-picker showcase or review reel
 
 Keep source cards, scene data, frames and media under ignored `assets-local/` or in a scratch directory. Preserve each
 card's usage rights and local-processing limits. Check previous creator verdicts with `gm options check` before showing
-a choice again.
+a choice again. For a game's card logo and thumbnail, load [gm-game-card](../gm-game-card/SKILL.md).
 
 ## Authored 3D scenes
 
