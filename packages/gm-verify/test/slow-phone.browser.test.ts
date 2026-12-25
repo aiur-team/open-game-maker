@@ -6,14 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
-import { buildSlowPhoneReport, type SlowPhoneFile } from '../src/qa/slow-phone.js';
+import { buildSlowPhoneReport, type HoldResult, type SlowPhoneFile } from '../src/qa/slow-phone.js';
 
 const exec = promisify(execFile);
 const fixture = fileURLToPath(new URL('../../../apps/web/e2e/fixtures/bridge-game/', import.meta.url));
 const runner = fileURLToPath(new URL('../dist/app-capture/slow-phone.js', import.meta.url));
 
 type RunnerOutput = {
-  candidate: { files: SlowPhoneFile[]; errors: string[] };
+  candidate: { files: SlowPhoneFile[]; errors: string[]; holds: HoldResult[] };
   good?: { files: SlowPhoneFile[]; errors: string[] };
 };
 
@@ -122,4 +122,50 @@ describe('slow-phone app-capture runner', () => {
       rmSync(root, { recursive: true, force: true });
     }
   }, 180_000);
+});
+
+/** A build whose loading layer closes at once, and whose title button `Play` comes when `title` calls `play()`. */
+function makeTitle(dir: string, title: string): void {
+  cpSync(fixture, dir, { recursive: true });
+  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+  const modes = [{ id: 'play', label: 'Play', tap: 'Play>Start' }];
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...manifest, modes }));
+  const html = readFileSync(join(dir, 'index.html'), 'utf8');
+  const done =
+    "send('load.done', { ms: 0, fetchedBytes: 0, cachedBytes: 0, fetchedFiles: 0, cachedFiles: 0, persisted: null });";
+  const play =
+    "const play = () => { document.getElementById('canvas').innerHTML = '<button style=\"padding:20px\">Play</button>'; };";
+  const frame = "send('load.frame', {});";
+  if (!html.includes(frame)) throw new Error('bridge fixture changed');
+  writeFileSync(join(dir, 'index.html'), html.replace(frame, `${frame} ${done} ${play} ${title}`));
+  mkdirSync(join(dir, 'sounds'));
+  writeFileSync(join(dir, 'sounds/hit.mp3'), Buffer.alloc(2_000, 1));
+}
+
+describe('slow-phone hold', () => {
+  it.each([
+    ['background', 'does not wait for a sound it fetches early', "void fetch('./sounds/hit.mp3'); play();"],
+    ['waits', 'waits for the sound after the loading layer is gone', "void fetch('./sounds/hit.mp3').then(play);"],
+    [
+      'waits',
+      'gives up on the sound after seven seconds',
+      "void Promise.race([fetch('./sounds/hit.mp3'), new Promise((done) => setTimeout(done, 7000))]).then(play);",
+    ],
+  ])(
+    'says %s when the title %s',
+    async (result, _name, title) => {
+      const root = mkdtempSync(join(tmpdir(), 'gm-slow-phone-hold-'));
+      try {
+        const dist = join(root, 'dist');
+        makeTitle(dist, title);
+        const [sounds, music, video] = (await runSlowPhone(dist)).candidate.holds;
+        expect(sounds).toMatchObject({ kind: 'sounds', result, files: [{ path: 'sounds/hit.mp3' }] });
+        expect(music).toMatchObject({ kind: 'music', result: 'not requested' });
+        expect(video).toMatchObject({ kind: 'video', result: 'not requested' });
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
 });

@@ -38,7 +38,45 @@ const OTHER_VIEWPORT_TOKEN =
 const WIDE_IMAGE_TOKEN = /(?:^|[/._-])(\d{4})w(?=[/._-]|$)/iu;
 const WIDE_IMAGE_MIN_PX = 1200;
 
+/** How much longer than in the normal load a held file is kept back. */
+export const HOLD_EXTRA_MS = 10_000;
+
+/** Kinds held back one at a time. Pictures are left out: a build does not say which ones its title shows. */
+export const HELD_KINDS = ['sounds', 'music', 'video'] as const;
+export type HeldKind = (typeof HELD_KINDS)[number];
+
+/** The held kind of a build file; the build's cache plan tells music from sounds, and audio it does not list is a sound. */
+export function heldKind(path: string, planKind?: string): HeldKind | undefined {
+  if (/\.(?:mp4|m4v|mov|ogv|webm)$/iu.test(path)) return 'video';
+  if (!/\.(?:aac|flac|m4a|mp3|oga|ogg|opus|wav)$/iu.test(path)) return undefined;
+  return planKind === 'music' ? 'music' : 'sounds';
+}
+
+/** One kind's answer, from times between its first request and a title that takes a tap. */
+export type HoldResult = {
+  kind: HeldKind;
+  result: 'not requested' | 'background' | 'waits';
+  /** The files that were held back. The app downloads four at a time, so a held file also keeps later ones waiting. */
+  files: { path: string; ids?: string[] }[];
+  /** Files of this kind that only the normal load reached. */
+  more?: number;
+  normalMs?: number;
+  /** Absent when the title did not open while the files were held. */
+  heldMs?: number;
+};
+
+/**
+ * The title waits when it opens later by half the hold or more, or not at all. A waiting title is late by the whole
+ * hold and any other title by nothing, so a slow machine has five seconds of room on both sides. A game that gives up
+ * on a file after some seconds is late too.
+ */
+export function judgeHold(normalMs: number, heldMs: number | undefined): 'background' | 'waits' {
+  return heldMs !== undefined && heldMs - normalMs < HOLD_EXTRA_MS / 2 ? 'background' : 'waits';
+}
+
 export type BuildAssetMeta = {
+  /** The cache plan's kind for the file, such as `sfx`, `voice` or `music`. */
+  kind?: string;
   tiers: string[];
   ids: string[];
   sourcePath?: string;
@@ -91,6 +129,8 @@ export type SlowPhoneReport = {
   budgetMb?: number;
   budgetBytes?: number;
   comparison?: SlowPhoneComparison;
+  /** What the title waits for, per kind of file. */
+  holds: HoldResult[];
   failures: string[];
   verdict: 'pass' | 'fail';
 };
@@ -138,6 +178,7 @@ function mergeMeta(
   tiers: readonly string[],
   ids: readonly string[],
   sourcePath?: string,
+  kind?: string,
 ): void {
   const existing = map.get(key) ?? { tiers: [], ids: [] };
   const tierSet = new Set([...existing.tiers, ...tiers]);
@@ -146,6 +187,7 @@ function mergeMeta(
     tiers: [...tierSet].sort(),
     ids: [...idSet].sort(),
     ...((sourcePath ?? existing.sourcePath) ? { sourcePath: sourcePath ?? existing.sourcePath } : {}),
+    ...((kind ?? existing.kind) ? { kind: kind ?? existing.kind } : {}),
   });
 }
 
@@ -153,7 +195,7 @@ function mergeMeta(
 export function readBuildAssetInfo(dist: string): Map<string, BuildAssetMeta> {
   const info = new Map<string, BuildAssetMeta>();
   const cachePlan = readOptionalJson(resolve(dist, 'assets', 'cache-plan.json')) as {
-    entries?: Array<{ url?: unknown; sourcePath?: unknown; tiers?: unknown; ids?: unknown }>;
+    entries?: Array<{ url?: unknown; sourcePath?: unknown; tiers?: unknown; ids?: unknown; kind?: unknown }>;
   } | null;
   if (Array.isArray(cachePlan?.entries)) {
     for (const entry of cachePlan.entries) {
@@ -161,8 +203,9 @@ export function readBuildAssetInfo(dist: string): Map<string, BuildAssetMeta> {
       const tiers = Array.isArray(entry.tiers) ? entry.tiers.filter((v): v is string => typeof v === 'string') : [];
       const ids = Array.isArray(entry.ids) ? entry.ids.filter((v): v is string => typeof v === 'string') : [];
       const sourcePath = typeof entry.sourcePath === 'string' ? normalizeAssetPath(entry.sourcePath) : undefined;
-      mergeMeta(info, normalizeAssetPath(entry.url), tiers, ids, sourcePath);
-      if (sourcePath) mergeMeta(info, sourcePath, tiers, ids, sourcePath);
+      const kind = typeof entry.kind === 'string' ? entry.kind : undefined;
+      mergeMeta(info, normalizeAssetPath(entry.url), tiers, ids, sourcePath, kind);
+      if (sourcePath) mergeMeta(info, sourcePath, tiers, ids, sourcePath, kind);
     }
   }
   const manifest = readOptionalJson(resolve(dist, 'assets', 'manifest.json')) as {
@@ -222,7 +265,7 @@ function bySizeDesc(a: { bytes: number; path: string }, b: { bytes: number; path
 export function buildSlowPhoneReport(
   dir: string,
   files: readonly SlowPhoneFile[],
-  options: { budgetMb?: number; good?: SlowPhoneReport } = {},
+  options: { budgetMb?: number; good?: SlowPhoneReport; holds?: HoldResult[] } = {},
 ): SlowPhoneReport {
   const sorted = [...files].sort(bySizeDesc);
   const totalBytes = sorted.reduce((sum, file) => sum + file.bytes, 0);
@@ -231,7 +274,13 @@ export function buildSlowPhoneReport(
   const largest = sorted.slice(0, SLOW_PHONE_TOP_COUNT);
   const uncompressed = sorted.filter((file) => file.uncompressed === true);
   const otherScreenSize = sorted.filter((file) => typeof file.otherScreenSize === 'string');
-  const failures: string[] = [];
+  const holds = options.holds ?? [];
+  const failures = holds
+    .filter(({ result }) => result === 'waits')
+    .map(
+      ({ kind, files: held, more }) =>
+        `the title waits for ${kind}: ${held.map(labelFile).join(', ')}${more ? ` and ${more} more behind them` : ''}`,
+    );
 
   let budgetMb: number | undefined;
   let budgetBytes: number | undefined;
@@ -291,6 +340,7 @@ export function buildSlowPhoneReport(
     otherScreenSize,
     ...(budgetMb !== undefined ? { budgetMb, budgetBytes } : {}),
     ...(comparison ? { comparison } : {}),
+    holds,
     failures,
     verdict: failures.length ? 'fail' : 'pass',
   };
@@ -306,9 +356,17 @@ function labelFile(file: { path: string; ids?: string[] }): string {
   return file.ids?.length ? `${file.path} (${file.ids.join(', ')})` : file.path;
 }
 
+function formatHold({ kind, result, files, normalMs, heldMs }: HoldResult): string {
+  if (result === 'not requested') return `${kind}: not requested`;
+  const seconds = (ms?: number) => (ms === undefined ? 'not opened' : `${(ms / 1000).toFixed(1)} s`);
+  const held = `${files.length} held; title after first request: ${seconds(normalMs)}, held: ${seconds(heldMs)}`;
+  return `${kind}: ${result === 'waits' ? 'the title waits for them' : 'load in the background'} (${held})`;
+}
+
 /** Human-readable lines printed by `gm qa slow-phone`. */
 export function formatSlowPhoneReport(report: SlowPhoneReport): string[] {
   const lines: string[] = [
+    ...report.holds.map(formatHold),
     `total: ${formatBytes(report.totalBytes)} (${report.totalBytes} B) in ${report.fileCount} files`,
     `slow 4G estimate (1.6 Mbit/s, 150 ms): ${(report.slow4gMs / 1000).toFixed(2)} s`,
   ];

@@ -95,6 +95,15 @@ describe('gm qa slow-phone command', () => {
 });
 
 describe('gm qa slow-phone measurement faults', () => {
+  it('exits 1 when the title waits for a kind of file, and names it', async () => {
+    const root = build('dist');
+    const holds = [{ kind: 'sounds', result: 'waits', files: [{ path: 'hit.mp3' }], normalMs: 900 }];
+    runnerWrites({ candidate: { ...measured({ 'game.js': 1 }), holds } });
+    const result = await gm(['qa', 'slow-phone', 'dist'], { cwd: root });
+    expect(result.code).toBe(1);
+    expect(result.out.join('\n')).toContain('fail: the title waits for sounds: hit.mp3');
+  });
+
   it.each([
     ['dist', { candidate: measured({}), good: measured({ 'game.js': 1 }) }],
     ['old', { candidate: measured({ 'game.js': 1 }), good: measured({}) }],

@@ -5,6 +5,8 @@ import {
   classifySlowPhoneFile,
   estimateSlow4gMs,
   formatSlowPhoneReport,
+  heldKind,
+  judgeHold,
   type SlowPhoneFile,
 } from '../src/qa/slow-phone.js';
 
@@ -102,5 +104,38 @@ describe('slow-phone report', () => {
   it('gives the same report for the same files on every run', () => {
     const files = [file('a.js', 123_456), file('b.js', 654_321), file('c.json', 9_999, { compressed: false })];
     expect(buildSlowPhoneReport('dist', files)).toEqual(buildSlowPhoneReport('dist', [...files].reverse()));
+  });
+});
+
+describe('slow-phone holds', () => {
+  it('sorts audio into music and sounds by the cache plan, and leaves pictures out', () => {
+    expect(heldKind('a/1.mp3', 'music')).toBe('music');
+    expect(heldKind('a/2.mp3', 'voice')).toBe('sounds');
+    expect(heldKind('sounds/hit.wav')).toBe('sounds');
+    expect(heldKind('media/intro.webm')).toBe('video');
+    expect(heldKind('art/title.webp', 'texture')).toBeUndefined();
+  });
+
+  it('calls a title that is late by half the hold, or never opens, a wait', () => {
+    expect(judgeHold(2_000, 2_100)).toBe('background');
+    expect(judgeHold(20_000, 24_900)).toBe('background');
+    expect(judgeHold(2_000, 7_000)).toBe('waits');
+    expect(judgeHold(2_000, undefined)).toBe('waits');
+  });
+
+  it('fails on a wait and names its files, but not on a kind that loads in the background or was not requested', () => {
+    const report = buildSlowPhoneReport('dist', [file('game.js', 10)], {
+      holds: [
+        { kind: 'sounds', result: 'waits', files: [{ path: 'a/1.mp3', ids: ['hit'] }], more: 3, normalMs: 900 },
+        { kind: 'music', result: 'background', files: [{ path: 'a/2.mp3' }], normalMs: 900, heldMs: 950 },
+        { kind: 'video', result: 'not requested', files: [] },
+      ],
+    });
+    expect(report.verdict).toBe('fail');
+    expect(report.failures).toEqual(['the title waits for sounds: a/1.mp3 (hit) and 3 more behind them']);
+    const lines = formatSlowPhoneReport(report);
+    expect(lines[0]).toContain('sounds: the title waits for them');
+    expect(lines[1]).toContain('music: load in the background (1 held');
+    expect(lines[2]).toBe('video: not requested');
   });
 });

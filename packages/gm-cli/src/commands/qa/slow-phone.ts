@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { acquireSlot, buildSlowPhoneReport, formatSlowPhoneReport, type SlowPhoneFile } from '@ogm/gm-verify';
+import {
+  acquireSlot,
+  buildSlowPhoneReport,
+  formatSlowPhoneReport,
+  type HoldResult,
+  type SlowPhoneFile,
+} from '@ogm/gm-verify';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
@@ -11,11 +17,11 @@ import { runChild } from '../capture/shell.js';
 import { niceCapture } from '../run/index.js';
 
 type RunnerOutput = {
-  candidate: { files: SlowPhoneFile[]; errors: string[] };
+  candidate: { files: SlowPhoneFile[]; errors: string[]; holds: HoldResult[] };
   good?: { files: SlowPhoneFile[]; errors: string[] };
 };
 
-const TIMEOUT_MS = 300_000;
+const TIMEOUT_MS = 600_000;
 
 function resolveBuildDir(cwd: string, input: string, label: string): string {
   const dir = resolve(cwd, input);
@@ -28,7 +34,8 @@ function resolveBuildDir(cwd: string, input: string, label: string): string {
 
 export const command: GmCommand = {
   name: 'qa slow-phone',
-  summary: 'count what a built game downloads before its title opens on a slow phone',
+  summary:
+    'check that a built game opens its title without waiting for sounds, music or video (pictures are not checked)',
   usage: '<built game dir> [--good <dir>] [--budget <MB>]',
   example: 'qa slow-phone games/blobs/dist --budget 2',
   flags: {
@@ -115,6 +122,7 @@ export const command: GmCommand = {
     }
     const goodReport = raw.good ? buildSlowPhoneReport(goodLabel, raw.good.files) : undefined;
     const report = buildSlowPhoneReport(distLabel, raw.candidate.files, {
+      holds: raw.candidate.holds,
       ...(budget !== undefined ? { budgetMb: budget } : {}),
       ...(goodReport ? { good: goodReport } : {}),
     });

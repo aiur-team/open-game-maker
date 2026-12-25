@@ -38,6 +38,8 @@ export interface ShellOptions {
   initScript?: () => void;
   /** Observe or bind the page before navigation starts. */
   onPage?: (page: Page) => Promise<void> | void;
+  /** Runs before a local build file is served, by its URL below the build. `false` drops the request. */
+  beforeFile?: (path: string, query: URLSearchParams) => Promise<boolean>;
   /** Start the game in this declared scenario (`?scenario=`), the same entry a review slice uses. */
   scenario?: string;
   /** Seed the game runtime for a deterministic QA bot run. */
@@ -277,6 +279,8 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
           body: request.method() === 'HEAD' ? '' : Buffer.from(await response.arrayBuffer()),
         });
       }
+      if (options.beforeFile && !(await options.beforeFile(suffix, new URL(request.url()).searchParams)))
+        return route.abort();
       const file = captureUrlFile(options.game.dist, suffix);
       if (!file) {
         if (suffix !== 'assets/cache-plan.json') errors.push(`game resource missing: ${suffix}`);
@@ -326,6 +330,8 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
         }
         return route.fulfill({ response, headers: { ...response.headers(), ...headers } });
       }
+      if (options.beforeFile && !(await options.beforeFile(suffix || 'index.html', request.searchParams)))
+        return route.abort();
       const file = captureUrlFile(options.game.dist, suffix || 'index.html');
       if (!file) {
         errors.push(`game resource missing: ${path}`);
