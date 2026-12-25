@@ -168,7 +168,6 @@ export function PlatformHud({
     gameId,
     saves,
     saveWritesDisabled,
-    inRoom: room !== undefined,
     manualLoadDisabled,
     setCloseLocked,
     onSaveSnapshot,

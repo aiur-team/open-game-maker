@@ -48,6 +48,21 @@ function supersededSave(error: unknown): boolean {
   return error instanceof Error && (error.message === 'save superseded' || error.message === 'save frame retired');
 }
 
+type SlotList = Pick<
+  Options,
+  'gameId' | 'migratesFrom' | 'saveApi' | 'saveSchema' | 'toast' | 'slotsRef' | 'listGeneration' | 'setSlots'
+>;
+
+async function rereadSlots(list: SlotList, active: () => boolean): Promise<void> {
+  const request = ++list.listGeneration.current;
+  const result = await list.saveApi.list(list.gameId, listQuery(list.saveSchema, list.migratesFrom));
+  if (!active() || request !== list.listGeneration.current) return;
+  const nextSlots = result.available ? result.value.slots : undefined;
+  list.slotsRef.current = nextSlots;
+  list.setSlots(nextSlots);
+  if (!result.available) list.toast('Saves unavailable');
+}
+
 /** Serialize automatic checkpoints against manual save and restore operations. */
 export function useAutomaticSaveWrites({
   frame,
@@ -111,14 +126,8 @@ export function useAutomaticSaveWrites({
           } finally {
             // A write whose response was lost may still have landed: reread the heads either way.
             if (active) {
-              const request = ++listGeneration.current;
-              const result = await saveApi.list(gameId, listQuery(saveSchema, migratesFrom));
-              if (active && request === listGeneration.current) {
-                const nextSlots = result.available ? result.value.slots : undefined;
-                slotsRef.current = nextSlots;
-                setSlots(nextSlots);
-                if (!result.available) toast('Saves unavailable');
-              }
+              const list = { gameId, migratesFrom, saveApi, saveSchema, toast, slotsRef, listGeneration, setSlots };
+              await rereadSlots(list, () => active);
             }
           }
         })
