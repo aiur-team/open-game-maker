@@ -1081,7 +1081,7 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
 
    Changes to room entry, the shared room shell or the rooms service run `ops/bin/ogm-qa-rooms.ts`.
    Two signed-in iPhone WebKit contexts use the QA creator and `qa-health-player.env` sessions. Both
-   accounts need play access to Blobs. They verify that the invite URL and four-digit code reach the same
+   accounts need play access to Blobs. They verify that the invite URL and room code reach the same
    live room, both players can ready up and the host can start, and either account can host after leaving
    or following an invalid invitation.
    For the creator check, set `OGM_QA_ROOMS_OWNER_GAME=<game-id>` in `qa-hook.env` to a playable test

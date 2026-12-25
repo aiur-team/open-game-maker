@@ -1,11 +1,17 @@
-import { isFitShortCode } from '@ogm/contracts';
+import { isFitShortCode, SHORT_CODE_ALPHABET } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { randomInt } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
 
 import { hashOf } from '../src/invites/tokens.js';
 import { createRoomInvitation, joinRoom, recordRoomEnded } from '../src/rooms/rooms.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
+
+vi.mock('node:crypto', async (original) => {
+  const actual = await original<typeof import('node:crypto')>();
+  return { ...actual, randomInt: vi.fn(actual.randomInt) };
+});
 
 const now = '2026-11-01T00:00:00.000Z';
 const nowMs = Date.parse(now);
@@ -188,4 +194,21 @@ it('keeps the long link for an invitation to one address', async () => {
   const { url, code } = await createRoomInvitation(deps, owner, 'room-1', { email: member.email }, nowMs);
   expect(code).toBeUndefined();
   expect(new URL(url).pathname).toMatch(/^\/join\/[\w-]{22}$/u);
+});
+
+it('draws another code when an open room has the first one', async () => {
+  const deps = setup();
+  deps.db
+    .insert(schema.rooms)
+    .values([room('room-1'), room('room-2')])
+    .run();
+  const draw = (code: string) => {
+    for (const character of code)
+      vi.mocked(randomInt).mockReturnValueOnce(SHORT_CODE_ALPHABET.indexOf(character) as never);
+  };
+  draw('12bc34');
+  expect((await createRoomInvitation(deps, owner, 'room-1', {}, nowMs)).code).toBe('12bc34');
+  draw('12bc34');
+  draw('56df78');
+  expect((await createRoomInvitation(deps, owner, 'room-2', {}, nowMs)).code).toBe('56df78');
 });

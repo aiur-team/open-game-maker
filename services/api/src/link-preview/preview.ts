@@ -10,7 +10,7 @@ import { eq } from 'drizzle-orm';
 import { appPageOrigin } from '../app/browser-origins.js';
 import { sameSecret } from '../app/internal-auth.js';
 import type { AppDeps } from '../app/types.js';
-import type { createRateLimiter } from '../auth/rate-limit.js';
+import { createRateLimiter } from '../auth/rate-limit.js';
 import { ensureSocialImage } from '../builds/display-images.js';
 import type { GameRow } from '../games/games.js';
 import { gameMediaBuilds } from '../games/media.js';
@@ -184,12 +184,26 @@ function isValidCode(code: string | undefined): code is string {
   return true;
 }
 
+/** Wrong room codes in an hour: ten from one address, and a hundred from all, since anybody may ask for a preview. */
+export function createPreviewGuesses() {
+  const address = createRateLimiter(10);
+  const everybody = createRateLimiter(100);
+  return {
+    spent: (ip: string): boolean => address.spent(ip) || everybody.spent('all'),
+    count(ip: string): void {
+      address(ip);
+      everybody('all');
+    },
+  };
+}
+export type PreviewGuesses = ReturnType<typeof createPreviewGuesses>;
+
 export async function resolveInvitePreview(
   deps: AppDeps,
   code: string | undefined,
   surface: PreviewSurface,
   ip: string,
-  codeLimiter: ReturnType<typeof createRateLimiter>,
+  guesses: PreviewGuesses,
   request: Request,
   nowMs = Date.now(),
 ): Promise<LinkPreview | null> {
@@ -197,11 +211,11 @@ export async function resolveInvitePreview(
   let resolved: { kind: 'play' | 'room'; game: GameRow } | null;
   const roomCode = readRoomCode(code);
   if (roomCode) {
-    if (surface !== 'join' || codeLimiter.spent(ip)) return null;
+    if (surface !== 'join' || guesses.spent(ip)) return null;
     const invitation = deps.db.select().from(schema.invitations).where(eq(schema.invitations.roomCode, roomCode)).get();
     resolved = validInvitationGame(deps, invitation, surface, nowMs);
     if (!resolved) {
-      codeLimiter(ip);
+      guesses.count(ip);
       return null;
     }
   } else {

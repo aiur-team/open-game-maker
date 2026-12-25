@@ -483,3 +483,19 @@ it('uses the games Worker card URL in prod mode without reading local build file
   expect(body.imageType).toBe('image/jpeg');
   expect(body.image).toMatch(new RegExp(`^https://games\\.example\\.test/card/${hash}\\.jpg\\?t=`, 'u'));
 });
+
+it('shows no room by its code after a hundred wrong ones in an hour, wherever they come from', async () => {
+  const { app, codes } = await seedInviteFixture();
+  const ask = async (code: string, address: string) =>
+    (
+      await app.request('/api/v1/link-preview/invite?surface=join', {
+        headers: { 'x-ogm-preview-code': code, 'x-forwarded-for': address },
+      })
+    ).status;
+  for (let guess = 0; guess < 99; guess += 1) expect(await ask('00bb00', `198.51.100.${guess}`)).toBe(404);
+  expect(await ask(codes.roomCode, '203.0.113.9')).toBe(200);
+  expect(await ask('00bb00', '198.51.100.99')).toBe(404);
+  expect(await ask(codes.roomCode, '203.0.113.9')).toBe(404);
+  // The long link of a room is nobody's guess.
+  expect(await ask(codes.roomToken, '203.0.113.9')).toBe(200);
+});

@@ -168,7 +168,7 @@ it('rewrites room links with Join and play invitations on both /welcome and /joi
   expect(room.body).not.toContain('room-tok-1');
   expect(room.body).not.toContain('og:video');
 
-  const short = await get('/arena-clash/join/12bc34');
+  const short = await get('/blobs/join/12bc34');
   expect(short.headers['cache-control']).toBe('no-store');
   expect(short.body).toContain('<title>Join Arena Clash</title>');
   expect(short.body).toContain(`<meta property="og:image" content="${thumb}" />`);

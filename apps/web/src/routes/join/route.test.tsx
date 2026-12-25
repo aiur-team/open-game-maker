@@ -116,6 +116,14 @@ describe('JoinScreen', () => {
     expect(mockedApi).toHaveBeenCalledWith(`/join/${reference}`, expect.anything());
   });
 
+  it('says what it takes when the text is neither a code nor a link', async () => {
+    renderJoin('/join');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '12ab' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join room' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Enter a room code or invite link');
+    expect(mockedApi).not.toHaveBeenCalled();
+  });
+
   // A play invitation's mail link is /join/<token>; accepting it opens the game it grants.
   it('opens the game after accepting a play invitation', async () => {
     mockedApi.mockResolvedValue({ kind: 'play', gameId: 'game-1' });
