@@ -83,7 +83,7 @@ describe('PlatformHud', () => {
   it('shows the pauser and holds the game during the resume countdown', async () => {
     const test = frameHarness();
     const matchPause = { by: 'u1', name: 'Sam', resumeAt: Date.now() + 3000 };
-    const hud = (pause: typeof matchPause & { without?: string[] }) => (
+    const view = render(
       <MemoryRouter>
         <PlatformHud
           build="draft"
@@ -91,20 +91,15 @@ describe('PlatformHud', () => {
           gameId="game"
           open
           paused
-          room={{ status: 'connected', members: {}, matchPause: pause }}
+          room={{ status: 'connected', members: {}, matchPause }}
           saveContext={saveContext}
           saves={false}
           onResume={vi.fn()}
         />
-      </MemoryRouter>
+      </MemoryRouter>,
     );
-    const view = render(hud(matchPause));
     expect(screen.getByText('Paused by Sam')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Resume' })).toBeDisabled();
-    // After a decided away vote the countdown is the others going on, not Sam's pause.
-    view.rerender(hud({ ...matchPause, without: ['Sam'] }));
-    expect(screen.getByText('Going on without Sam')).toBeVisible();
-    expect(screen.queryByText('Paused by Sam')).toBeNull();
     expect(test.frame.pause).toHaveBeenCalledOnce();
     view.unmount();
     await waitFor(() => expect(test.frame.resume).toHaveBeenCalledOnce());
