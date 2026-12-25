@@ -123,10 +123,16 @@ export const DISABLED_OPACITY = '0.4';
 export const EDGE = 24;
 export const BUTTON_PITCH = 76;
 /* At most two buttons a side: larger ones, in the room that two of the usual size take from the edge (164px). */
-export const PAIR_SIZE = 'min(76px, calc(25vw - 8px))';
+const PAIR_SIZE = 'min(76px, calc(25vw - 8px))';
 /* Five buttons over both sides: the middle of the screen closes to 8px before they shrink, so they stay in one row. */
-export const ROW_OF_FIVE_SIZE = 'min(76px, calc((100vw - 38px) / 5))';
+const ROW_OF_FIVE_SIZE = 'min(76px, calc((100vw - 38px) / 5))';
 const PAIR_EDGE = 6;
+
+/** The size of tap buttons lined up at both sides, or none for the usual one. */
+export function rowSize(left: number, right: number): string | undefined {
+  if (left <= 2 && right <= 2) return PAIR_SIZE;
+  return left > 0 && right > 0 && left + right === 5 ? ROW_OF_FIVE_SIZE : undefined;
+}
 
 /** Line a tap button up at its side, `index` places from the left in a row of `count`; `size` when it is not the usual. */
 export function placeInRow(

@@ -253,9 +253,7 @@ export class TouchOverlay {
       selected?.layout === 'tap' && selected.buttons.some((button) => button.side) ? selected.buttons : undefined;
     if (touchGroups || sided) {
       const left = sided?.filter((button) => button.side === 'left').length ?? 0;
-      const pairs = !!sided && left <= 2 && sided.length - left <= 2;
-      const five = sided?.length === 5 && left > 0 && left < 5;
-      const size = pairs ? style.PAIR_SIZE : five ? style.ROW_OF_FIVE_SIZE : undefined;
+      const size = sided && style.rowSize(left, sided.length - left);
       for (const side of ['left', 'right'] as const) {
         const group = (
           sided
