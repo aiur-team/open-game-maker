@@ -10,6 +10,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import type { AppDeps } from '../app/types.js';
+import { readRoomCode } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { hashOf } from '../invites/tokens.js';
@@ -45,7 +46,7 @@ function joinLimiter(c: Context<ApiBindings>) {
   return limiter;
 }
 
-/** Whether a four-digit code belongs to an invitation that is still open. */
+/** Whether a room code belongs to an invitation that is still open. */
 function isOpenCode(deps: AppDeps, code: string): boolean {
   const { revokedAt, expiresAt } = schema.invitations;
   const invitation = deps.db
@@ -57,8 +58,8 @@ function isOpenCode(deps: AppDeps, code: string): boolean {
 }
 
 /**
- * Refuses a wrong room code, and after ten wrong ones in an hour every code from that address or account: there are only
- * 10,000, so guessing has to be slow. A right code counts nowhere. Nor does a link: nobody guesses its 128 bits (#3914).
+ * Refuses a wrong room code, and after ten wrong ones in an hour every code from that address or account: a code is short
+ * enough to guess, so guessing has to be slow. A right code counts nowhere. Nor does a link: nobody guesses its 128 bits (#3914).
  */
 function requireRoomCode(c: Context<ApiBindings>, code: string): void {
   const { ip, codeAccount } = joinLimiter(c);
@@ -131,7 +132,8 @@ const routes = new Hono<ApiBindings>()
   .get('/api/v1/join/:inviteToken', async (c) => {
     const principal = roomPrincipal(c);
     const token = c.req.param('inviteToken');
-    if (/^\d{4}$/.test(token)) requireRoomCode(c, token);
+    const code = readRoomCode(token);
+    if (code) requireRoomCode(c, code);
     c.header('cache-control', 'no-store');
     const { gameId, branchId, buildId } = c.req.query();
     const anyExpected = gameId !== undefined || branchId !== undefined || buildId !== undefined;

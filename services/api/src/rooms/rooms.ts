@@ -1,4 +1,4 @@
-import type { Principal } from '@ogm/contracts';
+import { gameJoinPath, readRoomCode, type Principal } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
@@ -205,8 +205,15 @@ export async function createRoomInvitation(
         { nowMs, ttlMs: ROOM_INVITE_TTL_MS, delivery: 'link' },
       )
     : openRoomShare(deps, room, nowMs, ROOM_INVITE_TTL_MS);
-  const url = `${origin.replace(/\/$/, '')}/join/${created.token}`;
-  return { url, expiresAt: created.expiresAt, ...('code' in created ? { code: created.code } : {}) };
+  const base = origin.replace(/\/$/, '');
+  if ('token' in created) return { url: `${base}/join/${created.token}`, expiresAt: created.expiresAt };
+  const { code, expiresAt } = created;
+  const game = deps.db
+    .select({ slug: schema.games.slug })
+    .from(schema.games)
+    .where(eq(schema.games.id, room.gameId))
+    .get();
+  return { url: `${base}${game?.slug ? gameJoinPath(game.slug, code) : `/join/${code}`}`, expiresAt, code };
 }
 
 export async function joinRoom(
@@ -216,12 +223,11 @@ export async function joinRoom(
   nowMs = Date.now(),
   expectedPin?: { gameId: string; branchId: string; buildId: string },
 ): Promise<RoomGrantResponse> {
+  const code = readRoomCode(token);
   const invitation = deps.db
     .select()
     .from(schema.invitations)
-    .where(
-      /^\d{4}$/.test(token) ? eq(schema.invitations.roomCode, token) : eq(schema.invitations.tokenHash, hashOf(token)),
-    )
+    .where(code ? eq(schema.invitations.roomCode, code) : eq(schema.invitations.tokenHash, hashOf(token)))
     .get();
   if (!invitation || invitation.kind !== 'room' || !invitation.gameId || !invitation.roomId) {
     throw new HttpError(410, 'invite_gone');

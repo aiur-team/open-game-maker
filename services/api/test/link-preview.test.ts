@@ -324,7 +324,7 @@ async function seedInviteFixture() {
   const codes = {
     playToken: 'secret-play-token-xyz',
     roomToken: 'secret-room-token-abc',
-    roomCode: '4829',
+    roomCode: '48bc29',
     expiredToken: 'expired-token-000',
     revokedToken: 'revoked-token-000',
     usedToken: 'used-token-000',
@@ -411,8 +411,8 @@ it('reveals a private game only with a valid invitation or room code, without co
     expect(await res.json()).toMatchObject({ kind: 'play', title: 'Vault Quest', imageType: 'image/jpeg' });
   }
 
-  // Room invite token and 4-digit room code on /join.
-  for (const code of [codes.roomToken, codes.roomCode]) {
+  // Room invite token and room code on /join, however it was typed.
+  for (const code of [codes.roomToken, codes.roomCode, '48BC29', '48b-c29']) {
     const res = await app.request('/api/v1/link-preview/invite?surface=join', {
       headers: { 'x-ogm-preview-code': code },
     });

@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
+import { readRoomCode } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { eq } from 'drizzle-orm';
@@ -29,7 +30,6 @@ export type LinkPreview = {
 
 const FILE_NAME = /^[0-9a-f]{64}\.(?:jpg|png)$/u;
 const TOKEN_PART = /^[A-Za-z0-9_-]{1,512}$/u;
-const ROOM_CODE = /^\d{4}$/u;
 
 export function isPublicPreviewGame(game: GameRow): boolean {
   return game.delistedAt === null && !game.test && game.visibility === 'listed' && game.releaseState === 'released';
@@ -195,9 +195,10 @@ export async function resolveInvitePreview(
 ): Promise<LinkPreview | null> {
   if (!isValidCode(code)) return null;
   let resolved: { kind: 'play' | 'room'; game: GameRow } | null;
-  if (ROOM_CODE.test(code)) {
+  const roomCode = readRoomCode(code);
+  if (roomCode) {
     if (surface !== 'join' || codeLimiter.spent(ip)) return null;
-    const invitation = deps.db.select().from(schema.invitations).where(eq(schema.invitations.roomCode, code)).get();
+    const invitation = deps.db.select().from(schema.invitations).where(eq(schema.invitations.roomCode, roomCode)).get();
     resolved = validInvitationGame(deps, invitation, surface, nowMs);
     if (!resolved) {
       codeLimiter(ip);

@@ -1,7 +1,10 @@
+import { isFitShortCode } from '@ogm/contracts';
 import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import { createRoomInvitation, joinRoom } from '../src/rooms/rooms.js';
+import { hashOf } from '../src/invites/tokens.js';
+import { createRoomInvitation, joinRoom, recordRoomEnded } from '../src/rooms/rooms.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
 const now = '2026-11-01T00:00:00.000Z';
@@ -31,6 +34,7 @@ function setup() {
       id: 'g-1',
       ownerId: owner.userId,
       title: 'Castle Game',
+      slug: 'castle-game',
       visibility: 'private',
       repoVisibility: 'private',
       createdAt: now,
@@ -65,50 +69,9 @@ describe('room codes and links', () => {
       code: 'invite_rate_limited',
     });
     const last = await createRoomInvitation(deps, owner, 'room-101', {}, nowMs);
-    expect(last.code).toMatch(/^\d{4}$/);
+    expect(isFitShortCode(last.code!)).toBe(true);
+    expect(last.url).toBe(`${deps.config.appOrigin}/castle-game/join/${last.code}`);
     await expect(createRoomInvitation(deps, owner, 'room-101', {}, nowMs)).resolves.toEqual(last);
-  });
-
-  it('keeps the codes of a host’s 20 newest rooms, a room with a guest longest, and every link working', async () => {
-    const deps = setup();
-    const room = (index: number, ownerId = owner.userId) => ({
-      id: `${ownerId}-${index}`,
-      gameId: 'g-1',
-      branchId: 'branch-1',
-      buildId: 'build-1',
-      ownerId,
-      createdAt: now,
-    });
-    deps.db
-      .insert(schema.rooms)
-      .values([...Array.from({ length: 42 }, (_, index) => room(index + 1)), room(1, member.userId)])
-      .run();
-    const share = (index: number, host = owner) =>
-      createRoomInvitation(deps, host, `${host.userId}-${index}`, {}, nowMs);
-    const codes = () =>
-      deps.db
-        .select({ roomId: schema.invitations.roomId, code: schema.invitations.roomCode })
-        .from(schema.invitations)
-        .all()
-        .flatMap(({ roomId, code }) => (code ? [roomId] : []));
-    const other = await share(1, member);
-    const first = await share(1);
-    const second = await share(2);
-    // Every share has the same time here. Somebody joins the first room.
-    await joinRoom(deps, member, first.code!, nowMs);
-    for (let index = 3; index <= 21; index += 1) await share(index);
-    expect(codes()).toHaveLength(21);
-    expect(codes()).not.toContain(`${owner.userId}-2`);
-    expect(codes()).toEqual(expect.arrayContaining([`${owner.userId}-1`, `${owner.userId}-3`, `${member.userId}-1`]));
-    // The digits of the second room are free again, and its link still opens it.
-    await expect(joinRoom(deps, member, second.url.split('/').at(-1)!, nowMs)).resolves.toMatchObject({
-      roomId: `${owner.userId}-2`,
-    });
-    for (let index = 22; index <= 42; index += 1) await share(index);
-    expect(codes()).toHaveLength(21);
-    expect(codes()).toEqual(expect.arrayContaining([`${owner.userId}-1`, `${owner.userId}-42`]));
-    await expect(share(1)).resolves.toEqual(first);
-    await expect(share(1, member)).resolves.toEqual(other);
   });
 
   it('leads a link made on a preview to that preview, and any other to the public app', async () => {
@@ -139,4 +102,90 @@ describe('room codes and links', () => {
       expect(new URL(((await answer.json()) as { url: string }).url).origin).toBe(origin);
     }
   });
+});
+
+const room = (id: string) => ({
+  id,
+  gameId: 'g-1',
+  branchId: 'branch-1',
+  buildId: 'build-1',
+  ownerId: owner.userId,
+  createdAt: now,
+});
+
+// The link holds the code, so a code that stopped would take a link with it that somebody already sent.
+it('keeps the code of every open room, however many its host has shared', async () => {
+  const deps = setup();
+  const rooms = Array.from({ length: 42 }, (_, index) => room(`room-${index}`));
+  deps.db.insert(schema.rooms).values(rooms).run();
+  const shares = [];
+  for (const { id } of rooms) shares.push(await createRoomInvitation(deps, owner, id, {}, nowMs));
+  expect(new Set(shares.map(({ code }) => code)).size).toBe(42);
+  for (const [index, { code }] of shares.entries())
+    await expect(joinRoom(deps, member, code!, nowMs)).resolves.toMatchObject({ roomId: `room-${index}` });
+});
+
+it('lets a player in by the code however it is typed', async () => {
+  const deps = setup();
+  deps.db.insert(schema.rooms).values(room('room-1')).run();
+  await createRoomInvitation(deps, owner, 'room-1', {}, nowMs);
+  deps.db.update(schema.invitations).set({ roomCode: '10bc34' }).run();
+  for (const typed of ['10bc34', '10BC34', '10b-c34', ' 10b c34', 'lobc34', 'IObc34'])
+    await expect(joinRoom(deps, member, typed, nowMs)).resolves.toMatchObject({ roomId: 'room-1' });
+});
+
+it('keeps the four digits and the long link of a room that was shared before', async () => {
+  const deps = setup();
+  deps.db.insert(schema.rooms).values(room('room-1')).run();
+  deps.db
+    .insert(schema.invitations)
+    .values({
+      id: 'i-old',
+      kind: 'room',
+      email: '',
+      tokenHash: hashOf('the-long-token-of-it'),
+      roomCode: '0123',
+      gameId: 'g-1',
+      roomId: 'room-1',
+      inviterId: owner.userId,
+      expiresAt: '2026-11-07T00:00:00.000Z',
+      createdAt: now,
+    })
+    .run();
+  for (const reference of ['0123', 'the-long-token-of-it'])
+    await expect(joinRoom(deps, member, reference, nowMs)).resolves.toMatchObject({ roomId: 'room-1' });
+  await expect(createRoomInvitation(deps, owner, 'room-1', {}, nowMs)).resolves.toMatchObject({
+    code: '0123',
+    url: `${deps.config.appOrigin}/castle-game/join/0123`,
+  });
+});
+
+it('opens nothing with the code of a room that ended, was closed to guests or ran out', async () => {
+  const deps = setup();
+  deps.db.insert(schema.rooms).values(['ended', 'revoked', 'late'].map(room)).run();
+  const codes = new Map<string, string>();
+  for (const id of ['ended', 'revoked', 'late'])
+    codes.set(id, (await createRoomInvitation(deps, owner, id, {}, nowMs)).code!);
+  recordRoomEnded(deps, 'ended', { reason: 'owner-closed', endedAt: now });
+  deps.db.update(schema.invitations).set({ revokedAt: now }).where(eq(schema.invitations.roomId, 'revoked')).run();
+  deps.db.update(schema.invitations).set({ expiresAt: now }).where(eq(schema.invitations.roomId, 'late')).run();
+  const refusal = (code: string) => joinRoom(deps, member, code, nowMs).catch((error: unknown) => error);
+  for (const code of [codes.get('ended')!, codes.get('revoked')!, codes.get('late')!, '00bb00'])
+    expect(await refusal(code)).toMatchObject({ status: 410, code: 'invite_gone' });
+});
+
+it('gives no access of its own to a game that the player may not play', async () => {
+  const deps = setup();
+  deps.db.insert(schema.rooms).values(room('room-1')).run();
+  const { code } = await createRoomInvitation(deps, owner, 'room-1', {}, nowMs);
+  deps.db.delete(schema.gameEarlyAccess).run();
+  await expect(joinRoom(deps, member, code!, nowMs)).rejects.toMatchObject({ status: 403 });
+});
+
+it('keeps the long link for an invitation to one address', async () => {
+  const deps = setup();
+  deps.db.insert(schema.rooms).values(room('room-1')).run();
+  const { url, code } = await createRoomInvitation(deps, owner, 'room-1', { email: member.email }, nowMs);
+  expect(code).toBeUndefined();
+  expect(new URL(url).pathname).toMatch(/^\/join\/[\w-]{22}$/u);
 });

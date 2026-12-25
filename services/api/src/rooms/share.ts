@@ -1,18 +1,14 @@
-import { createHmac, randomInt, randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 
 import { schema } from '@ogm/db';
-import { and, eq, inArray, isNotNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, lte, or } from 'drizzle-orm';
 
-import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { hashOf } from '../invites/tokens.js';
-
-const CODE_COUNT = 10_000;
-/** One host can't use up the codes: sharing another room gives one of his older codes back, and never fails for it. */
-const CODES_PER_HOST = 20;
+import { newShortCode } from '../short-codes/codes.js';
 
 function shareToken(deps: AppDeps, invitationId: string): string {
-  // Recover the share URL on retries without storing the bearer token.
+  // The long token of the links before the short codes. The version before still hands it out for a room shared here.
   return createHmac('sha256', deps.config.roomGrantSecret)
     .update(`room-share:${invitationId}`)
     .digest()
@@ -25,7 +21,7 @@ export function openRoomShare(
   room: typeof schema.rooms.$inferSelect,
   nowMs: number,
   ttlMs: number,
-): { token: string; code: string; expiresAt: string } {
+): { code: string; expiresAt: string } {
   const createdAt = new Date(nowMs).toISOString();
   return deps.db.transaction(
     (tx) => {
@@ -41,7 +37,6 @@ export function openRoomShare(
 
       const existing = tx
         .select({
-          id: schema.invitations.id,
           code: schema.invitations.roomCode,
           expiresAt: schema.invitations.expiresAt,
         })
@@ -49,56 +44,34 @@ export function openRoomShare(
         .where(and(eq(schema.invitations.roomId, room.id), isNotNull(schema.invitations.roomCode)))
         .get();
       if (existing?.code) {
-        return { token: shareToken(deps, existing.id), code: existing.code, expiresAt: existing.expiresAt };
+        return { code: existing.code, expiresAt: existing.expiresAt };
       }
 
-      // Rooms that nobody joined go first, then the oldest. By rowid, because two shares can have the same time. The link
-      // of such a room goes on working; only its four digits stop.
-      const joined = sql`EXISTS (SELECT 1 FROM ${schema.roomMembers} WHERE ${schema.roomMembers.roomId} = ${schema.invitations.roomId}
-        AND ${schema.roomMembers.userId} <> ${room.ownerId} AND ${schema.roomMembers.revokedAt} IS NULL)`;
-      const held = tx
-        .select({ id: schema.invitations.id })
-        .from(schema.invitations)
-        .where(and(eq(schema.invitations.inviterId, room.ownerId), isNotNull(schema.invitations.roomCode)))
-        .orderBy(joined, sql`${schema.invitations}.rowid`)
-        .all();
-      const spare = held.slice(0, Math.max(0, held.length - CODES_PER_HOST + 1)).map(({ id }) => id);
-      if (spare.length)
-        tx.update(schema.invitations).set({ roomCode: null }).where(inArray(schema.invitations.id, spare)).run();
-
-      const used = new Set(
-        tx
-          .select({ code: schema.invitations.roomCode })
-          .from(schema.invitations)
-          .where(isNotNull(schema.invitations.roomCode))
-          .all()
-          .map((row) => row.code),
+      const code = newShortCode(
+        (taken) =>
+          tx
+            .select({ id: schema.invitations.id })
+            .from(schema.invitations)
+            .where(eq(schema.invitations.roomCode, taken))
+            .get() !== undefined,
       );
-      const first = randomInt(CODE_COUNT);
-      for (let offset = 0; offset < CODE_COUNT; offset += 1) {
-        const code = String((first + offset) % CODE_COUNT).padStart(4, '0');
-        if (used.has(code)) continue;
-        const id = `i_${randomUUID()}`;
-        const token = shareToken(deps, id);
-        const expiresAt = new Date(nowMs + ttlMs).toISOString();
-        tx.insert(schema.invitations)
-          .values({
-            id,
-            kind: 'room',
-            email: '',
-            tokenHash: hashOf(token),
-            roomCode: code,
-            gameId: room.gameId,
-            roomId: room.id,
-            inviterId: room.ownerId,
-            expiresAt,
-            createdAt,
-          })
-          .run();
-        return { token, code, expiresAt };
-      }
-
-      throw new HttpError(503, 'room_codes_unavailable');
+      const id = `i_${randomUUID()}`;
+      const expiresAt = new Date(nowMs + ttlMs).toISOString();
+      tx.insert(schema.invitations)
+        .values({
+          id,
+          kind: 'room',
+          email: '',
+          tokenHash: hashOf(shareToken(deps, id)),
+          roomCode: code,
+          gameId: room.gameId,
+          roomId: room.id,
+          inviterId: room.ownerId,
+          expiresAt,
+          createdAt,
+        })
+        .run();
+      return { code, expiresAt };
     },
     { behavior: 'immediate' },
   );
