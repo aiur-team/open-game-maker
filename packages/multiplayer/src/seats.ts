@@ -14,4 +14,10 @@ export interface SeatInfo {
   readonly name: string;
   readonly status: SeatStatus;
   readonly ready: boolean;
+  /**
+   * The seat's game has loaded the running match and takes messages: it said `gameOpened`. A seat can be `here` long
+   * before that. False again as soon as its connection breaks, because messages to it are lost from then on, and until
+   * its game has opened the match anew.
+   */
+  readonly gameOpen: boolean;
 }

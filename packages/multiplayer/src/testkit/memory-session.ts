@@ -1,9 +1,12 @@
-import type { Message, SendOptions, SendResult } from '../channels.js';
+import type { Message, Recipient, SendOptions, SendResult } from '../channels.js';
 import type { MultiplayerManifest } from '../manifest.js';
 import type { Seat, SeatInfo } from '../seats.js';
 import type { CloseReason, EndReason, Match, RoomClock, Session, SessionEvents } from '../session.js';
 import { allChannels, SendLimits } from './channels.js';
 import type { LinkQuality, VirtualClock } from './network.js';
+
+/** How often held messages are tried again. */
+const HELD_RETRY_MS = 5;
 
 /** From when the match's steps are counted, and where a pause holds them. */
 export interface Timing {
@@ -36,6 +39,8 @@ export type RoomEvent =
 export type RoomRequest =
   | { t: 'ready'; ready: boolean }
   | { t: 'start' | 'pause' | 'resume' | 'end' | 'leave' | 'copy' }
+  | { t: 'opened'; matchId: string }
+  | { t: 'newcomers'; matchId: string; refuse: boolean }
   | { t: 'give-copy'; ticket: number; data: Uint8Array }
   | {
       t: 'message';
@@ -71,12 +76,15 @@ export class MemorySession implements Session {
   private readonly newest = new Map<string, number>();
   private readonly channels;
   private readonly limits: SendLimits;
+  /** Reliable messages over the rate, for each channel, and whether the end of the match waits behind them. */
+  private readonly held = new Map<string, { data: Uint8Array; to: Recipient }[]>();
+  private endsAfterHeld = false;
   private readonly listeners: { [Name in keyof SessionEvents]?: Set<(event: SessionEvents[Name]) => void> } = {};
 
   constructor(private readonly options: SessionOptions) {
     this.mySeat = options.mySeat;
     this.channels = allChannels(options.manifest);
-    this.limits = new SendLimits(this.channels, 1);
+    this.limits = new SendLimits(this.channels, options.manifest.seats.max, 1);
   }
 
   clock(): RoomClock {
@@ -98,7 +106,14 @@ export class MemorySession implements Session {
     this.request({ t: 'resume' });
   }
   requestEnd(): void {
-    this.request({ t: 'end' });
+    if (this.held.size > 0) this.endsAfterHeld = true;
+    else this.request({ t: 'end' });
+  }
+  gameOpened(): void {
+    if (this.match && !this.returning) this.request({ t: 'opened', matchId: this.match.id });
+  }
+  refuseNewcomers(refuse: boolean): void {
+    if (this.match && !this.returning) this.request({ t: 'newcomers', matchId: this.match.id, refuse });
   }
   requestCopy(): void {
     this.request({ t: 'copy' });
@@ -116,10 +131,45 @@ export class MemorySession implements Session {
     if (!this.connected || this.returning || this.isClosed) return { ok: false, why: 'not-connected' };
     if (!this.match) return { ok: false, why: 'no-match' };
     if (this.mySeat === null) return { ok: false, why: 'no-seat' };
-    const why = this.limits.refusal(channel, data.length, this.options.clock.nowMs);
+    const why = this.limits.problem(channel, data.length);
     if (why) return { ok: false, why };
-    this.sendUnchecked(channel, data, to, key);
+    if (!this.held.has(channel) && this.take(channel, to)) this.sendUnchecked(channel, data, to, key);
+    else if (!this.hold(channel, data, to)) return { ok: false, why: 'too-fast' };
     return { ok: true };
+  }
+
+  private take(channel: string, to: Recipient): boolean {
+    return this.limits.take(channel, to === 'leader' ? this.leader! : to, this.options.clock.nowMs);
+  }
+
+  /** Nothing overtakes a held message on its channel. */
+  private hold(channel: string, data: Uint8Array, to: Recipient): boolean {
+    const { delivery, perSecond } = this.channels.get(channel)!;
+    const waiting = this.held.get(channel) ?? [];
+    if (delivery === 'newest-wins' || waiting.length >= perSecond) return false;
+    if (this.held.size === 0) this.options.clock.after(HELD_RETRY_MS, () => this.sendHeld());
+    waiting.push({ data: data.slice(), to });
+    this.held.set(channel, waiting);
+    return true;
+  }
+
+  private sendHeld(): void {
+    if (this.held.size === 0) return;
+    for (const [channel, waiting] of [...this.held]) {
+      while (waiting.length > 0 && this.take(channel, waiting[0]!.to)) {
+        const { data, to } = waiting.shift()!;
+        this.sendUnchecked(channel, data, to);
+      }
+      if (waiting.length === 0) this.held.delete(channel);
+    }
+    if (this.held.size > 0) this.options.clock.after(HELD_RETRY_MS, () => this.sendHeld());
+    else if (this.endsAfterHeld) this.request({ t: 'end' });
+    if (this.held.size === 0) this.endsAfterHeld = false;
+  }
+
+  private dropHeld(): void {
+    this.held.clear();
+    this.endsAfterHeld = false;
   }
 
   /** What a changed client could do. Only for the check that the room looks for itself. */
@@ -139,6 +189,7 @@ export class MemorySession implements Session {
   lost(): void {
     if (!this.connected || this.isClosed) return;
     this.connected = false;
+    this.dropHeld();
     this.emit('connection', { connected: false });
   }
 
@@ -195,6 +246,7 @@ export class MemorySession implements Session {
   private end(why: EndReason): void {
     const matchId = this.match!.id;
     this.match = null;
+    this.dropHeld();
     this.leader = null;
     this.paused = false;
     this.emit('end', { matchId, why });
@@ -220,6 +272,7 @@ export class MemorySession implements Session {
   private close(why: CloseReason): void {
     this.isClosed = true;
     this.match = null;
+    this.dropHeld();
     this.emit('closed', { why });
   }
 

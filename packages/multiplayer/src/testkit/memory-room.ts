@@ -16,8 +16,6 @@ interface Connection {
   readonly up: Line;
   readonly down: Line;
   readonly limits: SendLimits;
-  /** The newest order that came in for each newest-wins value. */
-  readonly newest: Map<string, number>;
 }
 
 interface Member {
@@ -25,6 +23,8 @@ interface Member {
   readonly session: MemorySession;
   connection: Connection;
   here: boolean;
+  /** The sender's order of the newest message that went to this device, for each newest-wins value of each seat. */
+  readonly newest: Map<string, number>;
   /** It has every message of the match, so others may copy from it. */
   complete: boolean;
 }
@@ -47,6 +47,7 @@ export class MemoryRoom implements Lab {
   private lastEnd: EndReason = 'finished';
   private leader: Seat = 0;
   private leaderOverdue = false;
+  private refusesNewcomers = false;
   private timing: Timing = { startAt: 0, floor: 0 };
   /** Who holds the match. `by: null` is the room, which waits for a missing player. */
   private pause: { by: Seat | null; step: number } | undefined;
@@ -82,7 +83,7 @@ export class MemoryRoom implements Lab {
   async join(name: string, { version = MULTIPLAYER_VERSION, link }: JoinOptions = {}): Promise<JoinAnswer> {
     if (version !== MULTIPLAYER_VERSION) return { ok: false, why: 'version-mismatch' };
     const { lateJoin } = this.manifest;
-    if (this.match && lateJoin === 'refuse') return { ok: false, why: 'match-running' };
+    if (this.match && (lateJoin === 'refuse' || this.refusesNewcomers)) return { ok: false, why: 'match-running' };
     const watches = this.match !== null && lateJoin === 'watch';
     const row = watches ? undefined : this.seats.find(({ status }) => status === 'empty');
     if (!watches && !row) return { ok: false, why: 'room-full' };
@@ -92,8 +93,7 @@ export class MemoryRoom implements Lab {
     const connect = (): Connection => ({
       up: new Line(this.clock, quality, this.random),
       down: new Line(this.clock, quality, this.random),
-      limits: new SendLimits(this.channels, 3),
-      newest: new Map(),
+      limits: new SendLimits(this.channels, this.manifest.seats.max, 3),
     });
     const session = new MemorySession({
       mySeat: row?.seat ?? null,
@@ -102,7 +102,14 @@ export class MemoryRoom implements Lab {
       link: quality,
       request: (request) => this.carry(member, request),
     });
-    const member: Member = { seat: row?.seat ?? null, session, connection: connect(), here: true, complete: true };
+    const member: Member = {
+      seat: row?.seat ?? null,
+      session,
+      connection: connect(),
+      here: true,
+      newest: new Map(),
+      complete: true,
+    };
     this.members.push(member);
     if (row) this.owners.set(row.seat, member);
     this.enter(member);
@@ -151,6 +158,13 @@ export class MemoryRoom implements Lab {
       case 'ready':
         row.ready = request.ready;
         return this.tellSeats();
+      case 'opened':
+        if (request.matchId !== this.match?.id || row.gameOpen) return;
+        row.gameOpen = true;
+        return this.tellSeats();
+      case 'newcomers':
+        if (request.matchId === this.match?.id && row.seat === this.leader) this.refusesNewcomers = request.refuse;
+        return;
       case 'start':
         return this.start();
       case 'pause':
@@ -169,15 +183,16 @@ export class MemoryRoom implements Lab {
   private relay(member: Member, from: Seat, request: Extract<RoomRequest, { t: 'message' }>): void {
     const { channel, data, to, matchId, newest } = request;
     if (matchId !== this.match?.id) return;
-    if (member.connection.limits.refusal(channel, data.length, this.clock.nowMs)) return;
-    if (newest) {
-      const value = `${channel} ${newest.key}`;
-      if (newest.order <= (member.connection.newest.get(value) ?? 0)) return;
-      member.connection.newest.set(value, newest.order);
-    }
+    const { limits } = member.connection;
     const seat = to === 'leader' ? this.leader : to;
+    if (limits.problem(channel, data.length) || !limits.take(channel, seat, this.clock.nowMs)) return;
     for (const other of this.members) {
       if (other === member || (seat !== 'others' && other.seat !== seat)) continue;
+      if (newest) {
+        const value = `${from} ${channel} ${newest.key}`;
+        if (newest.order <= (other.newest.get(value) ?? 0)) continue;
+        other.newest.set(value, newest.order);
+      }
       const event: RoomEvent = { t: 'message', matchId, message: { from, channel, data: data.slice() } };
       if (newest) this.tellLoose(other, { ...event, newest: { key: newest.key, order: (this.count += 1) } });
       else this.tell(other, event);
@@ -193,9 +208,11 @@ export class MemoryRoom implements Lab {
     this.match = { id: `match-${(this.count += 1)}`, seed: Math.floor(this.random() * 2 ** 32), seats };
     this.leader = seats[0]!;
     this.leaderOverdue = false;
+    this.refusesNewcomers = false;
     this.timing = { startAt: this.clock.nowMs + START_LEAD_MS, floor: 0 };
     for (const member of this.members) {
       member.complete = member.here;
+      member.newest.clear();
       this.tellStart(member, false);
     }
   }
@@ -211,6 +228,7 @@ export class MemoryRoom implements Lab {
     for (const row of this.seats) {
       if (row.status === 'given-up') Object.assign(row, emptySeat(row.seat));
       row.ready = false;
+      row.gameOpen = false;
     }
     for (const member of this.members) this.tell(member, { t: 'end', matchId, why });
     this.tellSeats();
@@ -279,6 +297,7 @@ export class MemoryRoom implements Lab {
     const row = this.rowOf(member);
     if (row?.status !== 'here') return;
     row.status = 'away';
+    row.gameOpen = false;
     this.tellSeats();
     this.wait(`seat ${row.seat}`, this.manifest.holdSeatSeconds, () => this.giveUp(row));
     if (!this.match) return;
@@ -419,5 +438,5 @@ export class MemoryRoom implements Lab {
 }
 
 function emptySeat(seat: Seat): SeatRow {
-  return { seat, name: '', status: 'empty', ready: false };
+  return { seat, name: '', status: 'empty', ready: false, gameOpen: false };
 }

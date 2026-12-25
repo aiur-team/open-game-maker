@@ -19,6 +19,11 @@ describe('the room in memory', () => {
     await lab.run(1_000);
     /* 20 a second, and up to three seconds at once after a bad moment on the line. */
     expect(sizes).toEqual(Array.from({ length: 60 }, () => 16));
+    sizes.length = 0;
+    await lab.run(3_000);
+    for (let count = 0; count < 200; count += 1) sender.sendUnchecked('buoy', new Uint8Array(16), 1);
+    await lab.run(1_000);
+    expect(sizes).toHaveLength(60);
   });
 
   it('does the same in every run', async () => {

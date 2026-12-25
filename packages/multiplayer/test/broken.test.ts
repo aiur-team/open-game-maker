@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { OneLeadsGame, SharedStepsGame } from '../src/index.js';
+import type { OneLeadsGame, Session, SharedStepsGame } from '../src/index.js';
 import {
   lanternPath,
   lanternPathManifest,
@@ -22,6 +22,23 @@ async function failures(checks: Checks): Promise<string[]> {
   for (const { name, run } of checks) await run().catch(() => failed.push(name));
   return failed;
 }
+
+/** The room in memory with something changed at every device. */
+const withSession =
+  (change: (session: Session) => void): MakeLab =>
+  (manifest, options) => {
+    const lab = memoryLab(manifest, options);
+    return {
+      run: (ms) => lab.run(ms),
+      onFrame: (frame) => lab.onFrame(frame),
+      async join(name, joinOptions) {
+        const answer = await lab.join(name, joinOptions);
+        if (!answer.ok) return answer;
+        change(answer.player.session);
+        return answer;
+      },
+    };
+  };
 
 /* A kit that nothing fails proves nothing: each fault has to turn its own check red. */
 describe('the checks notice', () => {
@@ -87,25 +104,28 @@ describe('the checks notice', () => {
   });
 
   it('a room that loses messages', async () => {
-    const lossy: MakeLab = (manifest, options) => {
-      const lab = memoryLab(manifest, options);
-      return {
-        run: (ms) => lab.run(ms),
-        onFrame: (frame) => lab.onFrame(frame),
-        async join(name, joinOptions) {
-          const answer = await lab.join(name, joinOptions);
-          if (!answer.ok) return answer;
-          const { session } = answer.player;
-          const send = session.send.bind(session);
-          let count = 0;
-          session.send = (...message) => ((count += 1) % 50 === 0 ? { ok: true } : send(...message));
-          return answer;
-        },
-      };
-    };
+    const lossy = withSession((session) => {
+      const send = session.send.bind(session);
+      let count = 0;
+      session.send = (...message) => ((count += 1) % 50 === 0 ? { ok: true } : send(...message));
+    });
     expect(await failures(sessionChecks(lossy))).toContain(
       'delivers every reliable message once and in order on a bad line',
     );
+  });
+
+  it('a room that stays open although the leader refuses newcomers', async () => {
+    const open = withSession((session) => (session.refuseNewcomers = () => undefined));
+    expect(await failures(sessionChecks(open))).toEqual([
+      'lets nobody new in while the leader refuses newcomers, but everybody back',
+    ]);
+  });
+
+  it('a shim that takes a player who is here for one whose game has loaded', async () => {
+    const early = withSession((session) => session.on('start', () => session.gameOpened()));
+    expect(await failures(sessionChecks(early))).toEqual([
+      'says whose game takes messages: not before it has loaded, and not after a break until it has again',
+    ]);
   });
 });
 

@@ -40,7 +40,9 @@ export interface SessionEvents {
   leader: { readonly seat: Seat; readonly previous: Seat | null };
   /**
    * A match begins here, or this device enters a running one: as a late player, as a watcher or because it was away.
-   * With `waitForCopy` it missed messages and must not go on before `copy` arrives.
+   * A second `start` of the same match means that messages were lost in between. With shared steps `waitForCopy` is then
+   * true, and the device must not go on before `copy` arrives. Where one leads, the next snapshot has everything. Code
+   * that can use neither has to begin anew.
    */
   start: { readonly match: Match; readonly waitForCopy: boolean };
   /** Answer with `giveCopy`: somebody needs the match as this device has it. */
@@ -54,7 +56,8 @@ export interface SessionEvents {
   resume: { readonly step: number; readonly at: number };
   end: { readonly matchId: string; readonly why: EndReason };
   /**
-   * The connection of this device. The module comes back by itself. After `connected: true` a running match goes on with
+   * The connection of this device. The module comes back by itself, but what was on its way is lost: a break that costs
+   * nothing is not reported. After `connected: true` a running match goes on with
    * `start`, and until then `send` refuses: what was made for the time before is out of date. A match that ended
    * meanwhile brings `end`.
    */
@@ -84,11 +87,18 @@ export interface Session {
   setReady(ready: boolean): void;
   /** Asks for a match. The room starts it when enough players are here and all of them are ready. */
   requestStart(): void;
+  /** This device's game has loaded the match and takes messages. Say it once after every `start`. */
+  gameOpened(): void;
+  /**
+   * Lets nobody new into the running match, whatever `lateJoin` says, or lets them in again. Who has a seat can still
+   * come back to it. Only the leader's word counts, and only until the match ends.
+   */
+  refuseNewcomers(refuse: boolean): void;
   /** Asks for a pause for everybody. */
   requestPause(): void;
   /** Ends it: the player who paused, or anybody once that player is gone or only two play. */
   requestResume(): void;
-  /** The game is over. Only the leader's word counts. */
+  /** The game is over. Only the leader's word counts. Reliable messages sent before it still arrive first. */
   requestEnd(): void;
   /** Leaves on purpose. The seat is given up at once. */
   leave(): void;

@@ -1,45 +1,15 @@
-import { MULTIPLAYER_VERSION, type MultiplayerManifest } from '../manifest.js';
-import type { Message } from '../channels.js';
-import type { SessionEvents } from '../session.js';
+import { MULTIPLAYER_VERSION } from '../manifest.js';
 import { type Check, fill, must, same, SETTLE_MS, startMatch, statusOf, withManifest } from './check.js';
-import type { LabPlayer, MakeLab } from './lab.js';
+import { engineChecks } from './check-engines.js';
+import type { MakeLab } from './lab.js';
 import { BAD_LINK } from './network.js';
+import { HOLD_SECONDS, LEADER_SECONDS, manifest, numbered, record, values } from './session-lab.js';
 
-const HOLD_SECONDS = 10;
-const LEADER_SECONDS = 2;
-
-const manifest: MultiplayerManifest = {
-  version: 1,
-  seats: { min: 2, max: 3 },
-  play: {
-    way: 'one-leads',
-    stepsPerSecond: 60,
-    snapshotsPerSecond: 20,
-    whenLeaderLeaves: 'hand-over',
-    leaderAwaySeconds: LEADER_SECONDS,
-    whenPlayerAway: 'play-on',
-  },
-  lateJoin: 'refuse',
-  holdSeatSeconds: HOLD_SECONDS,
-  channels: {
-    hits: { delivery: 'reliable-ordered', maxBytes: 8, perSecond: 60 },
-    places: { delivery: 'newest-wins', maxBytes: 8, perSecond: 60 },
-  },
-};
 const endsWithLeader = withManifest(manifest, { play: { ...manifest.play, whenLeaderLeaves: 'end-match' } as never });
-
-function record<Name extends keyof SessionEvents>({ session }: LabPlayer, name: Name): SessionEvents[Name][] {
-  const events: SessionEvents[Name][] = [];
-  session.on(name, (event) => events.push(event));
-  return events;
-}
-
-const values = (messages: readonly Message[]) => messages.map(({ data }) => data[0]! * 256 + data[1]!);
-const numbered = (value: number) => Uint8Array.of(value >> 8, value & 255);
 
 /** What every room, and every shim in front of one, has to do. It needs no game. */
 export function sessionChecks(makeLab: MakeLab): Check[] {
-  return [...joining(makeLab), ...messages(makeLab), ...pausing(makeLab), ...comingBack(makeLab), ...leading(makeLab)];
+  return [joining, messages, pausing, comingBack, leading, engineChecks].flatMap((part) => part(makeLab));
 }
 
 function joining(makeLab: MakeLab): Check[] {
@@ -162,18 +132,18 @@ function messages(makeLab: MakeLab): Check[] {
       async run() {
         const lab = makeLab(manifest);
         const [first, second] = await fill(lab, 2);
-        const why = (channel: string, bytes: number) => {
-          const result = first!.session.send(channel, new Uint8Array(bytes));
+        const why = (channel: string, bytes: number, to?: number) => {
+          const result = first!.session.send(channel, new Uint8Array(bytes), { to });
           return result.ok ? 'sent' : result.why;
         };
         same(why('hits', 1), 'no-match', 'in the lobby');
         await startMatch(lab, [first!, second!]);
         same(why('hits', 9), 'too-large', 'nine bytes');
         same(why('nothing', 1), 'unknown-channel', 'an unknown channel');
-        const answers = Array.from({ length: 61 }, () => why('hits', 1));
+        const answers = Array.from({ length: 61 }, () => why('places', 1));
         same([answers[59], answers[60]], ['sent', 'too-fast'], 'the 60th and the 61st in one second');
         await lab.run(SETTLE_MS + 1);
-        same(why('hits', 1), 'sent', 'a second later');
+        same(why('places', 1), 'sent', 'a second later');
       },
     },
   ];

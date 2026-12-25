@@ -52,6 +52,7 @@ export class SharedStepsRunner {
         this.before = this.inputs;
         this.inputs = new Map();
       }
+      session.gameOpened();
     });
     /* Without a connection nothing goes on: the others would not know of it. `start` ends this. */
     session.on('connection', ({ connected }) => (this.waitsForCopy ||= !connected));

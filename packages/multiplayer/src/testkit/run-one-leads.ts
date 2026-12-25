@@ -57,10 +57,13 @@ export class OneLeadsRunner {
       throw new Error("whenLeaderLeaves 'hand-over' needs takeOver");
     this.play = manifest.play;
     session.on('start', ({ match }) => {
-      if (match.id === this.matchId) return this.jump();
-      this.matchId = match.id;
-      this.reset();
-      game.begin(match, { mySeat: session.mySeat, send: (...message) => session.send(...message) });
+      if (match.id === this.matchId) this.jump();
+      else {
+        this.matchId = match.id;
+        this.reset();
+        game.begin(match, { mySeat: session.mySeat, send: (...message) => session.send(...message) });
+      }
+      session.gameOpened();
     });
     session.on('leader', ({ seat, previous }) => {
       if (previous === null || seat !== session.mySeat || session.match?.id !== this.matchId) return;
