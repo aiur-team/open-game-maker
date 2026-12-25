@@ -169,6 +169,12 @@ describe('packs the game does not use', () => {
     await expect(verifyLibraryInventory(root, inventory, { fresh: true })).resolves.toBeDefined();
   });
 
+  it('still refuses an uncatalogued folder, and names it', async () => {
+    const root = withDamagedPack();
+    mkdirSync(join(root, 'packs', 'omitted'));
+    await expect(createLibraryInventory(root, [], { assetIds: [used] })).rejects.toThrow(/: omitted$/u);
+  });
+
   it('names a damaged pack the game does use, even with a cached snapshot', async () => {
     const root = withDamagedPack();
     const cacheDir = mkdtempSync(join(tmpdir(), 'inventory-used-pack-'));

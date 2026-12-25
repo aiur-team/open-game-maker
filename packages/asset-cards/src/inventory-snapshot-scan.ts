@@ -204,7 +204,7 @@ export async function scanInventory(
   };
   await remember(scan, '');
   const used = packsOf([...sourceIds, ...assetIds]);
-  await validateCatalogue(root, used);
+  await validateCatalogue(root, used, true);
   await file(scan, 'catalog.json');
   try {
     await remember(scan, 'private');
