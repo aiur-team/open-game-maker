@@ -104,6 +104,7 @@ export async function withVerifiedLockfile(
     ...input,
     scopedRootLockfile: metadata.complete,
     verifiedLockfileIntegrities: metadata.integrities,
+    lockfilePackagesOverLimit: metadata.packagesOverLimit,
     publicLockfileEmailMatches: metadata.emailMatches,
   };
 }
