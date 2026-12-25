@@ -27,7 +27,7 @@ const state = vi.hoisted(() => ({
 }));
 const fetchApi = vi.hoisted(() => vi.fn(async () => ({ jobs: [] })));
 const refetchQueries = vi.hoisted(() => vi.fn());
-vi.mock('../../lib/api/client', () => ({ api: fetchApi }));
+vi.mock('../../lib/api/client', async (actual) => ({ ...(await actual<object>()), api: fetchApi }));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
 vi.mock('../admin/api', () => ({
   useAdminMe: () => ({
@@ -420,7 +420,7 @@ describe('Activity', () => {
       </MemoryRouter>,
     );
     await state.adminQuery?.();
-    expect(fetchApi).toHaveBeenCalledWith('/jobs?gameId=other');
+    expect(fetchApi).toHaveBeenCalledWith('/jobs?gameId=other', expect.anything());
   });
   it.each([false, true])('opens completed on-demand conversations for admin=%s', (admin) => {
     state.capability = 'creator';
