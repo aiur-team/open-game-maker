@@ -19,7 +19,10 @@ export type MultiplayerJourney = {
     pages: QaPage[],
     room: { url: string; first: number; code?: string; share(code: string): void },
   ): Promise<void>;
-  /** Ready these players in the game's own lobby; the host then presses Start once. Needed with `enter`. */
+  /**
+   * Ready these players in the game's own lobby; the host then presses Start once. Needed with `enter` and for a game
+   * that shows its own lobby after the app's Invite too (`lobbyInGame`).
+   */
   start?(pages: QaPage[], room: { players: number; host: boolean }): Promise<void>;
   play(pages: QaPage[], options: Seating & { match: number; reload: boolean }): Promise<MatchEvidence>;
   /** Leave the end screens for the next lobby in the same room. */

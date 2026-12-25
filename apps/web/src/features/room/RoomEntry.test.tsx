@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { JoinRejection } from '@ogm/contracts';
 
-import { RoomEntry, rejectionAction } from './RoomEntry';
+import type { RoomSessionSnapshot } from './session';
+
+import { RoomEntry, rejectionAction, roomNote } from './RoomEntry';
 
 const cases: Array<[JoinRejection, string, string]> = [
   [
@@ -24,6 +26,18 @@ describe('rejectionAction', () => {
   });
 });
 
+it('tells the pause menu why the player is not in the room, and who paused once he is', () => {
+  const matchPause = { by: 'u1', name: 'Sam', resumeAt: 0 };
+  const note = (room: Partial<RoomSessionSnapshot>) =>
+    roomNote({ status: 'connected', members: {}, ...room }, 'Goblin Cellar');
+  expect(note({ status: 'connecting' })).toBe('Joining Goblin Cellar…');
+  expect(note({ status: 'reconnecting', matchPause })).toBe('Reconnecting…');
+  expect(note({ status: 'rejected', matchPause, rejection: { code: 'ROOM_ENDED' } })).toBe('Room ended');
+  expect(note({ matchPause })).toBe('Paused by Sam');
+  expect(note({})).toBeUndefined();
+  expect(roomNote(undefined, 'Goblin Cellar')).toBeUndefined();
+});
+
 it('renders joining and retry states without exposing the grant', () => {
   const onLeave = vi.fn();
   const { rerender } = render(<RoomEntry gameTitle="Goblin Cellar" onLeave={onLeave} status="connecting" />);
@@ -35,4 +49,16 @@ it('renders joining and retry states without exposing the grant', () => {
   expect(screen.getByRole('status')).toHaveTextContent('Ask for a new link');
   fireEvent.click(screen.getByRole('button', { name: 'Back to games' }));
   expect(onLeave).toHaveBeenCalledOnce();
+});
+
+it('says what a late friend waits for, and lets him go', () => {
+  const onLeave = vi.fn();
+  render(<RoomEntry gameTitle="Goblin Cellar" onLeave={onLeave} status="waiting" />);
+  expect(screen.getByRole('status')).toHaveTextContent('A match is running. You join when it ends.');
+  fireEvent.click(screen.getByRole('button', { name: 'Back to games' }));
+  expect(onLeave).toHaveBeenCalledOnce();
+  // The pause menu, which he can open over it, says the same.
+  expect(roomNote({ status: 'waiting', members: {} }, 'Goblin Cellar')).toBe(
+    'A match is running. You join when it ends.',
+  );
 });

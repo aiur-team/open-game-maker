@@ -5,8 +5,11 @@ import { create } from 'zustand';
 import { api, ApiError } from '../../lib/api/client';
 import { awakeTimeout } from '../../lib/awake';
 import { pollWithAccess } from '../../lib/api/poll-access';
+import { isTransientAdminError } from '../../routes/admin/AdminError';
+import { untilAnswered } from '../../routes/admin/last-answer';
 import { codedError } from '../build-chat/composer-errors';
 import { needsChatConfirmation } from '../build-chat/useChatConfirmation';
+import { readList } from '../../lib/api/read-list';
 
 // The creator's conversation with the Executor, through the API's owner-only proxy of aiur's thread
 // (aiur-team/aiur#8034). The thread is one conversation for the whole instance, so it lives in one store that the
@@ -52,6 +55,7 @@ type ThreadStore = {
   loaded: boolean;
   open: boolean;
   pointed: Pointed | undefined;
+  draft: string;
   voice: boolean;
   setOpen(open: boolean): void;
 };
@@ -65,6 +69,7 @@ export const useThreadStore = create<ThreadStore>()((set) => ({
   loaded: false,
   open: false,
   pointed: undefined,
+  draft: '',
   voice: false,
   setOpen: (open) => set({ open }),
 }));
@@ -86,22 +91,33 @@ export function clearPointed(): void {
   useThreadStore.setState({ pointed: undefined });
 }
 
+export function setThreadDraft(creatorId: string, draft: string): void {
+  const current = useThreadStore.getState();
+  if (!draft && current.owner !== creatorId) return;
+  own(creatorId);
+  if (useThreadStore.getState().draft !== draft) useThreadStore.setState({ draft });
+}
+
 // Whether this creator may use the thread at all: the API answers 403 for anyone but the instance owner, 503 when
 // the instance has no core daemon, and `source: "off"` while aiur is switched off. A 502 is the owner with the daemon
-// briefly unreachable, so the thread stays offered.
+// briefly unreachable, so the thread stays offered. Both name the daemon. Any other 5xx, or a lost connection, says
+// nothing about access, so it is asked again until the API answers (#3890).
 // Asked once per creator per page load, and again once a missing sign-in is confirmed.
 export function useThreadAccess(creatorId: string | undefined, sessionId?: string): boolean {
   const { data } = useQuery({
     queryKey: ['executor-access', creatorId, sessionId],
     enabled: Boolean(creatorId),
     queryFn: () =>
-      pollWithAccess(sessionId, '/me/executor/thread', () => api<{ source?: 'off' }>('/me/executor/thread')).then(
+      pollWithAccess(sessionId, '/me/executor/thread', () => readList<{ source?: 'off' }>('/me/executor/thread')).then(
         (thread) => thread?.source !== 'off',
         (error: unknown) => {
-          if (needsChatConfirmation(error)) throw error;
-          return error instanceof ApiError && error.status === 502;
+          const said = error instanceof ApiError ? (error.body as { error?: unknown } | null)?.error : undefined;
+          if (said === 'core_daemon_unavailable') return (error as ApiError).status === 502;
+          if (needsChatConfirmation(error) || isTransientAdminError(error)) throw error;
+          return false;
         },
       ),
+    refetchInterval: untilAnswered,
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,
@@ -120,6 +136,7 @@ function own(creatorId: string): void {
       after: 0,
       loaded: false,
       pointed: undefined,
+      draft: '',
     });
 }
 
@@ -334,14 +351,4 @@ export function shownText(message: ThreadMessage): string {
   return message.role === 'operator'
     ? message.text.replace(/\n*\[Sent from Open Game Maker: [^\]\n]*\]\s*$/u, '')
     : message.text;
-}
-
-// The thread's newest message as shown, for the Tasks page's folded chat bar (core #2197). Another account's thread
-// left in the store on this device shows nothing.
-export function useNewestThreadText(creatorId: string | undefined): string | undefined {
-  return useThreadStore((state) => {
-    if (creatorId === undefined || state.owner !== creatorId) return undefined;
-    const newest = threadMessages(state).at(-1);
-    return newest ? shownText(newest) || undefined : undefined;
-  });
 }

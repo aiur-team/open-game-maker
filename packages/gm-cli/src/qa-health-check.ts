@@ -188,7 +188,12 @@ export const USER_AGENTS = {
  * without a usable GPU it falls back to SwiftShader as before. Software GL keeps SwiftShader on purpose.
  */
 export function healthChromiumArgs(software: boolean, extra: readonly string[] = []): string[] {
-  return [...(software ? [] : ['--use-angle=vulkan', '--enable-features=Vulkan']), ...extra];
+  return [
+    ...(software ? [] : ['--use-angle=vulkan', '--enable-features=Vulkan']),
+    // On this host the games address is a private one, and no person is there to allow the page to ask it.
+    '--disable-features=LocalNetworkAccessChecks',
+    ...extra,
+  ];
 }
 
 export function redactHealthText(value: string): string {

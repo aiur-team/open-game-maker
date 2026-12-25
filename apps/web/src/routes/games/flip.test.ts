@@ -150,32 +150,30 @@ describe('glideTiles', () => {
     );
   });
 
-  it('unclips a masked spotlight while its cover moves', () => {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn(() => ({ matches: false })),
-    );
+  it('does not animate mask or overflow on spotlight containers while the cover moves', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
     const container = document.createElement('div');
     container.innerHTML =
-      '<div data-game-id="g_1"><div class="games-spotlight-media"><span class="game-cover-host"></span></div></div>';
+      '<div data-game-id="g_1"><div class="games-spotlight-media"><span class="game-cover"><span class="game-cover-host"></span></span></div></div>';
     const cell = container.firstElementChild as HTMLElement;
     const media = cell.firstElementChild as HTMLElement;
-    const host = media.firstElementChild as HTMLElement;
+    const cover = media.firstElementChild as HTMLElement;
+    const host = cover.firstElementChild as HTMLElement;
     cell.getBoundingClientRect = vi.fn(() => ({ left: 0, top: 0, width: 400, height: 400 }) as DOMRect);
     host.getBoundingClientRect = vi.fn(() => ({ left: 200, top: 0, width: 200, height: 200 }) as DOMRect);
     media.animate = vi.fn();
+    cover.animate = vi.fn();
     host.animate = vi.fn();
     glideCover(container, new Map([['g_1', { left: 100, top: 0, width: 200, height: 200 } as DOMRect]]), {
       id: 'g_1',
       rect: { left: 100, top: 0, width: 200, height: 200 } as DOMRect,
     });
-    expect(media.animate).toHaveBeenCalledWith(
-      expect.arrayContaining([expect.objectContaining({ maskImage: 'none' })]),
-      expect.anything(),
-    );
+    expect(media.animate).not.toHaveBeenCalled();
+    expect(cover.animate).not.toHaveBeenCalled();
+    expect(host.animate).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves the mask alone when cover geometry has not changed', () => {
+  it('skips animating when cover geometry has not changed', () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({ matches: false })),

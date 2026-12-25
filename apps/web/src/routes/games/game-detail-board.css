@@ -1,9 +1,105 @@
 /* The opened game, copied from docs/design/ux-canvas/project/GamesOpen.dc.html: its ring and tint are the boards'
    aqua --k (:147), and the plays pill takes the board's tag fill (glass.css:89). */
-.games-screen .games-grid [role='gridcell'].is-selected {
+.games-screen .games-grid [role='gridcell'].is-selected,
+.games-screen .games-spotlight-stage {
   --k: var(--aqua-b);
 }
 
-.games-screen .games-plays-pill {
+.games-screen :is(.games-plays-pill, .games-version-pill) {
   background: var(--ogm-glass-card-fill-hi);
+}
+
+.games-screen .games-version-pill {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Both circles keep the board's deep orb shadow, and the X its 2.4 stroke (:149). */
+.games-screen :is(.games-close, .games-settings) {
+  --ogm-component-shadow-soft: var(--ogm-component-orb-shadow);
+}
+
+.games-screen .games-close svg g {
+  stroke-width: 2.4;
+}
+
+/* The action row (GamesOpen.dc.html:76-81): Play and Edit take half each of what the round cog leaves. */
+.games-screen .games-spotlight-actions {
+  position: relative;
+  isolation: isolate;
+}
+
+.games-screen .games-spotlight-actions > :is(.games-play, .games-edit, .games-request) {
+  flex: 1 1 22px;
+  gap: 0;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.games-screen .games-spotlight-actions > .games-play {
+  gap: 10px;
+}
+
+/* Without room for the word (the limit in play-fill.css), the board's triangle sits 1.5 of 24 units right of the middle. */
+@container (max-width: calc(38px + 2.1em)) {
+  .games-screen .games-play > svg {
+    transform: translateX(1.75px);
+  }
+}
+
+.games-screen :is(.games-edit, .games-request) .icon,
+.games-screen :is(.games-edit, .games-request) .icon svg {
+  display: block;
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+/* The request button takes a third pill's share (GamesOpenRequest.dc.html:139-150). */
+.games-screen .games-spotlight-actions > .games-request {
+  --ogm-request-foot: 38px;
+  padding: 0;
+}
+
+.games-screen .games-spotlight-actions > .games-request.is-late {
+  animation: games-request-arrive 0.4s var(--games-ease) backwards;
+}
+
+@keyframes games-request-arrive {
+  from {
+    flex: 0 0 0;
+    margin-left: calc(-1 * var(--row-gap, 10px));
+    opacity: 0;
+  }
+}
+
+@media (orientation: landscape) {
+  .games-screen .games-spotlight-actions > .games-request {
+    --ogm-request-foot: var(--light, 22px);
+  }
+
+  /* The board's lower landscape bar (:85-87). */
+  .app-chrome:has(.games-screen) .studio-logo {
+    top: calc(var(--safe-t) + 13px);
+    height: 34px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 599px) {
+  .games-screen .games-request {
+    --row-gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .games-screen .games-spotlight-actions > .games-request.is-late {
+    animation: none;
+  }
+}
+
+/* The opened cog (Kevin's picture of 2026-12-09): its tiles stand 12px under the row. */
+@media (orientation: portrait) {
+  .games-screen .games-spotlight-copy > .mf-tool {
+    margin-top: 2px;
+  }
 }

@@ -4,6 +4,7 @@ const { upload, post } = vi.hoisted(() => ({ upload: vi.fn(), post: vi.fn() }));
 vi.mock('../build-chat/attachments', () => ({ uploadChatAttachment: upload }));
 vi.mock('../../lib/api/client', () => ({ api: post }));
 
+import { BUG_STILLS } from './bug-capture';
 import { fileBug, REPORT_TEXT_MAX } from './file-bug';
 
 const target = { gameId: 'g1', branchId: 'main' };
@@ -17,11 +18,8 @@ describe('filing a bug from the play menu (#1326)', () => {
 
   it('includes all recent captures in a player report', async () => {
     const report = vi.fn().mockResolvedValue({ reportId: 'report-1' });
-    const captures = [
-      { label: 'Now', image: 'data:image/webp;base64,YWJj' },
-      { label: '−5 s', image: 'data:image/webp;base64,ZGVm' },
-      { label: '−10 s', image: 'data:image/webp;base64,Z2hp' },
-    ];
+    const captures = BUG_STILLS.map(([offset, label]) => ({ label, image: `data:image/webp;base64,${offset}` }));
+    expect(captures).toHaveLength(4);
     await fileBug({ admit: vi.fn(), report }, { ...target, owner: false }, { ...bug, captures });
     expect(report).toHaveBeenCalledWith(expect.objectContaining({ captures }));
   });
@@ -179,7 +177,7 @@ describe('filing a bug from the play menu (#1326)', () => {
     const request = admit.mock.calls[0]![0];
     // Admission makes an `edit:` request's summary the conversation's first message.
     expect(request.idempotencyKey).toBe('edit:bug-a1');
-    expect(request.plan.summary).toBe('Bug: The goblin froze\n\nLog:\ngame g1\nbuild b1');
+    expect(request.plan.scope.included).toEqual([request.plan.summary, 'Log:\ngame g1\nbuild b1']);
     expect(request.plan.title).toBe('Bug: The goblin froze');
     expect(report).toHaveBeenCalledWith({
       text: 'The goblin froze\n\ngame g1\nbuild b1',

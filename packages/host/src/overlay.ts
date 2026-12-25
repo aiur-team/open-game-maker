@@ -11,7 +11,9 @@ import type {
 
 import { actionIcon, actionLabel, iconForWords, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
+import { ControlAreas } from './control-areas.js';
 import { diamondPlaces, observeRaisedRow, pinBottomCentre, placeInDiamond } from './overlay-appearance.js';
+import { createDpad } from './overlay-dpad.js';
 import type { PointerRect } from './pointer-cursor.js';
 import { PointerOverlay } from './pointer-overlay.js';
 import { mountPointerOverlay } from './pointer-overlay-host.js';
@@ -68,7 +70,6 @@ export class TouchOverlay {
   private pointerPaused = false;
   private outsideMenu: HTMLElement[] = [];
   private keepaliveTimer: ReturnType<typeof setInterval> | undefined;
-  private clearDpadPointers: (() => void) | undefined;
   private lastDownTap: number | undefined;
   private buttonResets: (() => void)[] = [];
   private readonly heldButtons = new Set<string>();
@@ -79,9 +80,13 @@ export class TouchOverlay {
   private shortcutDrop: string | undefined;
   private pointer: PointerOverlay | undefined;
   private readonly touches: TouchSurface;
+  private readonly areas: ControlAreas;
 
   constructor(private readonly options: TouchOverlayOptions) {
     this.inputs = options.inputs;
+    /* Which touches the game gets from the host; a pointer set has a touch surface of its own. */
+    const hostTouches = () => this.inputs.controls?.[this.layout]?.touchEvents === true;
+    this.areas = new ControlAreas(options.layer, () => !this.pointer, hostTouches);
     const redraw = (game: GameManifest['inputs']) => this.setInputs(game, this.touch);
     this.placement = new ControllerPlacement(options.layer, options.inputs, redraw, INK);
     this.touch = options.touch;
@@ -222,6 +227,7 @@ export class TouchOverlay {
     this.pointer?.dispose();
     this.deactivate(false);
     this.touches.dispose();
+    this.areas.dispose();
     this.clusterObserver?.disconnect();
     this.hostWindow.removeEventListener('keydown', this.onKeydown);
     this.hostDocument.removeEventListener('gesturestart', this.preventGesture);
@@ -246,6 +252,8 @@ export class TouchOverlay {
     const sided =
       selected?.layout === 'tap' && selected.buttons.some((button) => button.side) ? selected.buttons : undefined;
     if (touchGroups || sided) {
+      const left = sided?.filter((button) => button.side === 'left').length ?? 0;
+      const size = sided && style.rowSize(left, sided.length - left);
       for (const side of ['left', 'right'] as const) {
         const group = (
           sided
@@ -257,13 +265,7 @@ export class TouchOverlay {
         group.forEach(([action, declaration], index) => {
           const button = this.createButton(action, 0, style.EDGE, 2, declaration);
           const physicalSide = this.touchSide === 'left' ? (side === 'left' ? 'right' : 'left') : side;
-          button.dataset.side = physicalSide;
-          button.dataset.ogmSafeSide = physicalSide;
-          button.style.right =
-            physicalSide === 'right'
-              ? `${style.EDGE + ((sided ? group.length : 2) - 1 - index) * style.BUTTON_PITCH}px`
-              : 'auto';
-          button.style.left = physicalSide === 'left' ? `${style.EDGE + index * style.BUTTON_PITCH}px` : 'auto';
+          style.placeInRow(button, physicalSide, index, sided ? group.length : 2, size);
           layer.append(button);
         });
       }
@@ -366,7 +368,6 @@ export class TouchOverlay {
     this.clusterObserver = undefined;
     layer.replaceChildren();
     layer.removeAttribute('data-ogm-mid-controls');
-    this.clearDpadPointers = undefined;
     this.buttonResets = [];
     this.buttonViews = [];
     this.outsideMenu = [];
@@ -545,7 +546,7 @@ export class TouchOverlay {
       if (event.type === 'pointerup')
         travel = Math.max(travel, Math.hypot(event.clientX - startX, event.clientY - startY));
       const tapped = event.type === 'pointerup' && travel <= style.TAP_TRAVEL && this.now() - downAt <= style.TAP_MS;
-      if (tapped && !tap) this.touches.tap(event);
+      if (tapped && !tap && !this.areas.own(event)) this.touches.tap(event);
       if (tapped && tap && !held) {
         if (tapTimer) clearTimeout(tapTimer);
         this.actions[tap] = true;
@@ -581,97 +582,23 @@ export class TouchOverlay {
   }
 
   private createDpad(action: string): HTMLElement {
-    const pad = this.hostDocument.createElement('div');
-    const side = this.touchSide === 'left' ? 'right' : 'left';
-    pad.dataset.stick = action;
-    pad.dataset.dpad = '';
-    pad.dataset.ogmDpad = '';
-    pad.dataset.side = side;
-    pad.dataset.ogmSafeSide = side;
-    pad.setAttribute('role', 'group');
-    pad.setAttribute('aria-label', actionLabel(action));
-    Object.assign(pad.style, {
-      position: 'absolute',
-      left: side === 'left' ? `${style.EDGE}px` : 'auto',
-      right: side === 'right' ? `${style.EDGE}px` : 'auto',
-      bottom: `${style.EDGE}px`,
-      width: '132px',
-      height: '132px',
-      pointerEvents: 'auto',
-      touchAction: 'none',
-    });
-    const directions = [
-      { name: 'up', x: 0, y: -1, left: 44, top: 0, icon: 'jump' },
-      { name: 'left', x: -1, y: 0, left: 0, top: 44, icon: 'left' },
-      { name: 'right', x: 1, y: 0, left: 88, top: 44, icon: 'right' },
-      { name: 'down', x: 0, y: 1, left: 44, top: 88, icon: 'down' },
-    ] as const;
-    const active = new Map<number, (typeof directions)[number] | undefined>();
-    this.clearDpadPointers = () => active.clear();
-    const update = () => {
-      let x = 0,
-        y = 0;
-      for (const direction of active.values()) {
-        if (!direction) continue;
-        x += direction.x;
-        y += direction.y;
-      }
-      this.actions[action] = { x: Math.sign(x), y: Math.sign(y) };
-      this.emit();
-    };
-    for (const direction of directions) {
-      const button = this.hostDocument.createElement('button');
-      button.type = 'button';
-      button.setAttribute('aria-label', `${actionLabel(action)} ${direction.name}`);
-      button.dataset.direction = direction.name;
-      button.innerHTML = TOUCH_ICON_SVG[direction.icon];
-      Object.assign(button.style, {
-        position: 'absolute',
-        left: `${direction.left}px`,
-        top: `${direction.top}px`,
-        width: '44px',
-        height: '44px',
-        padding: '5px',
-        display: 'grid',
-        placeItems: 'center',
-        color: 'white',
-        border: `1px solid ${RIM}`,
-        borderRadius: '6px',
-        background: SURFACE,
-        touchAction: 'none',
-      });
-      button.addEventListener('pointerdown', (event) => {
-        event.preventDefault();
-        if (!this.shown(pad)) return;
-        try {
-          button.setPointerCapture(event.pointerId);
-        } catch {
-          /* Partial pointer capture support. */
-        }
-        active.set(event.pointerId, direction);
+    const { pad, reset } = createDpad({
+      document: this.hostDocument,
+      action,
+      label: actionLabel(action),
+      side: this.touchSide === 'left' ? 'right' : 'left',
+      surface: SURFACE,
+      rim: RIM,
+      createButton: (label) => createHostButton(this.hostDocument, label),
+      shown: (element) => this.shown(element),
+      onDirection: (value) => {
+        this.actions[action] = value;
         this.startKeepalive();
-        update();
-      });
-      button.addEventListener('pointermove', (event) => {
-        if (!active.has(event.pointerId) || !this.shown(pad)) return;
-        const hit = this.hostDocument.elementFromPoint(event.clientX, event.clientY)?.closest('[data-direction]');
-        const next =
-          hit && pad.contains(hit)
-            ? directions.find((item) => item.name === hit.getAttribute('data-direction'))
-            : undefined;
-        if (active.get(event.pointerId) === next) return;
-        active.set(event.pointerId, next);
-        update();
-      });
-      const release = (event: PointerEvent) => {
-        if (!active.delete(event.pointerId) || !this.shown(pad)) return;
-        update();
+        this.emit();
         this.stopKeepaliveIfIdle();
-      };
-      button.addEventListener('pointerup', release);
-      button.addEventListener('pointercancel', release);
-      pad.append(button);
-    }
+      },
+    });
+    this.buttonResets.push(reset);
     return pad;
   }
 
@@ -709,8 +636,8 @@ export class TouchOverlay {
       declaration?.dragStick && this.inputs.actions[declaration.dragStick] === 'stick'
         ? declaration.dragStick
         : undefined;
-    let dragX = 0;
-    let dragY = 0;
+    if (dragStick) button.dataset.dragStick = dragStick;
+    let [dragX, dragY] = [0, 0];
     let dragging = false;
     this.buttonResets.push(() => {
       pointerId = undefined;
@@ -863,6 +790,7 @@ export class TouchOverlay {
     this.pointer?.setOnScreenControls(this.onScreenControls);
     this.pointer?.setEnabled(!hidden);
     const forwards = !this.pointer && this.inputs.controls?.[this.layout]?.touchEvents === true;
+    this.areas.update();
     this.touches.show(forwards && !hidden && this.modality.getSnapshot() === 'touch');
   }
 
@@ -872,11 +800,11 @@ export class TouchOverlay {
   }
 
   private deactivate(emitReset: boolean): void {
-    this.clearDpadPointers?.();
     this.lastDownTap = undefined;
     this.heldButtons.clear();
     this.shortcutDrop = undefined;
     for (const reset of this.buttonResets) reset();
+    this.areas.release();
     let active = false;
     for (const [action, value] of Object.entries(this.actions)) {
       if (typeof value === 'boolean') {

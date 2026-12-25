@@ -53,15 +53,18 @@ function mount(extra: Partial<MountGameFrameOptions> = {}) {
 }
 
 describe('a game that is still running', () => {
-  it.each(['load-stalled', 'first-frame-stalled'])('takes back %s when the lobby answers its room', (code) => {
+  it.each([
+    ['load-stalled', 20_000],
+    ['first-frame-stalled', 60_000],
+  ] as const)('takes back %s when the lobby answers its room', (code, limit) => {
     const { options, shown, talkToRoom } = mount();
     options.onReady?.(manifest, []);
     if (code === 'load-stalled') options.onLoad?.({ t: 'load.progress', payload: progress });
-    vi.advanceTimersByTime(20_000);
+    vi.advanceTimersByTime(limit);
     expect(shown().errorCode).toBe(code);
     talkToRoom();
     expect(shown()).toMatchObject({ bridgeState: 'ready', manifest });
-    vi.advanceTimersByTime(19_999);
+    vi.advanceTimersByTime(limit - 1);
     expect(shown().bridgeState).toBe('ready');
     // Silent again: the guess is as good as before.
     vi.advanceTimersByTime(1);

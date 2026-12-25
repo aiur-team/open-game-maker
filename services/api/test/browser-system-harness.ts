@@ -15,13 +15,14 @@ import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
 import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
+import { browserSystemProduction, closeServer } from './browser-system-production.js';
 import { frameRuntime, publishBrowserSystemBuild, uploadBrowserSystemBuild } from './browser-system-publish.js';
 import { makeApp, makeDeps } from './helpers.js';
 import { browserSystemReviews } from './browser-system-reviews.js';
 
 const run = promisify(execFile);
 
-async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: DirectApiFixture | undefined) {
+async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: DirectApiFixture | undefined, role?: 'prod') {
   if (!directApi) return (await makeApp(deps)).app.fetch;
   // Browser preparation builds the API. Use its executable routes so Playwright does not transform the full API tree.
   const [{ createApp, scanRoutes }, { publicFetch }] = await Promise.all([
@@ -29,7 +30,7 @@ async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: Direct
     import('../dist/app/public-fetch.js'),
   ]);
   const app = createApp(deps);
-  await scanRoutes(app, { deps });
+  await scanRoutes(app, { deps, ...(role ? { role } : {}) });
   return publicFetch(app.fetch, deps.config.internalToken);
 }
 
@@ -52,20 +53,8 @@ export async function startBrowserSystem(
     closing = true;
     try {
       await pendingBuild?.catch(() => undefined);
-      if (gamesServer?.listening) {
-        const closing = new Promise<void>((resolve, reject) =>
-          gamesServer!.close((error) => (error ? reject(error) : resolve())),
-        );
-        gamesServer.closeAllConnections();
-        await closing;
-      }
-      if (server?.listening) {
-        const closing = new Promise<void>((resolve, reject) =>
-          server!.close((error) => (error ? reject(error) : resolve())),
-        );
-        server.closeAllConnections();
-        await closing;
-      }
+      await closeServer(gamesServer);
+      await closeServer(server);
     } finally {
       try {
         deps?.sqlite.close();
@@ -102,6 +91,7 @@ export async function startBrowserSystem(
     const publishBuild = (owner: string) => publishBrowserSystemBuild(deps!, owner);
     return {
       origin: apiOrigin,
+      ...browserSystemProduction(deps, (production) => fixtureFetch(production, directApi, 'prod')),
       setAccountRole(email: string, role: 'admin' | 'player') {
         deps!.sqlite.prepare('UPDATE allowed_users SET role = ? WHERE email = ?').run(role, email);
       },

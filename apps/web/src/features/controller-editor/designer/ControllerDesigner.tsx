@@ -1,3 +1,4 @@
+import { DPAD_ARM_PATH, DPAD_ARMS, DPAD_SIZE } from '@gm/host';
 import type { GameManifest } from '@ogm/contracts/browser';
 import { actionLabel, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
@@ -6,9 +7,10 @@ import { GlassMenu, GlassMenuItem, GlassOrb } from '../../../components/glass';
 import { DesignInspector } from './DesignInspector';
 import {
   addPreset,
-  BASE,
+  baseSize,
   canAdd,
   canBecome,
+  canBecomeDpad,
   controlNames,
   editControl,
   moveControl,
@@ -16,6 +18,7 @@ import {
   removeControl,
   zoneFrom,
   type Design,
+  type DesignControl,
   type Frame,
   type PresetKind,
   type Zone,
@@ -54,7 +57,7 @@ const PRESET_GLYPHS: Record<PresetKind, ReactNode> = {
   ),
 };
 const PRESETS: { kind: PresetKind; label: string; hint: string }[] = [
-  { kind: 'single', label: 'Single', hint: 'One button or joystick' },
+  { kind: 'single', label: 'Single', hint: 'One button, joystick or D-pad' },
   { kind: 'diamond', label: 'Diamond', hint: 'Set of four in a diamond' },
   { kind: 'gamecube', label: 'GameCube', hint: 'Set of four, one larger' },
 ];
@@ -211,28 +214,7 @@ export function ControllerDesigner({
           )}
           {draft && <span className="ogm-design-zone" data-draft style={zoneStyle(draft)} />}
           {design.controls.map((item) => (
-            <span
-              key={item.id}
-              role="img"
-              className="ogm-design-control"
-              data-design-id={item.id}
-              data-type={item.type}
-              data-float={item.float || undefined}
-              data-selected={item.id === selected || undefined}
-              aria-label={`${item.type === 'stick' ? 'Joystick' : 'Button'}${item.action ? `, ${actionLabel(item.action)}` : ''}`}
-              style={
-                {
-                  left: `${item.x * 100}%`,
-                  top: `${item.y * 100}%`,
-                  '--d': BASE[item.type] * item.size,
-                } as CSSProperties
-              }
-            >
-              {item.type === 'stick' && <span className="ogm-design-knob" />}
-              {item.icon && (
-                <span className="ogm-design-icon" dangerouslySetInnerHTML={{ __html: TOUCH_ICON_SVG[item.icon] }} />
-              )}
-            </span>
+            <PlacedControl key={item.id} item={item} selected={item.id === selected} />
           ))}
           {design.groups.map((group) => (
             <span
@@ -305,7 +287,7 @@ export function ControllerDesigner({
           inputs={inputs}
           control={control}
           marking={marking}
-          canBe={(type) => canBecome(design, control.id, type)}
+          canBe={(type) => (type === 'dpad' ? canBecomeDpad(design, control.id) : canBecome(design, control.id, type))}
           takenActions={new Set([...usedActions].filter((action) => action !== control.action))}
           onEdit={(patch) => setDesign((current) => editControl(current, control.id, patch))}
           onMarkArea={() => setMarking(true)}
@@ -316,6 +298,42 @@ export function ControllerDesigner({
         />
       )}
     </div>
+  );
+}
+
+/** One control on the canvas, drawn as play draws it. */
+function PlacedControl({ item, selected }: { item: DesignControl; selected: boolean }) {
+  return (
+    <span
+      role="img"
+      className="ogm-design-control"
+      data-design-id={item.id}
+      data-type={item.type}
+      data-dpad={item.dpad || undefined}
+      data-float={item.float || undefined}
+      data-selected={selected || undefined}
+      aria-label={`${item.dpad ? 'D-pad' : item.type === 'stick' ? 'Joystick' : 'Button'}${item.action ? `, ${actionLabel(item.action)}` : ''}`}
+      style={
+        {
+          left: `${item.x * 100}%`,
+          top: `${item.y * 100}%`,
+          '--d': baseSize(item) * item.size,
+        } as CSSProperties
+      }
+    >
+      {item.dpad ? (
+        <svg className="ogm-design-dpad" viewBox={`0 0 ${DPAD_SIZE} ${DPAD_SIZE}`} aria-hidden="true">
+          {DPAD_ARMS.map((arm) => (
+            <path key={arm} d={DPAD_ARM_PATH} transform={arm} />
+          ))}
+        </svg>
+      ) : (
+        item.type === 'stick' && <span className="ogm-design-knob" />
+      )}
+      {item.icon && (
+        <span className="ogm-design-icon" dangerouslySetInnerHTML={{ __html: TOUCH_ICON_SVG[item.icon] }} />
+      )}
+    </span>
   );
 }
 

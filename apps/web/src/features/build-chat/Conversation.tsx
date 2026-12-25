@@ -1,63 +1,152 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
+import { useTaskLog, useTaskThread } from '../worker-builds/TaskScope';
+import { TicketComposerDock, useReviewLayout } from '../worker-builds/TicketReviewLayout';
 import { AiurComposer } from './AiurComposer';
 import { ChatSignIn } from './ChatSignIn';
 import { ChatCovered } from './stop-composer-voice';
 import { ChatConfirmationContext, type ChatConfirmation } from './useChatConfirmation';
 import './chat.css';
 
+type LogProps = {
+  logClassName?: string;
+  /** The oldest line's key: when it changes, older lines were added above and the reader's place is kept. */
+  firstKey?: string;
+  /** Changes when the creator sends a message and explicitly returns to the bottom of the log. */
+  latestRequest?: number;
+  /** An element id to reveal, including a history row that has yet to be loaded. */
+  jumpTarget?: string;
+  onJumpResolved?(): void;
+  /** Called when the reader nears the top, or the lines do not fill the view, to load older lines. */
+  onNearTop?(): void;
+};
+
+/** A chat's log and message bar. On a task the log follows the task's thread and its open request folds over the bar. */
 export function Conversation({
   children,
-  composer,
-  confirmation,
+  composer: given,
+  confirmation: own,
   beforeComposer,
-  composerVisible = true,
-  logClassName = 'build-chat-messages',
-  firstKey,
-  onNearTop,
-}: {
+  composerVisible: shown = true,
+  ...logProps
+}: LogProps & {
   children: ReactNode;
   composer?: ComponentProps<typeof AiurComposer>;
   /** The chat's sign-in step: it sits above the composer, which keeps its draft and waits for it. */
   confirmation?: ChatConfirmation;
   beforeComposer?: ReactNode;
   composerVisible?: boolean;
-  logClassName?: string;
-  /** The oldest line's key: when it changes, older lines were added above and the reader's place is kept. */
-  firstKey?: string;
-  /** Called when the reader nears the top, or the lines do not fill the view, to load older lines. */
-  onNearTop?(): void;
 }) {
+  const layout = useReviewLayout();
+  const thread = useTaskThread();
   const covered = useContext(ChatCovered);
+  const composerVisible = shown && !covered;
+  const confirmation = own ?? thread?.data.confirmation;
+  // A build's chat on a task reads two conversations. One step confirms the sign-in for both.
+  const asking = [own, thread?.data.confirmation].flatMap((step) => (step?.confirming ? [step] : []));
+  const composer = given && {
+    ...given,
+    ...(thread?.inCall && { voiceTarget: undefined, dictationTarget: given.dictationTarget ?? given.voiceTarget }),
+    ...(covered && { voiceTarget: undefined }),
+    confirmation,
+    sendDisabled: given.sendDisabled || asking.length > 0,
+    isVisible: composerVisible,
+  };
+  const {
+    logClassName = 'build-chat-messages',
+    firstKey,
+    latestRequest,
+    jumpTarget,
+    onJumpResolved,
+    onNearTop,
+  }: LogProps = { ...logProps, ...useTaskLog() };
   const log = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const top = useRef(0);
   const [away, setAway] = useState(false);
+  const lastLatestRequest = useRef(latestRequest);
 
-  const last = useRef({ height: 0, first: firstKey });
+  const last = useRef({ height: 0, view: 0, first: firstKey });
+
+  /* A redraw can land between the reader's scroll and its event (#3719). The browser moves a list up by itself only
+     when its view changes or its content shrinks, so any other move up from where it was left is the reader's. */
+  const noticeReader = (list: HTMLDivElement) => {
+    const { height, view } = last.current;
+    const { scrollHeight, clientHeight, scrollTop } = list;
+    if (!pinned.current || scrollTop >= top.current || clientHeight !== view || scrollHeight < height) return;
+    if (scrollHeight - scrollTop - clientHeight <= 32) return;
+    pinned.current = false;
+    setAway(true);
+  };
+  const leftAt = (list: HTMLDivElement) => {
+    top.current = list.scrollTop;
+    last.current.height = list.scrollHeight;
+    last.current.view = list.clientHeight;
+  };
 
   // Keep the latest message in view while leaving readers free to scroll back; lines added above keep their place.
   useLayoutEffect(() => {
     const list = log.current;
     if (!list) return;
+    noticeReader(list);
+    if (lastLatestRequest.current !== latestRequest) {
+      lastLatestRequest.current = latestRequest;
+      pinned.current = true;
+      setAway(false);
+    }
     if (pinned.current) list.scrollTop = list.scrollHeight;
     else if (firstKey !== last.current.first) list.scrollTop += list.scrollHeight - last.current.height;
-    top.current = list.scrollTop;
-    last.current = { height: list.scrollHeight, first: firstKey };
+    leftAt(list);
+    last.current.first = firstKey;
     if (onNearTop && list.scrollHeight <= list.clientHeight) onNearTop();
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const list = log.current;
-    if (!list || typeof ResizeObserver === 'undefined') return;
-    const resize = new ResizeObserver(() => {
+    if (!list) return;
+    const keepLatest = () => {
+      noticeReader(list);
       if (pinned.current) list.scrollTop = list.scrollHeight;
-      top.current = list.scrollTop;
-    });
-    resize.observe(list);
-    return () => resize.disconnect();
+      leftAt(list);
+    };
+    const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(keepLatest);
+    resize?.observe(list);
+    // Reviews and other asynchronous children render inside the log without resizing its fixed scroll box.
+    const mutations = new MutationObserver(keepLatest);
+    mutations.observe(list, { childList: true, subtree: true, characterData: true });
+    list.addEventListener('load', keepLatest, true);
+    return () => {
+      resize?.disconnect();
+      mutations.disconnect();
+      list.removeEventListener('load', keepLatest, true);
+    };
   }, []);
+  useLayoutEffect(() => {
+    if (!jumpTarget) return;
+    let reached = false;
+    const scroll = () => {
+      if (reached) return;
+      const node = document.getElementById(jumpTarget);
+      if (!node) return;
+      reached = true;
+      // Relinquish the pin before a smooth history jump starts, even before its first scroll event.
+      // A current request outside the log does not change the reader's position in the thread.
+      if (log.current?.contains(node)) pinned.current = false;
+      node.scrollIntoView?.({
+        block: 'center',
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      });
+      onJumpResolved?.();
+    };
+    const frame = requestAnimationFrame(scroll);
+    const observer = new MutationObserver(scroll);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [jumpTarget, onJumpResolved]);
 
   return (
     <>
@@ -73,7 +162,7 @@ export function Conversation({
           // moved then, however far away the latest message now is (#3637).
           const atLatest = list.scrollHeight - list.scrollTop - list.clientHeight <= 32;
           if (atLatest || list.scrollTop !== top.current) pinned.current = atLatest;
-          top.current = list.scrollTop;
+          leftAt(list);
           setAway(!pinned.current);
           if (onNearTop && list.scrollTop < 200) onNearTop();
         }}
@@ -97,21 +186,20 @@ export function Conversation({
       </div>
       {beforeComposer}
       <div style={{ display: composerVisible ? 'contents' : 'none' }}>
-        {confirmation?.confirming && (
-          <ChatSignIn viewerId={confirmation.viewerId!} sends={confirmation.sends} onFinish={confirmation.finish} />
+        {asking[0] && (
+          <ChatSignIn
+            viewerId={asking[0].viewerId!}
+            sends={asking.some((step) => step.sends)}
+            onFinish={(confirmed) => asking.forEach((step) => step.finish(confirmed))}
+          />
         )}
-        {composer && (
-          <div style={{ display: 'contents' }} inert={confirmation?.confirming}>
-            <AiurComposer
-              {...composer}
-              confirmation={confirmation}
-              sendDisabled={composer.sendDisabled || confirmation?.confirming}
-              voiceTarget={covered ? undefined : composer.voiceTarget}
-              isVisible={composerVisible && !covered}
-            />
+        {composer && !layout && (
+          <div style={{ display: 'contents' }} inert={asking.length > 0}>
+            <AiurComposer {...composer} />
           </div>
         )}
       </div>
+      {layout && <TicketComposerDock composer={composer} asking={asking.length > 0} />}
     </>
   );
 }

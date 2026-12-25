@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
-import { publishFrameObjects } from '../../../packages/asset-cdn/src/frame.js';
+import { publishCardFiles, publishFrameObjects } from '../../../packages/asset-cdn/src/frame.js';
 import { publishBuildObjects } from '../../../packages/asset-cdn/src/publish.js';
 import { FsCdnTarget } from '../../../packages/asset-cdn/src/target.js';
 import { checkWorker } from '../tools/check-worker.mjs';
@@ -18,15 +18,15 @@ const sha = (bytes: string | Buffer) => createHash('sha256').update(bytes).diges
 let worker: Awaited<ReturnType<typeof startLocalGamesWorker>>;
 const art = 'x'.repeat(200_000);
 
-function token(seconds: number): string {
-  const claims = { g: 'g1', v: 'b1', u: 'someone', exp: Math.floor(Date.now() / 1000) + seconds };
+function token(seconds: number, g = 'g1', v = 'b1'): string {
+  const claims = { g, v, u: 'someone', exp: Math.floor(Date.now() / 1000) + seconds };
   const body = Buffer.from(JSON.stringify(claims)).toString('base64url');
   return `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`;
 }
 
-const get = (path: string, method = 'GET') =>
+const get = (path: string, method = 'GET', headers = {}) =>
   new Promise<{ status: number; headers: Record<string, unknown>; body: Buffer }>((resolve, reject) => {
-    request(new URL(path, worker.origin), { method, rejectUnauthorized: false }, (response) => {
+    request(new URL(path, worker.origin), { method, headers, rejectUnauthorized: false }, (response) => {
       const chunks: Buffer[] = [];
       response.on('data', (chunk: Buffer) => chunks.push(chunk));
       response.on('end', () =>
@@ -55,6 +55,8 @@ beforeAll(async () => {
     runtimeSource,
     frameFiles,
   });
+  await writeFile(join(build, 'trailer.mp4'), 'a trailer');
+  await publishCardFiles(store, build, [join(build, 'trailer.mp4')]);
   const objects = await Promise.all(
     (await readdir(join(root, 'store'))).map(async (key) => [key, await readFile(join(root, 'store', key))] as const),
   );
@@ -77,6 +79,22 @@ it('serves a published build from R2 to a token of the API, and to nobody else',
 
   for (const bad of ['', `?t=${token(-1)}`, `?t=${token(600)}x`]) expect((await get(`${path}${bad}`)).status).toBe(403);
   expect((await get(`/g/g1/b1/${sha('guess')}.webp?t=${token(600)}`)).status).toBe(404);
+});
+
+// Safari plays a video only from a server that sends it in parts.
+it('serves the trailer of a card whole and in parts', async () => {
+  const file = `${sha('a trailer')}.mp4`;
+  const trailer = async (range?: string, method = 'GET') => {
+    const path = `/card/${file}?t=${token(600, 'card', file)}`;
+    const { status, headers, body } = await get(path, method, range ? { range } : {});
+    expect([headers['content-type'], headers['accept-ranges']]).toEqual(['video/mp4', 'bytes']);
+    return [status, headers['content-range'], headers['content-length'], body.toString()];
+  };
+  expect(await trailer()).toEqual([200, undefined, '9', 'a trailer']);
+  expect(await trailer(undefined, 'HEAD')).toEqual([200, undefined, '9', '']);
+  expect(await trailer('bytes=0-')).toEqual([206, 'bytes 0-8/9', '9', 'a trailer']);
+  expect(await trailer('bytes=2-4')).toEqual([206, 'bytes 2-4/9', '3', 'tra']);
+  expect(await trailer('bytes=-3')).toEqual([206, 'bytes 6-8/9', '3', 'ler']);
 });
 
 // ogm-games-cdn-deploy runs this on a new version's own address, and again on the domain after the switch.

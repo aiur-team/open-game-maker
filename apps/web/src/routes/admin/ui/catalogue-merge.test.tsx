@@ -29,6 +29,10 @@ it('keeps the newer catalogue entries in their original collections and order', 
     'glass-scroll-parallax',
     'glass-activity-banner',
     'glass-task-parts',
+    'glass-task-section',
+    'glass-review-parts',
+    'glass-ticket-parts',
+    'glass-trailer',
   ]);
   expect(entries('modals')).toEqual(['glass-dialog', 'glass-sheet', 'glass-save-slots', 'glass-menu']);
   expect(entries('navigation')).toEqual([

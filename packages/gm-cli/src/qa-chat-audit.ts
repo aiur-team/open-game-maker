@@ -152,8 +152,10 @@ export async function chatWorkSnapshot(database: string, repos: readonly string[
           '.[] | select(has("pull_request") | not) | .number',
         ],
         { timeout: 30_000, maxBuffer: 1_000_000 },
-      ).catch(() => {
-        throw new Error('could not read the tracker issue IDs');
+      ).catch((error: Error & { stderr?: string }) => {
+        /* GitHub's own words: a used-up limit reads like a broken chat otherwise. */
+        const reason = (error.stderr?.trim() || error.message).split('\n')[0]!.slice(0, 160);
+        throw new Error(`could not read the tracker issue IDs (${reason})`);
       });
       return stdout
         .split(/\s+/u)

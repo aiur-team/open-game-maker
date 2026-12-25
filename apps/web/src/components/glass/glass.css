@@ -419,8 +419,6 @@
   height: var(--ogm-pill-md);
   padding: 0 16px;
   border: 1px solid var(--ogm-ink-rule);
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  box-shadow: var(--ogm-component-shadow-soft);
   border-radius: var(--ogm-radius-md);
   color: var(--ogm-ink-ink);
   background: var(--ogm-component-field-fill);
@@ -1261,8 +1259,7 @@ div.ogm-choice-picture {
 .ogm-choice-picture:disabled {
   cursor: default;
 }
-.ogm-choice-picture::before,
-.ogm-glass-note-field::before {
+.ogm-choice-picture::before {
   position: absolute;
   inset: 0;
   content: '';
@@ -1320,6 +1317,7 @@ div.ogm-choice-picture {
   padding: 8px;
   border-radius: var(--ogm-radius-lg);
   background: var(--ogm-component-field-fill);
+  box-shadow: inset 0 0 0 1px var(--ogm-ink-rule);
 }
 .ogm-note-text {
   display: grid;
@@ -1431,7 +1429,6 @@ div.ogm-choice-picture {
 .ogm-glass-select.ogm-select-with-avatar {
   box-sizing: border-box;
   height: var(--ogm-pill-md);
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
 }
 .ogm-glass-select.ogm-select-with-avatar > select {
   min-width: 0;

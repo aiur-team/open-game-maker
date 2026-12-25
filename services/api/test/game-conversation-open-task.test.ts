@@ -11,7 +11,7 @@ import { APOLOGY } from '../src/game-conversation/headless.js';
 import { beginTurn } from '../src/game-conversation/store.js';
 import { resumeTaskAnswers, STOP_FAILED_TEXT, TASK_LIMIT_TEXT } from '../src/game-conversation/task-turns.js';
 import { ids, insertJob, NOW, plan } from './budget/fixture.js';
-import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
+import { asUser, installUsers, makeApp, makeDeps, seedAccounts, type TestUser } from './helpers.js';
 
 const job = 'j_18000000-0000-4000-8000-000000000002';
 const ticket = { repo: 'example/games', issue: 42 };
@@ -50,10 +50,12 @@ async function setup(
   };
   deps.registry.workRunner = runner as unknown as WorkRunner;
   if (filing === 'filed') createWorkEventLog(deps.db).record(ticket, 'ticket.queued', { key: 'intake-42' });
-  installUsers(deps, [
+  const users: TestUser[] = [
     { kind: 'user', userId: ids.creator, platformRole: 'none', capability: 'creator', email: 'owner@example.test' },
     { kind: 'user', userId: ids.admin, platformRole: 'admin', capability: 'creator', email: 'admin@example.test' },
-  ]);
+  ];
+  installUsers(deps, users);
+  seedAccounts(deps, users);
   const { app } = await makeApp(deps);
   const post = (body: object, headers: Record<string, string> = asUser(ids.creator)) =>
     app.request(`/api/v1/jobs/${job}/chat`, {
@@ -234,6 +236,22 @@ it('says so when no answer could be made or the day’s answers are used up', as
   await send(question);
   await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', TASK_LIMIT_TEXT]));
   expect(answer).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ['the instance’s owner', ids.creator],
+  ['an admin', ids.admin],
+])('never runs out of answers for %s, and lets a page that sends by itself wait', async (_name, user) => {
+  const { deps, post, send, chat } = await setup(vi.fn().mockResolvedValue({ reply: 'Yes.' }));
+  Object.assign(deps.config, { instanceOwnerId: ids.creator, gameConversationDailyTurns: 1 });
+  deps.db.update(schema.games).set({ ownerId: user }).run();
+  for (let sent = 0; sent < 20; sent += 1) await send(`m${sent}`, user);
+  const refused = await post({ text: 'm20' }, asUser(user));
+  expect(refused.status).toBe(429);
+  expect(await refused.json()).toEqual({ error: 'rate_limited', details: { resetsAt: expect.any(String) } });
+  const said = (actor: string) => chat().filter(([by]) => by === actor);
+  await vi.waitFor(() => expect(said('agent')).toEqual(Array(20).fill(['agent', 'Yes.'])));
+  expect(said('creator')).toHaveLength(20);
 });
 
 it('leaves a message from anyone but the owner to the worker', async () => {

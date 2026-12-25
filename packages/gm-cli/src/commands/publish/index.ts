@@ -63,6 +63,7 @@ import {
   publishSourceIntegrityProblem,
 } from '../../publish-overlay.js';
 import { coreOf } from '../../publish-core.js';
+import { assertPublishAppAbilities } from '../../publish-app-abilities.js';
 import { createPublishMetadataSnapshot, stagePublishMetadata } from '../../stage-game-manifest.js';
 import { stageMiniForPublish } from '../../handheld/publish-step.js';
 import { assertForkBuildOutput, assertRegularBuildFiles, forkBuildRecipe, readGamePackage } from '../../fork-build.js';
@@ -187,9 +188,8 @@ export const command: GmCommand = {
     for (const name of ['OGM_PUBLISH_BUILD_TIMEOUT_MS', 'OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS'] as const)
       if (env[name] < 1)
         throw new UsageError(`${name} must be positive`, 'set a positive millisecond value in api.env');
-    if (!env.OGM_INTERNAL_TOKEN) {
+    if (!env.OGM_INTERNAL_TOKEN)
       throw new UsageError('no internal token', 'set OGM_INTERNAL_TOKEN in ~/.config/ogm/env/api.env');
-    }
     const token = env.OGM_INTERNAL_TOKEN;
     let api = typeof flags.api === 'string' ? flags.api : '';
     if (!api) {
@@ -197,9 +197,7 @@ export const command: GmCommand = {
       api = `http://127.0.0.1:${env.OGM_API_PORT}`;
     }
     api = api.replace(/\/+$/, '');
-    const say = (line: string) => {
-      if (!ctx.json) ctx.out(line);
-    };
+    const say = (line: string) => (ctx.json ? undefined : ctx.out(line));
     const facts = await readFacts(api, token, slug, request);
     const standalone = facts.repoPath === ROOT_GAME_PATH;
     if (flags['dry-run'] === true) {
@@ -396,9 +394,8 @@ export const command: GmCommand = {
       const sourceDirectory = join(work, facts.repoPath);
       const game = join(sourceDirectory, overlay);
       if (overlay) assertForkBuildOutput(sourceDirectory, game);
-      if (!existsSync(join(game, 'package.json'))) {
+      if (!existsSync(join(game, 'package.json')))
         throw new CommandError(`${overlay || facts.repoPath || '.'} has no package.json in ${checkout} at ${commit}`);
-      }
       const recipe = forkBuildRecipe(overlay ? game : work, game);
       const manager = recipe?.packageManager ?? 'pnpm';
       let storePath: string | undefined;
@@ -724,6 +721,8 @@ export const command: GmCommand = {
         await record(checks);
         throw new CommandError(problems[0]!);
       }
+      const appCheck = { env: ctx.env, home, fallbackOrigin: env.OGM_APP_ORIGIN, checks, failCheck };
+      await assertPublishAppAbilities(join(productionSnapshot, 'manifest.json'), appCheck);
 
       await stageMiniForPublish({
         snapshot: productionSnapshot,

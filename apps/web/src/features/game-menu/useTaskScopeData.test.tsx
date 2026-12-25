@@ -11,7 +11,7 @@ it('loads round history without requesting an owner-only ledger for other creato
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const { result, unmount } = renderHook(() => useTaskScopeData([], { gameId: 'g', ticket: '1' }, 'u', true, false), {
+  const { result, unmount } = renderHook(() => useTaskScopeData({ gameId: 'g', ticket: '1' }, 'u', true, false), {
     wrapper,
   });
   await waitFor(() => expect(result.current.historyLoading).toBe(false));
@@ -45,7 +45,7 @@ it('hides cached ledger answers as soon as command access is revoked', () => {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const { result, rerender, unmount } = renderHook(
-    ({ allowed }) => useTaskScopeData([], { gameId: 'g', ticket: '1' }, 'u', true, allowed),
+    ({ allowed }) => useTaskScopeData({ gameId: 'g', ticket: '1' }, 'u', true, allowed),
     { wrapper, initialProps: { allowed: true } },
   );
   expect(result.current.history.map((item) => item.id)).toContain('answer:secret');

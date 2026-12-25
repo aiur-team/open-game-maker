@@ -40,7 +40,7 @@ test.describe('the arena of a game without placement', () => {
       await button('Edit').click();
       await expect(slider('Health')).toHaveValue('40');
       const ended = [{ phase: 'reset', layout: changed }, { phase: 'close' }];
-      expect(await game(page)).toMatchObject({ mode: 'edit', arena: [{ phase: 'play' }, ...ended] });
+      await expect.poll(() => game(page)).toMatchObject({ mode: 'edit', arena: [{ phase: 'play' }, ...ended] });
 
       await button('Reset').click();
       await expect(slider('Health')).toHaveValue('10');

@@ -20,6 +20,8 @@ export type WorkFacts = {
   reasons: string[];
   outcome?: WorkOutcome;
   pr?: { number: number; merged: boolean; mergedAt?: string };
+  /** The ticket's title now; the worker of a bug report shortens it first (#4106). */
+  title?: string;
   updatedAt: string;
 };
 

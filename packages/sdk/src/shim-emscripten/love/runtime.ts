@@ -1,4 +1,4 @@
-import type { GameManifest, HostApi, TextEntryOptions } from '@ogm/contracts';
+import type { GameManifest, HostApi } from '@ogm/contracts';
 
 import { bootExternalGame, type ExternalGameOptions } from '../../external/boot.js';
 import { connectExternalPointer, createDomPointerSink } from '../../external/pointer.js';
@@ -10,7 +10,8 @@ import type { EmscriptenPrebuiltConfigV1 } from '../config.js';
 import { bootEmscripten } from '../runtime.js';
 import { lovePointerMarker } from './config.js';
 import { trackLoveControls } from './controls.js';
-import { listenLoveRequests } from './messages.js';
+import { isPress } from '../prebuilt-keys.js';
+import { listenLoveRequests, type LoveTextInput } from './messages.js';
 
 /** The part of the frame that host positions refer to. The canvas also stays clear of a phone's safe insets. */
 function hostArea({ fit, minLogical }: GameManifest['presentation']) {
@@ -23,13 +24,36 @@ function hostArea({ fit, minLogical }: GameManifest['presentation']) {
   );
 }
 
+/** What the game's own requests reach while it runs, and whether it is taking text. */
+type LoveHostLink = { external?: HostApi['external']; controls?: HostApi['controls']; typing: boolean };
+
+function listenRequests(
+  link: LoveHostLink,
+  sets: object,
+  textInput: LoveTextInput | undefined,
+  receive: NonNullable<Parameters<typeof listenLoveRequests>[3]>,
+) {
+  return listenLoveRequests(
+    window,
+    link.external,
+    textInput,
+    (request) => {
+      link.typing = request.enabled;
+      receive(request);
+    },
+    (name) => {
+      if (name === 'none' || Object.hasOwn(sets, name)) link.controls?.set({ layout: name });
+    },
+  );
+}
+
 /** Boot a staged LÖVE game with the shared external lifecycle and pointer transport. */
 export async function bootLoveGame(options: {
   config: EmscriptenPrebuiltConfigV1;
   manifest: GameManifest;
   build: ExternalGameOptions['build'];
   hostOrigin?: string;
-  textInput?: TextEntryOptions;
+  textInput?: LoveTextInput;
 }) {
   const { config } = options;
   const canvas = document.getElementById(config.canvasId);
@@ -39,20 +63,19 @@ export async function bootLoveGame(options: {
   const loveControls = trackLoveControls(sets);
   const hasPointer = Object.values(sets).some((set) => set.pointer);
   const hasTouch = Object.values(sets).some((set) => set.touchEvents);
-  let externalHost: HostApi['external'];
-  let typing = false;
+  const link: LoveHostLink = { typing: false };
+  let entryHost: (() => HostApi['textEntry']) | undefined;
+  let usesPad = false;
   const adapter = createEmscriptenGameAdapter(config, manifest, (raw, host, bootOptions) =>
     bootEmscripten(raw, host, {
       ...bootOptions,
-      listenTextInput: (receive) =>
-        listenLoveRequests(window, externalHost, options.textInput, (request) => {
-          typing = request.enabled;
-          receive(request);
-        }),
+      listenTextInput: (receive) => listenRequests(link, sets, options.textInput, receive),
       onTextInputActive: loveControls.setTextInputActive,
+      hostTextEntry: () => entryHost?.(),
+      usesPad: () => usesPad,
     }),
   );
-  adapter.input.types = (event) => typing && typedKey(event) !== undefined;
+  adapter.input.types = (event) => link.typing && typedKey(event) !== undefined;
   const start = adapter.start;
   const dispose = adapter.dispose;
   let stopPointer: (() => void) | undefined;
@@ -62,7 +85,9 @@ export async function bootLoveGame(options: {
   if (hasPointer) canvas.setAttribute(lovePointerMarker, '');
   adapter.start = (context) => {
     if (context.host.controls) stopControls = loveControls.attach(context.host.controls);
-    externalHost = context.host.external;
+    link.external = context.host.external;
+    link.controls = context.host.controls;
+    entryHost = () => context.host.textEntry;
     return start(context);
   };
   adapter.dispose = () => {
@@ -74,7 +99,9 @@ export async function bootLoveGame(options: {
       try {
         dispose();
       } finally {
-        externalHost = undefined;
+        link.external = undefined;
+        link.controls = undefined;
+        entryHost = undefined;
         try {
           stopControls?.();
         } finally {
@@ -93,6 +120,11 @@ export async function bootLoveGame(options: {
       ...(options.hostOrigin ? { hostOrigin: options.hostOrigin } : {}),
     });
     if (disposed) throw new Error('LÖVE game stopped during startup');
+    // The engine gets each action alone. Only the frames still say what the player pressed it with.
+    runtime.onStep((_dt, frames) => {
+      for (const { actions, source } of frames)
+        if (Object.values(actions).some(isPress)) usesPad = source === 'gamepad';
+    });
     if (hasPointer || hasTouch) {
       const area = () => hostArea(manifest.presentation);
       stopPointer = connectExternalPointer(runtime, {

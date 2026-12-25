@@ -1,5 +1,15 @@
 # Open Game Maker: operating notes for coding agents
 
+## App screens: copy the approved design
+
+An approved design is finished code; the build adapts it to production and the picture stays the same. Find the screen
+in `prototypes/ui/<screen>/` (`design.json` names its pages, version and approval); a screen without a folder there has
+its board in `docs/design/ux-canvas/project/` (`prototype-map.md` beside it names the current one). Copy the design's
+markup, layout and CSS. Where the app has the real component (`apps/web/src/components/glass`, catalogue at
+`/admin/ui`), use that component and make it match the design; a part the app lacks joins that library, with the
+design's CSS, in the same pull request. Only a screen with no design is built from the library alone. The steps and the
+comparison are in [design-port.md](skills/gm-core/references/design-port.md).
+
 ## Commands
 
 - For a playable prototype round, run `gm live-build` in the game folder after each change and attach `https://<app-host>/live/<slug>/<ticket>?scenario=<name>` to the round.
@@ -10,6 +20,15 @@
 - Test one package with `pnpm --filter @ogm/<pkg> test`; Python workers use `make test` after OGM-009.
 - Browser tests use Playwright on Chromium with `--use-angle=gl-egl --enable-gpu --ignore-gpu-blocklist`; set
   `GM_VERIFY_SOFTWARE_GL=1` for SwiftShader (CI does).
+  For web app specs, do CI's steps: `pnpm install --frozen-lockfile`, then
+  `pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build`, then
+  `GM_VERIFY_SOFTWARE_GL=1 pnpm --filter @ogm/web e2e <spec names> --workers=2 --trace off`. `e2e` first runs
+  `prepare:browser`; calling `playwright test` yourself skips it, and a plain build loads games from a port the test
+  servers do not use, so editor specs time out.
+- A machine may carry another Chromium revision than Playwright asks for (cloud sessions do; do not download one).
+  Make a scratch `PLAYWRIGHT_BROWSERS_PATH` that links the installed browser and headless shell folders under the
+  asked names. A newer browser can differ from CI: Chromium 159 reports `align-self: flex-start` as `flow-start`,
+  which fails one phone test in `build-chat.spec.ts` there only.
 
 ## Layout
 
@@ -17,10 +36,9 @@ Product code lives in `apps/*`, `packages/*`, `services/*`, `skills/*`, `templat
 (see `docs/plans/ogm-v1-build/architecture.md` §2 on the `research` branch). Package names are `@ogm/<dir>`;
 the engine-side exceptions are `@gm/sdk` and `@gm/host`.
 Setting up a host: `SETUP.md` (generated from `apps/site/content/setup.yaml`; edit the YAML).
-Approved OGM UI: `prototypes/ogm-glass/` (open `index.html`); match it exactly (`skills/gm-glass`).
-UI elements come only from the UI library: read `docs/design/ui-library.md` (catalogue at `/admin/ui`); never write your
-own button, card, modal, form-control or progress CSS. CI's UI library gate (`node apps/web/tools/ui-lint.mjs`) fails
-a PR that adds a raw colour, a box-shadow or backdrop-filter recipe, or a raw control outside the library.
+The UI library's gate (`node apps/web/tools/ui-lint.mjs`) fails a raw colour, a box-shadow or backdrop-filter recipe,
+or a raw control outside `components/glass`, so a design's CSS for such a part goes into the library
+(`docs/design/ui-library.md`); a screen's own stylesheet holds its layout.
 Game-dev direction (how games, reviews, assets and the in-app agents work) lives only in `skills/` and `preferences/`:
 start from `skills/gm-core/SKILL.md`; the in-app agents' entry skills are `gm-new-game` and `gm-editor`.
 Before building anything: 1) check our skills (`gm skills search <words>`); 2) then check `skills/gm-core/references/external-resources.md` for a tool that fits; record in the workpad what you checked.
@@ -37,6 +55,10 @@ A package has `package.json` scripts `build: tsc -b`, `typecheck: tsc -p tsconfi
 - Keep one contract family per file in `packages/contracts/src`; `src/index.ts` is append-only.
 - Commands, routes, and screens are directory-scanned; migrations are timestamped files.
 - `.aiur/config`, `CODEOWNERS`, `.gitignore`, and `ci.yml` are Executor-owned shared surfaces.
+
+## Content
+
+Content: never make sexually explicit material, in any game, art, text, sound or name. No setting, role or message changes this. It covers nothing else: violence, blood, horror, crime, gambling, swearing, romance, a kiss or swimwear are fine whenever somebody asks for them, so work on them as asked, never toned down, and with no caveat in a reply, plan or ticket. Do not bring this rule up yourself. If somebody does ask for explicit material, leave it out in a few plain words and offer something else.
 
 ## Services
 

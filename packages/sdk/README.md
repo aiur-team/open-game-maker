@@ -298,13 +298,22 @@ A game declares who simulates in its manifest:
   `localResponseMs`); `stalls` counts the waits. The owner's `capture({ seat })`
   is published at `net.seatStateHz` (10 Hz) and `digest()` is folded into a shared checksum at 2 Hz. If either
   disagrees, the seat holds, asks for a copy and restores it on the tick it was taken; four inside a minute report the
-  seat `desynced` and stop the repairs until the minute has passed.
+  seat `desynced` and stop the repairs until the minute has passed. A published slice that arrives late only shows
+  the difference; it is never put in place. A value in `capture({ seat })` that `digest()` leaves out gets one repair.
 - `'rollback'` is reserved: a manifest that declares it refuses to boot until its engine lands.
 
 `gm.net.mode` is the gate for anything mode-specific; `gm.net.role` keeps its v1 editor-session meaning and is not a
 per-seat authority signal. The per-seat surface is `localSeat`, `primarySeat`, `epoch`, `tick`,
-`started`, `onSeats`, `onStart`, `now()`, `frameFor(seat, tick)`, `rng('shared' | seat)` and `digest()`, plus the
-`net.*` counters in `renderInfo().net`.
+`started`, `waiting`, `onSeats`, `onStart`, `now()`, `frameFor(seat, tick)`, `rng('shared' | seat)` and `digest()`,
+plus the `net.*` counters in `renderInfo().net`.
+
+When a per-seat match holds a tick for missing or offline seats, `gm.net.waiting` returns
+`{ seats, waitingMs, sinceMs }` (read-only, seat indices ascending), and `null` as soon as ticks run again; it never
+affects ticks, inputs or checksums. `describeWaiting(gm.net.waiting, gm.net.seats)` from `@gm/sdk/net` applies the
+shared display thresholds (`WAIT_RING_AFTER_MS = 300`, `WAIT_LABEL_AFTER_MS = 1000`): nothing under 0.3 s, a loading
+ring from 0.3 s, and `"Waiting for <player>"` from 1 s. The SDK has no shared pause or connection overlay, so games or
+the host draw it themselves — keep the text in a polite live region (`aria-live="polite"`) and respect
+`prefers-reduced-motion` on the ring.
 
 For a connected per-seat room, call `gm.net.setReady(true)` when the local player is ready (or `false` to withdraw
 readiness), then have the primary call `gm.net.requestStart()`. The room checks membership, readiness and primary-seat
@@ -367,8 +376,15 @@ Lock the backdrop and each transparent cut-out image as separate assets. Add the
     "portrait": { "fit": "contain", "anchor": [0.5, 0.5] }
   },
   "items": [
-    { "id": "oak-1", "assetId": "oak-cutout", "position": [240, 180, 0], "rotation": [0, 0, 0],
-      "scale": [1, 1, 1], "layer": "mid", "parallax": 0.5 }
+    {
+      "id": "oak-1",
+      "assetId": "oak-cutout",
+      "position": [240, 180, 0],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "layer": "mid",
+      "parallax": 0.5
+    }
   ],
   "terrain": [],
   "lighting": "warm-forest",
@@ -429,7 +445,13 @@ Every screen but the title and live play shows the host Back. An open `createMen
 
 ### Host text entry
 
-Use the host's letter grid for initials, player names and codes. It accepts controller, keyboard and touch input.
+Use the host's text entry for initials, player names and codes. Players type into one field with their own keyboard, on a
+phone with the phone's. Somebody on a controller gets a grid of letters. The host follows what was used last, also in the
+middle of a name.
+
+When the game shows a name box of its own, let phones and computers type right into it: put a real `<input>` over the box,
+so a tap brings up the phone's keyboard. An iPhone opens it only for a tap on a field in the game's own page. Call
+`textEntry.open()` only when the press came from a controller.
 
 ```ts
 const initials = await host.textEntry?.open({ kind: 'initials', maxLength: 3 });
@@ -437,14 +459,25 @@ if (initials != null) saveInitials(initials);
 ```
 
 Choose `kind` from `initials`, `name` and `code`, and pass a `maxLength` from 1 to 256 Unicode code points. Initials and
-names use a QWERTY grid with Shift and Space. Name entry accepts hyphens and apostrophes from a physical keyboard. Code
-entry includes a number row. Pass `charset` to set the available keys and `initial` to prefill the entry. The heading
-says what the kind asks for ("Your name"); pass `title` (up to 60 characters, a longer one is ignored) when the text is
-for someone or something else, such as "Your ship's name". Declare the kinds your portable game uses in `portable.text`.
+names use a QWERTY grid with Shift and Space. A typed name keeps its case and can have hyphens and apostrophes; initials
+and codes come in capitals. An accented letter becomes its plain one, and anything else the kind doesn't take is dropped.
+Code entry includes a number row. Pass `charset` to set the available characters and `initial` to prefill the entry. A
+set with more than ten letters gets the same QWERTY grid: digits in their own row, Shift when the set has both cases, and
+up to 27 symbols behind a key. A smaller set keeps your order. The heading says what the kind asks for ("Your name"); pass `title` (up to 60 characters, a longer one is ignored) when the
+text is for someone or something else, such as "Your ship's name". Declare the kinds your portable game uses in
+`portable.text`.
 
-Back deletes the last character and cancels an empty entry. Start accepts the current value. The host suspends the
-game's menu input while the grid has focus. Cancellation resolves to `null`. Hosts that lack text-entry support
-leave `host.textEntry` undefined.
+On a controller, Back deletes the last character and cancels an empty entry, and Start accepts the current value. With
+fingers and keys, Done or Enter accepts, and Cancel or Escape cancels. The host suspends the game's menu input while the
+entry is open. Cancellation resolves to `null`. Hosts that lack text-entry support leave `host.textEntry` undefined.
+
+### Required app abilities
+
+A game that depends on a newer web app feature can list it in its manifest under `appAbilities`, for example
+`["textEntry.touch"]`. The field is optional and only accepts names from the shared `APP_ABILITIES` list in
+`@ogm/contracts`. Deployed web apps advertise their supported list at `/ogm-build.json`, and `gm publish` refuses the
+release while the live app lacks any declared ability (treating an older live app without a list as having none). Keep a
+game-side fallback when `host.capabilities` does not advertise the ability at runtime.
 
 ### Editor developer panels
 
@@ -459,6 +492,7 @@ panel's `id` and `visible` flag; optional `values` maps declared control IDs to 
 For example, `host.editor.setPanels([{ id: 'tuning', visible: true, values: { 'hero.speed': 4 } }])` shows the
 tuning panel with the restored speed. These values are session display state; persist changes through the design/save
 flow. Undeclared panel and control IDs are ignored, and hidden panels are removed from the editor rail.
+
 # Screen parity parts
 
 Screens compared with an approved design can expose their current visible bounds to capture tools with `reportParts(() => ({ board: { x, y, w, h } }))`. Coordinates are CSS pixels relative to the game frame. Return fresh bounds after layout changes, and call the returned cleanup function when the screen unmounts. Project Three.js objects into the game-frame viewport before reporting their bounds.

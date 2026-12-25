@@ -10,13 +10,18 @@ export function isPublicApiRequest(config: AppDeps['config'], requestUrl: string
   return !!config.publicApiOrigin && new URL(requestUrl).host === new URL(config.publicApiOrigin).host;
 }
 
+/** What goes before the path of a picture. Prod serves none itself: its addresses are complete (#3723). */
 export function publicResourceRoot(config: AppDeps['config'], request: Request): string {
-  return isPublicApiRequest(config, request.url) ? config.publicApiOrigin! : '';
+  return !config.production && isPublicApiRequest(config, request.url) ? config.publicApiOrigin! : '';
 }
 
 /** Preserve the origin of the same-origin preview proxy in absolute media links. */
 export function resourceOrigin(config: AppDeps['config'], request: Request): string {
-  if (isPublicApiRequest(config, request.url)) return config.publicApiOrigin!;
+  return isPublicApiRequest(config, request.url) ? config.publicApiOrigin! : appPageOrigin(config, request);
+}
+
+/** The app a page link leads back to: the preview the request came from, otherwise the public app. */
+export function appPageOrigin(config: AppDeps['config'], request: Request): string {
   const url = new URL(request.url);
   const host = request.headers.get('x-forwarded-host');
   const preview = config.previewOrigins?.find((origin) => {

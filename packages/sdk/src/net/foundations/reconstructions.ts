@@ -1,10 +1,20 @@
 /**
  * What a seat reconstructed for every other seat at each publish tick, kept so a published slice that arrives after
  * its tick can be compared with the reconstruction it would replace. Restoring an older slice that was already right
- * would undo every input stepped since, so only a slice that disagrees is applied.
+ * would undo every input stepped since, and so would one that disagrees: that one only shows that a repair is needed.
  */
 
 const HISTORY_TICKS = 120;
+
+/** A `net.state` message: what `seat` publishes about its own board, `to` one recipient if the game has a `view`. */
+export interface SeatState {
+  epoch: string;
+  seat: number;
+  seq: number;
+  tick: number;
+  to?: number;
+  data: string;
+}
 
 export class Reconstructions {
   private readonly held = new Map<number, Map<number, unknown>>();

@@ -53,7 +53,7 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_GAME_CONVERSATION_DAILY_TURNS',
     unit: 'api',
     kind: 'int',
-    doc: 'answered chat turns per user per 24 hours (default 200)',
+    doc: 'answered chat turns per user per 24 hours, except the instance owner and admins (default 200)',
   },
   { name: 'OGM_WORK_RUNNER', unit: 'api', kind: 'string', doc: 'github (label queue, default) or aiur dispatch' },
   {
@@ -74,5 +74,11 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'secret',
     prod: true,
     doc: 'HMAC key (32+ bytes) for CDN play tokens; the games Worker holds the same value as PLAY_TOKEN_SECRET',
+  },
+  {
+    name: 'OGM_GAMES_CDN_ORIGIN',
+    unit: 'api',
+    kind: 'url',
+    doc: "studio: the games Worker, which serves the pictures and trailers of the games list (unset: this host's games origin)",
   },
 ];

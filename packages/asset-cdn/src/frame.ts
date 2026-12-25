@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { extname, join, posix } from 'node:path';
 
-import { CdnPublishError, entryKey, firstReadable, referencedObjects, type PlanEntry } from './publish.js';
+import {
+  CdnPublishError,
+  entryKey,
+  firstReadable,
+  referencedObjects,
+  uploadAndVerify,
+  type PlanEntry,
+} from './publish.js';
 import type { CdnTarget } from './target.js';
 
 /**
@@ -109,6 +116,31 @@ export function frameObjects(runtimeSource: string): { runtime: FrameObject; ent
   };
 }
 
+/** Adds to the keys that this build keeps in the store. */
+async function keepWithBuild(buildRoot: string, keys: readonly string[]): Promise<void> {
+  const before = await readFile(join(buildRoot, FRAME_FILE), 'utf8').catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
+    throw error;
+  });
+  const all = new Set([...keys, ...before.split('\n').filter(Boolean)]);
+  await writeFile(join(buildRoot, FRAME_FILE), `${[...all].join('\n')}\n`);
+}
+
+/** Uploads what a game's card shows (#3723), unless the store has it from the build, and returns the keys. */
+export async function publishCardFiles(target: CdnTarget, buildRoot: string, files: readonly string[]) {
+  const objects = await Promise.all(
+    files.map(async (file) => {
+      const bytes = await readFile(file);
+      const hash = sha256(bytes).toString('hex');
+      return { key: `${hash}${extname(file)}`, sha256: hash, bytes: bytes.length, files: [file] };
+    }),
+  );
+  await uploadAndVerify(target, objects);
+  const keys = objects.map(({ key }) => key);
+  await keepWithBuild(buildRoot, keys);
+  return keys;
+}
+
 async function putVerified(target: CdnTarget, { key, bytes }: FrameObject): Promise<void> {
   const hash = sha256(bytes).toString('hex');
   const present = async () => {
@@ -137,22 +169,16 @@ function framePaths(entry: PlanEntry): string[] {
 const REWRITABLE = /\.(?:html|js|mjs|css|json|svg)$/u;
 const PLAN = 'assets/cache-plan.json';
 
-/**
- * Uploads everything a frame needs besides the build's own objects: the runtime, the entry, the cache plan, the files
- * `frameFiles` rewrites or adds, the list that says which object answers which path, and last the build's ref.
- */
-export async function publishFrameObjects(
-  target: CdnTarget,
-  buildRoot: string,
-  build: {
-    gameId: string;
-    buildId: string;
-    manifest: string;
-    runtimeSource: string;
-    sharedRoot?: string;
-    frameFiles: (gameId: string, buildId: string, texts: ReadonlyMap<string, Buffer>) => FrameFile[];
-  },
-): Promise<BuildRef & { key: string }> {
+type FrameBuild = {
+  gameId: string;
+  buildId: string;
+  runtimeSource: string;
+  sharedRoot?: string;
+  frameFiles: (gameId: string, buildId: string, texts: ReadonlyMap<string, Buffer>) => FrameFile[];
+};
+
+/** Which object answers each path of a build, the objects that are not the build's own, and the build's plan. */
+async function frameList(buildRoot: string, build: FrameBuild) {
   const plan = await readFile(join(buildRoot, PLAN));
   const { entries } = JSON.parse(plan.toString('utf8')) as { entries: PlanEntry[] };
   const stored = new Map(referencedObjects(entries, buildRoot, build.sharedRoot).map((object) => [object.key, object]));
@@ -179,6 +205,55 @@ export async function publishFrameObjects(
     files[path] = { key, bytes: bytes.length, ...(integrity ? { integrity } : {}) };
     objects.push({ key, bytes });
   }
+  return { files, objects, entry, entries };
+}
+
+/** What a device that holds one version of a game downloads for the next one. */
+export type UpdateReport = {
+  files: number;
+  bytes: number;
+  newFiles: number;
+  newBytes: number;
+  /** Files that did not change, but are served as other bytes than before: the device would download them again. */
+  again: string[];
+};
+
+/**
+ * A device keeps every file by its hash (packages/host/src/asset-cas.ts), so an update costs only hashes it does not
+ * hold. This compares the versions as they are served, and names each unchanged file that would still cost a download.
+ */
+export async function updateReport(
+  previous: { root: string; build: FrameBuild },
+  next: { root: string; build: FrameBuild },
+): Promise<UpdateReport> {
+  const [before, after] = await Promise.all([previous, next].map(({ root, build }) => frameList(root, build)));
+  const held = new Set(Object.values(before!.files).map(({ key }) => key));
+  const served = new Map(Object.values(after!.files).map(({ key, bytes }) => [key, bytes]));
+  const fresh = [...served].filter(([key]) => !held.has(key));
+  const hashes = new Set(before!.entries.map((entry) => entry.sha256));
+  const again = after!.entries
+    .filter((entry) => hashes.has(entry.sha256))
+    .flatMap((entry) => framePaths(entry).filter((path) => !held.has(after!.files[path]!.key)));
+  const sum = (sizes: Iterable<number>) => [...sizes].reduce((total, size) => total + size, 0);
+  return {
+    files: served.size,
+    bytes: sum(served.values()),
+    newFiles: fresh.length,
+    newBytes: sum(fresh.map(([, bytes]) => bytes)),
+    again: [...new Set(again)].sort(),
+  };
+}
+
+/**
+ * Uploads everything a frame needs besides the build's own objects: the runtime, the entry, the cache plan, the files
+ * `frameFiles` rewrites or adds, the list that says which object answers which path, and last the build's ref.
+ */
+export async function publishFrameObjects(
+  target: CdnTarget,
+  buildRoot: string,
+  build: FrameBuild & { manifest: string },
+): Promise<BuildRef & { key: string }> {
+  const { files, objects, entry } = await frameList(buildRoot, build);
   const listBytes = Buffer.from(`${JSON.stringify({ version: 1, files } satisfies FrameList)}\n`);
   const list = { key: `${sha256(listBytes).toString('hex')}.json`, bytes: listBytes };
   objects.push(list);
@@ -193,11 +268,6 @@ export async function publishFrameObjects(
   };
   const key = buildRefKey(build.gameId, build.buildId);
   await putVerified(target, { key, bytes: Buffer.from(`${JSON.stringify(ref)}\n`) });
-  const before = await readFile(join(buildRoot, FRAME_FILE), 'utf8').catch((error: unknown) => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
-    throw error;
-  });
-  const keys = new Set([key, ...objects.map((object) => object.key), ...before.split('\n').filter(Boolean)]);
-  await writeFile(join(buildRoot, FRAME_FILE), `${[...keys].join('\n')}\n`);
+  await keepWithBuild(buildRoot, [key, ...objects.map((object) => object.key)]);
   return { ...ref, key };
 }

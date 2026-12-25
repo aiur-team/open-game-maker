@@ -32,6 +32,7 @@ if [[ $name == phone && -n ${OGM_TEST_REPLACE_PREVIEW:-} ]]; then
 fi
 [[ $name != session ]] || exit "${OGM_TEST_SESSION_RC:-0}"
 [[ $name != phone ]] || exit "${OGM_TEST_PHONE_RC:-0}"
+[[ $name != notify ]] || exit "${OGM_TEST_NOTIFY_RC:-0}"
 [[ $name != paid || ${OGM_TEST_PAID_ENABLED:-0} != 1 ]] || echo "paid APIs during gameplay are on: nothing to refuse"
 CHECK
 chmod +x "$scratch/check"
@@ -64,7 +65,7 @@ assert_every_deploy() {
   for name in phone-performance paid-apis app-routes test-games; do
     assert_grep "exit=0 qa-$name" "$scratch/out"
   done
-  for name in game-health voice-e2e voice-webkit-e2e new-game-preflight; do
+  for name in game-health voice-e2e voice-webkit-e2e new-game-preflight blobs-online; do
     assert_grep "skip qa-$name:" "$scratch/out"
   done
 }
@@ -114,6 +115,14 @@ assert_eq 1 "$rc" 'phone check failure propagates'
 assert_grep 'exit=2 qa-phone-performance' "$scratch/out"
 assert_grep 'exit=0 qa-test-games' "$scratch/out"
 assert_grep 'complete qa-preview-hook' "$scratch/out"
+# With the aiur service stopped, the notice is unchecked and the MVP report asks for a check by hand. A fault stays one.
+OGM_TEST_NOTIFY_RC=3 run "$base" "$head"
+assert_grep 'unchecked qa-executor-notify: the aiur service is not running' "$scratch/out"
+assert_not_grep 'exit=3 qa-executor-notify' "$scratch/out"
+rc=0
+OGM_TEST_NOTIFY_RC=1 run "$base" "$head" || rc=$?
+assert_eq 1 "$rc" 'a failed notice fails the hook'
+assert_grep 'exit=1 qa-executor-notify' "$scratch/out"
 OGM_TEST_PAID_ENABLED=1 run "$base" "$head"
 assert_grep 'skip qa-paid-apis: paid APIs during gameplay are on' "$scratch/out"
 rc=0

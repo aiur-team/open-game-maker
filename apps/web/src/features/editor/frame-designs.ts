@@ -1,8 +1,11 @@
 import type { DesignDoc, GameFault, Patch } from '@ogm/contracts/browser';
 
+import type { GameFrameController } from './frame';
+
 /** Hears why the game refused a design. The game is back on `kept`, the last design it accepted, and runs on. */
 export type DesignRefused = (reason: string, kept: DesignDoc) => void;
 type FrameDesign = { rev: number; doc: DesignDoc };
+type SentDesign = Parameters<GameFrameController['applyDesign']>;
 type DesignApply = FrameDesign & { patches: Patch[] };
 type DesignFrame = {
   send(type: 'design.apply', payload: DesignApply): void;
@@ -69,6 +72,15 @@ export class FrameDesigns {
   /** The design the game shows, once it has answered every one sent. */
   get confirmed(): FrameDesign | undefined {
     return this.waiting.length > 0 ? undefined : this.accepted;
+  }
+}
+
+/** Shows the running game a design. A game that is starting again cannot take it, and gets it when it opens. */
+export function showDesign(frame: Pick<GameFrameController, 'applyDesign'> | undefined, ...design: SentDesign): void {
+  try {
+    frame?.applyDesign(...design);
+  } catch {
+    /* Not sent. */
   }
 }
 

@@ -83,7 +83,7 @@ const flush = async () => {
   if (response.t !== 'test.result') throw new Error('test.advanceTime failed');
 };
 globalThis.ogmEmscriptenFixtureHost = {
-  async open(gameUrl, save, viewport) {
+  async open(gameUrl, save, viewport, typedName) {
     saveConfig = save;
     const url = new URL(gameUrl);
     const origin = url.origin;
@@ -124,11 +124,23 @@ globalThis.ogmEmscriptenFixtureHost = {
         incoming.push(value);
         if (value.t === 'save.write') signals.push({ kind: 'host-save', time: now() });
         if (value.t === 'host.pause') send('lifecycle.pause', {});
+        // A player takes a moment to answer.
+        if (value.t === 'host.textEntry.open')
+          setTimeout(
+            () => host.send({ ...msg('host.textEntry.result', { value: typedName }), replyTo: value.id }),
+            1000,
+          );
         if (value.t === 'load.frame') signals.push({ kind: 'complete', time: now() });
       },
       hello: msg('hello', {
         protocol: 1,
-        capabilities: ['host.pause', 'host.menuResume', 'host.pointerControls.v1', 'host.pointerTouch.v1'],
+        capabilities: [
+          'host.pause',
+          'host.menuResume',
+          'host.pointerControls.v1',
+          'host.pointerTouch.v1',
+          ...(typedName === undefined ? [] : ['host.textEntry']),
+        ],
         mode: 'play',
         build: 'test',
         playerIndex: 0,

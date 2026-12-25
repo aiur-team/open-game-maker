@@ -40,7 +40,6 @@ them; the file list below is where to look for them.
 | `components/asset-browser/AssetBrowser.tsx` | GlassButton | – |
 | `features/account/NameForm.tsx` | GlassField, GlassInput, GlassButton | – |
 | `features/bug-report/BugButton.tsx` | GlassOrb, GlassTextarea, GlassButton | progress bar: 19 |
-| `features/build-chat/AgentModelSettings.tsx` | GlassOrb, GlassDialog, GlassRow, GlassStatus, GlassProgress | – |
 | `features/build-chat/AiurComposer.tsx` | GlassComposerChrome | – |
 | `features/build-chat/Bar.tsx` | GlassMenuItem, GlassProgress | – |
 | `features/build-chat/BuildChatDock.tsx` | GlassPane, GlassButton | – |
@@ -65,7 +64,7 @@ them; the file list below is where to look for them.
 | `features/editor/DevPanel.tsx` | GlassDevPanel, GlassSegmented | – |
 | `features/editor/DevPanelControls.tsx` | GlassDevControlGroup, GlassDevControl, GlassDevSwatches | – |
 | `features/editor/DevPanelHost.tsx` | GlassEditorPick, GlassEditorPicks, GlassOrb, GlassDevControlGroup, GlassDevAction | – |
-| `features/editor/EditorAssetPickerOverlay.tsx` | GlassOrb | – |
+| `features/editor/EditorAssetOverlay.tsx` | GlassOrb | – |
 | `features/editor/EditorChrome.tsx` | GlassOrb, GlassSheet, GlassButton | – |
 | `features/editor/GizmoOverlay.tsx` | – | button: 679, 687, 695 |
 | `features/editor/Inspector.tsx` | GlassButton, GlassSwitch, GlassSlider, GlassOrb, GlassSegmented, GlassSelect, GlassInput | input: 255 |
@@ -144,11 +143,10 @@ them; the file list below is where to look for them.
 | `routes/admin/builds/BuildDetail.tsx` | GlassInput, GlassButton | – |
 | `routes/admin/builds/BuildsList.tsx` | GlassSelect | – |
 | `routes/admin/builds/Rollups.tsx` | GlassSelect | – |
-| `routes/admin/ui/EditorPickerDemo.tsx` | GlassButton | – |
 | `routes/admin/ui/SaveSheetDemo.tsx` | GlassButton, GlassSaveSheet, GlassSaveSlot, GlassSaveHistory | – |
 | `routes/admin/ui/UiLibrary.tsx` | GlassOrb, GlassSegmented, GlassTag | – |
 | `routes/admin/ui/buttons-catalogue.tsx` | GlassButton, GlassOption, GlassChoice, GlassPlayButton, GlassOrb, GlassStatus | – |
-| `routes/admin/ui/canvas-catalogue.tsx` | GlassSegmented, GlassWantButtons, GlassAdjustTile, GlassSummaryRow, GlassFontTile, GlassChatStep, GlassEmptyState, GlassButton, GlassDevControl, GlassSlider, GlassSwitch, GlassDevSwatches, GlassDevAction, GlassDevPanel, GlassDevControlGroup, GlassEditorPicks, GlassEditorPick, GlassDrillTally, GlassStepDots, GlassFontPreview, GlassStatus | – |
+| `routes/admin/ui/canvas-catalogue.tsx` | GlassSegmented, GlassChatStep, GlassEmptyState, GlassButton, GlassDevControl, GlassSlider, GlassSwitch, GlassDevSwatches, GlassDevAction, GlassDevPanel, GlassDevControlGroup, GlassEditorPicks, GlassEditorPick, GlassStepDots, GlassFontPreview, GlassStatus | – |
 | `routes/admin/ui/catalogue.tsx` | GlassSwitch, GlassSegmented, GlassButton, GlassCheckbox, GlassDialog, GlassPane, GlassStatus, GlassMenuItem, GlassCover, GlassTag, GlassActivityBanner, GlassSheet, GlassMenu, GlassField, GlassInput, GlassTextarea, GlassSelect, GlassProgress, GlassSelectionDots, GlassActivityRow, GlassToast, GlassOrb, GlassResourceChip, GlassResourceMeter, GlassRow, GlassChatMessage | chip / tag: 752 |
 | `routes/admin/ui/edit-pencil-entry.tsx` | GlassOrb | – |
 | `routes/audio-debug/route.tsx` | – | button: 28, 99 |
@@ -160,8 +158,8 @@ them; the file list below is where to look for them.
 | `routes/game/LoadingLayer.tsx` | GlassProgress | – |
 | `routes/game/SaveSlotsSheet.tsx` | GlassSaveSheet, GlassSaveSlot, GlassSaveHistory | – |
 | `routes/game/UpdateIndicator.tsx` | GlassButton | – |
-| `routes/game/allowlist/AllowlistScreen.tsx` | GlassOrb, GlassSelect, GlassButton, GlassDialog, GlassRow | – |
-| `routes/game/asset-scope/AssetScopeScreen.tsx` | GlassMenuItem, GlassSegmented, GlassOrb, GlassPane, GlassButton | – |
+| `routes/game/allowlist/AllowlistScreen.tsx` | GlassOrb, GlassButton, GlassDialog, GlassRow | – |
+| `routes/game/asset-scope/AssetScopeScreen.tsx` | GlassSegmented, GlassOrb, GlassButton | – |
 | `routes/game/merge/ConflictCard.tsx` | GlassPane, GlassSegmented, GlassField, GlassInput | – |
 | `routes/game/merge/MergeScreen.tsx` | GlassButton, GlassTag, GlassPane | – |
 | `routes/game/releases/PublishDialog.tsx` | GlassField, GlassTextarea, GlassButton | – |
@@ -179,9 +177,8 @@ them; the file list below is where to look for them.
 | `routes/games/Tile.tsx` | GlassTag | button: 40, 109 |
 | `routes/join/route.tsx` | GlassPane, GlassField, GlassInput, GlassButton | – |
 | `routes/live/LiveScreen.tsx` | GlassOrb | progress bar: 169 |
-| `routes/new/AdjustSummary.tsx` | GlassButton, GlassSummaryRow | – |
 | `routes/new/FamilyStep.tsx` | GlassOption | – |
-| `routes/new/FontsStep.tsx` | GlassFontPreview, GlassButton, GlassSegmented, GlassFontTile | – |
+| `routes/new/FontsStep.tsx` | GlassButton | – |
 | `routes/new/GenreFooter.tsx` | GlassSelectionDots, GlassButton | – |
 | `routes/new/LogoStep.tsx` | GlassOrb, GlassStepDots, GlassButton, GlassComposerChrome, GlassChatMessage | – |
 | `routes/new/NewGameFrame.tsx` | GlassStepDots, GlassOrb | – |

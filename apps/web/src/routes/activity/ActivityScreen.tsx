@@ -1,21 +1,21 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useQueries, useQueryClient, type Query } from '@tanstack/react-query';
-import { api } from '../../lib/api/client';
 import { blobUrl } from '../../lib/blob-url';
 import type { MemberJob } from '@ogm/contracts';
 import type { TicketDetailView } from '../../features/worker-builds/TicketDetail';
-import type { Round } from '../review/RoundReviews';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassEmptyState, GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { activateGlassOnEnter } from '../../components/glass/activation';
 import { isTerminal } from '../../features/build-chat/jobs';
 import { openConversation } from '../../features/build-chat/conversation';
-import { ActivityTicketChat, type ConversationTarget } from './ActivityTicketModal';
+import { conversationKey } from '../../features/worker-builds/review-conversation-target';
+import { TicketConversation, type ConversationTarget } from '../../features/worker-builds/TicketConversation';
 import { parseTicketLink, ticketLinkTarget } from '../../features/worker-builds/ticket-link';
 import { BuildOrder } from '../../features/worker-builds/BuildOrder';
 import { usePastTickets } from '../../features/worker-builds/usePastTickets';
 import { useWorkers } from '../../features/worker-builds/useWorkers';
+import { workerStatus } from '../../features/worker-builds/worker-status';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { ActivityWorkViews, useActivityDesktop, type ActivityEntry } from './ActivityViews';
@@ -23,9 +23,10 @@ import { activityTime, activityWithPlan } from './activity-order';
 import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
 import { ActivityToolbar } from './ActivityToolbar';
-import { jobBucket, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
-import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
+import { unread } from '../admin/last-answer';
+import { jobBucket, useActivityArtifacts, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
 import './activity.css';
+import { readList } from '../../lib/api/read-list';
 
 export function ActivityScreen() {
   const { session, creatorId, admin, allGames, jobs, games } = useActivityGames();
@@ -66,32 +67,15 @@ export function ActivityScreen() {
   const build = useBuildOrder(scopedGameId, creatorId, undefined);
   // Timeline and Build order report their own plan's loading and errors.
   const ownPlan = view === 'gantt' || view === 'build';
-  // The plan a Timeline or Build order ticket was opened from: those views pick their own game and feature.
-  const [openedPlan, setOpenedPlan] = useState<{ gameId: string; order: BuildOrderDocument }>();
   const workers = useWorkers(scopedGames, undefined, creatorId, true);
   const past = usePastTickets(scopedGames, creatorId);
   const [artifactPages, setArtifactPages] = useState(1);
   const roundRequests = scopedGames.flatMap((game) =>
     Array.from({ length: artifactPages }, (_, page) => ({ gameId: game.id, page })),
   );
-  const artifacts = useQueries({
-    queries: roundRequests.map(({ gameId, page }) => ({
-      queryKey: ['activity-artifacts', creatorId, gameId, page],
-      enabled: Boolean(creatorId),
-      queryFn: () =>
-        api<{ rounds: Round[] }>(
-          `/games/${encodeURIComponent(gameId)}/review-rounds?includeGameplay=1&activity=1&activityOffset=${page * 20}`,
-        ),
-      retry: false,
-      refetchInterval: workers.activity.length > 0 ? 60_000 : 300_000,
-    })),
-  });
+  const artifacts = useActivityArtifacts(roundRequests, creatorId, workers.activity.length > 0);
   const { adminJobs, list: activityJobs } = useActivityJobs(scopedGames, { session, creatorId, allGames, jobs });
-  const [picked, setConversation] = useState<{
-    owner: string;
-    target: ConversationTarget;
-    initialTab?: 'reviews';
-  }>();
+  const [picked, setConversation] = useState<{ owner: string; target: ConversationTarget }>();
   const scopedJobs = creatorId ? activityJobs.filter((job) => scopedGames.some((game) => game.id === job.gameId)) : [];
   const tickets = [
     ...workers.activity.map(({ gameId, worker }) => ({ gameId, ticket: worker.ticket })),
@@ -110,7 +94,7 @@ export function ActivityScreen() {
       queryKey: ['activity-ticket-detail', creatorId, gameId, ticket],
       enabled: Boolean(creatorId),
       queryFn: () =>
-        api<TicketDetailView>(
+        readList<TicketDetailView>(
           `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}/detail?activity=1`,
         ),
       refetchInterval: (query: Query<TicketDetailView>) =>
@@ -136,16 +120,8 @@ export function ActivityScreen() {
     setConversation(undefined);
     if (link) updateParams((next) => next.delete('ticket'));
   };
-  const openTicket = (gameId: string, ticket: string, title: string, initialTab?: 'reviews') => {
-    if (!creatorId) return;
-    const job =
-      initialTab === 'reviews'
-        ? undefined
-        : scopedJobs.find(
-            (job) => job.gameId === gameId && job.aiurIssueNumber != null && String(job.aiurIssueNumber) === ticket,
-          );
-    if (job) openConversation(job.id);
-    else setConversation({ owner: creatorId, target: { gameId, ticket, title }, initialTab });
+  const openTicket = (gameId: string, ticket: string, title: string) => {
+    if (creatorId) setConversation({ owner: creatorId, target: { gameId, ticket, title } });
   };
   const cardMedia = new Map<
     string,
@@ -153,7 +129,6 @@ export function ActivityScreen() {
       image?: string;
       time?: number;
       question?: string | null;
-      review?: boolean;
       issueUrl?: string | null;
       worker?: { state?: string; percent: number | null };
     }
@@ -162,7 +137,7 @@ export function ActivityScreen() {
     key: string,
     image: string | undefined,
     at: string | null | undefined,
-    detail: { question?: string | null; review?: boolean; issueUrl?: string | null },
+    detail: { question?: string | null; issueUrl?: string | null },
   ) => {
     const previous = cardMedia.get(key);
     const time = activityTime(at);
@@ -171,24 +146,22 @@ export function ActivityScreen() {
       image: useImage ? image : previous?.image,
       time: useImage ? time : previous?.time,
       question: detail.question ?? previous?.question,
-      review: detail.review || previous?.review,
       issueUrl: detail.issueUrl ?? previous?.issueUrl,
     });
   };
   artifacts.forEach((query, index) => {
-    if (query.isError) return;
+    if (unread(query)) return;
     const gameId = roundRequests[index]!.gameId;
     for (const round of query.data?.rounds ?? []) {
       const pending = !round.superseded && !round.verdict;
       const still = round.media.find((item) => item.kind === 'still' && item.role !== 'target');
       updateCardMedia(`${gameId}:${round.ticket}`, still?.id ? blobUrl(still.id) : still?.url, round.postedAt, {
-        review: pending,
         question: pending ? round.question : undefined,
       });
     }
   });
   detailQueries.forEach((query, index) => {
-    if (query.isError || !query.data) return;
+    if (unread(query) || !query.data) return;
     const { gameId, ticket } = visibleTickets[index]!;
     const key = `${gameId}:${ticket}`;
     updateCardMedia(key, undefined, undefined, { issueUrl: query.data.issueUrl });
@@ -227,7 +200,7 @@ export function ActivityScreen() {
         ticket: worker.ticket,
         title: worker.title,
         bucket,
-        status: workerStatus(worker.state),
+        status: workerStatus(worker.state).label,
         boardColumn: worker.state === 'parked' ? 'backlog' : undefined,
         percent: worker.percent,
         image: card?.image,
@@ -238,10 +211,6 @@ export function ActivityScreen() {
           started === undefined || worker.elapsedSeconds === undefined
             ? undefined
             : started + worker.elapsedSeconds * 1000,
-        review:
-          bucket === 'you' && card?.review
-            ? () => openTicket(gameId, worker.ticket, worker.title, 'reviews')
-            : undefined,
         open: () => openTicket(gameId, worker.ticket, worker.title),
       };
     }),
@@ -286,7 +255,7 @@ export function ActivityScreen() {
     }
   }
   const order = build.document;
-  // The ticket modal needs the plan in every view; the Timeline schedules the plain work itself.
+  // The Timeline schedules the plain work itself.
   const orderedWork = order && scopedGameId ? activityWithPlan(work, order, scopedGameId, openTicket) : work;
   const presentEntry = (entry: ActivityEntry) => ({
     ...entry,
@@ -294,13 +263,6 @@ export function ActivityScreen() {
     gameTitle: scopedGames.length > 1 ? gameNames.get(entry.gameId) : undefined,
   });
   const entries = orderedWork.map(presentEntry);
-  const modalActivity =
-    ownPlan && openedPlan
-      ? {
-          entries: activityWithPlan(work, openedPlan.order, openedPlan.gameId, openTicket).map(presentEntry),
-          order: openedPlan.order,
-        }
-      : { entries, order };
   const timelineHistory =
     view === 'gantt'
       ? allWork
@@ -364,7 +326,6 @@ export function ActivityScreen() {
               entries={[...work.map(presentEntry), ...timelineHistory]}
               media={cardMedia}
               openTicket={openTicket}
-              onPlan={setOpenedPlan}
             />
           ) : view === 'build' ? (
             scopedGameId ? (
@@ -375,10 +336,7 @@ export function ActivityScreen() {
                 presentation="activity"
                 activityMedia={cardMedia}
                 activityDesktop={desktop}
-                onActivityTicket={(gameId, ticket, title, order) => {
-                  setOpenedPlan({ gameId, order });
-                  openTicket(gameId, ticket, title);
-                }}
+                onActivityTicket={openTicket}
               />
             ) : (
               !loading && (
@@ -414,12 +372,13 @@ export function ActivityScreen() {
               scopedGames.some(
                 (game) => 'gameId' in conversation.target && game.id === conversation.target.gameId,
               )) && (
-              <ActivityTicketChat
-                key={`${'source' in conversation.target ? `core:${conversation.target.daemon ?? 'core'}` : conversation.target.gameId}:${conversation.target.ticket}`}
+              <TicketConversation
+                key={conversationKey(conversation.target)}
                 ticket={conversation.target}
                 creatorId={creatorId}
-                activity={desktop ? modalActivity : undefined}
-                initialTab={conversation.initialTab}
+                showArtifacts
+                jobs={scopedJobs}
+                jobsLoading={admin && (allGames.isLoading || adminJobs.isLoading)}
                 onClose={closeConversation}
               />
             )}
@@ -428,19 +387,6 @@ export function ActivityScreen() {
     </div>
   );
 }
-
-const workerStatus = (state: string | undefined) =>
-  state === 'human-review'
-    ? 'Needs you'
-    : state === 'parked'
-      ? 'Parked'
-      : state === 'error'
-        ? 'Stopped'
-        : state === 'ci-wait'
-          ? 'Waiting for checks'
-          : state === 'queued' || state === 'todo'
-            ? 'Queued'
-            : 'Working';
 
 const jobStatus = (job: MemberJob) =>
   job.stage === 'paused' || job.stage === 'out_of_budget'

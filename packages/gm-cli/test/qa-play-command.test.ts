@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { command } from '../src/commands/qa/play-check.js';
 import { flat, gm, quietContext, tempDir } from './helpers.js';
+import { detachedTap } from './detached-tap.js';
 
 const { acquireSlot, launch, pageExceededMemory, recordPlayCheck, watchReviewCrash } = vi.hoisted(() => ({
   acquireSlot: vi.fn(),
@@ -20,13 +21,13 @@ vi.mock('../src/qa-resume-check.js', async () => (await import('./short-resume-l
 vi.mock('@ogm/gm-verify', () => ({
   acquireSlot,
   hostControl: () => undefined,
+  labelled: (game: { getByText: () => { or: () => unknown } }) => game.getByText().or(),
   launchWebkit: launch,
   pageExceededMemory,
   watchReviewCrash,
   sampleReviewMemory: async () => ({ heap: null, images: null }),
   REVIEW_PHONE_USER_AGENT: 'iPhone WebKit test agent',
 }));
-
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -876,16 +877,14 @@ describe('qa play-check published build', () => {
               return found;
             },
             frameLocator: vi.fn(() => ({
+              getByRole: () => undefined,
               getByText: () => ({
-                filter: () => ({
-                  first: () => ({
-                    tap: async () => {
-                      if (brokenScreen) return;
-                      throw Object.assign(
-                        new Error('locator.tap: Timeout exceeded.\n  - element was detached from the DOM, retrying'),
-                        { name: 'TimeoutError' },
-                      );
-                    },
+                or: () => ({
+                  filter: () => ({
+                    first: () => ({
+                      isVisible: async () => true,
+                      tap: async () => brokenScreen || Promise.reject(detachedTap()),
+                    }),
                   }),
                 }),
               }),
@@ -894,6 +893,7 @@ describe('qa play-check published build', () => {
               selector === '.game-frame'
                 ? { boundingBox: async () => ({ x: 0, y: 0, width: 100, height: 100 }) }
                 : {
+                    filter: () => ({ first: () => ({ isVisible: async () => false }) }),
                     evaluateAll: async () => (changeUnderOwnButtons ? [{ x: 0, y: 0, width: 100, height: 100 }] : []),
                     first: () => {
                       const moveStick = selector === '[data-stick="move"]';

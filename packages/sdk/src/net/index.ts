@@ -22,10 +22,11 @@ import {
 import { HostChannel } from './host.js';
 import { PeerChannel, type WireSnapshot } from './peer.js';
 import { NET_STATE_CHANGES, playerId, RoleStore, type NetPlayer, type NetRole, type NetStateChanges } from './roles.js';
-import { EventDelayRing } from './diagnostics.js';
+import { EventDelayRing, zeroDiagnostics, type NetDiagnostics } from './diagnostics.js';
+import type { NetWaiting } from './foundations/input-wait.js';
 import { createMatchRequests, type MatchRequests } from './match-requests.js';
 import { ModeMismatchError, resolveAuthorityMode } from './mode.js';
-import { PerSeatMode, type PerSeatDiagnostics } from './modes/per-seat.js';
+import { PerSeatMode } from './modes/per-seat.js';
 
 export interface GmNet extends MatchRequests {
   readonly role: NetRole;
@@ -52,6 +53,8 @@ export interface GmNet extends MatchRequests {
   readonly epoch: string;
   readonly tick: number;
   readonly started: boolean;
+  /** Whom a held per-seat match is waiting for and since when, or `null` when ticks can run. */
+  readonly waiting: NetWaiting | null;
   onSeats(callback: (seats: readonly NetSeat[]) => void): () => void;
   onStart(callback: (start: NetStart) => void): () => void;
   /** Create a room through the host and return its invitation. */
@@ -73,20 +76,6 @@ export interface GmNet extends MatchRequests {
 }
 
 export type NetTime = { serverMs: number; tick: number; offsetMs: number; rttMs: number; jitterMs: number };
-
-export interface NetDiagnostics extends PerSeatDiagnostics {
-  mode: AuthorityMode;
-  dropped: number;
-  eventGaps: number;
-  outOfOrderSnapshots: number;
-  oversized: number;
-  /** How long the last event that arrived from the room waited before the game was handed it. 0 before the first. */
-  eventDelayMs: number;
-  /** Nearest-rank p95 of the last {@link EVENT_DELAY_SAMPLES} deliveries; 0 while the ring is empty. */
-  eventDelayP95Ms: number;
-  /** Bytes the codec refused, as well as the `oversized` count of refusals. */
-  droppedBytes: number;
-}
 
 export interface NetControllerOptions {
   manifest: GameManifest;
@@ -115,8 +104,8 @@ export interface NetController {
   /** `from` is the sending seat when the transport knows it; a `seat`-scope recovery answer is filtered for it. */
   handleMessage(type: string, payload: unknown, from?: number): void;
   handleLocalFrames(frames: ActionFrame[]): void;
-  /** Per-seat authority: the local seat's sampled input, sent as it is sampled. */
-  sampleLocal(frame: ActionFrame): void;
+  /** Per-seat authority: `ms` in which no tick could run. The local seat's input is taken and sent all the same. */
+  whileHeld(ms: number, collect: () => ActionFrame[]): void;
   /** Per-seat authority: false while `tick` waits for another seat's input or state. */
   canStep(tick: number): boolean;
   /** How fast the live loop runs: above 1 while a per-seat client is behind the others. */
@@ -168,17 +157,7 @@ export function createNetController(options: NetControllerOptions): NetControlle
   const startListeners = new Set<(start: NetStart) => void>();
   const eventBuffer = new Map<number, unknown>();
   const warned = new Set<string>();
-  const diagnostics: NetDiagnostics = {
-    ...zeroDiagnostics(mode),
-    dropped: 0,
-    eventGaps: 0,
-    outOfOrderSnapshots: 0,
-    stalls: 0,
-    oversized: 0,
-    eventDelayMs: 0,
-    eventDelayP95Ms: 0,
-    droppedBytes: 0,
-  };
+  const diagnostics: NetDiagnostics = zeroDiagnostics(mode);
   /* When each buffered event arrived from the room, so the delivery delay is measured in the event channel itself. */
   const eventArrivedAt = new Map<number, number>();
   const eventDelays = new EventDelayRing();
@@ -328,6 +307,9 @@ export function createNetController(options: NetControllerOptions): NetControlle
     get started() {
       return perSeat?.isStarted ?? false;
     },
+    get waiting() {
+      return perSeat?.waitingState ?? null;
+    },
     onSeats: (callback) => subscribe(seatListeners, callback),
     onStart: (callback) => subscribe(startListeners, callback),
     ...createMatchRequests(() => (disposed ? undefined : perSeat), options.send),
@@ -460,7 +442,7 @@ export function createNetController(options: NetControllerOptions): NetControlle
     handleLocalFrames: (frames) => {
       if (!perSeat) peer.sendFrames(frames);
     },
-    sampleLocal: (frame) => perSeat?.sampleLocal(frame),
+    whileHeld: (ms, collect) => perSeat?.whileHeld(ms, collect),
     beforeStep: (tick, frames) => perSeat?.beforeStep(tick, frames),
     afterStep: (tick) => {
       if (perSeat) perSeat.afterStep(tick);
@@ -591,34 +573,20 @@ export function createNetController(options: NetControllerOptions): NetControlle
   }
 }
 
-function zeroDiagnostics(
-  mode: AuthorityMode,
-): Omit<NetDiagnostics, 'dropped' | 'eventGaps' | 'oversized' | 'eventDelayMs' | 'eventDelayP95Ms' | 'droppedBytes'> {
-  return {
-    mode,
-    epoch: '',
-    tick: 0,
-    lateStartTicks: 0,
-    inputDelayTicks: 0,
-    inputGaps: 0,
-    lateInputs: 0,
-    localResponseMs: 0,
-    remoteUpdateMs: 0,
-    clockOffsetMs: 0,
-    clockResyncs: 0,
-    desyncs: 0,
-    recoveries: 0,
-    hardResyncs: 0,
-    desynced: false,
-    outOfOrderSnapshots: 0,
-    stalls: 0,
-  };
-}
-
 function subscribe<T>(listeners: Set<T>, callback: T): () => void {
   listeners.add(callback);
   return () => listeners.delete(callback);
 }
+
+export type { NetDiagnostics } from './diagnostics.js';
+export {
+  describeWaiting,
+  formatWaitingLabel,
+  WAIT_LABEL_AFTER_MS,
+  WAIT_RING_AFTER_MS,
+  type NetWaiting,
+  type WaitDisplay,
+} from './foundations/input-wait.js';
 
 export { type NetPlayer, type NetRole } from './roles.js';
 export { interpolateState } from './peer.js';

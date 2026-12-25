@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { GameSummary } from './types';
 import { DisplayImage } from './DisplayImage';
 import { ShowcaseCover } from './ShowcaseCover';
@@ -11,8 +12,20 @@ export function hasCoverTitle(game: CoverGame): boolean {
   return !game.logoInArt && !game.logoUrl && !game.logoStatus;
 }
 
-export function Cover({ game, hero = false, eager = false }: { game: CoverGame; hero?: boolean; eager?: boolean }) {
-  if (game.coverUrl) {
+export function Cover({
+  game,
+  hero = false,
+  eager = false,
+  onError,
+}: {
+  game: CoverGame;
+  hero?: boolean;
+  eager?: boolean | 'low';
+  onError?: () => void;
+}) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const coverFailed = Boolean(game.coverUrl && failedUrl === game.coverUrl);
+  if (game.coverUrl && !coverFailed) {
     return (
       <DisplayImage
         className="game-cover-image"
@@ -28,6 +41,10 @@ export function Cover({ game, hero = false, eager = false }: { game: CoverGame; 
         placeholder
         keepShown
         parallaxArt
+        onError={() => {
+          setFailedUrl(game.coverUrl ?? null);
+          onError?.();
+        }}
       />
     );
   }
@@ -37,7 +54,7 @@ export function Cover({ game, hero = false, eager = false }: { game: CoverGame; 
 
   return (
     <div className="game-cover-placeholder" aria-hidden="true">
-      {hasCoverTitle(game) && <span>{game.title}</span>}
+      {(hasCoverTitle(game) || (coverFailed && Boolean(game.logoInArt))) && <span>{game.title}</span>}
     </div>
   );
 }

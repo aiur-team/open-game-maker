@@ -109,9 +109,9 @@ for (const { width, height, wraps } of [
         expect(await list.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
         if (game.id === 'g_restorebound') expect(rows).toBeGreaterThan(1);
       }
-      // Kevin 12-18: Play is a triangle + "Play" pill; Edit stays an icon-only circle.
+      // #4101: Play is the triangle alone and Edit the pencil alone; the words are their accessible names.
       for (const [name, text] of [
-        ['Play', 'Play'],
+        ['Play', ''],
         ['Edit', ''],
       ]) {
         const button = page.getByRole('button', { name, exact: true });

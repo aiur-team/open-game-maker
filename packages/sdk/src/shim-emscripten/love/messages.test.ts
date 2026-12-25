@@ -25,3 +25,28 @@ it('routes validated URL and text-input requests to the host and stops on dispos
   expect(host.openURL).toHaveBeenCalledOnce();
   expect(receive).toHaveBeenCalledTimes(2);
 });
+
+it('asks a game with several fields what the one drawn there takes', () => {
+  const receive = vi.fn();
+  const stop = listenLoveRequests(
+    window,
+    undefined,
+    ({ x }) => (x === 28 ? undefined : { kind: 'name', maxLength: 18 }),
+    receive,
+  );
+  const request = (detail: string) => window.dispatchEvent(new CustomEvent('ogm-love-message', { detail }));
+  request('ogm-text:1,202,45,90,14');
+  request('ogm-text:1,28,27,264,19');
+  stop();
+  expect(receive.mock.calls[0]![0]).toHaveProperty('options', { kind: 'name', maxLength: 18 });
+  expect(receive.mock.calls[1]![0]).not.toHaveProperty('options');
+});
+
+it("passes on the control set the game's script picks", () => {
+  const show = vi.fn();
+  const stop = listenLoveRequests(window, undefined, undefined, undefined, show);
+  window.dispatchEvent(new CustomEvent('ogm-love-message', { detail: 'ogm-controls:menu' }));
+  stop();
+  window.dispatchEvent(new CustomEvent('ogm-love-message', { detail: 'ogm-controls:gameplay' }));
+  expect(show.mock.calls).toEqual([['menu']]);
+});

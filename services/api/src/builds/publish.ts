@@ -25,6 +25,7 @@ import {
 } from '../releases/release-check-store.js';
 import { withArtifactMutation } from './artifact-lock.js';
 import { BuildCacheError, completeBuildCache } from './cache-plan.js';
+import { buildListing, carryManifestTitle } from './build-listing.js';
 import { BadArchive, untarGz } from './untar.js';
 import { makeDisplayImages, type DisplayImage } from './display-images.js';
 import {
@@ -34,7 +35,7 @@ import {
   readJson,
 } from './build-validation.js';
 import { readStagedRelease } from './release-notes.js';
-import { PublishFailure, uploadBuildObjects } from './publish-failure.js';
+import { PublishFailure, uploadOrServeLocally } from './publish-failure.js';
 
 // Jobs whose merged PR must become a playable build before the job is done; a scope job ships no build.
 export const BUILD_KINDS = ['new_game', 'feature', 'repair'] as const;
@@ -193,7 +194,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         privateAssets: true,
         uiLibrary: manifest.uiLibrary,
       });
-      await uploadBuildObjects(deps, files, job.gameId, build.id).then(() => rename(files, buildTarget));
+      await uploadOrServeLocally(deps, files, job.gameId, build.id).then(() => rename(files, buildTarget));
       await writeFile(
         join(buildTarget, '.ogm-display.json'),
         JSON.stringify({
@@ -235,16 +236,8 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     design.stream.publish(published.branchId, published.switchTx.transaction);
     // Old hooks can preserve an editor build without making it playable.
     await updateBuild(deps, release, published.buildId, checkId ? 'tested' : 'failed');
-    const game = deps.db
-      .select({ visibility: schema.games.visibility, releaseState: schema.games.releaseState })
-      .from(schema.games)
-      .where(eq(schema.games.id, job.gameId))
-      .get();
-    const branch = deps.db
-      .select({ name: schema.branches.name })
-      .from(schema.branches)
-      .where(eq(schema.branches.id, published.branchId))
-      .get();
+    const { game, branch } = buildListing(deps, job.gameId, published.branchId);
+    if (checkId && branch?.name === 'main') carryManifestTitle(deps, job.gameId, manifest.title);
     let publishResult: 'pending' | 'published' | 'skipped' | 'skipped_private' | 'failed' =
       checkId &&
       game?.visibility === 'private' &&
@@ -411,11 +404,10 @@ async function writeDisplayImages(target: string, manifest: DisplayManifest): Pr
     current && typeof current === 'object' && 'partial' in current && current.partial === true && 'images' in current
       ? (current.images as Record<string, DisplayImage>)
       : undefined;
-  if (!cards) {
-    cards = await publishDisplayImages(target, manifest, {}, await makeDisplayImages(target, manifest.logo), true);
-  }
+  const build = { kept: target };
+  cards ??= await publishDisplayImages(target, manifest, {}, await makeDisplayImages(build, manifest.logo), true);
   const rest = await makeDisplayImages(
-    target,
+    build,
     manifest.logo,
     manifest.loading
       ? [...(manifest.loading.portrait ? [manifest.loading.portrait] : []), manifest.loading.landscape]

@@ -60,7 +60,7 @@ for (const screen of ['settings', 'activity'] as const) {
     if (screen === 'activity') {
       await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
       await page.route('**/api/v1/games/*/tickets/*/detail?activity=1', (route) =>
-        route.fulfill({ json: { media: [] } }),
+        route.fulfill({ json: { status: 'working', media: [], timeline: [] } }),
       );
       await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
       await page.route('**/api/v1/games/g_1/workers?activity=1', (route) =>
@@ -294,12 +294,12 @@ test('tasks keep their back control and title over a scrolling list', async ({ p
   );
   await page.goto('/all?test');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('button', { name: /Tasks,/ }).click();
+  await page.getByRole('button', { name: /Requests,/ }).click();
   const tasks = page.getByRole('dialog', { name: 'Tasks' });
   await expect(tasks.getByText('Which direction for task 0?')).toBeVisible();
   const header = tasks.locator('header');
   await tasks.evaluate((el) => (el.scrollTop = 280));
-  await expect(header.getByRole('heading', { name: 'Tasks' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Tasks', exact: true })).toBeVisible();
   await expectClearNav(header);
   await header.getByRole('button', { name: 'Back to menu' }).click();
   await expect(tasks).toHaveCount(0);

@@ -17,8 +17,7 @@ variant, or `kevin`. Each `kevin` entry has a still at `assets-local/review/ui-l
 - **Proposal:** one sound browser built from waveform cards (#2517, in flight, makes audio cards show waveforms) and the
   AudioPreview engine. Search, the type chips and the filter sheet are shared. Each place adds only its own action:
   like and dislike in New Game, flag in the catalogue, A/B and save in the editor.
-- **Pick:** `kevin`. The canvas left "Sound A vs B" open (choices-merge note); prod ships A without waveforms.
-  Still: `consolidate-sound-browsing.png` (New Game | Catalogue | Editor).
+- **Pick:** the shared asset browser on every screen (Kevin 2026-12-21, #3620). Built; the variants above are gone.
 
 ## Asset pickers
 
@@ -36,7 +35,8 @@ variant, or `kevin`. Each `kevin` entry has a still at `assets-local/review/ui-l
 - **Proposal:** one asset grid: the catalogue tile, search and filters, with a slot for each place's action (like/dislike,
   add to game, use in scene) and one detail sheet. The editor keeps its list-beside-preview layout for animations and
   music, built from the same tile.
-- **Pick:** `kevin` (three layouts, all designed). Still: `consolidate-asset-pickers.png` (New Game | Catalogue | Editor).
+- **Pick:** the shared asset browser on every screen (Kevin 2026-12-21, #3620). Built; of the variants above only
+  `AssetLibrary.tsx` is left, whose pieces a creator drags into a scene.
 
 ## Chat composers
 
@@ -71,7 +71,6 @@ variant, or `kevin`. Each `kevin` entry has a still at `assets-local/review/ui-l
   - `AudioPreview` (waveform, A/B, loop and transport)
   - SoundStep's play triangle on its own `<audio>`
   - the NgMusic `.mplay` buttons (canvas)
-  - the EditorPicker transport
   - animation previews: `AnimationPreview.tsx`, and the editor's slider and loop
 - **How they differ:** three audio players with different controls and their own playback state. Two tracks can play at
   once across screens.

@@ -87,6 +87,11 @@ A physical keyboard types on the focused canvas, so `love.textinput` works as on
 actions bound to them. Ctrl, Alt and Meta combinations are never typed. An IME and pasted text are not supported on a
 physical keyboard.
 
+With `textInput`, `setTextInput(true)` on a touchscreen or with a controller opens the host's own text entry: the phone's
+keyboard, or letters to pick. Its answer replaces what the field held and ends with Return; after a cancel the field stays
+as it was. A game with several fields passes a function to `bootLoveGame` that answers by the field's rectangle. A field
+without an answer, and every field on a host without a text entry, keeps the input in the frame described below.
+
 ## Runtime patches and guards
 
 Patches use unique exact anchors and staging fails if an anchor is absent or repeated:
@@ -115,6 +120,10 @@ Patches use unique exact anchors and staging fails if an anchor is absent or rep
   removes the input. While the touch input is active, layouts that forward touches temporarily yield the game area so a
   trusted tap can focus the input on mobile browsers. The latest requested control layout is restored afterwards.
   Owned-data frames do not forward the host requests.
+- Return only Emscripten's `GL.lastError` from `_emscripten_glGetError` without calling `GLctx.getError()`, and cache
+  only `GL_FRAMEBUFFER_COMPLETE` (`36053`) in `_emscripten_glCheckFramebufferStatus` per combination of tracked 2D
+  texture and renderbuffer formats (falling back to `GLctx.checkFramebufferStatus` whenever any attachment is unknown or
+  unsupported).
 - Web Audio constructors are captured by the existing prebuilt audio controller, which applies host volume, mute and
   pause policies. No additional audio implementation is installed by this preset. Sound starts with the first tap, click
   or key press in the game frame. A press the host passes on (its buttons, its touch layer, a controller) starts it too

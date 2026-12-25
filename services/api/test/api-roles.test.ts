@@ -69,6 +69,7 @@ describe('API roles', () => {
     expect(prod).toEqual([
       'accounts',
       'achievements',
+      'admin',
       'auth',
       'credits',
       'devices',
@@ -78,14 +79,19 @@ describe('API roles', () => {
       'health',
       'identity-sync',
       'invites',
+      'link-preview',
       'notify',
       'play-tokens',
       'promotions',
+      'published-design',
       'releases',
+      'reports',
       'rooms',
       'saves',
+      'users',
     ]);
-    for (const roles of Object.values(contextRoles)) expect(roles).toContain('studio');
+    const prodOnly = Object.entries(contextRoles).filter(([, roles]) => !roles.includes('studio'));
+    expect(prodOnly.map(([context]) => context)).toEqual(['published-design']);
   });
 
   it('never mounts a context with no role (a stale dist directory) and logs it', async () => {
@@ -104,7 +110,9 @@ describe('API roles', () => {
     const studio = await appFor('studio');
     const unfiltered = await makeApp();
     expect(studio.mounted).toEqual(unfiltered.mounted);
-    expect(studio.mounted.map(({ file }) => file.split('/')[0])).toEqual(contextsWithRoutes());
+    expect(studio.mounted.map(({ file }) => file.split('/')[0])).toEqual(
+      contextsWithRoutes().filter((context) => context !== 'published-design'),
+    );
   });
 });
 
@@ -173,6 +181,7 @@ describe('prod role routes', () => {
     `/api/v1/blobs/sha256/${'a'.repeat(64)}`,
     `/api/v1/games/${ids.game}/card-image/token`,
     `/api/v1/games/${ids.game}/new-game-logo/logo.png`,
+    '/api/v1/link-preview/image/token.jpg',
   ])('serves no bytes at %s', async (path) => {
     const { app } = await appFor('prod');
     const response = await app.request(path, { headers: asUser(ids.user) });

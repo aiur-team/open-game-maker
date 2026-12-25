@@ -9,7 +9,10 @@ import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { insertChatRow } from '../../src/build-chat/store.js';
-import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
+import { answerRound, postRound } from '../../src/review-rounds/store.js';
+import { linkObservedReviewCommand } from '../../src/review-rounds/task-links.js';
+import { recordReview } from '../../src/reviews/store.js';
+import { asUser, installUsers, makeApp, makeDeps, lookupIn } from '../helpers.js';
 
 // #3518: a task's chat loads the worker's whole story from its run logs, through the work runner, with aiur off.
 const ids = {
@@ -127,7 +130,7 @@ async function setup() {
           ]
         : [],
   });
-  deps.registry.trackerTicket = async () => null;
+  deps.registry.trackerTicket = lookupIn(deps.registry.trackerTickets);
   deps.registry.ticketConversation = async () => [];
   deps.aiurClientForGame = vi.fn(async () => unreachable);
   const { app } = await makeApp(deps);
@@ -146,6 +149,53 @@ async function setup() {
   };
   return { deps, get };
 }
+
+// An answered Command also sets its round's verdict, and the chat must not say the same answer twice.
+it('says an answer once when its round holds the verdict too', async () => {
+  const { deps, get } = await setup();
+  const at = '2026-12-18T13:00:00.000Z';
+  const decision_id = 'dec_0123456789abcdef';
+  postRound(deps.db, {
+    id: 'round',
+    gameId: ids.game,
+    track: 'art',
+    phase: 'mock',
+    category: 'art',
+    round: 2,
+    ticket: '12',
+    sha: 'a'.repeat(40),
+    media: '[]',
+    postedAt: AT,
+  });
+  linkObservedReviewCommand(deps.db, ids.game, 'fixture/shared', 'daemon', {
+    ticket: '12',
+    review_round_id: 'round',
+    decision_id,
+    version: 1,
+  });
+  recordReview(deps.db, {
+    gameId: ids.game,
+    command: {
+      game_id: ids.game,
+      job_id: null,
+      ticket: '12',
+      command_id: decision_id,
+      decision_id,
+      title: 'Forest',
+      question: 'Which?',
+      version: 1,
+      blocking: false,
+      opened_at: AT,
+      options: [{ id: 'a', label: 'Option A' }],
+    },
+    optionId: 'a',
+    review: { likes: ['a'], dislikes: [] },
+    at,
+  });
+  answerRound(deps.db, ids.game, 'round', { verdict: 'approved', notes: null, source: 'command', at });
+  const { body } = await get();
+  expect(body.messages.filter(({ actor }) => actor === 'creator').map(({ text }) => text)).toEqual(['Liked Option A']);
+});
 
 describe("a task's chat history from its run logs", () => {
   it('opens at the newest lines and pages back to the start of the first run', async () => {

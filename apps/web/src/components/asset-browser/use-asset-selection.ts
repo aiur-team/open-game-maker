@@ -137,9 +137,11 @@ export function useAssetSelection(options: Options) {
     if (!items.length) setVote(undefined);
     onChange?.(items);
   }
-  function toggle(item: AssetBrowserItem) {
+  function toggle(item: AssetBrowserItem, select?: boolean) {
     const items = latest.current;
-    if (items.some(({ id }) => id === item.id)) choose(items.filter(({ id }) => id !== item.id));
+    const checked = items.some(({ id }) => id === item.id);
+    if (checked === select) return;
+    if (checked) choose(items.filter(({ id }) => id !== item.id));
     else if (limit === 1) {
       // Where only one fits, another takes its place, without the thumb that was for the first.
       setVote(undefined);

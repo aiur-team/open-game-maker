@@ -9,7 +9,6 @@
   --editor-card: var(--surface-card);
   --editor-shadow: var(--pop-sm);
   display: grid;
-  height: 100dvh;
   padding: max(12px, var(--safe-t)) max(12px, var(--safe-r)) max(12px, var(--safe-b)) max(12px, var(--safe-l));
   gap: 12px;
   overflow: hidden;

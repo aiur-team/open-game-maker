@@ -312,9 +312,9 @@ describe('games-host server', () => {
     expect(failed.headers.get('retry-after')).toBe('1');
     expect(failed.headers.get('cache-control')).toBe('no-store');
     expect((await host.request(`/d/demo/b1/${grant}/media/ogm-variants/example.webp`)).status).toBe(503);
-    expect((await host.request('/d/demo/b1/short/__ogm_audio_output_v2.js')).status).toBe(404);
+    expect((await host.request('/d/demo/b1/short/__ogm_audio_output_v3.js')).status).toBe(404);
     await unlink(join(build, '.complete'));
-    expect((await host.request(`/d/demo/b1/${grant}/__ogm_audio_output_v2.js`)).status).toBe(404);
+    expect((await host.request(`/d/demo/b1/${grant}/__ogm_audio_output_v3.js`)).status).toBe(404);
     expect(diagnostics).toEqual([
       { gameId: 'demo', buildId: 'b1', resource: '__ogm_frame_observer_v2.js', outcome: 'not_allowed' },
       { gameId: 'demo', buildId: 'b1', resource: `a/${blobSha}.webp`, outcome: 'timeout' },
@@ -324,8 +324,8 @@ describe('games-host server', () => {
         resource: `sha256:${createHash('sha256').update('media/ogm-variants/example.webp').digest('hex')}`,
         outcome: 'timeout',
       },
-      { gameId: 'demo', buildId: 'b1', resource: '__ogm_audio_output_v2.js', outcome: 'invalid_grant' },
-      { gameId: 'demo', buildId: 'b1', resource: '__ogm_audio_output_v2.js', outcome: 'incomplete' },
+      { gameId: 'demo', buildId: 'b1', resource: '__ogm_audio_output_v3.js', outcome: 'invalid_grant' },
+      { gameId: 'demo', buildId: 'b1', resource: '__ogm_audio_output_v3.js', outcome: 'incomplete' },
     ]);
     expect(JSON.stringify(diagnostics)).not.toContain(grant);
     expect(JSON.stringify(diagnostics)).not.toContain('hidden');
@@ -353,7 +353,7 @@ describe('games-host server', () => {
       });
       const token = 'b'.repeat(43);
       await Promise.all(
-        Array.from({ length: 130 }, () => host.request(`/d/demo/b1/${token}/__ogm_audio_output_v2.js`)),
+        Array.from({ length: 130 }, () => host.request(`/d/demo/b1/${token}/__ogm_audio_output_v3.js`)),
       );
       vi.advanceTimersByTime(50);
       expect(lines).toHaveLength(3);
@@ -641,9 +641,9 @@ describe('games-host server', () => {
   it('installs the audio output hand-off before game scripts with the frame observer', async () => {
     await writeFile(join(build, 'index.html'), '<!doctype html><script src="game.js"></script>');
     const html = await (await app().request('/g/demo/b1/index.html?frameObserver=2')).text();
-    expect(html.indexOf('__ogm_audio_output_v2.js')).toBeGreaterThan(-1);
-    expect(html.indexOf('__ogm_audio_output_v2.js')).toBeLessThan(html.indexOf('game.js'));
-    const shim = await app().request('/g/demo/b1/__ogm_audio_output_v2.js');
+    expect(html.indexOf('__ogm_audio_output_v3.js')).toBeGreaterThan(-1);
+    expect(html.indexOf('__ogm_audio_output_v3.js')).toBeLessThan(html.indexOf('game.js'));
+    const shim = await app().request('/g/demo/b1/__ogm_audio_output_v3.js');
     expect(shim.headers.get('content-type')).toContain('text/javascript');
     const source = await shim.text();
     expect(source).toContain("ogmAudioOutput !== 'host'");
@@ -664,7 +664,7 @@ describe('games-host server', () => {
     });
     const html = await (await off.request('/g/demo/b1/index.html?frameObserver=2')).text();
     expect(html).toContain('__ogm_frame_observer_v2.js');
-    expect(html).not.toContain('__ogm_audio_output_v2.js');
+    expect(html).not.toContain('__ogm_audio_output_v3.js');
   });
 
   it('installs the entry audio gate before game scripts even when audio mirroring is disabled', async () => {
@@ -679,7 +679,7 @@ describe('games-host server', () => {
     const html = await (await off.request('/g/demo/b1/index.html?frameObserver=2&entryAudio=hold')).text();
     expect(html.indexOf('__ogm_entry_audio_v1.js')).toBeGreaterThan(-1);
     expect(html.indexOf('__ogm_entry_audio_v1.js')).toBeLessThan(html.indexOf('game.js'));
-    expect(html).not.toContain('__ogm_audio_output_v2.js');
+    expect(html).not.toContain('__ogm_audio_output_v3.js');
     const script = await (await off.request('/g/demo/b1/__ogm_entry_audio_v1.js')).text();
     expect(() => new Function(script)).not.toThrow();
     const ordinary = await (await off.request('/g/demo/b1/index.html?frameObserver=2')).text();

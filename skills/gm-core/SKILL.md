@@ -26,10 +26,10 @@ Start from approved work: `gm context` lists what this game's earlier tickets go
 **An inaccessible pack blocks asset work.** If `gm assets search` fails or the library or a card's files are inaccessible,
 give the Executor the path and error under `Executor:` in the workpad. Keep stand-ins, primitives and placeholders out of creator choices.
 
-DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved UI: `prototypes/ogm-glass/`); both load [impeccable](../vendor/impeccable/impeccable/SKILL.md), whose worker environment is set in `gm-build`.
+DOM/CSS UI: in a game, `gm-ui-hud`; OGM app chrome, `gm-glass` (approved designs: `prototypes/ui/`); both load [impeccable](../vendor/impeccable/impeccable/SKILL.md), whose worker environment is set in `gm-build`.
 
 ## Product guardrails
-Generic core, games supply data; stylised web games; no disallowed content; never auto-publish; never cut scope silently; agents never invite: [guardrails.md](references/guardrails.md).
+Generic core, games supply data; stylised web games; nothing sexually explicit, ever; never auto-publish; never cut scope silently; agents never invite: [guardrails.md](references/guardrails.md).
 
 ## Build loop
 For a new external import, load [gm-import-game](../gm-import-game/SKILL.md). For adapter work, follow the [external adapter guide](../gm-input/references/external-game-adapter.md). Before building any core or game ticket, run `gm work search <ticket topic>` from the relevant repository. Read matching tickets, open/recent PRs and tracked package, service, and skill paths. Reuse or extend a fit, and record why none apply in the workpad. If no Aiur feature matches, use ticket and path matches too; do not treat that as an empty result.<br>
@@ -93,11 +93,15 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-verify | Checking behavior, visuals, accessibility, performance, or evidence. |
 | gm-qa | QA-ing a hosted build like a player: phone and desktop, journeys, rooms across devices, report. |
 | gm-qa-multiplayer | Playing a complete two-account match with crossed-state evidence and a side-by-side clip. |
+| gm-qa-mobile | Typing and on-screen controls on a real Android phone, before a change players touch on a phone is done. |
+| gm-qa-control | Rerunning a red QA check on the last good build before blaming the game. |
+| gm-qa-slow-phone | Checking that a title does not wait for sounds, music or video, and counting its first download, before a change adds files to the first screen. |
 | gm-playtest | Before every Play link: the playtest pass on each playable rung, and the playtest notes a round ships with. |
 | gm-game-feel | Hit feedback, juice and controls feel: hit-stop, flash, shake, knockback, haptics, by tier. |
 | gm-combat | Attacks, defence, enemies, damage, i-frames, attack tokens and fair difficulty. |
 | gm-progression | Waves, drafts, economy, difficulty curves, onboarding, saves and unlocks. |
 | gm-genre-platformer | Building or tuning a platformer. |
+| gm-controls | Choosing a new game's on-screen controls, screen by screen: D-pad or floating stick, which buttons, where. |
 | gm-input | Input actions, on-screen controls and icons, prompts, buffering, remapping, hold/tap access. |
 | gm-ui-hud | HUD, menus, prompts, banners, damage and pickup feedback on screen, readable text; owns the no-stretch image rule. |
 | gm-glass | OGM app chrome only: the web shell, app menus, editor chrome and app screens. |

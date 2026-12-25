@@ -8,13 +8,14 @@ export type ApiRole = (typeof API_ROLES)[number];
 
 const studio: readonly ApiRole[] = ['studio'];
 const both: readonly ApiRole[] = ['studio', 'prod'];
+const prod: readonly ApiRole[] = ['prod'];
 
 // Every route context under src/ and the roles that mount it. scanRoutes never mounts a context missing here (a stale
 // dist directory, say); test/api-roles.test.ts fails CI when a context in src/ has no entry.
 export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   accounts: both,
   achievements: both,
-  admin: studio,
+  admin: both,
   analytics: studio,
   artifacts: studio,
   'asset-allowlist': studio,
@@ -59,6 +60,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   invites: both,
   'job-commands': studio,
   jobs: studio,
+  'link-preview': both,
   narration: studio,
   'new-game': studio,
   'new-game-logos': studio,
@@ -68,9 +70,11 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   previews: studio,
   'promotion-releases': studio,
   promotions: both,
+  // The studio's design routes answer the same address, from the build folders.
+  'published-design': prod,
   qa: studio,
   releases: both,
-  reports: studio,
+  reports: both,
   'review-rounds': studio,
   reviews: studio,
   rooms: both,
@@ -82,7 +86,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   tasks: studio,
   telemetry: studio,
   'ticket-workflow': studio,
-  users: studio,
+  users: both,
   voice: studio,
   'web-shell': studio,
   'worker-progress': studio,
@@ -95,13 +99,31 @@ export const prodReadOnly: Readonly<Record<string, readonly string[]>> = {
   releases: [],
 };
 
+// Contexts of which prod serves only these routes; the rest of them answers 404 there (#3723). Prod owns the allow list,
+// invitations and early access (identityWriteRoutes). Reports are read, triaged and repaired in the studio.
+export const prodOnlyRoutes: Readonly<Record<string, readonly string[]>> = {
+  admin: [
+    'GET /invites',
+    'DELETE /invites/:id',
+    'GET /games/:id/early-access',
+    'POST /games/:id/early-access',
+    'PUT /games/:id/early-access/:userId',
+    'DELETE /games/:id/early-access/:userId',
+  ],
+  reports: ['POST /', 'POST /:id/bundle'],
+  users: ['GET /', 'POST /', 'PATCH /:email', 'DELETE /:email', 'POST /:email/invite'],
+};
+
 export function mountsIn(context: string, role: ApiRole): boolean {
   return contextRoles[context]?.includes(role) === true;
 }
 
 export function prodAllowsRoute(context: string, method: string, path: string): boolean {
+  const route = `${method} ${path}`;
+  const only = prodOnlyRoutes[context];
+  if (only) return only.includes(route);
   const writes = prodReadOnly[context];
-  return writes === undefined || ['ALL', 'GET', 'HEAD'].includes(method) || writes.includes(`${method} ${path}`);
+  return writes === undefined || ['ALL', 'GET', 'HEAD'].includes(method) || writes.includes(route);
 }
 
 // Routes that answer with asset bytes. Prod never serves bytes: the CDN does (#3307).
@@ -114,6 +136,7 @@ export const byteRoutes: readonly string[] = [
   '/api/v1/blobs/*',
   '/api/v1/games/:id/card-image/:token',
   '/api/v1/games/:id/new-game-logo/:file',
+  '/api/v1/link-preview/image/:token',
 ];
 
 export const bytesNotServedHere = (c: Context<ApiBindings>) => c.json({ error: 'bytes_not_served_here' }, 404);

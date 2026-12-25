@@ -115,8 +115,15 @@ async function converse(page: Page, task: () => object) {
     return route.fulfill({ headers, json: { messages, nextAfter: messages.length } });
   });
   await page.route(`**/api/v1/jobs/${job.id}`, (route) => route.fulfill({ headers, json: task() }));
+  const reads: Record<string, object> = {
+    detail: { title: job.plan.title, status: 'working', media: [], timeline: [] },
+    conversation: { messages: [] },
+    stills: { stills: [], pending: 0 },
+    timeline: { timeline: [] },
+    workflow: { workflow: null },
+  };
   await page.route(`**/api/v1/games/game/tickets/${job.aiurIssueNumber}/*`, (route) =>
-    route.fulfill({ json: { workflow: null } }),
+    route.fulfill({ json: reads[new URL(route.request().url()).pathname.split('/').at(-1)!] }),
   );
   await page.route('**/blobs/sha256/*', (route) => route.fulfill({ path: 'public/proto/art/goblin-play.webp' }));
   const text = (id: string, actor: string, text: string) => ({ id, job_id: job.id, at, actor, kind: 'text', text });

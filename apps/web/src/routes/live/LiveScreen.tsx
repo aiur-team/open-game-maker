@@ -4,10 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { mountGameFrame, type GameFrameController, type GameFrameState } from '../../features/editor/frame';
+import { BUG_STILLS } from '../../features/game-menu/bug-capture';
 import { FrameCover } from '../../features/live-preview/FrameCover';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { PlatformHud } from '../game/PlatformHud';
+import { DeadEnd } from '../play/DeadEnd';
+import { StudioBackdrop } from '../../app/StudioChrome';
 import { GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { MenuRing } from '../../components/MenuCircle';
@@ -18,6 +21,7 @@ import { JobConversationModal } from '../../features/build-chat/JobConversationM
 import { gameJobsQueryKey, myJobsQueryKey } from '../../features/build-chat/jobs';
 import { FreshSignIn, needsFreshSignIn } from '../admin/AdminError';
 import { useEarlyAwayHold } from '../game/away-pause';
+import { usePlayKeyboard } from '../game/use-play-keyboard';
 import { playLinkDenial } from '../play/api';
 import '../../features/commands-inbox/review-deck.css';
 import '../games/games.css';
@@ -98,13 +102,8 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
   const failed = game.isError || access.isError || state === 'error';
   const captureBugStills = useCallback(async () => {
     if (!frame) return [];
-    const requests = [
-      [0, 'Now'],
-      [5_000, '−5 s'],
-      [10_000, '−10 s'],
-    ] as const;
-    const images = await Promise.all(requests.map(([offset]) => frame.captureStill(offset)));
-    return requests.flatMap(([, label], index) => (images[index] ? [{ label, ...images[index]! }] : []));
+    const images = await Promise.all(BUG_STILLS.map(([offset]) => frame.captureStill(offset)));
+    return BUG_STILLS.flatMap(([, label], index) => (images[index] ? [{ label, ...images[index]! }] : []));
   }, [frame]);
   useEffect(() => {
     const gameId = live?.gameId;
@@ -153,6 +152,18 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
   useEffect(() => {
     if (state === 'ready' && awayHold.current) frame?.pause();
   }, [frame, state]);
+  usePlayKeyboard(frame, state === 'ready' && !paused);
+  /* A refused or failed lookup leaves no game and no menu, so it needs its own way back (#3968). */
+  if (((game.isError && !game.data) || access.isError) && !signInAgain && !comingSoon) {
+    return (
+      <div className="app-chrome">
+        <StudioBackdrop />
+        <main>
+          <DeadEnd>The game did not load.</DeadEnd>
+        </main>
+      </div>
+    );
+  }
   return (
     <main className="slice-screen review-deck-playable is-game-playing">
       <div className="review-deck-playable-frame" ref={container} />
@@ -185,33 +196,35 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
           saveContext={{ branch: 'main', buildId: live.version }}
           saves={false}
           onLeave={() => void navigate('/all')}
-          bugLog={() => `game ${live.gameId}\nbuild live-${ticket}\nmode play\nbridge ${frame.state().bridgeState}`}
-          captureBugStills={game.data?.owner ? captureBugStills : undefined}
-          onFileBug={async (text, log, attempt, captures, _replay, play) => {
-            setBugContext({ gameId: live.gameId, buildHash: `live-${ticket}` });
-            if (game.data?.owner) {
-              const result = await fileBug(
-                {
-                  admit: admitJob,
-                  report: (input) => sendReport({ ...input, omitError: true, requireDelivery: true }),
-                },
-                { gameId: live.gameId, branchId: 'main', owner: true },
-                { text, log, attempt, captures, signal: play?.signal },
-              );
-              if (result.jobId) {
-                void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(live.gameId) });
-                void queryClient.invalidateQueries({ queryKey: myJobsQueryKey });
+          bug={{
+            readLog: () => `game ${live.gameId}\nbuild live-${ticket}\nmode play\nbridge ${frame.state().bridgeState}`,
+            captureStills: game.data?.owner ? captureBugStills : undefined,
+            file: async (text, log, attempt, captures, _replay, play) => {
+              setBugContext({ gameId: live.gameId, buildHash: `live-${ticket}` });
+              if (game.data?.owner) {
+                const result = await fileBug(
+                  {
+                    admit: admitJob,
+                    report: (input) => sendReport({ ...input, omitError: true, requireDelivery: true }),
+                  },
+                  { gameId: live.gameId, branchId: 'main', owner: true },
+                  { text, log, attempt, captures, signal: play?.signal },
+                );
+                if (result.jobId) {
+                  void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(live.gameId) });
+                  void queryClient.invalidateQueries({ queryKey: myJobsQueryKey });
+                }
+                return result;
               }
-              return result;
-            }
-            await sendReport({
-              text: boundedReportText(text, log),
-              requestKey: `bug-${attempt}`,
-              skipRepair: true,
-              liveTicket: ticket,
-              omitError: true,
-            });
-            return {};
+              await sendReport({
+                text: boundedReportText(text, log),
+                requestKey: `bug-${attempt}`,
+                skipRepair: true,
+                liveTicket: ticket,
+                omitError: true,
+              });
+              return {};
+            },
           }}
           open={paused}
           paused={paused}

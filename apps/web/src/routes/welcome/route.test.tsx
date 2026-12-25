@@ -1,11 +1,19 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render as renderAlone, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
 import { WelcomeScreen } from './route';
 
-vi.mock('../../lib/api/client', () => ({ api: vi.fn(), ApiError: class extends Error {} }));
+vi.mock('../../lib/api/client', async (original) => ({
+  ...(await original<typeof import('../../lib/api/client')>()),
+  api: vi.fn(),
+}));
+const queries = new QueryClient();
+const render = (screens: ReactElement) =>
+  renderAlone(<QueryClientProvider client={queries}>{screens}</QueryClientProvider>);
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -24,7 +32,7 @@ describe('first run', { timeout: 20_000 }, () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole('heading', { name: 'Private game' })).toBeInTheDocument();
-    expect(api).toHaveBeenCalledWith('/invites/play-token/accept', { method: 'POST' });
+    expect(api).toHaveBeenCalledWith('/invites/play-token/accept', expect.objectContaining({ method: 'POST' }));
   });
 
   it('accepts the invitation before returning to the title', async () => {
@@ -38,7 +46,7 @@ describe('first run', { timeout: 20_000 }, () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole('heading', { name: 'Title screen' }, { timeout: 10000 })).toBeInTheDocument();
-    expect(api).toHaveBeenCalledWith('/invites/test-token/accept', { method: 'POST' });
+    expect(api).toHaveBeenCalledWith('/invites/test-token/accept', expect.objectContaining({ method: 'POST' }));
   });
   it('checks the invitation again when reopened by another session', async () => {
     vi.mocked(api).mockResolvedValueOnce({ kind: 'member' });
@@ -52,7 +60,7 @@ describe('first run', { timeout: 20_000 }, () => {
     );
     await screen.findByRole('heading', { name: 'Title screen' }, { timeout: 10000 });
     view.unmount();
-    vi.mocked(api).mockRejectedValueOnce(new Error('wrong account'));
+    vi.mocked(api).mockRejectedValueOnce(new ApiError(403, { error: 'invite_email_mismatch' }));
     render(
       <MemoryRouter initialEntries={['/welcome?invite=reopened']}>
         <Routes>
@@ -65,7 +73,7 @@ describe('first run', { timeout: 20_000 }, () => {
     expect(api).toHaveBeenCalledTimes(2);
   });
   it('does not offer destinations if the invitation fails', async () => {
-    vi.mocked(api).mockRejectedValueOnce(new Error('offline'));
+    vi.mocked(api).mockRejectedValueOnce(new ApiError(410, { error: 'invite_gone' }));
     render(
       <MemoryRouter initialEntries={['/welcome?invite=bad-token']}>
         <Routes>

@@ -15,7 +15,8 @@ const commands = (job: string) => (jobs[job].steps as Step[]).map((step) => step
 
 it('tests PR heads and restack pushes on all bases without rerunning on body edits', () => {
   expect(triggers.pull_request).toEqual({ types: ['opened', 'synchronize', 'reopened'] });
-  expect(triggers.push.branches).toEqual(['main']);
+  // The queue run already tested the commit main moves to; a push run would test it twice.
+  expect(triggers.push).toBeUndefined();
   expect(triggers.merge_group.branches).toEqual(['main']);
 });
 
@@ -30,12 +31,12 @@ describe('job graph', () => {
       'ui-lint',
     ]) {
       expect(commands('gates')).toContain(gate);
-      for (const job of ['workspace', 'workspace_apps']) expect(commands(job)).not.toContain(gate);
+      for (const job of ['workspace', 'workspace_apps', 'workspace_web']) expect(commands(job)).not.toContain(gate);
     }
     // The workspace is built once after the gates; the heavy jobs unpack that build (#3027).
     expect([jobs.build.needs].flat()).toContain('gates');
     expect(commands('build')).toContain('run build');
-    for (const job of ['browser', 'ops', 'workspace', 'workspace_apps']) {
+    for (const job of ['browser', 'ops', 'workspace', 'workspace_apps', 'workspace_web']) {
       expect([jobs[job].needs].flat()).toContain('build');
       expect(commands(job)).not.toContain('run build');
       expect((jobs[job].steps as { uses?: string }[]).map((step) => step.uses)).toContain(
@@ -57,15 +58,20 @@ describe('job graph', () => {
     const shards = JSON.parse(readFileSync(join(root, '.github/browser-shards.json'), 'utf8')) as {
       suite: string;
       test_files?: string;
+      test_half?: string;
     }[];
     const listed = shards
-      .filter((shard) => shard.suite === 'gm-cli')
+      .filter((shard) => shard.suite === 'gm-cli' && shard.test_half !== '2')
       .flatMap((shard) => shard.test_files?.split(' ') ?? []);
     const files = readdirSync(join(root, 'packages/gm-cli/test'))
       .filter((file) => file.endsWith('.browser.test.ts'))
       .map((file) => `test/${file}`);
     expect(new Set(listed).size).toBe(listed.length);
     expect(listed.sort()).toEqual(files.sort());
+    // A halved file runs both halves, on two runners.
+    const half = (which: string) =>
+      shards.filter((shard) => shard.test_half === which).map((shard) => shard.test_files);
+    expect(half('1')).toEqual(half('2'));
     expect(commands('browser')).toContain('BROWSER_TEST_FILES');
     expect(commands('browser')).toContain('test_args=("${test_files[@]}")');
     expect(commands('browser')).not.toContain('test_args=(--');
@@ -79,16 +85,12 @@ describe('job graph', () => {
     ] as string;
     try {
       writeFileSync(log, '');
+      // The script's `--apt` call stands for the system package install; any other call is the browser install.
       writeFileSync(
-        join(dir, 'pnpm'),
-        '#!/bin/sh\nprintf "playwright\\n" >> "$SETUP_LOG"\nexit "$PLAYWRIGHT_STATUS"\n',
-        {
-          mode: 0o755,
-        },
+        join(dir, 'bash'),
+        '#!/bin/sh\nif [ "$2" = --apt ]; then printf "%s\\n" "$*" >> "$SETUP_LOG"; exit "$SETUP_STATUS"; fi\nprintf "playwright\\n" >> "$SETUP_LOG"\nexit "$PLAYWRIGHT_STATUS"\n',
+        { mode: 0o755 },
       );
-      writeFileSync(join(dir, 'sudo'), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$SETUP_LOG"\nexit "$SETUP_STATUS"\n', {
-        mode: 0o755,
-      });
       const run = (ci: string, status = '0', playwrightStatus = '0') =>
         spawnSync('/bin/sh', ['-c', setup], {
           env: { PATH: dir, CI: ci, SETUP_LOG: log, SETUP_STATUS: status, PLAYWRIGHT_STATUS: playwrightStatus },
@@ -96,7 +98,7 @@ describe('job graph', () => {
       expect(run('').status).toBe(0);
       expect(readFileSync(log, 'utf8')).toBe('');
       expect(run('1').status).toBe(0);
-      expect(readFileSync(log, 'utf8')).toContain('apt-get install -y --no-install-recommends ffmpeg=7:6.1.1-3ubuntu5');
+      expect(readFileSync(log, 'utf8')).toContain('--apt ffmpeg=7:6.1.1-3ubuntu5');
       expect(run('1', '7').status).toBe(7);
       writeFileSync(log, '');
       expect(run('1', '0', '9').status).toBe(9);
@@ -289,6 +291,8 @@ describe('change detection', () => {
         EVENT_NAME: event,
         PR_BASE_SHA: baseSha,
         PR_HEAD_SHA: headSha,
+        MQ_BASE_SHA: baseSha,
+        MQ_HEAD_SHA: headSha,
         GITHUB_SHA: headSha,
         GITHUB_OUTPUT: output,
       },
@@ -310,14 +314,13 @@ describe('change detection', () => {
     });
     const push = detect('push');
     expect(push).toMatchObject({ voice_host: 'true', handheld: 'true', game_typecheck: 'false' });
-    expect(JSON.parse(push.browser_matrix!).include.map((shard: { shard: string }) => shard.shard)).toEqual([
-      'web 1/2',
-      'web 2/2',
-      'gm-cli 1/3',
-      'gm-cli 2/3',
-      'gm-cli 3/3',
-      'packages',
-    ]);
+    expect(JSON.parse(push.browser_matrix!).include).toEqual(
+      JSON.parse(readFileSync(join(root, '.github/browser-shards.json'), 'utf8')),
+    );
+  });
+
+  it('selects only what each entry changes in the merge queue', () => {
+    expect(detect('merge_group')).toMatchObject({ browser_matrix: noShards, voice_host: 'false', handheld: 'false' });
   });
 
   it('turns the path filters on for a pull request that touches those paths', () => {
@@ -333,7 +336,7 @@ describe('change detection', () => {
     writeFileSync(join(scratch, 'apps/web/changed'), 'changed\n');
     const results = detect('pull_request', commit('web change'), previous);
     const shards = JSON.parse(results.browser_matrix!).include;
-    expect(shards.map((shard: { shard: string }) => shard.shard)).toEqual(['web 1/2', 'web 2/2']);
+    expect(shards.map((shard: { shard: string }) => shard.shard)).toEqual(['web 1/4', 'web 2/4', 'web 3/4', 'web 4/4']);
     expect(results.game_typecheck).toBe('false');
   });
 

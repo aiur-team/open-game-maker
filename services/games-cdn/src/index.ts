@@ -6,10 +6,14 @@ export { verifyPlayToken, type PlayClaims } from './token.js';
 export type BucketObject = {
   body: ReadableStream<Uint8Array>;
   size: number;
+  /** The part that `body` holds, when the request asked for one. */
+  range?: { offset?: number; length?: number; suffix?: number };
   httpMetadata?: { contentType?: string };
   text(): Promise<string>;
 };
-export type Bucket = { get(key: string): Promise<BucketObject | null> };
+export type Bucket = { get(key: string, options?: { range?: Headers }): Promise<BucketObject | null> };
+/** Cloudflare's cache at the edge the request came to, and how to go on after the answer. */
+export type Edge = { cache: Pick<Cache, 'match' | 'put'>; waitUntil(work: Promise<unknown>): void };
 export type Env = { BUCKET: Bucket; PLAY_TOKEN_SECRET: string; APP_ORIGINS: string };
 
 /** Written by the publish step (packages/asset-cdn/src/frame.ts). */
@@ -17,6 +21,7 @@ type BuildRef = { gameId: string; buildId: string; files: string; entry: string 
 
 const BUILD_PATH =
   /^\/g\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})\/(index\.html|files\.json|[0-9a-f]{64}\.[a-z0-9]{1,12})$/u;
+const CARD_PATH = /^\/card\/([0-9a-f]{64}\.[a-z0-9]{1,12})$/u;
 const CACHE_LIMIT = 512;
 // A build uploaded again, with a newer runtime for example, gets a new ref.
 const REF_SECONDS = 60;
@@ -132,6 +137,62 @@ async function serve(bucket: Bucket, key: string, head: boolean, headers: Record
   return new Response(head ? null : object.body, { status: 200, headers: response });
 }
 
+const CARD_CACHE = 'private, max-age=31536000, immutable';
+
+/** Browsers keep a part of a file, such as the start of a trailer, only when the answer has an `ETag`. */
+const cardHeaders = (key: string, object: BucketObject): Record<string, string> => ({
+  ...fileHeaders('public, max-age=31536000, immutable'),
+  'Accept-Ranges': 'bytes',
+  ETag: `"${key.slice(0, 64)}"`,
+  'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
+});
+
+/** The whole file, also after a request for a part: the cache cuts the parts out of it by itself. */
+async function keepCard(bucket: Bucket, cache: Edge['cache'], key: string, kept: string): Promise<void> {
+  const object = await bucket.get(key);
+  if (!object) return;
+  const headers = { ...cardHeaders(key, object), 'Content-Length': String(object.size) };
+  await cache.put(kept, new Response(object.body, { headers }));
+}
+
+/**
+ * `/card/<sha256>.<ext>`: a picture or the trailer of a game's card (#3723). Its pass opens this one file, is the same for
+ * everybody who may see the card, and never changes, so that a browser can keep the file. The edge keeps it too, under an
+ * address that this Worker answers to nobody, and it is asked only after the pass was checked. Safari plays a video only
+ * from a server that sends it in parts.
+ */
+async function serveCard(request: Request, env: Env, key: string, now: number, edge?: Edge): Promise<Response> {
+  const pass = new URL(request.url).searchParams.get('t') ?? '';
+  const claims = await verifyPlayToken(pass, env.PLAY_TOKEN_SECRET, now);
+  if (claims?.g !== 'card' || claims.v !== key) return refusal(403);
+  const range = request.headers.get('range');
+  const kept = new URL(`/kept-card/${key}`, request.url).href;
+  if (edge && request.method === 'GET') {
+    const hit = await edge.cache.match(new Request(kept, range ? { headers: { range } } : undefined));
+    if (hit) {
+      const headers = new Headers(hit.headers);
+      headers.set('Cache-Control', CARD_CACHE);
+      headers.set('X-Ogm-Edge', 'hit');
+      return new Response(hit.body, { status: hit.status, headers });
+    }
+    edge.waitUntil(keepCard(env.BUCKET, edge.cache, key, kept));
+  }
+  const asked = range !== null;
+  const object = await env.BUCKET.get(key, asked ? { range: request.headers } : undefined);
+  if (!object) return refusal(404);
+  const headers = new Headers({
+    ...cardHeaders(key, object),
+    'Cache-Control': CARD_CACHE,
+  });
+  const offset = object.range?.offset ?? object.size - (object.range?.suffix ?? object.size);
+  const length = object.range?.length ?? object.size - offset;
+  headers.set('Content-Length', String(length));
+  if (asked && object.range) headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`);
+  const head = request.method === 'HEAD';
+  if (head) await object.body.cancel();
+  return new Response(head ? null : object.body, { status: asked && object.range ? 206 : 200, headers });
+}
+
 /**
  * Below `/g/<game>/<build>/`, `index.html` is the frame's entry, `files.json` says which object answers which path of
  * the build, and `<sha256>.<ext>` is one of those objects. All of it needs `?t=<play token>` for that game and build,
@@ -141,10 +202,13 @@ export async function handle(
   request: Request,
   env: Env,
   nowSeconds = Math.floor(Date.now() / 1000),
+  edge?: Edge,
 ): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD') return refusal(405);
   const head = request.method === 'HEAD';
   const url = new URL(request.url);
+  const card = CARD_PATH.exec(url.pathname)?.[1];
+  if (card) return serveCard(request, env, card, nowSeconds, edge);
   const match = BUILD_PATH.exec(url.pathname);
   if (!match) return refusal(404);
   const [, gameId, buildId, name] = match as unknown as [string, string, string, string];
@@ -164,4 +228,10 @@ export async function handle(
   return serve(env.BUCKET, name, head, fileHeaders('private, max-age=31536000, immutable'));
 }
 
-export default { fetch: (request: Request, env: Env) => handle(request, env) };
+export default {
+  fetch: (request: Request, env: Env, context: { waitUntil(work: Promise<unknown>): void }) =>
+    handle(request, env, undefined, {
+      cache: (caches as unknown as { default: Cache }).default,
+      waitUntil: (work) => context.waitUntil(work),
+    }),
+};

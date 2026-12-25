@@ -1198,13 +1198,12 @@ it('shows the dictation waveform and keeps the microphone as a mute control duri
   fake.listeners.get('voice:agent_text')!({
     type: 'agent_text',
     turn_id: 'turn-1',
-    text: '[cheerful] [warm] Run [bridge] started [exhales] [enthusiastically] [resigned tone] [hesitates].',
+    text: '[cheerful] [warm] Run [fast] started [exhales] [enthusiastically] [resigned tone] [hesitates].',
     final: true,
   });
   await waitFor(() => expect(container.querySelector('[aria-label="Live voice conversation"]')).not.toBeNull());
   expect(container).toHaveTextContent('Start run');
-  expect(container).toHaveTextContent('Run [bridge] started.');
-  expect(container).toHaveTextContent('[bridge]');
+  expect(container).toHaveTextContent('Run started.');
   expect(container).not.toHaveTextContent('[warm]');
   expect(container).not.toHaveTextContent('[cheerful]');
   const transcript = container.querySelector('[aria-label="Live voice conversation"]')!;

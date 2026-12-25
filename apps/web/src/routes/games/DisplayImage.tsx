@@ -1,4 +1,4 @@
-import { Fragment, useState, type CSSProperties, type SyntheticEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type RefObject, type SyntheticEvent } from 'react';
 import { preload } from 'react-dom';
 import type { ViewportId } from '@ogm/contracts';
 import { apiMediaProps, apiResourceCredentials, apiResourceUrl } from '../../lib/api/origin';
@@ -10,17 +10,21 @@ type Props = {
   src: string;
   className: string;
   sizes: string;
-  priority?: boolean;
+  /** `low`: load at once, behind everything else. */
+  priority?: boolean | 'low';
   /** Paint the image's smallest variant behind it until it loads (opaque covers only). */
   placeholder?: boolean;
   /** Keep the art on screen until changed art has loaded (positioned layers: covers and list logos). */
   keepShown?: boolean;
   parallaxArt?: boolean;
+  onError?: () => void;
 };
 
 type Layer = {
   className: string;
   onLoad?: (event: SyntheticEvent<HTMLImageElement>) => void;
+  onError?: () => void;
+  imgRef?: RefObject<HTMLImageElement | null>;
   style?: CSSProperties;
 };
 
@@ -82,28 +86,87 @@ const viewportMedia: Record<ViewportId, string> = {
 
 const formats = ['avif', 'webp', 'png'] as const;
 
-// A list refresh can point a card at a new build's art. The art already on screen stays until the new art has loaded,
-// so a logo or cover never blanks out while it changes.
+// A list refresh or size change can point a card at different art. The art already on screen stays until the
+// replacement has loaded and decoded, so a logo or cover never blanks out while it changes.
 export function DisplayImage(props: Props) {
   const key = sourceKey(props);
-  const [loaded, setLoaded] = useState<{ key: string; props: Props } | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; sizes: string; props: Props } | null>(null);
   const settled = loaded?.key === key;
-  const onLoad = (event: SyntheticEvent<HTMLImageElement>) => {
-    if (event.currentTarget.naturalWidth > 0 && !settled) setLoaded({ key, props });
+  const resizing = Boolean(
+    props.keepShown && hasResponsive(props) && loaded && settled && loaded.sizes !== props.sizes,
+  );
+  const holding = Boolean(props.keepShown && loaded && !settled);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const preloadRef = useRef<HTMLImageElement>(null);
+  const stateRef = useRef({ key, sizes: props.sizes, props, settled, mounted: true });
+  stateRef.current.key = key;
+  stateRef.current.sizes = props.sizes;
+  stateRef.current.props = props;
+  stateRef.current.settled = settled;
+  useEffect(() => {
+    stateRef.current.mounted = true;
+    return () => {
+      stateRef.current.mounted = false;
+    };
+  }, []);
+  const settle = (img: HTMLImageElement, targetSizes: string) => {
+    const { key: targetKey, props: targetProps } = stateRef.current;
+    if (img.naturalWidth <= 0) return;
+    const commit = () => {
+      if (stateRef.current.mounted && stateRef.current.key === targetKey && stateRef.current.sizes === targetSizes) {
+        setLoaded({ key: targetKey, sizes: targetSizes, props: targetProps });
+      }
+    };
+    if (typeof img.decode === 'function') void img.decode().then(commit, commit);
+    else commit();
   };
+  useEffect(() => {
+    const img = resizing ? preloadRef.current : imgRef.current;
+    if (img?.complete && img.naturalWidth > 0 && (!stateRef.current.settled || resizing)) {
+      settle(img, stateRef.current.sizes);
+    }
+  }, [key, props.sizes, settled, resizing]);
+  const onLoad = (event: SyntheticEvent<HTMLImageElement>) => {
+    if (!settled) settle(event.currentTarget, stateRef.current.sizes);
+  };
+  const onPreload = (event: SyntheticEvent<HTMLImageElement>) => settle(event.currentTarget, stateRef.current.sizes);
   const tiny = props.placeholder && !settled ? smallest(props) : undefined;
-  const current = renderImage(props, {
+  const style: CSSProperties | undefined =
+    tiny || holding
+      ? {
+          ...(tiny
+            ? {
+                backgroundImage: `url("${apiResourceUrl(tiny)}")`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }
+            : undefined),
+          ...(holding ? { opacity: 0 } : undefined),
+        }
+      : undefined;
+  const activeProps = resizing && loaded ? { ...props, sizes: loaded.sizes } : props;
+  const current = renderImage(activeProps, {
     className: props.className,
     onLoad,
-    style: tiny
-      ? { backgroundImage: `url("${apiResourceUrl(tiny)}")`, backgroundSize: 'cover', backgroundPosition: 'center' }
-      : undefined,
+    onError: props.onError,
+    imgRef,
+    style,
   });
   if (!props.keepShown) return current;
-  // Keyed by source, so the element already showing the old art is the one kept (no reload, no flash).
+  // Keyed by source so size-only changes keep the same element while a hidden preloader decodes the new size.
   return (
     <>
       <Fragment key={key}>{current}</Fragment>
+      {resizing && (
+        <Fragment key={`${key}\n${props.sizes}`}>
+          {renderImage(props, {
+            className: `${props.className} is-preloading`,
+            onLoad: onPreload,
+            imgRef: preloadRef,
+            style: { position: 'absolute', opacity: 0, pointerEvents: 'none' },
+          })}
+        </Fragment>
+      )}
       {loaded && !settled && (
         <Fragment key={loaded.key}>
           {renderImage(loaded.props, { className: `${loaded.props.className} is-held` })}
@@ -113,21 +176,50 @@ export function DisplayImage(props: Props) {
   );
 }
 
+function hasResponsive({ image, variants }: Props): boolean {
+  return Boolean(image || (variants && Object.keys(variants).length > 0));
+}
+
 function sourceKey({ image, variants, src }: Props): string {
   const first = (entry?: DisplayImage | null) => entry?.sources.webp[0]?.path ?? '';
   return [src, first(image), ...Object.values(variants ?? {}).map(first)].join(' ');
 }
 
-function smallest({ image, variants }: Props): string | undefined {
+export function smallest({ image, variants }: Pick<Props, 'image' | 'variants'>): string | undefined {
   const source = image ?? Object.values(variants ?? {}).find(Boolean);
   return source?.sources.webp.reduce((best, entry) => (entry.width < best.width ? entry : best)).path;
 }
 
+const fetchPriority = (priority: Props['priority']): 'low' | 'high' | 'auto' =>
+  priority === 'low' ? 'low' : priority ? 'high' : 'auto';
+
 function renderImage(
   { image, variants, src, sizes, priority = false, parallaxArt }: Props,
-  { className, onLoad, style }: Layer,
+  { className, onLoad, onError, imgRef, style }: Layer,
 ) {
-  const art = parallaxArt ? '' : undefined;
+  const common = {
+    className,
+    onLoad,
+    onError,
+    style,
+    alt: '',
+    'data-parallax-art': parallaxArt ? '' : undefined,
+    loading: (priority ? 'eager' : 'lazy') as 'eager' | 'lazy',
+    fetchPriority: fetchPriority(priority),
+  };
+  const img = image ? (
+    <img
+      ref={imgRef}
+      {...common}
+      {...apiMediaProps(image.sources.webp[0]!.path)}
+      srcSet={srcSet(image.sources.webp)}
+      sizes={sizes}
+      width={image.width}
+      height={image.height}
+    />
+  ) : (
+    <img ref={imgRef} {...common} {...apiMediaProps(src)} width={320} height={180} />
+  );
   if (variants && Object.keys(variants).length > 0) {
     return (
       <picture className="game-display-picture">
@@ -150,71 +242,16 @@ function renderImage(
             });
           },
         )}
-        {image ? (
-          <img
-            className={className}
-            onLoad={onLoad}
-            style={style}
-            {...apiMediaProps(image.sources.webp[0]!.path)}
-            srcSet={srcSet(image.sources.webp)}
-            sizes={sizes}
-            width={image.width}
-            height={image.height}
-            alt=""
-            data-parallax-art={art}
-            loading={priority ? 'eager' : 'lazy'}
-            fetchPriority={priority ? 'high' : 'auto'}
-          />
-        ) : (
-          <img
-            className={className}
-            onLoad={onLoad}
-            style={style}
-            {...apiMediaProps(src)}
-            alt=""
-            data-parallax-art={art}
-            width={320}
-            height={180}
-            loading={priority ? 'eager' : 'lazy'}
-            fetchPriority={priority ? 'high' : 'auto'}
-          />
-        )}
+        {img}
       </picture>
     );
   }
-  if (!image)
-    return (
-      <img
-        className={className}
-        onLoad={onLoad}
-        style={style}
-        {...apiMediaProps(src)}
-        alt=""
-        data-parallax-art={art}
-        width={320}
-        height={180}
-        loading={priority ? 'eager' : 'lazy'}
-        fetchPriority={priority ? 'high' : 'auto'}
-      />
-    );
+  if (!image) return img;
   return (
     <picture className="game-display-picture">
       <source type="image/avif" srcSet={srcSet(image.sources.avif)} sizes={sizes} />
       <source type="image/webp" srcSet={srcSet(image.sources.webp)} sizes={sizes} />
-      <img
-        className={className}
-        onLoad={onLoad}
-        style={style}
-        {...apiMediaProps(image.sources.webp[0]!.path)}
-        srcSet={srcSet(image.sources.webp)}
-        sizes={sizes}
-        width={image.width}
-        height={image.height}
-        alt=""
-        data-parallax-art={art}
-        loading={priority ? 'eager' : 'lazy'}
-        fetchPriority={priority ? 'high' : 'auto'}
-      />
+      {img}
     </picture>
   );
 }

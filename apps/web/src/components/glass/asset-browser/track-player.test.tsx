@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AssetBrowserTracks } from './AssetBrowserTracks';
 import { stubAudio } from './audio.testing';
+import { reviewOf } from './browser.testing';
 import type { AssetBrowserItem } from './types';
 
 afterEach(() => {
@@ -12,7 +13,13 @@ afterEach(() => {
 
 const track = (name: string): AssetBrowserItem => ({ id: name, name, kind: 'music', audio: { src: `/${name}.mp3` } });
 const List = ({ names }: { names: string[] }) => (
-  <AssetBrowserTracks tracks={names.map(track)} selected={new Set()} onToggle={vi.fn()} onDisliked={vi.fn()} />
+  <AssetBrowserTracks
+    tracks={names.map(track)}
+    selected={new Set()}
+    onToggle={vi.fn()}
+    itemReview={reviewOf}
+    onReview={vi.fn()}
+  />
 );
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 

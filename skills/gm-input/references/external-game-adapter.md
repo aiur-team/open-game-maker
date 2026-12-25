@@ -40,6 +40,9 @@ Supply these hooks through `ExternalGameAdapter`.
   Use an optional declared button `input.pauseAction` to forward Start to the game. On hosts with pause and menu
   resume, physical Start opens the host menu and closing it sends a bounded Start press to the game. Other hosts
   forward Start directly to the action's binding. Escape opens the menu on hosts with pause support.
+  For a control set per screen, declare the sets and pick one whenever the game's screen changes:
+  `context.host.controls?.set({ layout: 'menu' })` from the adapter, read from the game's own state. A LÖVE game picks it
+  in Lua: `if love.ogm then love.ogm.controls('menu') end`, as often as every update. The `gameplay` set shows until then.
   Optional `input.gamepad` declares the physical binding for each action and control layout. Give the D-pad its own
   `dpad` binding to read it. The adapter requires the host to advertise `host.externalGamepadMappings` for those layouts.
   A top-level standalone preview can use its keyboard; test physical gamepads inside an OGM host.

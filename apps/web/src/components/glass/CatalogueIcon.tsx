@@ -168,12 +168,6 @@ const paths: Record<string, ReactNode> = {
     </>
   ),
   message: <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />,
-  calendar: (
-    <>
-      <rect x="4" y="5" width="16" height="15" rx="2" />
-      <path d="M4 10h16M9 3v4M15 3v4" />
-    </>
-  ),
   info: (
     <>
       <circle cx="12" cy="12" r="9" />

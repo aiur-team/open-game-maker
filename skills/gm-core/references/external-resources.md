@@ -60,6 +60,12 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - **Visual reference:** use GameFeelings clips as links when studying feedback techniques. In #3183, Kevin selected one escalating inked COMBO! stamp with a persistent progress bar.
 - **Cost and rights:** the bake-off libraries run locally under MIT. Game-icons.net uses CC BY 3.0 or CC0 per icon, Departure Mono uses SIL OFL 1.1, and pack assets keep their source rights.
 
+### VFX
+
+- **Skills:** gm-vfx, gm-game-feel, gm-performance.
+- **Reach for:** pixelfx for pixel art and Effekseer for authored effects, both through `@gm/sdk`. For ready-made pixel sheets, search the packs nerijs-pvfx-foundry, untiedgames-super-pixel-effects-gigapack-free and ansimuz-explosion-pack-1; for 2D particle textures, kenney-particle-pack, kenney-smoke-particles and kenney-explosion-pack; for low-poly effect models, synty-polygon-particle-fx. The full lines are in [VFX](#vfx-10).
+- **Cost and rights:** all free and local. The Super Pixel Effects pack needs a credit. The free tier of bdragon1727-1050-rpg-effects-free is non-commercial only.
+
 ### Character and item skins
 
 - **Skills:** gm-assets, gm-asset-variants, gm-image-mock, gm-pixel-art, gm-design-pixel-sprite, gm-sprite-forge, gm-3d.
@@ -98,11 +104,11 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 
 ### QA and capture
 
-- **Skills:** gm-verify, gm-qa, gm-qa-multiplayer, gm-playtest, gm-reference-qa, gm-performance.
+- **Skills:** gm-verify, gm-qa, gm-qa-multiplayer, gm-qa-mobile, gm-qa-control, gm-qa-slow-phone, gm-playtest, gm-reference-qa, gm-performance.
 - **Reach for:** Playwright through `gm qa drive` for a solo journey or `gm qa multiplayer` for two accounts. Use `gm look shell --mp4` for local gameplay capture, pixelmatch and LPIPS for look diffs, axe-core for accessibility and web-vitals for performance. Use ffmpeg for review MP4s and gifenc for standalone share GIFs.
 - **Cost and rights:** all free and local.
 
-## Pixel art & sprites (38)
+## Pixel art & sprites (37)
 
 - [Codex image generation (image_gen.imagegen)](https://openai.com/codex) — Free signed-in image generation for mocks via broker · ? · **in-use** · 2026-11-13 · used by gm-image-mock
 - [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) — Background removal segmentation model (used via rembg) · MIT · **available** · 2026-10-21
@@ -111,7 +117,6 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [rembg](https://github.com/danielgatis/rembg) — Server-side background removal: paper drawing photo to sprite · MIT · **available** · 2026-10-21
 - U2-Net / IS-Net models — Background removal models used by rembg · Apache-2.0 · **available** · 2026-10-21
 - [Universal LPC Spritesheet Character Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) — Layered 2D RPG character spritesheet generator · per-image CC0/CC-BY/CC-BY-SA/GPL · **available** · 2026-10-24 · used by gm packs sync lpc
-- [xprite-phase](https://github.com/rhinoc/xprite-phase) — Crisp per-pixel weather/weathering, palette-preserving relight (npm @xprite/phase) · MIT · **available** · 2026-11-29
 - [Aseprite](https://github.com/aseprite/aseprite) — Pixel art editor and animator · EULA (source-available) · **reference-only** · 2026-10-21
 - [aseprite-mcp-rust](https://github.com/asugan/aseprite-mcp-rust) — MCP server so agents draw, animate and export pixel art through Aseprite (144 tools, one Rust binary); needs an Aseprite install · no licence file · **reference-only** · 2026-12-16 · Kevin 12-16: tagged for pixel art
 - [FoozleCC render_8_direction_sprites](https://github.com/FoozleCC/blender_scripts/blob/main/render_8_direction_sprites) — Blender script rendering 8-direction sprite sheets · ? · **reference-only** · 2026-11-19
@@ -201,27 +206,34 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [Tripo](https://www.tripo3d.ai) — Paid text/image-to-3D API and CLI · ? · **rejected (paid API)** · 2026-10-21
 - [VibeCAD gltf-transform skill](https://github.com/rawwerks/VibeCAD) — Thin gltf-transform CLI skill, CAD oriented · MIT · **rejected (thin; write our own)** · 2026-10-24
 
-## VFX, shaders & physics (19)
+## VFX (10)
 
-- [aura-clash-ui](https://github.com/finktheartist/aura-clash-ui) — Anime WebGL2 fire/beam-clash UI shader, vendored into Blobs · MIT · **in-use** · 2026-12-01 · used by game:blobs
-- [GameFeelings](https://www.gamefeelings.net/) — Tagged gameplay and HUD clips. Link the references; keep footage out of builds, captures and training · proprietary · **reference-only** · 2026-12-16 · gm-game-feel, gm-ui-hud, #3183 · [Hatsumei Robo Battle](https://www.gamefeelings.net/clip/4280d8a4da4a19ba8f12) · feedback: "i like the direction of the COMBO! but its still flat and we should stick to a single design. you can have different numbers of combo make the style grow more intense but it should still be cohesive. also don’t hide until combo complete" (2026-12-16, card pr-look-core-3183-arms)
-- [Effekseer for WebGL](https://github.com/effekseer/EffekseerForWebGL) — Particle effect runtime behind @gm/sdk/vfx (1.80.8, vendored) · MIT · **in-use** · 2026-11-24 · used by gm-vfx
-- [pixelfx](https://github.com/patch-gg/pixelfx) — Pixel VFX generator with agent CLI · MIT · **in-use** · 2026-10-30 · used by third_party/pixelfx, gm-vfx
-- [Rapier](https://github.com/dimforge/rapier) — Physics engine for 3D scaffold and KayKit collider recipes · Apache-2.0 · **in-use** · 2026-10-21 · used by gm-genre-*, packages/sdk, gm-new-game
+- [aura-clash-ui](https://github.com/finktheartist/aura-clash-ui) — Anime WebGL2 fire/beam-clash UI shader, vendored into Blobs · MIT · **in-use** · 2026-12-01 · used by Blobs (attack bar fire)
+- [Effekseer for WebGL](https://github.com/effekseer/EffekseerForWebGL) — Particle effect runtime behind @gm/sdk/vfx (1.80.8, vendored) · MIT · **in-use** · 2026-11-24 · used by gm-vfx, Dusk Helm (arena), Goblin Cellar (fire)
+- [Effekseer](https://github.com/effekseer/Effekseer) — Particle effect editor with headless CLI export · MIT; sample textures CC0 · **in-use** · 2026-11-24 · used by gm-vfx (`scripts/effekseer.sh`)
+- [pixelfx](https://github.com/patch-gg/pixelfx) — Pixel VFX generator with agent CLI · MIT · **in-use** · 2026-10-30 · used by third_party/pixelfx, gm-vfx, Blobs (match sparks)
 - [Sprite Fusion pixel-art VFX](https://www.spritefusion.com/pixel-art-vfx) — Open-source pixel VFX sim adapted inside pixelfx · MIT · **in-use** · 2026-10-30 · used by gm-vfx
 - [00GameDevs VFX Library](https://github.com/00vchannel/00GameDevs-VFX-Library) — 100 procedural three.js effects (explosions, beams, vortices, swords), no textures or models, copy-in modules · MIT · **available** · ranking **in-bake-off** · 2026-12-22 · used by open-games #2122
-- [Effekseer](https://github.com/effekseer/Effekseer) — Particle effect editor with headless CLI export · MIT; sample textures CC0 · **available** · 2026-11-24
-- [glsl-studies](https://github.com/gokayfem/glsl-studies) — 307 WebGL2 GLSL studies (cloth, fur, terrain, optics) with previews · MIT · **available** · 2026-11-29
-- [planck.js](https://github.com/piqnt/planck.js) — 2D Box2D physics with serializer · MIT · **available** · 2026-10-21
-- [pmndrs postprocessing](https://github.com/pmndrs/postprocessing) — three.js postprocessing effects library · ? · **available** · 2026-10-24 · used by gm-vfx
-- [LutLight2D](https://github.com/NullTale/LutLight2D) — Unity 2D lighting snapped to a palette LUT; technique ports to a Phaser shader · ? · **reference-only** · 2026-12-01 · used by Dusk Helm (on hold)
-- [matcap (hughsk)](https://github.com/hughsk/matcap) — GLSL matcap lookup for stylized surfaces like goo · MIT · **reference-only** · 2026-11-10 · used by gm-3d
-- [matter-js](https://github.com/liabru/matter-js) — 2D physics, no serializer · MIT · **reference-only** · 2026-10-21
-- [MiniMax shader-dev](https://github.com/MiniMax-AI/skills) — ShaderToy-style GLSL technique library skill · MIT · **reference-only** · 2026-10-24 · used by gm-vfx
+- [pmndrs postprocessing](https://github.com/pmndrs/postprocessing) — three.js postprocessing effects library · Zlib · **available** · 2026-10-24 · used by gm-vfx
+- [xprite-phase](https://github.com/rhinoc/xprite-phase) — Crisp per-pixel weather/weathering, palette-preserving relight (npm @xprite/phase) · MIT · **available** · 2026-11-29
+- [GameFeelings](https://www.gamefeelings.net/) — Tagged gameplay and HUD clips. Link the references; keep footage out of builds, captures and training · proprietary · **reference-only** · 2026-12-16 · gm-game-feel, gm-ui-hud, #3183 · [Hatsumei Robo Battle](https://www.gamefeelings.net/clip/4280d8a4da4a19ba8f12) · feedback: "i like the direction of the COMBO! but its still flat and we should stick to a single design. you can have different numbers of combo make the style grow more intense but it should still be cohesive. also don’t hide until combo complete" (2026-12-16, card pr-look-core-3183-arms)
 - [Pixel Composer](https://github.com/Ttanasart-pt/Pixel-Composer) — Node-based pixel-art VFX/animation tool; technique reference (153 gallery effects) · MIT source, paid binaries · **reference-only** · 2026-11-26 · used by Open-Games #1044
-- [r3f-skills](https://github.com/EnzeD/r3f-skills) — React Three Fiber skills; Rapier physics pitfall list · none · **reference-only** · 2026-10-24 · used by gm-genre-*
+
+## Shaders (6)
+
+- [glsl-studies](https://github.com/gokayfem/glsl-studies) — 307 WebGL2 GLSL studies (cloth, fur, terrain, optics) with previews · MIT · **available** · 2026-11-29
+- [LutLight2D](https://github.com/NullTale/LutLight2D) — Unity 2D lighting snapped to a palette LUT; technique ports to a Phaser shader · MIT · **reference-only** · 2026-12-01 · used by Dusk Helm (on hold)
+- [matcap (hughsk)](https://github.com/hughsk/matcap) — GLSL matcap lookup for stylized surfaces like goo · MIT · **reference-only** · 2026-11-10 · used by gm-3d
+- [MiniMax shader-dev](https://github.com/MiniMax-AI/skills) — ShaderToy-style GLSL technique library skill · MIT · **reference-only** · 2026-10-24 · used by gm-vfx
 - [threejs-psx-shader](https://github.com/lferreira457/threejs-psx-shader) — PSX-style retro shader for three.js · MIT · **reference-only** · 2026-10-21
 - [webgpu-claude-skill](https://github.com/dgreenheck/webgpu-claude-skill) — WebGPU three.js TSL skill: post, toon, compute · none · **reference-only** · 2026-10-24 · used by gm-vfx
+
+## Physics (4)
+
+- [Rapier](https://github.com/dimforge/rapier) — Physics engine for 3D scaffold and KayKit collider recipes · Apache-2.0 · **in-use** · 2026-10-21 · used by gm-genre-*, packages/sdk, gm-new-game
+- [planck.js](https://github.com/piqnt/planck.js) — 2D Box2D physics with serializer · MIT · **available** · 2026-10-21
+- [matter-js](https://github.com/liabru/matter-js) — 2D physics, no serializer · MIT · **reference-only** · 2026-10-21
+- [r3f-skills](https://github.com/EnzeD/r3f-skills) — React Three Fiber skills; Rapier physics pitfall list · none · **reference-only** · 2026-10-24 · used by gm-genre-*
 
 ## Audio, music & voice (63)
 
@@ -471,6 +483,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [video-to-game](https://github.com/lovisdotio/video-to-game) — Gameplay clip study and side-by-side compare scripts; fal asset guide · MIT · **in-use** · 2026-11-08 · used by gm-sprite-forge
 - [@modelcontextprotocol/sdk](https://github.com/modelcontextprotocol/typescript-sdk) — MCP SDK; optional transport exposing game manifest as tools · MIT · **available** · 2026-10-21
 - [openai/plugins game-studio](https://github.com/openai/plugins) — 9 web game skills: HUD budgets, playtest checklist, asset pipeline · MIT (declared in plugin.json; no LICENSE file) · **available** · 2026-10-24 · used by gm-verify, gm-ui-hud, gm-input, gm-pack-import
+- [android-emulator-skill](https://github.com/fluxxion82/android-emulator-skill) — adb scripts to boot, map, tap and log an Android emulator; its keyboard script skips the on-screen keyboard · MIT · **reference-only** · 2026-12-23 · read for gm-qa-mobile (v0.10.0, 036a8f9)
 - [blender-game-skills](https://github.com/majidmanzarpour/blender-game-skills) — Blender game-asset skills: gated phases, round-trip checks · ? · **reference-only** · 2026-12-02 · used by gm-3d
 - [blender-skill (6xvl)](https://github.com/6xvl/blender-skill) — Blender agent skill: FBX and weight-painting traps · ? · **reference-only** · 2026-12-02 · used by gm-3d
 - [claude-dev-suite vfx-2d skill](https://skills.lc/claude-dev-suite/claude-dev-suite/claude-dev-suite-claude-dev-suite-skills-gamedev-2d-art-vfx-2d-skill-md) — Community 2D VFX skill; frame counts used as cross-check · ? · **reference-only** · 2026-12-02 · used by gm-vfx

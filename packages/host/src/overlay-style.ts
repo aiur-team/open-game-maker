@@ -122,6 +122,38 @@ export const LANDSCAPE_CSS = `
 export const DISABLED_OPACITY = '0.4';
 export const EDGE = 24;
 export const BUTTON_PITCH = 76;
+/* At most two buttons a side: larger ones, in the room that two of the usual size take from the edge (164px). */
+const PAIR_SIZE = 'min(76px, calc(25vw - 8px))';
+/* Five buttons over both sides: the middle of the screen closes to 8px before they shrink, so they stay in one row. */
+const ROW_OF_FIVE_SIZE = 'min(76px, calc((100vw - 38px) / 5))';
+const PAIR_EDGE = 6;
+
+/** The size of tap buttons lined up at both sides, or none for the usual one. */
+export function rowSize(left: number, right: number): string | undefined {
+  if (left <= 2 && right <= 2) return PAIR_SIZE;
+  return left > 0 && right > 0 && left + right === 5 ? ROW_OF_FIVE_SIZE : undefined;
+}
+
+/** Line a tap button up at its side, `index` places from the left in a row of `count`; `size` when it is not the usual. */
+export function placeInRow(
+  button: HTMLElement,
+  side: 'left' | 'right',
+  index: number,
+  count: number,
+  size?: string,
+): void {
+  const place = side === 'left' ? index : count - 1 - index;
+  const along = size
+    ? `calc(${PAIR_EDGE}px + ${place} * (var(--ogm-pair) + ${PAIR_EDGE}px))`
+    : `${EDGE + place * BUTTON_PITCH}px`;
+  Object.assign(button.style, { left: 'auto', right: 'auto', [side]: along });
+  button.dataset.side = side;
+  button.dataset.ogmSafeSide = side;
+  if (!size) return;
+  button.style.setProperty('--ogm-pair', size);
+  Object.assign(button.style, { bottom: `${PAIR_EDGE}px`, width: 'var(--ogm-pair)', height: 'var(--ogm-pair)' });
+  Object.assign((button.firstElementChild as HTMLElement).style, { width: '50%', height: '50%' });
+}
 export const DOUBLE_DROP_MS = 350;
 /* A floating stick is barely there at rest and takes its full look under the thumb (#1542). */
 export const STICK_REST_OPACITY = '0.2';

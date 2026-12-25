@@ -1,17 +1,17 @@
 import { access, open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { schema } from '@ogm/db';
-import { ImageSlots, uiLibraryPathSchema, type SlotId, type ViewportId } from '@ogm/contracts';
+import { ImageSlots, uiLibraryPathSchema, type Principal, type SlotId, type ViewportId } from '@ogm/contracts';
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
-import type { DisplayImage } from '../builds/display-images.js';
+import { mapImagePaths, socialImageEntry, type DisplayImage } from '../builds/display-images.js';
 import { hasDeclaredUiLibrary } from '../builds/ui-library.js';
 import { findGrantableBuild } from '../artifacts/authorized-grant.js';
 import { canAccessDraft } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
-import type { Principal } from '@ogm/contracts';
 import { completeBuildTrailerFile } from './main-trailer.js';
+import { publishedMedia } from './published-card.js';
 
 const exists = async (path: string) =>
   access(path).then(
@@ -27,6 +27,7 @@ export type GameMedia = {
   loadingUrls?: { portrait?: string; landscape: string };
   loadingImages?: { portrait?: DisplayImage; landscape: DisplayImage };
   loadingMusicUrl?: string;
+  lobbyInGame?: boolean;
   uiLibrary?: string;
   uiLibraryBuildId?: string;
   choices?: { genre: string[] };
@@ -36,6 +37,7 @@ export type GameMedia = {
   trailerUrl?: string;
   coverImage?: DisplayImage;
   logoImage?: DisplayImage;
+  socialImageUrl?: string;
   slotImages?: Partial<Record<SlotId, Partial<Record<ViewportId, DisplayImage>>>>;
 };
 
@@ -70,7 +72,8 @@ async function manifestMedia(
   includeUiLibrary: boolean,
 ): Promise<{
   logo?: string;
-  logoInArt?: boolean;
+  /** Facts that the app gets as the build states them. */
+  flags?: Pick<GameMedia, 'logoInArt' | 'lobbyInGame'>;
   genres?: string[];
   description?: string;
   tags?: string[];
@@ -89,22 +92,11 @@ async function manifestMedia(
       sidecar.description === undefined ||
       sidecar.tags === undefined ||
       sidecar.loadingMusic === undefined ||
+      sidecar.lobbyInGame === undefined ||
       sidecar.logoInArt === undefined
         ? await readDisplayFile(join(directory, 'manifest.json'))
         : undefined;
-    const manifest = { ...source, ...sidecar } as {
-      logo?: unknown;
-      logoInArt?: unknown;
-      genres?: unknown;
-      description?: unknown;
-      tags?: unknown;
-      images?: Record<string, DisplayImage>;
-      slotImages?: unknown;
-      sharedUrls?: Record<string, string>;
-      loading?: unknown;
-      loadingMusic?: unknown;
-      uiLibrary?: unknown;
-    };
+    const manifest = { ...source, ...sidecar } as Record<string, unknown> & { images?: Record<string, DisplayImage> };
     const logo = manifest.logo;
     const { genres, description, tags } = manifest;
     const names = (value: unknown, max: number): value is string[] =>
@@ -138,7 +130,10 @@ async function manifestMedia(
       ...(loadingValid
         ? { loading: { ...(portrait ? { portrait: portrait as string } : {}), landscape: landscape as string } }
         : {}),
-      ...(typeof manifest.logoInArt === 'boolean' ? { logoInArt: manifest.logoInArt } : {}),
+      flags: {
+        ...(typeof manifest.logoInArt === 'boolean' ? { logoInArt: manifest.logoInArt } : {}),
+        ...(typeof manifest.lobbyInGame === 'boolean' ? { lobbyInGame: manifest.lobbyInGame } : {}),
+      },
       ...(loadingMusicValid ? { loadingMusic } : {}),
       ...(uiLibraryValid ? { uiLibrary: uiLibrary.data } : {}),
       ...(typeof logo === 'string' &&
@@ -200,7 +195,7 @@ export async function gameMedia(
   operatorHeaders?: Headers,
   branches = gameMediaBuilds(deps, gameIds),
 ): Promise<Map<string, GameMedia>> {
-  if (!gameIds.length) return new Map();
+  if (deps.config.production) return publishedMedia(deps, gameIds);
   const entries: Array<readonly [string, GameMedia]> = [];
   for (let index = 0; index < branches.length; index += 8) {
     entries.push(
@@ -263,18 +258,7 @@ export async function gameMedia(
               )
                 return undefined;
             }
-            return {
-              ...value,
-              sources: Object.fromEntries(
-                (['avif', 'webp', 'png'] as const).map((format) => [
-                  format,
-                  sources[format].map((entry) => ({
-                    ...entry,
-                    path: assetUrl(entry.path),
-                  })),
-                ]),
-              ) as DisplayImage['sources'],
-            };
+            return mapImagePaths(value, assetUrl);
           };
           const coverImage = image('media/thumbnail.png');
           const logoImage = image(manifest.logo);
@@ -308,7 +292,7 @@ export async function gameMedia(
               ...(manifest.uiLibrary && findGrantableBuild(deps, gameId, buildId)
                 ? { uiLibrary: manifest.uiLibrary, uiLibraryBuildId: buildId }
                 : {}),
-              ...(manifest.logoInArt !== undefined ? { logoInArt: manifest.logoInArt } : {}),
+              ...manifest.flags,
               ...(manifest.logo
                 ? {
                     logoUrl: manifest.sharedUrls?.[manifest.logo]
@@ -317,6 +301,7 @@ export async function gameMedia(
                   }
                 : {}),
               ...(coverImage ? { coverImage } : {}),
+              ...socialImageEntry(manifest.images, manifest.pending, assetUrl),
               ...(logoImage ? { logoImage } : {}),
               ...(slotImages ? { slotImages } : {}),
               ...(manifest.loading

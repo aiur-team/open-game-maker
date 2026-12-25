@@ -9,15 +9,19 @@ import { z } from 'zod';
 import { HttpError } from '../app/errors.js';
 import { requireOperator } from '../app/internal-auth.js';
 import type { ApiBindings } from '../app/types.js';
-import { parseBody } from '../app/validate.js';
+import { parseBody, parseQuery } from '../app/validate.js';
+import { FsBaseDocSource } from '../design/base-doc.js';
 import { findGameBySlugOrId } from '../games/slug.js';
+import { readBundle } from '../promotions/bundle.js';
 import { listReleases } from '../releases/release-response.js';
 
 export const prefix = '/internal/operator';
 
 // What `gm promote` (#3321) reads on the studio: each release `gm publish` made, with the CDN manifest its build
-// uploaded and HEAD-verified (#3307), and where it records the `promoted` stage of the edit turnaround clock (#3311).
+// uploaded and HEAD-verified (#3307); everything prod needs to play one of them (#3723); and where it records the
+// `promoted` stage of the edit turnaround clock (#3311).
 
+const BundleQuery = z.object({ version: z.string().min(1).max(64) }).strict();
 const PromotedBody = z.object({ ticket: z.number().int().positive(), version: z.string().min(1).max(64) }).strict();
 
 function game(c: Context<ApiBindings>) {
@@ -55,6 +59,13 @@ export default new Hono<ApiBindings>()
       }));
     c.header('cache-control', 'no-store');
     return c.json({ gameId: row.id, releases });
+  })
+  .get('/games/:ref/promotion-bundle', async (c) => {
+    const row = game(c);
+    const { version } = parseQuery(c, BundleQuery);
+    const deps = c.get('deps');
+    c.header('cache-control', 'no-store');
+    return c.json(await readBundle(deps, new FsBaseDocSource(deps.config.gamesRoot), row, version));
   })
   .post('/games/:ref/promotions/promoted', async (c) => {
     const row = game(c);

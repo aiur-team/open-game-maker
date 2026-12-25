@@ -5,7 +5,7 @@
 import { BATCH_TYPE, batchable, batchPath, pickBatch, readBatch, type BatchFile } from './asset-batch.js';
 import { cdnKey, readCdnBlob, validCdnRoot } from './asset-cdn-read.js';
 import type { ReportBytes } from './asset-opening.js';
-import { openStorage } from './asset-storage.js';
+import { openStorage, SILENCE_MS } from './asset-storage.js';
 
 const CACHE_NAME = 'ogm-cas-v1';
 const KEY_ROOT = 'https://cas.ogm.invalid/';
@@ -396,7 +396,7 @@ export async function storeBlob(hash: string, body: ArrayBuffer, type: string): 
 /** One file kept under a name instead of its hash, so a new version replaces the old one. No `hash`: the caller checks. */
 export async function keptFile(name: string, hash?: string): Promise<ArrayBuffer | null> {
   try {
-    const body = await (await (await open())?.match(`${KEY_ROOT}kept/${name}`))?.arrayBuffer();
+    const body = await (await (await open())?.match(`${KEY_ROOT}kept/${name}`))?.arrayBuffer(SILENCE_MS);
     return body && (!hash || (await sha256Hex(body)) === hash) ? body : null;
   } catch {
     return null;
@@ -419,7 +419,7 @@ async function readPlan(key: string, gameId: string, buildId: string) {
     const cache = await open();
     const hit = await cache?.match(key);
     if (!cache || !hit) return null;
-    const body = await hit.arrayBuffer();
+    const body = await hit.arrayBuffer(SILENCE_MS);
     const index = planIndex(body, gameId, buildId);
     if (index && Date.now() - Number(hit.headers.get('x-ogm-stored-at')) < MAX_AGE_MS) {
       const headers = new Headers();

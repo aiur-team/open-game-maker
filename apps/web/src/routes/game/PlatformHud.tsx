@@ -6,11 +6,13 @@ import type { SaveContext } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
+import { roomNote } from '../../features/room/RoomEntry';
+import type { RoomSessionSnapshot } from '../../features/room/session';
 import { useGameSettings } from '../../features/settings/useGameSettings';
 import { pushToast } from '../../lib/notify/slice';
 import { Icon } from '../../components/Icon';
 import { GlassMenuItem } from '../../components/glass';
-import { useOptionalGameMenu } from '../../app/GameMenu';
+import { useOptionalGameMenu, type GameMenuControls } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
 import { PlatformSavePanel, type PlatformSaveRecovery } from './PlatformSavePanel';
 import { SnapshotShareRow } from './SnapshotShareRow';
@@ -27,7 +29,6 @@ import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet'
 import { AccessibilityPage, GameOptionsPage, RunOptionsPage } from '../../features/game-menu/family/SettingsPages';
 import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
-import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/bug-capture';
 import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
 import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
@@ -50,9 +51,7 @@ type PlatformHudProps = {
   paused: boolean;
   resumeDisabled?: boolean;
   checkpointing?: boolean;
-  pauseName?: string;
-  resumeAt?: number;
-  serverOffsetMs?: number;
+  room?: RoomSessionSnapshot;
   saveContext: SaveContext;
   saves: boolean;
   manualSaveSlots?: boolean;
@@ -75,21 +74,13 @@ type PlatformHudProps = {
   /** Starts the game over from a fresh frame; absent in room play, where one player cannot restart the match. */
   onRestart?(): void;
   onEdit?(): void;
-  editDisabled?: boolean;
+  editDisabled?: boolean | string;
   playerOnly?: boolean;
   hideDownload?: boolean;
   /** Receives the More page's container, where the studio menu shows the rest of the actions. */
   onMoreHost?(host: HTMLElement | null): void;
   /** Files a bug from the play menu; without it the menu offers none. */
-  onFileBug?: FileBug;
-  captureBugStills?(): Promise<BugCapture[]>;
-  captureBugReplay?(): Promise<BugReplay | undefined>;
-  /** The host's log that rides along with a bug. */
-  bugLog?(): string;
-  bugVersion?: string;
-  bugPrivateIssue?: boolean;
-  bugErrorCount?(): number;
-  bugDictationOwner?: { gameId: string; creatorId: string };
+  bug?: GameMenuControls['bug'];
   onResume(): void;
 };
 
@@ -110,9 +101,7 @@ export function PlatformHud({
   paused,
   resumeDisabled,
   checkpointing = false,
-  pauseName,
-  resumeAt,
-  serverOffsetMs = 0,
+  room,
   saveContext,
   saves,
   manualSaveSlots = false,
@@ -135,14 +124,7 @@ export function PlatformHud({
   playerOnly = false,
   hideDownload = false,
   onMoreHost,
-  onFileBug,
-  captureBugStills,
-  captureBugReplay,
-  bugLog,
-  bugVersion,
-  bugPrivateIssue,
-  bugErrorCount,
-  bugDictationOwner,
+  bug,
   onResume,
 }: PlatformHudProps) {
   const visible = open ?? paused;
@@ -168,6 +150,8 @@ export function PlatformHud({
   );
   const [credits, setCredits] = useState<CreditsDocument>();
   const [creditsFailed, setCreditsFailed] = useState(false);
+  const resumeAt = room?.matchPause?.resumeAt;
+  const serverOffsetMs = room?.serverOffsetMs ?? 0;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!resumeAt) return;
@@ -329,10 +313,10 @@ export function PlatformHud({
     shade.addEventListener('keydown', handleMenuKeyDown);
     return () => shade.removeEventListener('keydown', handleMenuKeyDown);
   };
-  const openBug = onFileBug
+  const openBug = bug
     ? () => {
-        setLog(bugLog?.() ?? '');
-        setReportErrorCount(bugErrorCount?.() ?? 0);
+        setLog(bug.readLog());
+        setReportErrorCount(bug.errorCount?.() ?? 0);
         setPage('bug');
       }
     : undefined;
@@ -404,8 +388,7 @@ export function PlatformHud({
     body = (
       <>
         <CreditsList lines={frame.state().manifest?.credits} packs={credits?.packs} />
-        {credits === undefined && !creditsFailed ? <p className="mf-note">Loading…</p> : null}
-        {creditsFailed ? <p role="alert">Unavailable</p> : null}
+        {creditsFailed ? <p role="alert">Unavailable</p> : credits ? null : <p className="mf-note">Loading…</p>}
       </>
     );
 
@@ -436,17 +419,18 @@ export function PlatformHud({
           </MenuPanel>
         </div>
       ) : null}
-      {visible && page === 'bug' && onFileBug ? (
+      {visible && page === 'bug' && bug ? (
         <BugReportSheet
           log={log}
           gameTitle={gameTitle}
-          version={bugVersion}
-          privateIssue={bugPrivateIssue}
+          version={bug.version}
+          privateIssue={bug.privateIssue}
           errorCount={reportErrorCount}
-          dictationOwner={bugDictationOwner}
-          fileBug={onFileBug}
-          captureStills={captureBugStills}
-          captureReplay={captureBugReplay}
+          dictationOwner={bug.dictationOwner}
+          fileBug={bug.file}
+          captureStills={bug.captureStills}
+          captureReplay={bug.captureReplay}
+          unsent={bug.unsent}
           onBack={back}
         />
       ) : visible && page === 'saves' && savesShown ? (
@@ -516,11 +500,12 @@ export function PlatformHud({
             title={page === 'pause' ? (gameTitle ?? label) : (title ?? label)}
             onBack={page === 'pause' ? undefined : back}
             backRef={backRef}
+            moreLabel={page === 'credits' ? 'Show more credits' : undefined}
             onKeyDown={page === 'more' ? undefined : handleMenuKeyDown}
           >
             {page === 'pause' ? (
               <PlayRoot
-                pauseName={pauseName}
+                note={roomNote(room, gameTitle ?? '')}
                 countdown={resumeAt ? Math.max(1, Math.ceil((resumeAt - (now + serverOffsetMs)) / 1000)) : undefined}
                 settings={settings}
                 onSettings={update}

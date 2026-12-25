@@ -19,12 +19,15 @@ import { retryRefusedMedia } from './lib/api/refused-media';
 import { watchAwake } from './lib/awake';
 import { initFocus, startGamepadPoller } from './lib/input';
 import { preparePlayDocument, watchPlayDocument } from './routes/game/play-document';
+import './fonts/fonts.css';
 import './tokens.css';
+import './links.css';
 import './coming-soon.css';
 import './app/chrome.css';
 import './app/menu-orb.css';
 import './app/pinned-chrome.css';
 import './app/reviews.css';
+import './app/library-menu.css';
 
 if (!preparePlayDocument()) {
   applyHashRedirect();

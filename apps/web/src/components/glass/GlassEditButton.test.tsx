@@ -13,6 +13,14 @@ it('draws Edit as the yellow create-tone circle with the pencil', () => {
   expect(edit).toHaveTextContent(/^$/);
 });
 
+it('draws the opened game’s Edit as a filled yellow pill with the pencil alone', () => {
+  render(<GlassEditButton wide />);
+  const edit = screen.getByRole('button', { name: 'Edit' });
+  expect(edit).toHaveClass('ogm-glass-button', 'ogm-tone-create');
+  expect(edit.querySelector('.icon svg')).not.toBeNull();
+  expect(edit).toHaveTextContent(/^$/);
+});
+
 it('shows the filled triangle with the word Play on a pill and the triangle alone on a circle', () => {
   render(
     <>
@@ -23,10 +31,10 @@ it('shows the filled triangle with the word Play on a pill and the triangle alon
   );
   const [pill, circle] = screen.getAllByRole('button', { name: 'Play' });
   expect(pill).toHaveClass('pill');
-  expect(pill).toHaveTextContent(/^Play$/);
+  expect(pill).toHaveTextContent(/^$/);
   expect(circle).toHaveClass('circle');
   expect(circle).toHaveTextContent(/^$/);
-  expect(screen.getByRole('button', { name: 'Resume' })).toHaveTextContent(/^Resume$/);
+  expect(screen.getByRole('button', { name: 'Resume' })).toHaveTextContent(/^$/);
   for (const button of screen.getAllByRole('button'))
     expect(button.querySelector('svg path')).toHaveAttribute('fill', 'currentColor');
 });

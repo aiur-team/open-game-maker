@@ -55,8 +55,8 @@ const round = {
   media: [{ kind: 'still' as const, url: '/fixture.png' }],
 };
 
-function showTasks() {
-  const rows = taskFeedRows(ids.map(item), [{ kind: 'round', gameId: game, round }]);
+function showTasks(tasks = ids.map(item)) {
+  const rows = taskFeedRows(tasks, [{ kind: 'round', gameId: game, round }]);
   render(
     <QueryClientProvider client={queryClient}>
       <NeedsYou
@@ -72,12 +72,11 @@ function showTasks() {
         readOnlyReviewGames={[]}
         error={false}
         incomplete={false}
-        onDecision={() => {}}
         onQuestions={() => {}}
       />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 2 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 2 open/ }));
 }
 
 function HistoryTasks({ tasks, available }: { tasks: TaskItem[]; available: WorkerReview[] }) {
@@ -97,7 +96,6 @@ function HistoryTasks({ tasks, available }: { tasks: TaskItem[]; available: Work
       readOnlyReviewGames={[]}
       error={history.error}
       incomplete={history.loading}
-      onDecision={() => {}}
       onQuestions={() => {}}
     />
   );
@@ -108,16 +106,17 @@ it('keeps sibling reviews independently selectable and answers their own Command
   showTasks();
   const siblings = screen.getAllByRole('button', { name: /^How is it\?/ });
   expect(siblings[0]).toHaveTextContent('Round 2');
-  expect(siblings[0]).toHaveAccessibleName(/ticket 42/);
+  expect(siblings[0]).toHaveAccessibleName(/task 42/);
   for (const row of siblings) {
     expect(row).not.toHaveTextContent(/dec_000000000000000/);
     expect(row).not.toHaveAccessibleName(/dec_000000000000000/);
   }
   fireEvent.click(siblings[1]!);
-  expect(screen.getByRole('img')).toHaveAttribute('src', '/fixture.png');
-  expect(screen.getByText('2 left')).toBeVisible();
+  expect(screen.getByRole('img', { name: 'Option A' })).toHaveAttribute('src', '/fixture.png');
+  expect(screen.getAllByRole('article', { name: 'How is it?' })).toHaveLength(1);
   vi.useFakeTimers();
-  fireEvent.click(screen.getByRole('button', { name: 'Looks good' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5000);
   });
@@ -125,10 +124,10 @@ it('keeps sibling reviews independently selectable and answers their own Command
     `/games/${game}/commands/${ids[1]}/answer`,
     expect.objectContaining({ json: expect.objectContaining({ option_id: 'approved', version: 1 }) }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Close conversation' }));
-  expect(screen.getByText('1 left')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Looks good' }));
+  expect(screen.queryByRole('article', { name: 'How is it?' })).toBeNull();
+  fireEvent.click(screen.getAllByRole('button', { name: /^How is it\?/ })[0]!);
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5000);
   });
@@ -136,6 +135,30 @@ it('keeps sibling reviews independently selectable and answers their own Command
     `/games/${game}/commands/${ids[0]}/answer`,
     expect.objectContaining({ json: expect.objectContaining({ option_id: 'approved', version: 1 }) }),
   );
+});
+
+/* A request's number in its game only names its link: "Round 21" would tell the creator of twenty rounds they never saw. */
+it('names the round a request was asked in, never its number in the game', () => {
+  api.mockResolvedValue({ reviews: [] });
+  const options = ['Day', 'Night'].map((label) => {
+    const id = label.toLowerCase();
+    return { id, label, media: { url: `https://example.test/${id}.png`, width: 9, height: 9 } };
+  });
+  const asked = (id: string, question: string, roundId?: string) => {
+    const task = item(id);
+    return TaskItem.parse({
+      ...task,
+      command: { ...task.command, question, options, review_number: 21, review_round_id: roundId },
+    });
+  };
+  showTasks([asked(ids[0]!, 'Which sky?', 'round-1'), asked(ids[1]!, 'Which sea?')]);
+  const sky = screen.getByRole('button', { name: /^Which sky\?/ });
+  expect(within(sky).getByText('Round 2')).toBeVisible();
+  expect(within(screen.getByRole('button', { name: /^Which sea\?/ })).getByText('Needs you')).toBeVisible();
+  fireEvent.click(sky);
+  expect(within(screen.getByRole('article', { name: 'Which sky?' })).getByText('Round 2')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /^Which sea\?/ }));
+  expect(within(screen.getByRole('article', { name: 'Which sea?' })).getByText('Needs you')).toBeVisible();
 });
 
 it('dismisses one sibling Command without dismissing its round or sibling', async () => {
@@ -168,19 +191,21 @@ it('keeps a remaining sibling actionable after the round is answered and Tasks r
     </QueryClientProvider>
   );
   const view = render(renderTasks(initial, [{ kind: 'round', gameId: game, round }]));
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 2 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 2 open/ }));
   fireEvent.click(screen.getAllByRole('button', { name: /^How is it\?/ })[0]!);
   vi.useFakeTimers();
-  fireEvent.click(screen.getByRole('button', { name: 'Looks good' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5000);
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Close conversation' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('article', { name: 'How is it?' })).toBeNull();
   vi.useRealTimers();
   view.rerender(renderTasks([initial[1]!], []));
   await waitFor(() =>
-    expect(api).toHaveBeenCalledWith(`/games/${game}/review-rounds?includeGameplay=1&historyTicket=42`),
+    expect(api).toHaveBeenCalledWith(`/games/${game}/review-rounds?includeGameplay=1&historyTicket=42`, {
+      signal: expect.any(AbortSignal),
+    }),
   );
   await waitFor(() =>
     expect(screen.getByRole('button', { name: /^How is it\?/ }).querySelector('img')).toHaveAttribute(
@@ -189,9 +214,10 @@ it('keeps a remaining sibling actionable after the round is answered and Tasks r
     ),
   );
   fireEvent.click(screen.getByRole('button', { name: /^How is it\?/ }));
-  expect(screen.getByRole('img')).toHaveAttribute('src', '/fixture.png');
+  expect(screen.getByRole('img', { name: 'Option A' })).toHaveAttribute('src', '/fixture.png');
   vi.useFakeTimers();
-  fireEvent.click(screen.getByRole('button', { name: 'Looks good' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5000);
   });

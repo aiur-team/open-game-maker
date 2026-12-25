@@ -177,10 +177,10 @@ describe('TouchOverlay', () => {
       button.querySelector<HTMLElement>('[data-icon]')!.dataset.icon,
     ]);
     expect(placed).toEqual([
-      ['left', 'left', '24px', 'auto', 'left'],
-      ['right', 'left', '100px', 'auto', 'right'],
-      ['back', 'right', 'auto', '100px', 'back'],
-      ['confirm', 'right', 'auto', '24px', 'confirm'],
+      ['left', 'left', 'calc(6px + 0 * (var(--ogm-pair) + 6px))', 'auto', 'left'],
+      ['right', 'left', 'calc(6px + 1 * (var(--ogm-pair) + 6px))', 'auto', 'right'],
+      ['back', 'right', 'auto', 'calc(6px + 1 * (var(--ogm-pair) + 6px))', 'back'],
+      ['confirm', 'right', 'auto', 'calc(6px + 0 * (var(--ogm-pair) + 6px))', 'confirm'],
     ]);
     expect(layer.querySelector('[data-stick]')).toBeNull();
     layer

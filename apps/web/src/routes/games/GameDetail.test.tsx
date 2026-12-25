@@ -4,11 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ICONS } from '../../icons';
 import { detailOf, GameDetail } from './GameDetail';
 import { GameTrailer } from './GameTrailer';
+import { shape } from './element-shape.test-support';
 import { mergeShowcase } from './showcase';
 import records from './showcase-data.json';
 import type { GameSummary } from './types';
 
-vi.mock('../../features/commands-inbox/CommandsInbox', () => ({ CommandsInbox: () => null }));
+vi.mock('./RequestButton', () => ({ RequestButton: () => null }));
 
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
@@ -66,19 +67,7 @@ function detail(game: GameSummary, props: Partial<Parameters<typeof GameDetail>[
   return render(<GameDetail game={game} onPlay={vi.fn()} onEdit={vi.fn()} onClose={vi.fn()} {...props} />);
 }
 
-// Element tags and classes only; repeated siblings (one chip per tag, one cell per stat) collapse to one,
-// so two games differ here only if the layout itself differs.
-function shape(element: Element): string {
-  const children = [...element.children].map(shape).filter((child, index, all) => child !== all[index - 1]);
-  const name = `${element.tagName.toLowerCase()}${[...element.classList].map((name) => `.${name}`).join('')}`;
-  return element.tagName === 'DL' || element.tagName === 'svg' ? name : `${name}(${children.join(',')})`;
-}
-
 describe('game detail', () => {
-  it('shows the creator in the selected game detail', () => {
-    detail({ ...blobs, creatorName: 'Uncle Kevin' });
-    expect(screen.getByText('Uncle Kevin')).toBeVisible();
-  });
   it('focuses the close control without scrolling the page', () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     try {
@@ -93,11 +82,11 @@ describe('game detail', () => {
     const view = detail({ ...blobs, canManageAccess: true, canEdit: true }, { canManage: true });
     for (const name of ['Publish', 'Versions', 'Activity', 'Access', 'Release', 'Coming Soon'])
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
-    // Kevin 12-18: the opened card uses the library's wide green Play pill, then a yellow Edit orb and the settings orb.
+    // GamesOpen.dc.html: a green Play pill and a yellow Edit pill share the row with the round settings cog.
     const play = screen.getByRole('button', { name: /^Play$/ });
     const edit = screen.getByRole('button', { name: /^Edit$/ });
     expect(play).toHaveClass('ogm-glass-button', 'ogm-glass-play', 'ogm-tone-go');
-    expect(edit).toHaveClass('ogm-glass-orb', 'ogm-tone-create');
+    expect(edit).toHaveClass('ogm-glass-button', 'ogm-tone-create');
     expect(screen.getByRole('button', { name: 'Blobs settings' })).toHaveClass('ogm-glass-orb');
     expect(screen.getByRole('button', { name: 'Close game' })).toHaveClass('ogm-glass-orb');
     for (const button of view.container.querySelectorAll('button'))
@@ -231,7 +220,7 @@ describe('game detail', () => {
     expect(plays).toHaveClass('ogm-glass-tag');
     const play = screen.getByRole('button', { name: 'Play' });
     const edit = screen.getByRole('button', { name: /^Edit$/ });
-    expect(play).toHaveTextContent(/^Play$/);
+    expect(play).toHaveTextContent(/^$/);
     for (const action of [play, edit]) expect(action.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
     expect(edit.querySelector('svg')?.outerHTML).toBe(pencil?.outerHTML);

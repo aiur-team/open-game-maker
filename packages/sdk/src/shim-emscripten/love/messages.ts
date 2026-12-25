@@ -6,12 +6,20 @@ import {
 } from '@ogm/contracts/external-game';
 import { loveMessageEvent } from './config.js';
 
+/**
+ * What a field takes. A game with several fields tells them apart by where it draws them; one that gets no answer stays
+ * the game's own.
+ */
+export type LoveTextInput =
+  TextEntryOptions | ((rect: ExternalTextInputRequest['rect']) => TextEntryOptions | undefined);
+
 /** Translate the pinned engine's Lua requests to the host bridge. */
 export function listenLoveRequests(
   page: Window,
   host: HostApi['external'],
-  options?: TextEntryOptions,
+  textInput?: LoveTextInput,
   receiveTextInput?: (request: ExternalTextInputRequest) => void,
+  showControls?: (name: string) => void,
 ): () => void {
   const receive = (event: Event) => {
     const detail: unknown = (event as CustomEvent<unknown>).detail;
@@ -21,13 +29,16 @@ export function listenLoveRequests(
       if (result.success) host?.openURL(result.data.url);
       return;
     }
+    if (detail.startsWith('ogm-controls:')) return showControls?.(detail.slice('ogm-controls:'.length));
     if (!detail.startsWith('ogm-text:')) return;
     const parts = detail.slice('ogm-text:'.length).split(',');
     if (parts.length !== 5 || (parts[0] !== '0' && parts[0] !== '1')) return;
     const [x, y, width, height] = parts.slice(1).map(Number);
+    const rect = { x: x!, y: y!, width: width!, height: height! };
+    const options = typeof textInput === 'function' ? textInput(rect) : textInput;
     const result = externalTextInputSchema.safeParse({
       enabled: parts[0] === '1',
-      rect: { x, y, width, height },
+      rect,
       ...(options ? { options } : {}),
     });
     if (result.success) {

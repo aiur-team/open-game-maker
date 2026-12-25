@@ -246,6 +246,25 @@ test('the message bar is the conversation itself: its draft stays while the chat
   expect(await instance(page), 'the same game kept running').toBe(running);
 });
 
+test('looks the same in every theme', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await openShell(page, 'Goblin Cellar');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reset layout' })).toBeVisible();
+  const colours = () =>
+    page.locator('.edit-workspace').evaluate((workspace) =>
+      [...workspace.querySelectorAll('.ev *, #edit-chat, #edit-chat *')].map((element) => {
+        const { color, backgroundColor, backgroundImage, borderTopColor } = getComputedStyle(element);
+        return [element.className.toString(), color, backgroundColor, backgroundImage, borderTopColor].join(' | ');
+      }),
+    );
+  const dark = await colours();
+  for (const theme of ['light', 'prism']) {
+    await page.evaluate((name) => void (document.documentElement.dataset.ogmTheme = name), theme);
+    await expect.poll(colours, theme).toEqual(dark);
+  }
+});
+
 /* The app asks every 30 seconds whether the account may still edit. */
 test('checks without an answer cost no change on its way and no half-written message (#3656)', async ({ page }) => {
   await page.setViewportSize(desktop);
@@ -283,6 +302,7 @@ test('checks without an answer cost no change on its way and no half-written mes
       { op: 'set', control: 'combat.damage', value: 1.5 },
       { op: 'set', control: 'combat.hitstop', value: 100 },
     ]);
+  await expect(page.getByText('Not saved')).toHaveCount(0);
   await expect(field).toHaveValue('Make the goblins faster');
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   expect(await instance(page), 'the same game kept running').toBe(running);
@@ -368,6 +388,12 @@ async function converse(page: Page, job: { aiurIssueNumber: number | null }) {
     route.fulfill({ json: { jobs: [{ ...running, ...job, updatedAt: '2026-11-01T09:01:00Z' }] } }),
   );
   await page.route('**/api/v1/games/game/tickets/57/workflow*', (route) => route.fulfill({ json: { workflow: null } }));
+  await page.route('**/api/v1/games/game/tickets/57/detail*', (route) =>
+    route.fulfill({ json: { title: task, status: 'working', media: [], timeline: [] } }),
+  );
+  await page.route('**/api/v1/games/game/tickets/57/conversation*', (route) =>
+    route.fulfill({ json: { messages: [] } }),
+  );
   await page.route('**/api/v1/jobs/j_1/chat*', (route) =>
     route.fulfill({ contentType: 'text/event-stream', body: body.join('') }),
   );

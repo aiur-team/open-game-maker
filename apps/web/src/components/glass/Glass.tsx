@@ -153,6 +153,15 @@ export function GlassOrb({
   );
 }
 
+/** The one play triangle: every Play or Resume button shows it instead of the word. */
+export function GlassPlayIcon({ size = 28 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <path d="M6.5 5.5v13l11-6.5z" fill="currentColor" />
+    </svg>
+  );
+}
+
 type PlayButtonProps = Omit<
   OrbProps,
   'aria-label' | 'aria-labelledby' | 'badge' | 'children' | 'pressed' | 'tone' | 'material'
@@ -185,12 +194,7 @@ export function GlassPlayButton({
   ...props
 }: PlayButtonProps | PlayLinkProps) {
   const playClass = classes('ogm-glass-play', className);
-  const iconSize = wide ? 28 : 24;
-  const icon = (
-    <svg viewBox="0 0 24 24" width={iconSize} height={iconSize} aria-hidden="true">
-      <path d="M6.5 5.5v13l11-6.5z" fill="currentColor" />
-    </svg>
-  );
+  const icon = <GlassPlayIcon size={wide ? 28 : 24} />;
 
   if (props.to !== undefined) {
     return (
@@ -207,7 +211,7 @@ export function GlassPlayButton({
     );
   }
   if (wide || fill) {
-    // A pill has room for the word: "▶ Play", or the action it names (Resume); a circle shows the triangle only (#3406).
+    // Pill or circle, the button shows only the triangle; the word is its accessible name.
     const word = label ?? props['aria-label'] ?? 'Play';
     return (
       <GlassButton
@@ -218,7 +222,6 @@ export function GlassPlayButton({
         aria-label={props['aria-label'] ?? word}
       >
         {icon}
-        <span className="ogm-play-label">{word}</span>
       </GlassButton>
     );
   }
@@ -280,7 +283,7 @@ export function GlassSheet({
   );
 }
 
-type StatusProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
+type StatusProps = Omit<ComponentPropsWithRef<'span'>, 'children'> & {
   children: ReactNode;
   tone: 'work' | 'you' | 'done' | 'fail' | 'wait' | 'soon';
   emblem?: boolean;

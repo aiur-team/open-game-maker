@@ -16,7 +16,7 @@ import {
   LookTile,
 } from '../../../components/glass';
 import type { Collection } from './catalogue';
-import { EDIT_PENCIL_ENTRY } from './edit-pencil-entry';
+import { EDIT_PENCIL_ENTRY, REQUEST_BUTTON_ENTRY } from './edit-pencil-entry';
 
 function ScreenshotButtonDemo() {
   const [included, setIncluded] = useState(true);
@@ -179,9 +179,9 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-play-button',
       name: 'GlassPlayButton',
       status: 'preferred',
-      rule: 'Starts a game or playable build with a filled triangle. A wide pill has room for the word: ▶ Play (or its label, such as Resume); a circle shows the triangle alone with the accessible name Play. A wide fill pill takes the rest of its row and drops the word only when it cannot fit. Use to or href for navigation.',
+      rule: 'Starts a game or playable build with a filled triangle. Pill or circle, it shows the triangle alone, never the word Play or Resume: the word is the accessible name (the label prop sets it). A wide fill pill takes the rest of its row. Use to or href for navigation.',
       importLine: "import { GlassPlayButton } from '../components/glass';",
-      exports: ['GlassPlayButton'],
+      exports: ['GlassPlayButton', 'GlassPlayIcon'],
       material: 'glass',
       demo: () => (
         <div className="ui-demo-row">
@@ -227,7 +227,7 @@ export const BUTTONS_COLLECTION: Collection = {
             <Icon name="plus" />
           </GlassOrb>
           <GlassOrb aria-label="Reviews" badge={3}>
-            <Icon name="reviews" />
+            <Icon name="request" />
           </GlassOrb>
           <GlassOrb aria-label="Filters open" tone="info">
             <Icon name="search" />
@@ -242,6 +242,7 @@ export const BUTTONS_COLLECTION: Collection = {
       ),
     },
     EDIT_PENCIL_ENTRY,
+    REQUEST_BUTTON_ENTRY,
     {
       id: 'glass-board-button',
       name: 'GlassBoardButton',

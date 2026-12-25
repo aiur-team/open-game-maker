@@ -4,6 +4,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
+import { appPageOrigin } from '../app/browser-origins.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
@@ -44,6 +45,39 @@ function joinLimiter(c: Context<ApiBindings>) {
   return limiter;
 }
 
+/** Whether a four-digit code belongs to an invitation that is still open. */
+function isOpenCode(deps: AppDeps, code: string): boolean {
+  const { revokedAt, expiresAt } = schema.invitations;
+  const invitation = deps.db
+    .select({ revokedAt, expiresAt })
+    .from(schema.invitations)
+    .where(eq(schema.invitations.roomCode, code))
+    .get();
+  return !!invitation && !invitation.revokedAt && Date.parse(invitation.expiresAt) > Date.now();
+}
+
+/**
+ * Refuses a wrong room code, and after ten wrong ones in an hour every code from that address or account: there are only
+ * 10,000, so guessing has to be slow. A right code counts nowhere. Nor does a link: nobody guesses its 128 bits (#3914).
+ */
+function requireRoomCode(c: Context<ApiBindings>, code: string): void {
+  const { ip, codeAccount } = joinLimiter(c);
+  const tries = [
+    { limit: ip, key: clientIp(c.req.raw.headers) },
+    { limit: codeAccount, key: roomPrincipal(c).userId },
+  ];
+  const spent = tries.filter(({ limit, key }) => limit.spent(key));
+  if (spent.length > 0) {
+    // The page names the time from which a code works again (#3958).
+    const resetAt = Math.max(...spent.map(({ limit, key }) => limit.resetAt(key) ?? 0));
+    const details = resetAt > 0 ? { resetsAt: new Date(resetAt).toISOString() } : undefined;
+    throw new HttpError(429, 'rate_limited', undefined, details);
+  }
+  if (isOpenCode(c.get('deps'), code)) return;
+  for (const { limit, key } of tries) limit(key);
+  throw new HttpError(410, 'invite_gone');
+}
+
 const invitationBody = z.object({ email: z.email().optional() }).strict();
 const createRoomBody = z
   .object({
@@ -51,6 +85,7 @@ const createRoomBody = z
     buildId: z.string().min(1),
     initialPhase: z.enum(['playing', 'editing']).optional(),
     maxPlayers: z.number().int().optional(),
+    minPlayers: z.number().int().min(1).optional(),
     /* Protocol 2 room options (#497 §4.7); a body without them still creates a v1 room. */
     protocol: z.union([z.literal(1), z.literal(2)]).optional(),
     teams: z.enum(['none', 'alternate']).optional(),
@@ -96,10 +131,7 @@ const routes = new Hono<ApiBindings>()
   .get('/api/v1/join/:inviteToken', async (c) => {
     const principal = roomPrincipal(c);
     const token = c.req.param('inviteToken');
-    const limit = joinLimiter(c);
-    if (!limit.ip(clientIp(c.req.raw.headers)) || (/^\d{4}$/.test(token) && !limit.codeAccount(principal.userId))) {
-      throw new HttpError(429, 'rate_limited');
-    }
+    if (/^\d{4}$/.test(token)) requireRoomCode(c, token);
     c.header('cache-control', 'no-store');
     const { gameId, branchId, buildId } = c.req.query();
     const anyExpected = gameId !== undefined || branchId !== undefined || buildId !== undefined;
@@ -129,7 +161,14 @@ const routes = new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     c.header('cache-control', 'no-store');
     return c.json(
-      await createRoomInvitation(c.get('deps'), principal, c.req.param('roomId'), await parseBody(c, invitationBody)),
+      await createRoomInvitation(
+        c.get('deps'),
+        principal,
+        c.req.param('roomId'),
+        await parseBody(c, invitationBody),
+        undefined,
+        appPageOrigin(c.get('deps').config, c.req.raw),
+      ),
       201,
     );
   })

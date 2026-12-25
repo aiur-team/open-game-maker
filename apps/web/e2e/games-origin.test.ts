@@ -143,7 +143,7 @@ describe('deploy proxy and asset origins', () => {
     '/api/v1/artifacts/preview-bytes/*  /404  404!\n' +
     '/api/v1/artifacts/media/*  /404  404!\n' +
     '/api/v1/artifacts/blob/*  /404  404!\n' +
-    '/blobs/*  /404  404!\n' +
+    '/blobs/sha256/*  /404  404!\n' +
     '/api/*  https://api.example.test:8443/api/:splat  200\n' +
     '/auth/*  https://api.example.test:8443/auth/:splat  200\n' +
     '/*  /index.html  200\n';

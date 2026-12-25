@@ -12,6 +12,7 @@ type RoomControlProps = {
   gameId: string;
   mode?: 'edit' | 'play';
   authorityMode?: AuthorityMode;
+  minPlayers?: number;
   onRoomCreated?: (room: CreatedRoom) => boolean | void | Promise<boolean | void>;
   pendingRoom?: RefObject<PendingRoomInvite | undefined>;
   identityScope?: string;
@@ -26,6 +27,7 @@ export function InviteRoomControl({
   gameId,
   mode,
   authorityMode,
+  minPlayers,
   onRoomCreated,
   pendingRoom,
   identityScope,
@@ -41,6 +43,7 @@ export function InviteRoomControl({
       buildId={buildId}
       gameId={gameId}
       authorityMode={authorityMode}
+      minPlayers={minPlayers}
       maxPlayers={roomSnapshot?.maxPlayers}
       onRoomCreated={onRoomCreated}
       pendingRoom={pendingRoom}

@@ -135,6 +135,20 @@ describe('GET /api/v1/credits', () => {
     expect(await response.json()).toEqual({ version: 1, packs: [pack('open'), pack('synty', true)] });
   });
 
+  it('lists both credits when two games credit one pack differently', async () => {
+    const { app, deps } = await setup();
+    const other = { ...pack('open'), attribution: 'Another Author' };
+    addGame(deps, 'g_one', 'build_one', [pack('open')]);
+    addGame(deps, 'g_two', 'build_two', [other]);
+
+    const response = await app.request('/api/v1/credits', { headers: asUser(owner) });
+
+    expect(response.status).toBe(200);
+    const { packs } = (await response.json()) as { packs: unknown[] };
+    expect(packs).toHaveLength(2);
+    expect(packs).toEqual(expect.arrayContaining([pack('open'), other]));
+  });
+
   it('returns the exact authorized game build for the pause HUD', async () => {
     const { app, deps } = await setup();
     addGame(deps, 'g_one', 'build_one', [pack('open')]);

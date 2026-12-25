@@ -881,7 +881,7 @@ describe('GamesScreen', () => {
   it('hides a stale Player catalogue while it is being refreshed', () => {
     session.capability = 'player';
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(['games', 'u_1', 'player'], games);
+    client.setQueryData(['games', 'u_1', 'player'], games, { updatedAt: 0 });
     vi.mocked(fetch).mockImplementation(async () => new Promise<Response>(() => {}));
     renderGames('/all', client);
     expect(screen.queryByRole('button', { name: /Midnight Crumbs/ })).toBeNull();
@@ -1112,7 +1112,7 @@ describe('GamesScreen', () => {
       return json({ error: 'not_found' }, 404);
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(['games', 'u_1', 'creator'], games);
+    client.setQueryData(['games', 'u_1', 'creator'], games, { updatedAt: 0 });
 
     const { container } = renderGames('/all', client);
 
@@ -1137,20 +1137,20 @@ describe('GamesScreen', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  // The game-level Commands inbox (M3) sits in the spotlight for the selected game, not on every tile.
-  it('lists the selected game’s open Commands in its spotlight and answers them', async () => {
+  // Kevin 2026-12-22: one orange button beside Play stands for the opened game's requests; its list answers them.
+  it('leads from the selected game’s request button to its open requests', async () => {
     commandsResponse = [commandFixture({ job_id: 'j_1', title: 'Moon gate' })];
     setGridColumns(3);
     renderGames('/games?test&spotlight=g_1');
 
-    const option = await screen.findByRole('button', { name: 'Stone arch' }, { timeout: 3000 });
-    expect(screen.getByText('Which gate should the courtyard use?')).toBeVisible();
-    expect(screen.getByRole('region', { name: /Midnight Crumbs spotlight/ })).toContainElement(option);
-
-    fireEvent.click(option);
-
-    await waitFor(() =>
-      expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).endsWith('/commands/m_3/answer'))).toBe(true),
+    const requests = await screen.findByRole(
+      'button',
+      { name: '1 review waiting for Midnight Crumbs' },
+      { timeout: 3000 },
     );
+    expect(screen.getByRole('region', { name: /Midnight Crumbs spotlight/ })).toContainElement(requests);
+    expect(screen.queryByText('Which gate should the courtyard use?')).toBeNull();
+    fireEvent.click(requests);
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/\/review$/));
   });
 });

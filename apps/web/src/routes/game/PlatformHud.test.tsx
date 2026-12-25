@@ -82,6 +82,7 @@ afterEach(() => {
 describe('PlatformHud', () => {
   it('shows the pauser and holds the game during the resume countdown', async () => {
     const test = frameHarness();
+    const matchPause = { by: 'u1', name: 'Sam', resumeAt: Date.now() + 3000 };
     const view = render(
       <MemoryRouter>
         <PlatformHud
@@ -90,8 +91,7 @@ describe('PlatformHud', () => {
           gameId="game"
           open
           paused
-          pauseName="Sam"
-          resumeAt={Date.now() + 3000}
+          room={{ status: 'connected', members: {}, matchPause }}
           saveContext={saveContext}
           saves={false}
           onResume={vi.fn()}
@@ -152,7 +152,7 @@ describe('PlatformHud', () => {
     );
     expect(close).not.toHaveBeenCalled();
     const play = screen.getByRole('button', { name: 'Play' });
-    expect(play).toHaveTextContent(/^Play$/); /* #3406: the wide pill has room for the word */
+    expect(play).toHaveTextContent(/^$/);
     fireEvent.click(play);
     expect(close).toHaveBeenCalledWith(true);
     expect(JSON.parse(localStorage.getItem('ogm.game-options.game') ?? '{}')).toMatchObject({ 'starting-level': 2 });

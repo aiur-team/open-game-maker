@@ -18,14 +18,32 @@ const ffmpegAvailable = ['ffmpeg', 'ffprobe'].every(
   (tool) => spawnSync(tool, ['-version'], { stdio: 'ignore' }).status === 0,
 );
 
-const app = (keepInviteDialog: boolean) => `<!doctype html><div class="game-frame"><iframe src="/game"></iframe></div>
-<button id="invite">Invite</button><section role="region" aria-label="Mock Blobs room">
+/** The app's room panel. A game with its own lobby doesn't get it. */
+const panel = `<section role="region" aria-label="Mock Blobs room">
 <ul role="list" aria-label="Players"><li>one</li><li>two</li></ul>
 <button id="ready" aria-pressed="false">Ready</button><button id="start">Start</button></section>
+<script>
+document.querySelector('#ready').onclick = (event) => event.target.setAttribute('aria-pressed','true');
+document.querySelector('#start').onclick = () => fetch('/start', {method:'POST'});
+setInterval(async () => { if ((await (await fetch('/status')).text()) === 'started') document.querySelector('section').style.display='none'; }, 100);
+</script>`;
+
+const app = (
+  keepInviteDialog: boolean,
+  lobbyInGame: boolean,
+  menuPauses: boolean,
+) => `<!doctype html><link rel="icon" href="data:,"><div class="game-frame"><iframe src="/game"></iframe></div>
+<button id="invite">Invite</button>${lobbyInGame ? '' : panel}
 <script>
 document.querySelector('#invite').onclick = async () => {
   await fetch('/api/v1/rooms/room-1/invites', {method:'POST'});
   history.replaceState(null, '', '/g/game-1?mode=play&room=room-1');
+  if (${menuPauses}) {
+    const menu = document.createElement('div');
+    menu.style.cssText = 'position:fixed;inset:0;background:#000';
+    menu.innerHTML = '<button aria-label="Resume">&#9654;</button>';
+    menu.querySelector('button').onclick = () => menu.remove(); document.body.append(menu);
+  }
   if (!${keepInviteDialog}) return;
   const dialog = document.createElement('dialog');
   dialog.setAttribute('aria-label','Invite');
@@ -33,9 +51,6 @@ document.querySelector('#invite').onclick = async () => {
   dialog.querySelector('button').onclick = () => dialog.remove(); document.body.append(dialog);
   dialog.showModal();
 };
-document.querySelector('#ready').onclick = (event) => event.target.setAttribute('aria-pressed','true');
-document.querySelector('#start').onclick = () => fetch('/start', {method:'POST'});
-setInterval(async () => { if ((await (await fetch('/status')).text()) === 'started') document.querySelector('section').style.display='none'; }, 100);
 </script>`;
 
 function storage(dir: string, role: string) {
@@ -89,10 +104,14 @@ function delaySecondPage(browser: Awaited<ReturnType<typeof launch>>) {
   });
 }
 
-async function exerciseRoom(keepInviteDialog: boolean) {
+type Start = NonNullable<MultiplayerJourney['start']>;
+
+type Fixture = { keepInviteDialog: boolean; lobbyInGame: boolean; menuPauses?: boolean; inviteStatus?: number };
+
+function fixtureServer(fixture: Fixture, hits: string[]) {
+  const { keepInviteDialog, lobbyInGame, menuPauses = false, inviteStatus = 201 } = fixture;
   let started = false;
-  const hits: string[] = [];
-  const server = createServer((request, response) => {
+  return createServer((request, response) => {
     const path = request.url ?? '';
     hits.push(`${request.method} ${path}`);
     const json = (body: object, status = 200) =>
@@ -102,7 +121,9 @@ async function exerciseRoom(keepInviteDialog: boolean) {
       return json({ user: { id: role, email: `qa-health-${role}@example.test` } });
     }
     if (path === '/api/v1/games/resolve/blobs') return json({ game: { id: 'game-1', title: 'Mock Blobs' } });
-    if (path === '/api/v1/rooms/room-1/invites') return json({ url: 'https://makeopen.games/join/fixture-token' }, 201);
+    if (path === '/api/v1/games/game-1') return json({ id: 'game-1', lobbyInGame });
+    if (path === '/api/v1/rooms/room-1/invites')
+      return json({ url: 'https://makeopen.games/join/fixture-token' }, inviteStatus);
     if (path === '/join/fixture-token')
       return response.writeHead(302, { location: '/g/game-1?mode=play&room=room-1' }).end();
     if (path === '/start') {
@@ -117,9 +138,17 @@ async function exerciseRoom(keepInviteDialog: boolean) {
           '<canvas tabindex="0"></canvas><script>window.presses=0;document.querySelector("canvas").onkeydown=()=>window.presses++</script>',
         );
     if (path.startsWith('/g/game-1'))
-      return response.writeHead(200, { 'content-type': 'text/html' }).end(app(keepInviteDialog));
+      return response
+        .writeHead(200, { 'content-type': 'text/html' })
+        .end(app(keepInviteDialog, lobbyInGame, menuPauses));
     return response.writeHead(404).end();
   });
+}
+
+async function exerciseRoom(fixture: Fixture, start: Start) {
+  const { keepInviteDialog, inviteStatus = 201 } = fixture;
+  const hits: string[] = [];
+  const server = fixtureServer(fixture, hits);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const blocked = { count: 0 };
@@ -138,6 +167,7 @@ async function exerciseRoom(keepInviteDialog: boolean) {
     const attack = { id: 'fixture:1:1:garbage', from: 0, to: 1 };
     const journey: MultiplayerJourney = {
       install: async () => {},
+      start,
       play: async (pages) => {
         await Promise.all(
           pages.map(async (page) => {
@@ -168,6 +198,14 @@ async function exerciseRoom(keepInviteDialog: boolean) {
         setTimeout(() => reject(new Error(`fixture stalled: ${hits.slice(-12).join(' ')}`)), 30_000),
       ),
     ]);
+    if (inviteStatus !== 201) {
+      expect(result.checks).toContainEqual(
+        expect.objectContaining({ ok: false, detail: 'create the room: room invite failed' }),
+      );
+      expect(result.stills).toEqual(['failed-room-player-1.png', 'failed-room-player-2.png']);
+      for (const still of result.stills!) expect(statSync(join(result.out, still)).size).toBeGreaterThan(0);
+      return;
+    }
     expect(result.verdict, JSON.stringify(result.checks, null, 2)).toBe('pass');
     expect(statSync(join(result.out, 'match.mp4')).size).toBeGreaterThan(0);
     const media = mediaInfo(join(result.out, 'match.mp4'));
@@ -189,10 +227,25 @@ async function exerciseRoom(keepInviteDialog: boolean) {
 }
 
 it.skipIf(!ffmpegAvailable).each([
-  { inviteDialog: 'stays open', keepInviteDialog: true },
-  { inviteDialog: 'closes during room navigation', keepInviteDialog: false },
+  { inviteDialog: 'stays open', keepInviteDialog: true, lobbyInGame: false },
+  { inviteDialog: 'closes during room navigation', keepInviteDialog: false, lobbyInGame: false },
+  { inviteDialog: "closes over the game's own lobby", keepInviteDialog: false, lobbyInGame: true },
+  { inviteDialog: 'leaves the pause menu open', keepInviteDialog: true, lobbyInGame: false, menuPauses: true },
 ])(
   'runs the two-context match and records a playable clip when the invite dialog $inviteDialog (requires ffmpeg and ffprobe)',
-  async ({ keepInviteDialog }) => exerciseRoom(keepInviteDialog),
+  async (fixture) => {
+    const start = vi.fn<Start>(async () => {});
+    await exerciseRoom(fixture, start);
+    /* The journey starts the match only where the app's panel doesn't. */
+    expect(start.mock.calls.map(([, room]) => room)).toEqual(fixture.lobbyInGame ? [{ players: 2, host: true }] : []);
+  },
   120_000,
 );
+
+it('says where joining a room failed and keeps a still of each browser', async () => {
+  const fixture = { keepInviteDialog: false, lobbyInGame: false, inviteStatus: 500 };
+  await exerciseRoom(
+    fixture,
+    vi.fn<Start>(async () => {}),
+  );
+}, 120_000);

@@ -48,8 +48,8 @@ export function readInstanceCorePin(corePinText: string): InstanceCorePin {
     if (
       file !== `vendor/core/${short}/${archive}` ||
       typeof version !== 'string' ||
-      !/^\d+\.\d+\.\d+-(?:[0-9A-Za-z.-]+\.)?core\.[0-9a-f]{12}$/u.test(version) ||
-      !version.endsWith(`core.${short}`)
+      !/^\d+\.\d+\.\d+-(?:[0-9A-Za-z.-]+\.)?core\.(?:g(?=0\d{11}$))?[0-9a-f]{12}$/u.test(version) ||
+      !version.endsWith(`core.${/^0\d{11}$/u.test(short) ? 'g' : ''}${short}`)
     ) {
       throw new Error(`instance core archive for ${name} does not match core.sha`);
     }

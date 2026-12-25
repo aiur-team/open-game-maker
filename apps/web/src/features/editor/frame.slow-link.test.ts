@@ -19,7 +19,7 @@ it.each<[string, string, number, (options: GameFrameOptions) => void]>([
     (options) =>
       options.onLoad?.({ t: 'load.progress', payload: { phase: 'boot', loaded: 3, total: 100, cachedBytes: 0 } }),
   ],
-  ['in a game that reports no load', 'first-frame-stalled', 20_000, (options) => options.onReady?.(manifest, [])],
+  ['in a game that reports no load', 'first-frame-stalled', 60_000, (options) => options.onReady?.(manifest, [])],
   [
     'after the load, before the first picture',
     'first-frame-stalled',
