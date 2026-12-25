@@ -98,7 +98,8 @@ for (const viewport of [
     expect(panel!.y).toBeCloseTo(Math.max(10, (viewport.height - 492) / 2), 0);
     if (viewport.height <= 500) {
       const visibility = await menu.getByRole('group', { name: 'Who can play' }).boundingBox();
-      const versions = await menu.getByRole('list', { name: 'Versions', exact: true }).boundingBox();
+      /* The board's 8 px ends at the card's edge; the list inside it starts 1 px lower, under that edge. */
+      const versions = await menu.locator('.mf-versions-list').boundingBox();
       expect(versions!.y - (visibility!.y + visibility!.height)).toBeCloseTo(8, 0);
     }
     await artifactShot(page, { path: testInfo.outputPath('versions.png'), scale: 'css' });
