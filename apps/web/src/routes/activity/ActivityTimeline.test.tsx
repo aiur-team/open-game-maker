@@ -117,7 +117,6 @@ it.each([
       entries={[task('42', 'Pave road', reported), task('41', 'Lay foundation', { bucket: 'next', status: 'Queued' })]}
       media={new Map()}
       openTicket={vi.fn()}
-      onPlan={vi.fn()}
     />,
   );
   const phase = within(screen.getByRole('region', { name: 'Phase 1' }));
