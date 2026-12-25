@@ -95,6 +95,18 @@ describe('health sessions', () => {
     expect(emails()).toEqual([email]);
   }, 60_000);
 
+  it('retains a provisioned account if session minting fails so the next run can retry', async () => {
+    const { deps, request, emails } = await healthApp();
+    const context = await authContextFor(deps)!.auth.$context;
+    const mint = vi.spyOn(context.internalAdapter, 'createSession').mockRejectedValueOnce(new Error('temporary'));
+    expect((await request({ email: fixed('maker'), role: 'maker' })).status).toBe(500);
+    expect((await request({ email: fixed('maker'), role: 'maker' })).status).toBe(200);
+    expect(emails()).toEqual([fixed('maker')]);
+    mint.mockRestore();
+  }, 60_000);
+});
+
+describe('read-only health session', () => {
   it('lets the read-only QA session sign itself out and nothing else', async () => {
     const { app, deps, request } = await healthApp();
     const email = fixed('qa');
@@ -128,15 +140,5 @@ describe('health sessions', () => {
     expect((await app.request('/auth/sign-out', { method: 'POST', headers })).status).toBe(200);
     expect(await session(headers)).toBeNull();
     expect(await session(other)).not.toBeNull();
-  }, 60_000);
-
-  it('retains a provisioned account if session minting fails so the next run can retry', async () => {
-    const { deps, request, emails } = await healthApp();
-    const context = await authContextFor(deps)!.auth.$context;
-    const mint = vi.spyOn(context.internalAdapter, 'createSession').mockRejectedValueOnce(new Error('temporary'));
-    expect((await request({ email: fixed('maker'), role: 'maker' })).status).toBe(500);
-    expect((await request({ email: fixed('maker'), role: 'maker' })).status).toBe(200);
-    expect(emails()).toEqual([fixed('maker')]);
-    mint.mockRestore();
   }, 60_000);
 });
