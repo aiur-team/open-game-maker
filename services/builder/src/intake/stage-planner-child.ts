@@ -57,6 +57,7 @@ export async function stagePlannerChild(input: Stage): Promise<FileResult> {
     .update(schema.jobs)
     .set({
       state: parked ? 'queued' : undefined,
+      backend: deps.backend,
       aiurRepo: repo,
       aiurIssueNumber: issue,
       aiurSpendCapMicroUsd: input.amountMicroUsd,

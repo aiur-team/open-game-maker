@@ -82,7 +82,7 @@ export async function markFiled(
     const updatedAt = nowFor(deps).toISOString();
     deps.db
       .update(schema.jobs)
-      .set({ aiurRepo: ticket.repo, aiurIssueNumber: ticket.issueNumber, updatedAt })
+      .set({ backend: 'aiur', aiurRepo: ticket.repo, aiurIssueNumber: ticket.issueNumber, updatedAt })
       .where(eq(schema.jobs.id, jobId))
       .run();
 
@@ -143,12 +143,7 @@ export function markPaused(deps: LifecycleDeps, jobId: string, reason: NonNullab
   return findJob(deps.db, jobId);
 }
 
-export function markTerminal(
-  deps: LifecycleDeps,
-  jobId: string,
-  terminal: 'done' | 'failed' | 'cancelled',
-  options: { deferRelease?: boolean } = {},
-): Job {
+export function markTerminal(deps: LifecycleDeps, jobId: string, terminal: 'done' | 'failed' | 'cancelled'): Job {
   const row = findJobRow(deps.db, jobId);
   const changed = row.state !== terminal;
   const at = nowFor(deps);
@@ -165,7 +160,9 @@ export function markTerminal(
           .where(eq(schema.jobs.id, jobId))
           .run();
       }
-      if (!options.deferRelease) {
+      // Aiur reports what its jobs cost, so the usage reconciler releases theirs once it has read that. No other job has
+      // a report coming, and a queued one never ran: nothing would settle those later (#3444).
+      if (row.backend !== 'aiur' || row.state === 'queued') {
         const settings = getBudgetSettings(deps.db, deps.defaults);
         const release = deps.db
           .update(schema.jobs)

@@ -3,7 +3,6 @@ import type { WorkFacts, WorkRunner } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 
-import { isWorkBacked } from './repo.js';
 import { servedAfterMerge } from './served-proof.js';
 import { recordedTicketAggregate, recordTerminalSnapshot } from './ticket-lifecycle.js';
 
@@ -36,6 +35,7 @@ export async function pollWork(deps: WorkPollerDeps): Promise<void> {
       testGame: schema.games.test,
       repo: schema.jobs.aiurRepo,
       issue: schema.jobs.aiurIssueNumber,
+      backend: schema.jobs.backend,
     })
     .from(schema.jobs)
     .innerJoin(schema.games, eq(schema.games.id, schema.jobs.gameId))
@@ -44,7 +44,7 @@ export async function pollWork(deps: WorkPollerDeps): Promise<void> {
   for (const job of jobs) {
     // A job aiur dispatched before the switch stays with aiur while aiur is on: its feed, controls and usage settle it.
     // With aiur off nothing else sees its ticket close. Its reservation stays held until aiur reports the cost.
-    if (deps.aiurOn && !isWorkBacked(deps.db, { aiurRepo: job.repo, aiurIssueNumber: job.issue })) continue;
+    if (deps.aiurOn && job.backend !== 'github') continue;
     try {
       if (job.kind === 'new_game' && job.testGame) await pollQaPlanner(deps, job.id);
       else await pollJob(deps, job);

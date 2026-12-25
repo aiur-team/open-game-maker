@@ -17,7 +17,7 @@ export function workRunnerIntake(
   request: GitHubRequest,
   queueRepo: string,
   wakeWorker: () => Promise<void> = async () => undefined,
-): Pick<IntakeDeps, 'fleet' | 'aiurForGame' | 'issues' | 'queueRepo'> {
+): Pick<IntakeDeps, 'backend' | 'fleet' | 'aiurForGame' | 'issues' | 'queueRepo'> {
   // The plan's order reaches the launcher only as GitHub dependencies: it holds a ticket with an open blocker.
   async function linkBlockers(repo: string, issue: number): Promise<void> {
     const read = async (number: number) =>
@@ -41,6 +41,7 @@ export function workRunnerIntake(
     await runner.start({ repo, issue }, `intake-${issue}`);
   }
   return {
+    backend: 'github',
     queueRepo,
     fleet: {
       async ensureDaemon(key) {

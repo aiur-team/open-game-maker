@@ -37,8 +37,8 @@ it('drops families and family_members and keeps every game, grant, access row, a
       INSERT INTO allowances (user_id, daily_micro_usd) VALUES ('u1', 500000), ('u3', 300000);
       INSERT INTO jobs
         (id, game_id, branch_id, creator_id, kind, complexity, state, start, slot, plan, reservation,
-         hard_cap_micro_usd, usage_micro_usd, created_at, updated_at) VALUES
-        ('j1', 'g1', 'main', 'u1', 'feature', 3, 'done', 'now', 'edit', '{}', '{}', 9000000, 0, 't', 't');
+         hard_cap_micro_usd, usage_micro_usd, created_at, updated_at, released_at) VALUES
+        ('j1', 'g1', 'main', 'u1', 'feature', 3, 'done', 'now', 'edit', '{}', '{}', 9000000, 0, 't', 't', 't');
       INSERT INTO budget_ledger (id, user_id, job_id, kind, amount_micro_usd, at, day_key) VALUES
         ('l1', 'u1', 'j1', 'reservation', 700, 't', '2026-12-09'), ('l2', 'u1', 'j1', 'usage', 300, 't', '2026-12-09');
     `);
@@ -58,6 +58,7 @@ it('drops families and family_members and keeps every game, grant, access row, a
       ...before,
       invitations: before.invitations!.map((row) => ({ ...row, room_code: null })),
       games: before.games!.map((row) => ({ ...row, new_game_logo: null, test: 0 })),
+      jobs: before.jobs!.map((row) => ({ ...row, backend: null })),
     });
     expect(sqlite.prepare('SELECT sum(amount_micro_usd) FROM budget_ledger').pluck().get()).toBe(1000);
     expect(
