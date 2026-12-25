@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { localAssetResponse } from '../app-capture/open-shell.js';
+import { localAssetResponse, localBuildFile } from '../app-capture/local-files.js';
 
 it('matches games-host byte ranges for local MP4 files and preserves HEAD length', () => {
   const bytes = Buffer.from('0123456789');
@@ -31,4 +34,22 @@ it('handles open, empty, reversed and malformed ranges like the games host', () 
   expect(localAssetResponse(bytes, 'video/mp4', 'GET', 'bytes=8-3').status).toBe(416);
   expect(localAssetResponse(Buffer.alloc(0), 'video/mp4', 'GET', 'bytes=0-').status).toBe(416);
   expect(localAssetResponse(bytes, 'video/mp4', 'GET', 'bytes=2-3,5-6').status).toBe(200);
+});
+
+it('gives a local game page the scripts the games host adds, which return its keys after an app text box', () => {
+  const dist = mkdtempSync(join(tmpdir(), 'gm-shell-file-'));
+  try {
+    writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Game</title>');
+    const page = localBuildFile(dist, 'index.html', new URLSearchParams('frameObserver=2'))!.bytes.toString();
+    const scripts = [...page.matchAll(/<script src="\.\/([^"]+)">/gu)].map((match) => match[1]!);
+    expect(scripts).toHaveLength(2);
+    for (const name of scripts)
+      expect(localBuildFile(dist, name, new URLSearchParams())).toMatchObject({
+        type: expect.stringContaining('text/javascript'),
+      });
+    expect(localBuildFile(dist, 'index.html', new URLSearchParams())!.bytes.toString()).not.toContain('<script');
+    expect(localBuildFile(dist, 'missing.js', new URLSearchParams())).toBeNull();
+  } finally {
+    rmSync(dist, { recursive: true, force: true });
+  }
 });

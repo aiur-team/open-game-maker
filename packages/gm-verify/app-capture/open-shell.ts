@@ -7,12 +7,12 @@ import type { DesignDoc } from '@ogm/contracts/browser';
 import { gameHeaders } from '@ogm/contracts';
 import { installAuthRoutes } from '../../../apps/web/e2e/fixtures/auth-routes';
 import { buildId, installGameApi } from '../../../apps/web/e2e/support/mock-game-api';
-import { captureUrlFile } from '../../../apps/web/e2e/support/shell-capture-files';
 import { frameBootstrap } from '../../../services/games-host/src/frame-bootstrap';
 import { mimeForPath } from '../../../services/games-host/src/mime';
 import { AUTHENTICATED_FRAME, LEGACY_FRAME } from '../src/browser.js';
 import { watchCspViolations } from '../src/csp';
 import { redactCapabilities } from '../src/qa/redact.js';
+import { localAssetResponse, localBuildFile } from './local-files.js';
 
 export { buildId };
 
@@ -44,6 +44,8 @@ export interface ShellOptions {
   scenario?: string;
   /** Seed the game runtime for a deterministic QA bot run. */
   seed?: number;
+  /** Answer more of the app's requests, over the fake API's own answers. */
+  installRoutes?: (page: Page) => Promise<void>;
 }
 
 export interface OpenShell {
@@ -122,43 +124,6 @@ export function isGameFile(url: string, expected: ExpectedFrame): boolean {
   }
 }
 
-/** Model games-host single-byte-range behavior for locally captured files. */
-export function localAssetResponse(
-  bytes: Buffer,
-  type: string,
-  method: string,
-  range?: string,
-): {
-  status: number;
-  headers: Record<string, string>;
-  body: Buffer | string;
-} {
-  const headers: Record<string, string> = {
-    'content-type': 'application/octet-stream',
-    'x-ogm-asset-content-type': type,
-    'x-ogm-transformed-integrity': 'identity',
-    'content-length': String(bytes.length),
-  };
-  if (type === 'video/mp4') {
-    headers['accept-ranges'] = 'bytes';
-    const match = method === 'GET' && range ? /^bytes=(\d*)-(\d*)$/u.exec(range) : null;
-    if (match && (match[1] || match[2])) {
-      const suffix = !match[1];
-      const start = suffix ? Math.max(0, bytes.length - Number(match[2])) : Number(match[1]);
-      const end = suffix || !match[2] ? bytes.length - 1 : Math.min(Number(match[2]), bytes.length - 1);
-      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= bytes.length) {
-        headers['content-range'] = `bytes */${bytes.length}`;
-        delete headers['content-length'];
-        return { status: 416, headers, body: '' };
-      }
-      headers['content-range'] = `bytes ${start}-${end}/${bytes.length}`;
-      headers['content-length'] = String(end - start + 1);
-      return { status: 206, headers, body: bytes.subarray(start, end + 1) };
-    }
-  }
-  return { status: 200, headers, body: method === 'HEAD' ? '' : bytes };
-}
-
 async function waitForBridgeReady(page: Page, expected: ExpectedFrame, scenario?: string): Promise<void> {
   await page.locator('.game-frame iframe').waitFor({ state: 'visible', timeout: 30_000 });
   const state = await page.waitForFunction(
@@ -201,6 +166,8 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
     const errors: string[] = [];
     const hosted = 'url' in options.game && options.game.credentialFile ? options.game : undefined;
     const entryUrl = hosted ? new URL(hosted.url) : new URL('g/game?test=1', options.server.url);
+    if (options.scenario) entryUrl.searchParams.set('scenario', options.scenario);
+    if (options.seed !== undefined) entryUrl.searchParams.set('seed', String(options.seed));
     let expected: ExpectedFrame = { origin: GAMES_ORIGIN, gameId: 'game', build: buildId };
     if (hosted) {
       const match = /^\/g\/([^/]+)$/u.exec(entryUrl.pathname);
@@ -232,8 +199,6 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
       };
       if (new URL(cookie.url).origin !== entryUrl.origin) throw new Error('QA session does not match app origin');
       await context.addCookies([cookie]);
-      if (options.scenario) entryUrl.searchParams.set('scenario', options.scenario);
-      if (options.seed !== undefined) entryUrl.searchParams.set('seed', String(options.seed));
       // The shell only exposes bridge readiness and scenarios in test mode.
       entryUrl.searchParams.set('test', '1');
       await page.goto(entryUrl.href);
@@ -242,6 +207,7 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
     }
     await installAuthRoutes(page, { signedIn: true });
     await installGameApi(page, options.design, options.title);
+    await options.installRoutes?.(page);
     await page.route(`**/api/v1/artifacts/bytes/game/${buildId}/**`, async (route) => {
       const request = route.request();
       if (request.method() !== 'GET' && request.method() !== 'HEAD') return route.fallback();
@@ -281,12 +247,12 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
       }
       if (options.beforeFile && !(await options.beforeFile(suffix, new URL(request.url()).searchParams)))
         return route.abort();
-      const file = captureUrlFile(options.game.dist, suffix);
+      const file = localBuildFile(options.game.dist, suffix, new URL(request.url()).searchParams);
       if (!file) {
         if (suffix !== 'assets/cache-plan.json') errors.push(`game resource missing: ${suffix}`);
         return route.fulfill({ status: 404 });
       }
-      return route.fulfill(localAssetResponse(readFileSync(file), mimeForPath(file), request.method(), range));
+      return route.fulfill(localAssetResponse(file.bytes, file.type, request.method(), range));
     });
     // The real web build expects this games origin; intercept it without opening a listener.
     await page.route(`${GAMES_ORIGIN}/**`, async (route) => {
@@ -332,12 +298,12 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
       }
       if (options.beforeFile && !(await options.beforeFile(suffix || 'index.html', request.searchParams)))
         return route.abort();
-      const file = captureUrlFile(options.game.dist, suffix || 'index.html');
+      const file = localBuildFile(options.game.dist, suffix || 'index.html', request.searchParams);
       if (!file) {
         errors.push(`game resource missing: ${path}`);
         return route.abort();
       }
-      await route.fulfill({ path: file, headers });
+      await route.fulfill({ body: file.bytes, contentType: file.type, headers });
     });
     await page.route(`${options.server.url}g/game**`, (route) =>
       route.fulfill({ path: resolve(options.web, 'index.html'), contentType: 'text/html' }),
@@ -345,8 +311,6 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
     const entry = page.waitForResponse((response) => isGameEntry(response.url(), expected), {
       timeout: 30_000,
     });
-    if (options.scenario) entryUrl.searchParams.set('scenario', options.scenario);
-    if (options.seed !== undefined) entryUrl.searchParams.set('seed', String(options.seed));
     await page.goto(entryUrl.href);
     console.error(`shell capture: waiting for game entry at ${size}`);
     const response = await entry;

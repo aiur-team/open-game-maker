@@ -1,0 +1,86 @@
+/** What `gm qa sound-resume` and `gm qa two-devices` share: opening a build on a phone and playing it. */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { DesignDoc } from '@ogm/contracts/browser';
+import type { Browser, Page } from 'playwright';
+import { launch } from '../src/browser';
+import { botMoves, type BotControls, type BotKey } from '../src/qa/playtest';
+import type { ShellCheck } from '../src/qa/shell-checks';
+import { serveStatic } from '../src/server';
+import { tapTarget, waitForGameShown } from './game-shown';
+import { gameFrame, openShell, type ShellOptions } from './open-shell';
+import { botHand } from './playtest-controls';
+
+/** Written by gm-cli's shell-check.ts. */
+type Plan = { dist: string; taps: string[]; keys: BotKey[]; controls?: BotControls; software: boolean };
+
+const LOAD_MS = 180_000;
+const MOVE_MS = 250;
+
+const [out, planJson] = process.argv.slice(2);
+if (!out || !planJson) throw new Error('missing check arguments');
+const plan = JSON.parse(planJson) as Plan;
+const web = fileURLToPath(new URL('./web/', import.meta.url));
+
+export type Phone = { page: Page; play(seconds: number): Promise<void> };
+type Extra = Pick<ShellOptions, 'initScript' | 'installRoutes'>;
+
+/** Opens the build on a phone and takes the mode's taps, so the game is in play. */
+async function openPhone(browser: Browser, server: { url: string }, extra: Extra): Promise<Phone> {
+  const { page } = await openShell(browser, {
+    game: { dist: plan.dist },
+    server,
+    web,
+    design: JSON.parse(readFileSync(resolve(plan.dist, 'design/design.json'), 'utf8')) as DesignDoc,
+    title: 'Local game',
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    ...extra,
+  });
+  await waitForGameShown(page, LOAD_MS);
+  for (const text of plan.taps) {
+    await tapTarget(page, text).tap({ timeout: 45_000 });
+    await page.waitForTimeout(1_200);
+  }
+  const frame = gameFrame(page);
+  if (!frame) throw new Error('game frame missing');
+  const hand = botHand(page, frame, plan.controls);
+  return {
+    page,
+    play: async (seconds) => {
+      for (const move of botMoves(plan.keys, 1, (seconds * 1000) / MOVE_MS, plan.controls))
+        if ((await hand.play(move, MOVE_MS)) !== 'held') await page.waitForTimeout(MOVE_MS);
+    },
+  };
+}
+
+/** The page goes to the background or comes back, as the app sees it. */
+export async function setHidden(page: Page, hidden: boolean): Promise<void> {
+  await page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => (value ? 'hidden' : 'visible'),
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+}
+
+/** Runs one check and writes its result. A game that could not be played proves nothing. */
+export async function runCheck(check: (open: (extra: Extra) => Promise<Phone>) => Promise<ShellCheck>): Promise<void> {
+  const server = await serveStatic(web);
+  const browser = await launch(plan.software, true);
+  let result: ShellCheck;
+  try {
+    result = await check((extra) => openPhone(browser, server, extra));
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0];
+    result = { verdict: 'inconclusive', reasons: [`could not play: ${reason}`], measured: {} };
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+  writeFileSync(out!, JSON.stringify(result, null, 2));
+}

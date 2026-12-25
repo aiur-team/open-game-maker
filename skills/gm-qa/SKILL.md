@@ -52,6 +52,18 @@ clip, and any `ok: false` from the game's `qa.invariants()`. A game with no `mod
 negative currency, a draft hand of distinct options; progression rules: `gm-progression`). Read `playtest.json` and
 each mode's stills; replay a failure with the same `--seed` after the fix. When to run it in a round: `gm-playtest`.
 
+## Sound interruption and two devices
+
+Both play a built game's first mode (`--mode <id>`: another) on a phone in the app, and write `shots/<check>.json`.
+
+- `gm qa sound-resume <game dir>`: stops the app's sound during play, once with the page open, as a call does, and once
+  with a trip to another app. After each, a tap in the game has to bring sound back within 2 s. A real call or Siri
+  still needs a real iPhone.
+- `gm qa two-devices <game dir>`: one account opens the game on a second device and plays there while the first is still
+  on. The second has to save, the first may send no save over its lease, and neither may show "Save failed".
+
+Exit 0 passes and 1 fails. 75 proves nothing: the game made no sound, or a device never tried to save.
+
 ## The real path
 
 "Working" means it boots on iPhone Safari (WebKit) through the signed-in app, as the owner and as a player
@@ -137,4 +149,4 @@ A local scenario in WebKit: `gm perf --frames --scenario <name> --browser webkit
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm build assets`, `gm look sheet`, `gm qa drive`, `gm qa editor`, `gm qa health-check`, `gm qa look`, `gm qa open`, `gm qa play-check`, `gm qa playtest`, `gm qa room`, `gm run`.
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm build assets`, `gm look sheet`, `gm qa drive`, `gm qa editor`, `gm qa health-check`, `gm qa look`, `gm qa open`, `gm qa play-check`, `gm qa playtest`, `gm qa room`, `gm qa sound-resume`, `gm qa two-devices`, `gm run`.

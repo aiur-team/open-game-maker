@@ -29,6 +29,8 @@ await build({
     join(root, 'app-capture', 'runner.ts'),
     join(root, 'app-capture', 'playtest.ts'),
     join(root, 'app-capture', 'slow-phone.ts'),
+    join(root, 'app-capture', 'sound-resume.ts'),
+    join(root, 'app-capture', 'two-devices.ts'),
   ],
   bundle: true,
   platform: 'node',
