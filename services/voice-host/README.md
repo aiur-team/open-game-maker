@@ -1,12 +1,12 @@
 # Voice host
 
-The voice host supervises one `voice_converse` instance and ElevenLabs Scribe sessions. It accepts short-lived OGM tokens on a loopback WebSocket, serves briefings from an in-memory cache, and forwards confirmed instruction drafts and final voice turns to the API. It stores no audio or transcript; final text follows the normal API chat-retention policy.
+The voice host supervises one `voice_converse` instance and one-way dictation sessions. It accepts short-lived OGM tokens on a loopback WebSocket, serves briefings from an in-memory cache, and forwards confirmed instruction drafts and final voice turns to the API. It stores no audio or transcript; final text follows the normal API chat-retention policy.
 
 At conversation start, the briefing includes every open Aiur Command for the current request, including older unanswered Commands. The agent reads those choices aloud and sends an explicit spoken choice through the same Aiur Decision API used by typed Command replies. A new feature mentioned during the call stays separate and becomes its own change request.
 
 ## Reuse boundary
 
-OGM pins Aiur's `voice_converse` package for provider connections, normalized events, limits, cleanup, and the Command tools, and consumes Aiur's Scribe transcriber package for one-way dictation rather than carrying a transcriber of its own. OGM owns target authorization, short-lived tokens, chat delivery, environment wiring, and the existing browser presentation. Provider fixes belong in Aiur rather than local forks.
+OGM pins Aiur's `voice_converse` package for provider connections, normalized events, limits, cleanup, and the Command tools, and consumes Aiur's Scribe transcriber package for one-way dictation with ElevenLabs. The OpenAI transcriber (`OgmVoice.OpenAITranscriber`) lives here behind the same `VoiceTranscribe.Transcriber` contract until Aiur's package carries one. OGM owns target authorization, short-lived tokens, chat delivery, environment wiring, and the existing browser presentation. Provider fixes belong in Aiur rather than local forks.
 
 ## Build
 
@@ -35,9 +35,13 @@ pnpm --filter @ogm/config exec ogm-env-init voice-host
 
 Set `OGM_API_INTERNAL_URL` to the loopback API base URL and `OGM_VOICE_WS_URL` to the public `/ws/voice` URL. The voice host defaults to `OGM_VOICE_PROVIDER=fake`, which needs no provider key and spends nothing. To enable ElevenLabs after accepting its charges, set `OGM_VOICE_PROVIDER=elevenlabs_agents`, `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `OGM_VOICE_LLM`, and an absolute durable `OGM_VOICE_CLEANUP_ROOT` directory with mode `0700` in `voice-host.env`. Keep every env file mode `0600`; the key and agent id never reach the browser. The adapter opens the agent named by `ELEVENLABS_AGENT_ID`.
 
-One-way dictation consumes ElevenLabs transcription credits while its press-to-talk session is active. Two-way voice consumes conversational-AI credits until the call ends. Batch narration consumes text-to-speech credits only when separately enabled below. The host requests `record_voice: false`, keeps no audio or provider transcript, and stores only bounded final text through the API's normal chat history. The cleanup root holds provider-conversation cleanup work, not transcript text, so it must survive service restarts.
+To run the voice button on OpenAI instead, after accepting its charges, set `OGM_VOICE_PROVIDER=openai_realtime`, `OPENAI_API_KEY`, `OGM_VOICE_LLM` (a realtime model such as `gpt-realtime-2.1`) and `OGM_VOICE_CLEANUP_ROOT`. Dictation then uses `gpt-live-transcribe` and live talk uses `OGM_VOICE_LLM`, both on that one key; no ElevenLabs key is needed. OpenAI [retains realtime content for up to 30 days](https://developers.openai.com/api/docs/guides/your-data) for abuse monitoring by default, and the host cannot delete it.
 
-Batch narration is off until `OGM_VOICE_NARRATION_ENABLED=true`; until then `POST /internal/narration` answers
+The host never falls back to the other provider: a spent OpenAI account reports `provider_quota` for dictation, as a spent ElevenLabs one does.
+
+With ElevenLabs, one-way dictation consumes transcription credits while its press-to-talk session is active. Two-way voice consumes conversational-AI credits until the call ends. Batch narration consumes text-to-speech credits only when separately enabled below. The host requests `record_voice: false`, keeps no audio or provider transcript, and stores only bounded final text through the API's normal chat history. The cleanup root holds provider-conversation cleanup work, not transcript text, so it must survive service restarts.
+
+Batch narration renders through ElevenLabs whichever live provider runs the voice button, so it needs `ELEVENLABS_API_KEY`. It is off until `OGM_VOICE_NARRATION_ENABLED=true`; until then `POST /internal/narration` answers
 501 `narration_disabled` and games fall back to browser speech, even with a provider key present. When on, it
 writes temporary WAV files to `OGM_VOICE_RENDER_DIR` (the system temporary directory's
 `ogm-voice-renders` child by default). The host creates it with mode `0700`; the API deletes each WAV after
