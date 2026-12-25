@@ -956,6 +956,11 @@ pictures on the games Worker. [Deploy the Worker](asset-cdn.md#deploy-the-games-
 cards, or production lists pictures that the Worker does not know. `published_card_failed` in the studio's log names a game
 whose card could not be made.
 
+The picture for shared links is on the card too: the thumbnail with the logo, flattened. The studio makes it from the
+build's own files, so after a change to how it is drawn (`LINK_PICTURE_VERSION`), deploying the studio's API is enough:
+about two minutes later production has a new address for each game whose live version is the same here and there. A game
+whose newest release was never promoted keeps its old picture until `gm promote <game>`.
+
 ### Rehearse the whole delivery
 
 `ops/bin/ogm-delivery-dry-run` runs production's delivery on one machine, with stand-ins for Cloudflare and Railway: a
