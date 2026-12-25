@@ -171,6 +171,8 @@ says in words what is wrong with a manifest.
 | **Pause** | For everybody. The room names a step a moment ahead; all play up to it and none beyond. Going on is announced with a time |
 | **Late join** | `refuse`, `watch` or `play`. Shared steps cannot offer `play` (see decision 3) |
 | **Coming back** | The same seat within `holdSeatSeconds`. With shared steps the device first gets a copy of the match from one that missed nothing |
+| **After coming back** | The device is told where the match stands before it may send again. A match that ended meanwhile brings its end |
+| **A device that went wrong** | With shared steps, digests are compared. Who differs from the leader asks for a copy |
 | **Leaving** | On purpose: the seat is given up at once. Its last input is the same on every device |
 | **Limits** | Size and rate for each channel, from the manifest. A refused message says why |
 | **Versions** | A different build or module version does not get into the room |
@@ -306,6 +308,18 @@ repeatable: the same number gives the same delays and losses. Every game and eve
 | --- | --- | --- |
 | Lantern Path | Shared steps | Players step on a small grid and light lamps that appear by shared random numbers |
 | Paper Boats | One leads | Boats steer to buoys. The leader decides who got one |
+
+| Checks | For | Examples |
+| --- | --- | --- |
+| `sessionChecks` | A room, or a shim in front of one | Reliable messages on a bad line, old positions, pause at one step, same seat, new leader, limits |
+| `sharedStepsChecks` | A game with shared steps | Same match everywhere, a saved copy goes on the same way, everybody away at once, a watcher |
+| `oneLeadsChecks` | A game where one leads | Everybody sees the leader's match, take-over from a snapshot, a late player |
+
+The bad line has 80 ms there and back, up to 20 ms jitter each way, and 2 % loss. On it, 200 matches of each way were played
+in which connections broke and came back at random. None split and none got stuck. A normal test run plays 20 of each.
+
+Writing the kit already settled two rules that the types alone did not show. A device that comes back must not send before
+it knows where the match stands, or it splits the match. And a copy must hold the inputs that have arrived for later steps.
 
 The kit's room is **not** the live room, and the small loops that run the two games are **not** the live SDK. They show that
 the interface is enough for both ways. Steps 3 and 4 put the real ones behind it and run the same lists.
