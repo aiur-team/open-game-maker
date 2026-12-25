@@ -5,6 +5,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
+import { logIncomplete, sourceError } from '../worker-progress/incomplete-log.js';
 import { ticketScope } from '../worker-progress/scope.js';
 import type { TrackerTicket } from '../worker-progress/tracker.js';
 import { boardState, settled, trackerRow, workReader, workRef } from '../worker-progress/work-view.js';
@@ -84,6 +85,13 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
       status: read.status === 'fulfilled' ? stepStatus(read.value, row, slugs) : 'unknown',
     };
   });
+  // Without a tracker row nothing says where a step that has not started stands.
+  const unread = tickets.flatMap(({ id, status }, index) => {
+    const read = reads[index]!;
+    return status === 'unknown' ? [[id, read.status === 'rejected' ? sourceError(read.reason) : 'tracker_row']] : [];
+  });
+  const failed = unread.length > 0 ? { work: Object.fromEntries(unread) } : {};
+  logIncomplete(deps.log, game.id, failed, 'game_plan_incomplete');
   const count = (...statuses: string[]) => tickets.filter(({ status }) => statuses.includes(status)).length;
   const at = new Date().toISOString();
   const known = count('unknown') === 0;

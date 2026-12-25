@@ -18,7 +18,7 @@ import { useWorkers } from '../../features/worker-builds/useWorkers';
 import { workerStatus } from '../../features/worker-builds/worker-status';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
-import { ActivityWorkViews, useActivityDesktop, type ActivityEntry } from './ActivityViews';
+import { ActivityWorkViews, useActivityDesktop, workerPercent, type ActivityEntry } from './ActivityViews';
 import { activityTime, activityWithPlan } from './activity-order';
 import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
@@ -130,7 +130,7 @@ export function ActivityScreen() {
       time?: number;
       question?: string | null;
       issueUrl?: string | null;
-      worker?: { state?: string; percent: number | null };
+      worker?: (typeof workers.activity)[number]['worker'];
     }
   >();
   const updateCardMedia = (
@@ -202,7 +202,7 @@ export function ActivityScreen() {
         bucket,
         status: workerStatus(worker.state).label,
         boardColumn: worker.state === 'parked' ? 'backlog' : undefined,
-        percent: worker.percent,
+        ...workerPercent(worker),
         image: card?.image,
         issueUrl: card?.issueUrl,
         note: card?.question ?? worker.last,

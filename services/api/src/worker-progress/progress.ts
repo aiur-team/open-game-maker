@@ -1,7 +1,8 @@
 export type WorkerProgress = {
   percent: number | null;
   etaSeconds: number | null;
-  source: 'daemon' | 'workpad' | 'unknown';
+  /** `unknown` when nobody has reported a percent, `failed` when it could not be read. */
+  source: 'daemon' | 'workpad' | 'unknown' | 'failed';
 };
 
 // Progress check-ins are an agent's estimate of its phase, not a rate from which a remaining duration can be
