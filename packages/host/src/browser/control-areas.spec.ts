@@ -269,3 +269,55 @@ test('a held button lets go off the screen, in the background, on a turn and beh
     expect(await held(), name).toEqual([]);
   }
 });
+
+for (const layout of ['stick', 'dpad'] as const)
+  test(`a ${layout} lets go when its finger's lift is lost, and the next finger steers`, async ({ page }) => {
+    const { controls } = diamond;
+    await open(page, screens.portrait, {
+      actions,
+      controls: { gameplay: { ...controls.gameplay, ...(layout === 'dpad' ? { layout: 'dpad' } : {}) } },
+    });
+    const box = (await page.locator('[data-stick="move"]').boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    /* Pointer events as the browser sends them, with the number of fingers on the screen in the touch event after them. */
+    const send = (type: string, id: number, dx: number, fingers?: number) =>
+      page.evaluate(
+        async ([type, id, x, y, dx, fingers]) => {
+          const at = document.elementFromPoint(x, y)!;
+          const init = { pointerId: id, pointerType: 'touch', clientX: x + dx, clientY: y, bubbles: true };
+          if (type) at.dispatchEvent(new PointerEvent(type, init));
+          if (fingers !== undefined) {
+            const event = new Event('touchstart', { bubbles: true });
+            Object.defineProperty(event, 'touches', { value: { length: fingers } });
+            at.dispatchEvent(event);
+          }
+          await new Promise((done) => setTimeout(done, 5));
+          const { actions } = window.__host.frame.overlay as unknown as { actions: { move?: { x: number } } };
+          return Math.sign(actions.move?.x ?? 0);
+        },
+        [type, id, x, y, dx, fingers] as const,
+      );
+    const hold = async (id: number) => {
+      await send('pointerdown', id, 30, 1);
+      return send('pointermove', id, 60);
+    };
+    expect(await hold(1)).toBe(1);
+    /* Its lift never arrives. The next finger takes the control over and steers the other way. */
+    await send('pointerdown', 2, 0, 1);
+    expect(await send('pointermove', 2, -40)).toBe(-1);
+    expect(await send('pointerup', 2, -40, 0)).toBe(0);
+    /* Nor does this one's, and the last finger leaves the screen elsewhere. */
+    expect(await hold(3)).toBe(1);
+    expect(await send('', 3, 0, 0)).toBe(0);
+    /* A call or another app. */
+    expect(await hold(4)).toBe(1);
+    const away = await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Reflect.deleteProperty(document, 'hidden');
+      return (window.__host.frame.overlay as unknown as { actions: { move: { x: number } } }).actions.move.x;
+    });
+    expect(away).toBe(0);
+    expect(await hold(5)).toBe(1);
+    expect(await send('pointerup', 5, 60, 0)).toBe(0);
+  });
