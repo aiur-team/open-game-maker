@@ -7,24 +7,87 @@
 .mf-shade:has(.mf-versions-list) > .mf-lead {
   flex-basis: max(10px, calc((100svh - 492px - var(--safe-b)) / 2));
 }
+.mf-vis .ogm-glass-segmented .icon {
+  width: 18px;
+  height: 18px;
+}
+/*
+ * Both lists and their rows are copied from docs/design/ux-canvas/project/Versions.dc.html (lines 16-24 and 35-46) and
+ * its glass.css (265-271), on the library's user list. They have the board's quiet edge, not the library's bright rim.
+ */
+.mf :is(.mf-versions-list, .mf-versions-other) {
+  overflow: hidden;
+  border: 1px solid var(--ogm-component-row-edge);
+  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+  box-shadow: none;
+}
+.mf :is(.mf-versions-list, .mf-versions-other)::before {
+  content: none;
+}
+.mf .mf-versions-list + .mf-versions-other {
+  margin-top: 4px;
+}
 @media (orientation: landscape) and (max-height: 500px) {
   .mf .mf-vis {
     margin-bottom: 0;
   }
+  .mf .mf-versions-list + .mf-versions-other {
+    margin-top: 6px;
+  }
 }
-.mf-version-fold {
-  gap: 0;
+.mf-version {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
-.mf-version-fold .mf-fold-body {
-  gap: 0;
-  padding: 0 18px 16px;
+.mf-version + .mf-version {
+  border-top: 1px solid var(--ogm-component-row-edge);
 }
-.mf-version-play {
+.mf .ogm-user-list > li.mf-version > .ogm-user-row {
+  grid-area: 1 / 1;
+  min-height: 58px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.mf .ogm-user-list > li.mf-version > .ogm-user-row[aria-expanded='true'] {
+  background: var(--ogm-component-row-edge);
+}
+.mf-version-copy {
+  gap: 2px;
+}
+.mf-version-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 12px;
-  font: 600 calc(15px * var(--ogm-text-scale, 1)) var(--m-display);
+}
+.mf-version .ogm-user-chevron {
+  transition: transform 0.2s;
+}
+.mf-version > [aria-expanded='true'] > .ogm-user-chevron {
+  transform: rotate(90deg);
+}
+/* The arrow and the circle can each be pressed on 44 px, side by side. A long name ends before them. */
+.mf-version:has(> .ogm-glass-play) > .ogm-user-row {
+  gap: 60px;
+}
+.mf-version > .ogm-glass-play {
+  grid-area: 1 / 1;
+  place-self: center end;
+  margin-inline-end: 46px;
+}
+.mf-version > .ogm-glass-play::before {
+  position: absolute;
+  inset: -3px;
+  content: '';
+}
+.mf-version-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px 16px 18px;
+}
+.mf-version-detail > .ogm-glass-button {
+  align-self: flex-start;
+  margin-bottom: 8px;
 }
 .mf-changelog section + section {
   margin-top: 12px;
