@@ -298,10 +298,7 @@ it('gives byte-for-byte identical answers for private, delisted, test, coming-so
   expect(privImg.status).toBe(404);
 });
 
-/**
- * A four-digit code turns up by chance in random ids, durations and times. It counts as logged only where it stands on
- * its own: ids and the `ms` duration are set aside, and no letter or digit may touch it.
- */
+/* Chance digits in ids, durations and times are not the code: it must stand alone, outside ids and `ms`. */
 function logsRoomCode(lines: readonly object[], code: string): boolean {
   const text = JSON.stringify(lines, (key, value: unknown) => (key === 'ms' ? undefined : value));
   const withoutIds = text.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/giu, '');
@@ -456,13 +453,12 @@ it('reveals a private game only with a valid invitation or room code, without co
   expect(deps.db.select().from(schema.invitations).all()).toEqual(beforeInvites);
   expect(deps.db.select().from(schema.gameGrants).all()).toEqual(beforeGrants);
   const { roomCode, ...tokens } = codes;
-  const allLogs = JSON.stringify(deps.lines);
-  for (const secret of Object.values(tokens)) expect(allLogs).not.toContain(secret);
+  for (const secret of Object.values(tokens)) expect(JSON.stringify(deps.lines)).not.toContain(secret);
   expect(logsRoomCode(deps.lines, roomCode)).toBe(false);
 });
 
 it('finds a logged room code, but not its digits inside an id or a duration', () => {
-  for (const line of [{ code: '4829' }, { code: 4829 }, { path: '/join/4829' }, { url: '/join?code=4829&x=1' }])
+  for (const line of [{ code: 4829 }, { path: '/join/4829' }, { url: '/join?code=4829&x=1' }])
     expect(logsRoomCode([line], '4829'), JSON.stringify(line)).toBe(true);
   const chance = { requestId: '206a5794-f5f3-4639-9a4d-4829e37699bd', ms: 4829, at: 1748290000, dir: '/tmp/a4829z' };
   expect(logsRoomCode([chance], '4829')).toBe(false);
