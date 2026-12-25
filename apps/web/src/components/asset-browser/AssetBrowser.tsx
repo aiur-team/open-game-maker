@@ -512,7 +512,7 @@ export function AssetBrowser({
   return (
     <GlassAssetBrowser
       surface={surface}
-      startInBulk={picksAssets.includes(surface) && !!(pick || onAttach || draft)}
+      startInBulk={!readOnly && picksAssets.includes(surface)}
       game={game}
       scope={scope}
       onScopeChange={setScope}

@@ -436,6 +436,8 @@
   top: 6px;
   right: 6px;
   margin: 0;
+  /* Its icon has to read over any picture. */
+  background-color: var(--ogm-ground-night);
 }
 .glass-asset-browser .asset-browser-review-circle[data-vote]:not(.asset-browser-check) {
   color: var(--ogm-ink-dark);

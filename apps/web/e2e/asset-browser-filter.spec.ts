@@ -323,8 +323,9 @@ for (const viewport of [
       await expect(review.getByRole('button', { name: 'Details' })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(review).toHaveCount(0);
+      await page.getByRole('button', { name: 'Select several' }).click();
       await page
-        .getByRole('button', { name: /^Select / })
+        .getByRole('checkbox', { name: /^Select / })
         .first()
         .click();
       await expect(page.getByRole('group', { name: 'Asset selection' })).toBeVisible();

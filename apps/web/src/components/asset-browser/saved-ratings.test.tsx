@@ -123,10 +123,6 @@ const ways: [way: string, onAttach: (() => void) | undefined][] = [
 const sendIfItWaits = async (onAttach?: () => void) => {
   if (onAttach) await press(/^Send \d+ reviews? to the agent/);
 };
-/** A sheet that picks assets for the chat selects several from the start. */
-const selectSeveral = async (onAttach?: () => void) => {
-  if (!onAttach) await press('Select several');
-};
 const bar = (name: string) => selectionBar().getByRole('button', { name });
 const liked: Rating = { vote: 'want' };
 
@@ -145,7 +141,6 @@ it.each(ways)('shows what the game has now, not what an earlier sheet saved, %s'
 it.each(ways)('keeps the note on an asset that gets its thumbs-down again, %s', slow, async (_, onAttach) => {
   game.set('knight-1', { vote: 'avoid', note: 'Too dark' });
   open(onAttach);
-  await selectSeveral(onAttach);
   await press('Select Knight 1');
   await press('Select Knight 2');
   fireEvent.click(bar('Thumbs down on the selection'));
@@ -410,7 +405,6 @@ describe.each(ways)('%s', (_, onAttach) => {
     onSave = async ({ ids }) =>
       ids.includes('knight-1') ? Response.json({ error: 'unknown_asset' }, { status: 400 }) : undefined;
     open(onAttach);
-    await selectSeveral(onAttach);
     await press('Select Knight 1');
     await press('Select Knight 2');
     fireEvent.click(bar(`Thumbs ${thumb} on the selection`));
@@ -441,7 +435,6 @@ it('lists a note only for as long as the game has it', slow, async () => {
 it('takes the thumb of a whole selection back, on the second tap that follows', slow, async () => {
   game.set('knight-1', { vote: 'want' }).set('knight-2', { vote: 'want' });
   open();
-  await selectSeveral();
   await press('Select Knight 1');
   await press('Select Knight 2');
   const thumb = (way: 'up' | 'down') => selectionBar().getByRole('button', { name: `Thumbs ${way} on the selection` });

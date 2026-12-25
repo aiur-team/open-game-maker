@@ -34,7 +34,7 @@ test('Assets preserves a selection from phone to desktop and back from Music and
     await expect(next).toBeInViewport();
     await expect(selection).toBeInViewport();
     await expect(selection).toContainText('1 selected');
-    await expect(knight).toHaveAttribute('aria-pressed', 'true');
+    await expect(knight).toBeChecked();
   }
 
   await next.click();
@@ -186,7 +186,7 @@ test('Assets and Music and sound retain independent review choices', async ({ pa
   await done.click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: /Review Knight, thumbs up/ })).toBeVisible();
-  await expect(wizard).toHaveAttribute('aria-pressed', 'true');
+  await expect(wizard).toBeChecked();
   await expect(page.getByRole('group', { name: 'Asset selection' })).toContainText('1 selected');
   await expect(page.getByRole('button', { name: /^Details for/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Clear the selection' }).click();
