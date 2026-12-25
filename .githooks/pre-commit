@@ -5,9 +5,14 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 
 staged=$(mktemp)
-trap 'rm -f "$staged"' EXIT HUP INT TERM
+files=$(mktemp)
+trap 'rm -f "$staged" "$files"' EXIT HUP INT TERM
 git diff --cached --name-only --diff-filter=ACMR -z > "$staged"
 [ -s "$staged" ] || exit 0
 
-xargs -0 pnpm exec prettier --write --ignore-unknown -- < "$staged"
-xargs -0 git add -- < "$staged"
+# Prettier refuses a symbolic link named on its command line, and a merge can stage some.
+xargs -0 sh -c 'for file; do [ -L "$file" ] || printf "%s\0" "$file"; done' sh < "$staged" > "$files"
+[ -s "$files" ] || exit 0
+
+xargs -0 pnpm exec prettier --write --ignore-unknown -- < "$files"
+xargs -0 git add -- < "$files"
