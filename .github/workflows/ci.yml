@@ -328,7 +328,7 @@ jobs:
       - name: Test the smaller packages
         env:
           VITEST_MAX_WORKERS: '2'
-        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=2 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' --filter '!@ogm/gm-cli' --filter '!@gm/sdk' --filter '!@ogm/api' --filter '!@ogm/web' -r --if-present run test
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=2 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' --filter '!@ogm/gm-cli' --filter '!@gm/sdk' --filter '!@ogm/api' --filter '!@ogm/web' --filter '!@ogm/game-repo-template' --filter '!@ogm/rooms' -r --if-present run test
       - name: Test gm-cli
         env:
           VITEST_MAX_WORKERS: '4'
@@ -475,6 +475,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -486,6 +488,12 @@ jobs:
       # because this job is short and already has the build (#3637).
       - name: Typecheck
         run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=4 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
+      # Two slow suites of the `workspace` job, which ended most runs (#3637). That job has the same kind of runner.
+      - run: echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile-cache" >> "$GITHUB_ENV"
+      - name: Test the game repo template and the rooms service
+        env:
+          VITEST_MAX_WORKERS: '2'
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=2 --no-sort --aggregate-output --filter @ogm/game-repo-template --filter @ogm/rooms -r run test
       - name: Install Chromium
         run: pnpm --dir packages/gm-verify exec playwright install --with-deps chromium
       - name: Ops shell tests (ops/test/*.sh, added by OGM-002/006/008)
