@@ -49,6 +49,21 @@ type PublishedBuild = {
   assetApiUrl?: (path: string) => string;
 };
 
+/** The build's folder on the CDN games origin. */
+function buildRoot({ gamesCdnOrigin, gameId, buildId }: PublishedBuild): string {
+  const origin = new URL(gamesCdnOrigin);
+  if (origin.protocol !== 'https:' || origin.href !== `${origin.origin}/`)
+    throw new TypeError('invalid games CDN origin');
+  return `${origin.origin}/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
+}
+
+/** Whether this player's frame could load the build from there now, so without the games host. */
+export async function onGamesCdn(options: PublishedBuild): Promise<boolean> {
+  const { gameId, buildId, assetApiUrl } = options;
+  const token = await fetchPlayToken(gameId, buildId, assetApiUrl);
+  return (await cdnFrameFiles(buildRoot(options), `files/${gameId}/${buildId}`, async () => token)) !== null;
+}
+
 /**
  * Bind a frame to a published build on the CDN games origin (#3324). `entry` resolves to the build's entry there, or to
  * undefined when the Worker cannot serve this build: a draft or a fork nobody uploaded, an outage. Cloudflare holds a
@@ -60,10 +75,7 @@ export function bindPublishedFrame(
   options: PublishedBuild,
 ): { binding: ReturnType<typeof bindAssetFrame>; entry: Promise<URL | undefined> } {
   const { gameId, buildId, assetApiUrl, onProgress } = options;
-  const origin = new URL(options.gamesCdnOrigin);
-  if (origin.protocol !== 'https:' || origin.href !== `${origin.origin}/`)
-    throw new TypeError('invalid games CDN origin');
-  const root = `${origin.origin}/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
+  const root = buildRoot(options);
   let files: FrameStore | null = null;
   const binding = bindAssetFrame(frame, gameId, buildId, {
     startBroker: (port, game, build) =>
