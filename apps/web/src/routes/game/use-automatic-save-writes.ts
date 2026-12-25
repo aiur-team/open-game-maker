@@ -6,6 +6,7 @@ import { storeSaveWrite } from '../../features/editor/hud/saves';
 import type { PlatformSaveApi, SaveAction } from './usePlatformSaves';
 import { autoHead, listQuery } from './use-save-history';
 import { frameSaveWrite } from './frame-save-write';
+import { askForLostSaves } from './ask-lost-save';
 
 type Options = {
   frame: GameFrameController;
@@ -17,6 +18,8 @@ type Options = {
   saves: boolean;
   savesAvailable: boolean;
   saveWritesDisabled: boolean;
+  /** A match's state must not be asked into the player's own save. */
+  inRoom?: boolean;
   toast: (message: string) => void;
   manualRestoreFrame: RefObject<GameFrameController | undefined>;
   saveAction: RefObject<SaveAction | undefined>;
@@ -56,6 +59,7 @@ export function useAutomaticSaveWrites({
   saves,
   savesAvailable,
   saveWritesDisabled,
+  inRoom,
   toast,
   manualRestoreFrame,
   saveAction,
@@ -68,73 +72,79 @@ export function useAutomaticSaveWrites({
   useEffect(() => {
     let active = true;
     saveApi.registerFrame?.(frame);
-    const stopSave =
-      (savesAvailable || (saves && saveApi.localFirst)) && !saveWritesDisabled
-        ? frame.onSaveWrite((payload) => {
-            if (!active) return;
-            if (
-              manualRestoreFrame.current === frame &&
-              isSaveBytes(payload.data) &&
-              (payload as { reason?: unknown }).reason === 'migration'
-            )
-              return;
-            const action = saveAction.current;
-            const load = action?.kind === 'load' ? action : undefined;
-            const autoCapture =
-              action?.kind === 'write' && action.slotId === 'auto' && action.phase === 'capturing' ? action : undefined;
-            // The restore transaction persists the bridge's migration response itself.
-            if (load?.phase === 'restoring' && (payload as { reason?: unknown }).reason === 'migration') return;
-            const context = saveContextRef.current;
-            const generation = saveApi.writeGeneration?.();
-            saveQueueRef.current = saveQueueRef.current
-              .then(async () => {
-                if (!(await acceptsWrite(saveApi, payload, frame, generation))) return;
-                // A confirmed restore or a newer manual Auto save supersedes these queued snapshots.
-                if (load?.phase === 'restarting' || load?.phase === 'restored' || autoCapture?.phase === 'persisted')
-                  return;
-                const currentSlots = slotsRef.current ?? [];
-                const currentHead = autoHead(currentSlots);
-                const expectedHead = autoCapture?.expectedAutoHead;
-                // An advanced head can include a manual write whose response was lost.
-                if (expectedHead !== undefined && currentHead > expectedHead) return;
-                try {
-                  const write = frameSaveWrite(saveApi, frame, generation);
-                  await storeSaveWrite(gameId, 'auto', payload, currentSlots, write, context);
-                  if (autoCapture && expectedHead !== undefined) {
-                    // Our own acknowledged checkpoint advances the head for the next queued checkpoint.
-                    autoCapture.expectedAutoHead = currentHead + 1;
-                  }
-                  onSavePersisted?.(payload);
-                } finally {
-                  // A write whose response was lost may still have landed: reread the heads either way.
-                  if (active) {
-                    const request = ++listGeneration.current;
-                    const result = await saveApi.list(gameId, listQuery(saveSchema, migratesFrom));
-                    if (active && request === listGeneration.current) {
-                      const nextSlots = result.available ? result.value.slots : undefined;
-                      slotsRef.current = nextSlots;
-                      setSlots(nextSlots);
-                      if (!result.available) toast('Saves unavailable');
-                    }
-                  }
-                }
-              })
-              .catch((error: unknown) => {
-                if (supersededSave(error)) return;
-                if (active)
-                  toast(
-                    error instanceof Error && error.message === 'save quota' ? 'Save storage is full' : 'Save failed',
-                  );
-              });
-          })
-        : () => undefined;
+    const writes = (savesAvailable || (saves && saveApi.localFirst)) && !saveWritesDisabled;
+    let lost: ReturnType<typeof askForLostSaves> | undefined;
+    const receive = (payload: SaveData<unknown>) => {
+      if (!active) return;
+      if (
+        manualRestoreFrame.current === frame &&
+        isSaveBytes(payload.data) &&
+        (payload as { reason?: unknown }).reason === 'migration'
+      )
+        return;
+      const action = saveAction.current;
+      const load = action?.kind === 'load' ? action : undefined;
+      const autoCapture =
+        action?.kind === 'write' && action.slotId === 'auto' && action.phase === 'capturing' ? action : undefined;
+      // The restore transaction persists the bridge's migration response itself.
+      if (load?.phase === 'restoring' && (payload as { reason?: unknown }).reason === 'migration') return;
+      const context = saveContextRef.current;
+      const generation = saveApi.writeGeneration?.();
+      saveQueueRef.current = saveQueueRef.current
+        .then(async () => {
+          if (!(await acceptsWrite(saveApi, payload, frame, generation))) return;
+          // A confirmed restore or a newer manual Auto save supersedes these queued snapshots.
+          if (load?.phase === 'restarting' || load?.phase === 'restored' || autoCapture?.phase === 'persisted') return;
+          const currentSlots = slotsRef.current ?? [];
+          const currentHead = autoHead(currentSlots);
+          const expectedHead = autoCapture?.expectedAutoHead;
+          // An advanced head can include a manual write whose response was lost.
+          if (expectedHead !== undefined && currentHead > expectedHead) return;
+          try {
+            const write = frameSaveWrite(saveApi, frame, generation);
+            await storeSaveWrite(gameId, 'auto', payload, currentSlots, write, context);
+            if (autoCapture && expectedHead !== undefined) {
+              // Our own acknowledged checkpoint advances the head for the next queued checkpoint.
+              autoCapture.expectedAutoHead = currentHead + 1;
+            }
+            onSavePersisted?.(payload);
+          } finally {
+            // A write whose response was lost may still have landed: reread the heads either way.
+            if (active) {
+              const request = ++listGeneration.current;
+              const result = await saveApi.list(gameId, listQuery(saveSchema, migratesFrom));
+              if (active && request === listGeneration.current) {
+                const nextSlots = result.available ? result.value.slots : undefined;
+                slotsRef.current = nextSlots;
+                setSlots(nextSlots);
+                if (!result.available) toast('Saves unavailable');
+              }
+            }
+          }
+        })
+        .catch((error: unknown) => {
+          if (supersededSave(error)) return;
+          if (active)
+            toast(error instanceof Error && error.message === 'save quota' ? 'Save storage is full' : 'Save failed');
+        });
+    };
+    /* A save the player asked for is under way: that one brings the newest progress. */
+    if (writes && !inRoom) lost = askForLostSaves(frame, (save) => void (saveAction.current || receive(save)));
+    const stopSave = writes
+      ? frame.onSaveWrite((payload) => {
+          lost?.sawSave();
+          receive(payload);
+        })
+      : () => undefined;
     return () => {
       active = false;
+      lost?.stop();
       stopSave();
     };
   }, [
     frame,
     gameId,
+    inRoom,
     migratesFrom,
     onSavePersisted,
     saveApi,

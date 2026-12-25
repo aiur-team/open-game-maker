@@ -31,6 +31,7 @@ type PlatformSavesOptions = {
   gameId: string;
   saves: boolean;
   saveWritesDisabled: boolean;
+  inRoom?: boolean;
   manualLoadDisabled: boolean;
   setCloseLocked?(locked: boolean): void;
   onSaveSnapshot?(save: SaveData<unknown>): void;
@@ -58,6 +59,7 @@ export function usePlatformSaves({
   gameId,
   saves,
   saveWritesDisabled,
+  inRoom,
   manualLoadDisabled,
   setCloseLocked,
   onSaveSnapshot,
@@ -134,6 +136,7 @@ export function usePlatformSaves({
     saves,
     savesAvailable,
     saveWritesDisabled,
+    inRoom,
     toast,
     manualRestoreFrame,
     saveAction,
