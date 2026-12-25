@@ -20,7 +20,9 @@ export const command: GmCommand = {
     const root = requireAssetsRoot(ctx);
     let text: string;
     try {
-      text = await createLibraryInventory(root, lock.assets.flatMap(derivativeSourceIds));
+      text = await createLibraryInventory(root, lock.assets.flatMap(derivativeSourceIds), {
+        assetIds: lock.assets.map((entry) => entry.id),
+      });
     } catch (error) {
       throw new UsageError(
         `cannot create asset inventory: ${error instanceof Error ? error.message : 'library unavailable'}`,

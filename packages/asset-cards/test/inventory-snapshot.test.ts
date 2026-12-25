@@ -136,6 +136,50 @@ describe('portable library inventory', () => {
   });
 });
 
+describe('packs the game does not use', () => {
+  const used = 't1:example/asset@1';
+  /** A second pack whose manifest no longer fits its file, and a part-finished import beside it. */
+  function withDamagedPack(): string {
+    const root = library();
+    const pack = join(root, 'packs', 'damaged');
+    mkdirSync(join(pack, '1', 'extracted'), { recursive: true });
+    mkdirSync(join(root, 'packs', '.other.part'));
+    writeFileSync(join(root, 'packs', '.other.part', 'half.bin'), 'half imported');
+    writeFileSync(
+      join(root, 'catalog.json'),
+      JSON.stringify({
+        packs: ['example', 'damaged'].map((id) => ({ id, version: '1', files: 1 })),
+        inspiration: [],
+      }),
+    );
+    writeFileSync(
+      join(pack, 'pack.json'),
+      JSON.stringify({ id: 'damaged', current: '1', versions: { '1': { extracted_files: 1 } } }),
+    );
+    writeFileSync(join(pack, '1', 'extracted', 'other.txt'), 'edited after intake');
+    writeFileSync(join(pack, '1', 'hash-manifest.txt'), `${hash('before')}  6  other.txt\n`);
+    return root;
+  }
+
+  it('does not block the game, and still counts their files', async () => {
+    const root = withDamagedPack();
+    const inventory = parseLibraryInventory(await createLibraryInventory(root, [], { assetIds: [used] }));
+    const hashes = new Set([hash('edited after intake'), hash('half imported')]);
+    expect(inventoryMatches(inventory, hashes)).toEqual(hashes);
+    await expect(verifyLibraryInventory(root, inventory, { fresh: true })).resolves.toBeDefined();
+  });
+
+  it('names a damaged pack the game does use, even with a cached snapshot', async () => {
+    const root = withDamagedPack();
+    const cacheDir = mkdtempSync(join(tmpdir(), 'inventory-used-pack-'));
+    await createLibraryInventory(root, [], { cacheDir, assetIds: [used] });
+    await expect(
+      createLibraryInventory(root, [], { cacheDir, assetIds: [used, 't1:damaged/asset@1'] }),
+    ).rejects.toThrow(/inventory mismatch.*: damaged$/u);
+    await expect(createLibraryInventory(root, ['t1:damaged/asset@1'])).rejects.toThrow(/: damaged$/u);
+  });
+});
+
 describe('portable inventory matching', () => {
   it('includes card-only hashes even when the search index ignores their card directory', async () => {
     const root = library();
