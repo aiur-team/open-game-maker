@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AssetBrowser } from './AssetBrowser';
+import { branchPage } from './effects-branch';
 import type { DraftRatings } from './use-asset-ratings';
 import { NEW_GAME_VISUAL_KINDS, newGameVisualRoot, type StyleChoice } from '../../routes/new/catalog';
 
@@ -24,6 +25,7 @@ const tile = {
   usedIn: [],
 };
 const category = { id: 'characters', label: 'Characters', count: 1, packs: 1, samples: [tile] };
+const explosions = { ...category, id: 'explosions', label: 'Explosions' };
 
 function mount() {
   const requests: { path: string[]; kinds?: string[] }[] = [];
@@ -37,7 +39,7 @@ function mount() {
         return Response.json({
           trail: input.path.map((id) => ({ id, label: id })),
           packs: {},
-          categories: leaf ? [] : [category],
+          categories: leaf ? [] : [input.path[0] === 'vfx' ? explosions : category],
           assets: leaf ? [tile] : [],
           nextCursor: null,
         });
@@ -117,12 +119,28 @@ it(
     expect(
       requests.every(
         ({ path, kinds }) =>
-          root.every((id, index) => path[index] === id) &&
+          (path[0] === 'vfx' || root.every((id, index) => path[index] === id)) &&
           JSON.stringify(kinds) === JSON.stringify(NEW_GAME_VISUAL_KINDS),
       ),
     ).toBe(true);
   },
 );
+
+it('offers effects beside the chosen look and leads back to it', { timeout: 30_000 }, async () => {
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'VFX, 1 assets' }, { timeout: 5000 }));
+  expect(await screen.findByRole('button', { name: 'Explosions, 1 assets' }, { timeout: 5000 })).toBeVisible();
+  const breadcrumbs = within(screen.getByRole('navigation', { name: 'Breadcrumbs' }));
+  fireEvent.click(breadcrumbs.getByRole('button', { name: 'Assets' }));
+  expect(await screen.findByRole('button', { name: 'Characters, 1 assets' }, { timeout: 5000 })).toBeVisible();
+});
+
+it('counts only the effects that pass the filters of the chosen look', async () => {
+  const { requests } = mount();
+  const filters = { packs: ['knights'], view: 'iso' as const };
+  await branchPage(root, { path: root, ...filters });
+  expect(requests).toContainEqual({ path: ['vfx'], ...filters });
+});
 
 it('keeps a checked asset selected when an individual review records a dislike', { timeout: 30_000 }, async () => {
   mount();

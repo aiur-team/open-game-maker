@@ -15,6 +15,7 @@ const icons: Record<string, string> = {
   visual: 'art',
   audio: 'audio',
   animation: 'animation',
+  vfx: 'effect',
   tools: 'adjust',
   pixel: 'sprite',
   lowpoly: 'model',
@@ -68,10 +69,11 @@ export function browserCategory(category: BrowserCategory, context: CategoryCont
   const set = catalogue?.flatMap(({ sets }) => sets).find(({ id }) => id === category.id);
   const firstStop = set?.showcase?.stops[0];
   const scene = firstStop?.region?.posterUrl ?? firstStop?.tileFallbackUrl;
-  const categoryPath = [...path, category.id];
+  // New Game lists the effects branch beside the categories of its look, but it still opens at the top.
+  const categoryPath = category.id === 'vfx' ? [category.id] : [...path, category.id];
   const label = categoryTitle(category.label);
   const item = categoryItem(categoryPath, label, sample);
-  const art = path.length > 0;
+  const art = categoryPath.length > 1;
   const thumbnailPath = browseThumbnails ? thumbnailTaxonomyPath(categoryPath) : undefined;
   return {
     ...category,
