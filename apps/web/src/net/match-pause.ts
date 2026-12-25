@@ -41,6 +41,16 @@ export class MatchPause {
         this.schedule(message.at);
         return true;
       }
+      case 'net.seats': {
+        // A missing player's seat forfeits once the others voted to go on without him.
+        const { matchPause, matchAway } = this.store.getState();
+        const gone = matchAway?.away.filter(({ userId }) =>
+          message.seats.some((seat) => seat.userId === userId && seat.forfeited),
+        );
+        if (matchPause && gone?.length)
+          this.store.setState({ matchPause: { ...matchPause, without: gone.map(({ name }) => name) } });
+        return false;
+      }
       case 'match.resumed':
         this.cancel();
         this.store.setState({ matchPause: undefined });
