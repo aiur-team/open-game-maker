@@ -72,6 +72,8 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   promotions: both,
   // The studio's design routes answer the same address, from the build folders.
   'published-design': prod,
+  // Moments of the live version, kept and opened on prod at the studio's addresses (#3738).
+  'published-moments': prod,
   qa: studio,
   releases: both,
   reports: both,
