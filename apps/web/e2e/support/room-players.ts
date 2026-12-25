@@ -150,6 +150,9 @@ export async function lookAway(
   // A match stops for everybody first.
   if (room.state.epoch !== '') await expect.poll(() => room.state.pausedAt).not.toBe(0);
   line.cut();
+  // A page whose clock has jumped may open its box too early, and the room refuses that tick.
+  const opens = Date.now() + 10_500;
+  if (others.length > 0) await expect.poll(() => Date.now()).toBeGreaterThan(opens);
   // A click: the room answers before the box shows the tick, and with the last one the question goes away.
   for (const other of others) await other.locator('.away-vote input:enabled').click({ timeout: 30_000 });
   await expect.poll(() => seated(room)).not.toContain(userId);
