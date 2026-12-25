@@ -104,7 +104,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 
 ### QA and capture
 
-- **Skills:** gm-verify, gm-qa, gm-qa-multiplayer, gm-qa-mobile, gm-playtest, gm-reference-qa, gm-performance.
+- **Skills:** gm-verify, gm-qa, gm-qa-multiplayer, gm-qa-mobile, gm-qa-control, gm-playtest, gm-reference-qa, gm-performance.
 - **Reach for:** Playwright through `gm qa drive` for a solo journey or `gm qa multiplayer` for two accounts. Use `gm look shell --mp4` for local gameplay capture, pixelmatch and LPIPS for look diffs, axe-core for accessibility and web-vitals for performance. Use ffmpeg for review MP4s and gifenc for standalone share GIFs.
 - **Cost and rights:** all free and local.
 
