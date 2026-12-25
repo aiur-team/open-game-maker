@@ -8,3 +8,8 @@ It does not cover third-party material in this repository, which keeps its
 owners' terms: art, audio and fonts from asset packs (for example Kenney and
 KayKit, CC0), screenshots, renders and clips made from licensed asset packs,
 and vendored code, which carries its own LICENSE file where it lives.
+
+The web app's own fonts (apps/web/src/fonts/, from the @fontsource packages) are
+Fredoka, Nunito, Press Start 2P, Bungee, Creepster, Lilita One and Russo One,
+each under the SIL Open Font License 1.1. Their copyright lines and the licence
+are in apps/web/src/fonts/OFL.txt, served with the app at /licenses/fonts-OFL.txt.
