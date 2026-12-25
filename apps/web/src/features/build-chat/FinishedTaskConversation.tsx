@@ -6,6 +6,7 @@ import { useSession } from '../../lib/api/session';
 import { usePanelNavigation } from '../editor/panel-navigation';
 import { TaskThread } from '../worker-builds/TaskThread';
 import { useTaskThread } from '../worker-builds/TaskScope';
+import { preflightFailureLine } from './chat-work';
 import { Conversation } from './Conversation';
 import { GameConversation } from './GameConversation';
 import { privateGameConversationEnabled } from './game-conversation-flag';
@@ -38,7 +39,17 @@ export function FinishedTaskConversation({
     draftGameId: available ? job.gameId : undefined,
   });
   const thread = useTaskThread();
-  const priorMessages = <TaskThread jobId={job.id} rows={messages} />;
+  const failure = preflightFailureLine(job);
+  const priorMessages = (
+    <>
+      <TaskThread jobId={job.id} rows={messages} />
+      {failure && (
+        <GlassChatMessage tone="agent" className="build-chat-row text agent" role="alert">
+          <p>{failure}</p>
+        </GlassChatMessage>
+      )}
+    </>
+  );
   const draftRef = useRef<AiurComposer>(null);
   useEffect(() => {
     if (draftRef.current) restoreDraft(draftRef.current);

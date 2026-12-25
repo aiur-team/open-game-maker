@@ -148,6 +148,29 @@ it('explains a failed start check without exposing internal details or promising
   ).toBeVisible();
   expect(screen.queryByText(started.reply!)).toBeNull();
   expect(screen.queryByText(/private\/internal/u)).toBeNull();
+  expect(screen.queryByRole('status', { name: /Starting/u })).toBeNull();
+});
+
+it('shows the waiting notice once in plain words without "Starting…", then resumes when a worker takes it', async () => {
+  let state: ReturnType<typeof job> & { failureReasons?: string[]; stageText?: string } = {
+    ...job('admitted'),
+    failureReasons: ['preflight_studio_not_ready'],
+  };
+  api.mockReset().mockImplementation(async (path) => {
+    if (path.startsWith(`${messages}?branch=main&after=`)) return { messages: [started], nextAfter: 1 };
+    if (path === '/jobs/j_1') return state;
+    throw new Error(`Unexpected request ${path}`);
+  });
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  expect(await screen.findByText('No agent is free right now. This starts by itself as soon as one is.')).toBeVisible();
+  expect(screen.getAllByText('No agent is free right now. This starts by itself as soon as one is.')).toHaveLength(1);
+  expect(screen.queryByRole('status', { name: /Starting/u })).toBeNull();
+  expect(screen.queryByText(started.reply!)).toBeNull();
+  state = { ...job('running'), stageText: 'Building' };
+  await queryClient.invalidateQueries({ queryKey: chatWorkQueryKey('j_1') });
+  expect(await screen.findByText(started.reply!)).toBeVisible();
+  expect(await screen.findByRole('status', { name: /Building/u })).toBeVisible();
+  expect(screen.queryByText('No agent is free right now. This starts by itself as soon as one is.')).toBeNull();
 });
 
 it('waits for a saved proposal to settle, then retries the same request if the start is unconfirmed', async () => {

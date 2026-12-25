@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts';
 
 import { queryClient } from '../../app/query';
-import { GlassComposerCost } from '../../components/glass';
+import { GlassChatMessage, GlassComposerCost } from '../../components/glass';
 import { ChatHead } from './ChatHead';
 import { ChatAdmissionStatus } from './ChatAdmissionStatus';
 import { api } from '../../lib/api/client';
@@ -16,6 +16,7 @@ import { useChatVoiceTarget } from './useChatVoiceTarget';
 import { editorAssetDraftKey, removeChatAssets, type ChatAsset } from './asset-draft';
 import type { EditDraft } from './dock';
 import { admitFromChat, editAdmissionKey, editJobRequest, ownWords, savedRequestScope } from './edit';
+import { preflightFailureLine } from './chat-work';
 import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { TaskScope } from '../worker-builds/TaskScope';
@@ -113,6 +114,7 @@ export function Chat({
     refetchInterval: waitingForAdmin ? 30_000 : false,
   });
   const paused = job && budgetPauseLabel(job);
+  const workerNotice = preflightFailureLine(job);
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -285,6 +287,11 @@ export function Chat({
               }}
             >
               <TaskThread jobId={job?.id} rows={messages} thinking={thinking} />
+              {workerNotice && (
+                <GlassChatMessage tone="agent" className="build-chat-row text agent">
+                  <p>{workerNotice}</p>
+                </GlassChatMessage>
+              )}
             </Conversation>
           )}
         </div>

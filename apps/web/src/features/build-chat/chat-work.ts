@@ -85,6 +85,15 @@ export function resultLine(job: MemberJob | null | undefined, title: string): st
 
 export type WorkingLine = { text: string; jobId?: string; title?: string };
 
+function turnFailed(turn: GameConversationTurn, job: MemberJob | null | undefined): boolean {
+  return Boolean(
+    turn.delivery === 'failed' ||
+    (awaitingWork(turn) && !turn.starting) ||
+    turn.admissionError ||
+    job?.state === 'failed',
+  );
+}
+
 /**
  * The one working line under the thread: the agent replying, else the newest started work that has not finished
  * (an unreadable job, null, is skipped). Its words are the job's own stage ("Building", "Running final tests").
@@ -95,13 +104,16 @@ export function workingLine(
 ): WorkingLine | undefined {
   if (turns.some(({ delivery, uploading }) => delivery === 'sending' && uploading)) return { text: 'Sending…' };
   if (turns.some(({ delivery }) => delivery === 'sending')) return { text: 'Thinking…' };
+  const last = turns.at(-1);
+  const lastFailed = Boolean(last && turnFailed(last, last.jobId ? work.get(last.jobId) : undefined));
   for (const turn of [...turns].reverse()) {
-    if (turn.starting) return { text: 'Starting…' };
+    if (turn.starting && !turnFailed(turn, undefined)) return lastFailed ? undefined : { text: 'Starting…' };
     if (!turn.jobId) continue;
     const job = work.get(turn.jobId);
     if (job === null || (job && isTerminal(job.state)) || waitingForWorker(job)) continue;
     const stopping = turns.some(({ stopJobId }) => stopJobId === turn.jobId);
     const words = stopping ? 'Stopping' : (job?.stageText ?? 'Starting');
+    if (lastFailed && words === 'Starting') return undefined;
     return { text: `${words}…`, jobId: turn.jobId, title: turn.proposal?.plan.title };
   }
   return undefined;

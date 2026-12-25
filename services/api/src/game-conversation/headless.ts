@@ -29,6 +29,12 @@ function scopeRules(input: Input): string[] {
       'You are talking with a player of this game, not its creator.',
       'Never include a "proposal". If they report a problem or wish for a change, thank them and say you noted it.',
     ];
+  if (input.bugReport)
+    return [
+      'The game creator just filed a bug report and opened this chat to follow it.',
+      'In "reply", write one or two plain sentences saying what you understood and what the agent will check first. Never claim it is fixed, never promise a time, and never include a "proposal".',
+      'In "title", write a short title of about six words summarizing the problem, for example "Endless walk after the café shift".',
+    ];
   if (input.task && !isTerminal(input.task.state))
     return [
       `You are talking with the game's creator about a task that is not finished: ${TASK_NOW[input.task.state] ?? 'no agent has started on it yet'}.`,
@@ -77,6 +83,7 @@ function scopeRules(input: Input): string[] {
 /** Only what the rules above allow: a model shown a shape uses it, whatever the rules say. */
 function answerShapes(input: Input): string {
   const stop = (what: string) => `, or to stop ${what} {"reply": "...", "stop": true}`;
+  if (input.bugReport) return '{"reply": "...", "title": "~6-word summary"}';
   if (input.replyOnly) return `{"reply": "..."}${input.running ? stop('the task') : ''}`;
   return `{"reply": "..."}, for a change request {"reply": "...", ${PROPOSAL_SHAPE}}${stop('running work')}`;
 }

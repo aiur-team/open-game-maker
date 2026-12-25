@@ -165,11 +165,11 @@
 }
 
 /* AgentChat.dc.html: bubbles stand 14px from the sides (`.chat-thread`) and the message box 10px (`.chat-foot`). The
-   panel's own padding is 12px. */
-.build-chat-dock .build-chat-messages {
+   panel's own padding is 12px (`.ticket-chat` drops that padding and sets its own 14px on `.build-chat-messages`). */
+.build-chat-dock .build-chat-panel:not(.ticket-chat) .build-chat-messages {
   padding-inline: 2px;
 }
-.build-chat-dock .build-chat-composer-chrome {
+.build-chat-dock .build-chat-panel:not(.ticket-chat) .build-chat-composer-chrome {
   margin-inline: -2px;
 }
 

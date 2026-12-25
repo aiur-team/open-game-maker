@@ -4,7 +4,7 @@ import { and, eq, gt, isNull, like } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { messageAttachments, readBlob } from '../build-chat/attachments.js';
 import { getChatRuntime } from '../build-chat/routes.js';
-import { insertChatRow, type ChatRow } from '../build-chat/store.js';
+import { insertChatRow, listSince, type ChatRow } from '../build-chat/store.js';
 import { findJobRow } from '../jobs/repo.js';
 import { stopFor } from '../jobs/work-routes.js';
 import { workTarget } from '../jobs/work-target.js';
@@ -43,11 +43,11 @@ export function getsTaskAnswer(deps: AppDeps, userId: string, jobId: string): bo
  * start hours later and reads its messages only between steps. A finished task's card opens the game chat instead, but
  * a message sent as the task ends still lands here. Returns the message id the reply will have in the same chat.
  */
-export function answerTask(deps: AppDeps, userId: string, message: ChatRow): string {
+export function answerTask(deps: AppDeps, userId: string, message: ChatRow, options?: { bugReport?: boolean }): string {
   const { id, jobId, text } = message;
   const { gameId } = findJobRow(deps.db, jobId);
   const turn = beginTurn(deps.db, { gameId, userId, scope: `${SCOPE}${jobId}` }, id, text ?? '');
-  reply(deps, deps.gameConversation!, turn);
+  reply(deps, deps.gameConversation!, turn, options?.bugReport === true);
   return replyId(turn);
 }
 
@@ -61,16 +61,30 @@ export function resumeTaskAnswers(deps: AppDeps): void {
     .where(and(like(turns.scope, `${SCOPE}%`), isNull(turns.reply), gt(turns.sentAt, since)))
     .orderBy(turns.seq)
     .all();
-  for (const turn of waiting) reply(deps, deps.gameConversation, turn);
+  for (const turn of waiting) {
+    const jobId = jobOf(turn);
+    const job = deps.db
+      .select({ key: schema.jobs.idempotencyKey })
+      .from(schema.jobs)
+      .where(eq(schema.jobs.id, jobId))
+      .get();
+    const opening = listSince(deps.sqlite, jobId, 0, 1)[0];
+    reply(
+      deps,
+      deps.gameConversation,
+      turn,
+      Boolean(job?.key?.startsWith('edit:bug-') && opening?.id === turn.requestId),
+    );
+  }
 }
 
 /** Runs on after the request. Every failure ends here: one that nobody catches would stop the API. */
-function reply(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn): void {
+function reply(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn, bugReport = false): void {
   const jobId = jobOf(turn);
   const failed = (error: unknown) => deps.log({ event: 'task-answer-failed', jobId, error: (error as Error).name });
   inTurn(deps, threadKey(turn), async () => {
     if (!ownsGame(deps, turn)) return;
-    const text = await answer(deps, adapter, turn).catch((error: unknown) => {
+    const text = await answer(deps, adapter, turn, bugReport).catch((error: unknown) => {
       failed(error);
       return APOLOGY;
     });
@@ -83,7 +97,21 @@ function reply(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn): voi
   }).catch(failed);
 }
 
-async function answer(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn): Promise<string> {
+function setBugReportTitle(deps: AppDeps, jobId: string, originalTitle: string, nextTitle: string | undefined): void {
+  const clean = nextTitle?.trim().slice(0, 120);
+  if (!clean || clean === originalTitle) return;
+  const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
+  if (!job?.idempotencyKey?.startsWith('edit:bug-')) return;
+  const plan = JSON.parse(job.plan) as { title: string };
+  if (plan.title !== originalTitle) return;
+  deps.db
+    .update(schema.jobs)
+    .set({ plan: JSON.stringify({ ...plan, title: clean }) })
+    .where(eq(schema.jobs.id, jobId))
+    .run();
+}
+
+async function answer(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn, bugReport = false): Promise<string> {
   if (dailyRoomAt(deps, turn, hasNoLimitNow(deps, turn.userId))) return TASK_LIMIT_TEXT;
   // Counts the turn toward the cap. One process at a time serves task chats, so an older claim is a crash's leftover.
   claimAnswer(deps.db, turn, turn.id, 0);
@@ -106,10 +134,12 @@ async function answer(deps: AppDeps, adapter: GameConversationAdapter, turn: Tur
     recent: recentTurns(deps.db, turn, turn.seq, RECENT_TURNS),
     task: facts,
     replyOnly: true,
+    ...(bugReport ? { bugReport: true } : {}),
     ...(images.length ? { images } : {}),
     ...(stop() ? { running: facts.title } : {}),
     signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
   });
+  if (bugReport) setBugReportTitle(deps, job.id, facts.title, result.title);
   if (!result.stop) return result.reply;
   // The reply says the task is being stopped, so it is kept only when that came true. The task may have been filed
   // while the model answered, and a second "stop" finds it already stopped.

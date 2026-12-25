@@ -195,6 +195,10 @@ export const ChatAttachment = z
     name: z.string().min(1).max(200),
     mime: z.enum(['image/webp', ...TEXT_ATTACHMENT_TYPES]),
     bytes: z.number().int().positive().max(MAX_IMAGE_ATTACHMENT_BYTES),
+    blob_id: z
+      .string()
+      .regex(/^sha256:[0-9a-f]{64}$/)
+      .optional(),
   })
   .strict();
 

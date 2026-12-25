@@ -164,7 +164,7 @@ export function getAttachment(sqlite: Sqlite, id: string): AttachmentRow | null 
 }
 
 export function toChatAttachment(row: AttachmentRow): ChatAttachment {
-  return { id: row.id, kind: row.kind, name: row.name, mime: row.mime, bytes: row.bytes };
+  return { id: row.id, kind: row.kind, name: row.name, mime: row.mime, bytes: row.bytes, blob_id: row.blobHash };
 }
 
 // `<id>-<name>` with only portable characters; images take the stored `.webp` extension.
