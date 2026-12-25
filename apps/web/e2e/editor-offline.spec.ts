@@ -127,7 +127,7 @@ test('saves a change that was waiting when the page closed, as soon as the edito
   expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('unsaved')))).toEqual([]);
 });
 
-test('says that a change is lost when the creator leaves the editor through its menu', async ({ page }) => {
+test('says that a change is not saved yet when the creator leaves the editor through its menu', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   await page.goto('/g/game?mode=edit&test');
@@ -139,5 +139,8 @@ test('says that a change is lost when the creator leaves the editor through its 
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByLabel('Leave game').click();
   await expect(page).toHaveURL(/\/all/);
-  await expect(page.locator('.notify-stack').getByText('Not saved', { exact: true })).toBeVisible();
+  /* The change waits on this device (#3911), so it is not said to be lost. */
+  await expect(page.locator('.notify-stack').getByText('Not saved yet', { exact: true })).toBeVisible();
+  await expect(page.locator('.notify-stack').getByText('Not saved', { exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('unsaved')))).toHaveLength(1);
 });
