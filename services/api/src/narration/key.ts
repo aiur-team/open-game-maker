@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-export type NarrationEngine = 'fake' | 'elevenlabs' | 'openai';
+export type NarrationEngine = 'fake' | 'elevenlabs';
 
 export type NarrationKeyInput = {
   text: string;

@@ -29,7 +29,7 @@ const MAX_BUFFERED_BASE64_BYTES = 640_000;
 const MIN_COMMIT_AUDIO_BYTES = 9_600;
 
 export class Dictation {
-  static readonly vendorNote = 'ElevenLabs Scribe transcription uses provider credits while the microphone is active.';
+  static readonly vendorNote = 'Transcription uses provider credits while the microphone is active.';
 
   static isSupported(): boolean {
     return (

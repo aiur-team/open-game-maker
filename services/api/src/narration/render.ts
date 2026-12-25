@@ -205,8 +205,8 @@ export class NarrationRenderer {
     if (!response.ok) throw new Error('voice_host_unavailable');
     const { provider } = HealthResponse.parse(await response.json());
     if (provider === 'fake') return 'fake';
-    if (provider === 'elevenlabs_agents') return 'elevenlabs';
-    if (provider === 'openai_realtime') return 'openai';
+    // The provider names the voice button's; every live host narrates through ElevenLabs.
+    if (provider === 'elevenlabs_agents' || provider === 'openai_realtime') return 'elevenlabs';
     throw new Error('voice_host_provider_unknown');
   }
 }

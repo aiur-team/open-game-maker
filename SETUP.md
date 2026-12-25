@@ -653,7 +653,7 @@ Check: complete the iPhone check in docs/ops/netlify-proxy.md, including Start â
 
 Hand back to the human: Set the sign-in allow-list, verify Start goes straight to email sign-in with no birth-date step, and optionally configure SMTP or a Google OAuth client in its web console.
 
-### 7.6 Keep the no-spend fake voice provider, or explicitly accept ElevenLabs charges and configure live dictation, conversation, and cleanup values. (HAND)
+### 7.6 Keep the no-spend fake voice provider, or explicitly accept ElevenLabs or OpenAI charges and configure live dictation, conversation, and cleanup values. (HAND)
 
 Command:
 
@@ -662,13 +662,14 @@ Command:
 # Live only after accepting provider charges: set OGM_VOICE_PROVIDER=elevenlabs_agents,
 # ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID, OGM_VOICE_LLM, and an absolute
 # durable OGM_VOICE_CLEANUP_ROOT in voice-host.env, then restart ogm-voice-host.
+# For OpenAI set OGM_VOICE_PROVIDER=openai_realtime and OPENAI_API_KEY instead of the ElevenLabs names.
 ```
 
 Writes: `~/.config/ogm/env/voice-host.env`, `<voice-cleanup-root>`
 
 Check: curl --fail --silent http://127.0.0.1:40401/healthz
 
-Hand back to the human: Keep the no-spend fake voice provider, or explicitly accept ElevenLabs charges and configure live dictation, conversation, and cleanup values.
+Hand back to the human: Keep the no-spend fake voice provider, or explicitly accept ElevenLabs or OpenAI charges and configure live dictation, conversation, and cleanup values.
 
 ### 7.7 Set the reset zone and, if needed, a daily cost cap. Adjust interim weekly job limits per user in the admin page after sign-in.
 
@@ -715,7 +716,7 @@ Check: test -r the path named by OGM_VAPID_KEY_FILE
 
 > You are setting up Open Game Maker on this machine for me. Clone `https://github.com/its-everdred/open-game-maker` (I have access) if it is not at `~/games/open-game-maker-2000`, read `SETUP.md` at its root, and do **step 7, Configure**, sub-steps in order. Run each step's Check before moving on. Stop when you reach a hand step and print it for me exactly as written (sudo, browser sign-ins and consoles are mine); continue after I say done. Never add a provider API key, never authorise spending, never print a secret, and never commit anything under `assets-local/` or `~/.config/ogm`. Report each sub-step as done, skipped (why) or blocked (what you need from me).
 >
-> Hand steps in this step: `Create the Netlify site on a custom app hostname. Record the site ID, configure the API proxy and asset origins, build the town, and approve the manual deployment`; `Set the sign-in allow-list, verify Start goes straight to email sign-in with no birth-date step, and optionally configure SMTP or a Google OAuth client in its web console`; `Keep the no-spend fake voice provider, or explicitly accept ElevenLabs charges and configure live dictation, conversation, and cleanup values`; `Choose a backup target with enough space, configure absolute data and blob roots, and run the backup and restore proof`.
+> Hand steps in this step: `Create the Netlify site on a custom app hostname. Record the site ID, configure the API proxy and asset origins, build the town, and approve the manual deployment`; `Set the sign-in allow-list, verify Start goes straight to email sign-in with no birth-date step, and optionally configure SMTP or a Google OAuth client in its web console`; `Keep the no-spend fake voice provider, or explicitly accept ElevenLabs or OpenAI charges and configure live dictation, conversation, and cleanup values`; `Choose a backup target with enough space, configure absolute data and blob roots, and run the backup and restore proof`.
 
 ## 8. Verify
 

@@ -14,10 +14,12 @@ defmodule OgmVoice.Config do
     "elevenlabs_agents" => {VoiceConverse.Providers.ElevenLabsAgents, []},
     "openai_realtime" => {VoiceConverse.Providers.OpenAIRealtime, []}
   }
-  @provider_ids %{
-    "fake" => :fake,
-    "elevenlabs_agents" => :elevenlabs_agents,
-    "openai_realtime" => :openai_realtime
+  @provider_ids %{"fake" => :fake, "elevenlabs_agents" => :elevenlabs_agents}
+  # The voice button's provider also transcribes one-way dictation, so it needs only its own key.
+  @dictation %{
+    "fake" => {VoiceTranscribe.Scribe, "ELEVENLABS_API_KEY"},
+    "elevenlabs_agents" => {VoiceTranscribe.Scribe, "ELEVENLABS_API_KEY"},
+    "openai_realtime" => {OgmVoice.OpenAITranscriber, "OPENAI_API_KEY"}
   }
   @allowed_tools ~w(
     get_status get_details list_open_commands answer_command propose_instruction record_summary end_conversation
@@ -39,7 +41,7 @@ defmodule OgmVoice.Config do
                 agent_id: nil,
                 narration_enabled: false,
                 cleanup_root: nil,
-                dictation_transcriber: VoiceTranscribe.Scribe,
+                dictation_transcriber: nil,
                 dictation_transcriber_opts: nil
               ]
 
@@ -55,7 +57,7 @@ defmodule OgmVoice.Config do
           render_dir: Path.t(),
           narration_enabled: boolean(),
           cleanup_root: Path.t() | nil,
-          dictation_transcriber: module(),
+          dictation_transcriber: module() | nil,
           dictation_transcriber_opts: keyword() | nil,
           token_secret: secret(),
           internal_secret: secret()
@@ -122,27 +124,30 @@ defmodule OgmVoice.Config do
     ]
   end
 
-  @doc "The options shared by every batch narration render."
+  @doc "The options shared by every batch narration render. Every live host narrates through ElevenLabs."
   @spec narration(t()) :: keyword()
   def narration(%__MODULE__{} = config) do
-    {provider, _provider_opts} = Map.fetch!(@providers, config.provider)
+    narrator = if config.provider == "fake", do: "fake", else: "elevenlabs_agents"
+    {provider, _provider_opts} = Map.fetch!(@providers, narrator)
 
     [
       render_dir: config.render_dir,
       provider: provider,
-      provider_id: Map.fetch!(@provider_ids, config.provider),
+      provider_id: Map.fetch!(@provider_ids, narrator),
       credentials: OgmVoice.Ports.Credentials,
       privacy: privacy()
     ]
   end
 
-  @doc "The credential-safe options for one Scribe dictation WebSocket."
+  @doc "The credential-safe options for one dictation WebSocket."
   @spec dictation(t()) :: keyword()
   def dictation(%__MODULE__{} = config) do
-    transcriber_opts =
-      config.dictation_transcriber_opts || [api_key_fun: fn -> System.get_env("ELEVENLABS_API_KEY") end]
+    {transcriber, key_name} = Map.fetch!(@dictation, config.provider)
 
-    [transcriber: config.dictation_transcriber, transcriber_opts: transcriber_opts]
+    [
+      transcriber: config.dictation_transcriber || transcriber,
+      transcriber_opts: config.dictation_transcriber_opts || [api_key_fun: fn -> System.get_env(key_name) end]
+    ]
   end
 
   defp privacy do

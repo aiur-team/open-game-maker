@@ -435,12 +435,13 @@ steps:
         check: complete the iPhone check in docs/ops/netlify-proxy.md, including Start → email → magic link with no birth-date step
         cites: [docs/ops/netlify-proxy.md, .env.example]
       - kind: hand
-        text: Keep the no-spend fake voice provider, or explicitly accept ElevenLabs charges and configure live dictation, conversation, and cleanup values.
+        text: Keep the no-spend fake voice provider, or explicitly accept ElevenLabs or OpenAI charges and configure live dictation, conversation, and cleanup values.
         command: |-
           # No-spend default: keep OGM_VOICE_PROVIDER=fake in voice-host.env.
           # Live only after accepting provider charges: set OGM_VOICE_PROVIDER=elevenlabs_agents,
           # ELEVENLABS_API_KEY, ELEVENLABS_AGENT_ID, OGM_VOICE_LLM, and an absolute
           # durable OGM_VOICE_CLEANUP_ROOT in voice-host.env, then restart ogm-voice-host.
+          # For OpenAI set OGM_VOICE_PROVIDER=openai_realtime and OPENAI_API_KEY instead of the ElevenLabs names.
         writes: [~/.config/ogm/env/voice-host.env, <voice-cleanup-root>]
         check: curl --fail --silent http://127.0.0.1:40401/healthz
         cites: [services/voice-host/README.md, .env.example]

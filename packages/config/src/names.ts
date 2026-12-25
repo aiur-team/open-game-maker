@@ -366,7 +366,13 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     name: 'ELEVENLABS_API_KEY',
     unit: 'voice-host',
     kind: 'secret',
-    doc: 'ElevenLabs API key for live dictation, conversations and narration',
+    doc: 'ElevenLabs API key for narration, and for the voice button when it is the provider',
+  },
+  {
+    name: 'OPENAI_API_KEY',
+    unit: 'voice-host',
+    kind: 'secret',
+    doc: 'OpenAI API key for dictation and live talk when OGM_VOICE_PROVIDER=openai_realtime',
   },
   {
     name: 'ELEVENLABS_AGENT_ID',
