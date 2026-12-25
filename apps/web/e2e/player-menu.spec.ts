@@ -83,7 +83,7 @@ for (const path of ['/all', '/settings'])
     const pages = async () => {
       await page.goto(`${path}?test`);
       await page.getByRole('button', { name: 'Menu', exact: true }).click();
-      await expect(menu.getByRole('button', { name: /^Tasks/ })).toHaveCount(capability === 'creator' ? 1 : 0);
+      await expect(menu.getByRole('button', { name: /^Requests/ })).toHaveCount(capability === 'creator' ? 1 : 0);
       const looks = [await look(menu)];
       const more = menu.getByRole('button', { name: 'More' });
       if (await more.isVisible()) {
@@ -118,14 +118,13 @@ test('Escape and the Menu button open the pause menu of a game that is still loa
   await page.keyboard.press('Escape');
   await expect(menu.getByRole('button', { name: 'Resume' })).toBeFocused();
   await expect(page.getByRole('dialog')).toHaveCount(1);
-  /* #3406: the pill shows its triangle and its word, and with no room for both the triangle stays. */
+  /* #4101: Resume is the triangle alone, also with the largest text. */
   const resume = menu.getByRole('button', { name: 'Resume' });
   const triangle = () => resume.locator('svg').evaluate((icon) => icon.getBoundingClientRect().width);
-  await expect(resume.locator('span')).toBeVisible();
+  await expect(resume).toHaveText('');
   await expect.poll(triangle).toBe(28);
   await page.evaluate(() => document.documentElement.style.setProperty('--ogm-text-scale', '2'));
   await expect.poll(triangle).toBe(28);
-  await expect(resume.locator('span')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await orb.click();
