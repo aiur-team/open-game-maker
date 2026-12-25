@@ -18,15 +18,17 @@ import { RateTable, validateDesignTx, validateInputFrame, verifyGrant, zeroPriva
 
 import { deviceRefusal, heldByDevice, isDeviceRevoked, markDeviceRevoked } from './device-grant.js';
 import { clientGrant, rejection } from './room-errors.js';
-import { canStart, mintEpoch, pauseAt, resumeAt, startPayload, tickAt } from './epoch.js';
+import { canStart, matchNews, mintEpoch, resumeAt, startPayload, tickAt } from './epoch.js';
 import { KeptSeats, onlySeatOf } from './kept-seats.js';
+import { AwayVote } from './away-vote.js';
 import { awayFromAll, isLeftBehind } from './left-behind.js';
 import { awayToGiveUp, awayTooLong, type EndReason, postEnded, rejoinWaitMs, roomTimings } from './lifecycle.js';
 import { type RoomTimings, shortWaitMs } from './lifecycle.js';
-import { normalizePayload, payloadOf, restamp, withoutType } from './messages.js';
+import { isGamesUrl, normalizePayload, payloadOf, restamp, withoutType } from './messages.js';
 import { recordDropped } from './metrics.js';
-import { type DropCode, type SeatRecord, recipientsFor } from './routing.js';
+import { type DropCode, recipientsFor } from './routing.js';
 import {
+  attachSession,
   bindUser,
   electPrimary,
   forfeit,
@@ -37,9 +39,11 @@ import {
   nobodyPlays,
   releaseForfeited,
   seatOfUser,
+  seatRecords,
   seatsSnapshot,
   syncMembersFromSeats,
   teamOf,
+  youIn,
 } from './seats.js';
 import {
   DraftState,
@@ -50,7 +54,7 @@ import {
   roomStateJson,
   setPresence,
 } from './state.js';
-import { RATE_LIMITS } from './rate-limits.js';
+import { RATE_LIMITS, Violations } from './rate-limits.js';
 import { SilentSeats } from './silent-seats.js';
 
 const liveRooms = new Map<string, GameRoom>();
@@ -93,7 +97,6 @@ export type GameRoomOptions = {
 };
 
 type ForcedLeave = 'kick' | 'rate' | 'revoked';
-type ViolationWindow = { count: number; startedAt: number };
 
 export class GameRoom extends Room<{ state: GameRoomState }> {
   /** Internal API: compare a reused room without granting additional access. */
@@ -115,7 +118,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private runtime!: RuntimeOptions;
   private timings!: RoomTimings;
   private readonly rates = new RateTable();
-  private readonly violations = new Map<string, ViolationWindow>();
+  private readonly violations = new Violations();
   private readonly revokedJtis = new Set<string>();
   private readonly revokedUsers = new Set<string>();
   private readonly invalidatedUsers = new Map<string, number>();
@@ -142,6 +145,11 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private readonly matchPauseAcks = new Set<string>();
   /** Players who left the page, and since when. Each holds the pause until he resumes. */
   private readonly matchAwayHolds = new Map<string, number>();
+  /** Those of them whose connection broke while they played: they are back as soon as it is. */
+  private readonly matchLostUsers = new Set<string>();
+  private awayVote!: AwayVote;
+  /** Who paused the match from the menu, and when. Such a pause ends only with a Resume or a vote. */
+  private matchMenuPause?: { userId: string; at: number };
   private readonly matchPausePositions = new Map<string, number>();
   private matchProbeAt = 0;
   private matchProbedAgain = false;
@@ -233,6 +241,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         rulesetHash: options.rulesetHash ?? '',
       }),
     );
+    this.awayVote = new AwayVote(this.state, this.matchAwayHolds, () => this.clients);
     this.kept = new KeptSeats(this.state, this.authorityMode === 'per-seat');
     liveRooms.set(this.roomId, this);
     this.armIdleTimer();
@@ -382,8 +391,13 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   }
 
   private handleMessage(client: Client, message: RoomClientMessage): void {
-    if (message.t === 'match.pause.request') return this.pauseMatch(client, message.away === true);
-    if (message.t === 'match.resume.request') return this.requestMatchResume(client);
+    if (message.t.startsWith('match.')) {
+      if (message.t === 'match.pause.request' && message.away === false) this.isBack(client);
+      else if (message.t === 'match.pause.request') this.pauseMatch(client, message.away === true);
+      if (message.t === 'match.resume.request') this.requestMatchResume(client);
+      if (message.t === 'match.away.vote') this.awayVote.tick(client, message.epoch, message.yes);
+      return this.updateAwayVote();
+    }
     if (message.t.startsWith('net.')) return this.handleNetMessage(client, message as NetClientMessage);
     switch (message.t) {
       case 'input': {
@@ -423,7 +437,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         return;
       case 'draft.load':
         if (!this.requireEditor(client, message.t)) return;
-        if (!this.isGamesUrl(message.url)) return this.drop(client, message.t);
+        if (!isGamesUrl(message.url, this.runtime.gamesOrigin)) return this.drop(client, message.t);
         this.state.draft = Object.assign(new DraftState(), {
           buildId: message.buildId,
           url: message.url,
@@ -524,13 +538,14 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     } else {
       markOnline(seat);
       if (!this.silence.isAway(grant.sub)) this.cancelRejoinTimer(seat.seat);
+      if (this.matchLostUsers.delete(grant.sub)) this.endAbsence(grant.sub);
     }
 
     const back = this.kept.returned(grant.sub);
     if (seat !== undefined) {
       this.silence.joined(grant.sub);
       if (this.inLobby) this.matchAwayHolds.delete(grant.sub);
-      this.attachSession(grant.sub, client.sessionId);
+      attachSession(this.state, grant.sub, client.sessionId);
       syncMembersFromSeats(this.state);
       this.lastSeenRev.set(grant.sub, this.lastSeenRev.get(grant.sub) ?? this.state.lastRev);
       this.replacePrimary();
@@ -539,14 +554,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (seat !== undefined) this.broadcastSeatEvent('net.seat.online', seat.seat);
     if (!back) this.broadcastSeats();
 
-    const you = {
-      userId: grant.sub,
-      seat: seat?.seat ?? null,
-      playerIndex: seat?.seat ?? -1,
-      sessionId: client.sessionId,
-      spectator: seat === undefined,
-      team: seat?.team ?? 0,
-    };
+    const you = youIn(seat, grant.sub, client.sessionId);
     this.clock.setTimeout(() => {
       client.send('welcome', {
         you,
@@ -558,37 +566,15 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         client.send('net.seats', { epoch: this.state.epoch, seats, spectators: [] });
         this.broadcastSeats();
       }
+      this.awayVote.tellAgain();
+      this.updateAwayVote();
       if (this.state.epoch === '') return;
       const preparedPause = this.matchUsesBarrier && this.state.pausedAt !== 0;
       client.send('net.start', startPayload(this.state, this.authorityMode, seat?.seat, preparedPause));
       if (preparedPause && seat !== undefined && this.state.matchResumeAt === 0) this.armMatchAckTimeout();
-      if (this.matchUsesBarrier && this.state.pausedAt === 0) {
-        if (seat !== undefined) this.probeMatchPositions();
-        else client.send('net.pause.probe', { epoch: this.state.epoch });
-      } else if (this.state.pausedAt !== 0) {
-        if (this.matchUsesBarrier)
-          client.send('net.pause.prepare', { epoch: this.state.epoch, tick: this.matchPauseTick });
-        else
-          client.send('net.pause', {
-            epoch: this.state.epoch,
-            tick: tickAt(this.state, Date.now()),
-            startAt: this.state.startAt,
-          });
-      }
-      if (this.matchUsesBarrier && this.state.matchResumeAt > 0 && seat === undefined) {
-        const at = this.state.matchResumeAt;
-        client.send('net.resume', {
-          epoch: this.state.epoch,
-          tick: this.matchPauseTick,
-          startAt: resumeAt(this.state, at).startAt,
-          at,
-        });
-      }
-      client.send('net.tick', {
-        epoch: this.state.epoch,
-        serverTime: Date.now(),
-        tick: tickAt(this.state, Date.now()),
-      });
+      if (this.matchUsesBarrier && this.state.pausedAt === 0 && seat !== undefined) this.probeMatchPositions();
+      const news = matchNews(this.state, this.matchUsesBarrier ? this.matchPauseTick : undefined, seat !== undefined);
+      for (const [type, payload] of news) client.send(type, payload);
     }, 0);
 
     if (seat !== undefined) {
@@ -616,12 +602,13 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     /* D-N3-14: a deliberate exit forfeits at once — it never announces an offline window it will not hold. */
     if (forced !== undefined) this.loseSeat(seat, 'sent-out');
     else if (code === CloseCode.CONSENTED) this.loseSeat(seat, 'left');
-    else if (this.matchLateUsers.has(grant.sub)) this.loseSeat(seat, 'late');
+    else if (this.matchLateUsers.has(grant.sub) && !seat.forfeited) this.loseSeat(seat, 'late');
     else if (!seat.forfeited) {
       this.broadcastSeatEvent('net.seat.offline', seat.seat);
       this.openRejoinWindow(seat);
     }
     this.broadcastSeats();
+    this.updateAwayVote();
     if (nobodyPlays(this.state) && !(this.state.epoch === '' && this.kept.expectsSomebody)) void this.end('abandoned');
   }
 
@@ -637,19 +624,45 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.cancelMatchResume();
     if (!this.silence.isAway(seat.userId) || !this.rejoinTimers.has(seat.seat)) {
       this.cancelRejoinTimer(seat.seat);
-      const waitMs = rejoinWaitMs(this.timings, this.state);
-      const timer = this.clock.setTimeout(() => {
-        this.rejoinTimers.delete(seat.seat);
-        const played = this.state.epoch === '' || !this.silence.isAway(seat.userId);
-        const back = this.hasConnectedSession(seat.userId) && played;
-        if (!seat.forfeited && !back) this.loseSeat(seat, 'late');
-      }, waitMs);
-      this.rejoinTimers.set(seat.seat, timer);
+      this.armRejoinTimer(seat, rejoinWaitMs(this.timings, this.state));
     }
 
     if (this.state.epoch === '') return;
     if (Date.now() < this.state.startAt) return this.cancelStart('seat-offline');
-    this.pauseForWindow();
+    if (!this.pauseOnDisconnect || seat.forfeited) return;
+    if (!this.matchAwayHolds.has(seat.userId)) {
+      this.matchAwayHolds.set(seat.userId, Date.now());
+      this.matchLostUsers.add(seat.userId);
+    }
+    this.matchResumeRequested = false;
+    this.pauseSeat(seat, true, () => !seat.forfeited);
+  }
+
+  private armRejoinTimer(seat: SeatState, waitMs: number): void {
+    const expired = () => {
+      // The others decide about him, and no clock does.
+      if (this.awayVote.decides) return this.armRejoinTimer(seat, waitMs);
+      this.rejoinTimers.delete(seat.seat);
+      const played = this.state.epoch === '' || !this.silence.isAway(seat.userId);
+      const back = this.hasConnectedSession(seat.userId) && played;
+      if (!seat.forfeited && !back) this.loseSeat(seat, 'late');
+    };
+    this.rejoinTimers.set(seat.seat, this.clock.setTimeout(expired, waitMs));
+  }
+
+  /** Goes on without the missing players once everybody who is there wants to, and tells the pages what has changed. */
+  private updateAwayVote(): void {
+    const { goOnWithout, news } = this.awayVote.update();
+    if (news) this.broadcast('match.away', news);
+    if (goOnWithout.length === 0) return;
+    for (const seat of goOnWithout) {
+      this.loseSeat(seat, 'late');
+      this.sendAwayLate(seat.userId);
+    }
+    this.matchMenuPause = undefined;
+    this.matchResumeRequested = true;
+    this.stopOrResumeWhenReady();
+    this.updateAwayVote();
   }
 
   private cancelMatchResume(): void {
@@ -665,15 +678,6 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       }
       this.broadcast('match.pause', { by: this.state.matchPausedBy, name: this.state.matchPauseName });
     }
-  }
-
-  private pauseForWindow(): void {
-    if (this.matchUsesBarrier) return;
-    if (!this.pauseOnDisconnect || this.state.pausedAt !== 0 || this.state.epoch === '') return;
-    const now = Date.now();
-    const clock = pauseAt({ startAt: this.state.startAt, pausedAt: this.state.pausedAt }, now);
-    this.state.pausedAt = clock.pausedAt;
-    this.broadcast('net.pause', { epoch: this.state.epoch, tick: tickAt(clock, now), startAt: this.state.startAt });
   }
 
   /** A per-seat game is played in matches. Without one everybody is in its lobby, which no pause covers (#3980). */
@@ -700,6 +704,10 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (away) {
       // Not again: a page that nobody looks at also says so each time it has lost its connection.
       if (!this.matchAwayHolds.has(seat.userId)) this.matchAwayHolds.set(seat.userId, Date.now());
+      this.matchLostUsers.delete(seat.userId);
+      // A page that hides asks for an ordinary pause first, which was not the menu's then.
+      const menu = this.matchMenuPause;
+      if (menu?.userId === seat.userId && Date.now() - menu.at < 1_000) this.matchMenuPause = undefined;
       this.matchResumeRequested = false;
       this.cancelMatchResume();
     }
@@ -735,6 +743,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     }
     this.state.matchPausedBy = seat.userId;
     this.state.matchPauseName = seat.name;
+    if (!away) this.matchMenuPause = { userId: seat.userId, at: Date.now() };
     this.matchPauseAcks.clear();
     this.matchPausePositions.clear();
     this.matchResumeRequested = false;
@@ -798,7 +807,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private sendAwayOverdue(pages: Client[]): void {
     for (const page of this.anySeatOffline() ? [] : pages) {
       const { sub } = clientGrant(page);
-      if (awayTooLong(this.timings, this.state.startAt, this.matchAwayHolds.get(sub))) this.sendAwayLate(sub);
+      const since = this.matchAwayHolds.get(sub);
+      if (since !== undefined && this.awayVote.decides) continue;
+      if (awayTooLong(this.timings, this.state.startAt, since)) this.sendAwayLate(sub);
     }
   }
 
@@ -834,6 +845,22 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.broadcast('net.pause.prepare', { epoch: this.state.epoch, tick: this.matchPauseTick });
   }
 
+  /** The match waits no longer for him. Once it waits for nobody, it goes on, unless somebody paused it from the menu. */
+  private endAbsence(userId: string): void {
+    if (this.matchAwayHolds.delete(userId) && this.state.pausedAt !== 0) this.armMatchAckTimeout();
+    if (this.state.matchPausedBy === '' || this.matchAwayHolds.size > 0 || this.matchMenuPause) return;
+    this.matchResumeRequested = true;
+  }
+
+  /** He looks at the page again. */
+  private isBack(client: Client): void {
+    const seat = this.seatFor(client);
+    if (seat === undefined || seat.forfeited) return;
+    client.userData = { ...client.userData, away: false };
+    this.endAbsence(seat.userId);
+    this.stopOrResumeWhenReady();
+  }
+
   private requestMatchResume(client: Client): void {
     const seat = this.seatFor(client);
     if (!this.isV2 || seat === undefined || seat.forfeited) return;
@@ -841,11 +868,13 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     if (this.state.matchPausedBy === '') return void this.matchAwayHolds.delete(seat.userId);
     if (this.state.matchResumeAt !== 0) return;
     const occupied = [...this.state.seats].filter((row) => row.userId !== '' && !row.forfeited);
-    const late = awayToGiveUp(this.timings, this.state, this.matchAwayHolds, seat.userId);
+    // Where the others vote, a Resume gives nobody up.
+    const late = this.awayVote.decides ? [] : awayToGiveUp(this.timings, this.state, this.matchAwayHolds, seat.userId);
     const pauserSeated = occupied.some((row) => row.userId === this.state.matchPausedBy && !late.includes(row.userId));
     const allowed = seat.userId === this.state.matchPausedBy || occupied.length === 2 || !pauserSeated;
     // He looks at the page again, and his game still has to run up to the common stop.
-    if (this.matchAwayHolds.delete(seat.userId) && this.state.pausedAt !== 0) this.armMatchAckTimeout();
+    if (allowed) this.matchMenuPause = undefined;
+    this.endAbsence(seat.userId);
     if (allowed) this.matchResumeRequested = true;
     if (allowed) late.forEach((userId) => this.sendAwayLate(userId));
     if (this.matchAwayHolds.size > 0 || !this.matchResumeRequested || occupied.some((row) => !row.connected)) return;
@@ -915,6 +944,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       this.matchResumeRequested = false;
       this.matchPauseAcks.clear();
       this.matchAwayHolds.clear();
+      this.matchLostUsers.clear();
+      this.matchMenuPause = undefined;
       this.matchLateUsers.clear();
       this.matchUsesBarrier = false;
       if (barrierClock) {
@@ -939,7 +970,9 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
   /** A match forfeits the seat. Without one it is emptied, and kept for the same account (#3857) unless it was sent out. */
   private loseSeat(seat: SeatState, why: 'late' | 'left' | 'sent-out'): void {
-    this.matchAwayHolds.delete(seat.userId);
+    this.matchLostUsers.delete(seat.userId);
+    if (this.matchMenuPause?.userId === seat.userId) this.matchMenuPause = undefined;
+    this.endAbsence(seat.userId);
     this.cancelRejoinTimer(seat.seat);
     /* The others may have waited for this seat's input, so their time to stop counts from now. */
     if (this.matchUsesBarrier && this.state.matchPausedBy && this.state.pausedAt !== 0) this.armMatchAckTimeout();
@@ -1010,7 +1043,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
           const resumeRequested = this.matchResumeRequested;
           this.state.matchPausedBy = '';
           this.state.matchPauseName = '';
-          this.pauseSeat(pauser, false, () => !pauser.forfeited);
+          this.pauseSeat(pauser, this.matchAwayHolds.has(pauser.userId), () => !pauser.forfeited);
           this.matchResumeRequested = resumeRequested;
           this.stopOrResumeWhenReady();
         },
@@ -1043,6 +1076,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.state.seed = 0;
     this.clearTickTimer();
     this.setPhase(this.initialPhase);
+    this.updateAwayVote();
     if (this.clients.length === 0) this.armIdleTimer();
   }
 
@@ -1100,7 +1134,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       message: stamped,
       senderSessionId: client.sessionId,
       senderSeat: seat.seat,
-      seats: this.seatRecords(),
+      seats: seatRecords(this.state, (userId) => this.sessionsOf(userId)),
       spectators: this.spectatorRecords(),
       primarySeat: this.state.primarySeat,
     });
@@ -1110,34 +1144,12 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     }
   }
 
-  private seatRecords(): SeatRecord[] {
-    return [...this.state.seats].map((seat) => ({
-      seat: seat.seat,
-      userId: seat.userId,
-      team: seat.team,
-      connected: seat.connected,
-      forfeited: seat.forfeited,
-      sessions: seat.userId === '' ? [] : this.sessionsOf(seat.userId),
-    }));
-  }
-
   private spectatorRecords(): { userId: string; sessions: string[] }[] {
     return [...this.state.spectators].map((userId) => ({ userId, sessions: this.sessionsOf(userId) }));
   }
 
   private sessionsOf(userId: string): string[] {
     return this.clients.filter((client) => clientGrant(client).sub === userId).map((client) => client.sessionId);
-  }
-
-  private attachSession(userId: string, sessionId: string): void {
-    let member = this.state.members.get(userId);
-    if (member === undefined) {
-      member = new MembershipState();
-      member.userId = userId;
-      this.state.members.set(userId, member);
-    }
-    if (!member.sessions.includes(sessionId)) member.sessions.push(sessionId);
-    member.connected = true;
   }
 
   private broadcastSeats(): void {
@@ -1161,6 +1173,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.clearTickTimer();
     this.tickTimer = this.clock.setInterval(() => {
       if (this.state.epoch === '') return;
+      this.updateAwayVote();
       const serverTime = Date.now();
       this.broadcast('net.tick', { epoch: this.state.epoch, serverTime, tick: tickAt(this.state, serverTime) });
       // The app holds a page that opens during a pause, and then its game's clock starts only when it hears this again.
@@ -1205,14 +1218,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const metric = Object.hasOwn(RATE_LIMITS, type) ? type : 'invalid';
     this.droppedCounts[metric] = (this.droppedCounts[metric] ?? 0) + 1;
     recordDropped(metric);
-    const now = Date.now();
-    const previous = this.violations.get(client.sessionId);
-    const window =
-      previous === undefined || now - previous.startedAt >= 60_000
-        ? { count: 1, startedAt: now }
-        : { count: previous.count + 1, startedAt: previous.startedAt };
-    this.violations.set(client.sessionId, window);
-    if (window.count >= 1_000) {
+    if (this.violations.add(client.sessionId)) {
       this.forcedLeaves.set(client.sessionId, 'rate');
       client.leave(4002);
     }
@@ -1316,21 +1322,12 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.state.matchPausedBy = '';
     this.state.matchPauseName = '';
     this.state.matchResumeAt = 0;
+    this.matchMenuPause = undefined;
     this.matchResumeRequested = false;
     this.matchPauseAcks.clear();
     this.matchPausePositions.clear();
     this.matchLateUsers.clear();
     this.matchUsesBarrier = false;
-  }
-
-  private isGamesUrl(value: string): boolean {
-    try {
-      const url = new URL(value);
-      const origin = new URL(this.runtime.gamesOrigin);
-      return url.origin === origin.origin && value.startsWith(this.runtime.gamesOrigin.replace(/\/$/, ''));
-    } catch {
-      return false;
-    }
   }
 
   private armIdleTimer(): void {
