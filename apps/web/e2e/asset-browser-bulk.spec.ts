@@ -30,11 +30,11 @@ const picture = (id: string) => {
   const hue = [...id].reduce((sum, letter) => sum * 7 + letter.charCodeAt(0), 0) % 360;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="hsl(${hue} 40% 26%)"/><circle cx="32" cy="30" r="16" fill="hsl(${hue} 60% 62%)"/></svg>`;
 };
-const tile = ({ path: _, ...asset }: Asset) => ({
-  ...asset,
+const tile = ({ id, title, kind, pack }: Asset) => ({
+  ...{ id, title, kind, pack },
   license: 'CC0-1.0',
   rights: { uses: ['in-game'], attribution: null },
-  previews: { thumb: `/api/catalog/media/${asset.id}.svg` },
+  previews: { thumb: `/api/catalog/media/${id}.svg` },
   usedIn: [],
 });
 

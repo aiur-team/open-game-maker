@@ -25,3 +25,5 @@ export const emptyBrowser: GlassAssetBrowserProps = {
   onToggle: vi.fn(),
   onClear: vi.fn(),
 };
+/** One that selects several assets from the start. */
+export const bulkBrowser: GlassAssetBrowserProps = { ...emptyBrowser, startInBulk: true };

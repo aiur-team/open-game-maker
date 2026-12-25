@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { GlassButton } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
-import { emptyBrowser, reviewOf } from './browser.testing';
+import { bulkBrowser, emptyBrowser, reviewOf } from './browser.testing';
 import { GlassAssetBrowser } from './GlassAssetBrowser';
 import type { AssetBrowserItem } from './types';
 
@@ -85,8 +85,7 @@ describe('shared Glass asset browser', () => {
       const [selected, setSelected] = useState<readonly AssetBrowserItem[]>([]);
       return (
         <GlassAssetBrowser
-          {...emptyBrowser}
-          startInBulk
+          {...bulkBrowser}
           game={{ name: 'Dusk Helm' }}
           onScopeChange={scopeChanged}
           groups={[{ id: 'pack', items: [knight, rogue] }]}
@@ -225,9 +224,7 @@ describe('shared Glass asset browser', () => {
       image: '/album.png',
       audio: { src: '/rain.wav', duration: 65, waveformUrl: '/rain-peaks.json' },
     };
-    const { container } = render(
-      <GlassAssetBrowser {...emptyBrowser} startInBulk tracks={[track]} loadWaveform={load} />,
-    );
+    const { container } = render(<GlassAssetBrowser {...bulkBrowser} tracks={[track]} loadWaveform={load} />);
     expect(screen.getByRole('button', { name: 'Play Rain' }).querySelector('img')).toHaveAttribute('src', '/album.png');
     expect(screen.getByText('1:05')).toBeVisible();
     expect(screen.getByRole('checkbox', { name: 'Select Rain' })).toHaveAccessibleDescription('1:05');

@@ -121,10 +121,37 @@ function useAssetGroups(options: GroupOptions) {
   };
 }
 
-/** The assets checked for bulk review: single ones, whole albums and whole categories, from anywhere in the catalogue. */
-export function useAssetSelection(options: Options) {
-  const { initial, limit, browse, path, generation, hasCategories, onChange, onNotice } = options;
-  const { filters, selecting, isSelecting, known, track, withGroup, cancel } = useAssetGroups(options);
+/** How much of each category, album and view is selected. */
+function useGroupStates({
+  known,
+  ...options
+}: Parameters<typeof useSelectedCounts>[0] & Pick<ReturnType<typeof useAssetGroups>, 'known'>) {
+  const countInside = useSelectedCounts(options);
+  /** The selected assets that a group holds, and those that only the server can place. */
+  function inside(group: AssetGroup, items: readonly AssetBrowserItem[]) {
+    const { ids, whole } = known(group);
+    const here = new Set<string>();
+    const unsure: AssetBrowserItem[] = [];
+    for (const item of items) {
+      if (ids.has(item.id)) here.add(item.id);
+      if (ids.has(item.id) || whole || (group.packId && item.packId !== group.packId)) continue;
+      const placed = placedIn(options.placeOf(item.id), { ...options.view, path: group.path });
+      if (placed) here.add(item.id);
+      else if (placed === undefined) unsure.push(item);
+    }
+    return { here, unsure };
+  }
+  function groupState(group: AssetGroup): boolean | 'mixed' {
+    const { here, unsure } = inside(group, options.selected);
+    const count = (unsure.length ? countInside(group) : undefined) ?? here.size;
+    return count > 0 && (count >= group.count || 'mixed');
+  }
+  return { inside, groupState };
+}
+
+/** The selected assets, each with the list it was picked from. */
+function useSelectedItems(options: Options, filters: string) {
+  const { initial, limit, path, generation, onChange, onNotice } = options;
   const [selected, setSelected] = useState(initial);
   const latest = useRef(selected);
   const ownVote = useState<Vote>();
@@ -133,14 +160,6 @@ export function useAssetSelection(options: Options) {
   const places = useRef(new Map<string, Place>());
   // For each list still loading, what was unchecked since: that must not come back when the list arrives.
   const unchecked = useRef(new Set<Set<string>>());
-  const view: Place = { filters, path, generation };
-  const countInside = useSelectedCounts({
-    selected,
-    browse,
-    view,
-    placeOf: (id) => places.current.get(id),
-    hasCategories,
-  });
 
   function choose(items: readonly AssetBrowserItem[], from: readonly string[] = path) {
     const previous = new Set(latest.current.map(({ id }) => id));
@@ -169,33 +188,34 @@ export function useAssetSelection(options: Options) {
     const rest = latest.current.filter(({ id }) => !ids.has(id));
     if (rest.length !== latest.current.length) choose(rest);
   }
+  return { selected, latest, vote, setVote, places, unchecked, choose, toggle, drop };
+}
+
+/** The assets checked for bulk review: single ones, whole albums and whole categories, from anywhere in the catalogue. */
+export function useAssetSelection(options: Options) {
+  const { limit, browse, path, generation, hasCategories, onNotice } = options;
+  const { filters, selecting, isSelecting, known, track, withGroup, cancel } = useAssetGroups(options);
+  const { selected, latest, vote, setVote, places, unchecked, choose, toggle, drop } = useSelectedItems(
+    options,
+    filters,
+  );
+  const { inside, groupState } = useGroupStates({
+    selected,
+    browse,
+    view: { filters, path, generation },
+    placeOf: (id) => places.current.get(id),
+    hasCategories,
+    known,
+  });
+
   function clear() {
     cancel();
     choose([]);
   }
 
-  /** The selected assets that a group holds, and those that only the server can place. */
-  function inside(group: AssetGroup, items = latest.current) {
-    const { ids, whole } = known(group);
-    const here = new Set<string>();
-    const unsure: AssetBrowserItem[] = [];
-    for (const item of items) {
-      if (ids.has(item.id)) here.add(item.id);
-      if (ids.has(item.id) || whole || (group.packId && item.packId !== group.packId)) continue;
-      const placed = placedIn(places.current.get(item.id), { filters, path: group.path, generation });
-      if (placed) here.add(item.id);
-      else if (placed === undefined) unsure.push(item);
-    }
-    return { here, unsure };
-  }
-  function groupState(group: AssetGroup): boolean | 'mixed' {
-    const { here, unsure } = inside(group, selected);
-    const count = (unsure.length ? countInside(group) : undefined) ?? here.size;
-    return count > 0 && (count >= group.count || 'mixed');
-  }
   /** Takes a group out of the selection, wherever its assets were checked. */
   async function dropGroup(group: AssetGroup): Promise<boolean> {
-    const { here, unsure } = inside(group);
+    const { here, unsure } = inside(group, latest.current);
     if (!unsure.length) {
       drop(here);
       return true;
