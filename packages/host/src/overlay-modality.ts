@@ -26,7 +26,14 @@ export class OverlayModality {
     if (fresh) this.setInput(input);
     this.suppressedUntil = Math.max(this.suppressedUntil, at + 2_000);
     if (this.showTimer) clearTimeout(this.showTimer);
-    this.showTimer = setTimeout(this.refresh, Math.max(0, this.suppressedUntil - this.now()));
+    this.showTimer = setTimeout(
+      () => {
+        // A browser may fire a timer a moment early. Asking the clock again would then leave the buttons hidden.
+        this.suppressedUntil = -Infinity;
+        this.refresh();
+      },
+      Math.max(0, this.suppressedUntil - this.now()),
+    );
     this.refresh();
   }
 
