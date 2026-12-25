@@ -63,6 +63,7 @@ import {
   publishSourceIntegrityProblem,
 } from '../../publish-overlay.js';
 import { coreOf } from '../../publish-core.js';
+import { runRemoteTests } from '../../publish-remote-tests.js';
 import { assertPublishAppAbilities } from '../../publish-app-abilities.js';
 import { createPublishMetadataSnapshot, stagePublishMetadata } from '../../stage-game-manifest.js';
 import { stageMiniForPublish } from '../../handheld/publish-step.js';
@@ -95,6 +96,10 @@ const ENV = {
   OGM_PUBLISH_SATURATED_LOAD_PCT: { kind: 'int', default: '200' },
   // Test and hook timeout of that one rerun (core #2276).
   OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS: { kind: 'int', default: '300000' },
+  // A command that runs the game's tests on a trusted machine instead (#4207); see publish-remote-tests.ts.
+  OGM_PUBLISH_REMOTE_TESTS: { kind: 'string', required: false },
+  OGM_PUBLISH_REMOTE_TESTS_LABEL: { kind: 'string', default: 'another machine' },
+  OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS: { kind: 'int', default: '600000' },
 } as const;
 
 const OUTPUT_BYTES = 64 * 1024 * 1024;
@@ -185,9 +190,20 @@ export const command: GmCommand = {
     if (flags['repo-visibility']) throw new UsageError('use --repo-visibility with --check', 'gm help publish');
     const home = ctx.home ?? homedir();
     const env = hostEnv(ctx, home);
-    for (const name of ['OGM_PUBLISH_BUILD_TIMEOUT_MS', 'OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS'] as const)
+    const timeouts = [
+      'OGM_PUBLISH_BUILD_TIMEOUT_MS',
+      'OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS',
+      'OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS',
+    ] as const;
+    for (const name of timeouts)
       if (env[name] < 1)
         throw new UsageError(`${name} must be positive`, 'set a positive millisecond value in api.env');
+    // The label becomes part of a release check name, which the API caps at 120 characters.
+    if (!/^[\w.-][\w .-]{0,59}$/u.test(env.OGM_PUBLISH_REMOTE_TESTS_LABEL))
+      throw new UsageError(
+        'OGM_PUBLISH_REMOTE_TESTS_LABEL must be 1-60 letters, digits, spaces, dots or dashes',
+        'fix the label in api.env',
+      );
     if (!env.OGM_INTERNAL_TOKEN)
       throw new UsageError('no internal token', 'set OGM_INTERNAL_TOKEN in ~/.config/ogm/env/api.env');
     const token = env.OGM_INTERNAL_TOKEN;
@@ -631,56 +647,80 @@ export const command: GmCommand = {
         testArtifactSha256 = createHash('sha256').update(readFileSync(testArchive)).digest('hex');
         testBuildHash = publishBuildHash(dist);
       }
-      const testReportArgs = standalone && needsTestBuild ? ['--out', join(npmCache, 'test-reports')] : [];
-      const testCommand = (args: string[] = []) => [
-        'run',
-        'test',
-        ...(recipe && (args.length || testReportArgs.length) ? ['--'] : []),
-        ...args,
-        ...testReportArgs,
-      ];
-      let test = exec(manager, testCommand(), game, buildEnv, buildTimeout, 'gametest');
-      /* Timeouts on a saturated host: run the timed-out files once more on one worker with a longer timeout (og#1641, #2276). */
-      const load = () => loadavg()[0] ?? 0;
-      const saturated = () => hostSaturated(load(), availableParallelism(), env.OGM_PUBLISH_SATURATED_LOAD_PCT);
-      if (!test.ok && !test.timedOut && onlyTimeouts(`${test.out}\n${test.err}`) && saturated()) {
-        const first = test.failure;
-        const files =
-          needsTestBuild || !namesTestFiles(testScript) ? null : failedTestFiles(`${test.out}\n${test.err}`, game);
-        /* A `gm test` script takes no vitest flags: it reruns on one worker only. */
-        const retryArgs = needsTestBuild ? [] : retryTestArgs(testScript, files, env.OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS);
-        ctx.err(
-          `the game's tests timed out at host load ${load().toFixed(0)} on ${availableParallelism()} cores; ` +
-            `running ${files ? files.join(' ') : 'them'} again on one worker` +
-            (retryArgs.length
-              ? ` with a ${Math.ceil(env.OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS / 1000)} s default test timeout`
-              : ''),
-        );
-        test = exec(
-          manager,
-          /* No `--`: pnpm 10 passes it on to the script, and `vitest run -- <files>` then runs every file. */
-          testCommand(retryArgs),
-          game,
-          { ...buildEnv, VITEST_MAX_WORKERS: '1' },
-          buildTimeout,
-          'gametest',
-        );
-        /* The longer timeout can run the rerun into the build budget: on a saturated host that is still the host's. */
-        if (!test.ok && (test.timedOut || onlyTimeouts(`${test.out}\n${test.err}`)) && saturated()) {
-          await failCheck(`${manager} run test`);
-          throw new CommandError(
-            `inconclusive-host: the game's tests timed out twice at host load ${load().toFixed(0)} on ` +
-              `${availableParallelism()} cores; not a game failure, publish again when the host is quieter:\n${first}\n--- on one worker:\n${test.failure}`,
-          );
-        }
+      /* A test-mode build and a standalone repository are tested here: the other machine sees neither (#4207). */
+      const label = env.OGM_PUBLISH_REMOTE_TESTS_LABEL;
+      const remote =
+        env.OGM_PUBLISH_REMOTE_TESTS && !standalone && !needsTestBuild
+          ? runRemoteTests(
+              env.OGM_PUBLISH_REMOTE_TESTS,
+              commit,
+              relative(work, game),
+              env.OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS,
+              childEnv,
+            )
+          : null;
+      if (remote?.result === 'failed') {
+        await failCheck(`${manager} run test on ${label}`);
+        throw new CommandError(`the game's tests failed on ${label}:\n${remote.detail}`);
       }
-      if (!test.ok) await failCheck(`${manager} run test`);
-      if (test.timedOut)
-        throw new CommandError(
-          `the game's tests timed out after ${Math.ceil(buildTimeout / 1000)} s:\n${test.failure}`,
-        );
-      if (!test.ok) throw new CommandError(`the game's tests failed:\n${test.failure}`);
-      checks.push({ name: `${manager} run test`, result: 'passed' });
+      if (remote?.result === 'unavailable') ctx.err(`no test result from ${label} (${remote.detail}); testing here`);
+      if (remote?.result === 'passed') {
+        say(`the game's tests passed on ${label} at ${commit}`);
+        checks.push({ name: `${manager} run test on ${label}`, result: 'passed' });
+      } else {
+        const testReportArgs = standalone && needsTestBuild ? ['--out', join(npmCache, 'test-reports')] : [];
+        const testCommand = (args: string[] = []) => [
+          'run',
+          'test',
+          ...(recipe && (args.length || testReportArgs.length) ? ['--'] : []),
+          ...args,
+          ...testReportArgs,
+        ];
+        let test = exec(manager, testCommand(), game, buildEnv, buildTimeout, 'gametest');
+        /* Timeouts on a saturated host: run the timed-out files once more on one worker with a longer timeout (og#1641, #2276). */
+        const load = () => loadavg()[0] ?? 0;
+        const saturated = () => hostSaturated(load(), availableParallelism(), env.OGM_PUBLISH_SATURATED_LOAD_PCT);
+        if (!test.ok && !test.timedOut && onlyTimeouts(`${test.out}\n${test.err}`) && saturated()) {
+          const first = test.failure;
+          const files =
+            needsTestBuild || !namesTestFiles(testScript) ? null : failedTestFiles(`${test.out}\n${test.err}`, game);
+          /* A `gm test` script takes no vitest flags: it reruns on one worker only. */
+          const retryArgs = needsTestBuild
+            ? []
+            : retryTestArgs(testScript, files, env.OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS);
+          ctx.err(
+            `the game's tests timed out at host load ${load().toFixed(0)} on ${availableParallelism()} cores; ` +
+              `running ${files ? files.join(' ') : 'them'} again on one worker` +
+              (retryArgs.length
+                ? ` with a ${Math.ceil(env.OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS / 1000)} s default test timeout`
+                : ''),
+          );
+          test = exec(
+            manager,
+            /* No `--`: pnpm 10 passes it on to the script, and `vitest run -- <files>` then runs every file. */
+            testCommand(retryArgs),
+            game,
+            { ...buildEnv, VITEST_MAX_WORKERS: '1' },
+            buildTimeout,
+            'gametest',
+          );
+          /* The longer timeout can run the rerun into the build budget: on a saturated host that is still the host's. */
+          if (!test.ok && (test.timedOut || onlyTimeouts(`${test.out}\n${test.err}`)) && saturated()) {
+            await failCheck(`${manager} run test`);
+            throw new CommandError(
+              `inconclusive-host: the game's tests timed out twice at host load ${load().toFixed(0)} on ` +
+                `${availableParallelism()} cores; not a game failure, publish again when the host is quieter:\n${first}\n--- on one worker:\n${test.failure}`,
+            );
+          }
+        }
+        if (!test.ok) await failCheck(`${manager} run test`);
+        if (test.timedOut)
+          throw new CommandError(
+            `the game's tests timed out after ${Math.ceil(buildTimeout / 1000)} s:\n${test.failure}`,
+          );
+        if (!test.ok) throw new CommandError(`the game's tests failed:\n${test.failure}`);
+        checks.push({ name: `${manager} run test`, result: 'passed' });
+      }
       try {
         validateForkOutput();
       } catch (error) {

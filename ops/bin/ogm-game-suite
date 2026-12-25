@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# usage: ogm-game-suite <full commit sha> <game folder>
+# Runs one game's unit suite (`pnpm run test` in that folder of the games repository) at that commit, in a worktree of
+# its own, on the machine it runs on. gm publish runs it through OGM_PUBLISH_REMOTE_TESTS, usually over ssh:
+#   OGM_PUBLISH_REMOTE_TESTS=ssh -o BatchMode=yes <test-host> env OGM_SUITE_REPO=<games checkout> <core>/ops/bin/ogm-game-suite
+# Last line: exit=<n> <sha>. 0 = passed, 1 = the tests failed, 2 = could not run them (gm publish then tests itself).
+# Settings: OGM_SUITE_REPO (games repository checkout, required), OGM_SUITE_TREE (its worktree, default
+# $OGM_SUITE_REPO-worktrees/game-suite), OGM_SUITE_TIMEOUT (default 40m), OGM_SUITE_ASSETS (optional command run with
+# the game's folder name; its output is shell assignments, such as an asset root, for the suite). A second call waits.
+set -uo pipefail
+export CI=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0 GIT_TERMINAL_PROMPT=0
+exec 2>&1
+sha=${1:-none} folder=${2:-} code=2
+trap 'echo "exit=$code $sha"; exit $code' EXIT
+trap 'code=2; exit 2' HUP INT TERM
+die() {
+  echo "ogm-game-suite: $*"
+  exit 2
+}
+
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || die "give one full 40-character commit sha"
+[[ $folder =~ ^[A-Za-z0-9._@+-]+(/[A-Za-z0-9._@+-]+)*$ && ! /$folder/ =~ /\.\.?/ ]] ||
+  die "give the game's folder as a plain relative path"
+repo=${OGM_SUITE_REPO:-}
+[ -n "$repo" ] && git -C "$repo" rev-parse --git-dir > /dev/null 2>&1 || die "set OGM_SUITE_REPO to the games checkout"
+tree=${OGM_SUITE_TREE:-$repo-worktrees/game-suite}
+mkdir -p "$(dirname "$tree")" || die "cannot create $(dirname "$tree")"
+# -o: a process a test leaves behind must not keep the lock.
+if [ "${OGM_SUITE_LOCKED:-}" != 1 ]; then OGM_SUITE_LOCKED=1 exec flock -o "$tree.lock" "$0" "$@"; fi
+
+if ! git -C "$repo" cat-file -e "$sha^{commit}" 2> /dev/null; then
+  git -C "$repo" fetch -q origin "$sha" || die "cannot fetch $sha"
+fi
+if [ ! -e "$tree/.git" ]; then
+  git -C "$repo" worktree add -q --no-checkout --detach "$tree" "$sha" || die "cannot create $tree"
+else
+  changes=$(git -C "$tree" status --porcelain) || die "cannot read the state of $tree"
+  [ -z "$changes" ] || die "$tree has local changes, not touching it:"$'\n'"$changes"
+fi
+# Every root file and each game's package.json (pnpm reads them), but only this game's files; no review media.
+git -C "$tree" sparse-checkout set --no-cone '/*' '!/review/' '!/games/*/*' '/games/*/package.json' "/$folder/" &&
+  git -C "$tree" checkout -q --detach "$sha" || die "cannot check out $sha"
+[ -f "$tree/$folder/package.json" ] || die "$folder has no package.json at $sha"
+
+stamp=$(git -C "$tree" rev-parse --absolute-git-dir)/installed-lock lock=$(sha256sum < "$tree/pnpm-lock.yaml")
+if [ "$(cat "$stamp" 2> /dev/null)" != "$lock" ]; then
+  rm -f "$stamp"
+  env -C "$tree" timeout 15m pnpm install --frozen-lockfile --prefer-offline || die "pnpm install failed"
+  echo "$lock" > "$stamp"
+fi
+if [ -n "${OGM_SUITE_ASSETS:-}" ]; then
+  assets=$(env -C "$tree" timeout 15m "$OGM_SUITE_ASSETS" "$(basename "$folder")") || die "cannot get the game's assets"
+  eval "$assets"
+fi
+
+uptime
+echo "== $folder: pnpm run test"
+env -C "$tree/$folder" timeout "${OGM_SUITE_TIMEOUT:-40m}" pnpm run test
+tests=$?
+uptime
+echo "unit suite exit $tests (124 = timeout)"
+# Our own time limit is not the game's failure: the publisher runs the tests itself then.
+case $tests in 0) code=0 ;; 124) code=2 ;; *) code=1 ;; esac
+exit $code

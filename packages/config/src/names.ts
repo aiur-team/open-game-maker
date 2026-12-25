@@ -294,6 +294,24 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'gm publish: test and hook timeout of the rerun after host-load timeouts, in ms (default 300000)',
   },
   {
+    name: 'OGM_PUBLISH_REMOTE_TESTS',
+    unit: 'gm',
+    kind: 'string',
+    doc: 'gm publish: command run with <sha> <game folder> to test on a trusted machine; unset tests here',
+  },
+  {
+    name: 'OGM_PUBLISH_REMOTE_TESTS_LABEL',
+    unit: 'gm',
+    kind: 'string',
+    doc: 'gm publish: name of that machine in the release checks (default another machine)',
+  },
+  {
+    name: 'OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS',
+    unit: 'gm',
+    kind: 'int',
+    doc: 'gm publish: wait for that result before testing here, in ms (default 600000)',
+  },
+  {
     name: 'OGM_API_INTERNAL_URL',
     unit: 'shared',
     kind: 'url',
