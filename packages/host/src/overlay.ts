@@ -86,7 +86,7 @@ export class TouchOverlay {
     this.inputs = options.inputs;
     /* Which touches the game gets from the host; a pointer set has a touch surface of its own. */
     const hostTouches = () => this.inputs.controls?.[this.layout]?.touchEvents === true;
-    this.areas = new ControlAreas(options.layer, () => !this.pointer, hostTouches);
+    this.areas = new ControlAreas(options.layer, () => !this.pointer && !style.underBar(options.layer), hostTouches);
     const redraw = (game: GameManifest['inputs']) => this.setInputs(game, this.touch);
     this.placement = new ControllerPlacement(options.layer, options.inputs, redraw, INK);
     this.touch = options.touch;
@@ -104,7 +104,7 @@ export class TouchOverlay {
       styleElement.textContent = style.LANDSCAPE_CSS;
       this.hostDocument.head.append(styleElement);
     }
-    style.placeLayer(options.layer);
+    style.placeLayer(options.layer, this.layout);
     this.hostWindow.addEventListener('keydown', this.onKeydown);
     this.hostDocument.addEventListener('gesturestart', this.preventGesture, { passive: false });
     this.stopTouch = watchTouch(this.hostDocument, options.layer, this);
@@ -158,6 +158,7 @@ export class TouchOverlay {
     this.deactivate(true);
     const menuChanged = (this.layout === 'menu') !== (layout === 'menu');
     this.layout = layout;
+    style.placeLayer(this.options.layer, layout);
     /* Whether the stick floats depends on `menu`, so entering or leaving it re-renders even without declared sets. */
     if (this.inputs.controls || this.inputs.touchGroups || menuChanged) this.render();
     else {
