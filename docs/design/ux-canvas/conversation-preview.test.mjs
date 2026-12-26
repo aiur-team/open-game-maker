@@ -29,7 +29,7 @@ it('lets each chat surface send and echo a greeting without opening work', () =>
 
 it('distinguishes agent-created work, send failure, voice silence and saved history', () => {
   const root = preview('Conversation.dc.html');
-  expect(root.querySelectorAll('[aria-label="Conversation scenario"] button')).toHaveLength(4);
+  expect(root.querySelectorAll('[aria-label="Conversation scenario"] button')).toHaveLength(5);
   expect(root.querySelector('[aria-label="Work decision examples"]')).toBeNull();
   clickPreviewButton(root, 'Work decision');
   expect(root.querySelector('[role="log"] a[href="TicketChat.dc.html"]')).toBeNull();
@@ -56,6 +56,16 @@ it('distinguishes agent-created work, send failure, voice silence and saved hist
   clickPreviewButton(root, 'Reconnecting');
   expect(root.querySelector('[role="status"]')?.textContent).toContain('Your conversation is saved');
   expect(root.querySelector('[role="log"] .msg.me')?.textContent).toBe('Hi');
+});
+
+it('offers a way back to the latest message only while the reader is scrolled up', () => {
+  const root = preview('Conversation.dc.html');
+  expect(root.querySelector('button[aria-label="Scroll to latest"]')).toBeNull();
+  clickPreviewButton(root, 'Scrolled up');
+  expect(root.querySelectorAll('[role="log"] .msg.me').length).toBeGreaterThan(3);
+  expect(root.querySelector('.chat-foot button[aria-label="Scroll to latest"]')).not.toBeNull();
+  clickPreviewButton(root, 'Delivery');
+  expect(root.querySelector('button[aria-label="Scroll to latest"]')).toBeNull();
 });
 
 it('links the new conversation preview without turning the new-game composer into a build action', () => {

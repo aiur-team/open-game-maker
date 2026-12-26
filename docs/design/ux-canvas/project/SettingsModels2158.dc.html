@@ -89,7 +89,7 @@
 
 <sc-if value="{{isTicket}}" hint-placeholder-val="{{ false }}">
 <div class="row sm-pick sm-ticket-pick" data-part="ticket-inline">
-<div class="sm-sum">This ticket</div>
+<div class="sm-sum">This task</div>
 <span class="lbl" id="tk-model">Model</span>
 <sc-if value="{{modelGroup.few}}"><div class="seg" role="group" aria-labelledby="tk-model"><sc-for list="{{modelGroup.options}}" as="o" hint-placeholder-count="2"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
 <sc-if value="{{modelGroup.many}}"><select class="input" aria-labelledby="tk-model" onChange="{{modelGroup.change}}" ref="{{modelGroup.focus}}"></select></sc-if>
@@ -126,7 +126,7 @@
 </div>
 </div>
 <div class="sm-col r">
-<div class="sec" data-part="defaults"><div class="cap">New tickets</div>
+<div class="sec" data-part="defaults"><div class="cap">New tasks</div>
 <div class="row sm-pick">
 <span class="lbl" id="sm-model">Model</span>
 <sc-if value="{{modelGroup.few}}"><div class="seg" role="group" aria-labelledby="sm-model"><sc-for list="{{modelGroup.options}}" as="o" hint-placeholder-count="2"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
@@ -137,7 +137,7 @@
 <span class="lbl" id="sm-effort">Effort</span>
 <sc-if value="{{effortGroup.few}}"><div class="seg" role="group" aria-labelledby="sm-effort"><sc-for list="{{effortGroup.options}}" as="o" hint-placeholder-count="4"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
 <sc-if value="{{effortGroup.many}}"><select class="input" aria-labelledby="sm-effort" onChange="{{effortGroup.change}}" ref="{{effortGroup.focus}}"></select></sc-if>
-<div class="sm-sum" data-part="summary">Your next ticket runs on <b>{{sumTxt}}</b>. Each ticket can change its own in the ticket chat.</div>
+<div class="sm-sum" data-part="summary">Your next task runs on <b>{{sumTxt}}</b>. Each task can change its own in the task chat.</div>
 </div>
 <div class="sm-src">Options are what aiur config lists for each model.</div>
 </div>
