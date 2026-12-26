@@ -88,7 +88,7 @@ it('authorizes a live generation and pins its assets while the current build cha
     const html = await app.request(htmlPath, {
       headers: { 'x-ogm-artifact-proof': createArtifactProof('internal-proof-secret', 'GET', htmlPath) },
     });
-    expect(await html.text()).toContain('__ogm_audio_output_v3.js');
+    expect(await html.text()).toContain('__ogm_audio_output_v4.js');
     const entryPath = `/hl/demo/${accessId}/${first}/__ogm_entry_audio_v1.js`;
     const entry = await app.request(entryPath, {
       headers: { 'x-ogm-artifact-proof': createArtifactProof('internal-proof-secret', 'GET', entryPath) },
