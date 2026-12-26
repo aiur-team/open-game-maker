@@ -314,6 +314,24 @@ describe('with aiur off, completed, detail and ticket chat read the work runner'
 });
 
 describe('with aiur off, ticket chat writes through the work runner', () => {
+  // #3761: the repository's whole closed list outlasts the app's wait, so opening a finished task must not read it.
+  it("a finished ticket no job filed opens from its own read, and another game's is still refused", async () => {
+    const closed = { state: 'closed', reason: 'completed', closedAt: AT } as const;
+    const issues: Record<number, Issue> = {
+      40: { title: 'Filed by hand', labels: ['game:blobs'], ...closed },
+      41: { title: 'Other game', labels: ['game:dusk'], ...closed },
+    };
+    const { deps, get } = await setup(issues);
+    const list = vi.fn(deps.registry.trackerTickets!);
+    deps.registry.trackerTickets = list;
+    deps.registry.trackerTicket = async (_repo, ticket, options) =>
+      (options?.includeClosed && snapshot(issues, 'closed').find((item) => item.ticket === ticket)) || null;
+
+    expect((await get('/tickets/40/detail')).body).toMatchObject({ ticket: '40', title: 'Filed by hand' });
+    expect((await get('/tickets/41/detail')).status).toBe(404);
+    expect(list.mock.calls.map(([, state]) => state)).not.toContain('closed');
+  });
+
   it("a creator's ticket message goes through the runner, only to this game's tickets", async () => {
     const { app, runner, deps } = await setup(OPEN);
     const send = (ticket: string, id: string) =>

@@ -38,7 +38,7 @@ async function optionMedia(deps: AppDeps, jobId: string, mediaId: string, sign: 
 async function resolveGameCommands(
   deps: AppDeps,
   game: GameRow,
-  onUnavailable?: () => void,
+  onUnavailable?: (cause?: unknown) => void,
   decisionIds?: Set<string>,
   origin?: string,
 ): Promise<GameCommand[]> {
@@ -214,7 +214,7 @@ function numberedReviewableCommands(
 export async function listGameCommands(
   deps: AppDeps,
   game: GameRow,
-  onUnavailable?: () => void,
+  onUnavailable?: (cause?: unknown) => void,
   origin?: string,
 ): Promise<GameCommand[]> {
   return numberedReviewableCommands(
@@ -227,7 +227,7 @@ export async function listGameCommands(
 export async function listGameCommandRefs(
   deps: AppDeps,
   game: GameRow,
-  onUnavailable?: () => void,
+  onUnavailable?: (cause?: unknown) => void,
 ): Promise<Pick<GameCommand, 'decision_id' | 'version' | 'ticket'>[]> {
   return (await resolveGameCommands(deps, game, onUnavailable)).map(({ decision_id, version, ticket }) => ({
     decision_id,

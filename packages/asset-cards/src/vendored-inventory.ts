@@ -124,6 +124,17 @@ async function manifestMatches(
   }
 }
 
+/** Record which pack a failure belongs to, keeping the error and its code as they are. */
+export function inPack(error: unknown, pack: string | undefined): unknown {
+  if (pack && error instanceof Error && !('pack' in error)) Object.assign(error, { pack });
+  return error;
+}
+
+const namingPack = (pack: string, check: Promise<void>) =>
+  check.catch((error: unknown) => {
+    throw inPack(error, pack);
+  });
+
 /**
  * Validate the catalogue's shape for every collection, and file completeness only for the packs in `packs` when given:
  * a game's check covers the packs it ships, so an unrelated pack with a stale count never blocks it.
@@ -152,7 +163,7 @@ export async function validateCatalogue(root: string, packs?: ReadonlySet<string
       throw new Error('invalid library pack version');
     }
     if (!Number.isSafeInteger(pack.files) || pack.files < 0) throw new Error('library pack has no file inventory');
-    if (!packs || packs.has(pack.id)) await validateVersions(root, pack.id, version, pack.files);
+    if (!packs || packs.has(pack.id)) await namingPack(pack.id, validateVersions(root, pack.id, version, pack.files));
   }
   await requireDeclared(root, 'packs', 'pack.json', declared, packs);
   const inspirationIds = new Set<string>();
@@ -162,7 +173,7 @@ export async function validateCatalogue(root: string, packs?: ReadonlySet<string
     }
     if (inspirationIds.has(item.id)) throw new Error('duplicate inspiration collection');
     inspirationIds.add(item.id);
-    if (!packs || packs.has(item.id)) await validateInspiration(root, item.id);
+    if (!packs || packs.has(item.id)) await namingPack(item.id, validateInspiration(root, item.id));
   }
   await requireDeclared(root, 'inspiration', 'collection.card.json', inspirationIds, packs);
 }
@@ -177,10 +188,15 @@ async function requireDeclared(
   const parent = join(root, top);
   for (const name of await directories(parent)) {
     if (packs && !packs.has(name)) continue;
-    if (!declared.has(name)) throw new Error('library catalogue omits a collection');
-    const info = await lstat(join(parent, name, metadata));
-    if (!info.isFile()) throw new Error('library collection metadata is missing');
+    /* Uncatalogued dot folders are sandbox mounts and unfinished imports. Their files are still hashed. */
+    if (name.startsWith('.') && !declared.has(name)) continue;
+    await namingPack(name, requireCollection(join(parent, name, metadata), declared.has(name)));
   }
+}
+
+async function requireCollection(metadata: string, declared: boolean): Promise<void> {
+  if (!declared) throw new Error('library catalogue omits a collection');
+  if (!(await lstat(metadata)).isFile()) throw new Error('library collection metadata is missing');
 }
 
 async function validateVersions(root: string, id: string, current: string, expected: number): Promise<void> {

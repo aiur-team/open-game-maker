@@ -20,9 +20,9 @@ const LOCAL = /https:\/\/build\.invalid\/[^"]+/gu;
 
 /** Builds from before #4136 have no picture for link previews. Made once per folder: this runs every minute. */
 const madeSocial = new Map<string, Promise<string | undefined>>();
-function olderBuildSocialImage(folder: string): Promise<string | undefined> {
+function olderBuildSocialImage(folder: string, gamesRoot: string): Promise<string | undefined> {
   let made = madeSocial.get(folder);
-  if (!made) madeSocial.set(folder, (made = ensureSocialImage(folder)));
+  if (!made) madeSocial.set(folder, (made = ensureSocialImage(folder, gamesRoot)));
   return made;
 }
 
@@ -62,7 +62,7 @@ export async function cardOf(deps: AppDeps, gameId: string, buildId: string): Pr
     const build = { gameId, buildId, draftBuildId: buildId };
     const raw = (await gameMedia(asFolder, [gameId], undefined, undefined, [build])).get(gameId) ?? {};
     if (raw.coverUrl && !raw.socialImageUrl) {
-      const social = await olderBuildSocialImage(folder);
+      const social = await olderBuildSocialImage(folder, gamesRoot);
       if (social) raw.socialImageUrl = `${FOLDER}/g/${gameId}/${buildId}/${social}`;
     }
     const selected = mayUseCdn(deps.db, gameId, 'build') ? raw : cardOnlyMedia(raw);

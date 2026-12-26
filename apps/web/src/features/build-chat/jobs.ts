@@ -9,7 +9,9 @@ import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { isTransientAdminError } from '../../routes/admin/AdminError';
 import { useAdminMe } from '../../routes/admin/api';
+import { untilAnswered } from '../../routes/admin/last-answer';
 import { subscribeNotification } from '../../lib/notify';
+import { readList } from '../../lib/api/read-list';
 
 type GameSummary = {
   id: string;
@@ -42,8 +44,8 @@ export function useMyJobs(enabled = true) {
     enabled: permitted,
     queryFn: ({ client, queryKey }) =>
       fetchMyJobs(creatorId!, session?.session?.id, client.getQueryData<JobsData>(queryKey)),
-    refetchInterval: ({ state }) =>
-      (state.data as JobsData | undefined)?.jobs.some((job) => !isTerminal(job.state)) ? 30_000 : false,
+    refetchInterval: (query) =>
+      untilAnswered(query) || (query.state.data?.jobs.some((job) => !isTerminal(job.state)) ? 30_000 : false),
   });
 
   useEffect(() => subscribeNotification(refreshJobsForNotification), []);
@@ -102,12 +104,12 @@ export function refreshJobsForNotification(
 
 /** `known` is the answer before this one: a game whose list gets no answer keeps its tasks, and an open chat (#3825). */
 export async function fetchMyJobs(creatorId: string, sessionId?: string, known?: JobsData): Promise<JobsData> {
-  const { games } = await api<{ games: GameSummary[] }>('/games');
+  const { games } = await readList<{ games: GameSummary[] }>('/games');
   const owned = games.filter((game) => game.ownerId === creatorId);
   const results = await Promise.allSettled(
     owned.map(({ id }) => {
       const path = `/jobs?gameId=${encodeURIComponent(id)}`;
-      return pollWithAccess(sessionId, path, () => api<JobsData>(path));
+      return pollWithAccess(sessionId, path, () => readList<JobsData>(path));
     }),
   );
   const pages = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));

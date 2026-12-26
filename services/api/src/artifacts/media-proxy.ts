@@ -127,7 +127,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
     const bodyTimer = setTimeout(() => controller.abort(), 30_000);
     let image: Uint8Array | null;
     try {
-      image = await loadingFallback(response);
+      image = await loadingFallback(response, deps.config.gamesRoot);
     } finally {
       clearTimeout(bodyTimer);
     }

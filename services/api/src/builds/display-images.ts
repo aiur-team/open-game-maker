@@ -3,6 +3,8 @@ import { access, link, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/p
 import { extname, join } from 'node:path';
 import sharp from 'sharp';
 
+import { madePicture, madePictureDirectory } from '../pictures/made-pictures.js';
+
 const WIDTHS = [320, 640, 960, 1440, 2048];
 const FORMATS = ['avif', 'webp', 'png'] as const;
 type Format = (typeof FORMATS)[number];
@@ -44,14 +46,27 @@ async function encodeSocialImage(input: Buffer): Promise<Buffer> {
     .toBuffer();
 }
 
-/** Build content-addressed display media for a published build. */
+const socialImage = (input: Buffer, gamesRoot: string | undefined) =>
+  once(gamesRoot, input, 'social', () => encodeSocialImage(input));
+
+/* Publishing again, or publishing another game with the same art, must not encode the same pictures again. */
+function once(gamesRoot: string | undefined, input: Buffer, shape: string, make: () => Promise<Buffer>) {
+  if (!gamesRoot) return make();
+  const recipe = `display-v1:${createHash('sha256').update(input).digest('hex')}:${shape}`;
+  return madePicture(madePictureDirectory(gamesRoot), recipe, make);
+}
+
+/** Build content-addressed display media for a published build. `{ kept }` reuses pictures encoded before. */
 export async function makeDisplayImages(
-  root: string,
+  build: string | { kept: string },
   logo?: string,
   loading: readonly string[] = [],
   variants: readonly string[] = [],
   skip: readonly string[] = [],
 ): Promise<Record<string, DisplayImage>> {
+  const root = typeof build === 'string' ? build : build.kept;
+  // A kept build lies at games root / game / build, and its pictures are kept under that root.
+  const gamesRoot = typeof build === 'string' ? undefined : join(root, '..', '..');
   const media = join(root, 'media');
   const output = join(media, 'ogm-variants');
   const entries: { name: string; path: string; isFile: boolean }[] = [];
@@ -93,17 +108,15 @@ export async function makeDisplayImages(
     }
     for (const width of widths) {
       for (const format of FORMATS) {
-        const bytes = await sharp(input, { limitInputPixels: 40_000_000 })
-          .rotate()
-          .resize({ width })
-          .toFormat(format)
-          .toBuffer();
+        const bytes = await once(gamesRoot, input, `${width}.${format}`, () =>
+          sharp(input, { limitInputPixels: 40_000_000 }).rotate().resize({ width }).toFormat(format).toBuffer(),
+        );
         sources[format].push({ width, path: await writeVariantFile(output, bytes, format) });
       }
     }
     const social =
       entry.name === 'thumbnail.png'
-        ? await writeVariantFile(output, await encodeSocialImage(input), 'jpg')
+        ? await writeVariantFile(output, await socialImage(input, gamesRoot), 'jpg')
         : undefined;
     images[`media/${entry.name}`] = {
       width: sourceWidth,
@@ -116,7 +129,7 @@ export async function makeDisplayImages(
 }
 
 /** Return the build's 1200x630 social preview variant, creating it from `media/thumbnail.png` for older builds. */
-export async function ensureSocialImage(root: string): Promise<string | undefined> {
+export async function ensureSocialImage(root: string, gamesRoot?: string): Promise<string | undefined> {
   try {
     const raw = await readFile(join(root, '.ogm-display.json'), 'utf8');
     const parsed = JSON.parse(raw) as { images?: Record<string, { social?: unknown }> };
@@ -129,7 +142,7 @@ export async function ensureSocialImage(root: string): Promise<string | undefine
     // Fall through to build from thumbnail.png when sidecar is missing or predates social variants.
   }
   try {
-    const bytes = await encodeSocialImage(await readFile(join(root, 'media', 'thumbnail.png')));
+    const bytes = await socialImage(await readFile(join(root, 'media', 'thumbnail.png')), gamesRoot);
     const output = join(root, 'media', 'ogm-variants');
     await mkdir(output).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'EEXIST') throw error;
