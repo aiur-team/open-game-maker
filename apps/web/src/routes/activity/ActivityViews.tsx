@@ -55,7 +55,7 @@ export const workerPercent = ({
   source,
   old,
 }: {
-  percent: number | null;
+  percent?: number | null;
   source?: string;
   old?: boolean;
 }) => ({
