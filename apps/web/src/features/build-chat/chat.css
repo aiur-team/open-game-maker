@@ -215,6 +215,34 @@
   word-break: normal;
 }
 
+/* After Back to chat in a long call the spoken lines give way and scroll, so the message box keeps mute and end call in
+   view (issue 3711). The review bar that may hold the box (`.fixbar`) passes the height down. */
+.fixbar:has(.build-chat-voice),
+.fixbar:has(.build-chat-voice) .cclip {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.fixbar:has(.build-chat-voice):not(.open) > .cfold {
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+.build-chat-composer-stack:has(> .build-chat-voice) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.build-chat-composer-stack:has(> .build-chat-voice) > * {
+  flex: none;
+}
+.build-chat-composer-stack > .build-chat-show-voice {
+  align-self: flex-end;
+}
+.build-chat-composer-stack > .build-chat-messages.build-chat-voice {
+  flex: 0 1 auto;
+}
+
 .build-chat-chat .scope-offers {
   display: flex;
   align-items: center;
