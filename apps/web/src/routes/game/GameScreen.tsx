@@ -1200,7 +1200,7 @@ export function GameScreen({
             authenticatedAssets: true,
             ...(framePreview ? { preview: true } : {}),
             ...(framePreview ? { previewTicket: framePreview.ticket } : {}),
-            ...(isolatedSnapshot ? { snapshotId } : {}),
+            ...(isolatedSnapshot && !linkedSnapshot?.loadsAsPublished ? { snapshotId } : {}),
             ...(regularSceneGrant && !framePreview ? { sceneGrant: regularSceneGrant } : {}),
             ...(needsSceneGrant && !framePreview ? { refreshSceneGrant: true } : {}),
             mode: mode === 'edit' ? 'play' : mode,

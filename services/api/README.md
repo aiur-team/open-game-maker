@@ -36,6 +36,8 @@ and `/internal` stays off the internet.
 Prod serves only what `src/app/roles.ts` lists. Of the admin's pages that is the account list, invitations and early access.
 A bug report filed on prod is stored there with its replay and starts nothing: the inbox, agents and repair jobs are on the
 studio. `ops/bin/ogm-sync-identities` copies it there without the replay, and the game's owner gets a card (#3723).
+A player can keep a moment of the live version there and share it; prod stores it itself, and the link stops opening once
+another version is live (#3738).
 Play statistics, load times and app errors are checked on prod as in the studio and kept in `prod_intake` until the same
 timer has fetched them, for at most 30 days (#3738). Size and rate limits for this intake are in
 `src/prod-intake/limits.ts`.

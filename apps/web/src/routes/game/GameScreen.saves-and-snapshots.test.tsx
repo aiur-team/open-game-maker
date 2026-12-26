@@ -460,3 +460,21 @@ it('loads a selected imported revision on a fresh held frame before confirming i
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(editorApi.putSave).not.toHaveBeenCalled();
 });
+
+it("loads a production moment's files as any published build", async () => {
+  session.capability = 'player';
+  editorApi.getBuildDesign.mockResolvedValue({
+    rev: 0,
+    buildId: 'build',
+    doc: { schemaVersion: 1, globals: {}, entities: {} },
+    snapshotPublic: true,
+    loadsAsPublished: true,
+  });
+  renderGame('/g/game?build=build&snapshot=snap_3');
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
+  const options = host.mountGameFrame.mock.lastCall?.[0];
+  expect(options).toMatchObject({ build: 'published', buildId: 'build' });
+  /* With a snapshot id the host would ask the studio's games host for files, which production has none of. */
+  expect(options).not.toHaveProperty('snapshotId');
+  expect(options?.startupRestore).toBeDefined();
+});
