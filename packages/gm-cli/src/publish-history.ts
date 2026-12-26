@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { CommandError } from './command.js';
+import { movedCommit, type RepoMove } from './release-commit-map.js';
 
 export type ReleaseGit = (args: string[]) => { ok: boolean; out: string; err: string };
 
@@ -7,14 +8,19 @@ export function releasePaths(repoPath: string): string[] {
   return repoPath ? [repoPath, 'packages', 'vendor', 'pnpm-lock.yaml'] : ['.'];
 }
 
-/** A legacy rollback has no stored commit; the annotated release tag names the restore commit. */
+/**
+ * A legacy rollback has no stored commit; the annotated release tag names the restore commit. A moved game's stored
+ * commit is translated to its new repository first.
+ */
 export function resolveReleaseSource(
   git: ReleaseGit,
   releaseId: string | null,
-  sha: string | null,
+  stored: string | null,
   tag: string | null,
+  move?: RepoMove | null,
 ) {
   if (!releaseId) return null;
+  const sha = movedCommit(move, stored);
   if (sha && /^[a-f0-9]{40}$/u.test(sha) && git(['cat-file', '-e', `${sha}^{commit}`]).ok) return sha;
   if (tag && /^[A-Za-z0-9._/-]+$/u.test(tag) && !tag.includes('..')) {
     const local = `refs/tags/${tag}`;
@@ -26,12 +32,21 @@ export function resolveReleaseSource(
     }
     const found = result.out.trim();
     if (result.ok && /^[a-f0-9]{40}$/u.test(found)) {
-      if (sha && sha !== found) throw new CommandError('The release tag does not match the stored source commit.');
+      if (sha && sha !== found) {
+        if (move && stored && !move.commits[stored]) throw missingEntry(move, stored);
+        throw new CommandError('The release tag does not match the stored source commit.');
+      }
       return found;
     }
   }
+  if (move && stored && !move.commits[stored]) throw missingEntry(move, stored);
   throw new CommandError('The previous release commit is unavailable. Fetch its release tag before publishing.');
 }
+
+const missingEntry = (move: RepoMove, sha: string) =>
+  new CommandError(
+    `This game moved from ${move.oldRepo} to ${move.newRepo}, and ${move.file} has no entry for its released commit ${sha}. Add "${sha}" to its commits with the last commit of the new repository that the release contained, or write the map again with \`gm games split\`.`,
+  );
 
 /** The first release of a game starts when its own folder appeared, not at the instance repository's root. */
 export function firstGameBoundary(git: ReleaseGit, head: string, repoPath: string): string | null {
