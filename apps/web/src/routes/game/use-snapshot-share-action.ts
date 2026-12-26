@@ -34,7 +34,7 @@ export function useSnapshotShareAction({
       }
     };
     return [
-      { id: 'snapshot', label: 'Share this moment', icon: 'link', disabled: disabled || sharing, onSelect: share },
+      { id: 'snapshot', label: 'Share this moment', icon: 'send', disabled: disabled || sharing, onSelect: share },
     ];
   }, [available, disabled, keepMoment, sharing, title]);
 }
