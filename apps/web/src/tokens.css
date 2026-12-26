@@ -363,7 +363,7 @@ html {
 }
 
 body {
-  min-height: 100svh;
+  min-height: var(--screen-h, 100svh);
   margin: 0;
   background: var(--night);
   color: var(--ink);
@@ -426,7 +426,7 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 
 @media (orientation: landscape) and (max-height: 540px) {
   body {
-    min-height: 100svh;
+    min-height: var(--screen-h, 100svh);
     padding-inline: var(--safe-l) var(--safe-r);
   }
 }

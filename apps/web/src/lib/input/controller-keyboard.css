@@ -1,6 +1,7 @@
 .controller-keyboard-shade {
   position: fixed;
   inset: 0;
+  height: var(--screen-h);
   z-index: 10000;
   display: grid;
   place-items: center;

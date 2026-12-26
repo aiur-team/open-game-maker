@@ -1,3 +1,4 @@
+import { FrameStatsSchema, type FrameStats } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, eq, gte, lte } from 'drizzle-orm';
 
@@ -117,4 +118,50 @@ export function queryAttempts(db: Db, gameId: string, range: AnalyticsRange) {
 
 export function queryReleases(db: Db, gameId: string, range: AnalyticsRange) {
   return queryOverview(db, gameId, range).byRelease;
+}
+
+type FrameGroup = Pick<FrameStats, 'buildId' | 'deviceKind' | 'buckets' | 'worstMs'> & {
+  env: string;
+  releaseId: string | null;
+  reports: number;
+  sessions: Set<string>;
+};
+
+/** Frame timing from players' devices, summed per build and device kind. */
+export function queryFrames(db: Db, gameId: string, range: AnalyticsRange) {
+  const table = schema.creatorFrameStats;
+  const events = db
+    .select({ env: table.env, releaseId: table.releaseId, sessionId: table.sessionId, propsJson: table.propsJson })
+    .from(table)
+    .where(
+      and(
+        eq(table.gameId, gameId),
+        gte(table.ts, `${range.from}T00:00:00.000Z`),
+        lte(table.ts, `${range.to}T23:59:59.999Z`),
+      ),
+    )
+    .all();
+  const groups = new Map<string, FrameGroup>();
+  for (const event of events) {
+    const stats = FrameStatsSchema.safeParse(JSON.parse(event.propsJson));
+    if (!stats.success) continue;
+    const { buildId, deviceKind, buckets, worstMs } = stats.data;
+    const key = `${event.env}\u0000${buildId}\u0000${deviceKind}`;
+    const group = groups.get(key) ?? {
+      buildId,
+      releaseId: event.releaseId,
+      env: event.env,
+      deviceKind,
+      reports: 0,
+      sessions: new Set<string>(),
+      buckets: buckets.map(() => 0),
+      worstMs: 0,
+    };
+    group.reports += 1;
+    group.sessions.add(event.sessionId);
+    buckets.forEach((count, index) => (group.buckets[index]! += count));
+    group.worstMs = Math.max(group.worstMs, worstMs);
+    groups.set(key, group);
+  }
+  return [...groups.values()].map(({ sessions, ...group }) => ({ ...group, sessions: sessions.size }));
 }

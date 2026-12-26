@@ -10,6 +10,7 @@
   color: var(--ogm-ink-ink);
 }
 .game-screen > .screen-error.dead-end {
+  position: absolute;
   background: var(--night);
 }
 .dead-end > p {

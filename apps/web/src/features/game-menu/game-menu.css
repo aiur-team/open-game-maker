@@ -4,6 +4,7 @@
   position: fixed;
   z-index: 60;
   inset: 0;
+  height: var(--screen-h);
 }
 
 .game-menu-shade[hidden] {

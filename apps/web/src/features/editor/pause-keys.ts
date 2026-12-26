@@ -44,3 +44,35 @@ export function ownPauseKeys(plays: () => boolean, ready: () => boolean, openMen
     },
   };
 }
+
+type Lifecycle = 'lifecycle.pause' | 'lifecycle.resume';
+
+/**
+ * Sends the game its pauses and resumes, and tells whoever listens (the frame timer stops while paused). A new
+ * listener hears the current state at once.
+ */
+export function pauseSignal(send: (type: Lifecycle) => void) {
+  const listeners = new Set<(paused: boolean) => void>();
+  let paused = false;
+  const heard = (type: string) => {
+    if (type !== 'lifecycle.pause' && type !== 'lifecycle.resume') return;
+    paused = type === 'lifecycle.pause';
+    for (const listener of listeners) listener(paused);
+  };
+  return {
+    send(type: Lifecycle) {
+      send(type);
+      heard(type);
+    },
+    /** A room's own messages to the game, which pause it for a host or at the end too. */
+    relay<T extends string>(sendRoom: (type: T, payload: unknown) => void, type: T, payload: unknown) {
+      sendRoom(type, payload);
+      heard(type);
+    },
+    on(listener: (paused: boolean) => void) {
+      listeners.add(listener);
+      listener(paused);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
