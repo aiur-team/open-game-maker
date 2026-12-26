@@ -91,18 +91,20 @@ it('keeps assets checked when a note is all they get, because a new game wants w
   expect(selectionBar().getByText('2')).toBeVisible();
 });
 
-const openGame = () =>
+const openGame = async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AssetBrowser surface="allowlist" game={{ id: 'game', name: 'Sample' }} initialPath={people} />
     </QueryClientProvider>,
   );
+  await press('Select several');
+};
 
 it('never allows a reference-only asset through a bulk thumbs-up, and still takes a thumbs-down', slow, async () => {
   const [knight, reference] = packAssets('Knight', 'sprite', 2);
   reference!.rights.uses = ['style-reference'];
   stubCatalogue([knight!, reference!]);
-  openGame();
+  await openGame();
   await press('Select Knight 1');
   fireEvent.click(up());
   expect(apply()).toBeEnabled();
@@ -114,7 +116,7 @@ it('never allows a reference-only asset through a bulk thumbs-up, and still take
 });
 
 it('saves a game’s bulk rating to the game, once it is checked off', slow, async () => {
-  openGame();
+  await openGame();
   await press('Select Knight 1');
   await press('Select Knight 3');
   expect(up().className).toBe(down().className);
