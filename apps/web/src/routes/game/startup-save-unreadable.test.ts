@@ -4,7 +4,7 @@ import type { GameManifest } from '@ogm/contracts/browser';
 import { ApiError } from '../../lib/api/client';
 import { dismissToast, notifyState } from '../../lib/notify/slice';
 import { UnreadableSave } from '../../features/editor/save-api';
-import { closeUnreadableSave, saveOptions, UNREADABLE_SAVE } from './startup-save';
+import { lendRemount, saveOptions, UNREADABLE_SAVE } from './startup-save';
 import type { PlayerSaves } from './player-saves';
 
 /* A save that arrives but cannot be opened (core #4302): the player chooses, and nothing is saved until they do. */
@@ -114,10 +114,14 @@ it('asks again when the save cannot be kept aside, and never starts fresh over i
   expect(remount).not.toHaveBeenCalled();
 });
 
-it('takes the notice away with the game it is about', () => {
-  const { options } = setup();
-  options.onStartupRestoreError(new UnreadableSave('decode-failed'));
-  closeUnreadableSave();
+it('reopens the game the screen lent, and takes the notice away with it', () => {
+  const { plain } = setup();
+  const reopen = vi.fn();
+  const giveBack = lendRemount(reopen);
+  plain.onStartupRestoreError(new UnreadableSave('decode-failed'));
+  choose('Try again');
+  expect(reopen).toHaveBeenCalledOnce();
+  giveBack();
   expect(notice()).toBeUndefined();
 });
 

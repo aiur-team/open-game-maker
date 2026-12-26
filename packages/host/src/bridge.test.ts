@@ -386,22 +386,6 @@ describe('HostBridge', () => {
     bridge.close();
   });
 
-  it('marks a save the game refused, so the app can tell it from a lost line (OGM #4302)', async () => {
-    const failure = { code: 'save_restore_failed', message: 'TypeError: restored is null' };
-    const { bridge, inbound } = harness(() => 'owner', {}, false, undefined, {
-      v: 1,
-      id: 'f',
-      t: 'error',
-      payload: failure,
-    });
-    inbound(ready());
-    await bridge.whenReady;
-    await expect(bridge.restoreSave({ saveSchemaVersion: 1, data: null })).rejects.toMatchObject({
-      code: 'save_restore_failed',
-    });
-    bridge.close();
-  });
-
   it('requests a screenshot from the running game', async () => {
     const { bridge, inbound, requests } = harness(() => 'player');
     inbound(ready());

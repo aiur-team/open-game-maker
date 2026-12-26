@@ -27,8 +27,16 @@ export type StartupSaveOptions = Pick<
 export const UNREADABLE_SAVE = 'Your save could not be opened';
 const startingOver = new WeakSet<PlayerSaves>();
 let closeUnreadable: (() => void) | undefined;
-/** The notice is about the game on screen: it leaves with it. */
-export const closeUnreadableSave = () => closeUnreadable?.();
+let remountGame: (() => void) | undefined;
+
+/** The game screen lends how it opens its game again while it shows one. The notice is about that game: it leaves with it. */
+export function lendRemount(remount: () => void): () => void {
+  remountGame = remount;
+  return () => {
+    if (remountGame === remount) remountGame = undefined;
+    closeUnreadable?.();
+  };
+}
 
 type StartupScope = {
   gameId: string;
@@ -52,7 +60,6 @@ export function selectStartupSave({
   restart = false,
   snapshotId,
   onSnapshotRestored,
-  remount,
 }: {
   scope: StartupScope;
   room: { current: string | undefined };
@@ -65,8 +72,8 @@ export function selectStartupSave({
   restart?: boolean;
   snapshotId?: string;
   onSnapshotRestored(id: string): void;
-  remount?(): void;
 }): StartupSaveOptions {
+  closeUnreadable?.();
   if (recover) {
     return {
       ...recover,
@@ -88,7 +95,7 @@ export function selectStartupSave({
       awayHold.current = menu.current = false;
       openMenu(false);
     };
-    const options = saveOptions(gameId, room, menu, away, awayHold, reportError, saves, playerId, releaseAway, remount);
+    const options = saveOptions(gameId, room, menu, away, awayHold, reportError, saves, playerId, releaseAway);
     return restart ? { ...options, restart } : options;
   }
   return snapshotId === undefined
@@ -181,7 +188,8 @@ export function saveOptions(
     onStartupRestoreError: (error: unknown) => {
       const unreadable = unreadableSave(error);
       // A network fault is not an unreadable save: the save may be fine, so it says what it always said.
-      if (unreadable && playerSaves && remount) askAboutUnreadable(playerSaves, remount);
+      const again = remount ?? remountGame;
+      if (unreadable && playerSaves && again) askAboutUnreadable(playerSaves, again);
       else pushToast('Could not restore save; saving is off');
       // The game's own words may quote the save: report only why.
       onRestoreError?.(unreadable ?? error);
