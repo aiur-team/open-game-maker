@@ -156,6 +156,9 @@ export function Conversation({
         role="log"
         aria-live="polite"
         aria-relevant="additions text"
+        // At the latest message this component moves the list. The browser's own scroll anchoring would move it up when
+        // a line above shrinks, which noticeReader takes for the reader.
+        style={away ? undefined : { overflowAnchor: 'none' }}
         onScroll={(event) => {
           const list = event.currentTarget;
           // A late event for our own scroll can arrive after a phone turned and the view shrank. The reader has not

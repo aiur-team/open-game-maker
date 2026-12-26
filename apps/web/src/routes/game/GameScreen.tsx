@@ -1799,6 +1799,7 @@ export function GameScreen({
       gameId,
       branchId: branch,
       buildId: roomBuildId,
+      buildPending: mode === 'play' && !snapshotId && roomBuildId === undefined,
       mode,
       canEdit,
       canViewVersions: verified && me.data?.platformRole === 'qa',
@@ -1813,6 +1814,7 @@ export function GameScreen({
     }),
     [
       roomBuildId,
+      snapshotId,
       branch,
       canEdit,
       verified,
@@ -1947,9 +1949,12 @@ export function GameScreen({
     frameRef.current !== undefined &&
     frameState.manifest !== undefined &&
     frameSnapshot !== undefined;
+  const menuPauses =
+    roomId === undefined ? menuOpen : room.snapshot?.matchPause !== undefined || (menuOpen && awayHold.current);
   const loadingMenu = useLoadingMenu({
     hosts: mode === 'play' && isGameRoute && !holdingList && !(wantsEdit && accessPending),
     running: hudShown,
+    interrupted: room.snapshot?.matchPause !== undefined || room.snapshot?.matchAway !== undefined,
     frame: frameController,
   });
   useCreatorPlayEvents({
@@ -2267,11 +2272,8 @@ export function GameScreen({
             runOptions={loadingMenu.shown ? undefined : frameState.runOptions}
             onRunOptionsClose={(play) => frameRef.current?.closeRunOptions?.(play)}
             open={isGameRoute && !loadingMenu.shown && (menuOpen || room.snapshot?.matchPause !== undefined)}
-            paused={
-              roomId === undefined
-                ? menuOpen
-                : room.snapshot?.matchPause !== undefined || (menuOpen && awayHold.current)
-            }
+            firstPage={loadingMenu.runningPage}
+            paused={menuPauses}
             checkpointing={checkpointing}
             room={room.snapshot}
             saveContext={{
@@ -2550,6 +2552,7 @@ export function GameScreen({
       {loadingMenu.shown ? (
         <LoadingMenu
           {...{ ...playMenu, gameId }}
+          paused={hudShown && menuPauses}
           admin={requireAdmin(me.data ?? null) === 'ok'}
           page={loadingMenu.page}
           setPage={loadingMenu.setPage}

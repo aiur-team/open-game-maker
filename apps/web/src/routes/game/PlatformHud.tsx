@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { CreditsDocument, GameManifest, SaveData } from '@ogm/contracts/browser';
 
@@ -46,6 +46,8 @@ type PlatformHudProps = {
   /** Answers the run-start sheet: Play, or backed out. */
   onRunOptionsClose?(play: boolean): void;
   open?: boolean;
+  /** The page it opens at when it takes over from the loading menu. */
+  firstPage?: 'more';
   /** The global game menu pauses solo play while it is open; room play remains live. */
   paused: boolean;
   resumeDisabled?: boolean;
@@ -98,6 +100,7 @@ export function PlatformHud({
   runOptions,
   onRunOptionsClose,
   open,
+  firstPage,
   paused,
   resumeDisabled,
   checkpointing = false,
@@ -199,6 +202,10 @@ export function PlatformHud({
       ...(controlBindings ? { keyboardBindings: bindings } : {}),
     });
   }, [frame, settings, gameOptions, optionValues, controlBindings, bindings]);
+
+  useLayoutEffect(() => {
+    if (visible && firstPage) setPage(firstPage);
+  }, [visible, firstPage]);
 
   useEffect(() => {
     /* The bug page manages its own focus. */

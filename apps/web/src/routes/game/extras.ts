@@ -10,6 +10,8 @@ export type GameExtraProps = {
   gameId: string;
   branchId: string;
   buildId?: string;
+  /** The game still loads, so its build is to come. */
+  buildPending?: boolean;
   mode: 'play' | 'edit';
   canEdit?: boolean;
   canViewVersions?: boolean;

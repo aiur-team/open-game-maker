@@ -14,18 +14,35 @@ export type LoadingMenuPage = 'pause' | 'more' | 'a11y' | 'bug';
 export function useLoadingMenu({
   hosts,
   running,
+  interrupted,
   frame,
 }: {
   /** A game to play is on screen. */
   hosts: boolean;
   /** Its own pause menu is there. */
   running: boolean;
+  /** The match waits for somebody: only the running game's menu can say so and ask for a vote. */
+  interrupted?: boolean;
   frame?: Pick<GameFrameController, 'focusGame'>;
 }) {
   const { open, setOpen, setHostsPlayMenu } = useGameMenu();
   const [page, setPage] = useState<LoadingMenuPage>('pause');
-  // A page somebody has opened stays until he goes back, so nothing moves under his finger when the game is ready.
-  const shown = hosts && open && (!running || page !== 'pause');
+  // A menu that was open before the game ran stays, so nothing moves under a finger when the game is ready. Its next
+  // root or More page is the running game's own, which has all the rows.
+  const [kept, setKept] = useState(false);
+  const [runningPage, setRunningPage] = useState<'more'>();
+  const handsOver = interrupted && page === 'pause';
+  const shown = hosts && open && (!running || (kept && !handsOver));
+  useEffect(() => {
+    if (!open || (running && handsOver)) setKept(false);
+    else if (!running) setKept(true);
+    if (!open) setRunningPage(undefined);
+  }, [open, running, handsOver]);
+  const turnTo = (next: LoadingMenuPage) => {
+    if (!running || !(next === 'pause' || (next === 'more' && page === 'pause'))) return setPage(next);
+    setRunningPage(next === 'more' ? next : undefined);
+    setKept(false);
+  };
 
   useLayoutEffect(() => {
     setHostsPlayMenu(hosts);
@@ -57,5 +74,5 @@ export function useLoadingMenu({
     if (plays && document.activeElement?.closest('.studio-menu-control')) frame?.focusGame?.();
   }, [plays, frame]);
 
-  return { shown, page, setPage };
+  return { shown, page, setPage: turnTo, runningPage };
 }

@@ -11,6 +11,7 @@ import type { RoomSession, RoomSessionSnapshot } from './session';
 type RoomControlProps = {
   branchId: string;
   buildId?: string;
+  buildPending?: boolean;
   gameId: string;
   mode?: 'edit' | 'play';
   authorityMode?: AuthorityMode;
@@ -38,6 +39,7 @@ export function JoinRoomControl({ mode, onNavigate }: RoomControlProps) {
 export function InviteRoomControl({
   branchId,
   buildId,
+  buildPending,
   gameId,
   mode,
   authorityMode,
@@ -48,7 +50,13 @@ export function InviteRoomControl({
   roomSession,
   roomSnapshot,
 }: RoomControlProps) {
-  if (buildId === undefined) return null;
+  // Its row keeps its place, so nothing below it moves when the build arrives.
+  if (buildId === undefined)
+    return buildPending ? (
+      <span className="room-invite-control">
+        <MenuRow {...MENU_LOOKS.invite} label="Invite" disabled />
+      </span>
+    ) : null;
   const activeRoomId = roomSnapshot?.status === 'connected' ? roomSession?.roomId : undefined;
   if (activeRoomId && roomSnapshot?.role === 'peer') return null;
   return (

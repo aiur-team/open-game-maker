@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { AiurComposer as ComposerElement, ComposerAttachment } from '@aiur/conversation';
 import type { VoiceTarget } from '@ogm/contracts';
 import { useQueryClient } from '@tanstack/react-query';
@@ -103,8 +103,12 @@ export function GameConversation({
         : undefined,
     [voiceEnabled, branchId, gameId, viewerId],
   );
+  // A sent message shows even to somebody who had scrolled up.
+  const [sends, setSends] = useState(0);
+  const showLatest = () => setSends((count) => count + 1);
   const sendVoice = (message: string, requestId: string) => {
     onSent?.();
+    showLatest();
     return send(message, requestId);
   };
   const openGameVoice: OpenGameVoice = (sessionId, callbacks) =>
@@ -130,6 +134,7 @@ export function GameConversation({
     if (!element || (!text.trim() && !files.length)) return;
     const requestId = crypto.randomUUID();
     onSent?.();
+    showLatest();
     try {
       await withConfirmation(
         () => {
@@ -152,6 +157,7 @@ export function GameConversation({
     <Conversation
       composerVisible={taskJobId ? active : composerVisible}
       confirmation={confirmation}
+      latestRequest={sends}
       composer={{
         jobId: conversationId,
         assetGame: { id: gameId, name: title },
@@ -210,7 +216,10 @@ export function GameConversation({
                 <GlassButton
                   size="sm"
                   disabled={confirming}
-                  onClick={() => void withConfirmation(() => send(turn.message, turn.requestId)).catch(() => {})}
+                  onClick={() => {
+                    showLatest();
+                    void withConfirmation(() => send(turn.message, turn.requestId)).catch(() => {});
+                  }}
                 >
                   Retry message
                 </GlassButton>

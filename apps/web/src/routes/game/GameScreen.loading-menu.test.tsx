@@ -88,6 +88,31 @@ it('makes way for the lobby of a room somebody makes before the game has loaded'
   expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
 });
 
+/* It came with the running game and pushed Settings and Sign out down. */
+it('has the Invite row in More before the build is known', async () => {
+  let load!: () => void;
+  const design = editorApi.getDesignSnapshot.getMockImplementation()!;
+  const loading = new Promise<void>((resolve) => (load = resolve));
+  editorApi.getDesignSnapshot.mockImplementation(async (...args) => {
+    await loading;
+    return design(...args);
+  });
+  renderGame();
+  await screen.findByText('Goblin Cellar');
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  press('More');
+  const rows = () =>
+    within(screen.getByRole('dialog', { name: 'More' }))
+      .getAllByRole('button')
+      .map((row) => row.textContent);
+  expect(screen.getByRole('button', { name: 'Invite' })).toBeDisabled();
+  const before = rows();
+  load();
+  await readyPlayFrame();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Invite' })).toBeEnabled());
+  expect(rows()).toEqual(before);
+});
+
 it('shows a player no Edit', async () => {
   session.capability = 'player';
   editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'other', canEdit: false });
@@ -98,13 +123,40 @@ it('shows a player no Edit', async () => {
 it('keeps the game paused behind the open menu when it is ready', async () => {
   await openWhileLoading();
   await readyPlayFrame();
-  expect(await screen.findByRole('dialog', { name: 'Paused' })).toBeVisible();
-  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  expect(screen.getAllByRole('dialog')).toEqual([screen.getByRole('dialog', { name: 'Paused' })]);
   expect(host.controller.pause).toHaveBeenCalled();
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
   });
   expect(host.controller.resume).toHaveBeenCalled();
+});
+
+/* The panel used to fold up under the finger, and the keyboard went to Resume. */
+it('leaves Sound open, and the keyboard on its slider, when the game is ready', async () => {
+  const menu = await openWhileLoading();
+  press('Sound');
+  const slider = screen.getByRole('slider', { name: 'Music' });
+  slider.focus();
+  fireEvent.change(slider, { target: { value: '40' } });
+  await readyPlayFrame();
+  expect(screen.getAllByRole('dialog')).toEqual([menu]);
+  expect(screen.getByRole('slider', { name: 'Music' })).toBe(slider);
+  expect(slider).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Sound' })).toHaveAttribute('aria-expanded', 'true');
+  await waitFor(() =>
+    expect(host.controller.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ musicVolume: 0.4 })),
+  );
+});
+
+it('shows every row of More from a menu that was open before the game was ready', async () => {
+  await openWhileLoading();
+  await readyPlayFrame();
+  press('More');
+  const more = screen.getByRole('dialog', { name: 'More' });
+  expect(within(more).getByRole('button', { name: 'Controls' })).toBeVisible();
+  expect(within(more).getByRole('button', { name: 'Back' })).toHaveFocus();
+  press('Back');
+  expect(screen.getAllByRole('dialog')).toEqual([screen.getByRole('dialog', { name: 'Paused' })]);
 });
 
 /* A page somebody has opened stays over the game that is ready meanwhile. */
