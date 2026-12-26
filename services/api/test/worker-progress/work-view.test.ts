@@ -457,7 +457,10 @@ describe('a reported percent', () => {
     const plan = { title: 'Child', summary: '', scope: { included: [], excluded: [] }, tickets };
     deps.db
       .update(schema.jobs)
-      .set({ plan: JSON.stringify(plan) })
+      .set({
+        plan: JSON.stringify(plan),
+        reservation: JSON.stringify({ amountMicroUsd: 0, sizeClass: 'small', confidence: 'low' }),
+      })
       .run();
     deps.registry.workerWorkpad = async () => '- [x] one\n- [ ] two';
     expect((await rows(get))[0]).toMatchObject({ percent: 50, source: 'workpad' });
