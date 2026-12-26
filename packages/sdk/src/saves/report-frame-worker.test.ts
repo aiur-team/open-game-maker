@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { runInNewContext } from 'node:vm';
 import { afterEach, expect, it, vi } from 'vitest';
-import { composeReportFrame, type ReportFramePlan } from './report-frame-worker.js';
+import { closeReportCompositor, composeReportFrame, type ReportFramePlan } from './report-frame-worker.js';
 
 afterEach(() => {
+  closeReportCompositor();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -110,17 +111,47 @@ it.each([
   expect(post).toHaveBeenCalledWith(null, undefined);
 });
 
-it('terminates pixel validation that stops responding', async () => {
+it('terminates pixel validation that stops responding, and starts afresh after it', async () => {
   vi.useFakeTimers();
-  const worker = { postMessage: vi.fn(), terminate: vi.fn() };
+  const workers: { postMessage: ReturnType<typeof vi.fn>; terminate: ReturnType<typeof vi.fn> }[] = [];
   vi.stubGlobal('Worker', function () {
-    return worker;
+    workers.push({ postMessage: vi.fn(), terminate: vi.fn() });
+    return workers.at(-1);
   });
 
   const pending = composeReportFrame(makePlan());
-  expect(worker.postMessage).toHaveBeenCalledOnce();
+  expect(workers[0]!.postMessage).toHaveBeenCalledOnce();
   await vi.advanceTimersByTimeAsync(5_000);
 
   expect(await pending).toBeUndefined();
-  expect(worker.terminate).toHaveBeenCalledOnce();
+  expect(workers[0]!.terminate).toHaveBeenCalledOnce();
+  void composeReportFrame(makePlan());
+  await vi.advanceTimersByTimeAsync(0);
+  expect(workers).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(5_000);
+});
+
+// WebKit frees a terminated worker only when a late garbage collection finds it: one worker per still grew an iPad's
+// page by ~100 MB a minute (#4335).
+it('composes every still in one worker that stays alive', async () => {
+  const made = vi.fn();
+  const terminate = vi.fn();
+  vi.stubGlobal(
+    'Worker',
+    class {
+      onmessage?: (event: { data: unknown }) => void;
+      constructor() {
+        made();
+      }
+      terminate = terminate;
+      postMessage() {
+        queueMicrotask(() => this.onmessage?.({ data: null }));
+      }
+    },
+  );
+
+  for (let still = 0; still < 3; still++) await composeReportFrame(makePlan());
+
+  expect(made).toHaveBeenCalledOnce();
+  expect(terminate).not.toHaveBeenCalled();
 });
