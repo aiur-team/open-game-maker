@@ -28,6 +28,8 @@
     "./app-capture": "./dist/app-capture/runner.js",
     "./app-capture/playtest": "./dist/app-capture/playtest.js",
     "./app-capture/slow-phone": "./dist/app-capture/slow-phone.js",
+    "./app-capture/sound-resume": "./dist/app-capture/sound-resume.js",
+    "./app-capture/two-devices": "./dist/app-capture/two-devices.js",
     "./app-capture/reach": "./dist/app-capture/reach.js",
     "./handheld/fake-api": {
       "types": "./dist/handheld/fake-api.d.ts",
