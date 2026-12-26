@@ -362,18 +362,6 @@ html {
   background: var(--surface-page);
 }
 
-/* iPadOS and iOS give an app from the home screen a page that is short by the status bar, so it ends above the bottom
-   edge (WebKit 254868, 301994, 313800). `100lvh` is the whole screen there. The page is given that height, which makes
-   iOS lengthen it, and what fills the screen reaches as far without waiting for that. An app whose page starts below
-   the bar has no inset at the top and keeps its height. Sideways, a phone has its insets at the sides. A browser tab has
-   no `--screen-h`, and `height: var(--screen-h)` does nothing there. */
-@media (display-mode: standalone), (display-mode: fullscreen) {
-  html {
-    --screen-h: min(100lvh, calc(100dvh + max(var(--safe-t), var(--safe-l), var(--safe-r))));
-    min-height: var(--screen-h);
-  }
-}
-
 body {
   min-height: var(--screen-h, 100svh);
   margin: 0;

@@ -22,6 +22,7 @@ import { initFocus, startGamepadPoller } from './lib/input';
 import { preparePlayDocument, watchPlayDocument } from './routes/game/play-document';
 import './fonts/fonts.css';
 import './tokens.css';
+import './home-screen.css';
 import './links.css';
 import './coming-soon.css';
 import './app/chrome.css';
