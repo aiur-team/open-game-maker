@@ -151,6 +151,11 @@ function prunableBytes(sqlite: Sqlite, input: PutSaveRevisionInput, revision: nu
       .prepare<[string, string, SaveSlotId, number, string, string, SaveSlotId, number], { bytes: number }>(
         `SELECT COALESCE(SUM(length(payload)), 0) AS bytes FROM save_revisions
      WHERE user_id = ? AND game_id = ? AND slot_id = ? AND revision <= ? AND migrated_from_revision IS NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM save_kept_revisions k
+         WHERE k.user_id = save_revisions.user_id AND k.game_id = save_revisions.game_id
+           AND k.slot_id = save_revisions.slot_id AND k.revision = save_revisions.revision
+       )
        AND revision NOT IN (
          SELECT migrated_from_revision FROM save_revisions
          WHERE user_id = ? AND game_id = ? AND slot_id = ? AND migrated_from_revision IS NOT NULL
@@ -249,6 +254,11 @@ export function putSaveRevision(sqlite: Sqlite, input: PutSaveRevisionInput): { 
         .prepare(
           `DELETE FROM save_revisions
            WHERE user_id = ? AND game_id = ? AND slot_id = ? AND revision <= ? AND migrated_from_revision IS NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM save_kept_revisions k
+         WHERE k.user_id = save_revisions.user_id AND k.game_id = save_revisions.game_id
+           AND k.slot_id = save_revisions.slot_id AND k.revision = save_revisions.revision
+       )
              AND revision NOT IN (
                SELECT migrated_from_revision FROM save_revisions
                WHERE user_id = ? AND game_id = ? AND slot_id = ? AND migrated_from_revision IS NOT NULL
@@ -285,6 +295,28 @@ export function getSaveRevision(
           .get(userId, gameId, slotId, revision);
   if (!row) throw new SaveNotFound();
   return revisionFromRow(row);
+}
+
+/** Keep one of the player's own revisions for good: pruning skips it, and it still counts toward the quota. */
+export function keepSaveRevision(
+  sqlite: Sqlite,
+  userId: string,
+  gameId: string,
+  slotId: SaveSlotId,
+  revision: number,
+): void {
+  const key = [userId, gameId, slotId, revision] as const;
+  sqlite
+    .transaction(() => {
+      const present = sqlite
+        .prepare('SELECT 1 FROM save_revisions WHERE user_id = ? AND game_id = ? AND slot_id = ? AND revision = ?')
+        .get(...key);
+      if (!present) throw new SaveNotFound();
+      sqlite
+        .prepare('INSERT OR IGNORE INTO save_kept_revisions (user_id, game_id, slot_id, revision) VALUES (?, ?, ?, ?)')
+        .run(...key);
+    })
+    .immediate();
 }
 
 /** Recovery can view a branch's latest retained save while writes still target the global slot head. */
