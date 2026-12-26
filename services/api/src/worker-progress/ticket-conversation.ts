@@ -73,7 +73,7 @@ function creatorReviews(deps: Deps, gameId: string, ticket: string): Conversatio
     .map((round) => ({
       id: `round:${round.id}`,
       text: [
-        round.verdict === 'approved' ? 'Looks right' : round.verdict === 'needs_work' ? 'Needs work' : 'Stop',
+        round.verdict === 'approved' ? 'Looks right' : round.verdict === 'needs_work' ? 'Needs changes' : 'Stop',
         round.notes,
       ]
         .filter(Boolean)
