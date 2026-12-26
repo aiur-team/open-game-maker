@@ -37,11 +37,11 @@ afterEach(() => {
   api.role = { platformRole: 'none', capability: 'creator' };
 });
 
-type Props = Partial<PlayMenuProps> & { running?: boolean; hosts?: boolean; admin?: boolean };
+type Props = Partial<PlayMenuProps> & { running?: boolean; interrupted?: boolean; hosts?: boolean; admin?: boolean };
 
-function Game({ running = false, hosts = true, admin = false, ...menu }: Props) {
+function Game({ running = false, interrupted, hosts = true, admin = false, ...menu }: Props) {
   const { open, setOpen, setMoreHost } = useGameMenu();
-  const loadingMenu = useLoadingMenu({ hosts, running, frame });
+  const loadingMenu = useLoadingMenu({ hosts, running, interrupted, frame });
   useGameMenuControls(
     useMemo(
       () => ({
@@ -188,6 +188,30 @@ describe('the menu while a game loads', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(menuButton());
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  });
+});
+
+describe('a menu that is open when the game gets ready', () => {
+  it('stays as it is when the game is ready, until the room has something to say', () => {
+    const update = renderGame();
+    fireEvent.click(menuButton());
+    fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
+    const panel = screen.getByRole('dialog', { name: 'Game menu' });
+    update({ running: true });
+    expect(screen.getAllByRole('dialog')).toEqual([panel]);
+    update({ running: true, interrupted: true });
+    expect(screen.getAllByRole('dialog')).toEqual([screen.getByRole('dialog', { name: 'Paused' })]);
+    update({ running: true });
+    expect(screen.getAllByRole('dialog')).toEqual([screen.getByRole('dialog', { name: 'Paused' })]);
+  });
+
+  it('gives the game the keyboard when it is closed over the running game', () => {
+    const update = renderGame();
+    fireEvent.click(menuButton());
+    update({ running: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(focusGame).toHaveBeenCalled();
   });
 });
 

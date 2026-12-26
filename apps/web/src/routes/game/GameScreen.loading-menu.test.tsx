@@ -123,12 +123,14 @@ it('shows a player no Edit', async () => {
 it('keeps the game paused behind the open menu when it is ready', async () => {
   await openWhileLoading();
   await readyPlayFrame();
-  expect(screen.getAllByRole('dialog')).toEqual([screen.getByRole('dialog', { name: 'Paused' })]);
+  expect(await screen.findByRole('dialog', { name: 'Paused' })).toBeVisible();
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
   expect(host.controller.pause).toHaveBeenCalled();
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
   });
   expect(host.controller.resume).toHaveBeenCalled();
+  expect(host.controller.focusGame).toHaveBeenCalled();
 });
 
 /* The panel used to fold up under the finger, and the keyboard went to Resume. */
@@ -146,17 +148,10 @@ it('leaves Sound open, and the keyboard on its slider, when the game is ready', 
   await waitFor(() =>
     expect(host.controller.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ musicVolume: 0.4 })),
   );
-});
-
-it('shows every row of More from a menu that was open before the game was ready', async () => {
-  await openWhileLoading();
-  await readyPlayFrame();
+  // From here on More is the running game's, with all its rows.
   press('More');
-  const more = screen.getByRole('dialog', { name: 'More' });
-  expect(within(more).getByRole('button', { name: 'Controls' })).toBeVisible();
-  expect(within(more).getByRole('button', { name: 'Back' })).toHaveFocus();
-  press('Back');
-  expect(screen.getAllByRole('dialog')).toEqual([screen.getByRole('dialog', { name: 'Paused' })]);
+  expect(screen.getByRole('button', { name: 'Controls' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
 });
 
 /* A page somebody has opened stays over the game that is ready meanwhile. */

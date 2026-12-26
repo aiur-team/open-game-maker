@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useGameMenu } from '../../app/GameMenu';
 import type { GameFrameController } from '../../features/editor/frame';
@@ -21,7 +21,7 @@ export function useLoadingMenu({
   hosts: boolean;
   /** Its own pause menu is there. */
   running: boolean;
-  /** The match waits for somebody: only the running game's menu can say so and ask for a vote. */
+  /** The room has something to say or to ask: only the running game's menu shows it. */
   interrupted?: boolean;
   frame?: Pick<GameFrameController, 'focusGame'>;
 }) {
@@ -39,10 +39,17 @@ export function useLoadingMenu({
     if (!open) setRunningPage(undefined);
   }, [open, running, handsOver]);
   const turnTo = (next: LoadingMenuPage) => {
-    if (!running || !(next === 'pause' || (next === 'more' && page === 'pause'))) return setPage(next);
+    if (!running || (next !== 'pause' && next !== 'more')) return setPage(next);
     setRunningPage(next === 'more' ? next : undefined);
     setKept(false);
   };
+
+  // As `usePausePanel` does for the running game's own menu: who closes it goes on with the keys.
+  const wasShown = useRef(false);
+  useLayoutEffect(() => {
+    if (wasShown.current && !open && running) frame?.focusGame?.();
+    wasShown.current = shown;
+  }, [frame, open, running, shown]);
 
   useLayoutEffect(() => {
     setHostsPlayMenu(hosts);

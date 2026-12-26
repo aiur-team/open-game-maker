@@ -42,6 +42,7 @@ import {
 import { GameEditor, usesEditorShell, type EditorBar } from '../../features/editor/GameEditor';
 import { HintStrip } from '../../features/editor/HintStrip';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
+import { roomNote } from '../../features/room/RoomEntry';
 import { ReplayControls } from '../../features/editor/ReplayViewer';
 import { defaultSaveInstruction } from '../../features/editor/default-save';
 import { parseAchievementUpdate, type GameEventKind } from '../../features/editor/hud/achievements';
@@ -1799,7 +1800,7 @@ export function GameScreen({
       gameId,
       branchId: branch,
       buildId: roomBuildId,
-      buildPending: mode === 'play' && !snapshotId && roomBuildId === undefined,
+      buildPending: mode === 'play' && !snapshotId && !pageAlone && !designLoadFailed,
       mode,
       canEdit,
       canViewVersions: verified && me.data?.platformRole === 'qa',
@@ -1815,6 +1816,8 @@ export function GameScreen({
     [
       roomBuildId,
       snapshotId,
+      pageAlone,
+      designLoadFailed,
       branch,
       canEdit,
       verified,
@@ -1954,7 +1957,7 @@ export function GameScreen({
   const loadingMenu = useLoadingMenu({
     hosts: mode === 'play' && isGameRoute && !holdingList && !(wantsEdit && accessPending),
     running: hudShown,
-    interrupted: room.snapshot?.matchPause !== undefined || room.snapshot?.matchAway !== undefined,
+    interrupted: roomNote(room.snapshot, '') !== undefined || room.snapshot?.matchAway !== undefined,
     frame: frameController,
   });
   useCreatorPlayEvents({

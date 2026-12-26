@@ -103,7 +103,7 @@ export function GameConversation({
         : undefined,
     [voiceEnabled, branchId, gameId, viewerId],
   );
-  // A sent message shows even to somebody who had scrolled up.
+  // A spoken or retried message shows even to somebody who had scrolled up; Conversation sees to typed ones.
   const [sends, setSends] = useState(0);
   const showLatest = () => setSends((count) => count + 1);
   const sendVoice = (message: string, requestId: string) => {
@@ -134,7 +134,6 @@ export function GameConversation({
     if (!element || (!text.trim() && !files.length)) return;
     const requestId = crypto.randomUUID();
     onSent?.();
-    showLatest();
     try {
       await withConfirmation(
         () => {

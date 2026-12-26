@@ -14,7 +14,7 @@ type LogProps = {
   logClassName?: string;
   /** The oldest line's key: when it changes, older lines were added above and the reader's place is kept. */
   firstKey?: string;
-  /** Changes when the creator sends a message and explicitly returns to the bottom of the log. */
+  /** Changes when the creator sends a message other than from the message bar: the log returns to the newest one. */
   latestRequest?: number;
   /** An element id to reveal, including a history row that has yet to be loaded. */
   jumpTarget?: string;
@@ -39,6 +39,7 @@ export function Conversation({
   beforeComposer?: ReactNode;
   composerVisible?: boolean;
 }) {
+  const [sends, setSends] = useState(0);
   const layout = useReviewLayout();
   const thread = useTaskThread();
   const covered = useContext(ChatCovered);
@@ -53,15 +54,21 @@ export function Conversation({
     confirmation,
     sendDisabled: given.sendDisabled || asking.length > 0,
     isVisible: composerVisible,
+    onSendingChange: (sending: boolean) => {
+      if (sending) setSends((count) => count + 1);
+      given.onSendingChange?.(sending);
+    },
   };
+  const taskLog = useTaskLog();
   const {
     logClassName = 'build-chat-messages',
     firstKey,
-    latestRequest,
     jumpTarget,
     onJumpResolved,
     onNearTop,
-  }: LogProps = { ...logProps, ...useTaskLog() };
+  }: LogProps = { ...logProps, ...taskLog };
+  // Changes with every message sent, from this message bar or another way (a retry, a call, the task's review).
+  const latestRequest = [sends, logProps.latestRequest, taskLog?.latestRequest].join();
   const log = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const top = useRef(0);
