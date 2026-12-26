@@ -157,8 +157,7 @@ export class TouchOverlay {
     if (layout === this.layout) return;
     this.deactivate(true);
     const menuChanged = (this.layout === 'menu') !== (layout === 'menu');
-    this.layout = layout;
-    style.placeLayer(this.options.layer, layout);
+    style.placeLayer(this.options.layer, (this.layout = layout));
     /* Whether the stick floats depends on `menu`, so entering or leaving it re-renders even without declared sets. */
     if (this.inputs.controls || this.inputs.touchGroups || menuChanged) this.render();
     else {

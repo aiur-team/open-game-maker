@@ -148,6 +148,10 @@ test("a menu's own button over the message bar takes its tap, and only the touch
   await expect
     .poll(() => gameFrame(page)!.evaluate(() => document.getElementById('stand-in-ready')?.dataset.taps))
     .toBe('1');
+  /* Without the bar, still on the menu, the areas around the buttons come back as in play. */
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.locator('#edit-chat')).toHaveCount(0);
+  await expect(page.locator('.game-frame [data-ogm-control-area]').first()).toBeAttached();
 });
 
 /** The game with every set, running in the editor. */
