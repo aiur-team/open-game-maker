@@ -6,6 +6,12 @@ local run = love.run
 function love.run(...)
   local frame = run(...)
   return function(...)
+    local volumes = io.open('/ogm-volumes', 'r')
+    if volumes then
+      setVolumes(volumes:read('*n', '*n'))
+      volumes:close()
+      os.remove('/ogm-volumes')
+    end
     local file = io.open('/ogm-control', 'r')
     if file then
       local message = file:read('*a')
@@ -18,12 +24,6 @@ function love.run(...)
       end
       if message == 'quit' and love.quit then love.quit() end
       return
-    end
-    local volumes = io.open('/ogm-volumes', 'r')
-    if volumes then
-      setVolumes(volumes:read('*n', '*n'))
-      volumes:close()
-      os.remove('/ogm-volumes')
     end
     return frame(...)
   end
