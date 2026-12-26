@@ -56,6 +56,7 @@ test('the message box stays above the keyboard when the page behind it gets shor
   // Zooming in leaves a visible part lower than the page, as an open keyboard does.
   const devtools = await page.context().newCDPSession(page);
   await devtools.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.6 });
+  await expect.poll(() => page.evaluate(() => window.innerHeight - window.visualViewport!.height)).toBeGreaterThan(200);
   const box = chat.locator('.ogm-glass-composer');
   const hidden = () =>
     box.evaluate((element) => {
@@ -73,4 +74,14 @@ test('the message box stays above the keyboard when the page behind it gets shor
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   });
   expect(await hidden()).toBeLessThanOrEqual(0);
+});
+
+// The rule is for the keyboard only. Everywhere else a page that changes above what someone reads keeps their place.
+test('a page keeps its own place unless someone types in a chat on a touch screen', async ({ page, isMobile }) => {
+  const chat = await openExecutorChat(page);
+  const anchoring = () => page.evaluate(() => getComputedStyle(document.documentElement).overflowAnchor);
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  expect(await anchoring()).toBe('auto');
+  await chat.locator('aiur-composer').click();
+  expect(await anchoring()).toBe(isMobile ? 'none' : 'auto');
 });
