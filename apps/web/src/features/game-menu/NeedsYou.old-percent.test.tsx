@@ -13,6 +13,7 @@ it.each([false, true])('mutes an old percent in the task menu (old: %s)', (old) 
       decisions={[]}
       directCommands={[]}
       sessions={[]}
+      scopeContext={{ gameId: 'g1' }}
       gameTitles={new Map([['g1', 'Blobs']])}
       readOnlyReviewGames={[]}
       error={false}
@@ -20,7 +21,7 @@ it.each([false, true])('mutes an old percent in the task menu (old: %s)', (old) 
       onQuestions={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Requests|Tasks/ }));
-  const card = screen.getByRole('button', { name: /Forest road/ });
+  fireEvent.click(screen.getByRole('button', { name: /^Requests, /u }));
+  const card = screen.getByRole('button', { name: /^Forest road/u });
   expect(card.querySelector('.ogm-work-card-percent')).toHaveAttribute('data-tone', old ? 'wait' : 'work');
 });

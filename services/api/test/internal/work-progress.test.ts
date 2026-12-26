@@ -1,4 +1,5 @@
 import { createWorkEventLog } from '@ogm/builder';
+import { schema } from '@ogm/db';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { ASK_AFTER_MS, listMissing, OLD_AFTER_MS } from '../../src/worker-progress/reports.js';
@@ -71,4 +72,33 @@ it('lists which agent, step and error left a ticket without a number, until it r
   expect(listMissing(deps.db, Date.now() + 25 * 60 * 60_000)).toEqual([]);
   await post({ percent: 70, reason: 'back' });
   expect((await get('/internal/work/progress/missing')).missing).toEqual([]);
+});
+
+it('never asks a job that is out of budget or finished', async () => {
+  const { deps, get } = await setup();
+  const job = {
+    id: 'j_3934',
+    gameId: 'g',
+    branchId: 'main',
+    creatorId: 'u',
+    kind: 'feature' as const,
+    complexity: 1,
+    state: 'paused_budget' as const,
+    start: 'now' as const,
+    slot: 'edit' as const,
+    plan: '{}',
+    reservation: '{}',
+    hardCapMicroUsd: 0,
+    aiurRepo: 'Owner/Games',
+    aiurIssueNumber: 142,
+    createdAt: '2026-12-26T00:00:00.000Z',
+    updatedAt: '2026-12-26T00:00:00.000Z',
+  };
+  deps.sqlite.pragma('foreign_keys = OFF');
+  deps.db.insert(schema.jobs).values(job).run();
+  expect((await get()).ask).toBe(false);
+  deps.db.update(schema.jobs).set({ state: 'done' }).run();
+  expect((await get()).ask).toBe(false);
+  deps.db.update(schema.jobs).set({ state: 'running' }).run();
+  expect((await get()).ask).toBe(true);
 });
