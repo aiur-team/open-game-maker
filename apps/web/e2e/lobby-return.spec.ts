@@ -38,7 +38,10 @@ test('two players who were each away for two minutes start their match from the 
       openPlayer(browser, baseURL, harness, room, 'owner'),
       openPlayer(browser, baseURL, harness, room, 'friend'),
     ]);
-    for (const { page } of [host, friend]) await page.goto('/join/invite-1?test');
+    // The seats go in the order of arrival, whichever page loads faster.
+    await host.page.goto('/join/invite-1?test');
+    await expect.poll(() => seated(room)[0], { timeout: 60_000 }).toBe('owner');
+    await friend.page.goto('/join/invite-1?test');
     for (const { page } of [host, friend]) await expect(playersIn(page)).toHaveCount(2, { timeout: 60_000 });
 
     await lookAway(host, room);

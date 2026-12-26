@@ -98,12 +98,14 @@ import { MapEditor } from '../../features/editor/map/MapEditor';
 import { DiagnosticsOverlay } from '../../net/diagnostics/DiagnosticsOverlay';
 import { playsWithOthers, RoomLayer, roomLobby } from '../../features/room/RoomLayer';
 import { useGuestWait } from '../../features/room/useGuestWait';
+import { useHostBroadcast } from '../../features/room/useHostBroadcast';
 import { useRoomRuntime } from '../../features/room/useRoomRuntime';
 import { useMatchWait } from '../../features/room/useMatchWait';
 import { useRoomResume } from '../../features/room/useRoomResume';
+import { useRoomAddress } from '../../features/room/useRoomAddress';
 import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
-import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
+import { useJoinGrant } from '../join/grant-store';
 import { requireAdmin } from '../admin/guard';
 import { LoadingMenu, playMenuAccess, type PlayMenuProps } from './LoadingMenu';
 import { GameLoading, LoadingLine } from './GameLoading';
@@ -950,21 +952,7 @@ export function GameScreen({
     },
     [activeStage, fallbackPalette, fallbackActive, frameState.manifest, gameId, jobBranch, submitEditRequest],
   );
-  const activateRoom = useCallback(
-    (created: Parameters<typeof storeRoomGrant>[0], showLobby = false) => {
-      storeRoomGrant(created);
-      setSearchParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          next.set('v', created.pin.branchId);
-          next.set('room', created.roomId);
-          return next;
-        },
-        { replace: true, ...(showLobby ? { state: { joinedRoom: created.roomId } } : {}) },
-      );
-    },
-    [setSearchParams],
-  );
+  const { activateRoom, cancelRoom } = useRoomAddress(setSearchParams);
   const roomBuildId = snapshotId ? undefined : runningBuildId;
   const room = useRoomRuntime({
     frame: roomGrant && roomGrant.pin.buildId !== frameBuildId.current ? undefined : frameController,
@@ -976,17 +964,7 @@ export function GameScreen({
     buildId: roomBuildId,
     authorityMode: frameState.manifest?.net?.authority,
     activateRoom,
-    cancelRoom: () => {
-      clearRoomGrant();
-      setSearchParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          next.delete('room');
-          return next;
-        },
-        { replace: true },
-      );
-    },
+    cancelRoom,
   });
   const roomSessionRef = useRef(room.session);
   roomSessionRef.current = room.session;
@@ -1564,6 +1542,14 @@ export function GameScreen({
     suppressMenuStart,
     scopePending: playScope.pending,
     freezeScope: playScope.freeze ? freezeSaveScope : undefined,
+  });
+  const followRoomMode = useHostBroadcast({
+    room,
+    initialPhase: roomGrant?.initialPhase,
+    mode,
+    playing: editorPlaying,
+    savedRev: sessionView?.saved === 'saved' ? sessionView.headRev : undefined,
+    onMode: requestRoomMode,
   });
   const usesShell = useMemo(() => usesEditorShell(frameState.manifest), [frameState.manifest]);
   const playFromEditor = useCallback(() => {
@@ -2298,7 +2284,7 @@ export function GameScreen({
           camera={watcherCamera}
           onCamera={setWatcherCamera}
           onLeave={() => void leaveRoom()}
-          onMode={requestRoomMode}
+          onMode={followRoomMode}
           onSelection={(ids) => frameRef.current?.select(ids)}
           snapshot={room.snapshot}
         />

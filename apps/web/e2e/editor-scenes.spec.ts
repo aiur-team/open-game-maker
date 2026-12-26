@@ -175,3 +175,18 @@ test('a new scene shows the cells to build on as dots, on a calm ground without 
   expect(await drawn(middle.x, middle.y)).toBe(0);
   await expect(page.locator('.map-editor')).toHaveCSS('background-image', /^radial-gradient\(.*rgb\(42, 39, 56\)/u);
 });
+
+test("a scene's settings show their whole path beside Search on a phone held sideways", async ({ page }) => {
+  await openSceneEditor(page, ['doorway', 'wall']);
+  await page.getByRole('region', { name: 'Dungeon pool' }).getByRole('button', { name: 'New scene' }).click();
+  await page.getByRole('textbox', { name: 'Scene name' }).fill('Crypt hall');
+  await page.keyboard.press('Enter');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const path = page.getByRole('navigation', { name: 'Breadcrumbs' });
+  await expect(path).toHaveText('MapCrypt hallSettings');
+  expect(await path.evaluate((nav) => nav.scrollWidth - nav.clientWidth)).toBeLessThanOrEqual(0);
+
+  await page.getByRole('button', { name: 'Search assets' }).click();
+  await expect(page.getByRole('region', { name: 'Search assets' })).toBeVisible();
+});

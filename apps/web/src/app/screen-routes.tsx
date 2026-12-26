@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { Navigate, useLocation, type RouteObject } from 'react-router';
 
@@ -86,7 +87,10 @@ function FirstAccountCheck({ children }: { children: ReactNode }) {
 
 function RequireNameIfSignedIn({ children, loading = null }: { children: ReactNode; loading?: ReactNode }) {
   const { data: session, isPending } = useSession();
-  if (isPending) return loading;
+  /* A re-check reads as pending again for a signed-out visitor, so only the first answer is waited for. */
+  const [answered, setAnswered] = useState(false);
+  if (!isPending && !answered) setAnswered(true);
+  if (isPending && !answered) return loading;
   return session ? <RequireName loading={loading}>{children}</RequireName> : children;
 }
 

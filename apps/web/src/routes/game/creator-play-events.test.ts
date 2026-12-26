@@ -165,3 +165,64 @@ describe('useCreatorPlayEvents frame timing', () => {
     expect(events()).toHaveLength(2);
   });
 });
+
+describe('useCreatorPlayEvents system reloads', () => {
+  const reloads = (fetch: ReturnType<typeof setup>['fetch']) =>
+    fetch.mock.calls
+      .flatMap(([, options]) => JSON.parse(String(options.body)).events as PlayEvent[])
+      .filter(({ name }) => name === 'frame_stats')
+      .map(({ props }) => (props as { reloadedMidMatch?: number }).reloadedMidMatch ?? 0);
+  const start = (input: ReturnType<typeof setup>['input']) =>
+    renderHook((props) => useCreatorPlayEvents(props), { initialProps: input });
+  /** The system kills the page: it runs no cleanup and sends nothing, so its marker stays as it was. */
+  const kill = (page: { unmount: () => void }, fetch: ReturnType<typeof setup>['fetch']) => {
+    const marker = localStorage.getItem('ogm.in-match');
+    page.unmount();
+    if (marker) localStorage.setItem('ogm.in-match', marker);
+    fetch.mockClear();
+  };
+  const leave = (event = new PageTransitionEvent('pagehide', { persisted: false })) =>
+    act(() => window.dispatchEvent(event));
+
+  it('counts a session that starts again within 30 s without a leave, and every reload before a summary', () => {
+    localStorage.clear();
+    const first = setup();
+    act(() => vi.advanceTimersByTime(15_000));
+    kill(first, first.fetch);
+    act(() => vi.advanceTimersByTime(10_000));
+    const second = start(first.input);
+    act(() => vi.advanceTimersByTime(5_000));
+    kill(second, first.fetch);
+    // A restart before any summary (a changed release, or StrictMode) carries the count on.
+    start(first.input).unmount();
+    start(first.input);
+    act(() => vi.advanceTimersByTime(1_000));
+    leave();
+    expect(reloads(first.fetch)).toEqual([2]);
+    const summary = first.fetch.mock.calls
+      .flatMap(([, options]) => JSON.parse(String(options.body)).events as PlayEvent[])
+      .find(({ name }) => name === 'frame_stats')!;
+    expect(FrameStatsSchema.parse(summary.props)).toMatchObject({ reloadedMidMatch: 2 });
+  });
+
+  it('counts none after a clean leave, a reload by the player, or a page kept for Back', () => {
+    localStorage.clear();
+    const { fetch, input, unmount } = setup();
+    act(() => vi.advanceTimersByTime(15_000));
+    unmount();
+    const second = start(input);
+    act(() => vi.advanceTimersByTime(15_000));
+    leave();
+    second.unmount();
+    const third = start(input);
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(reloads(fetch)).toEqual([0, 0]);
+    // Kept for Back, then dropped by the browser with no cleanup, and opened again.
+    leave(new PageTransitionEvent('pagehide', { persisted: true }));
+    kill(third, fetch);
+    start(input);
+    act(() => vi.advanceTimersByTime(1_000));
+    leave();
+    expect(reloads(fetch)).toEqual([0]);
+  });
+});

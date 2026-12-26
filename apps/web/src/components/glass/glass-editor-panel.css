@@ -79,6 +79,14 @@
   white-space: nowrap;
   flex: none;
 }
+/* A sideways phone's panel is the narrowest. Three steps and Search fit side by side there. */
+.ev[data-size='landscape'] .ab-crumbs {
+  gap: 0;
+  padding: 0 2px 0 4px;
+}
+.ev[data-size='landscape'] .ab-crumb {
+  padding: 0 6px;
+}
 .ev .ab-crumb[aria-current='page'] {
   background: var(--editor-art-3);
 }
