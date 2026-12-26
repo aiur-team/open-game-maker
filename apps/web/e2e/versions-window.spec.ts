@@ -185,14 +185,13 @@ test('the window hides the page behind where WebKit draws no blur', async ({ pag
   test.skip(testInfo.project.name !== 'desktop', 'one engine is enough');
   await (await openVersions(page, 'maker')).click();
   const fill = await page.locator('.mf-versions-shade .mf-panel').evaluate((panel) => {
-    /* Chromium has no -webkit-backdrop-filter, so give the panel WebKit's rules by hand, and no blur. */
-    const webkit = [...document.styleSheets]
-      .flatMap((sheet) => [...sheet.cssRules])
-      .filter((rule): rule is CSSSupportsRule => rule instanceof CSSSupportsRule)
-      .filter((rule) => rule.conditionText.includes('-webkit-backdrop-filter'))
-      .flatMap((rule) => [...rule.cssRules] as CSSStyleRule[]);
-    for (const rule of webkit) if (panel.matches(rule.selectorText)) panel.style.cssText += rule.style.cssText;
-    panel.style.setProperty('backdrop-filter', 'none');
+    /* Chromium has no -webkit-backdrop-filter: put WebKit's rules in place, so the cascade still decides. */
+    for (const sheet of document.styleSheets)
+      for (let index = sheet.cssRules.length - 1; index >= 0; index -= 1) {
+        const rule = sheet.cssRules[index];
+        if (rule instanceof CSSSupportsRule && rule.conditionText.includes('-webkit-backdrop-filter'))
+          for (const inner of [...rule.cssRules].reverse()) sheet.insertRule(inner.cssText, index + 1);
+      }
     return getComputedStyle(panel).backgroundColor;
   });
   /* An opaque colour has no alpha: rgb(…) or color(srgb r g b). */
