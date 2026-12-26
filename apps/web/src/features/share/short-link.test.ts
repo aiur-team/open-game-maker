@@ -30,3 +30,10 @@ it('shares the long link when there is no short one', async () => {
   mockedApi.mockRejectedValue(new ApiError(404, { error: 'not_found' }));
   expect(await shortSnapshotLink(long)).toBe(long);
 });
+
+it('takes nothing but a short link for an answer', async () => {
+  for (const answer of [{}, { path: '//elsewhere.example' }]) {
+    mockedApi.mockResolvedValue(answer);
+    expect(await shortSnapshotLink(long)).toBe(long);
+  }
+});

@@ -6,7 +6,8 @@ import { api } from '../../lib/api/client';
 async function shorten(target: ShortLinkTarget): Promise<string> {
   // An iPhone opens its share sheet only soon after the tap, so a slow answer is no answer.
   const init = { method: 'POST', json: target, signal: AbortSignal.timeout(1_000) };
-  const { path } = await api<{ path: string }>('/short-links', init);
+  const { path } = await api<{ path?: string }>('/short-links', init);
+  if (!path?.startsWith('/s/')) throw new Error('no short link');
   return new URL(path, window.location.origin).href;
 }
 
