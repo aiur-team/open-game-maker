@@ -751,7 +751,8 @@ async function runViewport(
         );
       }
     }
-    if (observation.input && viewport.name === 'phone') cleanup.earlier = await captureEarlierSave(page, manifest);
+    if (observation.stateChange?.novel.length && viewport.name === 'phone')
+      cleanup.earlier = await captureEarlierSave(page, manifest);
     const final = await state();
     if (!updatePlayState(observation, final))
       observation.stopped ??= 'check/host problem: could not read final browser bridge state';

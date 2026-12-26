@@ -3,6 +3,7 @@
  * all and stood still for every returning player, while the play check, always a new player, passed it. So the check's
  * second play comes back with the first play's save.
  */
+import type { StateInputChange } from './qa-play-state.js';
 
 /** The save of an earlier visit, as the game wrote it. */
 export type EarlierSave = { saveSchemaVersion: number; data: Record<string, unknown> };
@@ -12,11 +13,30 @@ export type ViewportState = { stalled: boolean; priorGameFailure: boolean; backs
 
 const RETURN_STEP = 'come back to an old save';
 
+const isReturn = (steps: readonly string[] | undefined): boolean => steps?.[0] === RETURN_STEP;
+
+/** Ticks one input needs before a still game says something. */
+const MIN_RETURN_TICKS = 5;
+
+/**
+ * The player is back and one input changed nothing in the game's state. The picture may still have changed: the app's
+ * own "Saved" message did, over a hero who stood still. As a new player the same game just moved on this host, so
+ * neither the picture nor a slow host speaks for it.
+ */
+export function stuckAfterReturn(play: {
+  steps?: string[];
+  stateChange?: StateInputChange | null;
+}): string | undefined {
+  const { steps, stateChange } = play;
+  if (!isReturn(steps) || !stateChange || stateChange.novel.length || stateChange.inputTicks < MIN_RETURN_TICKS) return;
+  return `a returning player's input changed nothing in the game's state over ${stateChange.inputTicks} ticks`;
+}
+
 export const firstSteps = (earlier: EarlierSave | undefined): string[] => (earlier ? [RETURN_STEP] : []);
 
 /** A viewport's line in the report; it says when the play was a return. */
 export const viewportLine = (item: { viewport: string; path?: string[] }, line: string): string =>
-  `${item.viewport}${item.path?.[0] === RETURN_STEP ? `, ${RETURN_STEP}` : ''}: ${line}`;
+  `${item.viewport}${isReturn(item.path) ? `, ${RETURN_STEP}` : ''}: ${line}`;
 
 /** A save worth coming back to holds a run for the app to drop. */
 export function earlierSave(manifest: object, value: unknown): EarlierSave | undefined {

@@ -1,5 +1,6 @@
 import { judgePlay, type PlayObservation, type PlayVerdict } from './qa-play-check.js';
 import { classifyPlayFrameRate, RENDERER_STARVED } from './qa-play-frame-rate.js';
+import { stuckAfterReturn } from './qa-play-return.js';
 
 /** `inconclusive-host`: the host could not run the play; it is neither a pass nor a game failure (#2150). */
 export type PlayCheckVerdict = 'pass' | 'fail' | 'inconclusive-host';
@@ -54,6 +55,7 @@ export type PlayRecord = {
 export function definitivePlayFailure(observation: PlayObservation, errors: readonly string[]): boolean {
   return (
     observation.tapFailed !== undefined ||
+    stuckAfterReturn(observation) !== undefined ||
     observation.stopped === 'WebKit tab crash' ||
     observation.stopped === 'page exceeded 4 GB' ||
     observation.stopped?.startsWith('replay fingerprint mismatch at tick ') === true ||
@@ -76,6 +78,8 @@ export function classifyPlay(
     errors.filter((error) => error.startsWith('pageerror:')),
     { requireInputEvidence },
   );
+  const stuck = stuckAfterReturn(observation);
+  if (stuck) judged.failures.push(stuck);
   const definitive = definitivePlayFailure(observation, errors);
   const stoppedByHost =
     !definitive &&
