@@ -61,11 +61,13 @@ export function earlierSaveAnswer(
   return { status: 200, body: { slots } };
 }
 
-/** Ask the running game for its save, through the shell's test hook. */
+/** Ask the running game for its save, through the shell's test hook, once an input moved the game's state. */
 export async function captureEarlierSave(
   page: { evaluate<T>(run: () => Promise<T>): Promise<T> },
   manifest: object,
+  played: { stateChange?: StateInputChange | null },
 ): Promise<EarlierSave | undefined> {
+  if (!played.stateChange?.novel.length) return undefined;
   const value = await page
     .evaluate(async () => {
       const host = window as unknown as { __ogmHost?: { game?: { captureSave?: () => Promise<unknown> } } };
