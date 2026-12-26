@@ -22,6 +22,8 @@ const slot = { userId: 'user_one', gameId: 'game_one', slotId: 'auto', kind: 'au
 let online: boolean;
 let body: string;
 let puts: Headers[];
+/** Each request in order: the keep requests (#4326) and the uploads. */
+let sent: string[];
 let saves: PlayerSaves;
 
 beforeEach(() => {
@@ -30,13 +32,19 @@ beforeEach(() => {
   online = true;
   body = '\u001f\u008b not a save';
   puts = [];
+  sent = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
       if (!online) throw new TypeError('offline');
       const { pathname } = new URL(input, 'https://ogm.test');
       if (pathname.endsWith('/lease')) return Response.json({ expiresAt: 'later' });
+      if (init?.method === 'POST' && pathname.endsWith('/keep')) {
+        sent.push(pathname.split('/saves/')[1]!);
+        return Response.json({ kept: true });
+      }
       if (init?.method === 'PUT') {
+        sent.push('PUT');
         puts.push(new Headers(init.headers));
         return Response.json({ revision: 3 + puts.length });
       }
@@ -80,6 +88,29 @@ it('keeps the unreadable cloud revision with the first save after Start over, an
     ['4', null],
   ]);
   expect(puts[0]!.get('x-save-reason')).not.toBe('migration');
+});
+
+it('asks the server to keep the unreadable revision at Start over, before anything is saved (#4326)', async () => {
+  await saves.start();
+  await saves.cloudList({ schema: 1 });
+  await expect(saves.read('game_one', 'auto')).rejects.toBeInstanceOf(UnreadableSave);
+  await saves.keepUnreadable();
+  expect(sent).toEqual(['auto/revisions/3/keep']);
+  await write(1);
+  await vi.waitFor(() => expect(sent).toEqual(['auto/revisions/3/keep', 'PUT']));
+});
+
+it('asks again once back online, before the first save goes up (#4326)', async () => {
+  await saves.start();
+  await saves.cloudList({ schema: 1 });
+  await expect(saves.read('game_one', 'auto')).rejects.toBeInstanceOf(UnreadableSave);
+  online = false;
+  await saves.keepUnreadable();
+  await write(1);
+  expect(sent).toEqual([]);
+  online = true;
+  window.dispatchEvent(new Event('online'));
+  await vi.waitFor(() => expect(sent).toEqual(['auto/revisions/3/keep', 'PUT']));
 });
 
 it('keeps the cloud revision that would not decode, even with a copy of an earlier save on this device', async () => {

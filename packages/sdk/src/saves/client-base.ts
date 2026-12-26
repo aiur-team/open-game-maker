@@ -23,6 +23,8 @@ export abstract class SaveClientBase<S> {
   protected readonly restoredKeys = new Map<SaveSlotId, string>();
   protected readonly lineageKeys = new Map<SaveSlotId, Set<string>>();
   protected readonly keptRevisions = new Map<SaveSlotId, number>();
+  /** Kept revisions the server has not yet confirmed it keeps. */
+  protected readonly keepRequests = new Map<SaveSlotId, number>();
   protected readonly hosted?: {
     options: CloudSaveOptions;
     writerId: string;
@@ -111,9 +113,11 @@ export abstract class SaveClientBase<S> {
     this.lineageKeys.delete(slotId);
   }
 
-  /** Saves of this slot name this revision until one is stored, so the server keeps it for good (OGM #4302). */
-  keepRevision(slotId: SaveSlotId, revision: number | undefined): void {
-    if (revision !== undefined && revision > 0) this.keptRevisions.set(slotId, revision);
+  /** Saves of this slot name this revision until one is stored, and the server is asked to keep it (#4302, #4326). */
+  protected remember(slotId: SaveSlotId, revision: number | undefined): void {
+    if (revision === undefined || revision <= 0) return;
+    this.keptRevisions.set(slotId, revision);
+    this.keepRequests.set(slotId, revision);
   }
 
   /** The revision a waiting save names only to keep it: an unreadable save the player started over from. */
@@ -149,12 +153,12 @@ export abstract class SaveClientBase<S> {
         copy.headers?.['x-save-branch'] === this.cloud.options.branchId
       ) {
         this.transition(copy.slotId, 'conflict');
-        this.keepRevision(copy.slotId, SaveClientBase.kept(copy.headers));
+        this.remember(copy.slotId, SaveClientBase.kept(copy.headers));
       }
     }
     // A save refused or left waiting last time still has a revision to keep; later saves name it too.
     for (const entry of await this.cloud.options.outbox.pending(this.scope()))
-      this.keepRevision(entry.slotId, SaveClientBase.kept(entry.headers));
+      this.remember(entry.slotId, SaveClientBase.kept(entry.headers));
     await this.drain(true);
   }
 
@@ -219,6 +223,7 @@ export abstract class SaveClientBase<S> {
           }
           return { state: 'saved_local' };
         }
+        await this.sendKeeps();
         return this.sendEntry(pending);
       });
     });
@@ -324,6 +329,7 @@ export abstract class SaveClientBase<S> {
   protected abstract requestDrain(): void;
   protected abstract scheduleRetry(delay: number): void;
   protected abstract sendEntry(entry: OutboxEntry): Promise<PutResult>;
+  protected abstract sendKeeps(): Promise<void>;
   protected abstract putPortable(
     options: LocalSaveOptions,
     slotId: SaveSlotId,
