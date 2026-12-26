@@ -59,9 +59,9 @@ const write = (level: number) => saves.write('game_one', 'auto', { saveSchemaVer
 
 it('tells a save that does not decode from one that did not arrive', async () => {
   await saves.cloudList({ schema: 1 });
-  await expect(saves.read('game_one', 'auto')).rejects.toEqual(new UnreadableSave('decode-failed'));
+  await expect(saves.read('game_one', 'auto')).rejects.toMatchObject({ reason: 'decode-failed', revision: 3 });
   body = 'null';
-  await expect(saves.read('game_one', 'auto')).rejects.toEqual(new UnreadableSave('decode-failed'));
+  await expect(saves.read('game_one', 'auto')).rejects.toMatchObject({ reason: 'decode-failed', revision: 3 });
   online = false;
   await expect(saves.read('game_one', 'auto')).rejects.toBeInstanceOf(TypeError);
 });
@@ -80,6 +80,19 @@ it('keeps the unreadable cloud revision with the first save after Start over, an
     ['4', null],
   ]);
   expect(puts[0]!.get('x-save-reason')).not.toBe('migration');
+});
+
+it('keeps the cloud revision that would not decode, even with a copy of an earlier save on this device', async () => {
+  online = false;
+  await write(7);
+  await saves.local('auto');
+  online = true;
+  await saves.cloudList({ schema: 1 });
+  // The revision comes with the error: a copy on this device is not what failed.
+  await saves.keepUnreadable(5);
+  await saves.start();
+  await write(8);
+  await vi.waitFor(() => expect(puts.some((headers) => headers.get('x-save-migrated-from') === '5')).toBe(true));
 });
 
 it('keeps an unsynced save on this device when the game could not restore it, and offers it back', async () => {

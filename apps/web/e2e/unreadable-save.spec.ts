@@ -18,6 +18,10 @@ const place = ({ players }: Progress) => Object.values(players)[0]!.position[0]!
 const UNREADABLE = 'Your save could not be opened';
 
 async function startGame(page: Page, system: System) {
+  // Each reopen must read the save from the server, not the note this tab kept when the game was left.
+  await page.addInitScript(() => {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith('ogm.away.')) sessionStorage.removeItem(key);
+  });
   await signIn(page, system);
   system.seedChat();
   const game = await system.seedEditor();
@@ -166,17 +170,21 @@ test('starts over from a save the game throws on, and keeps that save for good',
   expect((await game.read('?revision=1')).place).toBeCloseTo(saved, 3);
 });
 
-test('a network fault on load is not an unreadable save', async ({ page, system }) => {
+// Unchanged behaviour, so this passes before the fix too: a lost line plays this device's copy, as it always did.
+test('a network fault on load is not an unreadable save: it plays the copy on this device', async ({
+  page,
+  system,
+}) => {
   test.skip(test.info().project.name !== 'desktop', 'saving does not depend on the screen');
   test.setTimeout(300_000);
   const game = await startGame(page, system);
-  await game.saved();
+  const saved = await game.saved();
   await page.route(
     (url) => url.pathname.endsWith('/saves/auto') && url.search === '',
     (route) => (route.request().method() === 'GET' ? route.abort('failed') : route.fallback()),
   );
   await game.open();
-  await page.waitForTimeout(3_000);
+  await expect.poll(game.onScreen, { timeout: 90_000 }).toBeCloseTo(saved, 1);
   await expect(game.notice).toHaveCount(0);
   await expect(game.choice('Start over')).toHaveCount(0);
 });

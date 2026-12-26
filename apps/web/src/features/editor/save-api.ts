@@ -30,7 +30,11 @@ export function saveAccountHeaders(expectedUserId: string | undefined): Record<s
 
 /** The save arrived but cannot be used: its bytes do not decode, or the game's restore threw on them. */
 export class UnreadableSave extends Error {
-  constructor(readonly reason: 'decode-failed' | 'restore-threw') {
+  constructor(
+    readonly reason: 'decode-failed' | 'restore-threw',
+    /** The cloud revision that would not decode, when known. */
+    readonly revision?: number,
+  ) {
     super(`unreadable save: ${reason}`);
     this.name = 'UnreadableSave';
   }
@@ -85,7 +89,7 @@ export async function getSaveWithRevision(
       if (response.headers.get('x-save-format') === 'ogm-imported-v1') {
         const data = new Uint8Array(await response.arrayBuffer());
         const bundle = await unpackImportedSave(data).catch(() => {
-          throw new UnreadableSave('decode-failed');
+          throw new UnreadableSave('decode-failed', revision);
         });
         if (String(bundle.saveSchemaVersion) !== response.headers.get('x-save-schema'))
           throw new Error('save schema mismatch');
@@ -96,10 +100,9 @@ export async function getSaveWithRevision(
       try {
         save = JSON.parse(text) as SaveData<unknown> | null;
       } catch {
-        throw new UnreadableSave('decode-failed');
+        throw new UnreadableSave('decode-failed', revision);
       }
-      if (typeof save !== 'object' || save === null || !Number.isSafeInteger(save.saveSchemaVersion))
-        throw new UnreadableSave('decode-failed');
+      if (typeof save !== 'object' || save === null) throw new UnreadableSave('decode-failed', revision);
       return { save, revision };
     },
     timeoutMs,
