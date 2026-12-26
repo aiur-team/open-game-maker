@@ -3,6 +3,7 @@ import { schema, type Db } from '@ogm/db';
 import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
+import { isOld, latestReport } from '../worker-progress/reports.js';
 import { daemonRowForGame } from './daemons.js';
 import { hasUnfinishedTickets, jobHasOutstandingWork } from './creator-slot.js';
 
@@ -69,6 +70,15 @@ export function toJob(
   };
 }
 
+/** A job's view with its agent's own last report (#3934), which stands ahead of the projected percent. */
+function withReport(db: Db, job: Job): Job {
+  if (job.aiurRepo === null || job.aiurIssueNumber === null || job.state === 'done') return job;
+  const report = latestReport(db, { repo: job.aiurRepo, issue: job.aiurIssueNumber });
+  if (!report) return job;
+  const progressPercent = Math.min(report.percent, 99);
+  return { ...job, progressPercent, ...(isOld(report.at) ? { progressOld: true } : {}) };
+}
+
 export function findJobRow(db: Db, id: string): JobRow {
   const row = db.select().from(schema.jobs).where(eq(schema.jobs.id, id)).get();
   if (!row) throw new HttpError(404, 'job_not_found');
@@ -83,7 +93,8 @@ export function findJob(db: Db, id: string): Job {
     .where(eq(schema.jobs.id, id))
     .get();
   if (!found) throw new HttpError(404, 'job_not_found');
-  return toJob(found.job, found.projection, openRequestCounts(db, [id]).get(id), queuePosition(db, found.job));
+  const view = toJob(found.job, found.projection, openRequestCounts(db, [id]).get(id), queuePosition(db, found.job));
+  return withReport(db, view);
 }
 
 export function listJobs(db: Db, gameIds: string | readonly string[]): Job[] {
@@ -101,7 +112,9 @@ export function listJobs(db: Db, gameIds: string | readonly string[]): Job[] {
     rows.map(({ job }) => job.id),
   );
   const at = new Date();
-  return rows.map(({ job, projection }) => toJob(job, projection, requests.get(job.id), queuePosition(db, job, at)));
+  return rows.map(({ job, projection }) =>
+    withReport(db, toJob(job, projection, requests.get(job.id), queuePosition(db, job, at))),
+  );
 }
 
 function openRequestCounts(db: Db, jobIds: readonly string[]): Map<string, number> {

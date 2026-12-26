@@ -29,6 +29,8 @@ export type ActivityEntry = {
   percent?: number | null;
   /** An error hid the percent. */
   percentUnread?: boolean;
+  /** The percent is an old report. */
+  old?: boolean;
   image?: string;
   note?: string | null;
   issueUrl?: string | null;
@@ -48,15 +50,25 @@ export function statusTone(entry: ActivityEntry) {
   return entry.bucket === 'next' ? 'wait' : entry.bucket;
 }
 
-export const workerPercent = ({ percent, source }: { percent: number | null; source?: string }) => ({
+export const workerPercent = ({
+  percent,
+  source,
+  old,
+}: {
+  percent?: number | null;
+  source?: string;
+  old?: boolean;
+}) => ({
   percent,
   percentUnread: source === 'failed',
+  old,
 });
 /** An open task always shows a percent (Kevin, #2598): 0 until somebody reports one, unknown only after an error. */
 export const openPercent = (entry: ActivityEntry) =>
   entry.percent ?? (entry.percentUnread || entry.status === 'Status unknown' ? 'unknown' : 0);
 export const percentText = (percent: number | 'unknown') => (percent === 'unknown' ? 'N/A' : `${Math.round(percent)}%`);
-const progressTone = ({ bucket }: ActivityEntry) => (bucket === 'you' ? 'you' : bucket === 'next' ? 'wait' : 'work');
+const progressTone = ({ bucket, old }: ActivityEntry) =>
+  bucket === 'you' ? 'you' : bucket === 'next' || old ? 'wait' : 'work';
 
 export function ActivityStatus({ entry }: { entry: ActivityEntry }) {
   return <GlassStatus tone={statusTone(entry)}>{entry.bucket === 'you' ? 'Waiting on you' : entry.status}</GlassStatus>;

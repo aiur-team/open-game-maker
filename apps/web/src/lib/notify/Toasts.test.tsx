@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { Toasts } from './Toasts';
-import { dismissToast, holdToast, notifyState, pushToast } from './slice';
+import { askToast, dismissToast, holdToast, notifyState, pushToast } from './slice';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -48,6 +48,30 @@ it('announces a build without adding a Play control over an active game', () => 
   act(() => pushToast('Forest road is ready to try', { gameId: 'g_forest', title: 'Forest road' }));
   expect(screen.getByRole('status')).toHaveTextContent('Forest road is ready to try');
   expect(screen.queryByRole('button', { name: 'Play Forest road' })).toBeNull();
+});
+
+it('asks with buttons that each take the notice away, and stays until one is pressed (core #4302)', () => {
+  vi.useFakeTimers();
+  render(<Toasts />);
+  const tryAgain = vi.fn();
+  const startOver = vi.fn();
+  act(() => {
+    askToast('Your save could not be opened', [
+      { label: 'Try again', choose: tryAgain },
+      { label: 'Start over', choose: startOver },
+    ]);
+  });
+  act(() => vi.advanceTimersByTime(60_000));
+  expect(screen.getByRole('status')).toHaveTextContent('Your save could not be opened');
+  expect(document.querySelector('.notify-stack > .notify-choices')).toHaveClass(
+    'ogm-glass-toast',
+    'ogm-toast-actionable',
+    'notify-stays',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
+  expect(startOver).toHaveBeenCalledOnce();
+  expect(tryAgain).not.toHaveBeenCalled();
+  expect(notifyState().toasts).toEqual([]);
 });
 
 it('keeps a toast that says how things are for as long as they are so', () => {

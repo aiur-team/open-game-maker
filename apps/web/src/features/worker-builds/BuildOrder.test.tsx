@@ -260,6 +260,18 @@ it.each([
   expect(card.querySelector('.ogm-glass-progress')).toHaveAttribute('aria-valuenow', '0');
 });
 
+it('mutes the old percent of a task in the build order', async () => {
+  vi.mocked(api).mockResolvedValueOnce(listed).mockResolvedValueOnce(plan('running'));
+  const media = new Map([['game:62', { worker: { state: 'in-progress', percent: 40, old: true } }]]);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BuildOrder gameId="game" creatorId="owner" presentation="activity" activityMedia={media as never} />
+    </QueryClientProvider>,
+  );
+  const card = await screen.findByRole('button', { name: /First playable/ });
+  expect(card.querySelector('.ogm-work-card-percent')).toHaveAttribute('data-tone', 'wait');
+});
+
 it('follows a plan in Activity, from the first filed task to its next state', async () => {
   const mocked = vi.mocked(api).getMockImplementation()!;
   let builds: object = { features: [], source: 'off' };
