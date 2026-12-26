@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import {
+  auditedAudioSnapshot,
   catalogueAudioMedia,
   catalogueAudioTiles,
   catalogueBrowserInterrupted,
@@ -80,9 +81,34 @@ it('samples across the listing and includes assets changed since the last pass',
   const previous = Object.fromEntries(tiles.map((tile) => [tile.id, tile.fingerprint]));
   previous['1'] = 'old';
   const sample = sampleCatalogueAudio(tiles, previous);
-  expect(sample).toHaveLength(21);
-  expect(sample.map((tile) => tile.id)).toEqual(expect.arrayContaining(['0', '1', '99']));
-  expect(sampleCatalogueAudio(tiles, undefined)).toHaveLength(20);
+  expect(sample.map((tile) => tile.id)).toEqual(['0', '1', '50', '99']);
+  expect(sampleCatalogueAudio(tiles, undefined)).toHaveLength(3);
+});
+
+it('records failed and unreached audio as unchanged-since-last-pass so the next run retries them', () => {
+  const tiles = ['a', 'b', 'c', 'd'].map((id) => ({ id, title: id, fingerprint: `${id}2` }));
+  const previous = { a: 'a1', b: 'b1', c: 'c1' };
+  // a passed, b failed or was cut off by the time limit, d is new and failed, c was not selected.
+  const next = auditedAudioSnapshot(tiles, [tiles[0]!, tiles[1]!, tiles[3]!], new Set(['a']), previous);
+  expect(next).toEqual({ a: 'a2', b: 'b1', c: 'c2' });
+  expect(sampleCatalogueAudio(tiles, next, 0).map((tile) => tile.id)).toEqual(['b', 'd']);
+});
+
+it('marks collection cards and audio without any preview in the listing', async () => {
+  const page = {
+    assets: [
+      { id: 'pack', title: 'Pack', kind: 'sfx', cardType: 'collection', previews: {} },
+      { id: 'bare', title: 'Bare', kind: 'sfx', cardType: null, previews: {} },
+      { id: 'clip', title: 'Clip', kind: 'sfx', previews: { clip: '/api/catalog/clip' } },
+    ],
+    nextCursor: null,
+  };
+  const tiles = await catalogueAudioTiles(page, 'sfx', async () => page);
+  expect(tiles.map(({ id, collection, noPreview }) => ({ id, collection, noPreview }))).toEqual([
+    { id: 'pack', collection: true, noPreview: false },
+    { id: 'bare', collection: false, noPreview: true },
+    { id: 'clip', collection: false, noPreview: false },
+  ]);
 });
 
 it('requires a valid deployment identity for every audit', async () => {

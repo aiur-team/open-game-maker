@@ -1531,8 +1531,13 @@ and continues the listing and audio checks. Run `gm qa catalogue-check --browse-
 The owner fixture uses the same session as game health. Provision it with `ops/bin/ogm-qa-health-sessions` and refresh it with
 `ops/bin/ogm-qa-health-sessions --renew`. The full audit checks each asset kind's authenticated listing with the regular
 QA session even when the owner fixture is unavailable, and records an incomplete verdict until the owner journey passes.
-It reads every audio listing page and checks playback for 20 evenly spaced items per category plus items changed since
-the last successful audit. A final failure appends one
+It reads every audio listing page and checks playback for 3 evenly spaced items per category plus items changed since
+the last pass; a failed or unreached item counts as changed until it passes. After 5 minutes it stops with a
+`sampled audit: ...; partial: ...` line, which is not a failure. An item with no audio preview at all fails at once as
+"no audio preview (catalogue data)"; a collection card is checked by playing its pack's first sound.
+`ogm-qa-catalogue-full.timer` (Sundays 11:00 UTC) runs `ops/bin/ogm-qa-catalogue-full`, which calls
+`gm qa catalogue-check --full` (every item, no time limit), logs to `catalogue/full-DATE.log` and appends a failure to
+the attention file. A final failure appends one
 `qa-catalogue-check triggered by ... failed or needs retry` line to the attention file. After catalogue changes, the post-deploy review hook queues a
 durable `ogm-qa-catalogue.service` request after the time-sensitive checks; the web upload also queues an audit after the
 new payload is live. Neither waits for the audit. The retry

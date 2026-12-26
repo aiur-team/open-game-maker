@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { webDeploymentSha } from './qa-deployment.js';
 
 /** Require a nonempty listing containing assets of the requested kind. */
@@ -15,18 +17,83 @@ export function cataloguePageProblem(body: unknown, kind: string): string | unde
   return undefined;
 }
 
-type AudioTile = { id: string; title: string; fingerprint?: string };
+type AudioTile = { id: string; title: string; fingerprint?: string; collection?: boolean; noPreview?: boolean };
+
+export const CATALOGUE_SAMPLE_PER_KIND = 3;
+const SAMPLE_MINUTES = 5;
 
 /** Spread playback checks through the listing and include assets changed since the last pass. */
-export function sampleCatalogueAudio(tiles: AudioTile[], previous: Record<string, string> | undefined): AudioTile[] {
+export function sampleCatalogueAudio(
+  tiles: AudioTile[],
+  previous: Record<string, string> | undefined,
+  perKind = CATALOGUE_SAMPLE_PER_KIND,
+): AudioTile[] {
   const selected = new Set<number>();
-  const count = Math.min(20, tiles.length);
+  const count = Math.min(perKind, tiles.length);
   for (let i = 0; i < count; i++) selected.add(count === 1 ? 0 : Math.round((i * (tiles.length - 1)) / (count - 1)));
   if (previous)
     tiles.forEach((tile, i) => {
       if (previous[tile.id] !== tile.fingerprint) selected.add(i);
     });
   return tiles.filter((_, i) => selected.has(i));
+}
+
+/**
+ * The record "changed since the last pass" compares against: a selected asset that failed or was not reached keeps its
+ * old fingerprint (or none), so the next run picks it again; every other asset is recorded as seen now.
+ */
+export function auditedAudioSnapshot(
+  all: AudioTile[],
+  selected: AudioTile[],
+  passed: ReadonlySet<string>,
+  previous: Record<string, string> | undefined,
+): Record<string, string> {
+  const pending = new Set(selected.filter((tile) => !passed.has(tile.id)).map((tile) => tile.id));
+  const result: Record<string, string> = {};
+  for (const tile of all) {
+    const value = pending.has(tile.id) ? previous?.[tile.id] : (tile.fingerprint ?? '');
+    if (value !== undefined) result[tile.id] = value;
+  }
+  return result;
+}
+
+/** A sampled audit stops at its time limit and names what it left for the next run; a full audit has no limit. */
+export class CatalogueAuditClock {
+  readonly skipped: string[] = [];
+  private readonly deadline: number;
+  constructor(readonly full: boolean) {
+    this.deadline = full ? Infinity : Date.now() + SAMPLE_MINUTES * 60_000;
+  }
+  expired(what: string): boolean {
+    if (Date.now() < this.deadline) return false;
+    this.skipped.push(what);
+    return true;
+  }
+  report(): string {
+    if (this.full) return 'full audit of every audio asset';
+    const sampled = `sampled audit: ${CATALOGUE_SAMPLE_PER_KIND} audio per category plus those changed since the last pass`;
+    if (!this.skipped.length) return sampled;
+    return `${sampled}; partial: the ${SAMPLE_MINUTES} min limit stopped it before ${this.skipped.join(', ')} (checked next run)`;
+  }
+}
+
+/** Fingerprints at the last pass, per audio kind, beside the other catalogue QA state. */
+const snapshotFile = ['catalogue', 'audio-snapshot.json'];
+
+export async function readAudioSnapshot(qaRoot: string): Promise<Record<string, Record<string, string>>> {
+  try {
+    return JSON.parse(await readFile(join(qaRoot, ...snapshotFile), 'utf8')) as Record<string, Record<string, string>>;
+  } catch {
+    return {}; // No baseline yet.
+  }
+}
+
+export async function writeAudioSnapshot(qaRoot: string, snapshot: Record<string, Record<string, string>>) {
+  const path = join(qaRoot, ...snapshotFile);
+  await mkdir(dirname(path), { recursive: true });
+  const temporary = `${path}.${process.pid}.tmp`;
+  await writeFile(temporary, JSON.stringify(snapshot), { mode: 0o600 });
+  await rename(temporary, path);
 }
 
 export function catalogueBrowserInterrupted(error: unknown, pageClosed: boolean, browserConnected: boolean): boolean {
@@ -106,13 +173,21 @@ export async function catalogueAudioTiles(
   for (;;) {
     const problem = cataloguePageProblem(page, kind);
     if (problem) throw new Error(problem);
-    const parsed = page as { assets: { id?: unknown; title: string }[]; nextCursor?: unknown };
+    const parsed = page as {
+      assets: { id?: unknown; title: string; cardType?: unknown; previews?: Record<string, unknown> }[];
+      nextCursor?: unknown;
+    };
     for (const asset of parsed.assets) {
       if (typeof asset.id !== 'string' || !asset.id) throw new Error('audio asset has no id');
+      // A collection card plays its pack's first sound, so its track row carries that sound's title.
+      const collection = asset.cardType === 'collection';
+      const { loop, clip, source } = asset.previews ?? {};
       result.push({
         id: asset.id,
         title: asset.title,
         fingerprint: createHash('sha256').update(JSON.stringify(asset)).digest('hex'),
+        collection,
+        noPreview: !collection && !loop && !clip && !source,
       });
     }
     if (parsed.nextCursor === null) return result;

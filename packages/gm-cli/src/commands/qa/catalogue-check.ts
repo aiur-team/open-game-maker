@@ -1,18 +1,21 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { qaAppCookie } from '../../qa-app-routes.js';
 import { CatalogueBrowseHttpError, checkCatalogueBrowse } from '../../qa-catalogue-browse.js';
 import {
   catalogueAudioMedia,
+  auditedAudioSnapshot,
+  CatalogueAuditClock,
   catalogueAudioTiles,
   catalogueBrowserInterrupted,
   catalogueIdentity,
   cataloguePageProblem,
   requireCatalogueDeployment,
   requireCatalogueIdentity,
+  readAudioSnapshot,
   sampleCatalogueAudio,
+  writeAudioSnapshot,
 } from '../../qa-catalogue-check.js';
 import { webDeploymentSha } from '../../qa-deployment.js';
 import { matchesConfiguredOrigin } from '../../qa-games-cache.js';
@@ -32,6 +35,7 @@ const kinds = [
 ] as const;
 
 class AuditIncomplete extends Error {}
+class AuditTimeLimit extends Error {}
 
 function needsRetry(status: number): boolean {
   return [401, 403, 429].includes(status) || status >= 500;
@@ -40,10 +44,11 @@ function needsRetry(status: number): boolean {
 export const command: GmCommand = {
   name: 'qa catalogue-check',
   summary: 'check phone catalogue browsing, asset listings and audio playback',
-  usage: '[--app <app origin>] [--browse-only]',
+  usage: '[--app <app origin>] [--browse-only] [--full]',
   flags: {
     app: { type: 'string', help: 'the QA app origin (default: the tailnet preview)' },
     'browse-only': { type: 'boolean', help: 'run only the signed-in owner phone browse check' },
+    full: { type: 'boolean', help: 'play every audio asset with no time limit (weekly); default: a 5 min sample' },
   },
   async run(ctx, args, flags) {
     if (args.length) throw new UsageError('unexpected argument', 'gm help qa catalogue-check');
@@ -53,6 +58,7 @@ export const command: GmCommand = {
     if (!matchesConfiguredOrigin(requested, configured))
       throw new UsageError('--app must match the QA app origin (the tailnet preview)', 'gm help qa catalogue-check');
     const app = new URL(requested).origin;
+    const clock = new CatalogueAuditClock(flags.full === true);
     const browseOnly = flags['browse-only'] === true;
     const owner = readEnvFile(join(envDir, 'qa-health-owner.env'));
     let ownerProblem: string | undefined;
@@ -104,18 +110,9 @@ export const command: GmCommand = {
       return EXIT.timeout;
     }
     const failures: string[] = [];
-    const snapshotPath = join(
-      ctx.env?.OGM_QA_ROOT || join(ctx.home ?? homedir(), '.local/state/ogm/qa'),
-      'catalogue',
-      'audio-snapshot.json',
-    );
-    let previous: Record<string, Record<string, string>> = {};
-    try {
-      previous = JSON.parse(await readFile(snapshotPath, 'utf8')) as typeof previous;
-    } catch {
-      /* No completed baseline yet. */
-    }
-    const snapshot: typeof previous = {};
+    const qaRoot = ctx.env?.OGM_QA_ROOT || join(ctx.home ?? homedir(), '.local/state/ogm/qa');
+    const previous = await readAudioSnapshot(qaRoot);
+    const snapshot = { ...previous };
     try {
       if (!ownerProblem) {
         const ownerContext = await browser.newContext({
@@ -211,6 +208,7 @@ export const command: GmCommand = {
             const allTiles = await catalogueAudioTiles(body, filter, async (cursor) => {
               ctx.out(`${kind}: loading page ${++pageNumber}`);
               if (pageNumber % 10 === 0) await requireSameDeployment();
+              if (clock.expired(kind)) throw new AuditTimeLimit();
               const params = new URLSearchParams({ use: 'all', limit: '100', kind: filter, cursor });
               const next = await context.request.get(`${app}/api/catalog/assets?${params}`, { timeout: 60_000 });
               if (!next.ok()) {
@@ -219,10 +217,10 @@ export const command: GmCommand = {
               }
               return next.json() as Promise<unknown>;
             });
-            snapshot[filter] = Object.fromEntries(allTiles.map((audio) => [audio.id, audio.fingerprint ?? '']));
-            const tiles = sampleCatalogueAudio(allTiles, previous?.[filter]);
-            // Every detail screen asks for the same alternatives page. Reuse the verified
-            // production response so a large audit does not repeat that expensive query per tile.
+            const tiles = clock.full ? allTiles : sampleCatalogueAudio(allTiles, previous[filter]);
+            const passed = new Set<string>();
+            // Every detail screen asks for the same alternatives page. Reuse the verified response for that unfiltered
+            // first page (a collection's pack page still goes to the API) so the audit does not repeat it per tile.
             const isListing = (url: URL) =>
               url.origin === new URL(app).origin && url.pathname === '/api/catalog/assets';
             await page.route(isListing, async (route) => {
@@ -230,17 +228,19 @@ export const command: GmCommand = {
               if (
                 url.origin === new URL(app).origin &&
                 url.searchParams.get('kind') === filter &&
-                !url.searchParams.has('cursor')
+                [...url.searchParams.keys()].every((key) => ['use', 'limit', 'kind'].includes(key))
               )
                 await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
               else await route.continue();
             });
             try {
               for (const [position, audio] of tiles.entries()) {
+                if (clock.expired(`${kind} ${position + 1}-${tiles.length} of ${tiles.length}`)) break;
                 if (position % 100 === 0) await requireSameDeployment();
                 ctx.out(`${kind}: checking ${position + 1} of ${tiles.length}`);
                 try {
                   stage = `opening audio ${position + 1} of ${tiles.length}`;
+                  if (audio.noPreview) throw new Error(`${audio.id} has no audio preview (catalogue data)`);
                   const encoded = encodeURIComponent(audio.id);
                   const [detail] = await Promise.all([
                     page.waitForResponse(
@@ -270,7 +270,7 @@ export const command: GmCommand = {
                   await page
                     .locator('.ogm-audio-track strong')
                     .first()
-                    .filter({ hasText: audio.title })
+                    .filter({ hasText: audio.collection ? /\S/ : audio.title })
                     .waitFor({ timeout: 60_000 });
                   const play = page.getByRole('button', { name: 'Play', exact: true });
                   await play.waitFor({ state: 'visible', timeout: 60_000 });
@@ -295,6 +295,7 @@ export const command: GmCommand = {
                     undefined,
                     { timeout: 10_000 },
                   );
+                  passed.add(audio.id);
                 } catch (error) {
                   if (error instanceof AuditIncomplete) throw error;
                   if (pageCrashed || catalogueBrowserInterrupted(error, page.isClosed(), browser.isConnected()))
@@ -308,10 +309,12 @@ export const command: GmCommand = {
             } finally {
               await page.unroute(isListing);
             }
+            snapshot[filter] = auditedAudioSnapshot(allTiles, tiles, passed, previous[filter]);
           }
           ctx.out(`${kind}: ${failures.length === failuresBeforeKind ? 'ok' : 'completed with failures'}`);
         } catch (error) {
           if (error instanceof AuditIncomplete) throw error;
+          if (error instanceof AuditTimeLimit) continue;
           if (pageCrashed || catalogueBrowserInterrupted(error, page.isClosed(), browser.isConnected()))
             throw new AuditIncomplete('browser interrupted');
           failures.push(kind);
@@ -323,6 +326,7 @@ export const command: GmCommand = {
       await requireSameDeployment();
       ctx.out(`audited web ${deployment}; API ${catalogue.version}; catalogue ${catalogue.generation}`);
       ctx.out(transferLine(await readTransfer()));
+      ctx.out(clock.report());
       await context.close();
       if (ownerProblem && !failures.length) throw new AuditIncomplete(ownerProblem);
     } catch (error) {
@@ -335,11 +339,7 @@ export const command: GmCommand = {
     } finally {
       await browser.close().catch(() => undefined);
     }
-    if (failures.length) return EXIT.failed;
-    await mkdir(join(snapshotPath, '..'), { recursive: true });
-    const temporary = `${snapshotPath}.${process.pid}.tmp`;
-    await writeFile(temporary, JSON.stringify(snapshot), { mode: 0o600 });
-    await rename(temporary, snapshotPath);
-    return EXIT.ok;
+    await writeAudioSnapshot(qaRoot, snapshot);
+    return failures.length ? EXIT.failed : EXIT.ok;
   },
 };
