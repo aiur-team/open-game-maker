@@ -34,6 +34,28 @@ messages.push = (message) => {
 };
 `;
 
+/** A game that asks for "New game" before "Play" and saves then, unless the app handed it a save to go on from. */
+const FRESH = `${SAVE}
+const start = Object.assign(document.createElement('button'), { textContent: 'New game' });
+start.onclick = () => send('save.write', { saveSchemaVersion: 1, data: { scene: 'cave' } });
+document.body.append(start, Object.assign(document.createElement('button'), { textContent: 'Play' }));
+const saving = messages.push;
+messages.push = (message) => {
+  if (message.t === 'save.restore') {
+    start.remove();
+    send('save.restored', { save: message.payload }, message.id);
+  }
+  return saving(message);
+};
+/* It holds its start for a save, as an SDK game does. */
+const post = MessagePort.prototype.postMessage;
+MessagePort.prototype.postMessage = function (data, ...rest) {
+  const message = typeof data === 'string' && JSON.parse(data);
+  if (message && message.t === 'ready') data = JSON.stringify({ ...message, payload: { ...message.payload, startupHold: true } });
+  return post.call(this, data, ...rest);
+};
+`;
+
 /** A game that saves every 25 s, and not when the app pauses it. */
 const TIMED = `setInterval(() => send('save.write', { saveSchemaVersion: 1, data: { scene: 'cave' } }), 25_000);`;
 
@@ -90,6 +112,11 @@ it('takes every kind of play step a manifest can give, not only words', async ()
   const canvas = "document.body.append(Object.assign(document.createElement('canvas'), { width: 200, height: 200 }));";
   const result = await check('sound-resume', `${canvas}\n${HUM}`, {}, ['@0.5,0.5']);
   expect(result).toMatchObject({ verdict: 'pass', reasons: [] });
+});
+
+it('goes on from the save on the second device, past the play steps only a fresh start has', async () => {
+  const result = await check('two-devices', FRESH, { saves: true }, ['New game', 'Play']);
+  expect(result).toMatchObject({ verdict: 'pass', reasons: [], measured: { skippedOnSecond: ['New game'] } });
 });
 
 it('proves nothing about the saves of a game without any', async () => {

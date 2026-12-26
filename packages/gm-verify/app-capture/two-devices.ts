@@ -26,6 +26,7 @@ await runCheck(async (open) => {
   const started = Date.now();
   const openDevice = (device: Device) =>
     open({
+      fromSave: device === 'second',
       initScript: watchForSaveFailed,
       installRoutes: async (page) => {
         await page.route(SAVES, async (route) => {
@@ -65,5 +66,5 @@ await runCheck(async (open) => {
     first: await saveFailedShown(first.page),
     second: await saveFailedShown(second.page),
   });
-  return { ...result, measured: { ...result.measured, requests } };
+  return { ...result, measured: { ...result.measured, requests, skippedOnSecond: second.skipped } };
 });

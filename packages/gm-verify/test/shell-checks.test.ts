@@ -94,4 +94,14 @@ describe('one account on two devices', () => {
     expect(reply.body).toEqual(Buffer.from('{"data":1}'));
     expect(reply).not.toHaveProperty(['headers', 'content-encoding']);
   });
+
+  /* Without it the app reads an engine's file save (a LÖVE or emulator game's) as JSON, fails, and stops saving. */
+  it('says a save is an imported file save, as the real server does', () => {
+    const server = createSaveServer();
+    server.answer('first', { method: 'POST', path: '/lease', headers: {}, payload: Buffer.from('{}') });
+    const headers = { 'if-match': '0', 'content-encoding': 'gzip', 'x-save-format': 'ogm-imported-v1' };
+    server.answer('first', { method: 'PUT', path: '/auto', headers, payload: gzipSync('files') });
+    const reply = server.answer('second', { method: 'GET', path: '/auto', headers: {}, payload: null });
+    expect(reply).toHaveProperty(['headers', 'x-save-format'], 'ogm-imported-v1');
+  });
 });

@@ -24,11 +24,17 @@ if (!out || !planJson) throw new Error('missing check arguments');
 const plan = JSON.parse(planJson) as Plan;
 const web = fileURLToPath(new URL('./web/', import.meta.url));
 
-export type Phone = { page: Page; play(seconds: number): Promise<void> };
-type Extra = Pick<ShellOptions, 'initScript' | 'installRoutes'>;
+export type Phone = { page: Page; play(seconds: number): Promise<void>; skipped: string[] };
+/** `fromSave`: the device opens the account's save, where a path made for a fresh start can have steps that are not there. */
+type Extra = Pick<ShellOptions, 'initScript' | 'installRoutes'> & { fromSave?: boolean };
 
 /** Opens the build on a phone and takes the mode's taps, so the game is in play. */
-async function openPhone(browser: Browser, server: { url: string }, extra: Extra, pages: Page[]): Promise<Phone> {
+async function openPhone(
+  browser: Browser,
+  server: { url: string },
+  { fromSave, ...extra }: Extra,
+  pages: Page[],
+): Promise<Phone> {
   const { page } = await openShell(browser, {
     game: { dist: plan.dist },
     server,
@@ -42,15 +48,24 @@ async function openPhone(browser: Browser, server: { url: string }, extra: Extra
   });
   pages.push(page);
   await waitForGameShown(page, LOAD_MS);
+  const skipped: string[] = [];
   for (const text of plan.taps) {
-    await tapGameStep(page, page.frameLocator('.game-frame iframe'), text, 45_000);
+    try {
+      await tapGameStep(page, page.frameLocator('.game-frame iframe'), text, fromSave ? 5_000 : 45_000);
+    } catch (error) {
+      if (!fromSave || !(error instanceof Error && error.name === 'TimeoutError')) throw error;
+      skipped.push(text);
+    }
     await page.waitForTimeout(1_200);
   }
+  if (plan.taps.length && skipped.length === plan.taps.length)
+    throw new Error('no play step could be taken on the save');
   const frame = gameFrame(page);
   if (!frame) throw new Error('game frame missing');
   const hand = botHand(page, frame, plan.controls);
   return {
     page,
+    skipped,
     play: async (seconds) => {
       for (const move of botMoves(plan.keys, 1, (seconds * 1000) / MOVE_MS, plan.controls))
         if ((await hand.play(move, MOVE_MS)) !== 'held') await page.waitForTimeout(MOVE_MS);

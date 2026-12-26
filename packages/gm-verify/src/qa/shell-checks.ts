@@ -103,7 +103,9 @@ export function createSaveServer() {
       if (method === 'PUT') return put(device, slotId, headers, payload ?? Buffer.alloc(0));
       const slot = slots.get(slotId);
       if (!slot) return { status: 404, body: { error: 'save_not_found' } };
-      const kept = ['x-save-schema', 'x-save-branch', 'x-save-build'].map((name) => [name, slot.headers[name] ?? '']);
+      const kept = ['x-save-schema', 'x-save-branch', 'x-save-build', 'x-save-format']
+        .filter((name) => slot.headers[name] !== undefined)
+        .map((name) => [name, slot.headers[name]]);
       /* The real server sends the save gzipped and the browser unzips it; a routed reply is handed over as it is. */
       const gzipped = slot.headers['content-encoding'] === 'gzip';
       return {
