@@ -96,7 +96,13 @@ export const SUPERSEDED_BUILD_GRACE_MS = 2 * 60 * 60_000;
  * Follow the live release's predecessors because failed-release recovery can skip releases in sequence order. With the
  * release gate off, main's next build replaces every build of a game that plays main, and one that was never released. */
 export function recentlySupersededBuild(deps: AppDeps, gameId: string, buildId: string, now = Date.now()): boolean {
-  if (releaseCheck(deps, buildId) === 'failed' || closedByFileGrants(deps.db, buildId)) return false;
+  const supersededAt = buildSupersededAt(deps, gameId, buildId);
+  return supersededAt !== undefined && now - supersededAt < SUPERSEDED_BUILD_GRACE_MS;
+}
+
+/** When a newer build replaced one players were served; undefined if none did or the build was revoked. */
+export function buildSupersededAt(deps: AppDeps, gameId: string, buildId: string): number | undefined {
+  if (releaseCheck(deps, buildId) === 'failed' || closedByFileGrants(deps.db, buildId)) return undefined;
   const gateOff = !deps.config.artifactReleaseGate;
   const release = deps.sqlite
     .prepare<[string, string, number, string, string], { superseded_at: string | null }>(
@@ -145,5 +151,5 @@ export function recentlySupersededBuild(deps: AppDeps, gameId: string, buildId: 
           .get(buildId, gameId, playerBuild(deps, gameId)?.released ? 1 : 0)
       : undefined);
   const supersededAt = row?.superseded_at ? Date.parse(row.superseded_at) : NaN;
-  return Number.isFinite(supersededAt) && now - supersededAt < SUPERSEDED_BUILD_GRACE_MS;
+  return Number.isFinite(supersededAt) ? supersededAt : undefined;
 }

@@ -6,7 +6,7 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
-import { canPlayBuild } from '../artifacts/grants.js';
+import { canStartBuild } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import { createInvitation } from '../invites/invites.js';
 import { hashOf } from '../invites/tokens.js';
@@ -68,7 +68,7 @@ export async function createRoom(
 
   const initialPhase = input.initialPhase ?? 'editing';
   const playBuild = initialPhase === 'playing' ? input.buildId : undefined;
-  if (playBuild && currentPublishedBuild(deps, game.id) && !canPlayBuild(deps, game, principal, playBuild))
+  if (playBuild && currentPublishedBuild(deps, game.id) && !canStartBuild(deps, game, principal, playBuild))
     throw new HttpError(409, 'room_build_unavailable');
   const maxPlayers = seatCount(input.maxPlayers);
   const requestedOptions = {

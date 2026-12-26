@@ -37,7 +37,7 @@ const REFERENCES = `
   UNION ALL SELECT build_hash, 'bug report' FROM reports
   UNION ALL SELECT p.to_build_id, 'pending design reapply' FROM reapply_reports p
     JOIN branches br ON br.id = p.branch_id AND br.latest_build_id = p.from_build_id
-  UNION ALL SELECT build_id, 'room' FROM rooms
+  UNION ALL SELECT build_id, 'open room' FROM rooms WHERE ended_at IS NULL
   UNION ALL SELECT build_id, 'save' FROM save_revisions`;
 
 export function buildReferences(deps: AppDeps, buildId: string): string[] {
