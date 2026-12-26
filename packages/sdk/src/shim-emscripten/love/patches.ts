@@ -11,6 +11,8 @@ const lifecycle = [
   'else Module["dynCall_vi"](loop.func,loop.arg)}}',
   'Module["ogmPause"]=function(){ogmControl("pause")};',
   'Module["ogmResetFrameTime"]=function(){ogmControl("resume")};',
+  // The boot layer reads this before the game's next frame. A paused game is silent, so its levels can wait.
+  'Module["ogmSetVolumes"]=function(music,effects){FS.writeFile("/ogm-volumes",music+" "+effects)};',
   'var ogmQuit=false;Module["ogmPrepareDispose"]=function(){if(!ogmQuit){ogmQuit=true;ogmControl("quit")}};',
   'Module["ogmDispose"]=function(){Module["ogmPrepareDispose"]();Browser.mainLoop.pause();JSEvents.removeAllEventListeners()};',
 ].join('');

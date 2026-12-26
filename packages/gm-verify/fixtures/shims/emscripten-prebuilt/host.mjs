@@ -277,8 +277,8 @@ globalThis.ogmEmscriptenFixtureHost = {
     send('lifecycle.resume', {});
     await flush();
   },
-  async setVolume(volume, mute) {
-    send('settings', { volume, mute, textScale: 1, reduceMotion: false });
+  async setVolume(volume, mute, musicVolume) {
+    send('settings', { volume, mute, musicVolume, textScale: 1, reduceMotion: false });
     await flush();
   },
   dispose: () => command('dispose'),
