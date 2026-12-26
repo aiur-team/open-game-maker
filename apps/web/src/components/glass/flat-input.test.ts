@@ -21,7 +21,7 @@ const rules = readdirSync(root, { recursive: true, encoding: 'utf8' })
 
 /* The box itself or its drawn edge, not a button, a label or a chip inside it. */
 const box =
-  /(\.ogm-glass-input|\.g \.input|\.ogm-glass-note-field|\.ogm-note-review|\.catalogue-search|\.gf\.search|\.ogm-asset-flag-composer|\.executor-chat-bar\.ogm-glass-pane|\.ogm-glass-composer|\.ogm-glass-composer aiur-composer::part\(card\)|\.ogm-glass-field \.ogm-glass-select)(::before|::after|:[\w-]+(\([^)]*\))?)*$/;
+  /(\.ogm-glass-input|\.g \.input|\.ogm-glass-note-field|\.ogm-note-review|\.catalogue-search|\.gf\.search|\.ogm-asset-flag-composer|\.executor-chat-bar\.ogm-glass-pane|\.ogm-glass-composer|\.ogm-glass-composer aiur-composer::part\(card\)|\.ogm-glass-select)(::before|::after|:[\w-]+(\([^)]*\))?)*$/;
 const boxes = rules.filter(({ selector }) => box.test(selector));
 
 it('finds each kind of input box', () => {
@@ -31,6 +31,7 @@ it('finds each kind of input box', () => {
     '.catalogue-search',
     '.ogm-glass-note-field',
     '.ogm-glass-composer',
+    '.ogm-glass-select',
   ])
     expect(boxes.map(({ selector }) => selector)).toContain(part);
 });
@@ -45,6 +46,14 @@ it('gives no input box a glass rim, a shine or a drop shadow of its own', () => 
   expect(own.map(({ file, selector }) => `${file}: ${selector}`)).toEqual([]);
 });
 
+/* The glass rim is painted by a shared list of `::after` selectors, not by the box's own rule. */
+it('paints no glass rim over a picker', () => {
+  const rimmed = rules.filter(
+    ({ selector, body }) => selector === '.ogm-glass-select::after' && body.includes('component-rim'),
+  );
+  expect(rimmed.map(({ file }) => file)).toEqual([]);
+});
+
 it.each([
   ['.ogm-glass-input', 'border: 1px solid var(--ogm-ink-rule)', 'background: var(--ogm-component-field-fill)'],
   ['.g .input', 'border: 1px solid var(--rule)', 'background: var(--field-fill)'],
@@ -54,6 +63,7 @@ it.each([
     'box-shadow: inset 0 0 0 1px var(--ogm-ink-rule)',
     'background: var(--ogm-component-field-fill)',
   ],
+  ['.ogm-glass-select', 'border: 1px solid var(--ogm-ink-rule)', 'background: var(--ogm-component-field-fill)'],
   [
     '.ogm-glass-composer',
     '--aiur-composer-shadow: inset 0 0 0 1px var(--ogm-ink-rule)',
