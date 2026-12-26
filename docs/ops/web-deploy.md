@@ -19,11 +19,11 @@ beside the games Worker (`services/games-cdn`) and outside `apps/web`, so wrangl
 | anything else | the app page |
 
 For game, room and invitation links, the Worker asks the API's `/api/v1/link-preview/*` endpoints for the game's name
-and 1200×630 thumbnail, caches the answer for five minutes under separate keys for bare links and hashed codes, and
-rewrites the page's `<title>` and meta tags with `HTMLRewriter` (never adding a video tag). Private, delisted, test and
-non-released games answer with the app's own page unless the link carries a valid open invitation or room code, which
-is sent in a header so it never enters logs and is checked without consuming it. If the API fails or takes more than
-one second, the Worker returns the untouched app page.
+and its 1200×630 picture (the thumbnail with the game's logo on it), caches the answer for five minutes under separate
+keys for bare links and hashed codes, and rewrites the page's `<title>` and meta tags with `HTMLRewriter` (never adding
+a video tag). Private, delisted, test and non-released games answer with the app's own page unless the link carries a
+valid open invitation or room code, which is sent in a header so it never enters logs and is checked without consuming
+it. If the API fails or takes more than one second, the Worker returns the untouched app page.
 
 The Worker replaces every address, host and scheme header a client sends with the real ones. The API reads the player's
 address from `x-nf-client-connection-ip`, the name Netlify uses, so both hosts work during the move.

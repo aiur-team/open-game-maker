@@ -28,6 +28,9 @@ export const AUDIO_OUTPUT = `(() => {
   const ids = new WeakMap();
   const objects = new Map();
   const params = new WeakMap();
+  /* WebKit drops a param's object when nothing holds it, and the next node.gain is a new one that params does not know:
+     every later volume change was lost. So each node holds its own. */
+  const held = new WeakMap();
   const buffers = new WeakMap();
   const encoded = new WeakMap();
   const contexts = new Map();
@@ -88,7 +91,11 @@ export const AUDIO_OUTPUT = `(() => {
     if (Scheduled ? node instanceof Scheduled : typeof node.start === 'function') objects.set(id, new WeakRef(node));
     freed && freed.register(node, id);
     send(['node', id, contextId(node.context).id, method, args]);
-    for (const name of paramNames(node)) params.set(node[name], [id, name]);
+    held.set(node, paramNames(node).map((name) => {
+      const param = node[name];
+      params.set(param, [id, name]);
+      return param;
+    }));
     return id;
   };
   const clone = (value) => {
