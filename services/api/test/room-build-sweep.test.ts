@@ -97,11 +97,13 @@ describe("createRoom and the host's lost rooms (#4206)", () => {
     expect(openOld(deps).map((room) => room.id)).toEqual(['old-0', 'old-1']);
   });
 
-  it('never rejects, since nothing waits for it', async () => {
+  it('never rejects, since nothing waits for it, and logs what failed', async () => {
     const { deps } = await world();
     const game = deps.db.select().from(schema.games).get()!;
+    const log = vi.fn();
     const broken = {
       ...deps,
+      log,
       db: {
         select: () => {
           throw new Error('database is locked');
@@ -109,6 +111,7 @@ describe("createRoom and the host's lost rooms (#4206)", () => {
       },
     } as unknown as typeof deps;
     await expect(endLostPlayingRooms(broken, game, host, undefined, Date.now(), fetch)).resolves.toBeUndefined();
+    expect(log).toHaveBeenCalledWith({ event: 'lost-room-sweep-error', error: 'Error' });
   });
 });
 
