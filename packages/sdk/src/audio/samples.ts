@@ -1,8 +1,11 @@
 import type { AudioBuses, BusName } from './context.js';
 import { matchCachedAsset } from '../assets/cache.js';
+import { MusicStream } from './stream.js';
 
 export interface AudioLoader {
   audio(id: string): Promise<AudioBuffer>;
+  /** The file as it is. With it, long music is decoded a piece at a time. */
+  bytes?(id: string): Promise<ArrayBuffer>;
   resolve?(id: string): { url: string; file?: string };
 }
 
@@ -17,6 +20,7 @@ interface SampleBankOptions {
 export class SampleBank {
   private readonly live = new Map<string, Promise<AudioBuffer | null>>();
   private readonly bytes = new Map<string, Promise<ArrayBuffer>>();
+  private readonly streams = new Map<string, Promise<MusicStream | null>>();
   private readonly warned = new Set<string>();
 
   constructor(private readonly options: SampleBankOptions) {}
@@ -27,6 +31,19 @@ export class SampleBank {
     const request = this.decode(id, this.options.context);
     this.live.set(id, request);
     return request;
+  }
+
+  /** Long music as a stream, anything else decoded whole. */
+  async loadMusic(id: string): Promise<MusicStream | AudioBuffer | null> {
+    const { loader } = this.options;
+    if (loader && !loader.bytes) return this.load(id);
+    let stream = this.streams.get(id);
+    if (!stream) {
+      // A failure shows in load(), which also reports it.
+      stream = (loader?.bytes ? loader.bytes(id) : this.fetchBytes(id)).then(MusicStream.open).catch(() => null);
+      this.streams.set(id, stream);
+    }
+    return (await stream) ?? this.load(id);
   }
 
   loadForRender(id: string, decoder: BaseAudioContext): Promise<AudioBuffer | null> {

@@ -217,8 +217,14 @@ export const AUDIO_OUTPUT = `(() => {
       const descriptor = Object.getOwnPropertyDescriptor(proto, name);
       if (!descriptor || !descriptor.set || /^on/.test(name)) continue;
       Object.defineProperty(proto, name, { ...descriptor, set(value) {
-        descriptor.set.call(this, value);
-        try { if (ids.has(this)) send(['set', ids.get(this), name, clone(value)]); } catch {}
+        /* A piece of streamed music plays once, and only in the app: this node gets a silent one, and nobody asks for
+           the piece again. */
+        const once = name === 'buffer' && value && value.ogmPlaysOnce === true && ids.has(this);
+        descriptor.set.call(this, once ? this.context.createBuffer(1, 1, value.sampleRate) : value);
+        try {
+          if (ids.has(this)) send(['set', ids.get(this), name, clone(value)]);
+          if (once) send(['free', bufferId(value)]);
+        } catch {}
       } });
     }
   }

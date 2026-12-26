@@ -16,6 +16,7 @@ await build({
     analytics: 'src/analytics.ts',
     'assets/index': 'src/assets/index.ts',
     'audio/index': 'src/audio/index.ts',
+    'audio/stream': 'src/audio/stream.ts',
     'camera/index': 'src/camera/index.ts',
     'core/index': 'src/core/index.ts',
     'feel/index': 'src/feel/index.ts',

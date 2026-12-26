@@ -36,6 +36,10 @@
       "types": "./dist/audio/index.d.ts",
       "import": "./dist/audio/index.js"
     },
+    "./audio-stream": {
+      "types": "./dist/audio/stream.d.ts",
+      "import": "./dist/audio/stream.js"
+    },
     "./camera": {
       "types": "./dist/camera/index.d.ts",
       "import": "./dist/camera/index.js"
