@@ -69,10 +69,14 @@ async function startGame(page: Page, system: System) {
     },
     /** The game saves whenever it pauses. */
     async pause() {
-      if (await menu.isVisible()) await menu.getByRole('button', { name: 'Resume', exact: true }).click();
-      await expect(menu).toBeHidden();
-      await page.getByRole('button', { name: 'Menu', exact: true }).click();
-      await expect(menu).toBeVisible();
+      // A game that just started may open its own Paused menu a moment later, so the whole step is retried.
+      await expect(async () => {
+        if (await menu.isVisible())
+          await menu.getByRole('button', { name: 'Resume', exact: true }).click({ timeout: 2_000 });
+        await expect(menu).toBeHidden({ timeout: 2_000 });
+        await page.getByRole('button', { name: 'Menu', exact: true }).click({ timeout: 2_000 });
+        await expect(menu).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
     },
     async version() {
       const { slots } = (await (await page.request.get(saves)).json()) as { slots: { headRevision: number }[] };
