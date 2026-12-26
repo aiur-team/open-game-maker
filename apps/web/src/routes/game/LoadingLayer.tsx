@@ -250,8 +250,9 @@ function ResponsiveLoadingArt({
   const set = (image: DisplayImage, format: 'avif' | 'webp' | 'png') =>
     image.sources[format].map(({ path, width }) => `${apiResourceUrl(path)} ${width}w`).join(', ');
   const portrait = art[closestLoadingVariant('phone-portrait', staged)!]!;
+  // WebKit downloads this src as well as the <source> it picks (#4281), so it is the smallest WebP, never the PNG.
   const fallback =
-    (portrait.url ? fallbackUrl(portrait.url, gameId, buildId) : portrait.image?.sources.png[0]?.path) ?? EMPTY_ART;
+    (portrait.url ? fallbackUrl(portrait.url, gameId, buildId) : portrait.image?.sources.webp[0]?.path) ?? EMPTY_ART;
   return (
     <picture className={fill ? 'game-loading-art-fill' : 'game-loading-art'} aria-hidden="true">
       {LOADING_BUCKETS.flatMap(([viewport, media]) => {
