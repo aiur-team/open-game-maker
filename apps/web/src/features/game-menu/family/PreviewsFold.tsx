@@ -1,8 +1,9 @@
 import { useId, useState } from 'react';
 
-import { GlassPlayButton, GlassRow } from '../../../components/glass';
+import { GlassPlayButton, GlassRow, GlassUserList } from '../../../components/glass';
 import { usePreviews } from '../../../routes/review/PreviewReviews';
-import { Fold } from './Fold';
+import { VersionRow } from './VersionRow';
+import './versions-tool.css';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
@@ -23,14 +24,7 @@ export function PreviewsFold({
   if (previews.length === 0) return null;
   const gamePath = `/g/${encodeURIComponent(gameId)}`;
   return (
-    <Fold
-      open={open}
-      onToggle={onToggle}
-      icon="eye"
-      tint="var(--blue-b)"
-      title="Previews"
-      sub={String(previews.length)}
-    >
+    <VersionRow name="Previews" detail={String(previews.length)} open={open} onToggle={onToggle}>
       {previews.map((preview) => {
         const query = new URLSearchParams({ build: preview.buildId, preview: preview.ticket });
         return (
@@ -47,7 +41,7 @@ export function PreviewsFold({
           </GlassRow>
         );
       })}
-    </Fold>
+    </VersionRow>
   );
 }
 
@@ -55,8 +49,8 @@ export function PreviewsFold({
 export function PreviewsTool({ gameId, onNavigate }: { gameId: string; onNavigate?(): void }) {
   const [open, setOpen] = useState(true);
   return (
-    <div className="mf-rows">
+    <GlassUserList label="Previews" className="mf-versions-other">
       <PreviewsFold gameId={gameId} open={open} onToggle={() => setOpen((value) => !value)} onNavigate={onNavigate} />
-    </div>
+    </GlassUserList>
   );
 }

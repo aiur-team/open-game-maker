@@ -408,9 +408,6 @@
   border-color: var(--action-primary);
   color: var(--action-primary);
 }
-.mf-pill {
-  margin-left: 6px;
-}
 
 /* Game tools: tiles that open a component in place (game select cog and edit menu) */
 .mf-tiles {
