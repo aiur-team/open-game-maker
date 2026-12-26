@@ -36,8 +36,12 @@ function pixel(x: number, y: number) {
 }
 
 const spritesPerFrame = 500;
-const framesPerSample = 60;
-const sampleCount = 11;
+// Many short samples: a busy machine only ever adds time, so each side's fastest ones run undisturbed (#3713).
+// The page's timer steps in 0.1 ms, about 2% of one sample. Averaging several fastest samples evens that out.
+const framesPerSample = 4;
+const sampleCount = 400;
+const fastestCount = 20;
+const warmupCount = 40;
 
 function sample(context: SpriteContext, backing: CanvasRenderingContext2D, image: ImageBitmap): number {
   const started = now();
@@ -55,7 +59,7 @@ function benchmark(native: CanvasRenderingContext2D, wrapped: SpriteContext, ima
   if (canvas.isConnected || native.canvas.isConnected) {
     throw new Error('Mini benchmark requires two detached canvases');
   }
-  for (let warmup = 0; warmup < 3; warmup++) {
+  for (let warmup = 0; warmup < warmupCount; warmup++) {
     sample(native, native, image);
     sample(wrapped, raw, image);
   }
@@ -66,8 +70,14 @@ function benchmark(native: CanvasRenderingContext2D, wrapped: SpriteContext, ima
     const shimMs = sample(wrapped, raw, image);
     return { nativeMs: sample(native, native, image), shimMs };
   });
-  const overhead = timings.map(({ shimMs, nativeMs }) => (shimMs / nativeMs - 1) * 100).sort((a, b) => a - b);
-  return { timings, medianOverheadPercent: overhead[Math.floor(sampleCount / 2)] };
+  const fastest = (values: number[]) =>
+    values
+      .sort((a, b) => a - b)
+      .slice(0, fastestCount)
+      .reduce((sum, value) => sum + value, 0) / fastestCount;
+  const fastestShimMs = fastest(timings.map(({ shimMs }) => shimMs));
+  const fastestNativeMs = fastest(timings.map(({ nativeMs }) => nativeMs));
+  return { timings, fastestShimMs, fastestNativeMs, overheadPercent: (fastestShimMs / fastestNativeMs - 1) * 100 };
 }
 
 declare global {

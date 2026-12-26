@@ -3,18 +3,21 @@ import { access, link, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/p
 import { extname, join } from 'node:path';
 import sharp from 'sharp';
 
+import { madePicture, madePictureDirectory } from '../pictures/made-pictures.js';
+import { encodeLinkPicture, LINK_PICTURE_VERSION, linkPictureLogo } from './link-picture.js';
+
 const WIDTHS = [320, 640, 960, 1440, 2048];
 const FORMATS = ['avif', 'webp', 'png'] as const;
 type Format = (typeof FORMATS)[number];
-export const SOCIAL_IMAGE_WIDTH = 1200;
-export const SOCIAL_IMAGE_HEIGHT = 630;
 const SOCIAL_PATH = /^media\/ogm-variants\/[a-f0-9]{64}\.(?:jpg|png)$/u;
 
 export type DisplayImage = {
   width: number;
   height: number;
   sources: Record<Format, { width: number; path: string }[]>;
+  /** The picture for links to the game; one without the current version is not used. */
   social?: string;
+  socialVersion?: number;
 };
 
 async function writeVariantFile(output: string, bytes: Buffer, ext: string): Promise<string> {
@@ -35,23 +38,30 @@ async function writeVariantFile(output: string, bytes: Buffer, ext: string): Pro
   return `media/ogm-variants/${name}`;
 }
 
-async function encodeSocialImage(input: Buffer): Promise<Buffer> {
-  return sharp(input, { limitInputPixels: 40_000_000 })
-    .rotate()
-    .resize({ width: SOCIAL_IMAGE_WIDTH, height: SOCIAL_IMAGE_HEIGHT, fit: 'cover', position: 'centre' })
-    .flatten({ background: '#282828' })
-    .jpeg({ quality: 85 })
-    .toBuffer();
+async function linkPicture(root: string, thumbnail: Buffer, gamesRoot: string | undefined): Promise<Buffer> {
+  const logo = await linkPictureLogo(root);
+  const mark = logo ? createHash('sha256').update(logo).digest('hex') : 'none';
+  return once(gamesRoot, thumbnail, `link-v${LINK_PICTURE_VERSION}:${mark}`, () => encodeLinkPicture(thumbnail, logo));
 }
 
-/** Build content-addressed display media for a published build. */
+/* Publishing again, or publishing another game with the same art, must not encode the same pictures again. */
+function once(gamesRoot: string | undefined, input: Buffer, shape: string, make: () => Promise<Buffer>) {
+  if (!gamesRoot) return make();
+  const recipe = `display-v1:${createHash('sha256').update(input).digest('hex')}:${shape}`;
+  return madePicture(madePictureDirectory(gamesRoot), recipe, make);
+}
+
+/** Build content-addressed display media for a published build. `{ kept }` reuses pictures encoded before. */
 export async function makeDisplayImages(
-  root: string,
+  build: string | { kept: string },
   logo?: string,
   loading: readonly string[] = [],
   variants: readonly string[] = [],
   skip: readonly string[] = [],
 ): Promise<Record<string, DisplayImage>> {
+  const root = typeof build === 'string' ? build : build.kept;
+  // A kept build lies at games root / game / build, and its pictures are kept under that root.
+  const gamesRoot = typeof build === 'string' ? undefined : join(root, '..', '..');
   const media = join(root, 'media');
   const output = join(media, 'ogm-variants');
   const entries: { name: string; path: string; isFile: boolean }[] = [];
@@ -93,43 +103,57 @@ export async function makeDisplayImages(
     }
     for (const width of widths) {
       for (const format of FORMATS) {
-        const bytes = await sharp(input, { limitInputPixels: 40_000_000 })
-          .rotate()
-          .resize({ width })
-          .toFormat(format)
-          .toBuffer();
+        const bytes = await once(gamesRoot, input, `${width}.${format}`, () =>
+          sharp(input, { limitInputPixels: 40_000_000 }).rotate().resize({ width }).toFormat(format).toBuffer(),
+        );
         sources[format].push({ width, path: await writeVariantFile(output, bytes, format) });
       }
     }
     const social =
       entry.name === 'thumbnail.png'
-        ? await writeVariantFile(output, await encodeSocialImage(input), 'jpg')
+        ? await writeVariantFile(output, await linkPicture(root, input, gamesRoot), 'jpg')
         : undefined;
     images[`media/${entry.name}`] = {
       width: sourceWidth,
       height: sourceHeight,
       sources,
-      ...(social ? { social } : {}),
+      ...(social ? { social, socialVersion: LINK_PICTURE_VERSION } : {}),
     };
   }
   return images;
 }
 
-/** Return the build's 1200x630 social preview variant, creating it from `media/thumbnail.png` for older builds. */
-export async function ensureSocialImage(root: string): Promise<string | undefined> {
+/** A build's files never change, and its picture is asked for with every preview of a link. */
+const madeSocial = new Map<string, Promise<string | undefined>>();
+
+/** The build's 1200x630 link preview picture, made here for a build that has none of the current version. */
+export async function ensureSocialImage(root: string, gamesRoot?: string): Promise<string | undefined> {
+  const present = (path: string) =>
+    access(join(root, path)).then(
+      () => path,
+      () => undefined,
+    );
   try {
     const raw = await readFile(join(root, '.ogm-display.json'), 'utf8');
-    const parsed = JSON.parse(raw) as { images?: Record<string, { social?: unknown }> };
-    const existing = parsed.images?.['media/thumbnail.png']?.social;
-    if (typeof existing === 'string' && SOCIAL_PATH.test(existing)) {
-      await access(join(root, existing));
-      return existing;
+    const { images } = JSON.parse(raw) as { images?: Record<string, DisplayImage> };
+    const { social, socialVersion } = images?.['media/thumbnail.png'] ?? {};
+    if (socialVersion === LINK_PICTURE_VERSION && typeof social === 'string' && SOCIAL_PATH.test(social)) {
+      const existing = await present(social);
+      if (existing) return existing;
     }
   } catch {
     // Fall through to build from thumbnail.png when sidecar is missing or predates social variants.
   }
+  const made = await madeSocial.get(root);
+  if (made && (await present(made))) return made;
+  const making = makeSocialImage(root, gamesRoot);
+  madeSocial.set(root, making);
+  return making;
+}
+
+async function makeSocialImage(root: string, gamesRoot?: string): Promise<string | undefined> {
   try {
-    const bytes = await encodeSocialImage(await readFile(join(root, 'media', 'thumbnail.png')));
+    const bytes = await linkPicture(root, await readFile(join(root, 'media', 'thumbnail.png')), gamesRoot);
     const output = join(root, 'media', 'ogm-variants');
     await mkdir(output).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'EEXIST') throw error;
@@ -146,8 +170,10 @@ export function socialImageEntry(
   pending: boolean | undefined,
   assetUrl: (path: string) => string,
 ): { socialImageUrl?: string } {
-  const path = pending ? undefined : images?.['media/thumbnail.png']?.social;
-  return typeof path === 'string' && /^(?:\/a\/|media\/ogm-variants\/)[a-f0-9]{64}\.(?:jpg|png)$/u.test(path)
+  const { social: path, socialVersion } = (!pending && images?.['media/thumbnail.png']) || {};
+  return socialVersion === LINK_PICTURE_VERSION &&
+    typeof path === 'string' &&
+    /^(?:\/a\/|media\/ogm-variants\/)[a-f0-9]{64}\.(?:jpg|png)$/u.test(path)
     ? { socialImageUrl: assetUrl(path) }
     : {};
 }

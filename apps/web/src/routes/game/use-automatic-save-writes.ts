@@ -48,6 +48,14 @@ function supersededSave(error: unknown): boolean {
   return error instanceof Error && (error.message === 'save superseded' || error.message === 'save frame retired');
 }
 
+/**
+ * Two saves wait for the player's choice. `PlayerSaves` says that once; an autosave does not repeat it as a failure.
+ * A save the player asked for still says that it failed.
+ */
+function waitsForChoice(error: unknown): boolean {
+  return error instanceof Error && error.message === 'save conflict';
+}
+
 type SlotList = Pick<
   Options,
   'gameId' | 'migratesFrom' | 'saveApi' | 'saveSchema' | 'toast' | 'slotsRef' | 'listGeneration' | 'setSlots'
@@ -132,7 +140,7 @@ export function useAutomaticSaveWrites({
           }
         })
         .catch((error: unknown) => {
-          if (supersededSave(error)) return;
+          if (supersededSave(error) || (!autoCapture && waitsForChoice(error))) return;
           if (active)
             toast(error instanceof Error && error.message === 'save quota' ? 'Save storage is full' : 'Save failed');
         });

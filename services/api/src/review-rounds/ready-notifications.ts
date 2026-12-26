@@ -11,6 +11,7 @@ import { createCreatorEditRounds } from '../game-conversation/live-rounds.js';
 import { latestPublishedPrototypeRound, latestRoundForTicket } from './store.js';
 import { REVIEW_NOTIFICATION_COOLDOWN_MS } from './notification-cooldown.js';
 import { isTaskRetired } from './task-links.js';
+import { failureReason, scanBackoff } from './scan-failures.js';
 import {
   checkReadyTickets,
   isNewCandidate,
@@ -278,6 +279,7 @@ export function createReadyReviewNotifier(
   },
 ) {
   let running = false;
+  const backoff = scanBackoff();
   let scanCursor = 0;
   let deliveryCursor = 0;
   const commands =
@@ -289,11 +291,11 @@ export function createReadyReviewNotifier(
         (!game.githubOwner || !game.githubRepo || !daemonRowForGame(deps.db, game.id))
       )
         throw new Error('game_source_unavailable');
-      let unavailable = false;
-      const result = await listGameCommandRefs(deps, game, () => {
-        unavailable = true;
+      let unavailable: Error | undefined;
+      const result = await listGameCommandRefs(deps, game, (cause) => {
+        unavailable ??= new Error('game_commands_unavailable', { cause });
       });
-      if (unavailable) throw new Error('game_commands_unavailable');
+      if (unavailable) throw unavailable;
       return result;
     });
   const raiseRounds = options.raiseRounds ?? createCreatorEditRounds(deps);
@@ -307,11 +309,16 @@ export function createReadyReviewNotifier(
       const games = deps.db.select().from(schema.games).all();
       const commandsByGame = new Map<string, readonly CommandRef[]>();
       for (const game of games) {
-        if (!game.ownerId) continue;
+        const startedAt = options.now?.() ?? new Date();
+        if (!game.ownerId || backoff.waiting(game.id, startedAt)) continue;
         try {
           commandsByGame.set(game.id, await commands(game));
+          backoff.succeeded(game.id);
         } catch (error) {
-          deps.log({ event: 'review_ready_scan_error', gameId: game.id, error: (error as Error).name });
+          backoff.failed(game.id, startedAt);
+          const { name, cause } = error as Error;
+          const reason = failureReason(cause ?? error);
+          deps.log({ event: 'review_ready_scan_error', gameId: game.id, error: name, reason });
         }
       }
       const linkedRounds = linkedRoundKeys(deps, commandsByGame, games);
@@ -369,7 +376,7 @@ export function startReadyReviewNotifier(notify: () => Promise<void>, intervalMs
     pending = Promise.resolve()
       .then(notify)
       .catch((error: unknown) => {
-        log({ event: 'review_ready_scan_error', error: (error as Error).name });
+        log({ event: 'review_ready_scan_error', error: (error as Error).name, reason: failureReason(error) });
       })
       .finally(() => {
         pending = undefined;

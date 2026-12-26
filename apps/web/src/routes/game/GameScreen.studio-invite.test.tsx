@@ -20,7 +20,9 @@ vi.mock('../../features/build-chat/jobs', async (importOriginal) => ({
   useMyJobs: () => ({ jobs: [], active: [], games: [{ id: 'game', title: 'Game', ownerId: 'owner' }] }),
   setJobPaused: vi.fn(),
 }));
-vi.mock('../../features/worker-builds/useWorkers', () => ({ useWorkers: () => ({ workers: [], feeds: [] }) }));
+vi.mock('../../features/worker-builds/useWorkers', () => ({
+  useWorkers: () => ({ workers: [], feeds: [], failed: [] }),
+}));
 vi.mock('../../features/worker-builds/useAdminReviewGames', () => ({
   useAdminReviewGames: () => ({ data: undefined, isError: false, isLoading: false }),
 }));

@@ -1,5 +1,7 @@
 import { request as octokitRequest } from '@octokit/request';
 
+import { closeAsNotPlanned } from './close-issue.js';
+
 export type GitHubResponse = {
   status: number;
   data: unknown;
@@ -290,13 +292,8 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
     },
 
     async close(repo, issueNumber) {
-      const parts = splitRepo(repo);
-      await call('PATCH /repos/{owner}/{repo}/issues/{issue_number}', {
-        owner: parts.owner,
-        repo: parts.name,
-        issue_number: issueNumber,
-        state: 'closed',
-      });
+      splitRepo(repo);
+      await closeAsNotPlanned(call, repo, issueNumber);
     },
 
     async setStateLabel(repo, issueNumber, state, prefix = 'agent') {

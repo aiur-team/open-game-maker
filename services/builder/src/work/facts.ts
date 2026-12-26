@@ -6,6 +6,7 @@ const LIVE = new Set(['in-progress', 'rework', 'ci-wait', 'human-review', 'mergi
 export type IssueView = {
   state: 'open' | 'closed';
   stateReason: string | null;
+  closedAt?: string;
   title?: string;
   labels: string[];
   updatedAt: string;

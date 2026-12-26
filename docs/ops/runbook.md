@@ -704,6 +704,22 @@ the release step for later builds. The previous release stays playable until the
 Exit codes follow the gm CLI: 0 build registered, 1 the build or the upload failed (a
 refused archive prints the API's reason), 2 bad usage, an unknown game, no checkout or no internal token.
 
+To run a game's tests on a faster trusted machine, set `OGM_PUBLISH_REMOTE_TESTS` in `api.env` to a command; gm runs
+it with the full commit SHA and the game's folder appended (split on spaces, no quoting). The command must print
+`exit=0 <sha>` as its last line and exit 0 for a pass, or `exit=1 <sha>` and exit 1 when the tests failed: then the
+publish fails without testing again. Anything else (another commit, another status, no answer within
+`OGM_PUBLISH_REMOTE_TESTS_TIMEOUT_MS`, default 10 min) runs the tests on the publishing machine as before. The release
+checks record `pnpm run test on <OGM_PUBLISH_REMOTE_TESTS_LABEL>`. The build, its integrity, source and artifact checks
+always run on the publishing machine, and so do the tests of standalone games and of games tested on a test-mode
+build, or with an npm recipe. `ops/bin/ogm-game-suite <sha> <folder>` runs on the testing machine against a checkout of
+the games repository. It runs the game's code without the publish sandbox, so use it only on a machine and games
+repository the operator trusts; it waits up to 5 min for a run already in progress, then answers unavailable:
+
+```
+OGM_PUBLISH_REMOTE_TESTS=ssh -o BatchMode=yes <test-host> env OGM_SUITE_REPO=<games checkout> <core checkout>/ops/bin/ogm-game-suite
+OGM_PUBLISH_REMOTE_TESTS_LABEL=<test-host>
+```
+
 The two routes it calls are operator-only, reached with the internal token in `x-ogm-internal` and never with a user
 session: `GET /internal/operator/games/<slug>` returns the game's facts and `POST /internal/operator/games/<slug>/builds`
 takes the gzipped archive with the commit in `x-gm-sha`. The upload writes a `feature` job row that the publisher
@@ -955,6 +971,18 @@ the studio makes the cards of all live and "coming soon" games (`published-card:
 pictures on the games Worker. [Deploy the Worker](asset-cdn.md#deploy-the-games-worker) before the API that first sends
 cards, or production lists pictures that the Worker does not know. `published_card_failed` in the studio's log names a game
 whose card could not be made.
+
+The picture for shared links is on the card too: the thumbnail with the logo, flattened. The studio makes it from the
+build's own files, under an address made from its content. To bring a change in how it is drawn (`LINK_PICTURE_VERSION`)
+to the games that are already live:
+
+1. Put this host's stack on a commit with the change, install and build it.
+2. `systemctl --user restart ogm-api`. Production's own API needs no deploy, and no game a promotion.
+3. About seven minutes later (a minute each for the card and the list, five for the cached answer), check that
+   `/api/v1/link-preview/game/<id>` on production names a new `image`.
+
+A game whose newest release was never promoted keeps its old picture until `gm promote <game>`, and `--rollback` brings
+back the picture of that version. Chats that already show the old picture keep it.
 
 ### Rehearse the whole delivery
 

@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { api, ApiError } from '../../lib/api/client';
+import { ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { useAdminMe } from '../admin/api';
+import { untilAnswered } from '../admin/last-answer';
 import { TERMINAL_JOB_STATES, type JobView } from './types';
+import { readList } from '../../lib/api/read-list';
 
 type JobsResponse = JobView[] | { jobs: JobView[] };
 
@@ -25,7 +27,7 @@ export function useActiveJobs() {
     queryKey: ['jobs', 'active', userId, capability, role, session?.session?.id],
     enabled,
     queryFn: () => pollWithAccess(session?.session?.id, '/jobs?state=active', fetchActiveJobs),
-    refetchInterval: (query) => nextActiveJobsPoll(query.state.data),
+    refetchInterval: (query) => untilAnswered(query) || nextActiveJobsPoll(query.state.data),
   });
   return { ...query, data: enabled ? query.data : undefined };
 }
@@ -46,7 +48,7 @@ export function indexActiveJobs(jobs: JobView[]): Map<string, JobView> {
 
 async function fetchActiveJobs(): Promise<JobView[]> {
   try {
-    const response = await api<JobsResponse>('/jobs?state=active');
+    const response = await readList<JobsResponse>('/jobs?state=active');
     return Array.isArray(response) ? response : response.jobs;
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return [];
