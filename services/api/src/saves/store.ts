@@ -297,6 +297,15 @@ export function getSaveRevision(
   return revisionFromRow(row);
 }
 
+const MAX_KEPT_PER_SLOT = 5;
+
+export class KeepLimitReached extends Error {
+  constructor() {
+    super('too many kept save revisions');
+    this.name = 'KeepLimitReached';
+  }
+}
+
 /** Keep one of the player's own revisions for good: pruning skips it, and it still counts toward the quota. */
 export function keepSaveRevision(
   sqlite: Sqlite,
@@ -312,8 +321,17 @@ export function keepSaveRevision(
         .prepare('SELECT 1 FROM save_revisions WHERE user_id = ? AND game_id = ? AND slot_id = ? AND revision = ?')
         .get(...key);
       if (!present) throw new SaveNotFound();
+      const kept = sqlite
+        .prepare<[number, string, string, SaveSlotId], { already: number; count: number }>(
+          `SELECT COALESCE(MAX(revision = ?), 0) AS already, COUNT(*) AS count FROM save_kept_revisions
+           WHERE user_id = ? AND game_id = ? AND slot_id = ?`,
+        )
+        .get(revision, userId, gameId, slotId)!;
+      if (kept.already) return;
+      // Kept saves are never released, so each slot keeps only a few: the player's own quota stays usable.
+      if (kept.count >= MAX_KEPT_PER_SLOT) throw new KeepLimitReached();
       sqlite
-        .prepare('INSERT OR IGNORE INTO save_kept_revisions (user_id, game_id, slot_id, revision) VALUES (?, ?, ?, ?)')
+        .prepare('INSERT INTO save_kept_revisions (user_id, game_id, slot_id, revision) VALUES (?, ?, ?, ?)')
         .run(...key);
     })
     .immediate();

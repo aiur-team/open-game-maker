@@ -30,6 +30,7 @@ import {
   SaveQuotaExceeded,
   StaleRevision,
   getSaveRevision,
+  KeepLimitReached,
   keepSaveRevision,
   listSaveRevisionSummaries,
   findSaveReplay,
@@ -376,6 +377,7 @@ saves.post('/:slotId/revisions/:revision/keep', (c) => {
     keepSaveRevision(c.get('deps').sqlite, principal.userId, gameId, slotId, revision.data);
   } catch (error) {
     if (error instanceof SaveNotFound) throw new HttpError(404, 'save_not_found');
+    if (error instanceof KeepLimitReached) throw new HttpError(409, 'save_keep_limit');
     throw error;
   }
   return c.json({ revision: revision.data, kept: true });

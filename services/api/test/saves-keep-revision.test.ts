@@ -57,6 +57,19 @@ it("finds nothing to keep in another player's saves, a missing revision, or a ba
   expect(anonymous.status).toBe(401);
 });
 
+it('keeps only a few revisions per slot, so the player can still save', async () => {
+  const { save, keep } = await setup();
+  for (let revision = 1; revision <= 5; revision++) {
+    await save(revision);
+    expect((await keep(revision)).status).toBe(200);
+  }
+  await save(6);
+  const refused = await keep(6);
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toMatchObject({ error: 'save_keep_limit' });
+  expect((await keep(1)).status).toBe(200);
+});
+
 it('refuses a burst of keeps', async () => {
   const { save, keep } = await setup();
   await save(1);
