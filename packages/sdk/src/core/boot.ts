@@ -19,8 +19,7 @@ import { shouldQueueLiveEdit } from './live-edit-queue.js';
 import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
 import { loadEditorScene, sceneSupport } from './scene-load.js';
-import { createHeldThings } from './held-thing.js';
-import { createScreenTracker, projectPoint } from './screen-tracker.js';
+import { createEditorPointing, editorSupport } from './editor-pointing.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -264,8 +263,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     },
     onRestored: invalidateSaveThumbnail,
   });
-  const trackScreen = createScreenTracker(send);
-  const heldThings = createHeldThings(send);
+  const pointing = createEditorPointing(send);
   const liveEdit = createLiveEditSession({
     manifest: module.manifest,
     current: () => runtimeState.current,
@@ -302,7 +300,6 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         }),
       );
     runtime.addCleanup(stopFaults);
-    runtime.addCleanup(() => heldThings.dispose());
     runtime.addCleanup(() => host.dispose());
     runtime.addCleanup(installQa(instance));
     runtime.setLocalPlayerIndex(hello.payload.playerIndex);
@@ -455,8 +452,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       ...(!isMini ? { reportCaptureAsync: canCaptureFrames, reportStillMaxMs: REPORT_STILL_MAX_MS } : {}),
       manualAutoSave: true,
       ...sceneSupport(instance),
-      ...(instance.worldToScreen ? { screenTracking: true } : {}),
-      ...(instance.drawHeld ? { heldDrawing: true } : {}),
+      ...editorSupport(instance),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -746,9 +742,6 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             envelope.id,
           );
           return;
-        case 'editor.project':
-          send('editor.projected', projectPoint(active.instance, envelope.payload), envelope.id);
-          return;
         case 'editor.validatePlacement':
           send(
             'editor.placement',
@@ -759,10 +752,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             envelope.id,
           );
           return;
+        case 'editor.project':
         case 'editor.hold':
-          return heldThings.receive(active, envelope.payload, envelope.id);
         case 'editor.track':
-          return trackScreen(active, envelope.payload.ids);
+          return pointing(active, envelope);
         case 'input.frame': {
           const frame = envelope.payload as ActionFrame;
           const local = frame.source !== 'network';

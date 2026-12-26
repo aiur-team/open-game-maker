@@ -1,7 +1,28 @@
+import type { HostToGame } from '@ogm/contracts/bridge';
 import type { GameInstance, HeldEnd, HeldMessage, HeldMove, HeldThing } from '@ogm/contracts/game';
 
 import type { SendEnvelope } from './host-api.js';
 import type { RuntimeImpl } from './runtime.js';
+import { createScreenTracker, projectPoint } from './screen-tracker.js';
+
+type Pointing = Extract<HostToGame, { t: 'editor.project' | 'editor.track' | 'editor.hold' }>;
+
+/** What the game is told at `ready` about where the editor may point at it. */
+export const editorSupport = <D, S>(instance: GameInstance<D, S>) => ({
+  ...(instance.worldToScreen ? { screenTracking: true } : {}),
+  ...(instance.drawHeld ? { heldDrawing: true } : {}),
+});
+
+/** Answers what the editor asks about points of the frame: the floor there, placed things, and the held thing. */
+export function createEditorPointing(send: SendEnvelope) {
+  const track = createScreenTracker(send);
+  const hold = createHeldThings(send);
+  return <D, S>(runtime: RuntimeImpl<D, S>, envelope: Pointing): void => {
+    if (envelope.t === 'editor.track') return track(runtime, envelope.payload.ids);
+    if (envelope.t === 'editor.hold') return hold(runtime, envelope.payload, envelope.id);
+    send('editor.projected', projectPoint(runtime.instance, envelope.payload), envelope.id);
+  };
+}
 
 /** The editor repeats a still thing twice a second. This long without a word, it is gone. */
 export const HELD_SILENCE_MS = 2_000;
@@ -10,7 +31,7 @@ export const HELD_SILENCE_MS = 2_000;
  * Answers `editor.hold`: finds the floor under the thing and whether it may stand there, and hands it to the game to
  * draw. The thing is taken away when the editor says so, when another one comes, and when the editor falls silent.
  */
-export function createHeldThings(send: SendEnvelope) {
+function createHeldThings(send: SendEnvelope) {
   let current: { hold: number; thing: HeldThing; end(state: HeldEnd): void } | undefined;
   let silence: ReturnType<typeof setTimeout> | undefined;
 
@@ -20,7 +41,13 @@ export function createHeldThings(send: SendEnvelope) {
     current = undefined;
     last?.end(state);
   };
-  const receive = <D, S>({ instance }: RuntimeImpl<D, S>, message: HeldMessage, replyTo: string): void => {
+  const disposals = new WeakSet<object>();
+  return <D, S>(runtime: RuntimeImpl<D, S>, message: HeldMessage, replyTo: string): void => {
+    const { instance } = runtime;
+    if (!disposals.has(runtime)) {
+      disposals.add(runtime);
+      runtime.addCleanup(() => leave('cancelled'));
+    }
     if ('end' in message) {
       if (message.hold === current?.hold) leave(message.end as HeldEnd);
       return;
@@ -40,7 +67,6 @@ export function createHeldThings(send: SendEnvelope) {
     silence = setTimeout(() => leave('cancelled'), HELD_SILENCE_MS);
     send('editor.held', { drawn: draw(instance, thing), position, ok }, replyTo);
   };
-  return { receive, dispose: () => leave('cancelled') };
 }
 
 function spot<D, S>(instance: GameInstance<D, S>, { x, y, prefab, check, grid }: HeldMove) {

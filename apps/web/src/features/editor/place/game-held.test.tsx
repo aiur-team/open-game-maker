@@ -29,7 +29,7 @@ const answer: HeldAnswer = { drawn: true, position: [2, 0, 3], ok: true };
 
 /** A game that draws what is held, and answers each question with `answers`. */
 function drawingGame(answers: () => Promise<HeldAnswer> = async () => answer) {
-  const holdThing = vi.fn((_thing: HeldMove) => answers());
+  const holdThing = vi.fn<(thing: HeldMove) => Promise<HeldAnswer>>(() => answers());
   const releaseThing = vi.fn();
   return { holdThing, releaseThing };
 }

@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { createCounterGame } from '../test/fixtures/counter-game.js';
 import { boot } from './boot.js';
-import { HELD_SILENCE_MS } from './held-thing.js';
+import { HELD_SILENCE_MS } from './editor-pointing.js';
 import type { RuntimeImpl } from './runtime.js';
 
 const bridge = vi.hoisted(() => ({
@@ -23,7 +23,8 @@ const send = (payload: Extract<HostToGame, { t: 'editor.hold' }>['payload']) =>
 const payloads = (type: string) =>
   bridge.send.mock.calls.filter(([{ t }]) => t === type).map(([{ payload }]) => payload);
 
-async function start(hooks: Partial<GameInstance<unknown, unknown>> = {}) {
+type Hooks = Pick<GameInstance<unknown, unknown>, 'screenToWorld' | 'validatePlacement' | 'drawHeld'>;
+async function start(hooks: Partial<Hooks> = {}) {
   bridge.send.mockReset();
   bridge.onMessage = undefined;
   const { module } = createCounterGame();

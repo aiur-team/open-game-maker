@@ -22,6 +22,7 @@ import { SceneOpeningSchema } from './scene.js';
 import { sceneLoadedSchema, sceneRequestSchema, sceneResultSchema } from './scene-bridge.js';
 export { SCENE_LOADING_UNAVAILABLE } from './scene-bridge.js';
 import { screenReportSchema, screenTrackSchema } from './game-editor.js';
+import { cameraCommand, editorOperationResult } from './bridge-editor.js';
 import { heldAnswerSchema, heldMessageSchema } from './held.js';
 import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
@@ -76,11 +77,6 @@ const save = z.looseObject({
 const testRestore = z.looseObject({ save, tick: z.number().int().nonnegative().optional() });
 const playMode = z.enum(['play', 'edit']);
 const testMs = z.looseObject({ ms: z.number().min(0) });
-const cameraCommand = z.looseObject({ mode: z.enum(['follow', 'free']), target: z.string().min(1).optional() });
-const editorOperationResult = z.discriminatedUnion('ok', [
-  z.looseObject({ ok: z.literal(true) }),
-  z.looseObject({ ok: z.literal(false), reason: z.string().max(200) }),
-]);
 
 /** What the seats of a match send each other: the game sends and receives the same messages. */
 const seatMessages = [
@@ -163,7 +159,6 @@ export const hostToGameSchema = z
       z.looseObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), prefab: z.string().min(1).optional() }),
     ),
     envelope('editor.validatePlacement', z.looseObject({ prefab: z.string(), pose: poseSchema })),
-    /** A thing the creator drags over the game, for a game that declared `heldDrawing`. */
     envelope('editor.hold', heldMessageSchema),
     envelope('editor.track', screenTrackSchema),
     /**
@@ -362,7 +357,6 @@ export const gameToHostSchema = z
         sceneTry: z.boolean().optional(),
         /** The build answers `editor.track`. */
         screenTracking: z.boolean().optional(),
-        /** The build draws the held thing: it answers `editor.hold`. */
         heldDrawing: z.boolean().optional(),
       }),
     ),
