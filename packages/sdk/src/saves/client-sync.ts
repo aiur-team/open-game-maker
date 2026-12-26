@@ -21,6 +21,34 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
     void this.drain(true).catch(() => undefined);
   }
 
+  /** Keep an unreadable revision for good: ask the server now, and name it on saves until one is stored. */
+  async keepRevision(slotId: SaveSlotId, revision: number | undefined): Promise<void> {
+    this.remember(slotId, revision);
+    await this.sendKeeps();
+  }
+
+  /** Ask the server to keep each remembered revision; one that failed is asked again on the next drain. */
+  protected async sendKeeps(): Promise<void> {
+    if (this.settings.mode === 'local' || this.disposed) return;
+    const { options, fetcher } = this.cloud;
+    for (const [slotId, revision] of this.keepRequests) {
+      try {
+        const response = await this.withDeadline((signal) =>
+          fetcher(`${options.baseUrl}${savesPath(options.gameId, slotId)}/revisions/${revision}/keep`, {
+            method: 'POST',
+            headers: { 'x-save-user': options.userId },
+            signal,
+          }),
+        );
+        // A revision the server no longer has cannot be kept, so asking again would not help.
+        if ((response.ok || response.status === 404) && this.keepRequests.get(slotId) === revision)
+          this.keepRequests.delete(slotId);
+      } catch {
+        // Offline: the next drain asks again, and the waiting saves still name the revision.
+      }
+    }
+  }
+
   protected scheduleRetry(delay: number): void {
     if (this.disposed || this.suspended) return;
     const at = this.now() + delay;
@@ -117,6 +145,7 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
       if (response.status === 422 && SaveClientBase.kept(entry.headers) !== undefined) {
         // The revision to keep is already gone from the server: saving must not stop over it.
         this.keptRevisions.delete(entry.slotId);
+        this.keepRequests.delete(entry.slotId);
         const current = await this.cloud.options.outbox.getPending(entry.key);
         if (current) {
           delete current.headers['x-save-migrated-from'];
@@ -178,6 +207,7 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
     if (this.settings.mode === 'local' || this.suspended || this.disposed) return;
     if (this.draining) return this.draining;
     this.draining = this.exclusive(async () => {
+      await this.sendKeeps();
       const blocked = new Set<SaveSlotId>();
       for (const queued of await this.cloud.options.outbox.pending(this.scope())) {
         if (this.suspended || this.disposed) break;
@@ -202,6 +232,7 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
           this.scheduleRetry(entry.nextAttemptAt - this.now());
           continue;
         }
+        if (this.keepRequests.has(entry.slotId)) await this.sendKeeps();
         const result = await this.sendEntry(entry);
         if (result.state !== 'saved_cloud') blocked.add(entry.slotId);
       }

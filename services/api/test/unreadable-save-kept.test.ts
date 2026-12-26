@@ -63,7 +63,8 @@ class MemoryOutbox {
   close() {}
 }
 
-it('keeps the save the player started over from when the first new save meets a conflict', async () => {
+/** Two devices of one player on the real save routes; either can go offline. */
+async function world() {
   const deps = makeDeps();
   installUsers(deps, [
     { kind: 'user', userId: ids.user, email: 'player@example.test', platformRole: 'none', capability: 'player' },
@@ -80,16 +81,7 @@ it('keeps the save the player started over from when the first new save meets a 
     })
     .run();
   const { app } = await makeApp(deps);
-  const fetcher: typeof globalThis.fetch = async (path, init = {}) => {
-    const headers = new Headers(init.headers);
-    for (const [name, value] of Object.entries(asUser(ids.user))) headers.set(name, value);
-    const response = await app.request(String(path), { ...init, headers });
-    if (response.headers.get('content-encoding') !== 'gzip' || !response.body) return response;
-    return new Response(response.body.pipeThrough(new DecompressionStream('gzip')), {
-      status: response.status,
-      headers: response.headers,
-    });
-  };
+  const offline = new Set<string>();
   const device = (deviceId: string) =>
     new SaveClient<{ at: number }>({
       baseUrl: '/api/v1',
@@ -100,12 +92,33 @@ it('keeps the save the player started over from when the first new save meets a 
       branchId: ids.branch,
       buildId: ids.build,
       outbox: new MemoryOutbox() as unknown as Outbox,
-      fetch: fetcher,
+      fetch: async (path, init = {}) => {
+        if (offline.has(deviceId)) throw new TypeError('offline');
+        const headers = new Headers(init.headers);
+        for (const [name, value] of Object.entries(asUser(ids.user))) headers.set(name, value);
+        const response = await app.request(String(path), { ...init, headers });
+        if (response.headers.get('content-encoding') !== 'gzip' || !response.body) return response;
+        return new Response(response.body.pipeThrough(new DecompressionStream('gzip')), {
+          status: response.status,
+          headers: response.headers,
+        });
+      },
       onlineTarget: new EventTarget(),
     });
-  const save = (at: number) => ({ saveSchemaVersion: 1, data: { at }, reason: 'interval' as const });
-  const a = device(ids.a);
-  const b = device(ids.b);
+  return { a: device(ids.a), b: device(ids.b), offline };
+}
+
+const save = (at: number) => ({ saveSchemaVersion: 1, data: { at }, reason: 'interval' as const });
+
+/** Enough saves from the other device to prune any revision nothing keeps. */
+async function manySaves(b: SaveClient<{ at: number }>, from: number, to: number) {
+  await b.lease(true);
+  for (let revision = from; revision <= to; revision++)
+    expect((await b.put('auto', save(revision), { ifMatch: revision - 1 })).state).toBe('saved_cloud');
+}
+
+it('keeps the save the player started over from when the first new save meets a conflict', async () => {
+  const { a, b } = await world();
   try {
     // Revision 1 is the save this device could not open.
     await a.lease(true);
@@ -116,15 +129,29 @@ it('keeps the save the player started over from when the first new save meets a 
 
     // Start over: the first new save is refused with a conflict.
     await a.lease(true);
-    a.keepRevision('auto', 1);
+    await a.keepRevision('auto', 1);
     expect((await a.put('auto', save(0), { ifMatch: 1 })).state).toBe('conflict');
     expect(await a.acceptRecoveryCloud('auto', save(2), 2)).toBe(true);
     expect((await a.put('auto', save(0.5))).state).toBe('saved_cloud');
 
-    // Many more saves would prune any revision nothing keeps.
-    await b.lease(true);
-    for (let revision = 4; revision <= 12; revision++)
-      expect((await b.put('auto', save(revision), { ifMatch: revision - 1 })).state).toBe('saved_cloud');
+    await manySaves(b, 4, 12);
+    expect((await b.loadRevision('auto', 1)).data).toEqual({ at: 1 });
+  } finally {
+    a.dispose();
+    b.dispose();
+  }
+});
+
+it('keeps it when this device goes offline right after Start over and the other device saves many times (#4326)', async () => {
+  const { a, b, offline } = await world();
+  try {
+    await a.lease(true);
+    expect((await a.put('auto', save(1), { ifMatch: 0 })).state).toBe('saved_cloud');
+    await a.keepRevision('auto', 1);
+    offline.add(ids.a);
+    expect((await a.put('auto', save(0), { ifMatch: 1 })).state).toBe('queued');
+
+    await manySaves(b, 2, 10);
     expect((await b.loadRevision('auto', 1)).data).toEqual({ at: 1 });
   } finally {
     a.dispose();

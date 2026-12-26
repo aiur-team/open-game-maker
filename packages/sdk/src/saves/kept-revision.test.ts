@@ -42,7 +42,7 @@ it('names the kept revision on every save until one is stored', async () => {
   try {
     // An earlier offline save still waits, so the next ones queue behind it and fold into one.
     await put(client, 0);
-    client.keepRevision('auto', 3);
+    await client.keepRevision('auto', 3);
     for (const a of [1, 2, 3]) await put(client, a);
     const pending = await outbox.pending(scope);
     expect(pending.map((entry) => entry.headers['x-save-migrated-from'])).toEqual([undefined, '3']);
@@ -61,7 +61,7 @@ it('still names it after a conflict and a reopen, and stops once a save naming i
     return answer();
   };
   const first = await makeClient(fetch);
-  first.client.keepRevision('auto', 3);
+  await first.client.keepRevision('auto', 3);
   expect((await put(first.client, 1)).state).toBe('conflict');
   first.client.dispose();
   first.outbox.close();
@@ -84,12 +84,13 @@ it('still names it after a conflict and a reopen, and stops once a save naming i
 it('saves without it once the server no longer has that revision', async () => {
   const sent: Array<string | null> = [];
   const { client, outbox } = await makeClient(async (_, init = {}) => {
+    if (init.method === 'POST') return Response.json({ error: 'save_not_found' }, { status: 404 });
     const kept = new Headers(init.headers).get('x-save-migrated-from');
     sent.push(kept);
     return kept ? Response.json({ error: 'invalid_save' }, { status: 422 }) : Response.json({ revision: 4 });
   });
   try {
-    client.keepRevision('auto', 3);
+    await client.keepRevision('auto', 3);
     await put(client, 1);
     await vi.waitFor(async () => expect(await outbox.pending(scope)).toHaveLength(0));
     expect(sent).toEqual(['3', null]);
@@ -100,10 +101,34 @@ it('saves without it once the server no longer has that revision', async () => {
   }
 });
 
+it('asks the server to keep it first, and asks again before the next upload until it answers (#4326)', async () => {
+  const sent: string[] = [];
+  let online = false;
+  const { client, outbox } = await makeClient(async (url, init = {}) => {
+    if (!online) throw new TypeError('offline');
+    sent.push(`${init.method} ${String(url).replace('https://example.test/api/v1', '')}`);
+    return Response.json(init.method === 'POST' ? { kept: true } : { revision: 4 });
+  });
+  try {
+    await client.keepRevision('auto', 3);
+    await put(client, 1);
+    expect(sent).toEqual([]);
+    online = true;
+    await client.drain(true);
+    expect(sent).toEqual(['POST /games/game/saves/auto/revisions/3/keep', 'PUT /games/game/saves/auto']);
+    // Answered once: it is not asked again.
+    await put(client, 2, 4);
+    expect(sent.filter((request) => request.startsWith('POST'))).toHaveLength(1);
+  } finally {
+    client.dispose();
+    outbox.close();
+  }
+});
+
 it('ignores a slot that never had a cloud revision', async () => {
   const { client, outbox } = await makeClient();
   try {
-    client.keepRevision('auto', undefined);
+    await client.keepRevision('auto', undefined);
     await put(client, 0, 0);
     expect((await outbox.pending(scope))[0]?.headers['x-save-migrated-from']).toBeUndefined();
   } finally {
