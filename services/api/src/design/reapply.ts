@@ -15,6 +15,7 @@ import {
 import type { Sqlite } from '@ogm/db';
 import { reduce, reapply, type ReapplyInput, type ReapplyResult } from '@ogm/design-log';
 
+import { HttpError } from '../app/errors.js';
 import type { BaseDocSource } from './base-doc.js';
 import { EMPTY_BUILD_ID } from './snapshot.js';
 import { appendBuildSwitch, appendTransaction, readChain, StaleBaseRev } from './store.js';
@@ -31,6 +32,10 @@ export class ManifestInvalid extends Error {
     this.name = 'ManifestInvalid';
     this.buildId = buildId;
   }
+}
+
+export function invalidManifest(error: ManifestInvalid): HttpError {
+  return new HttpError(422, 'build_manifest_invalid', undefined, { buildId: error.buildId });
 }
 
 export class BuildNotFound extends Error {

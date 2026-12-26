@@ -12,6 +12,7 @@ import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import type { GameRow } from '../games/games.js';
 import { PublishedCard, storeCard } from '../games/published-card.js';
+import { keepReplacedDesign } from '../published-design/kept.js';
 import { releaseDesign } from '../published-design/store.js';
 import { cardOf } from './cards.js';
 
@@ -154,6 +155,7 @@ export function applyBundle(db: Db, bundle: PromotionBundle, now: Date): void {
     .values({ ...release, publishedAt: now.toISOString(), predecessorReleaseId: live ?? null })
     .onConflictDoNothing({ target: releases.id })
     .run();
+  keepReplacedDesign(db, id, { releaseId: release.id, buildId: build.id }, now);
   const design = { gameId: id, releaseId: release.id, buildId: build.id, designJson: bundle.design };
   db.insert(publishedDesigns).values(design).onConflictDoUpdate({ target: publishedDesigns.gameId, set: design }).run();
   if (bundle.card) storeCard(db, id, bundle.card);
