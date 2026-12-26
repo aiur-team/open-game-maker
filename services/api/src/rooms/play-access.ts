@@ -78,7 +78,8 @@ export async function endLostPlayingRooms(
       }
     };
     await Promise.all(Array.from({ length: Math.min(LOST_ROOM_PROBES, open.length) }, probe));
-  } catch {
+  } catch (error) {
     // A sweep that fails leaves the rooms open, as a relay that does not answer does.
+    deps.log({ event: 'lost-room-sweep-error', error: (error as Error).name });
   }
 }
