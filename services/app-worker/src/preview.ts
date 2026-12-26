@@ -2,7 +2,8 @@ export type PreviewLookup =
   | { kind: 'game'; id: string }
   | { kind: 'play'; ref: string }
   | { kind: 'join'; code: string }
-  | { kind: 'welcome'; code: string };
+  | { kind: 'welcome'; code: string }
+  | { kind: 'short'; code: string };
 
 export type LinkPreview = {
   kind: 'game' | 'play' | 'room';
@@ -38,6 +39,7 @@ const GAME_PATH = /^\/g\/([^/]+)(?:\/play)?\/?$/u;
 const PLAY_PATH = /^\/play\/([^/]+)\/?$/u;
 const BUILD_PATH = /^\/([^/]+)\/build\/[^/]+\/?$/u;
 const JOIN_PATH = /^\/(?:[^/]+\/)?join\/([^/]+)\/?$/u;
+const SHORT_PATH = /^\/s\/([^/]+)\/?$/u;
 const WELCOME_PATH = /^\/welcome\/?$/u;
 
 const STRIP_PROPERTY = /^(?:og:title|og:type|og:url|og:image(?::.*)?|og:video(?::.*)?)$/iu;
@@ -93,6 +95,11 @@ export function matchPreview(url: URL): PreviewLookup | undefined {
     const code = decodeSegment(join, 256);
     return code ? { kind: 'join', code } : undefined;
   }
+  const short = SHORT_PATH.exec(url.pathname)?.[1];
+  if (short) {
+    const code = decodeSegment(short, 256);
+    return code ? { kind: 'short', code } : undefined;
+  }
   if (WELCOME_PATH.test(url.pathname)) {
     const code = url.searchParams.get('invite');
     if (code && code.length <= 256 && !hasControlOrSpace(code)) return { kind: 'welcome', code };
@@ -100,7 +107,7 @@ export function matchPreview(url: URL): PreviewLookup | undefined {
   return undefined;
 }
 
-export const isCodeLookup = (lookup: PreviewLookup): boolean => lookup.kind === 'join' || lookup.kind === 'welcome';
+export const isCodeLookup = (lookup: PreviewLookup): boolean => 'code' in lookup;
 
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -189,8 +196,8 @@ function apiRequestFor(
   } else if (lookup.kind === 'play') {
     target.pathname = `/api/v1/link-preview/play/${encodeURIComponent(lookup.ref)}`;
   } else {
-    target.pathname = '/api/v1/link-preview/invite';
-    target.search = `?surface=${lookup.kind}`;
+    target.pathname = `/api/v1/link-preview/${lookup.kind === 'short' ? 'short' : 'invite'}`;
+    if (lookup.kind !== 'short') target.search = `?surface=${lookup.kind}`;
     headers.set('x-ogm-preview-code', lookup.code);
   }
   return { target, headers };

@@ -45,6 +45,14 @@ export function useBuildLink(slug: string, code: string) {
   });
 }
 
+export function useShortLink(code: string) {
+  return useQuery({
+    queryKey: ['short-link', code],
+    queryFn: () => api<{ path: string }>(`/short-links/${encodeURIComponent(code)}`),
+    ...codeRetries,
+  });
+}
+
 // 403 means the game exists but this visitor may not play it; 404 means the link points at nothing at all.
 export type PlayLinkDenial = 'coming_soon' | 'denied' | 'missing' | 'unavailable';
 
