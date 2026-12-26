@@ -39,33 +39,38 @@ export function sampleCatalogueAudio(
 }
 
 /**
- * The record "changed since the last pass" compares against: a selected asset that failed or was not reached keeps its
- * old fingerprint (or none), so the next run picks it again; every other asset is recorded as seen now.
+ * The record "changed since the last pass" compares against: a selected asset that failed or was not reached is left
+ * out, so the next run sees it as changed and picks it again; every other asset is recorded as seen now.
  */
 export function auditedAudioSnapshot(
   all: AudioTile[],
   selected: AudioTile[],
   passed: ReadonlySet<string>,
-  previous: Record<string, string> | undefined,
 ): Record<string, string> {
   const pending = new Set(selected.filter((tile) => !passed.has(tile.id)).map((tile) => tile.id));
   const result: Record<string, string> = {};
-  for (const tile of all) {
-    const value = pending.has(tile.id) ? previous?.[tile.id] : (tile.fingerprint ?? '');
-    if (value !== undefined) result[tile.id] = value;
-  }
+  for (const tile of all) if (!pending.has(tile.id)) result[tile.id] = tile.fingerprint ?? '';
   return result;
 }
 
-/** A sampled audit stops at its time limit and names what it left for the next run; a full audit has no limit. */
+/**
+ * A sampled audit stops at its time limit and names what it left for the next run; a full audit has no limit. Each audio
+ * category gets an equal share of the time left when it starts, so a long first category cannot starve the others.
+ */
 export class CatalogueAuditClock {
   readonly skipped: string[] = [];
   private readonly deadline: number;
+  private kindDeadline = Infinity;
+  private audioKindsLeft = 3;
   constructor(readonly full: boolean) {
     this.deadline = full ? Infinity : Date.now() + SAMPLE_MINUTES * 60_000;
   }
+  startAudioKind() {
+    const now = Date.now();
+    this.kindDeadline = now + (this.deadline - now) / Math.max(1, this.audioKindsLeft--);
+  }
   expired(what: string): boolean {
-    if (Date.now() < this.deadline) return false;
+    if (Date.now() < Math.min(this.deadline, this.kindDeadline)) return false;
     this.skipped.push(what);
     return true;
   }

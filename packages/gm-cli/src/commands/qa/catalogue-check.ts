@@ -204,6 +204,7 @@ export const command: GmCommand = {
           if (problem) throw new Error(problem);
           if (['Music', 'SFX', 'Voices'].includes(kind)) {
             stage = 'enumerating audio pages';
+            clock.startAudioKind();
             let pageNumber = 1;
             const allTiles = await catalogueAudioTiles(body, filter, async (cursor) => {
               ctx.out(`${kind}: loading page ${++pageNumber}`);
@@ -219,8 +220,7 @@ export const command: GmCommand = {
             });
             const tiles = clock.full ? allTiles : sampleCatalogueAudio(allTiles, previous[filter]);
             const passed = new Set<string>();
-            // Every detail screen asks for the same alternatives page. Reuse the verified response for that unfiltered
-            // first page (a collection's pack page still goes to the API) so the audit does not repeat it per tile.
+            // Every detail screen asks for the same unfiltered alternatives page; reuse it rather than ask per tile.
             const isListing = (url: URL) =>
               url.origin === new URL(app).origin && url.pathname === '/api/catalog/assets';
             await page.route(isListing, async (route) => {
@@ -309,7 +309,7 @@ export const command: GmCommand = {
             } finally {
               await page.unroute(isListing);
             }
-            snapshot[filter] = auditedAudioSnapshot(allTiles, tiles, passed, previous[filter]);
+            snapshot[filter] = auditedAudioSnapshot(allTiles, tiles, passed);
           }
           ctx.out(`${kind}: ${failures.length === failuresBeforeKind ? 'ok' : 'completed with failures'}`);
         } catch (error) {

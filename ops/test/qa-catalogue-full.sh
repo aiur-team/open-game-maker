@@ -21,4 +21,12 @@ set -e
 assert_eq 1 "$rc" 'a failing weekly run keeps its exit code'
 assert_grep 'weekly full catalogue check failed or needs retry (exit 1)' "$scratch/attention"
 assert_eq 2 "$(grep -c 'audit output' "$OGM_QA_ROOT"/catalogue/full-*.log)" 'both runs append to the weekly log'
+: > "$scratch/calls"
+set +e
+CATALOGUE_RC=3 "$repo/ops/bin/ogm-qa-catalogue-full" --repo "$repo"
+rc=$?
+set -e
+assert_eq 3 "$rc" 'an audit that never reaches a verdict reports its last exit code'
+assert_eq 3 "$(wc -l < "$scratch/calls")" 'an audit without a verdict is tried 3 times'
+assert_grep 'weekly full catalogue check failed or needs retry (exit 3)' "$scratch/attention"
 printf 'ok qa-catalogue-full\n'

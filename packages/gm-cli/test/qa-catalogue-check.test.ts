@@ -1,6 +1,7 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   auditedAudioSnapshot,
+  CatalogueAuditClock,
   catalogueAudioMedia,
   catalogueAudioTiles,
   catalogueBrowserInterrupted,
@@ -76,6 +77,34 @@ it('checks later audio pages and rejects a repeated cursor', async () => {
   ).rejects.toThrow('selected kind');
 });
 
+it('gives each audio category an equal share of the time left, and a full audit no limit', () => {
+  let now = 0;
+  const spy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+  try {
+    const clock = new CatalogueAuditClock(false);
+    clock.startAudioKind(); // Music: 100 s of the 300 s.
+    now = 99_000;
+    expect(clock.expired('Music')).toBe(false);
+    now = 100_000;
+    expect(clock.expired('Music 2-3 of 3')).toBe(true);
+    clock.startAudioKind(); // SFX: half of the 200 s left.
+    now = 199_000;
+    expect(clock.expired('SFX')).toBe(false);
+    now = 200_000;
+    expect(clock.expired('SFX 3-3 of 3')).toBe(true);
+    clock.startAudioKind(); // Voices: the last 100 s.
+    now = 299_000;
+    expect(clock.expired('Voices')).toBe(false);
+    expect(clock.report()).toContain('partial: the 5 min limit stopped it before Music 2-3 of 3, SFX 3-3 of 3');
+    const full = new CatalogueAuditClock(true);
+    full.startAudioKind();
+    now = 10 ** 12;
+    expect(full.expired('Music')).toBe(false);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
 it('samples across the listing and includes assets changed since the last pass', () => {
   const tiles = Array.from({ length: 100 }, (_, i) => ({ id: String(i), title: String(i), fingerprint: String(i) }));
   const previous = Object.fromEntries(tiles.map((tile) => [tile.id, tile.fingerprint]));
@@ -85,12 +114,11 @@ it('samples across the listing and includes assets changed since the last pass',
   expect(sampleCatalogueAudio(tiles, undefined)).toHaveLength(3);
 });
 
-it('records failed and unreached audio as unchanged-since-last-pass so the next run retries them', () => {
-  const tiles = ['a', 'b', 'c', 'd'].map((id) => ({ id, title: id, fingerprint: `${id}2` }));
-  const previous = { a: 'a1', b: 'b1', c: 'c1' };
-  // a passed, b failed or was cut off by the time limit, d is new and failed, c was not selected.
-  const next = auditedAudioSnapshot(tiles, [tiles[0]!, tiles[1]!, tiles[3]!], new Set(['a']), previous);
-  expect(next).toEqual({ a: 'a2', b: 'b1', c: 'c2' });
+it('leaves failed and unreached audio out of the last-pass record so the next run retries them', () => {
+  const tiles = ['a', 'b', 'c', 'd'].map((id) => ({ id, title: id, fingerprint: id }));
+  // a passed, b failed (unchanged since the last pass), d is new and was cut off by the time limit, c was not selected.
+  const next = auditedAudioSnapshot(tiles, [tiles[0]!, tiles[1]!, tiles[3]!], new Set(['a']));
+  expect(next).toEqual({ a: 'a', c: 'c' });
   expect(sampleCatalogueAudio(tiles, next, 0).map((tile) => tile.id)).toEqual(['b', 'd']);
 });
 

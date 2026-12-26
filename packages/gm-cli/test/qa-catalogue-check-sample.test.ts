@@ -25,7 +25,10 @@ afterEach(() => {
 const app = 'https://app.example.test';
 
 /** Ten audio assets per audio kind; returns the ids whose detail screen was opened. */
-function harness(root: string, bare?: string) {
+function harness(
+  root: string,
+  { bare, failing, collection }: { bare?: string; failing?: string; collection?: string } = {},
+) {
   writeFileSync(join(root, 'api.env'), `OGM_APP_ORIGIN=${app}\n`);
   writeFileSync(join(root, 'qa.env'), 'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=regular\n');
   writeFileSync(join(root, 'qa-health-owner.env'), 'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=owner\n');
@@ -58,11 +61,13 @@ function harness(root: string, bare?: string) {
       id: `${kind}-${i}`,
       title: `${kind} ${i}`,
       kind,
-      previews: `${kind}-${i}` === bare ? {} : { clip: 'c' },
+      previews: [bare, collection].includes(`${kind}-${i}`) ? {} : { clip: 'c' },
+      ...(`${kind}-${i}` === collection ? { cardType: 'collection' } : {}),
     }));
     return { ok: () => true, json: async () => ({ assets, nextCursor: null }) };
   };
   const opened: string[] = [];
+  const rows = new Map<string, unknown>(); // the track title each opened asset's page is expected to show
   let current = '';
   const control = { waitFor: vi.fn().mockResolvedValue(undefined), click: vi.fn() };
   const page = {
@@ -76,9 +81,17 @@ function harness(root: string, bare?: string) {
     }),
     waitForResponse: vi.fn(async () => {
       await Promise.resolve();
+      if (current === failing) return { ok: () => false, status: () => 404 };
       return { ok: () => true, json: async () => ({ id: current }) };
     }),
-    locator: () => ({ first: () => ({ filter: () => control }) }),
+    locator: () => ({
+      first: () => ({
+        filter: ({ hasText }: { hasText: unknown }) => {
+          rows.set(current, hasText);
+          return control;
+        },
+      }),
+    }),
     getByRole: () => control,
     waitForFunction: vi.fn(),
   };
@@ -94,7 +107,7 @@ function harness(root: string, bare?: string) {
     isConnected: () => true,
     close: vi.fn().mockResolvedValue(undefined),
   });
-  return { ctx, out, opened };
+  return { ctx, out, opened, rows };
 }
 
 it('samples 3 audio per category, then only changed ones, and --full checks everything', async () => {
@@ -146,10 +159,42 @@ it('stops a sampled audit at its time limit with a partial report, not a failure
 it('fails an audio asset without any preview at once, without opening it', async () => {
   const root = mkdtempSync(join(tmpdir(), 'qa-catalogue-sample-'));
   try {
-    const run = harness(root, 'sfx-0');
+    const run = harness(root, { bare: 'sfx-0' });
     expect(await command.run(run.ctx, [], {})).toBe(EXIT.failed);
     expect(run.opened).not.toContain('sfx-0');
     expect(run.out).toContain('SFX: opening audio 1 of 3 failed: sfx-0 has no audio preview (catalogue data)');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('opens a failed audio asset again on the next sampled run, even when it did not change', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'qa-catalogue-sample-'));
+  try {
+    expect(await command.run(harness(root).ctx, [], {})).toBe(EXIT.ok);
+    // music-4 is not one of the 3 spread samples; mark it changed so it is opened, and let it fail.
+    const path = join(root, 'catalogue', 'audio-snapshot.json');
+    const snapshot = JSON.parse(readFileSync(path, 'utf8')) as Record<string, Record<string, string>>;
+    snapshot.music!['music-4'] = 'changed';
+    writeFileSync(path, JSON.stringify(snapshot));
+    const failed = harness(root, { failing: 'music-4' });
+    expect(await command.run(failed.ctx, [], {})).toBe(EXIT.failed);
+    expect(failed.opened).toContain('music-4');
+    const again = harness(root);
+    expect(await command.run(again.ctx, [], {})).toBe(EXIT.ok);
+    expect(again.opened).toContain('music-4');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('accepts any track row for a collection card and the exact title for a single sound', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'qa-catalogue-sample-'));
+  try {
+    const run = harness(root, { collection: 'music-0' });
+    expect(await command.run(run.ctx, [], {})).toBe(EXIT.ok);
+    expect(run.rows.get('music-0')).toEqual(/\S/);
+    expect(run.rows.get('music-9')).toBe('music 9');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
