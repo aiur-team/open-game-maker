@@ -186,7 +186,7 @@ export async function createRoomInvitation(
   deps: AppDeps,
   principal: UserPrincipal,
   roomId: string,
-  input: { email?: string },
+  input: { email?: string; short?: boolean },
   nowMs = Date.now(),
   origin = deps.config.appOrigin,
 ): Promise<{ url: string; expiresAt: string; code?: string }> {
@@ -204,7 +204,7 @@ export async function createRoomInvitation(
         { kind: 'room', email: input.email, gameId: room.gameId, roomId },
         { nowMs, ttlMs: ROOM_INVITE_TTL_MS, delivery: 'link' },
       )
-    : openRoomShare(deps, room, nowMs, ROOM_INVITE_TTL_MS);
+    : openRoomShare(deps, room, nowMs, ROOM_INVITE_TTL_MS, input.short);
   const base = origin.replace(/\/$/, '');
   if ('token' in created) return { url: `${base}/join/${created.token}`, expiresAt: created.expiresAt };
   return { url: `${base}${created.path}`, code: created.code, expiresAt: created.expiresAt };

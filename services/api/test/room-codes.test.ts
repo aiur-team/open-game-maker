@@ -74,10 +74,10 @@ describe('room codes and links', () => {
       status: 429,
       code: 'invite_rate_limited',
     });
-    const last = await createRoomInvitation(deps, owner, 'room-101', {}, nowMs);
+    const last = await createRoomInvitation(deps, owner, 'room-101', { short: true }, nowMs);
     expect(isFitShortCode(last.code!)).toBe(true);
     expect(last.url).toBe(`${deps.config.appOrigin}/castle-game/join/${last.code}`);
-    await expect(createRoomInvitation(deps, owner, 'room-101', {}, nowMs)).resolves.toEqual(last);
+    await expect(createRoomInvitation(deps, owner, 'room-101', { short: true }, nowMs)).resolves.toEqual(last);
   });
 
   it('leads a link made on a preview to that preview, and any other to the public app', async () => {
@@ -160,7 +160,7 @@ it('keeps the four digits and the long link of a room that was shared before', a
     .run();
   for (const reference of ['0123', 'the-long-token-of-it'])
     await expect(joinRoom(deps, member, reference, nowMs)).resolves.toMatchObject({ roomId: 'room-1' });
-  await expect(createRoomInvitation(deps, owner, 'room-1', {}, nowMs)).resolves.toMatchObject({
+  await expect(createRoomInvitation(deps, owner, 'room-1', { short: true }, nowMs)).resolves.toMatchObject({
     code: '0123',
     url: `${deps.config.appOrigin}/castle-game/join/0123`,
   });
@@ -211,4 +211,24 @@ it('draws another code when an open room has the first one', async () => {
   draw('12bc34');
   draw('56df78');
   expect((await createRoomInvitation(deps, owner, 'room-2', {}, nowMs)).code).toBe('56df78');
+});
+
+// The API goes out before the app, and the app that is live then knows only `/join/<token>`.
+it('gives an app that asks for no short link the long one, which opens the same room', async () => {
+  const deps = setup();
+  deps.db.insert(schema.rooms).values(room('room-1')).run();
+  const { app } = await makeApp(deps);
+  const share = async (query: string) => {
+    const answer = await app.request(`/api/v1/rooms/room-1/invites${query}`, {
+      method: 'POST',
+      headers: { ...asUser(owner.userId), 'content-type': 'application/json' },
+      body: '{}',
+    });
+    return (await answer.json()) as { url: string; code: string };
+  };
+  const [long, short] = [await share(''), await share('?link=short')];
+  expect(short.code).toBe(long.code);
+  expect(new URL(short.url).pathname).toBe(`/castle-game/join/${short.code}`);
+  expect(new URL(long.url).pathname).toMatch(/^\/join\/[\w-]{22}$/u);
+  await expect(joinRoom(deps, member, long.url.split('/').at(-1)!)).resolves.toMatchObject({ roomId: 'room-1' });
 });

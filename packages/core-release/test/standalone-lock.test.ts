@@ -11,6 +11,7 @@ import { expect, it } from 'vitest';
 import { diagnose } from '../src/diagnose.js';
 import { DEFAULT_SCOPE, registryProfile } from '../src/profile.js';
 import { integrityOf } from '../src/publish.js';
+import { coreVersion } from '../src/version.js';
 import { coreReleaseSetText, releasedSpecifier } from '../src/release-set.js';
 import { verifyStandaloneVendoredLock } from '../src/standalone-lock.js';
 import { applySwitch, planSwitch } from '../src/switch.js';
@@ -66,48 +67,56 @@ async function writeGame(dir: string, dependencies: Record<string, string>): Pro
   );
 }
 
-it('verifies and builds a clean standalone vendored closure against the exact tarball bytes', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'vendored-core-fixture-'));
-  try {
-    const relative = `vendor/core/${old.slice(0, 12)}`;
-    await mkdir(join(dir, relative), { recursive: true });
-    const paths = [`${relative}/sdk.tgz`, `${relative}/contracts.tgz`];
-    const archives = await Promise.all(
-      paths.map(async (file, index) => {
-        const source = sources[index]!;
-        const bytes = await pack(dir, join(dir, file), source, oldVersion);
-        return [source, { file, integrity: integrityOf(bytes), bytes: bytes.length, version: oldVersion }] as const;
-      }),
-    );
-    const pin = { v: 1, core: { sha: old, packages: Object.fromEntries(archives) } };
-    await writeJson(join(dir, 'vendor/core.json'), pin);
-    await writeJson(join(dir, relative, 'core.json'), pin);
-    await writeGame(dir, Object.fromEntries(sources.map((source, index) => [source, `file:${paths[index]}`])));
-    await runPnpm(dir, [
-      'install',
-      '--offline',
-      '--lockfile-only',
-      '--ignore-scripts',
-      '--store-dir',
-      join(dir, '.store'),
-    ]);
+it.each([
+  [old, oldVersion],
+  /* A merge commit CI could not verify: all digits after a leading 0 (#4021). */
+  ['004297766747fb2e2a424099d8f4ad04925b8ccb', coreVersion('0.0.0', '004297766747fb2e2a424099d8f4ad04925b8ccb')],
+])(
+  'verifies and builds a standalone vendored closure of core %s',
+  async (old, oldVersion) => {
+    const dir = await mkdtemp(join(tmpdir(), 'vendored-core-fixture-'));
+    try {
+      const relative = `vendor/core/${old.slice(0, 12)}`;
+      await mkdir(join(dir, relative), { recursive: true });
+      const paths = [`${relative}/sdk.tgz`, `${relative}/contracts.tgz`];
+      const archives = await Promise.all(
+        paths.map(async (file, index) => {
+          const source = sources[index]!;
+          const bytes = await pack(dir, join(dir, file), source, oldVersion);
+          return [source, { file, integrity: integrityOf(bytes), bytes: bytes.length, version: oldVersion }] as const;
+        }),
+      );
+      const pin = { v: 1, core: { sha: old, packages: Object.fromEntries(archives) } };
+      await writeJson(join(dir, 'vendor/core.json'), pin);
+      await writeJson(join(dir, relative, 'core.json'), pin);
+      await writeGame(dir, Object.fromEntries(sources.map((source, index) => [source, `file:${paths[index]}`])));
+      await runPnpm(dir, [
+        'install',
+        '--offline',
+        '--lockfile-only',
+        '--ignore-scripts',
+        '--store-dir',
+        join(dir, '.store'),
+      ]);
 
-    await verifyStandaloneVendoredLock(dir, old);
-    await runPnpm(dir, [
-      'install',
-      '--offline',
-      '--frozen-lockfile',
-      '--ignore-scripts',
-      '--store-dir',
-      join(dir, '.store'),
-    ]);
-    expect((await runPnpm(dir, ['run', 'build'])).stdout).toContain(`${oldVersion} ${oldVersion}`);
-    await writeFile(join(dir, paths[0]!), 'different bytes');
-    await expect(verifyStandaloneVendoredLock(dir, old)).rejects.toThrow('integrity does not match the bytes');
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-}, 90_000);
+      await verifyStandaloneVendoredLock(dir, old);
+      await runPnpm(dir, [
+        'install',
+        '--offline',
+        '--frozen-lockfile',
+        '--ignore-scripts',
+        '--store-dir',
+        join(dir, '.store'),
+      ]);
+      expect((await runPnpm(dir, ['run', 'build'])).stdout).toContain(`${oldVersion} ${oldVersion}`);
+      await writeFile(join(dir, paths[0]!), 'different bytes');
+      await expect(verifyStandaloneVendoredLock(dir, old)).rejects.toThrow('integrity does not match the bytes');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+  90_000,
+);
 
 it('switches prior registry aliases and verifies a frozen offline build from freshly seeded package bytes', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'registry-core-fixture-'));

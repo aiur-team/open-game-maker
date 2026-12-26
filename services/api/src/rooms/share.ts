@@ -9,7 +9,7 @@ import { hashOf } from '../invites/tokens.js';
 import { newShortCode } from '../short-codes/codes.js';
 
 function shareToken(deps: AppDeps, invitationId: string): string {
-  // The long token of the links before the short codes. The version before still hands it out for a room shared here.
+  // The long token of a room's link, made again from its id instead of stored.
   return createHmac('sha256', deps.config.roomGrantSecret)
     .update(`room-share:${invitationId}`)
     .digest()
@@ -22,6 +22,7 @@ export function openRoomShare(
   room: typeof schema.rooms.$inferSelect,
   nowMs: number,
   ttlMs: number,
+  short = false,
 ): { path: string; code: string; expiresAt: string } {
   const createdAt = new Date(nowMs).toISOString();
   const share = deps.db.transaction(
@@ -38,6 +39,7 @@ export function openRoomShare(
 
       const existing = tx
         .select({
+          id: schema.invitations.id,
           code: schema.invitations.roomCode,
           expiresAt: schema.invitations.expiresAt,
         })
@@ -45,7 +47,7 @@ export function openRoomShare(
         .where(and(eq(schema.invitations.roomId, room.id), isNotNull(schema.invitations.roomCode)))
         .get();
       if (existing?.code) {
-        return { code: existing.code, expiresAt: existing.expiresAt };
+        return { id: existing.id, code: existing.code, expiresAt: existing.expiresAt };
       }
 
       const code = newShortCode(
@@ -72,14 +74,17 @@ export function openRoomShare(
           createdAt,
         })
         .run();
-      return { code, expiresAt };
+      return { id, code, expiresAt };
     },
     { behavior: 'immediate' },
   );
+  const { id, code, expiresAt } = share;
+  // An app from before the short links does not ask for one, and could not open it.
+  if (!short) return { code, expiresAt, path: `/join/${shareToken(deps, id)}` };
   const game = deps.db
     .select({ slug: schema.games.slug })
     .from(schema.games)
     .where(eq(schema.games.id, room.gameId))
     .get();
-  return { ...share, path: game?.slug ? gameJoinPath(game.slug, share.code) : `/join/${share.code}` };
+  return { code, expiresAt, path: game?.slug ? gameJoinPath(game.slug, code) : `/join/${code}` };
 }

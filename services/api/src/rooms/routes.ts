@@ -141,7 +141,7 @@ const routes = new Hono<ApiBindings>()
         c.get('deps'),
         principal,
         c.req.param('roomId'),
-        await parseBody(c, invitationBody),
+        { ...(await parseBody(c, invitationBody)), short: c.req.query('link') === 'short' },
         undefined,
         appPageOrigin(c.get('deps').config, c.req.raw),
       ),

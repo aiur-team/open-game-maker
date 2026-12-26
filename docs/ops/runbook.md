@@ -956,6 +956,18 @@ pictures on the games Worker. [Deploy the Worker](asset-cdn.md#deploy-the-games-
 cards, or production lists pictures that the Worker does not know. `published_card_failed` in the studio's log names a game
 whose card could not be made.
 
+The picture for shared links is on the card too: the thumbnail with the logo, flattened. The studio makes it from the
+build's own files, under an address made from its content. To bring a change in how it is drawn (`LINK_PICTURE_VERSION`)
+to the games that are already live:
+
+1. Put this host's stack on a commit with the change, install and build it.
+2. `systemctl --user restart ogm-api`. Production's own API needs no deploy, and no game a promotion.
+3. About seven minutes later (a minute each for the card and the list, five for the cached answer), check that
+   `/api/v1/link-preview/game/<id>` on production names a new `image`.
+
+A game whose newest release was never promoted keeps its old picture until `gm promote <game>`, and `--rollback` brings
+back the picture of that version. Chats that already show the old picture keep it.
+
 ### Rehearse the whole delivery
 
 `ops/bin/ogm-delivery-dry-run` runs production's delivery on one machine, with stand-ins for Cloudflare and Railway: a
@@ -1721,6 +1733,16 @@ a normal update completes.
 After a web or API deployment, an operator with a signed-in admin account opens `/admin/users` and confirms the user list loads.
 If the session predates agent proof, sign in again and confirm the browser returns to Users. Do not invite users or
 change roles during the check.
+
+#### Short links (rooms, builds, sharing)
+
+1. The API (`ogm-railway-deploy`). It hands out `/<game>/join/<code>` only to an app that asks for it, so the live app
+   goes on with `/join/<token>` links. A six-character code can be typed only in the new app: do step 2 soon.
+2. The edge worker and the web app, which `ogm-app-deploy` ships together.
+3. The games that show the code, Blobs first.
+
+To go back, go in the opposite order. While the app or the API is from before the short links, codes and short links that
+somebody already sent do not work; `/join/<token>` and `?build=` links go on.
 
 ### Published screenshot evidence
 
