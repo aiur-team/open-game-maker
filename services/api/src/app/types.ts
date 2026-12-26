@@ -44,8 +44,9 @@ export interface AppDeps {
     gamesOrigin: string;
     /** Studio: the games Worker, for the pictures and trailers of the games list. */
     gamesCdnOrigin?: string;
-    commitInternalUrl: string;
-    commitServiceToken: string;
+    // Both unset in the prod role, which reaches no commit service.
+    commitInternalUrl?: string;
+    commitServiceToken?: string;
     gameTemplateRef: string;
     // The main instance repository, parsed from OGM_INSTANCE_REPO.
     instanceRepo: { owner: string; name: string };

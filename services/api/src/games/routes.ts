@@ -9,6 +9,7 @@ import { and, count, eq, inArray, lt, sql } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { publicResourceRoot } from '../app/browser-origins.js';
+import { commitService } from '../app/commit-service.js';
 import { HttpError } from '../app/errors.js';
 import { budgetAudience, refusalView } from '../budget/audience.js';
 import { sameSecret } from '../app/internal-auth.js';
@@ -34,9 +35,10 @@ import { editorGallery } from './editor-gallery.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
 import { directCardJson, listedCardMedia } from '../artifacts/card-media.js';
 import { authorizedGameById } from './authorize.js';
+import { requirePlayLink } from './play-link.js';
 import { gameStats } from './stats.js';
 import { assertGameListable, listedGameResponse } from './listing.js';
-import { assignSlug, findGameBySlugOrId } from './slug.js';
+import { assignSlug } from './slug.js';
 import { CommitServiceRepoProvisioner } from './repo-provisioner.js';
 import { createBody, patchBody } from './write-inputs.js';
 import { attachDraftAtCreate, draftGame } from '../game-creation/steps.js';
@@ -57,14 +59,13 @@ import { chooseGameLogo, logoImageResponse } from '../new-game/logos.js';
 export const prefix = '/api/v1';
 
 async function commitAuditIds(deps: AppDeps): Promise<string[]> {
+  const commit = commitService(deps);
+  if (!commit) throw new HttpError(503, 'create_audit_unavailable');
   try {
-    const response = await fetch(
-      `${deps.config.commitInternalUrl.replace(/\/$/u, '')}/internal/admin/games/failed-create-audits`,
-      {
-        headers: { 'x-ogm-internal': deps.config.internalToken, 'x-ogm-service': 'commit' },
-        signal: AbortSignal.timeout(10_000),
-      },
-    );
+    const response = await fetch(`${commit.baseUrl}/internal/admin/games/failed-create-audits`, {
+      headers: { 'x-ogm-internal': deps.config.internalToken, 'x-ogm-service': 'commit' },
+      signal: AbortSignal.timeout(10_000),
+    });
     if (!response.ok) throw new Error('audit lookup failed');
     const body = (await response.json().catch(() => null)) as { gameIds?: unknown } | null;
     if (!Array.isArray(body?.gameIds) || body.gameIds.some((id) => typeof id !== 'string'))
@@ -117,12 +118,10 @@ export async function pruneFailedCreate(deps: AppDeps, id: string): Promise<bool
 }
 
 export function setup(deps: AppDeps): void {
-  deps.registry.repoProvisioner ??= new CommitServiceRepoProvisioner({
-    baseUrl: deps.config.commitInternalUrl,
-    token: deps.config.commitServiceToken,
-    instanceRepo: deps.config.instanceRepo,
-    templateRef: deps.config.gameTemplateRef,
-  });
+  const { instanceRepo, gameTemplateRef: templateRef } = deps.config;
+  const commit = commitService(deps);
+  if (commit)
+    deps.registry.repoProvisioner ??= new CommitServiceRepoProvisioner({ ...commit, instanceRepo, templateRef });
   deps.registry.gameResolver = async (id) => {
     const game = deps.db
       .select({ ownerId: schema.games.ownerId, visibility: schema.games.visibility })
@@ -354,23 +353,7 @@ const routes = new Hono<ApiBindings>()
   })
   // Every shareable `/play/<ref>` link lands here: the current slug, a slug the game has outgrown, or its id.
   .get('/games/resolve/:ref', (c) => {
-    const game = findGameBySlugOrId(c.get('deps').db, c.req.param('ref'));
-    if (!game) throw new HttpError(404, 'game_not_found');
-    if (game.delistedAt !== null) throw new HttpError(404, 'game_not_found');
-    const current = c.get('principal');
-    if (game.test && current.kind === 'anonymous') throw new HttpError(404, 'game_not_found');
-    if (game.releaseState === 'coming_soon' && current.kind === 'anonymous') throw new HttpError(403, 'coming_soon');
-    const principal = requirePrincipal(c, ['user']);
-    if (!mayReachTestGame(game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
-    requireAuthorization(
-      authorize(actorFromPrincipal(principal), 'game.play', {
-        ownerId: game.ownerId,
-        visibility: game.visibility,
-        releaseState: game.releaseState,
-        granted: hasGameGrant(c.get('deps').db, game.id, principal.userId),
-        gameAccess: getGameAccess(c.get('deps').db, game.id, principal.userId),
-      }),
-    );
+    const { game } = requirePlayLink(c, c.req.param('ref'));
     return c.json({ game: gameResponse(game, c.get('deps').db) });
   })
   .post('/games/:id/play', (c) => {

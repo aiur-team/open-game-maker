@@ -1,24 +1,25 @@
-import { useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
 import {
   acquireLease,
   getDesignSnapshot,
   heartbeatLease,
   NO_BUILD_ID,
-  postTransaction,
   releaseLease,
   type DesignSnapshot,
   type ScenerySource,
 } from './api';
 import { designApi } from './design-api';
+import { firstScenery } from './first-scenery';
 import type { GameFrameController } from './frame';
 import { showDesign } from './frame-designs';
+import { keepEdits, leftEdits } from './kept-edits';
 import { LeaseController } from './lease';
 import { bootstrapScenery } from './scenery-bootstrap';
 import { editorSfx } from './sfx';
 import { createEditorSession, type EditorSessionState } from './session';
 import { connectTransactionStream } from './stream';
-import { toTransactionBody } from './transactions';
+import { soon } from './unsent-edits';
 
 type Adoption = { gameId: string; branch: string; snapshot: DesignSnapshot };
 type Options = {
@@ -52,6 +53,8 @@ export function useEditorSession({
   const [sessionStore, setSessionStore] = useState<StoreApi<EditorSessionState>>();
   const [sessionView, setSessionView] = useState<EditorSessionState>();
   const [editStartup, setEditStartup] = useState<EditorSessionState['saved']>();
+  /** The session before is done. */
+  const left = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     if (mode === 'edit' && role !== 'peer' && requestOnlySnapshot && gameId !== '') {
       let active = true;
@@ -91,7 +94,11 @@ export function useEditorSession({
     let editor: StoreApi<EditorSessionState> | undefined;
     const lease = new LeaseController({
       api: {
-        acquire: () => acquireLease(gameId, branch, sessionId),
+        acquire: async () => {
+          /* Its last edits need its lease. Without an answer they come with this session. */
+          await soon(left.current);
+          return acquireLease(gameId, branch, sessionId);
+        },
         heartbeat: (token, signal) => heartbeatLease(gameId, branch, sessionId, token, signal),
         release: (token) => releaseLease(gameId, branch, sessionId, token),
       },
@@ -118,32 +125,21 @@ export function useEditorSession({
           return;
         }
         if (!result.ok) return;
-        let initial = snapshot;
-        if (snapshot.buildId === NO_BUILD_ID) {
-          initial = await getDesignSnapshot(gameId, branch);
-          if (initial.buildId !== NO_BUILD_ID) {
-            if (active) setAdopted({ gameId, branch, snapshot: initial });
-            return;
-          }
-          const intent = await bootstrapScenery(initial.doc, source!.scene);
-          if (intent) {
-            const saved = await postTransaction(
-              gameId,
-              branch,
-              toTransactionBody(intent, {
-                baseRev: initial.rev,
-                leaseToken: result.lease.token,
-                baseBuildId: NO_BUILD_ID,
-                sessionId,
-              }),
-            );
-            if (!saved.ok) throw new Error('initial scenery could not be saved');
-            initial = { ...initial, rev: saved.rev, doc: intent.doc };
-          }
+        const { token } = result.lease;
+        let initial =
+          snapshot.buildId === NO_BUILD_ID ? await firstScenery(gameId, branch, source!, sessionId, token) : snapshot;
+        if (initial !== snapshot && initial.buildId !== NO_BUILD_ID) {
+          if (active) setAdopted({ gameId, branch, snapshot: initial });
+          return;
         }
+        const api = designApi(gameId, branch, lease);
+        /* Without an answer they stay on the device for the next time. */
+        const kept = await leftEdits(`${gameId}/${branch}`, token, initial.buildId, api).catch(() => undefined);
         if (!active) return;
+        if (kept) initial = kept.snapshot;
         frameRef.current?.applyDesign(initial.rev, initial.doc, []);
         editor = createSession(gameId, branch, sessionId, lease, initial, frameRef, false, () => active);
+        if (kept) editor.getState().resume(kept);
         setSessionStore(editor);
         setEditStartup(undefined);
         stream = connectTransactionStream({
@@ -161,8 +157,8 @@ export function useEditorSession({
     return () => {
       active = false;
       stream?.close();
-      editor?.getState().leave();
-      void lease.stop();
+      left.current = Promise.resolve(editor?.getState().leave());
+      void left.current.then(() => lease.stop());
       setSessionStore(undefined);
     };
   }, [activeSnapshot, requestOnlySnapshot, previewOnly, branch, gameId, mode, role, source, frameRef, setAdopted]);
@@ -192,7 +188,9 @@ function createSession(
     leaseToken: lease?.token ?? 0,
     snapshot,
     ephemeral: previewOnly,
-    isActive,
+    /* A session with a lease ends when it has left, and saves what it still can. */
+    isActive: lease ? undefined : isActive,
+    keep: lease?.token === undefined ? undefined : keepEdits(`${gameId}/${branch}`, lease.token),
     api: lease
       ? designApi(gameId, branch, lease)
       : {

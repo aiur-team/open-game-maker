@@ -16,6 +16,7 @@ import {
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { requireAssetsRoot } from '../../context.js';
 import { readLock } from '../../lock.js';
+import { assetFolders } from '../../asset-game-paths.js';
 import { resolveEntry, type Locations } from '../../resolve.js';
 import { gltfIo, readyMeshopt } from '../build/assets/gltf.js';
 import { handoffRefusals, inputSpec, pinInputs } from '../sprite-forge/lineage/inputs.js';
@@ -193,9 +194,10 @@ export const command: GmCommand = {
       throw new UsageError('a variant needs at least one --recolour or --prop', USAGE);
     }
 
-    const lock = await readLock(ctx.cwd);
+    const { metadata, files, prefix } = assetFolders(ctx.cwd);
+    const lock = await readLock(metadata);
     if (lock === null) throw new UsageError('no assets.lock.json here', `gm assets use ${args[0]}`);
-    const path = `assets/model/variants/${name}.glb`;
+    const path = `${prefix}assets/model/variants/${name}.glb`;
     if (lock.assets.some((entry) => entry.path === path)) {
       throw new UsageError(`${path} is already registered; variants are never overwritten`, `pick another --name`);
     }
@@ -204,7 +206,7 @@ export const command: GmCommand = {
     const propEntries = props.map((prop) => lockedGlb(lock, prop.id));
     const index = await loadIndex(requireAssetsRoot(ctx));
     const where: Locations = {
-      cwd: ctx.cwd,
+      cwd: files,
       assetsRoot: ctx.assetsRoot,
       blobRoot: ctx.blobRoot,
       collections: index.collections,
@@ -251,7 +253,7 @@ export const command: GmCommand = {
 
     /* A GLB holds one binary buffer; each merged prop brought its own. */
     await document.transform(unpartition());
-    const absolute = join(ctx.cwd, path);
+    const absolute = join(files, path);
     await mkdir(dirname(absolute), { recursive: true });
     const bytes = await gltfIo().writeBinary(document);
     await writeFile(absolute, bytes, { flag: 'wx' }).catch((error: unknown) => {
@@ -263,7 +265,7 @@ export const command: GmCommand = {
     let id: string;
     try {
       const made = { recoloured: recolours.length > 0, props: props.length };
-      id = await registerVariant(ctx, variantReceipt(inputs, path, bytes, made), flags.game);
+      id = await registerVariant({ ...ctx, cwd: files }, variantReceipt(inputs, path, bytes, made), flags.game);
     } catch (error) {
       await rm(absolute, { force: true });
       throw error;

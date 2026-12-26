@@ -128,7 +128,9 @@ export function installErrorCapture(): void {
 
 export function captureError(error: unknown, context: ErrorContext = {}, fallback = String(error)): void {
   const summary = summarise(error, fallback);
-  const where = [context.route, context.gameId ? `game ${context.gameId}` : undefined].filter(Boolean).join(' · ');
+  // The address of an invite or a short link holds its code.
+  const route = context.route?.replace(/(\/join\/|^\/s\/)[^/]+/u, '$1…');
+  const where = [route, context.gameId ? `game ${context.gameId}` : undefined].filter(Boolean).join(' · ');
   lastError = where ? { ...summary, message: `${where} — ${summary.message}` } : summary;
 
   if (context.route) {

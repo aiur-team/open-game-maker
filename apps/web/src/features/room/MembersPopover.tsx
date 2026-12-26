@@ -9,10 +9,13 @@ type MembersPopoverProps = {
   owner: boolean;
 };
 
+/** The list opens below its line, and on a phone held sideways that is below the menu's edge. */
+const show = (list: HTMLElement | null) => list?.scrollIntoView?.({ block: 'nearest' });
+
 export function MembersPopover({ members, onEnd, onKick, owner }: MembersPopoverProps) {
   const ordered = Object.values(members).sort((left, right) => left.playerIndex - right.playerIndex);
   return (
-    <GlassSheet className="members-popover" role="dialog" aria-label="Room members">
+    <GlassSheet ref={show} className="members-popover" role="dialog" aria-label="Room members">
       <ul>
         {ordered.map((member) => (
           <li key={member.userId}>

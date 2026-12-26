@@ -21,7 +21,11 @@ export function CatalogueDetail({
   children: ReactNode;
 }) {
   return (
-    <div className={`ogm-catalogue-detail ogm-board cat${overlay ? ' ogm-catalogue-detail-overlay' : ''}`}>
+    /* The boards are dark in every theme: a light theme's dark ink cannot be read on them (#3706). */
+    <div
+      className={`ogm-catalogue-detail ogm-board cat${overlay ? ' ogm-catalogue-detail-overlay' : ''}`}
+      data-ogm-theme="dark"
+    >
       <div className="glows" aria-hidden="true">
         <i />
         <i />

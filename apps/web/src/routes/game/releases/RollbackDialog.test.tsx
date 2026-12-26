@@ -24,6 +24,7 @@ const release: Release = {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -51,7 +52,7 @@ describe('RollbackDialog', () => {
     await act(async () => resolvePreview(json({ affectedSaves: 3 })));
 
     expect(await screen.findByText('3 saves will stop loading until you publish again.')).toBeVisible();
-    expect(confirm).toBeEnabled();
+    await waitFor(() => expect(confirm).toBeEnabled());
     fireEvent.click(confirm);
 
     await waitFor(() => expect(rolledBack).toHaveBeenCalledTimes(1));
@@ -59,6 +60,21 @@ describe('RollbackDialog', () => {
       '/api/v1/games/game/rollback',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ releaseId: 'release_old' }) }),
     );
+  });
+
+  it('leaves the second half of a double press without effect', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => json({ affectedSaves: 3 }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderDialog(vi.fn());
+
+    const confirm = screen.getByRole('button', { name: 'Roll back to 1.0.0' });
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(screen.getByText('3 saves will stop loading until you publish again.')).toBeVisible();
+    fireEvent.click(confirm);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(confirm).toBeEnabled();
   });
 });
 

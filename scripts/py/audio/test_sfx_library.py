@@ -160,6 +160,7 @@ class SonnissCardTests(unittest.TestCase):
         replay = self.command("--write")
         self.assertEqual(replay.returncode, 0, replay.stderr)
         self.assertEqual(json.loads(replay.stdout)["written"], 0)
+        self.assertEqual(json.loads(replay.stdout)["copies"], 0)
         self.assertEqual(clock.read_bytes(), old_card)
         self.assertEqual({path.name for path in self.pack.iterdir()}, {"v1", "pack.json", "collection.card.json", "cards", "listing.txt"})
 
@@ -211,7 +212,7 @@ class SonnissCardTests(unittest.TestCase):
         first = self.command("--write")
         self.assertEqual(first.returncode, 0, first.stderr)
         old_card = next((self.pack / "cards").rglob("*.card.json"))
-        original = old_card.read_bytes()
+        original = json.loads(old_card.read_text())
 
         self.wav("Library _/First sound.wav")
         self.wav("Library _/Second sound.wav")
@@ -219,8 +220,16 @@ class SonnissCardTests(unittest.TestCase):
         applied = self.command("--write")
         self.assertEqual(applied.returncode, 0, applied.stderr)
         self.assertEqual(json.loads(applied.stdout)["written"], 1)
-        self.assertEqual(old_card.read_bytes(), original)
-        self.assertEqual(len(list((self.pack / "cards").rglob("*.card.json"))), 2)
+        self.assertEqual(json.loads(applied.stdout)["copies"], 2)
+        updated = json.loads(old_card.read_text())
+        copy = updated["source"]["files"].pop()
+        self.assertEqual((copy["path"], copy["role"]), ("Library _/First sound.wav", "companion"))
+        self.assertEqual(updated, original)
+        cards = list((self.pack / "cards").rglob("*.card.json"))
+        self.assertEqual(len(cards), 2)
+        # A file no card lists is a separate, silent entry in the catalogue.
+        listed = {file["path"] for card in cards for file in json.loads(card.read_text())["source"]["files"]}
+        self.assertEqual(listed, {path.relative_to(self.extracted).as_posix() for path in self.extracted.rglob("*.wav")})
 
         replay = self.command("--write")
         self.assertEqual(replay.returncode, 0, replay.stderr)

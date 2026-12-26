@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { readLedger } from '../../ledger/index.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
 import { sweepPremises, type ChangedSince } from '../../plan/premises.js';
 
 const HELP = 'gm help plan premises';
@@ -72,7 +72,7 @@ export const command: GmCommand = {
     const report = sweepPremises({
       tickets,
       decisions: Array.isArray(page) ? page : page.decisions,
-      ledger: readLedger(gameDir(ctx.cwd, root)),
+      ledger: readLedger(gameMetadataDir(ctx.cwd, root)),
       changedSince: gitChangedSince(root),
     });
     ctx.out(JSON.stringify(report));

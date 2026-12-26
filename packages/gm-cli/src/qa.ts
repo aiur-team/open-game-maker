@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { captureFolders } from './capture-folders.js';
 import { UsageError, type FlagSpec, type GmContext } from './command.js';
 import { readLedger } from './ledger/index.js';
-import { gameDir, rethrowAmbiguousGame, workspaceRoot } from './outbox.js';
+import { gameMetadataDir, rethrowAmbiguousGame, workspaceRoot } from './outbox.js';
 import { niceCapture } from './commands/run/index.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
@@ -128,7 +128,7 @@ export function withGamesCacheBrowser<T>(ctx: GmContext, run: (browser: Browser)
 export function ledgerRules(ctx: GmContext): string[] {
   let dir: string;
   try {
-    dir = gameDir(ctx.cwd, workspaceRoot(ctx.cwd));
+    dir = gameMetadataDir(ctx.cwd, workspaceRoot(ctx.cwd));
   } catch (error) {
     rethrowAmbiguousGame(error);
     return [];

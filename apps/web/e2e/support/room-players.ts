@@ -58,6 +58,40 @@ export async function playsOn(page: Page, ticks = 30): Promise<void> {
   await expect.poll(() => inGame(page, ({ clock }) => clock.tick)).toBeGreaterThan(tick + ticks);
 }
 
+/** What a failed test needs to say: a player who never arrives can be stuck in the page, on the line or in the room. */
+const watched = new Map<Room, (() => Promise<string>)[]>();
+
+function watch(room: Room, userId: string, page: Page): void {
+  const events: string[] = [];
+  const note = (event: string) => events.push(event.slice(0, 200));
+  page.on('websocket', (socket) => {
+    note('line opened');
+    socket.on('close', () => note('line closed')).on('socketerror', (error) => note(`line failed: ${error}`));
+  });
+  page.on('pageerror', (error) => note(`error: ${error.message}`));
+  page.on('requestfailed', (request) =>
+    note(`failed: ${new URL(request.url()).pathname} ${request.failure()?.errorText ?? ''}`),
+  );
+  watched.get(room)?.push(async () => {
+    if (page.isClosed()) return `${userId}: page closed`;
+    const text = await page
+      .locator('body')
+      .innerText({ timeout: 2_000 })
+      .catch(() => '(no answer)');
+    const shown = text.replace(/\s+/g, ' ').slice(0, 300);
+    return `${userId}: ${new URL(page.url()).pathname} shows "${shown}"; ${events.slice(-20).join(', ')}`;
+  });
+}
+
+async function describeRoom(room: Room): Promise<string> {
+  const seats = [...room.state.seats].map(
+    ({ userId, connected, forfeited }) =>
+      `${userId || '-'}${connected ? ' connected' : ''}${forfeited ? ' forfeited' : ''}`,
+  );
+  const pages = await Promise.all((watched.get(room) ?? []).map((describe) => describe()));
+  return [`room seats: ${seats.join(' | ')}; connections: ${room.clients.length}`, ...pages].join('\n');
+}
+
 /** One second stands for the time that a seat waits. The pages' own clocks jump over the two minutes. */
 export async function withRoom(
   run: (room: Room, harness: Harness) => Promise<void>,
@@ -72,7 +106,15 @@ export async function withRoom(
       initialPhase: 'playing',
       maxPlayers,
     });
-    await run(room, harness);
+    watched.set(room, []);
+    try {
+      await run(room, harness);
+    } catch (error) {
+      console.error(`[room test] ${await describeRoom(room)}`);
+      throw error;
+    } finally {
+      watched.delete(room);
+    }
   } finally {
     await harness.testServer.shutdown();
   }
@@ -121,6 +163,7 @@ export async function openPlayer(
   const context = await browser.newContext({ baseURL });
   const newPage = async () => {
     const page = await context.newPage();
+    watch(room, userId, page);
     await page.clock.install();
     await installAuthRoutes(page, { signedIn: true });
     await installGameApi(page);
@@ -137,12 +180,24 @@ export async function openPlayer(
   return { userId, line, newPage, page: await newPage() };
 }
 
-/** Two minutes in another app, with the page asleep. In a page that stays awake all that time every retry fails. */
-export async function lookAway({ page, line, userId }: Player, room: Room): Promise<void> {
+/**
+ * Two minutes in another app, with the page asleep. In a page that stays awake all that time every retry fails. A match
+ * waits for him until all the `others` in it have ticked their own box to go on without him.
+ */
+export async function lookAway(
+  { page, line, userId }: Player,
+  room: Room,
+  others: readonly Page[] = [],
+): Promise<void> {
   await setHidden(page, true);
   // A match stops for everybody first.
   if (room.state.epoch !== '') await expect.poll(() => room.state.pausedAt).not.toBe(0);
   line.cut();
+  // A page whose clock has jumped may open its box too early, and the room refuses that tick.
+  const opens = Date.now() + 10_500;
+  if (others.length > 0) await expect.poll(() => Date.now()).toBeGreaterThan(opens);
+  // A click: the room answers before the box shows the tick, and with the last one the question goes away.
+  for (const other of others) await other.locator('.away-vote input:enabled').click({ timeout: 30_000 });
   await expect.poll(() => seated(room)).not.toContain(userId);
   for (let passed = 0; passed < 120; passed += 10) await page.clock.fastForward(10_000);
 }

@@ -212,7 +212,7 @@ For a dedicated non-owner QA creator, `gm qa review-e2e --creator-only` checks t
 and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the owner-only Command feed denies that
 creator and explicitly report owner verdicts unchecked; omit the flag for the full owner checks.
 `gm qa chat-e2e editor|game|new-game|ticket --sha <deployed sha>` checks a real preview reply, reloaded history and zero
-new jobs or tickets using the fixed QA maker. `game` opens Ask for a change from a published QA game's play menu, and
+new jobs or tickets using the fixed QA maker. `game` opens Ask for a change on a published QA game's Versions page, and
 `new-game` opens Talk. For a finished task, use `ticket --terminal-job <job-id|latest>` to check the Activity card and
 its own chat history; for one that has not finished, use `ticket --open-job <job-id|latest>` without `--game`. Add `--slow-reply` to `editor` or `game` to cut the send at the public app's 26-second limit.
 Add `--voice` to `editor`, `game` or `ticket --terminal-job` to check that private chat's Talk live call, completed speech
@@ -293,10 +293,12 @@ drawing 10 or more callbacks reports `inconclusive: host capture starvation` (ex
 call the game blank (#2260). Save writes (anything but `GET`/`HEAD`) are aborted so a check never overwrites a save, so the shell's
 "Save failed" toast in `menu.png` is expected. See the ops
 runbook for session provisioning and the hourly matrix.
-`gm qa catalogue-check [--app <origin>] [--browse-only]` verifies catalogue thumbnails and the Low poly pack filter in
-phone-sized WebKit with the QA owner session. Both modes require decoded images from the generated taxonomy
+`gm qa catalogue-check [--app <origin>] [--browse-only] [--full]` verifies catalogue thumbnails and the Low poly pack
+filter in phone-sized WebKit with the QA owner session. Both modes require decoded images from the generated taxonomy
 thumbnail route. The full audit records fallback covers as failures, checks the signed-in listings and samples audio
-playback, including items changed since the last successful audit. The post-deploy review hook queues the full audit
+playback: 3 items per category plus items changed since the last pass, stopping with a "partial" line (not a failure)
+after 5 minutes. `--full` plays every audio item with no time limit; `ogm-qa-catalogue-full.timer` runs it weekly. The
+post-deploy review hook queues the full audit
 after catalogue changes on the configured app origin.
 For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still

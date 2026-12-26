@@ -235,6 +235,7 @@ export const NetClientMessageSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('net.seat.request'), seat: seatIndex }),
   z.strictObject({ t: z.literal('match.pause.request'), away: z.boolean().optional() }),
   z.strictObject({ t: z.literal('match.resume.request') }),
+  z.strictObject({ t: z.literal('match.away.vote'), epoch: epochId, yes: z.boolean() }),
   z.strictObject({ t: z.literal('net.pause.ack'), epoch: epochId, tick }),
   z.strictObject({ t: z.literal('net.pause.late'), epoch: epochId, tick }),
   z.strictObject({ t: z.literal('net.pause.position'), epoch: epochId, tick }),
@@ -273,6 +274,14 @@ export const NetServerMessageSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('match.pause'), by: id, name: z.string().min(1).max(40) }),
   z.strictObject({ t: z.literal('match.resume'), at: nonNegativeInt }),
   z.strictObject({ t: z.literal('match.resumed') }),
+  /** Players who are missing from the match, and who of the others wants to go on without them from `opensAt` on. */
+  z.strictObject({
+    t: z.literal('match.away'),
+    epoch: z.string(),
+    away: z.array(z.strictObject({ userId: id, name: z.string() })),
+    voters: z.array(z.strictObject({ userId: id, name: z.string(), yes: z.boolean() })),
+    opensAt: nonNegativeInt,
+  }),
   z.strictObject({ t: z.literal('net.epoch.end'), epoch: epochId, tick }),
   netInputsPayloadSchema.extend({ t: z.literal('net.inputs') }),
   netStatePayloadSchema.extend({ t: z.literal('net.state') }),

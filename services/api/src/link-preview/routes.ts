@@ -2,21 +2,29 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 
 import type { ApiBindings, AppDeps } from '../app/types.js';
-import { clientIp, createRateLimiter } from '../auth/rate-limit.js';
-import { readPreviewImage, resolveGamePreview, resolveInvitePreview, type PreviewSurface } from './preview.js';
+import { clientIp } from '../auth/rate-limit.js';
+import {
+  createPreviewGuesses,
+  readPreviewImage,
+  resolveGamePreview,
+  resolveInvitePreview,
+  resolveShortLinkPreview,
+  type PreviewGuesses,
+  type PreviewSurface,
+} from './preview.js';
 
 export const prefix = '/api/v1/link-preview';
 
-const codeLimiters = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
+const codeLimiters = new WeakMap<AppDeps, PreviewGuesses>();
 
 export function setup(deps: AppDeps): void {
-  codeLimiters.set(deps, createRateLimiter(10));
+  codeLimiters.set(deps, createPreviewGuesses());
 }
 
-function limiterFor(deps: AppDeps): ReturnType<typeof createRateLimiter> {
+function limiterFor(deps: AppDeps): PreviewGuesses {
   let limiter = codeLimiters.get(deps);
   if (!limiter) {
-    limiter = createRateLimiter(10);
+    limiter = createPreviewGuesses();
     codeLimiters.set(deps, limiter);
   }
   return limiter;
@@ -53,6 +61,15 @@ const routes = new Hono<ApiBindings>()
       limiterFor(deps),
       c.req.raw,
     );
+    if (!preview) return previewNotFound(c);
+    c.header('cache-control', 'no-store');
+    return c.json(preview);
+  })
+  .get('/short', async (c) => {
+    // In a header for the same reason as an invite's code.
+    const deps = c.get('deps');
+    const code = c.req.header('x-ogm-preview-code');
+    const preview = await resolveShortLinkPreview(deps, code, clientIp(c.req.raw.headers), limiterFor(deps), c.req.raw);
     if (!preview) return previewNotFound(c);
     c.header('cache-control', 'no-store');
     return c.json(preview);
