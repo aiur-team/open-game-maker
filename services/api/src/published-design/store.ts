@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { type BaseDocSource, FsBaseDocSource, withBuildWasmRuntime } from '../design/base-doc.js';
 import { publishedSnapshotWithRelease } from '../design/published-snapshot.js';
+import { keepReplacedDesign } from './kept.js';
 
 /** What the studio's design route answers for a build, as prod serves it: the release's own design. */
 export async function releaseDesign(
@@ -41,6 +42,7 @@ export async function storePublishedDesigns(deps: AppDeps, source: BaseDocSource
       deps.db.transaction((tx) => {
         const live = tx.select({ id: schema.games.publishedReleaseId }).from(schema.games);
         if (live.where(eq(schema.games.id, gameId)).get()?.id !== releaseId) return;
+        keepReplacedDesign(tx, gameId, { releaseId, buildId }, new Date());
         tx.insert(schema.publishedDesigns)
           .values(row)
           .onConflictDoUpdate({ target: schema.publishedDesigns.gameId, set: row })

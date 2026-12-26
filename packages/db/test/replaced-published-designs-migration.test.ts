@@ -19,7 +19,8 @@ it('keeps the code before the kept designs working on the migrated schema', () =
       copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
     migrate({ sqlite, dir });
     sqlite.pragma('foreign_keys = OFF');
-    const live = "INSERT INTO published_designs (game_id, release_id, build_id, design_json) VALUES ('g', ?, ?, ?) ON CONFLICT (game_id) DO UPDATE SET release_id = excluded.release_id, build_id = excluded.build_id, design_json = excluded.design_json";
+    const live =
+      "INSERT INTO published_designs (game_id, release_id, build_id, design_json) VALUES ('g', ?, ?, ?) ON CONFLICT (game_id) DO UPDATE SET release_id = excluded.release_id, build_id = excluded.build_id, design_json = excluded.design_json";
     sqlite.prepare(live).run('r1', 'b1', '{"v":1}');
     expect(migrate({ sqlite }).applied).toContain(added);
     // The old promotion's upsert and the old route's read, as they were written before the new table.

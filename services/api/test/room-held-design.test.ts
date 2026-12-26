@@ -1,3 +1,6 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join as path } from 'node:path';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
@@ -7,7 +10,7 @@ import { storePublishedDesigns } from '../src/published-design/store.js';
 import { recordRoomEnded } from '../src/rooms/rooms.js';
 import { asUser } from './helpers.js';
 import { friend, host, stranger, world } from './room-build-fixture.js';
-import { designDoc, ids, publish } from './release-fixtures.js';
+import { designDoc, fixtureManifest, ids, publish } from './release-fixtures.js';
 
 /* #4303: a page that loads a room's build again (a reload, an invite, a return to the app) needs its design too. */
 
@@ -18,6 +21,11 @@ const HOUR = 3_600_000;
 async function released() {
   const made = await world();
   const { deps, source, app, clock, openRoom, join } = made;
+  // The studio's routes read each build's design from its files.
+  const files = path(deps.config.gamesRoot, ids.game, ids.build);
+  mkdirSync(path(files, 'design'), { recursive: true });
+  writeFileSync(path(files, 'design', 'design.json'), JSON.stringify(designDoc()));
+  writeFileSync(path(files, 'manifest.json'), JSON.stringify(fixtureManifest()));
   const prodDeps = { ...deps, config: { ...deps.config, gamesRoot: '/nonexistent' } };
   const prod = createApp(prodDeps);
   await scanRoutes(prod, { deps: prodDeps, role: 'prod' });
@@ -47,6 +55,28 @@ describe('the design of a build an open room holds (#4303)', () => {
         for (const release of [undefined, first])
           expect(await design(on, who, release)).toMatchObject({ buildId: ids.build, doc: designDoc() });
     for (const on of [app, prod]) expect(await design(on, stranger)).toBeTypeOf('number');
+    // No permit comes with it: a permit would let the player publish the replaced design for everybody, past the room.
+    expect(await design(app, friend)).not.toHaveProperty('snapshotPermit');
+  });
+
+  it("serves only the build's own last release, never another one by name", async () => {
+    const { deps, app, prod, design } = await released();
+    const other = deps.sqlite.prepare('SELECT id FROM releases WHERE build_id = ?').get(ids.build2) as { id: string };
+    for (const on of [app, prod]) expect(await design(on, friend, other.id)).toBeTypeOf('number');
+    // A newer design of the same build that goes live replaces the kept one instead of keeping both.
+    keepReplacedDesign(deps.db, ids.game, { releaseId: 'next-release', buildId: ids.build }, new Date());
+    expect(deps.sqlite.prepare('SELECT build_id FROM replaced_published_designs').all()).toEqual([
+      { build_id: ids.build2 },
+    ]);
+  });
+
+  it("sends nobody on to another game's room", async () => {
+    const { join, openRoom } = await world();
+    const invite = await openRoom();
+    const pin = (gameId: string, buildId: string) =>
+      `${invite}?gameId=${gameId}&branchId=${ids.main}&buildId=${buildId}`;
+    expect(await (await join(friend, pin('g_other', ids.build))).json()).toEqual({ error: 'room_game_mismatch' });
+    expect(await (await join(friend, pin(ids.game, ids.build2))).json()).toEqual({ error: 'room_pin_mismatch' });
   });
 
   it('is gone once the room ends, as the build is', async () => {
@@ -59,11 +89,13 @@ describe('the design of a build an open room holds (#4303)', () => {
     const { deps, prod, design } = await released();
     const kept = () => deps.sqlite.prepare('SELECT release_id FROM replaced_published_designs').all();
     expect(kept()).toHaveLength(1);
-    deps.sqlite.prepare('UPDATE replaced_published_designs SET replaced_at = ?').run(new Date(Date.now() - 25 * HOUR).toISOString());
+    deps.sqlite
+      .prepare('UPDATE replaced_published_designs SET replaced_at = ?')
+      .run(new Date(Date.now() - 25 * HOUR).toISOString());
     // The room still holds the build (it was replaced just now), but its kept design is past the hold.
     expect(await design(prod, friend)).toBeTypeOf('number');
     const live = deps.sqlite.prepare('SELECT published_release_id AS id FROM games').get() as { id: string };
-    keepReplacedDesign(deps.db, ids.game, live.id, new Date());
+    keepReplacedDesign(deps.db, ids.game, { releaseId: live.id, buildId: ids.build2 }, new Date());
     expect(kept()).toEqual([]);
   });
 });

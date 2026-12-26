@@ -7,7 +7,8 @@ import type { AppDeps } from '../app/types.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import type { GameRow } from '../games/games.js';
 import { releaseFailed } from '../releases/release-check-store.js';
-import type { BaseDocSource } from './base-doc.js';
+import { roomHoldsBuild } from '../rooms/room-build.js';
+import { type BaseDocSource, withBuildWasmRuntime } from './base-doc.js';
 
 export async function publishedSnapshotWithRelease(
   deps: AppDeps,
@@ -81,4 +82,29 @@ export async function publishedSnapshotForPlay(
 
 export async function publishedSnapshot(deps: AppDeps, source: BaseDocSource, gameId: string, buildId: string) {
   return (await publishedSnapshotWithRelease(deps, source, gameId, buildId)).design;
+}
+
+/**
+ * Studio: the released design of a replaced build for a player whose open room still holds it (#4303), under exactly
+ * the build's own rule (`roomHoldsBuild`). That rule vets the build's newest release, so only that one is served, and a
+ * build without a release has none: undefined, as for anybody the room does not hold it for.
+ */
+export async function roomHeldDesign(
+  deps: AppDeps,
+  source: BaseDocSource,
+  gameId: string,
+  buildId: string,
+  userId: string,
+  releaseId?: string,
+) {
+  if (!roomHoldsBuild(deps, gameId, buildId, userId)) return undefined;
+  const newest = deps.sqlite
+    .prepare<[string, string], { id: string }>(
+      'SELECT id FROM releases WHERE game_id = ? AND build_id = ? ORDER BY seq DESC LIMIT 1',
+    )
+    .get(gameId, buildId)?.id;
+  if (!newest || (releaseId !== undefined && releaseId !== newest)) return undefined;
+  const held = await publishedSnapshotWithRelease(deps, source, gameId, buildId, newest).catch(() => undefined);
+  // No snapshot permit: it would let a seated player publish a replaced design for everybody, past the room.
+  return held && withBuildWasmRuntime(source, gameId, { ...held.design, branchId: held.branchId });
 }
