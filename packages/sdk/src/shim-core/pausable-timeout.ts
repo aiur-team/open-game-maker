@@ -20,6 +20,19 @@ export function createPauseSource() {
   };
 }
 
+/** Paused while the page is hidden; never paused without a document. */
+export function pageHidden(): PauseSource {
+  const hidden = () => globalThis.document?.visibilityState === 'hidden';
+  return {
+    isPaused: hidden,
+    onChange(callback) {
+      const listener = () => callback(hidden());
+      globalThis.document?.addEventListener('visibilitychange', listener);
+      return () => globalThis.document?.removeEventListener('visibilitychange', listener);
+    },
+  };
+}
+
 /** Count only time when the owning host is not paused. */
 export function pausableTimeout(callback: () => void, milliseconds: number, source?: PauseSource): () => void {
   let remaining = milliseconds;
