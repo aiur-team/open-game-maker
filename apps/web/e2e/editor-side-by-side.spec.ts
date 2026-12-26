@@ -80,6 +80,21 @@ test('an asset goes into the message from the open catalogue', async ({ page }) 
   await expectInARow(page, 1280);
 });
 
+test('every chip shows whole in the 300px panel', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openShell(page, 'Goblin Cellar');
+  const { field, panel } = await parts(page);
+  await field.click();
+  await expect(panel).toBeVisible();
+  const row = panel.getByRole('group', { name: 'Subcategories' }).locator('.ab-facets');
+  const fit = await row.evaluate((node) => ({
+    chips: node.children.length,
+    wide: node.scrollWidth - node.clientWidth,
+  }));
+  expect(fit.chips).toBeGreaterThan(2);
+  expect(fit.wide, 'no chip runs out of the row').toBeLessThanOrEqual(0);
+});
+
 test('one pixel below 1200 the chat still takes the panel’s place', async ({ page }) => {
   await page.setViewportSize({ width: 1199, height: 800 });
   await openShell(page, 'Goblin Cellar');

@@ -179,3 +179,21 @@ for (const viewport of [
     });
   }
 }
+
+// #4246: WebKit may draw the window without its blur, so there its fill alone must hide the card behind.
+test('the window hides the page behind where WebKit draws no blur', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one engine is enough');
+  await (await openVersions(page, 'maker')).click();
+  const fill = await page.locator('.mf-versions-shade .mf-panel').evaluate((panel) => {
+    /* Chromium has no -webkit-backdrop-filter: put WebKit's rules in place, so the cascade still decides. */
+    for (const sheet of document.styleSheets)
+      for (let index = sheet.cssRules.length - 1; index >= 0; index -= 1) {
+        const rule = sheet.cssRules[index];
+        if (rule instanceof CSSSupportsRule && rule.conditionText.includes('-webkit-backdrop-filter'))
+          for (const inner of [...rule.cssRules].reverse()) sheet.insertRule(inner.cssText, index + 1);
+      }
+    return getComputedStyle(panel).backgroundColor;
+  });
+  /* An opaque colour has no alpha part. */
+  expect(fill).toMatch(/^(rgb|color|oklch)\([^/,]+(,[^,]+){0,2}\)$/u);
+});
