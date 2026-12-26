@@ -75,9 +75,8 @@ it.each([
   expect(body.join('')).toContain(fill);
 });
 
-/* The flat field takes the theme's ink, so a theme that lightens the field fill has to lighten this one too. */
-it('gives the flat field a fill of its own in every theme that changes the field fill', () => {
-  const tokens = readFileSync(resolve(root, 'glass-tokens.css'), 'utf8');
-  const fills = (name: string) => tokens.match(new RegExp(`--ogm-component-${name}:[^;]+;`, 'g'))?.length;
-  expect(fills('field-flat-fill')).toBe(fills('field-fill'));
+/* The flat field takes the theme's ink, so it takes the field fill that each theme sets to suit that ink. */
+it('fills the borderless field with the fill every theme sets', () => {
+  const body = rules.filter(({ selector }) => selector === '.ogm-glass-input.ogm-input-flat').map((rule) => rule.body);
+  expect(body.join('')).toContain('background: var(--ogm-component-field-fill)');
 });

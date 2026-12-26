@@ -427,7 +427,8 @@
 .ogm-glass-input.ogm-input-flat {
   border: 0;
   box-shadow: none;
-  background: var(--ogm-component-field-flat-fill);
+  /* The one field fill, which each theme sets to suit its ink (issue 3913). */
+  background: var(--ogm-component-field-fill);
 }
 textarea.ogm-glass-input {
   height: auto;
