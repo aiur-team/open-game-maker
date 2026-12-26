@@ -134,6 +134,7 @@ import { roomFacts } from './room-facts';
 import { replacePlayDocument, takeReloadedPlayId, trackPlayDocument } from './play-document';
 import { recordPlay } from './recordPlay';
 import { selectStartupSave, type StartupSaveOptions } from './startup-save';
+import { testCaptures } from './test-captures';
 import { captureSnapshot, failSnapshotOpen, markSnapshotOpen } from './play-snapshot';
 import { useSnapshotShareAction } from './use-snapshot-share-action';
 import { usePlayTelemetry } from './play-telemetry';
@@ -1523,10 +1524,7 @@ export function GameScreen({
       configurable: true,
       get: () => ({
         ...testStateRef.current,
-        captureReplay: () => frameRef.current?.captureReplay?.() ?? Promise.resolve(undefined),
-        captureSave: () => frameRef.current?.captureSave?.() ?? Promise.resolve(undefined),
-        verifyReplay: (replay: ReplayRecord) =>
-          frameRef.current?.verifyReplay?.(replay) ?? Promise.reject(new Error('game frame does not support replay')),
+        ...testCaptures(frameRef),
       }),
     });
     return () => {

@@ -4,8 +4,7 @@ import { join, relative, resolve, sep } from 'node:path';
 
 import { EXIT, qaAppOriginOrEmpty, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import { parseReplay } from '@gm/host';
-import type { ReplayRunnerResult } from '@gm/host';
+import { parseReplay, type ReplayRunnerResult } from '@gm/host';
 import {
   bootDeadlineFailure,
   changedShare,
@@ -28,7 +27,7 @@ import {
   tapErrorTail,
 } from '../../qa-play-check.js';
 import { ownControls } from '../../qa-play-controls.js';
-import { captureEarlierSave, RETURN_STEP, type EarlierSave } from '../../qa-play-return.js';
+import { captureEarlierSave, firstSteps, viewportLine, type ViewportState } from '../../qa-play-return.js';
 import { stateInputChange, type StateSample } from '../../qa-play-state.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
@@ -146,11 +145,7 @@ export const command: GmCommand = {
       if (result === EXIT.host || cleanup.stalled) break;
     }
     mkdirSync(out, { recursive: true });
-    const failures = results.flatMap((item) =>
-      (item.failures ?? []).map(
-        (line: string) => `${item.viewport}${item.path?.[0] === RETURN_STEP ? `, ${RETURN_STEP}` : ''}: ${line}`,
-      ),
-    );
+    const failures = results.flatMap((item) => (item.failures ?? []).map((line: string) => viewportLine(item, line)));
     const unchecked = results.flatMap((item) =>
       (item.unchecked ?? []).map((line: string) => `${item.viewport}: ${line}`),
     );
@@ -214,14 +209,6 @@ function validateArgs(ctx: Parameters<GmCommand['run']>[0], args: string[], flag
   if (webDist && !existsSync(join(webDist, 'index.html')))
     throw new UsageError('--web-dist has no index.html', 'gm help qa play-check');
 }
-
-/** What one viewport leaves for the next: portrait plays as a new player, landscape comes back to portrait's save. */
-type ViewportState = {
-  stalled: boolean;
-  priorGameFailure: boolean;
-  backstop?: number;
-  earlier?: EarlierSave;
-};
 
 async function runViewport(
   ctx: Parameters<GmCommand['run']>[0],
@@ -419,7 +406,7 @@ async function runViewport(
     bootMs: null,
     tryAgain: false,
     tapPath: manifest ? firstTapPath(manifest, flags.mode as string | undefined) : [],
-    steps: [],
+    steps: firstSteps(cleanup.earlier),
     tapPathDeclared: manifest
       ? typeof flags.mode === 'string'
         ? manifest.modes?.some((mode) => mode.id === flags.mode) === true
@@ -537,8 +524,7 @@ async function runViewport(
         else observedHostProblem ??= problem;
       });
     crashWatch = verify.watchReviewCrash(page, browser);
-    observation.peakJsHeapBytes = null;
-    observation.peakDecodedImageBytes = null;
+    observation.peakJsHeapBytes = observation.peakDecodedImageBytes = null;
     const sampleMemory = () => {
       if (memoryPending) return;
       memoryPending = verify
@@ -573,7 +559,6 @@ async function runViewport(
     const opened = Date.now();
     progress('opening the game');
     const opening = `${app}/g/${encodeURIComponent(gameId)}?test=1&build=${encodeURIComponent(buildId)}`;
-    if (cleanup.earlier) observation.steps!.push(RETURN_STEP);
     observation.steps!.push(typeof flags.mode === 'string' ? `open the game (mode ${flags.mode})` : 'open the game');
     // Page errors can identify a game failure during navigation, even if navigation itself does not complete.
     navigationStarted = true;
@@ -713,8 +698,7 @@ async function runViewport(
         const tapButton = page.locator('button[data-action]:visible:not([aria-disabled="true"])').first();
         const hostTap = releaseCheck && !stick && !key && (await tapButton.isVisible());
         const input: PlayInput = stick ? 'stick' : key ? 'key' : hostTap ? 'tap' : 'swipe';
-        observation.mouseSwipe = input === 'swipe';
-        observation.syntheticTouch = input === 'stick';
+        [observation.mouseSwipe, observation.syntheticTouch] = [input === 'swipe', input === 'stick'];
         const touchTarget = dpad ? right : stick ? moveStick : null;
         await keepState();
         if (input === 'key') await page.keyboard.down(key!);

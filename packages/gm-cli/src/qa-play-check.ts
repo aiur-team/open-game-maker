@@ -1,7 +1,6 @@
 import sharp from 'sharp';
 
 import { judgeScreens, type ScreenResult } from './qa-play-screens.js';
-import { earlierSaveAnswer, type EarlierSave } from './qa-play-return.js';
 import type { StateInputChange } from './qa-play-state.js';
 
 /** The fields of a hosted build's `manifest.json` the play check reads. */
@@ -12,8 +11,6 @@ export type PlayManifest = {
   modes?: { id?: string; label?: string; tap?: string }[];
   screens?: { id: string; tap: string; root?: boolean }[];
   playArea?: false | { tap?: string; directToPlay?: boolean };
-  /** The save fields that are a run in progress; the app drops them from an old save. */
-  comeBack?: { run?: string[] };
   controlBindings?: Record<string, string>;
   inputs?: {
     actions?: Record<string, string>;
@@ -151,8 +148,6 @@ export function gameApiAnswer(input: {
   title: string;
   doc: unknown;
   designRev?: number;
-  /** What this player saved on an earlier visit, if any. */
-  save?: EarlierSave;
   method: string;
   /** The path after `/api/v1/games/<gameId>`, without the query. */
   path: string;
@@ -176,8 +171,7 @@ export function gameApiAnswer(input: {
     };
   if (input.path === '/branches/main/design')
     return { status: 200, body: { rev: input.designRev ?? 1, buildId: input.buildId, doc: input.doc } };
-  const saved = earlierSaveAnswer(input.save, input.buildId, input.path);
-  if (saved !== undefined) return { status: 200, body: saved };
+  if (input.path === '/saves') return { status: 200, body: { slots: [] } };
   return { status: 404, body: { error: 'not_found' } };
 }
 
