@@ -6,6 +6,7 @@ import { api, ApiError } from '../../lib/api/client';
 import { awakeInterval } from '../../lib/awake';
 import { attachmentType } from './attachments';
 import { chatLimitLine } from './composer-errors';
+import { keptMessages } from './kept-messages';
 import { cancelJob, isTerminal } from './jobs';
 import { needsChatConfirmation } from './useChatConfirmation';
 
@@ -406,14 +407,24 @@ function gameThread({ gameId, branchId, taskJobId, viewerId }: ThreadScope) {
   const pending: PendingSends = new Map();
   // Stops asked for in this thread, by job: "stop" goes through the job's own stop path once.
   const stops = new Set<string>();
+  const kept = keptMessages(viewerId, JSON.stringify([gameId, branchId, taskJobId]));
   const store = createStore<ThreadState>()(() => ({
-    turns: [],
+    turns: kept.read().map(({ requestId, message, sentAt }): GameConversationTurn => ({
+      ...optimisticTurn(requestId, message, []),
+      sentAt,
+      delivery: 'failed',
+    })),
     after: 0,
     loading: true,
     historyError: false,
     accessDenied: false,
   }));
   const reload = historyReader(store, paths.history, viewerId, pending);
+  // Images cannot be kept, so a message with some is not: without them it would say something else.
+  store.subscribe(({ turns, accessDenied }) => {
+    if (accessDenied) return;
+    kept.keep(turns.filter((turn) => turn.seq === OPTIMISTIC_SEQ && !turn.attachments.length));
+  });
 
   // A stop cancels only work still running: an old stop in the history whose job finished, or that this sign-in can't
   // read, is left alone (no cancel, no sign-in redirect). A cancel that fails on the network or server is tried

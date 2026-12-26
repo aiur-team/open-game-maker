@@ -3,6 +3,7 @@ import type { MemberJob, VoiceTarget } from '@ogm/contracts';
 import { Chat } from '../../features/build-chat/Chat';
 import { GameConversation } from '../../features/build-chat/GameConversation';
 import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
+import { MessageDraft } from '../../features/build-chat/message-draft';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { usePanelNavigation } from '../../features/editor/panel-navigation';
 import { useSession } from '../../lib/api/session';
@@ -125,26 +126,29 @@ export function EditConversation({
     );
   }
   return (
-    <Chat
-      key={`${gameId}:${branchId}`}
-      draft={{ gameId, branchId, title }}
-      job={job}
-      ticketJob={ticketJob}
-      awaitingAdmittedJob={Boolean((admittedJobId && !job) || checkingJobs || jobsError)}
-      jobReadError={jobsError}
-      onRetryJobRead={retryJobs}
-      heading={false}
-      ticketHeaderVisible={chatOpen}
-      suspendLimitSheet={suspendEditorPortals}
-      onBack={() => {}}
-      onAdmitted={onAdmitted}
-      /* A send attempt counts as the creator's send, admitted or refused; the stream's copy may come later. */
-      onAttempt={onSent}
-      onMessages={onMessages}
-      showEditEstimate
-      composerReading={reading}
-      dictationTarget={dictationTarget}
-      conversationVoiceTarget={dictationTarget}
-    />
+    /* A message that did not go stays in the box through a reload. Without an account there is nobody to keep it for. */
+    <MessageDraft value={session?.user?.id && JSON.stringify([session.user.id, gameId, branchId])}>
+      <Chat
+        key={`${gameId}:${branchId}`}
+        draft={{ gameId, branchId, title }}
+        job={job}
+        ticketJob={ticketJob}
+        awaitingAdmittedJob={Boolean((admittedJobId && !job) || checkingJobs || jobsError)}
+        jobReadError={jobsError}
+        onRetryJobRead={retryJobs}
+        heading={false}
+        ticketHeaderVisible={chatOpen}
+        suspendLimitSheet={suspendEditorPortals}
+        onBack={() => {}}
+        onAdmitted={onAdmitted}
+        /* A send attempt counts as the creator's send, admitted or refused; the stream's copy may come later. */
+        onAttempt={onSent}
+        onMessages={onMessages}
+        showEditEstimate
+        composerReading={reading}
+        dictationTarget={dictationTarget}
+        conversationVoiceTarget={dictationTarget}
+      />
+    </MessageDraft>
   );
 }

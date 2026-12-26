@@ -200,7 +200,8 @@ function pastConversation({ saved, session }: PastAnswer, sessionId?: string): C
 
 function pastRequest({ saved, session, choice }: PastAnswer) {
   const draft = session?.review && commandCardDraft(session.review);
-  const verdict = draft
+  const picked = choice && choiceLabel(choice);
+  const judged = draft
     ? reviewOutcome(draft)
     : saved?.dislikes.some(({ reason }) => reason?.startsWith('Needs changes'))
       ? 'changes'
@@ -209,7 +210,7 @@ function pastRequest({ saved, session, choice }: PastAnswer) {
         : saved?.dislikes.length
           ? 'down'
           : undefined;
-  const picked = choice && choiceLabel(choice);
+  const verdict = picked === 'Needs changes' ? 'changes' : judged;
   const badge =
     verdict === 'up' && picked && !/^(?:[A-Z]|Option [A-Z]|Looks right|Approved)$/i.test(picked) ? (
       picked

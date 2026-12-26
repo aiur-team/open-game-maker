@@ -29,6 +29,8 @@ const render = (ui: ReactElement) =>
   });
 beforeEach(() => {
   api.mockReset();
+  // Unconfirmed messages are kept on the device; each case starts with none.
+  localStorage.clear();
   queryClient.clear();
 });
 const at = '2026-12-16T21:00:00.000Z';

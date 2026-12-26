@@ -21,7 +21,7 @@ function verdict(round: Round): string {
   return round.verdict === 'approved'
     ? 'Approved'
     : round.verdict === 'needs_work'
-      ? 'Needs work'
+      ? 'Needs changes'
       : round.verdict === 'kill'
         ? 'Stopped'
         : round.verdict === 'dismissed'

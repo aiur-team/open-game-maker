@@ -10,7 +10,7 @@ import type { StreamedChatMessage } from '../build-chat/stream';
 import { useCoreReviewCommands } from '../commands-inbox/commands';
 import { withoutLinks } from '../commands-inbox/review';
 import { CoreAnswerRow } from './CoreAnswerRow';
-import { choiceLabel } from './decision-choice';
+import { choiceLabel, choiceTone } from './decision-choice';
 import { HistoryCommandCard } from './HistoryCommandCard';
 import { commandSource, type CoreReviewCommand, type ReviewCommand } from './review-command';
 import type { ConversationTarget } from './review-conversation-target';
@@ -204,7 +204,7 @@ export function Message({
       data-optimistic={row?.optimistic || undefined}
     >
       {choice && (
-        <GlassStatus tone="done" title={choiceLabel(choice)}>
+        <GlassStatus tone={choiceTone(choice)} title={choiceLabel(choice)}>
           {choiceLabel(choice)}
         </GlassStatus>
       )}

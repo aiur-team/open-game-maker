@@ -7,6 +7,7 @@ import { withoutLinks, letterOf, isReviewDeck } from '../commands-inbox/review';
 import { CheckedPlayLink } from '../commands-inbox/review-play-gate';
 import { ReviewCard, type ReviewCardDraft } from './ReviewCard';
 import { commandCardDraft, commandCardItems } from './command-card-adapter';
+import { choiceTone } from './decision-choice';
 import { useCommandCardAnswer, type CommandAnswerCallbacks } from './useCommandCardAnswer';
 import { useReviewDictationTarget } from './useReviewDictationTarget';
 import { RUNG_LABEL, ReviewPhases } from './ReviewPhases';
@@ -132,7 +133,7 @@ export function ReviewHistoryRow({
         {choice &&
           (choice === 'Looks right' || choice === 'Approved' ? (
             <GlassReviewOutcome verdict="up" />
-          ) : choice === 'Needs changes' || choice === 'Needs work' ? (
+          ) : choiceTone(choice) === 'wait' ? (
             <GlassReviewOutcome verdict="changes" />
           ) : choice === 'Thumbs down' || choice === 'Stopped' ? (
             <GlassReviewOutcome verdict="down" />

@@ -35,7 +35,7 @@ it('keeps answered decisions and linked round verdicts when their versions are u
     'round:older',
   ]);
   expect(history.find((item) => item.id === 'answer:chosen')?.choice).toBe('Picked Blue');
-  expect(history.find((item) => item.id === 'round:older')?.choice).toBe('Needs work');
+  expect(history.find((item) => item.id === 'round:older')?.choice).toBe('Needs changes');
   expect(history[0]?.choice).toBeUndefined();
   expect(history.find((item) => item.id === 'round:older')?.summary).toBe('Round 1');
   expect(history[0]?.summary).toBe('Changed per notes');

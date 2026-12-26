@@ -34,6 +34,7 @@ export function ComposerAssetInput({
 }) {
   const assets = useChatAssets(draftKey);
   useKeptMessage(composer);
+  useFittedHeight(composer);
   const [open, setOpen] = useState(false);
   const [sendingTagsOnly, setSendingTagsOnly] = useState(false);
 
@@ -178,6 +179,27 @@ export function ComposerAssetInput({
       )}
     </>
   );
+}
+
+/**
+ * The composer sizes its text field when the text changes. A field whose width changes (the chat opens, the phone turns)
+ * wraps its draft anew, so it is measured again; otherwise the last lines stay cut off until the next key.
+ */
+function useFittedHeight(composer: RefObject<ComposerElement | null>) {
+  useLayoutEffect(() => {
+    defineComposer();
+    const input = composer.current?.shadowRoot?.querySelector('textarea');
+    if (!input || typeof ResizeObserver === 'undefined') return;
+    let width = input.clientWidth;
+    const resize = new ResizeObserver(() => {
+      if (input.clientWidth === width) return;
+      width = input.clientWidth;
+      input.style.height = 'auto';
+      if (input.scrollHeight) input.style.height = `${input.scrollHeight}px`;
+    });
+    resize.observe(input);
+    return () => resize.disconnect();
+  }, [composer]);
 }
 
 function canSendOnlyTags(element: ComposerElement): boolean {

@@ -12,9 +12,11 @@ import {
   preflightFailureLine,
   refusalLine,
   resultLine,
+  runningLine,
   settledConversationReply,
   useChatWork,
   workingLine,
+  type WorkingLine,
 } from './chat-work';
 import { startGameConversationVoice, type OpenGameVoice } from './game-conversation-voice';
 import { OWNER_ONLY_CHAT } from './game-conversation-flag';
@@ -115,6 +117,19 @@ export function GameConversation({
     startGameConversationVoice(sessionId, { send: sendVoice, observe }, callbacks, queries);
   const work = useChatWork(turns, viewerId);
   const working = workingLine(turns, work);
+  // Other work still running keeps a line of its own under the turn that started it, so each task opens.
+  const lastTurnOf = new Map(turns.map((turn) => [turn.jobId, turn]));
+  const stepFor = (line: WorkingLine) => (
+    <GlassChatStep
+      state="working"
+      live
+      role="status"
+      aria-label={line.title ? `${line.text} ${line.title}` : line.text}
+      onOpen={line.jobId && onOpenJob ? () => onOpenJob(line.jobId!) : undefined}
+    >
+      {line.text}
+    </GlassChatStep>
+  );
   const hasTurns = turns.length > 0;
   useEffect(() => {
     if (hasTurns) onHistory?.();
@@ -202,6 +217,7 @@ export function GameConversation({
         const title = turn.proposal?.plan.title ?? '';
         const job = turn.jobId ? work.get(turn.jobId) : null;
         const result = resultLine(job, title);
+        const running = turn === lastTurnOf.get(turn.jobId) ? runningLine(turns, turn, work) : undefined;
         // An admitted request may still fail its start checks. Wait for dispatch before promising work.
         const unsettled = awaitingWork(turn);
         const retryStart = unsettled && !turn.starting;
@@ -232,25 +248,22 @@ export function GameConversation({
                 <p>{refusalLine(turn.admissionError)}</p>
               </GlassChatMessage>
             )}
-            {result && (
-              <GlassChatMessage tone="agent" className="build-chat-row text agent">
-                <p>{result}</p>
-              </GlassChatMessage>
-            )}
+            {result &&
+              (job?.state === 'done' && onOpenJob ? (
+                /* Finished work opens from its line, as running work does. */
+                <GlassChatStep state="done" className="build-chat-row step" onOpen={() => onOpenJob(turn.jobId!)}>
+                  {result}
+                </GlassChatStep>
+              ) : (
+                <GlassChatMessage tone="agent" className="build-chat-row text agent">
+                  <p>{result}</p>
+                </GlassChatMessage>
+              ))}
+            {running && running.jobId !== working?.jobId && stepFor(running)}
           </Fragment>
         );
       })}
-      {working && (
-        <GlassChatStep
-          state="working"
-          live
-          role="status"
-          aria-label={working.title ? `${working.text} ${working.title}` : working.text}
-          onOpen={working.jobId && onOpenJob ? () => onOpenJob(working.jobId!) : undefined}
-        >
-          {working.text}
-        </GlassChatStep>
-      )}
+      {working && stepFor(working)}
     </Conversation>
   );
   // The task chat already supplies its own heading, tabs and section.

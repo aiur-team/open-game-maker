@@ -39,7 +39,7 @@ import { TicketConversation } from '../../features/worker-builds/TicketConversat
 import { commandReviewKey } from '../../features/worker-builds/review-row-key';
 import { readSessionCommands, scopedAnswerKey } from '../../features/worker-builds/useAnsweredReviews';
 import { sameDecision } from '../../features/worker-builds/useHistorySending';
-import { choiceLabel } from '../../features/worker-builds/decision-choice';
+import { choiceLabel, choiceTone } from '../../features/worker-builds/decision-choice';
 import './review-screen.css';
 
 // The short link the Executor pushes to the creator (#591): `/<slug>/review/<n>`, the game's slug and the Command's
@@ -342,7 +342,9 @@ function ReviewScreen({
         }
       >
         <div className="review-screen-body review-screen-steps">
-          {displayedChoice && <GlassStatus tone="done">{choiceLabel(displayedChoice)}</GlassStatus>}
+          {displayedChoice && (
+            <GlassStatus tone={choiceTone(displayedChoice)}>{choiceLabel(displayedChoice)}</GlassStatus>
+          )}
           {correctionStatus === 'failed' && <p role="alert">The change did not send. Try again.</p>}
           {nav?.prev}
           {/* A Command with no job answers through its game's own aiur, which cannot take a changed answer. */}
