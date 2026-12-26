@@ -5,7 +5,13 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import type { GameConversationAdapter } from '../src/game-conversation/adapter.js';
-import { APOLOGY, createHeadlessConversation, parseAnswer, revealsLogin } from '../src/game-conversation/headless.js';
+import {
+  APOLOGY,
+  buildPrompt,
+  createHeadlessConversation,
+  parseAnswer,
+  revealsLogin,
+} from '../src/game-conversation/headless.js';
 import {
   BackendFailed,
   BackendRefused,
@@ -432,5 +438,23 @@ describe('CLI transports with images', () => {
     expect([...(await readFile(join(codex.dir, 'seen')))]).toEqual([1, 2, 3]);
     const codexArgs = (await readFile(join(codex.dir, 'args'), 'utf8')).split('\n');
     expect(codexArgs[codexArgs.indexOf('view_image') - 1]).toBe('--disable');
+  });
+});
+
+describe('what was attached', () => {
+  it('keeps the version in the id of an asset', () => {
+    const reply = 'Adding t1:graveyard-kit/cross@5.0 and t1:castle/gate@ue-4.22.';
+    expect(parseAnswer(JSON.stringify({ reply }), edit)).toEqual({ reply });
+    expect(parseAnswer('{"reply":"Ask a.b+c@mail.example.com"}', edit)).toEqual({ reply: 'Ask [hidden]' });
+  });
+
+  it('is pointed out to the agent, with the open panel', () => {
+    const prompt = buildPrompt(
+      input({ message: 'Asset IDs: ["map/a/b"]\n\nTaller', view: { scene: 'scene-1', panel: 'map/crypt' } }),
+      { title: 'Game' },
+    );
+    expect(prompt).toContain('looking at scene "scene-1" in the panel "map/crypt"');
+    expect(prompt).toContain('"this one" means them');
+    expect(buildPrompt(input(), { title: 'Game' })).not.toContain('Asset IDs');
   });
 });

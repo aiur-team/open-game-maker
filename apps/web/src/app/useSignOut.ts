@@ -1,6 +1,5 @@
 import { useState } from 'react';
 
-import { resetChatAssetDrafts } from '../features/build-chat/asset-draft';
 import { resetReviewDrafts } from '../features/commands-inbox/drafts';
 import { signOut } from '../lib/api/auth';
 
@@ -12,7 +11,6 @@ export function useSignOut(onFailed: () => void) {
     setSigningOut(true);
     try {
       await signOut();
-      resetChatAssetDrafts();
       resetReviewDrafts();
     } catch {
       onFailed();

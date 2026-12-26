@@ -3,8 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { useCanvasView } from '../canvas-view';
 import { arenaCategories, asset, openEditor, stubAssets } from './place.testing';
+import { openScene, stubMap } from './scene.testing';
 
-const navigation = vi.hoisted(() => ({ chatDisabledReason: undefined as string | undefined }));
+const navigation = vi.hoisted(() => ({
+  chatDisabledReason: undefined as string | undefined,
+  inView: { current: undefined as { scene?: string; panel?: string } | undefined },
+}));
 vi.mock('../panel-navigation', async (original) => ({
   ...(await original<typeof import('../panel-navigation')>()),
   usePanelNavigation: () => navigation,
@@ -21,6 +25,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   navigation.chatDisabledReason = undefined;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   useCanvasView.setState({ places: new Map() });
 });
@@ -82,4 +88,12 @@ it('goes there as its approved asset, and not at all while the chat cannot chang
   navigation.chatDisabledReason = 'Only the owner can chat.';
   inView(await place(openEditor({ onAttachAssets }), 'Chief'));
   expect(message()).toBeNull();
+});
+
+it('tells the chat which scene and panel are open for as long as they are, by their ids alone', async () => {
+  stubMap();
+  const editor = await openScene({ scene: 'scene-1' });
+  expect(navigation.inView.current).toEqual({ scene: 'scene-1', panel: expect.stringMatching(/^map(\/[a-z]+)?$/u) });
+  editor.unmount();
+  expect(navigation.inView.current).toBeUndefined();
 });

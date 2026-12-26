@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { editorAssetDraftKey, readChatAssets, stageChatAssets } from '../../features/build-chat/asset-draft';
 import {
   AUTH_REQUEST_TIMEOUT_MS,
   authFetch,
@@ -26,6 +27,17 @@ afterEach(() => {
 });
 
 describe('auth client helpers', () => {
+  it('drops what waits attached in a chat with the account that signs out', async () => {
+    const key = editorAssetDraftKey('g_1', 'main');
+    stageChatAssets(key, [{ id: 'map/crypt/gravestone', name: 'Gravestone' }]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"success":true}', { headers: { 'content-type': 'application/json' } })),
+    );
+    await signOut();
+    expect(readChatAssets(key)).toEqual([]);
+  });
+
   it('sends the expected session ID with a Settings sign-out', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(
       async () => new Response(JSON.stringify({ success: true }), { headers: { 'content-type': 'application/json' } }),

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { MemberJob, VoiceTarget } from '@ogm/contracts';
+import { editorAssetDraftKey, useChatStagings } from '../../features/build-chat/asset-draft';
 import { Chat } from '../../features/build-chat/Chat';
 import { GameConversation } from '../../features/build-chat/GameConversation';
 import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
@@ -61,6 +62,13 @@ export function EditConversation({
   const { data: session } = useSession();
   const { chatOpen, chatVisible = chatOpen } = usePanelNavigation();
   const privateConversation = privateGameConversationEnabled();
+  // Something attached goes to the game's own chat, so a task open over it folds away.
+  const attached = useChatStagings(editorAssetDraftKey(gameId, branchId));
+  const attachedBefore = useRef(attached);
+  useEffect(() => {
+    if (privateConversation && attached > attachedBefore.current) onTasks?.(() => []);
+    attachedBefore.current = attached;
+  }, [privateConversation, attached, onTasks]);
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   const lastCompleted = useRef<string | undefined>(undefined);
   useEffect(() => {

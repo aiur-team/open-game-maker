@@ -138,7 +138,7 @@ it("files one ticket for the owner's change request with his words, the view and
   const request = {
     requestId: 'ask-1',
     message: 'Change this map: widen the road <here>',
-    view: { scene: 'Camp', category: 'art', still },
+    view: { scene: 'Camp', category: 'art', panel: 'map/crypt', still },
   };
   const sent = await post(conversation, request);
   expect(sent.status).toBe(200);
@@ -150,7 +150,7 @@ it("files one ticket for the owner's change request with his words, the view and
     body: expect.stringContaining('> Change this map: widen the road &lt;here>'),
   });
   const body = (create.mock.calls[0] as unknown as [string, { body: string }])[1].body;
-  expect(body).toContain('In view: scene `Camp`, category `art`');
+  expect(body).toContain('In view: scene `Camp`, category `art`, panel `map/crypt`');
   expect(body).toContain(`/blobs/sha256/${still.slice(7)}`);
 
   // A retried request and a history read reuse the ticket: no second ticket and no job.

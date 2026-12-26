@@ -20,6 +20,11 @@ export const EditorView = z
       .regex(/^[^\r\n<>]{1,120}$/u)
       .optional(),
     category: z.enum(['art', 'gameplay', 'sound']).optional(),
+    /** The editor panel beside the scene: the game's own category and chip ids. */
+    panel: z
+      .string()
+      .regex(/^[a-z][a-z0-9_-]{0,63}(?:\/[a-z][a-z0-9_-]{0,63})?$/u)
+      .optional(),
     still: z
       .string()
       .regex(/^sha256:[0-9a-f]{64}$/u)
@@ -85,6 +90,7 @@ function issueBody(turn: Turn, view: EditorView | undefined, origin: string): st
   const inView = [
     view?.scene ? `scene \`${view.scene.replace(/`/gu, "'")}\`` : null,
     view?.category ? `category \`${view.category}\`` : null,
+    view?.panel ? `panel \`${view.panel}\`` : null,
   ].filter(Boolean);
   return [
     words,

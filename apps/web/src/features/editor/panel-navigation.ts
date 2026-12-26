@@ -1,4 +1,7 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type RefObject } from 'react';
+
+/** What the creator has open in the editor: the map scene and the panel beside it, by their ids. */
+export type InView = { scene?: string; panel?: string };
 
 /** The workspace owns the chat sheet; the editor rail can toggle it without duplicating the sheet. */
 export const PanelNavigationContext = createContext<{
@@ -13,6 +16,8 @@ export const PanelNavigationContext = createContext<{
   openTask?(jobId: string): void;
   chatOpen: boolean;
   chatVisible?: boolean;
+  /** A message sent beside the editor says what is open. */
+  inView?: RefObject<InView | undefined>;
 }>({
   chat: () => {},
   closeChat: () => {},

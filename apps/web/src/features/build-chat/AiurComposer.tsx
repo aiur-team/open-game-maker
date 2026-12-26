@@ -290,7 +290,8 @@ export function AiurComposer({
     ) => {
       const executor = voiceTarget.kind === 'executor';
       const journal = executor || voiceTarget.kind === 'game_conversation';
-      const openingAssets = readChatAssets(assetsKey);
+      // The game's own chat adds what is attached to each spoken message itself.
+      const openingAssets = voiceTarget.kind === 'game_conversation' ? [] : readChatAssets(assetsKey);
       const openingMessage = withChatAssetIds(initialText, openingAssets);
       if (openingAssets.length) checkTaggedMessageLength(openingMessage.length, 8_000);
       setError('');
