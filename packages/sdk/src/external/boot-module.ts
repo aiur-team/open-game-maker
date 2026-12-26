@@ -4,6 +4,9 @@ import type { ExternalSession } from './boot-session.js';
 
 type Editor<D> = GameInstance<D, unknown>;
 
+/** A restore this game cannot take now or at all, not a save it refused (OGM #4302). */
+const unsupported = (message: string) => Object.assign(new Error(message), { code: 'save_unsupported' });
+
 function holdUnsafe<D>(session: ExternalSession<D>) {
   session.unsafe = true;
   session.paused = true;
@@ -61,8 +64,8 @@ function editorHooks<D>(session: ExternalSession<D>, editor: Editor<D> | undefin
       const undoingFailedEdit = failedEdit;
       failedEdit = false;
       if (session.saveWorking || (session.nativeWorkPending && !undoingFailedEdit))
-        throw new Error('The game cannot restore while a save operation is in progress');
-      if (!editor) throw new Error('External snapshots are not supported by this adapter');
+        throw unsupported('The game cannot restore while a save operation is in progress');
+      if (!editor) throw unsupported('External snapshots are not supported by this adapter');
       try {
         if (session.save?.canRollback?.(snapshot) === false) throw new Error('The previous save cannot be restored');
         editor.restore(snapshot);
