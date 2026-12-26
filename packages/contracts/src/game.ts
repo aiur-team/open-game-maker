@@ -76,6 +76,7 @@ export {
   type TargetRef,
   type Viewport,
 } from './game-runtime.js';
+export type { HeldAnswer, HeldEnd, HeldMessage, HeldMove, HeldState, HeldThing } from './held.js';
 export { ownedDataPathSchema, ownedDataSchema, type OwnedDataDeclaration } from './owned-data.js';
 export type { TextEntryOptions } from './portable.js';
 

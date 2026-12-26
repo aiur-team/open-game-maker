@@ -7,6 +7,7 @@ import type { GameManifest } from './game.js';
 import type { ControllerLayout } from './controller.js';
 import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 } from './input.js';
 import { vec3Schema } from './input.js';
+import type { HeldThing } from './held.js';
 import type { TextEntryOptions } from './portable.js';
 import type { ExternalTextInputRequest } from './external-game.js';
 import type { SceneDoc, SceneEntry, SceneFields, SceneHead, SceneRef } from './scene.js';
@@ -100,6 +101,12 @@ export interface GameInstance<D, S> {
    */
   worldToScreen?(id: string): { x: number; y: number } | null;
   validatePlacement?(prefab: string, pose: Pose): PlacementResult;
+  /**
+   * Draw the thing the creator holds over the game, and say whether it was drawn; where it was not, the editor shows
+   * its own picture. On `dropped` and `cancelled`, take it away. It is a picture only: keep it out of the rules, the
+   * save and the design. Needs `screenToWorld`.
+   */
+  drawHeld?(thing: HeldThing): boolean;
   setSelection?(ids: string[]): void;
   /** Bridge `editor.camera`; throws for an unknown `target`. */
   setCamera?(mode: 'follow' | 'free', target?: string): void;

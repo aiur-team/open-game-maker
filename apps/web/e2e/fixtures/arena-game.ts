@@ -1,5 +1,6 @@
 import { boot } from '@gm/sdk/core';
 import type { ArenaPlacement, ArenaUpdate, GameInstance, GameModule, PlacementResult, Vec3 } from '@ogm/contracts';
+import type { HeldThing } from '@ogm/contracts/game';
 import { DesignDocSchema, type DesignDoc } from '@ogm/contracts/browser';
 
 import { createCounterGame, type CounterSave } from '../../../../packages/sdk/src/test/fixtures/counter-game';
@@ -19,6 +20,10 @@ let arena: ArenaPlacement[] | undefined;
 let level: string[] = [];
 let playing = false;
 let selected: string[] = [];
+/* The thing held over it, only where a spec has this game draw held things. */
+let held: HeldThing | undefined;
+const heldStates: string[] = [];
+const draws = (window as { __drawsHeld?: boolean }).__drawsHeld === true;
 
 const { module } = createCounterGame();
 const manifest = await (await fetch('./manifest.json')).json();
@@ -29,7 +34,15 @@ const game: GameModule<Design, CounterSave> = {
   controls: manifest.controls,
   async mount(host, _design, save) {
     const instance: GameInstance<never, CounterSave> = await module.mount(host, { speed: 1, entities: {} }, save);
-    return Object.assign(instance, {
+    const drawsHeld = {
+      drawHeld(thing: HeldThing) {
+        if (heldStates.at(-1) !== thing.state) heldStates.push(thing.state);
+        held = thing.state === 'over' || thing.state === 'refused' ? thing : undefined;
+        /* It has nothing to stand a thing on where there is no floor. */
+        return held?.position != null;
+      },
+    };
+    return Object.assign(instance, draws ? drawsHeld : {}, {
       applyDesign({ entities = {} }: Design) {
         level = Object.values(entities).map(({ prefab }) => prefab);
         return 'live' as const;
@@ -67,7 +80,10 @@ runtime.onStep(() => {
   save.data.counter += 1;
   runtime.instance.restore(save);
 });
-const state = () => ({ run: runtime.instance.serialize().data.counter, arena, level, playing, selected });
+const state = () => {
+  const run = runtime.instance.serialize().data.counter;
+  return { run, arena, level, playing, selected, held, heldStates };
+};
 export type ArenaGameState = ReturnType<typeof state>;
 Object.assign(window, { __arenaGame: state });
 
@@ -89,6 +105,14 @@ runtime.onFrame(() => {
       context.fillStyle = isWall(x, z) ? 'dimgray' : 'tan';
       context.fillRect(x * w, z * h, w - 1, h - 1);
     }
+  if (held?.position) {
+    /* Its idle: it breathes. */
+    context.fillStyle = held.state === 'over' ? 'gold' : 'crimson';
+    context.beginPath();
+    const radius = w / 4 + Math.sin(performance.now() / 200) * (w / 12);
+    context.arc((held.position[0] + 0.5) * w, (held.position[2] + 0.5) * h, radius, 0, 2 * Math.PI);
+    context.fill();
+  }
   context.fillStyle = 'seagreen';
   for (const { position } of arena) {
     context.beginPath();

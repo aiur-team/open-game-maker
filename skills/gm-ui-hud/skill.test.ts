@@ -88,6 +88,7 @@ const sdkExports = {
     qa: 1,
     canSaveNow: 1,
     canRestoreNow: 1,
+    drawHeld: 1,
   } satisfies Record<keyof GameInstance<unknown, unknown>, 1>,
 };
 

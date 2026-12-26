@@ -19,6 +19,7 @@ import { shouldQueueLiveEdit } from './live-edit-queue.js';
 import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
 import { loadEditorScene, sceneSupport } from './scene-load.js';
+import { createHeldThings } from './held-thing.js';
 import { createScreenTracker, projectPoint } from './screen-tracker.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
@@ -264,6 +265,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     onRestored: invalidateSaveThumbnail,
   });
   const trackScreen = createScreenTracker(send);
+  const heldThings = createHeldThings(send);
   const liveEdit = createLiveEditSession({
     manifest: module.manifest,
     current: () => runtimeState.current,
@@ -300,6 +302,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         }),
       );
     runtime.addCleanup(stopFaults);
+    runtime.addCleanup(() => heldThings.dispose());
     runtime.addCleanup(() => host.dispose());
     runtime.addCleanup(installQa(instance));
     runtime.setLocalPlayerIndex(hello.payload.playerIndex);
@@ -453,6 +456,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       manualAutoSave: true,
       ...sceneSupport(instance),
       ...(instance.worldToScreen ? { screenTracking: true } : {}),
+      ...(instance.drawHeld ? { heldDrawing: true } : {}),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -755,6 +759,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             envelope.id,
           );
           return;
+        case 'editor.hold':
+          return heldThings.receive(active, envelope.payload, envelope.id);
         case 'editor.track':
           return trackScreen(active, envelope.payload.ids);
         case 'input.frame': {

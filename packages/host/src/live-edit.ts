@@ -2,6 +2,7 @@ import { gameToHostSchema, hostToGameSchema, type HostToGame } from '@ogm/contra
 import { SceneDocSchema, type SceneDoc, type SceneOpening } from '@ogm/contracts/browser';
 import { BridgeError } from '@ogm/iframe-bridge';
 import type { HostBridge } from './bridge.js';
+import type { HeldAnswer, HeldEnd, HeldMove } from '@ogm/contracts/game';
 import { createLiveEditTransport, type LiveEditBridgeOptions } from './live-edit-transport.js';
 import { createLiveSceneQueue } from './live-scene-queue.js';
 
@@ -95,6 +96,10 @@ export function createLiveEditBridge(options: LiveEditBridgeOptions) {
 export interface LiveEditFrame {
   /** Ask for `editor.screen` about these things from now on, instead of the last ones. False if the build cannot. */
   track(ids: readonly string[]): boolean;
+  /** The build draws what the creator holds over it. */
+  drawsHeld(): boolean;
+  holdThing(thing: HeldMove): Promise<HeldAnswer> | undefined;
+  releaseThing(hold: number, end: HeldEnd): void;
   changeLiveMode(mode: 'play' | 'edit'): Promise<void>;
   applyScene(doc: SceneDoc): Promise<void>;
   applyLiveDesign(payload: DesignUpdate): Promise<'live' | 'restart-scene'>;
@@ -106,11 +111,18 @@ export function liveEditFrameControls(
   setMode: (mode: 'play' | 'edit') => void,
 ): LiveEditFrame & Pick<HostBridge, 'loadScene'> {
   let canTrack = false;
-  bridge.on('ready', ({ screenTracking }) => {
+  let canHold = false;
+  bridge.on('ready', ({ screenTracking, heldDrawing }) => {
     canTrack = screenTracking === true;
+    canHold = heldDrawing === true;
   });
   return {
     track: (ids) => canTrack && bridge.send('editor.track', { ids: [...ids] }),
+    drawsHeld: () => canHold,
+    holdThing: (thing) => bridge.hold(thing),
+    releaseThing: (hold, end) => {
+      if (canHold) bridge.send('editor.hold', { hold, end });
+    },
     loadScene: (opening) => {
       changed();
       return bridge.liveEdit.loadScene(opening);

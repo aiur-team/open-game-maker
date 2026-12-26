@@ -53,7 +53,7 @@ let bundle: Promise<Buffer> | undefined;
 
 const fileOf = (route: Route) => new URL(route.request().url()).pathname.split('/').at(-1)!;
 
-async function routes(page: Page) {
+async function routes(page: Page, drawsHeld: boolean) {
   bundle ??= bundled();
   const file = (type: string) => ({
     contentType: 'application/octet-stream',
@@ -62,7 +62,7 @@ async function routes(page: Page) {
   await page.route('**/api/v1/artifacts/bytes/game/**/index.html*', (route) =>
     route.fulfill({
       ...file('text/html'),
-      body: '<html><body><div id="canvas"></div><script type="module" src="./arena-game.js"></script></body></html>',
+      body: `<html><body><div id="canvas"></div><script>window.__drawsHeld=${drawsHeld}</script><script type="module" src="./arena-game.js"></script></body></html>`,
     }),
   );
   await page.route('**/api/v1/artifacts/bytes/game/**/arena-game.js', async (route) =>
@@ -117,8 +117,11 @@ async function routes(page: Page) {
 }
 
 /** The arena game in the editor, with its cards. */
-export const openArena = (page: Page, manifest: Record<string, unknown> = {}) =>
-  openShell(page, 'Goblin Cellar', { manifest: { capabilities: ['live-edit'], ...manifest }, routes });
+export const openArena = (page: Page, manifest: Record<string, unknown> = {}, { drawsHeld = false } = {}) =>
+  openShell(page, 'Goblin Cellar', {
+    manifest: { capabilities: ['live-edit'], ...manifest },
+    routes: (opened) => routes(opened, drawsHeld),
+  });
 /** What the game itself has in its arena, and how far the creator's own run is. */
 export const arenaGame = (page: Page) =>
   gameFrame(page)!.evaluate(() => (window as unknown as { __arenaGame(): ArenaGameState }).__arenaGame());

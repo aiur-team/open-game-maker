@@ -7,7 +7,7 @@ import {
   type HostToGame,
 } from '@ogm/contracts/bridge';
 import type { ReportStillOffset, SceneOpening } from '@ogm/contracts/browser';
-import type { TextEntryOptions } from '@ogm/contracts/game';
+import type { HeldAnswer, HeldMove, TextEntryOptions } from '@ogm/contracts/game';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import {
   BridgeError,
@@ -305,6 +305,19 @@ export class HostBridge {
     const result = gameToHostSchema.safeParse(reply);
     if (!result.success || result.data.t !== 'editor.projected') throw new TypeError('invalid editor.projected reply');
     return result.data.payload.position;
+  }
+
+  /** Hands a held thing to a game that draws them. Undefined where it does not: the caller shows its own. */
+  hold(thing: HeldMove): Promise<HeldAnswer> | undefined {
+    if (!this.readyPayload?.heldDrawing) return undefined;
+    const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: 'editor.hold', payload: thing });
+    if (!parsed.success) return Promise.reject(new TypeError('invalid editor.hold payload'));
+    /* Short: a game that stops answering must not keep the editor's own picture away. */
+    return this.transport.request<Envelope<string, unknown>>(parsed.data, 1_000).then((reply) => {
+      const result = gameToHostSchema.safeParse(reply);
+      if (!result.success || result.data.t !== 'editor.held') throw new TypeError('invalid editor.held reply');
+      return result.data.payload;
+    });
   }
 
   async pick(x: number, y: number) {

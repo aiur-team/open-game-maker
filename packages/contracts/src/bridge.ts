@@ -22,6 +22,7 @@ import { SceneOpeningSchema } from './scene.js';
 import { sceneLoadedSchema, sceneRequestSchema, sceneResultSchema } from './scene-bridge.js';
 export { SCENE_LOADING_UNAVAILABLE } from './scene-bridge.js';
 import { screenReportSchema, screenTrackSchema } from './game-editor.js';
+import { heldAnswerSchema, heldMessageSchema } from './held.js';
 import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
   authorityModeSchema,
@@ -162,6 +163,8 @@ export const hostToGameSchema = z
       z.looseObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), prefab: z.string().min(1).optional() }),
     ),
     envelope('editor.validatePlacement', z.looseObject({ prefab: z.string(), pose: poseSchema })),
+    /** A thing the creator drags over the game, for a game that declared `heldDrawing`. */
+    envelope('editor.hold', heldMessageSchema),
     envelope('editor.track', screenTrackSchema),
     /**
      * Presence, not design state: any role may send it. `follow` tracks `target` (an entity id; the game's
@@ -359,6 +362,8 @@ export const gameToHostSchema = z
         sceneTry: z.boolean().optional(),
         /** The build answers `editor.track`. */
         screenTracking: z.boolean().optional(),
+        /** The build draws the held thing: it answers `editor.hold`. */
+        heldDrawing: z.boolean().optional(),
       }),
     ),
     envelope('load.frame', z.looseObject({})),
@@ -414,6 +419,7 @@ export const gameToHostSchema = z
     envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
     envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
     envelope('editor.placement', editorOperationResult),
+    envelope('editor.held', heldAnswerSchema),
     envelope('editor.screen', screenReportSchema),
     /**
      * The running scene's HD-2D document (`Hd2dSceneConfig`) and the biome and weather it is shown in; `doc: null`
