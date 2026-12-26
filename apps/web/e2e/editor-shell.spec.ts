@@ -116,6 +116,32 @@ for (const size of [portrait, landscape, desktop]) {
   }
 }
 
+// Kevin, 2026-12-22 (#3913): "pin message chats to the bottom in all contexts". His account also has the Executor chat,
+// and its bar stood under this one and took 80px from the game.
+test('the message bar is the only one, at the bottom, for someone who also has the Executor chat', async ({ page }) => {
+  await page.setViewportSize(portrait);
+  /* The app asks for these messages once it knows of the Executor chat, so its bar would be there by then. */
+  const known = page.waitForResponse('**/api/v1/me/executor/thread/messages?*');
+  await openShell(page, 'Goblin Cellar', {
+    routes: async () => {
+      await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ json: {} }));
+      await page.route('**/api/v1/me/executor/thread/messages?*', (route) =>
+        route.fulfill({ json: { messages: [], queued: [], next_after: 0 } }),
+      );
+    },
+  });
+  await known;
+  await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
+  const bar = page.locator('#edit-chat aiur-composer');
+  for (const size of [portrait, landscape, desktop]) {
+    await page.setViewportSize(size);
+    await expect.poll(() => page.locator('.game-stage').boundingBox()).toEqual({ x: 0, y: 0, ...size });
+    await expect
+      .poll(() => bar.evaluate((node) => innerHeight - node.getBoundingClientRect().bottom))
+      .toBeLessThanOrEqual(24);
+  }
+});
+
 test('a message bar that is off says why in full on a phone (#3791)', async ({ page }) => {
   await page.setViewportSize(portrait);
   await openShell(page, 'Goblin Cellar', {
