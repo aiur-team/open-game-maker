@@ -3,6 +3,7 @@ import type { SceneDoc } from '@ogm/contracts/browser';
 
 import { sceneImageUrl } from '../scene-media';
 import { parseCell, tileLayersFrontToBack, unitOf, type Cell, type TileRef } from './edit';
+import { drawGround } from './ground';
 import { mapPoint, useMapOnPage, type View } from './open-map';
 import { openingView, type Inset } from './opening-view';
 import { cellCorners, type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
@@ -238,27 +239,7 @@ export function MapCanvas({
         context.fill();
       }
     };
-    /* The map's footprint, so empty cells still read as places to paint. */
-    if (doc.bounds) {
-      const { width, height } = doc.bounds;
-      const corner = (x: number, y: number) => pack.cellCenter(doc, { x: x - 0.5, y: y - 0.5 });
-      context.beginPath();
-      for (const [x, y] of [
-        [0, 0],
-        [width, 0],
-        [width, height],
-        [0, height],
-      ] as const) {
-        const point = corner(x, y);
-        context.lineTo(point.x, point.y);
-      }
-      context.closePath();
-      context.fillStyle = color('--map-footprint');
-      context.fill();
-      context.lineWidth = 2 / view.scale;
-      context.strokeStyle = color('--map-footprint-edge');
-      context.stroke();
-    }
+    drawGround(context, pack, doc, view.scale, color('--map-dots'));
     for (const piece of pieces) {
       drawPiece(piece);
       if (piece.floor && selected.some((ref) => piece.unit === unitOf(ref))) {

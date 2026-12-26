@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { AiurComposer } from '../../features/build-chat/AiurComposer';
@@ -96,6 +96,20 @@ it('keeps the bar, switched off, where agent edits are not available', async () 
   /* The v1 editor has its own switched-off chat bubble. */
   rerender(workspace(false));
   expect(container.querySelector('aiur-composer')).toBeNull();
+});
+
+/* Conversation.dc.html */
+it.each([
+  ['the private conversation', '1', 'Goblin CellarPrivate chat · Main'],
+  ['a request that is no task yet', '0', 'Goblin Cellar'],
+])('names the game over its own chat: %s', (_, flag, head) => {
+  vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', flag);
+  const conversation = { gameId: 'game', branchId: 'main', title: 'Goblin Cellar', onAdmitted: vi.fn() };
+  render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />);
+  expect(within(sheet()).queryByRole('heading')).toBeNull();
+  fireEvent.click(screen.getByRole('textbox', { name: 'Message' }));
+  expect(within(sheet()).getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
+  expect(sheet().querySelector('.chat-head')).toHaveTextContent(head);
 });
 
 it('words the shell’s bar as the boards do', () => {

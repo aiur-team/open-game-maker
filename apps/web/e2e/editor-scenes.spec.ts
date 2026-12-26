@@ -4,7 +4,7 @@ import type { SceneEntry } from '@ogm/contracts';
 
 import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
 import { card, tool } from './support/editor-arena';
-import { openSceneEditor } from './support/scene-editor';
+import { openNewScene, openSceneEditor } from './support/scene-editor';
 
 /*
  * Map scenes in Editor v2 (#3020). The app, the scene routes and the messages with the game are the real ones; the game
@@ -50,9 +50,8 @@ test('a creator builds a scene, and only one the game accepts plays', async ({ p
   await pool.getByRole('button', { name: 'New scene' }).click();
   await page.getByRole('textbox', { name: 'Scene name' }).fill('Crypt hall');
   await page.keyboard.press('Enter');
-  await expect(drafts.getByRole('button', { name: /^Crypt hall/u })).toContainText('Draft: empty');
-
   const row = (list: typeof pool) => list.getByRole('button', { name: /^Crypt hall/u });
+  await expect(row(drafts).locator('.ab-tsub')).toHaveText('Draft');
   const tryIt = page.getByRole('button', { name: 'Try it' });
 
   await place(page, 'Wall', -2);
@@ -72,6 +71,10 @@ test('a creator builds a scene, and only one the game accepts plays', async ({ p
   expect(await inPool()).toEqual([]);
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  /* V2SceneSettings.dc.html: 8px between two rows, and as much above the buttons. */
+  const [last, buttons] = [page.locator('.ev .set > .ogm-dev-control').last(), page.locator('.ev .set > .two')];
+  const [above, below] = [(await last.boundingBox())!, (await buttons.boundingBox())!];
+  expect(below.y - above.y - above.height).toBeCloseTo(8, 0);
   await page.getByRole('button', { name: 'Crypt', exact: true }).click();
   await page.getByRole('slider', { name: 'Floors from' }).press('ArrowLeft');
   await page.getByRole('switch', { name: 'In the pool' }).click();
@@ -124,7 +127,13 @@ test('a creator copies, deletes and goes back in time', async ({ page }) => {
   await button('Go back to revision 1').click();
   await expect(history).toContainText('Revision 3Back to revision 1');
   await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('button', { name: 'Crypt hall' }).click();
-  await expect(row('Crypt hall')).toContainText('Draft: empty');
+  await expect(row('Crypt hall').locator('.ab-tsub')).toHaveText('Draft');
+
+  /* Nothing is on it any more, so it is a plain draft on a page that hasn't opened it as well. */
+  await row('Crypt hall copy').click();
+  await expect(row('Crypt hall copy')).toHaveAttribute('aria-current', 'true');
+  await page.reload();
+  await expect(row('Crypt hall').locator('.ab-tsub')).toHaveText('Draft');
 });
 
 test('a game that starts over beside an open scene gets it again', async ({ page }) => {
@@ -143,4 +152,26 @@ test('a game that starts over beside an open scene gets it again', async ({ page
   await page.goBack();
   await expect.poll(game).toMatchObject({ mode: 'edit', shown: 'scene-1' });
   await expect(page.locator('.ogm-glass-toast')).toHaveCount(0);
+});
+
+/* V2SceneNew.dc.html */
+test('a new scene shows the cells to build on as dots, on a calm ground without an outline', async ({ page }) => {
+  const { cell } = await openNewScene(page, []);
+  const [above, middle] = [await cell(7, 7), await cell(8, 8)];
+  /* How much of four by four pixels is drawn on. */
+  const drawn = (x: number, y: number) =>
+    page.locator('canvas[aria-label="Map"]').evaluate(
+      (canvas: HTMLCanvasElement, at) => {
+        const box = canvas.getBoundingClientRect();
+        const ratio = canvas.width / box.width;
+        const pixels = (length: number) => Math.round(length * ratio);
+        const context = canvas.getContext('2d')!;
+        const { data } = context.getImageData(pixels(at.x - box.x - 2), pixels(at.y - box.y - 2), pixels(4), pixels(4));
+        return data.filter((value, index) => index % 4 === 3 && value > 0).length / (data.length / 4);
+      },
+      { x, y },
+    );
+  expect(await drawn(middle.x, (above.y + middle.y) / 2)).toBeGreaterThan(0.1);
+  expect(await drawn(middle.x, middle.y)).toBe(0);
+  await expect(page.locator('.map-editor')).toHaveCSS('background-image', /^radial-gradient\(.*rgb\(42, 39, 56\)/u);
 });

@@ -38,9 +38,11 @@ test('a piece pressed onto the game says that a scene comes first, and leads to 
 test('a scene’s row says what is on its canvas, also before it is saved', async ({ page }) => {
   const { cell } = await openNewScene(page, ['wall']);
   const row = page.getByRole('region', { name: 'Draft scenes' }).getByRole('button', { name: /^Crypt hall/u });
+  const note = row.locator('.ab-tsub');
   const scenes = button(page, 'Scenes');
   await scenes.click();
-  await expect(row).toContainText('Draft: empty');
+  /* V2SceneNew.dc.html: one with nothing on it yet is a plain draft. */
+  await expect(note).toHaveText('Draft');
 
   await button(page, 'Floors & walls').click();
   await card(page, 'Wall').click();
@@ -51,7 +53,7 @@ test('a scene’s row says what is on its canvas, also before it is saved', asyn
   await expect(row).toContainText('Draft: not checked yet');
 
   await button(page, 'Undo').click();
-  await expect(row).toContainText('Draft: empty');
+  await expect(note).toHaveText('Draft');
   await button(page, 'Redo').click();
   await button(page, 'Save').click();
   await expect(row).toContainText('Draft: no doorway');
