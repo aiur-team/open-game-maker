@@ -1266,6 +1266,7 @@ export function GameScreen({
     setWatcherCamera('follow');
     return () => {
       cancelRecovery?.();
+      closeUnreadableSave();
       if (snapshotGeneration.current === generation) {
         snapshotGeneration.current += 1;
         delete window.__ogmSnapshot;
@@ -1331,6 +1332,7 @@ export function GameScreen({
         if (window.__ogmSnapshot?.id === id) delete window.__ogmSnapshot;
         setSnapshotLoaded({ id, generation });
       },
+      remount: () => setFrameAttempt((attempt) => attempt + 1),
     });
     restarting.current = false;
     let controller: GameFrameController;

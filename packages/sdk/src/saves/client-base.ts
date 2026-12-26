@@ -22,6 +22,7 @@ export abstract class SaveClientBase<S> {
   protected readonly blockedEntries = new Map<SaveSlotId, string>();
   protected readonly restoredKeys = new Map<SaveSlotId, string>();
   protected readonly lineageKeys = new Map<SaveSlotId, Set<string>>();
+  protected readonly keptRevisions = new Map<SaveSlotId, number>();
   protected readonly hosted?: {
     options: CloudSaveOptions;
     writerId: string;
@@ -108,6 +109,11 @@ export abstract class SaveClientBase<S> {
     this.heads.set(slotId, revision);
     this.restoredKeys.delete(slotId);
     this.lineageKeys.delete(slotId);
+  }
+
+  /** The next save of this slot keeps this revision for good: an unreadable save the player started over from. */
+  keepRevision(slotId: SaveSlotId, revision: number | undefined): void {
+    if (revision !== undefined && revision > 0) this.keptRevisions.set(slotId, revision);
   }
 
   /** An unversioned recovery must conflict with any existing cloud head. */
@@ -253,6 +259,7 @@ export abstract class SaveClientBase<S> {
     const migratedFrom = options.migratedFromRevision ?? (options.advanceOwnHead ? knownHead : undefined);
     if (save.reason === 'migration' && migratedFrom !== undefined && migratedFrom > 0)
       headers['x-save-migrated-from'] = String(migratedFrom);
+    else if (this.keptRevisions.has(slotId)) headers['x-save-migrated-from'] = String(this.keptRevisions.get(slotId));
     const entry: OutboxEntry = {
       key: JSON.stringify([
         this.cloud.options.userId,
@@ -286,6 +293,7 @@ export abstract class SaveClientBase<S> {
       options.advanceOwnHead === true || options.ifMatch === undefined,
     );
     this.lastCreatedAt = Math.max(this.lastCreatedAt, entry.createdAt);
+    if (entry.headers['x-save-reason'] !== 'migration') this.keptRevisions.delete(slotId);
     if (queued.acknowledgedRevision !== undefined && this.heads.get(slotId) === knownHead)
       this.heads.set(slotId, queued.acknowledgedRevision);
     if (queued.replacedKey) lineage.delete(queued.replacedKey);

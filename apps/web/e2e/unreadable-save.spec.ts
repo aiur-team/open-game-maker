@@ -1,0 +1,182 @@
+import { expect, type Page, type Request } from '@playwright/test';
+
+import { signIn, test, type System } from './support/auth-system';
+import { bridgeOrigin, bridgeState, gameFrame } from './support/visibility';
+
+/*
+ * A save that arrives but cannot be opened (core #4302). The device used to stop saving for the rest of the session,
+ * with no PUT and nothing on screen after a 6-second toast. Now the player is asked at once, saving waits for the
+ * answer, and the unreadable save is kept for good when they start over.
+ */
+
+type Progress = { players: Record<string, { position: number[] }> };
+type GameWindow = Window & { render_game_to_text?: () => string };
+
+test.use({ hasTouch: true, serviceWorkers: 'block' });
+
+const place = ({ players }: Progress) => Object.values(players)[0]!.position[0]!;
+const UNREADABLE = 'Your save could not be opened';
+
+async function startGame(page: Page, system: System) {
+  await signIn(page, system);
+  system.seedChat();
+  const game = await system.seedEditor();
+  await page.route(
+    (url) => url.origin === bridgeOrigin,
+    async (route) => {
+      const { pathname, search } = new URL(route.request().url());
+      const target = new URL(pathname + search, game.origin).href;
+      await route.fulfill({ response: await route.fetch({ url: target, maxRedirects: 0 }) });
+    },
+  );
+  const saves = `${system.origin}/api/v1/games/${game.gameId}/saves`;
+  const menu = page.getByRole('dialog', { name: 'Paused' });
+  const notice = page.locator('.notify-stack').getByText(UNREADABLE, { exact: true });
+  const puts: Request[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && new URL(request.url()).pathname.endsWith('/saves/auto')) puts.push(request);
+  });
+  const onScreen = async () => {
+    const text = await gameFrame(page)?.evaluate(() => (window as GameWindow).render_game_to_text?.());
+    return text === undefined ? NaN : place((JSON.parse(text) as { state: Progress }).state);
+  };
+  const read = async (query = '') => {
+    const response = await page.request.get(`${saves}/auto${query}`);
+    return { place: place(((await response.json()) as { data: Progress }).data), headers: response.headers() };
+  };
+  const game_ = {
+    menu,
+    notice,
+    puts,
+    onScreen,
+    read,
+    choice: (name: 'Try again' | 'Start over') =>
+      page.locator('.notify-stack').getByRole('button', { name, exact: true }),
+    async open() {
+      await page.goto(`/g/${game.gameId}?test`, { waitUntil: 'domcontentloaded' });
+      await expect.poll(() => bridgeState(page), { timeout: 90_000 }).toBe('ready');
+    },
+    async walk(there: (place: number) => boolean) {
+      await gameFrame(page)!.locator('canvas').first().click();
+      await page.keyboard.down('KeyD');
+      await expect.poll(async () => there(await onScreen()), { timeout: 60_000 }).toBe(true);
+      await page.keyboard.up('KeyD');
+    },
+    /** The game saves whenever it pauses. */
+    async pause() {
+      if (await menu.isVisible()) await menu.getByRole('button', { name: 'Resume', exact: true }).click();
+      await expect(menu).toBeHidden();
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await expect(menu).toBeVisible();
+    },
+    async version() {
+      const { slots } = (await (await page.request.get(saves)).json()) as { slots: { headRevision: number }[] };
+      return slots[0]?.headRevision ?? 0;
+    },
+    /** A first save, away from where a fresh game starts. */
+    async saved() {
+      await this.open();
+      await this.walk((at) => at > 0.5);
+      await this.pause();
+      await expect.poll(() => this.version(), { timeout: 30_000 }).toBe(1);
+      return (await read()).place;
+    },
+    /** This device gets these bytes for its save, whatever is stored; `undefined` gives it the stored save again. */
+    async serve(body: string | undefined) {
+      if (served === undefined && body !== undefined)
+        await page.route(
+          (url) => url.pathname === `/api/v1/games/${game.gameId}/saves/auto` && url.search === '',
+          (route) =>
+            route.request().method() === 'GET' && served !== undefined
+              ? route.fulfill({ status: 200, body: served, headers: { 'x-save-revision': '1', 'x-save-schema': '1' } })
+              : route.fallback(),
+        );
+      served = body;
+    },
+  };
+  let served: string | undefined;
+  return game_;
+}
+
+/** Nothing pretends to be saved while the player has not chosen: no upload, and no "Saved". */
+async function nothingSaved(page: Page, game: Awaited<ReturnType<typeof startGame>>) {
+  const before = game.puts.length;
+  await game.pause();
+  await page.waitForTimeout(3_000);
+  expect(game.puts.length).toBe(before);
+  expect(await game.version()).toBe(1);
+  await expect(page.locator('.notify-stack').getByText('Saved', { exact: true })).toHaveCount(0);
+}
+
+test('asks at once about a save whose bytes do not decode, and Try again opens it once it reads', async ({
+  page,
+  system,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const game = await startGame(page, system);
+  const saved = await game.saved();
+
+  await game.serve('\u001f\u008b\u0008 not a save');
+  await game.open();
+  await expect(game.notice).toBeVisible();
+  await expect(game.choice('Try again')).toBeVisible();
+  await expect(game.choice('Start over')).toBeVisible();
+  if (testInfo.project.name === 'phone')
+    await page.screenshot({ path: testInfo.outputPath('unreadable-save-notice.png') });
+  await nothingSaved(page, game);
+
+  // Still unreadable: it asks again, and still saves nothing.
+  await game.choice('Try again').click();
+  await expect(game.notice).toHaveCount(0);
+  await expect(game.notice).toBeVisible({ timeout: 90_000 });
+  await nothingSaved(page, game);
+
+  // The fault has passed: the same save opens, the notice goes, and saving resumes on top of it.
+  await game.serve(undefined);
+  await game.choice('Try again').click();
+  await expect.poll(game.onScreen, { timeout: 90_000 }).toBeCloseTo(saved, 1);
+  await expect(game.notice).toHaveCount(0);
+  await game.walk((at) => at > saved + 0.5);
+  await game.pause();
+  await expect.poll(() => game.version(), { timeout: 30_000 }).toBe(2);
+  expect((await game.read()).headers['x-save-migrated-from']).toBeUndefined();
+});
+
+test('starts over from a save the game throws on, and keeps that save for good', async ({ page, system }) => {
+  test.skip(test.info().project.name !== 'desktop', 'saving does not depend on the screen');
+  test.setTimeout(300_000);
+  const game = await startGame(page, system);
+  const saved = await game.saved();
+
+  // Valid JSON the starter game cannot restore: its restore() reads fields of `null`.
+  await game.serve(JSON.stringify({ saveSchemaVersion: 1, data: null }));
+  await game.open();
+  await expect(game.notice).toBeVisible();
+  await nothingSaved(page, game);
+
+  await game.choice('Start over').click();
+  await expect(game.notice).toHaveCount(0);
+  await expect.poll(() => bridgeState(page), { timeout: 90_000 }).toBe('ready');
+  await expect.poll(game.onScreen, { timeout: 60_000 }).toBeLessThan(saved - 0.25);
+  await game.pause();
+  await expect.poll(() => game.version(), { timeout: 30_000 }).toBe(2);
+  // The new save names the old one, and the server never prunes a revision that a later one names.
+  const head = await game.read();
+  expect(head.headers['x-save-migrated-from']).toBe('1');
+  expect((await game.read('?revision=1')).place).toBeCloseTo(saved, 3);
+});
+
+test('a network fault on load is not an unreadable save', async ({ page, system }) => {
+  test.skip(test.info().project.name !== 'desktop', 'saving does not depend on the screen');
+  test.setTimeout(300_000);
+  const game = await startGame(page, system);
+  await game.saved();
+  await page.route(
+    (url) => url.pathname.endsWith('/saves/auto') && url.search === '',
+    (route) => (route.request().method() === 'GET' ? route.abort('failed') : route.fallback()),
+  );
+  await game.open();
+  await page.waitForTimeout(3_000);
+  await expect(game.notice).toHaveCount(0);
+  await expect(game.choice('Start over')).toHaveCount(0);
+});

@@ -240,7 +240,7 @@ export class HostBridge {
     if (result.success && result.data.t === 'error') {
       const failure = this.failureForHost(result.data.payload);
       this.report(failure);
-      throw new Error(failure.message);
+      throw Object.assign(new Error(failure.message), { code: failure.code });
     }
     if (!result.success || result.data.t !== 'save.restored') throw new Error('Save restore was not confirmed');
     if (result.data.payload.save) return this.saveForHost(result.data.payload.save);

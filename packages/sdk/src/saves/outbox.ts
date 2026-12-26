@@ -199,6 +199,7 @@ export class Outbox {
       previous.attempts === 0 &&
       !sending.has(previous.key) &&
       previous.headers['x-save-reason'] !== 'migration' &&
+      previous.headers['x-save-migrated-from'] === undefined &&
       entry.headers['x-save-reason'] !== 'migration' &&
       ['x-save-schema', 'x-save-build', 'x-save-format'].every((key) => previous.headers[key] === entry.headers[key]) &&
       (await pending.index('predecessor').count(previous.key)) === 0;
