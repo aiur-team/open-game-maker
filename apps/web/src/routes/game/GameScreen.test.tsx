@@ -2208,7 +2208,7 @@ describe('GameScreen', () => {
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
     expect(container.querySelector('.game-screen.is-playing')).toBeVisible();
     expect(container.querySelector('.play-bar')).not.toBeInTheDocument();
-    expect(screen.getByText('Goblin Cellar').closest('.game-loading-cover')).toBeInTheDocument();
+    expect(screen.getByText('Goblin Cellar').closest('.game-loading-logo-area')).toBeInTheDocument();
     expect(screen.queryByText('Draft')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Leave game' })).not.toBeInTheDocument();
 

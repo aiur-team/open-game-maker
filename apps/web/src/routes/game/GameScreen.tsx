@@ -312,6 +312,8 @@ export function GameScreen({
     if (role === 'player' && (state?.fetchStatus === 'fetching' || state?.status === 'error')) return undefined;
     return queryClient.getQueryData<GameSummary[]>(key)?.find((item) => item.id === gameId);
   }, [queryClient, gameId, verified, me.data?.capability, session?.user?.id]);
+  /* The game as its loading page and a failed start show it. */
+  const stillGame = (hasPendingLogo ? loadingArt.data : null) ?? game.data ?? listedGame ?? { title: '' };
   const designAccessReady =
     !accessPending && (!!game.data || game.isError) && !!me.data && me.attested !== false && !me.isError;
   const designKey = [
@@ -2228,7 +2230,7 @@ export function GameScreen({
         {gameLoads ? (
           <LoadingLayer
             key={`${linkedSnapshot?.buildId ?? activePreview?.buildId ?? activeSnapshot?.buildId ?? 'pending'}-${frameAttempt}`}
-            game={(hasPendingLogo ? loadingArt.data : null) ?? game.data ?? listedGame ?? { title: '' }}
+            game={stillGame}
             gameId={gameId}
             buildId={linkedSnapshot?.buildId ?? activePreview?.buildId ?? activeSnapshot?.buildId}
             metadataReady={!!(game.data ?? listedGame) || game.isError}
@@ -2520,6 +2522,7 @@ export function GameScreen({
       (isGameRoute || isScopeRoute || accessFailed) &&
       !(isScopeRoute && verified && !me.isError && !account.isError) ? (
         <PlayFailure
+          game={stillGame}
           code={frameState.errorCode}
           accessError={game.isError ? game.error : undefined}
           onRetry={() => {

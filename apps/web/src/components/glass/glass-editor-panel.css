@@ -440,23 +440,41 @@
   text-overflow: ellipsis;
 }
 
-/* A game that refused a change still runs its last design. "Try again" waits over it, under the navs, so Undo and
-   Revert stay in reach. The v1 editor keeps its own rule in routes/game/game.css. */
+/* A game that did not start: its logo, what happened and "Try again" stand between the tools and the right panel, or
+   under the navs on an upright phone, so Undo and Revert stay in reach. The v1 editor keeps its own rule in
+   routes/game/game.css. */
 .game-screen:has(.ogm-board.ev) > .screen-error {
   z-index: 2;
   inset: 0;
+  padding-inline: 424px;
+}
+.game-screen:has(.ogm-board.ev[data-size='landscape']) > .screen-error {
+  padding: calc(var(--safe-t) + 62px) calc(var(--safe-r) + 368px) calc(var(--safe-b) + 62px) calc(var(--safe-l) + 66px);
 }
 .game-screen:has(.ogm-board.ev[data-size='portrait']) > .screen-error {
   align-content: start;
-  padding-top: calc(var(--safe-t) + 138px);
+  padding: calc(var(--safe-t) + 138px) 66px 0;
 }
-/* On a short phone the drawer makes room for it: its 52px button and a 12px gap, and a line of words with its gap. */
-.game-screen:has(> .screen-error > p) {
+.game-screen:has(.ogm-board.ev) > .screen-error .game-loading-logo {
+  max-width: min(100%, 560px);
+}
+.game-screen:has(.ogm-board.ev[data-size='portrait']) > .screen-error .game-loading-logo {
+  max-height: 64px;
+}
+.game-screen:has(.ogm-board.ev[data-size='landscape']) > .screen-error .game-loading-logo {
+  max-height: 26vh;
+}
+.game-screen:has(.ogm-board.ev:not([data-size='desktop'])) > .screen-error > .game-loading-title {
+  font-size: calc(24px * var(--ogm-text-scale, 1));
+}
+/* On a short phone the drawer makes room for it: the 64px logo with its gap, the 52px button and a 12px gap, and a line
+   of words with its gap. */
+.game-screen:has(> .screen-error > p:not(.game-loading-title)) {
   --error-words: calc(16px + 24px * var(--ogm-text-scale, 1));
 }
 .game-screen:has(> .screen-error) .ev[data-size='portrait']:not([data-tools]) .drawer {
   max-height: min(
     560px,
-    calc(100cqh - var(--safe-t) - 226px - var(--error-words, 0px) - var(--safe-b) - var(--edit-chat-height, 52px))
+    calc(100cqh - var(--safe-t) - 306px - var(--error-words, 0px) - var(--safe-b) - var(--edit-chat-height, 52px))
   );
 }

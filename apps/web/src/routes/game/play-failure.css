@@ -1,6 +1,7 @@
 .game-screen > .screen-error {
   align-content: center;
   gap: 16px;
+  overflow: hidden;
   padding-inline: 24px;
   text-align: center;
   /* This route redefines --ink as brown, so the ink token is named directly. */
@@ -8,4 +9,24 @@
 }
 .game-screen > .screen-error > p {
   margin: 0;
+}
+/* Kevin, issue 3834: the game's logo over its blurred thumbnail. It is dark enough here for the words on it, and reaches
+   so far past the page that its blurred edge stays out of sight. */
+.game-screen > .screen-error > .game-loading-cover {
+  z-index: -1;
+  inset: -48px;
+  filter: blur(18px) brightness(0.45);
+}
+/* A real game's logo comes in several sizes, in a <picture>. Its sources would each take a row of this page. */
+.game-screen > .screen-error > .game-display-picture {
+  display: contents;
+}
+.game-screen > .screen-error > .game-display-picture > source {
+  display: none;
+}
+.game-screen > .screen-error .game-loading-logo {
+  width: auto;
+  height: auto;
+  max-width: min(78%, 560px);
+  max-height: 32vh;
 }
