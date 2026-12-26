@@ -212,3 +212,23 @@ it('says that the room ended when it did so while the player was away', async ()
   await vi.waitFor(() => expect(host.store.getState()).toMatchObject({ status: 'rejected' }), 10_000);
   expect(host.store.getState().rejection).toEqual({ code: 'ROOM_ENDED' });
 }, 20_000);
+
+it('shows the host a friend who joined while his own join was still on its way', async () => {
+  const room = await newRoom();
+  const join = room.onJoin.bind(room) as (...args: unknown[]) => unknown;
+  let arrive!: () => void;
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  // The room prepares the host's welcome, and only then does the join reach his page.
+  room.onJoin = async (...args: unknown[]) => {
+    await join(...args);
+    if (seated(room).filter(Boolean).length === 1) await arrived;
+  };
+  const opening = openPage(room, 'host');
+  await vi.waitFor(() => expect(seated(room)).toContain('host'));
+  await openPage(room, 'friend');
+  arrive();
+  const host = await opening;
+  await vi.waitFor(() => expect(host.client.received().map(({ t }) => t)).toContain('welcome'));
+
+  expect(host.store.getState().matchLobby!.seats.map(({ userId }) => userId)).toEqual(['host', 'friend']);
+});
