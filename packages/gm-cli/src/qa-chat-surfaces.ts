@@ -74,16 +74,26 @@ async function settled(button: Locator): Promise<void> {
   await button.evaluate(
     (element, [frames, timeout]) =>
       new Promise<void>((resolve) => {
-        const end = performance.now() + timeout;
+        // A timer, not a frame, ends the wait: a page that draws no frames must not hold the tap.
+        let done = false;
+        const finish = () => {
+          done = true;
+          resolve();
+        };
+        const timer = setTimeout(finish, timeout);
         let last = '';
         let same = 0;
         const frame = () => {
+          if (done) return;
           const { x, y, width, height } = element.getBoundingClientRect();
           const box = `${x},${y},${width},${height}`;
           same = box === last ? same + 1 : 0;
           last = box;
-          if (same >= frames || performance.now() > end) resolve();
-          else requestAnimationFrame(frame);
+          if (same < frames) requestAnimationFrame(frame);
+          else {
+            clearTimeout(timer);
+            finish();
+          }
         };
         requestAnimationFrame(frame);
       }),
