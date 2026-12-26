@@ -111,6 +111,15 @@ it('asks for no takeover when the focus only comes back from the game’s own fr
     /* Away from the page and back is a return. */
     window.dispatchEvent(new Event('focus'));
     await vi.waitFor(() => expect(mocks.lease).toHaveBeenCalledTimes(2));
+    /* Another tab and back while the game keeps the focus: the shown page takes it over, the next click on Menu does not. */
+    window.dispatchEvent(new Event('blur'));
+    await new Promise((resolve) => setTimeout(resolve));
+    showPage('hidden');
+    showPage('visible');
+    await vi.waitFor(() => expect(mocks.lease).toHaveBeenCalledTimes(3));
+    window.dispatchEvent(new Event('focus'));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(mocks.lease).toHaveBeenCalledTimes(3);
   } finally {
     saves.dispose();
     frame.remove();

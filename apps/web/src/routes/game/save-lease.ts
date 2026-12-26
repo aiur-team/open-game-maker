@@ -23,7 +23,7 @@ export function onDeviceUse(onUse: () => void): () => void {
   const onBlur = () => setTimeout(() => (inFrame = document.activeElement instanceof HTMLIFrameElement));
   const handler = (event: Event) => {
     const fromFrame = event.type === 'focus' && inFrame;
-    inFrame = false;
+    if (event.type === 'focus') inFrame = false;
     if (!fromFrame && inUse()) onUse();
   };
   document.addEventListener('visibilitychange', handler);
