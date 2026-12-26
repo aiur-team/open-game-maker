@@ -13,7 +13,7 @@ import { readLock } from '../lock.js';
 import { entrySource, resolveEntry } from '../resolve.js';
 import { intersectLockRights, type LockRights } from '../rules.js';
 
-export type Game = { id: string; dir: string; lock: AssetsLock };
+export type Game = { id: string; dir: string; files?: string; lock: AssetsLock };
 
 /** One file to put in the zip. `sha256` is the pinned hash the exported bytes must match, when one is known. */
 export type ExportFile = {
@@ -315,7 +315,7 @@ async function entryFiles(
   collections: Record<string, ResolvedCard>,
 ): Promise<{ files: ExportFile[]; pack?: { dir: string; slug: string } } | { inRepo: true } | { missing: string }> {
   const base = { ids: [entry.id], license: entry.license, rights: entry.rights };
-  const resolution = await resolveEntry(entry, { cwd: game.dir, assetsRoot, blobRoot, collections });
+  const resolution = await resolveEntry(entry, { cwd: game.files ?? game.dir, assetsRoot, blobRoot, collections });
   if (!resolution.ok) return { missing: `${entry.id}: ${resolution.detail}` };
 
   const source = entrySource(entry);

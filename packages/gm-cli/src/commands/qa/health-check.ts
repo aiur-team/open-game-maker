@@ -31,6 +31,8 @@ import {
   healthRequestFailure,
   healthRoleMatches,
   healthFrameBuildMatches,
+  hostCouldCause,
+  hostFailure,
   recordCaptureInterval,
   capturesStarved,
   redactHealthText,
@@ -45,6 +47,7 @@ import {
   scopedPlayDocument,
   scopedPlayTarget,
 } from '../../qa-play-route.js';
+import { GameLinkStalled, linkPage, openGameLink, pageWatch } from '../../qa-game-link.js';
 import { tapGameStep } from '../../qa-tap-path.js';
 import { checkHostMenu } from '../../qa-host-menu.js';
 import { healthChromiumDns } from '../../qa-health-dns.js';
@@ -72,7 +75,7 @@ async function bounded<T>(promise: Promise<T>, milliseconds: number, stage: stri
 
 export const command: GmCommand = {
   name: 'qa health-check',
-  summary: 'open a published game from its real signed-in tile on a mobile browser',
+  summary: 'open a published game on a mobile browser from its signed-in tile and, as a player, from its link',
   usage:
     '<game id> <build id> --role <owner|player|maker|admin> --device <iphone|android> --out <dir> [--expect-build] [--app <origin>]',
   flags: {
@@ -198,14 +201,7 @@ export const command: GmCommand = {
     const finish = () => {
       recordHttpFailures();
       const safeFailures = failures.map(safeText);
-      const inconclusive =
-        apiRestartedAtMs !== undefined ||
-        (hostInconclusive &&
-          failures.every((failure) =>
-            /^(?:inconclusive: host frame control failed or fell below 20 fps|inconclusive: host frame starvation \(game \d+ frames in 3 s\)|inconclusive: host capture starvation \(\d+ canvas captures timed out\)|game did not reach a ready first frame|locator\.tap: Timeout \d+ms exceeded\.?|browser (?:context )?did not close)$/u.test(
-              failure,
-            ),
-          ));
+      const inconclusive = apiRestartedAtMs !== undefined || (hostInconclusive && failures.every(hostFailure));
       const safeConsole = consoleLog.map(safeText);
       const safeNetwork = network.map(safeText);
       const safeHttpErrors = httpErrors.map(safeText);
@@ -346,10 +342,11 @@ export const command: GmCommand = {
         };
         await opened.blockWrites(isSaveUrl);
         const page = await bounded(context.newPage(), 30_000, 'browser page');
+        let [shown, main] = [page, page.mainFrame()]; // The page in use.
         const deadline = setTimeout(
           () => {
             failures.push('health check exceeded its browser deadline');
-            void page
+            void shown
               .screenshot({ path: join(out, 'end.png'), scale: 'css', timeout: 5_000 })
               .catch(() => undefined)
               .finally(() => browser?.close());
@@ -357,12 +354,13 @@ export const command: GmCommand = {
           Math.max(1, 400_000 - (Date.now() - checkStarted)),
         );
         const clean = (value: string) => safeText(value).slice(0, 500);
-        page.on('pageerror', (error) => {
+        const { on, follow } = pageWatch(page); // The link's page gets the same listeners.
+        on('pageerror', (error) => {
           const line = `pageerror: ${clean(error.message)}`;
           if (consoleLog.length < 100) consoleLog.push(line);
           if (failures.length < 100) failures.push(line);
         });
-        page.on('console', (message) => {
+        on('console', (message) => {
           if (message.type() === 'error') {
             // HTTP failures are attributed by the response handler, which has the URL and status.
             if (
@@ -387,12 +385,12 @@ export const command: GmCommand = {
         });
         const launchOrigins = new Set([new URL(app).origin, new URL(games).origin]);
         const target = scopedPlayTarget(app, games, gameId, buildId, false);
-        page.on('response', (response) => {
+        on('response', (response) => {
           const status = response.status();
           const url = new URL(response.url());
           const request = response.request();
           const method = request.method();
-          const appFile = scopedPlayAssetRequestFile(target, request, page.mainFrame());
+          const appFile = scopedPlayAssetRequestFile(target, request, main);
           const legacyFile =
             healthFrameBuildMatches(url.href, games, gameId, buildId) === true &&
             (url.pathname.startsWith('/g/') || url.pathname.startsWith('/d/'))
@@ -484,7 +482,7 @@ export const command: GmCommand = {
           }
           if (network.length < 2000) network.push(`HTTP ${response.status()} ${healthResource(response.url())}`);
         });
-        page.on('requestfailed', (request) => {
+        on('requestfailed', (request) => {
           const reason = healthRequestFailure(request.failure()?.errorText);
           const url = new URL(request.url());
           if (
@@ -674,12 +672,16 @@ export const command: GmCommand = {
           await page
             .getByRole('dialog', { name: /^(Paused|Game menu|Menu)$/u })
             .waitFor({ state: 'visible', timeout: 15_000 });
-          const retryVisible = await tryAgainVisible();
-          const finalBridge = await sampleBridge();
-          if (finalBridge === 'error') failures.push('bridge error');
-          if (retryVisible) failures.push('the shell shows Try again');
+          if (await tryAgainVisible()) failures.push('the shell shows Try again');
+          if ((await sampleBridge()) === 'error') failures.push('bridge error');
+          if (role === 'player') {
+            follow((shown = await linkPage(context, page)));
+            [main, sampleGameFrames] = [shown.mainFrame(), undefined];
+            await openGameLink(shown, { app, games, gameId, buildId }, !!flags['expect-build']);
+          }
         } catch (error) {
           failures.push(clean(error instanceof Error ? error.message.split('\n')[0]! : String(error)));
+          if (error instanceof GameLinkStalled) [sampleGameFrames, gameTapTimedOut] = [error.sample, true];
           // A game can report its error immediately before the shell displays Try again.
           if (actualRole) await bounded(sampleBridge(), 2_000, 'bridge evidence').catch(() => undefined);
           // A broken game may error before the bridge's first frame. Observe the failing frame if it navigated.
@@ -699,9 +701,7 @@ export const command: GmCommand = {
             failures.push('an HTTP resource error had no attributable response');
           if (
             failures.length > 0 &&
-            failures.every((failure) =>
-              /^(?:game did not reach a ready first frame|locator\.tap: Timeout \d+ms exceeded\.?)$/u.test(failure),
-            ) &&
+            failures.every(hostCouldCause) &&
             httpResponses.every(
               (response) =>
                 response.optional ||
@@ -749,7 +749,7 @@ export const command: GmCommand = {
               }
             }
           }
-          await page.screenshot({ path: join(out, 'end.png'), scale: 'css', timeout: 5_000 }).catch(() => undefined);
+          await shown.screenshot({ path: join(out, 'end.png'), scale: 'css', timeout: 5_000 }).catch(() => undefined);
           await drainResponses();
           transfer = await readTransfer();
           await bounded(context.close(), 5_000, 'browser context close').catch(() => {

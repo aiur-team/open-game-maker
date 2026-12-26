@@ -30,6 +30,7 @@ import {
   skipSupersededCandidates,
 } from './release-check-store.js';
 import { requireReleaseArtifact, uploadReleaseArtifact } from './artifact.js';
+import { updatePublishResult } from './refused-release.js';
 import { publish, requireReleasePolicy, requireSamePaidReleasePolicy, type ReleaseRuntime } from './service.js';
 
 type BuildRef = { gameId: string; slug: string; buildId: string; gitSha: string };
@@ -146,19 +147,6 @@ function currentRelease(deps: AppDeps, gameId: string) {
        WHERE g.id = ? AND g.delisted_at IS NULL`,
     )
     .get(gameId);
-}
-
-function updatePublishResult(
-  deps: AppDeps,
-  buildId: string,
-  result: 'published' | 'skipped' | 'skipped_private' | 'failed',
-): boolean {
-  const updated = deps.db
-    .update(schema.publishChecks)
-    .set({ publishResult: result })
-    .where(and(eq(schema.publishChecks.buildId, buildId), eq(schema.publishChecks.publishResult, 'pending')))
-    .run();
-  return updated.changes > 0;
 }
 
 function candidateCheck(deps: AppDeps, buildId: string) {
