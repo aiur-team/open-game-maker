@@ -42,7 +42,8 @@ async function setup(
     .run();
   const filed = { aiurRepo: ticket.repo, aiurIssueNumber: ticket.issue };
   const planned = { idempotencyKey: `planner:${ids.running}:trail` };
-  insertJob(deps, { id: job, state, ...{ unfiled: {}, planned, parked: filed, filed }[filing] });
+  const fields = { unfiled: {}, planned, parked: filed, filed: { ...filed, backend: 'github' as const } }[filing];
+  insertJob(deps, { id: job, state, ...fields });
   const runner = {
     message: vi.fn().mockResolvedValue(undefined),
     cancel: vi.fn().mockResolvedValue({ applied: true }),

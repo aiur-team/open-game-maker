@@ -26,6 +26,8 @@ export const jobs = sqliteTable(
     hardCapMicroUsd: integer('hard_cap_micro_usd').notNull(),
     usageMicroUsd: integer('usage_micro_usd').notNull().default(0),
     usageCoverage: text('usage_coverage'),
+    /** Who works this job's ticket, stored when it is filed (the `OGM_WORK_RUNNER` values): settlement follows it. */
+    backend: text('backend', { enum: ['aiur', 'github'] }),
     aiurRunId: text('aiur_run_id'),
     aiurRepo: text('aiur_repo'),
     aiurIssueNumber: integer('aiur_issue_number'),

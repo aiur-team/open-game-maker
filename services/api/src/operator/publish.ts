@@ -156,7 +156,6 @@ function settle(deps: AppDeps, jobId: string): void {
       { db: deps.db, sqlite: deps.sqlite, events: deps.events, defaults: budgetDefaults(deps) },
       jobId,
       'failed',
-      { deferRelease: true },
     );
   } catch (error) {
     deps.log({

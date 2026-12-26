@@ -75,7 +75,6 @@ function cancelled(deps: AppDeps, row: JobRow, now: () => Date) {
           { db: deps.db, sqlite: deps.sqlite, events: deps.events, defaults: defaults(deps), now },
           row.id,
           'cancelled',
-          row.aiurIssueNumber === null || row.state === 'queued' ? {} : { deferRelease: true },
         );
   // The cancel ends the job's tickets too: a row left open keeps the creator's slot (#3666).
   if (row.state !== 'cancelled') cancelOpenTickets(deps.db, row.id);
