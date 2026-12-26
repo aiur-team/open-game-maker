@@ -124,7 +124,7 @@ export const FORMS_COLLECTION: Collection = {
       id: 'glass-input-flat',
       name: 'GlassInput (flat)',
       status: 'use',
-      rule: 'A borderless field with a dark fill for use inside a glass card.',
+      rule: 'A borderless field for use inside a glass card.',
       importLine: lib('GlassField', 'GlassInput'),
       exports: ['GlassField', 'GlassInput'],
       material: 'flat',
