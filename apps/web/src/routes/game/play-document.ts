@@ -1,7 +1,7 @@
 import { requestsIsolatedGameShell } from '@ogm/contracts/browser';
 import { matchRoutes } from 'react-router';
 
-import type { AppRouter } from '../../app/router';
+import type { AppRouter } from '../../app/app-router';
 import { apiOrigin } from '../../lib/api/origin';
 
 const threadedPath = '/_threaded/';

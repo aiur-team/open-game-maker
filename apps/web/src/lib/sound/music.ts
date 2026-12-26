@@ -1,4 +1,5 @@
 import { fetchApiResource } from '../api/origin';
+import { appLoaded } from '../title-start';
 import { ctx, node, notify, ramp, musicBus, sfxBus } from './context';
 
 // Swap a track by changing its file name: any file in public/art/music (tools/town.sh builds every Kenney Music Loops
@@ -55,13 +56,14 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<AudioBuffer | 
   return file;
 }
 
-// On the title screen both tracks are fetched and decoded at once (a suspended context can still decode), so the first tap
-// plays straight away. Elsewhere they wait until music is wanted: 5 MB of audio would hold back the games list's art.
+// On the title screen both tracks are fetched and decoded early (a suspended context can still decode), so the first tap
+// plays straight away: the title's own once the app is loaded, the menu's after it. Elsewhere they wait until music is
+// wanted: 5 MB of audio would hold back the games list's art.
 const startsOnTitle = location.pathname === '/';
 export const titleReady: Promise<AudioBuffer | null> = startsOnTitle
-  ? load('music', MUSIC.title.file)
+  ? appLoaded.then(() => load('music', MUSIC.title.file))
   : Promise.resolve(null);
-if (startsOnTitle) void load('music', MUSIC.menu.file);
+if (startsOnTitle) void titleReady.then(() => load('music', MUSIC.menu.file));
 
 function end(layer: Track, s: number): void {
   ramp(layer.g, 0, s);
