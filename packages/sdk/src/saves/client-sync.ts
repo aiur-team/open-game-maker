@@ -29,7 +29,7 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
 
   /** Ask the server to keep each remembered revision; one that failed is asked again on the next drain. */
   protected async sendKeeps(): Promise<void> {
-    if (this.settings.mode === 'local' || this.disposed) return;
+    if (this.settings.mode === 'local' || this.disposed || this.suspended) return;
     const { options, fetcher } = this.cloud;
     for (const [slotId, revision] of this.keepRequests) {
       try {
@@ -40,9 +40,10 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
             signal,
           }),
         );
-        // A revision the server no longer has cannot be kept, so asking again would not help.
-        if ((response.ok || response.status === 404) && this.keepRequests.get(slotId) === revision)
-          this.keepRequests.delete(slotId);
+        if (response.status === 429) return;
+        // Kept, gone, or refused for good: asking again would not help, and saves still name the revision.
+        const settled = response.ok || (response.status >= 400 && response.status < 500 && response.status !== 401);
+        if (settled && this.keepRequests.get(slotId) === revision) this.keepRequests.delete(slotId);
       } catch {
         // Offline: the next drain asks again, and the waiting saves still name the revision.
       }
@@ -207,7 +208,8 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
     if (this.settings.mode === 'local' || this.suspended || this.disposed) return;
     if (this.draining) return this.draining;
     this.draining = this.exclusive(async () => {
-      await this.sendKeeps();
+      // Kept revisions are asked for once per drain, just before the first upload, so they go first.
+      let keepsAsked = false;
       const blocked = new Set<SaveSlotId>();
       for (const queued of await this.cloud.options.outbox.pending(this.scope())) {
         if (this.suspended || this.disposed) break;
@@ -232,10 +234,14 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
           this.scheduleRetry(entry.nextAttemptAt - this.now());
           continue;
         }
-        if (this.keepRequests.has(entry.slotId)) await this.sendKeeps();
+        if (!keepsAsked) {
+          keepsAsked = true;
+          await this.sendKeeps();
+        }
         const result = await this.sendEntry(entry);
         if (result.state !== 'saved_cloud') blocked.add(entry.slotId);
       }
+      if (!keepsAsked) await this.sendKeeps();
     });
     try {
       await this.draining;

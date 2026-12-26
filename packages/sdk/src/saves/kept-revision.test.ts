@@ -125,6 +125,28 @@ it('asks the server to keep it first, and asks again before the next upload unti
   }
 });
 
+it('stops asking once the server refuses for good, but keeps asking after a rate limit', async () => {
+  const keeps: number[] = [];
+  let status = 429;
+  const { client, outbox } = await makeClient(async (_, init = {}) => {
+    if (init.method === 'POST') {
+      keeps.push(status);
+      return Response.json({}, { status });
+    }
+    return Response.json({ revision: 4 });
+  });
+  try {
+    await client.keepRevision('auto', 3);
+    status = 409;
+    await client.drain(true);
+    await client.drain(true);
+    expect(keeps).toEqual([429, 409]);
+  } finally {
+    client.dispose();
+    outbox.close();
+  }
+});
+
 it('ignores a slot that never had a cloud revision', async () => {
   const { client, outbox } = await makeClient();
   try {
