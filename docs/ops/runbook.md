@@ -841,7 +841,8 @@ session carries agent proof for preview listing and design reads. See [Review Pl
 
 To remove older QA accounts, run `ops/bin/ogm-qa-accounts-purge` on the host and read its plan, then run it again with
 `--apply`. It backs the database up beside itself, ends every QA session, deletes all but the four fixed accounts with their
-games, and archives the pending bug reports QA filed. It keeps maintainers, the instance owner, and any account the
+games and play statistics (the studio deletes its copy at its next intake pull; a studio older than #4323 cannot read
+that and stops pulling until it is updated), and archives the pending bug reports QA filed. It keeps maintainers, the instance owner, and any account the
 operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 `ops/bin/ogm-qa-health-sessions`.
 

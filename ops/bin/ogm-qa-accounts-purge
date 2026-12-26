@@ -6,6 +6,7 @@
 //
 // Reads OGM_DATA_DIR, OGM_APP_ORIGIN, OGM_QA_EMAILS, OGM_MAINTAINER_EMAILS and OGM_INSTANCE_OWNER_ID from api.env.
 // exit 0 done; 1 failed; 64 bad usage; 65 no database or origin.
+import { createHmac, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
@@ -129,6 +130,21 @@ db.transaction(() => {
   for (const email of doomed) run('DELETE FROM app_meta WHERE key = ?', [`qa-health-account:${email}`]);
   const state = db.prepare("SELECT value FROM app_meta WHERE key = 'qa:review'").get();
   if (state && !fixed.has(JSON.parse(state.value).email)) run("DELETE FROM app_meta WHERE key = 'qa:review'", []);
+  // Their play statistics and frame stats, found by each game's per-game pseudonyms (the API's pseudoUserId), what
+  // still waits for the studio, and one note per account that tells the studio to delete its copy (#4323).
+  const salts = db.prepare('SELECT game_id AS gameId, salt FROM analytics_salts').all();
+  for (const id of doomedIds) {
+    for (const { gameId, salt } of salts) {
+      const pseudo = createHmac('sha256', Buffer.from(salt, 'hex')).update(id).digest('hex');
+      for (const table of ['creator_analytics_events', 'creator_frame_stats'])
+        run(`DELETE FROM ${table} WHERE game_id = ? AND pseudo_user_id = ?`, [gameId, pseudo]);
+    }
+  }
+  run(`DELETE FROM prod_intake WHERE user_id IN (${marks(doomedIds)})`, doomedIds);
+  const erase = db.prepare(
+    "INSERT INTO prod_intake (id, kind, user_id, game_id, received_at, body, bytes) VALUES (?, 'erase', ?, NULL, ?, '[]', 0)",
+  );
+  for (const id of doomedIds) erase.run(randomUUID(), id, new Date().toISOString());
   run(`DELETE FROM allowed_users WHERE email IN (${marks(doomed)})`, doomed);
   run(`DELETE FROM user WHERE id IN (${marks(doomedIds)})`, doomedIds);
 })();
