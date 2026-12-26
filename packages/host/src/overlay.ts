@@ -86,7 +86,7 @@ export class TouchOverlay {
     this.inputs = options.inputs;
     /* Which touches the game gets from the host; a pointer set has a touch surface of its own. */
     const hostTouches = () => this.inputs.controls?.[this.layout]?.touchEvents === true;
-    this.areas = new ControlAreas(options.layer, () => !this.pointer, hostTouches);
+    this.areas = new ControlAreas(options.layer, () => !this.pointer && !style.underBar(options.layer), hostTouches);
     const redraw = (game: GameManifest['inputs']) => this.setInputs(game, this.touch);
     this.placement = new ControllerPlacement(options.layer, options.inputs, redraw, INK);
     this.touch = options.touch;
@@ -104,7 +104,7 @@ export class TouchOverlay {
       styleElement.textContent = style.LANDSCAPE_CSS;
       this.hostDocument.head.append(styleElement);
     }
-    Object.assign(options.layer.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
+    style.placeLayer(options.layer, this.layout);
     this.hostWindow.addEventListener('keydown', this.onKeydown);
     this.hostDocument.addEventListener('gesturestart', this.preventGesture, { passive: false });
     this.stopTouch = watchTouch(this.hostDocument, options.layer, this);
@@ -157,7 +157,7 @@ export class TouchOverlay {
     if (layout === this.layout) return;
     this.deactivate(true);
     const menuChanged = (this.layout === 'menu') !== (layout === 'menu');
-    this.layout = layout;
+    style.placeLayer(this.options.layer, (this.layout = layout));
     /* Whether the stick floats depends on `menu`, so entering or leaving it re-renders even without declared sets. */
     if (this.inputs.controls || this.inputs.touchGroups || menuChanged) this.render();
     else {
@@ -253,7 +253,7 @@ export class TouchOverlay {
       selected?.layout === 'tap' && selected.buttons.some((button) => button.side) ? selected.buttons : undefined;
     if (touchGroups || sided) {
       const left = sided?.filter((button) => button.side === 'left').length ?? 0;
-      const pairs = !!sided && left <= 2 && sided.length - left <= 2;
+      const size = sided && style.rowSize(left, sided.length - left);
       for (const side of ['left', 'right'] as const) {
         const group = (
           sided
@@ -265,7 +265,7 @@ export class TouchOverlay {
         group.forEach(([action, declaration], index) => {
           const button = this.createButton(action, 0, style.EDGE, 2, declaration);
           const physicalSide = this.touchSide === 'left' ? (side === 'left' ? 'right' : 'left') : side;
-          style.placeInRow(button, physicalSide, index, sided ? group.length : 2, pairs);
+          style.placeInRow(button, physicalSide, index, sided ? group.length : 2, size);
           layer.append(button);
         });
       }

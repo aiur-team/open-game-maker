@@ -32,7 +32,7 @@ export { parseBody, parseQuery } from './validate.js';
 export { WS_TOKEN_TTL_SEC, signWsToken, verifyWsToken, type WsTokenClaims } from '../auth/ws-token.js';
 
 const requestIdPattern = /^[A-Za-z0-9-]{1,64}$/;
-const invitePathSegment = /(\/api\/v1\/(?:invites|join|web-shell\/join)\/)[^/]+/gi;
+const invitePathSegment = /(\/api\/v1\/(?:invites|join|short-links|web-shell\/(?:[^/]+\/)?join)\/)[^/]+/gi;
 
 function requestLogPath(path: string): string {
   return path.replace(invitePathSegment, '$1:token');

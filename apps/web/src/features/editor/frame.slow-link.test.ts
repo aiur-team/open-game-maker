@@ -54,7 +54,7 @@ it.each<[string, string, number, (options: GameFrameOptions) => void]>([
   start(options);
   for (let elapsed = 0; elapsed < 3 * limit; elapsed += limit - 1_000) {
     vi.advanceTimersByTime(limit - 1_000);
-    options.onAssetProgress?.();
+    options.onAssetProgress?.(0.5);
   }
   vi.advanceTimersByTime(limit - 1);
   expect(controller.state().bridgeState).not.toBe('error');

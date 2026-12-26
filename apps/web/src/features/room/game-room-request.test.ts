@@ -76,6 +76,9 @@ it('creates a room with host-controlled build and returns only its invitation', 
 it.each([
   [`${window.location.origin}/join/token`, 'token'],
   [' 0123 ', '0123'],
+  ['12BC34', '12bc34'],
+  ['12b-c3O', '12bc30'],
+  [`${window.location.origin}/castle-game/join/12bc34`, '12bc34'],
 ])('joins %s without exposing its grant to the game', async (invite, reference) => {
   mockApi.mockResolvedValueOnce(room);
   const send = vi.fn();

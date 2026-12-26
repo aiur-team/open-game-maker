@@ -110,7 +110,7 @@ function open() {
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 // The first list also draws the whole browser for the first time, which takes a while on a busy machine.
 const select = async (name: string) =>
-  fireEvent.click(await screen.findByRole('button', { name: `Select ${name}` }, { timeout: 5_000 }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: `Select ${name}` }, { timeout: 5_000 }));
 const review = async (name: string) => {
   fireEvent.click(await screen.findByRole('button', { name: `Review ${name}, thumbs up` }, { timeout: 5_000 }));
   const dialog = within(await screen.findByRole('dialog', { name }));
@@ -146,8 +146,8 @@ it('holds one asset, with the clip that the creator chose in its window', async 
   ]);
   fireEvent.click(window.getByRole('button', { name: 'wave' }));
   fireEvent.click(window.getByRole('button', { name: 'Done' }));
-  expect(screen.getByRole('button', { name: 'Select spells' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('button', { name: 'Select orc' })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('checkbox', { name: 'Select spells' })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('checkbox', { name: 'Select orc' })).toHaveAttribute('aria-checked', 'false');
   // The window opens on that clip the next time.
   const again = await review('spells');
   expect(again.getAllByRole('button')[0]).toHaveTextContent('wave');

@@ -10,61 +10,6 @@
   display: none;
 }
 
-.game-menu {
-  position: absolute;
-  inset: calc(var(--safe-t) + 10px) max(10px, var(--safe-r)) calc(var(--safe-b) + 10px) max(10px, var(--safe-l));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--ogm-radius-xl);
-  color: var(--ink);
-  font-family: var(--body);
-}
-
-@media (min-width: 720px) and (min-height: 720px) {
-  .game-menu {
-    inset: 50% auto auto 50%;
-    width: min(560px, calc(100vw - 40px));
-    height: min(860px, calc(100svh - 40px));
-    translate: -50% -50%;
-  }
-}
-
-.game-menu-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 68px;
-  padding: 16px 14px 10px 20px;
-}
-
-.game-menu-head h2 {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font: var(--ogm-type-h1);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.game-menu-body {
-  display: grid;
-  flex: 1;
-  gap: 18px;
-  align-content: start;
-  min-height: 0;
-  padding: 4px 14px 16px;
-  overflow: auto;
-}
-
-.game-menu-body.is-play {
-  grid-template-areas: 'a' 'b';
-  gap: 12px;
-  align-content: center;
-  padding-bottom: 40px;
-}
-
 .game-menu-sec {
   display: flex;
   flex-direction: column;
@@ -95,34 +40,6 @@
   color: var(--ink);
   font-size: calc(12px * var(--ogm-text-scale, 1));
   letter-spacing: 0;
-}
-
-.game-menu button,
-.game-menu a {
-  color: inherit;
-  font: inherit;
-  text-decoration: none;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.game-menu button:focus-visible,
-.game-menu a:focus-visible,
-.game-menu input:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.game-menu .icon {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-}
-
-.game-menu .icon svg {
-  width: 100%;
-  height: 100%;
 }
 
 .game-menu-rev {
@@ -309,66 +226,6 @@
   display: grid;
   gap: 8px;
   padding: 6px 14px 14px;
-}
-
-.mf-more .studio-menu-tray.is-global {
-  position: static;
-  align-items: stretch;
-  width: 100%;
-  max-height: none;
-  pointer-events: auto;
-}
-
-/*
- * The game's own actions, drawn like the rows above them, two to a line so that the whole list fits a phone. Each round
- * button's name becomes its label.
- */
-.mf-more .studio-menu-tray.is-global .studio-menu-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  overflow: visible;
-}
-.mf-more .studio-menu-tray.is-global :is(.studio-menu-slot, .room-invite-control, .version-controls) {
-  display: contents;
-}
-.mf-more .studio-menu-tray.is-global :is(.studio-menu-option-label, .menu-circle-ring) {
-  display: none;
-}
-.mf-more .studio-menu-tray.is-global .studio-menu-slot .icon {
-  width: 22px;
-  height: 22px;
-}
-.mf-more .studio-menu-tray.is-global .studio-menu-slot .ogm-glass-orb {
-  display: flex;
-  justify-content: start;
-  gap: 12px;
-  width: 100%;
-  height: auto;
-  min-height: 56px;
-  padding: 10px 14px;
-  border: 1px solid var(--ogm-component-row-edge);
-  border-radius: var(--ogm-component-row-radius);
-  background: var(--ogm-component-row-fill, var(--m-fill-2));
-  box-shadow: none;
-  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1 var(--m-display);
-}
-.mf-more .studio-menu-tray.is-global .studio-menu-slot .ogm-glass-orb::after {
-  all: unset;
-  content: attr(aria-label);
-}
-/* The badge already shows how many. */
-.mf-more .studio-menu-tray.is-global .room-badge.ogm-glass-orb::after {
-  content: 'in this room';
-}
-
-.mf-more .studio-menu-tray.is-global .studio-menu-sheet {
-  position: static;
-  width: 100%;
-  max-height: none;
 }
 
 .game-menu-rev img,

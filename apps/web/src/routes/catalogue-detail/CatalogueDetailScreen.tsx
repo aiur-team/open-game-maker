@@ -66,9 +66,12 @@ export function CatalogueDetailScreen({
       }),
     [asset.data?.sourceResources],
   );
+  // An audio collection card (a playlist or pack) has no sound of its own; it plays its pack's sounds.
+  const collectionPack =
+    asset.data?.cardType === 'collection' && audioKind === kind && !audioSource(asset.data) ? asset.data.pack.id : '';
   const alternatives = useQuery({
-    queryKey: ['catalogue-audio-alternatives', audioKind],
-    queryFn: ({ signal }) => cataloguePage({ ...emptyFilters, kind: audioKind }, null, signal),
+    queryKey: ['catalogue-audio-alternatives', audioKind, collectionPack],
+    queryFn: ({ signal }) => cataloguePage({ ...emptyFilters, kind: audioKind, pack: collectionPack }, null, signal),
     enabled: audioKinds.has(kind),
   });
   const models = useQuery({
@@ -98,7 +101,7 @@ export function CatalogueDetailScreen({
   const source = catalogueMediaUrl(item.previews.source);
   const image = catalogueMediaUrl(item.previews.sheet) ?? previewUrl(item);
   const availableAudio = (alternatives.data?.assets ?? []).filter((entry) => audioSource(entry));
-  const firstAudio = audioKind === kind ? (audioSource(item) ? item : undefined) : availableAudio[0];
+  const firstAudio = audioKind === kind && !collectionPack ? (audioSource(item) ? item : undefined) : availableAudio[0];
   const requestedAudio =
     audioChoice?.assetId === assetId && audioChoice.kind === audioKind ? audioChoice.selected : undefined;
   const alternative =

@@ -78,6 +78,8 @@ export type GameFrameState = FrameScenes & {
   /** Older builds cannot confirm a manual restore, so recovery requires a rebuilt game. */
   startupRecoveryUnavailable?: boolean;
   firstFrame?: boolean;
+  /** How much of the runtime and the game's code is here, 0 to 1, until the game reports its load. Never moves back. */
+  opening?: number;
   load?: Pick<GameLoadProgress, 'phase' | 'loaded' | 'total'> & { done: boolean };
   /** The game's latest `host.pause.visible`; unset means visible, and a remount starts unset. */
   hostPauseVisible?: boolean;
@@ -468,11 +470,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       role: () => 'owner',
       onPointerPauseRequest: options.onPauseRequest,
       onRawKey: pauseKeys?.onRawKey,
-      /*
-       * The handshake waits for the game's entry module to download and run. Over Funnel from a busy host that took
-       * 7-12 s for Dusk Helm (2026-11-24) and 10 s showed "Try again" before the title; slow loads after the handshake
-       * have their own 20 s stall timer, so this only guards a frame that never answers.
-       */
+      // The handshake waits for the game's entry module to download and run. Over Funnel from a busy host that took
+      // 7-12 s for Dusk Helm (2026-11-24) and 10 s showed "Try again" before the title; slow loads after the handshake
+      // have their own 20 s stall timer, so this only guards a frame that never answers.
       readyTimeoutMs: 30_000,
       onSystemButton: (button, input) => {
         if (disposed) return;
@@ -588,7 +588,11 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           });
       },
       onLoad: handleLoad,
-      onAssetProgress: signOfLife,
+      onAssetProgress: (opening) => {
+        if (!signOfLife() || loadObserved) return;
+        current = { ...current, opening: Math.max(opening, current.opening ?? 0) };
+        publish();
+      },
       onSceneStartupProgress: signOfLife,
       onTextEntryChange: handleTextEntryChange,
       onSaveWrite: options.onSaveWrite,
@@ -621,10 +625,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           }
           return;
         }
-        /*
-         * Only a `save.restore` dispatch answers `save_unsupported`, so this is a Load the build cannot read, not a
-         * broken frame: report it to the pause dialog and leave the game running.
-         */
+        // Only a `save.restore` dispatch answers `save_unsupported`, so this is a Load the build cannot read, not a
+        // broken frame: report it to the pause dialog and leave the game running.
         if (
           failure.code === 'save_unsupported' ||
           failure.code === 'save_unavailable' ||
@@ -1024,11 +1026,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   };
 }
 
-/*
- * On iPhone and iPad a game frame's own Web Audio stayed silent while the app's sounds played (#1636), so there the app
- * plays the game's sound itself. `?hostAudio=1|0` forces it on or off and is remembered on that device. The games host's
- * OGM_GAMES_AUDIO_OUTPUT=false turns the hand-off off everywhere without a deploy.
- */
+// On iPhone and iPad a game frame's own Web Audio stayed silent while the app's sounds played (#1636), so there the app
+// plays the game's sound itself. `?hostAudio=1|0` forces it on or off and is remembered on that device. The games host's
+// OGM_GAMES_AUDIO_OUTPUT=false turns the hand-off off everywhere without a deploy.
 export function hostOwnsGameAudio(): boolean {
   let forced = new URLSearchParams(window.location.search).get('hostAudio');
   try {

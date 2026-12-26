@@ -1,3 +1,5 @@
+/** Nothing to import: the plugin (vite.screens-bundle.ts) turns it into the screens' stylesheets. */
+declare module 'virtual:screen-styles';
 declare module 'virtual:showcase-scenes' {
   export const ready: Promise<unknown>;
   export const SCENES: Record<string, { cover: [number, number] }>;

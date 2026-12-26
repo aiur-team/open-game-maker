@@ -639,7 +639,7 @@ describe('room lifecycle service', () => {
       });
       const invite = (await inviteResponse.json()) as { url: string; code: string };
       expect(inviteResponse.headers.get('cache-control')).toBe('no-store');
-      expect(invite.code).toMatch(/^\d{4}$/);
+      expect(invite.code).toMatch(/^[0-9a-z]{6}$/);
       const token = invite.url.split('/').at(-1) ?? '';
 
       for (const query of [

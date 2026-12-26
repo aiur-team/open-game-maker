@@ -28,6 +28,7 @@ import { standIns } from './stand-ins';
 import { ToolNav } from './ToolNav';
 import { TopBar } from './TopBar';
 import '../../../components/glass/glass-editor-board.css';
+import '../../../components/glass/glass-editor-beside.css';
 
 type Group = Extract<EditorSubcategory, { kind: 'group' }>;
 

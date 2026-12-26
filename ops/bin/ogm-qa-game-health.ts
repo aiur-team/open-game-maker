@@ -83,13 +83,13 @@ function reportMissingInvite(markerDir: string, gameId: string, slug: string, at
 function argsOf(argv: string[]): Record<string, string> {
   const args: Record<string, string> = {};
   for (let i = 0; i < argv.length; i += 2) {
-    const key = argv[i],
-      value = argv[i + 1];
-    if (!key || !['--repo', '--db', '--game', '--build', '--attention'].includes(key) || !value || key in args)
+    const [key = '', value] = argv.slice(i, i + 2);
+    if (!/^--(repo|db|game|build|since|attention)$/u.test(key) || !value || key in args)
       throw new Error('invalid arguments');
     args[key] = value;
   }
-  if (!args['--repo'] || (args['--build'] && !args['--game'])) throw new Error('invalid arguments');
+  const bad = !args['--repo'] || (args['--build'] && !args['--game']);
+  if (bad || Number.isNaN(Date.parse(args['--since'] ?? '1970'))) throw new Error('invalid arguments');
   return args;
 }
 
@@ -182,7 +182,7 @@ async function main(): Promise<number> {
       for (const role of roles)
         for (const device of devices) {
           const key = { game: row.id, build: build!, release: row.releaseId || '', role, device };
-          const cached = state.result(key);
+          const cached = state.result(key, Date.parse(args['--since'] ?? '1970')); // A request needs a later pass.
           if (cached) {
             if (cached.status === 'failed') {
               if (!(await state.isCurrent())) return 75;

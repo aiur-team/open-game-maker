@@ -77,7 +77,8 @@ const gamePlays = (page: Page, control: string) =>
     const { applies } = (window as unknown as { __fixture: { applies: Applied[] } }).__fixture;
     return applies.at(-1)?.doc.globals[id];
   }, control);
-const button = (where: Locator, name: string | RegExp) => where.getByRole('button', { name });
+const button = (where: Locator, name: string) =>
+  where.getByRole(name.startsWith('Select ') ? 'checkbox' : 'button', { name });
 /** How far the waveform of a row is filled, from 0 to 100. */
 const progress = (row: Locator) =>
   row.locator('clipPath rect').evaluate((played) => Number(played.getAttribute('width')));

@@ -2,6 +2,7 @@ export { HostBridge, canApply, type HostBridgeOptions, type HostFailure, type Ro
 export { SceneRefusedError } from './scene-opening.js';
 export { serveAssetPort } from './asset-broker.js';
 export { navigateAssetFrame } from './asset-navigate.js';
+export { onGamesCdn } from './asset-navigate-cdn.js';
 export { createAssetClient } from './asset-client.js';
 export { createGameFrame, HostError, type GameFrame, type GameFrameOptions, type GameLoadEvent } from './frame.js';
 export type { OwnedDataFrameLaunch } from './owned-data.js';

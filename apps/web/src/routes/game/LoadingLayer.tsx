@@ -27,11 +27,14 @@ type LoadingGame = {
 type LayerPhase = 'visible' | 'leaving' | 'removed';
 
 const FADE_MS = 220;
+/** The start of the bar belongs to the app: a game can report its own load only once its code is here. */
+const OPENING_SHARE = 0.25;
 
 export function LoadingLayer({
   game,
   gameId,
   buildId,
+  opening,
   load,
   firstFrame,
   metadataReady = true,
@@ -41,6 +44,7 @@ export function LoadingLayer({
   game: LoadingGame;
   gameId?: string;
   buildId?: string;
+  opening?: GameFrameState['opening'];
   load?: GameFrameState['load'];
   firstFrame?: boolean;
   metadataReady?: boolean;
@@ -96,15 +100,15 @@ export function LoadingLayer({
 
   if (done && phase === 'removed') return null;
 
-  const percent =
-    load === undefined || load.total <= 0 ? 0 : Math.round(Math.min(1, Math.max(0, load.loaded / load.total)) * 100);
+  const percent = loadingPercent(opening, load);
   return (
     <div
       className={`game-loading-layer${cover ? ' is-cover' : ''}${neutral ? ' is-neutral' : ''}${done && phase === 'leaving' ? ' is-done' : ''}`}
       data-coming-soon={comingSoon || game.releaseState === 'coming_soon' || undefined}
     >
+      {/* Art covers the whole layer, so the cover is fetched only while no art shows (#4272: 1.5 MB on a slow phone). */}
       <div className="game-loading-cover">
-        <Cover game={game} />
+        {artKey === '' || artStatus === 'error' || (artStatus === 'pending' && !neutral) ? <Cover game={game} /> : null}
       </div>
       {artKey !== '' && artStatus !== 'error' && (
         <>
@@ -140,6 +144,13 @@ export function LoadingLayer({
       </div>
     </div>
   );
+}
+
+/** What the app has received moves the bar first; the game's own progress then fills what is left of it. */
+export function loadingPercent(opening: GameFrameState['opening'], load: GameFrameState['load']): number {
+  const opened = OPENING_SHARE * (opening ?? 0);
+  const loaded = load && load.total > 0 ? Math.min(1, Math.max(0, load.loaded / load.total)) : 0;
+  return Math.round((opened + (1 - opened) * loaded) * 100);
 }
 
 function prefersReducedMotion(): boolean {
@@ -239,8 +250,9 @@ function ResponsiveLoadingArt({
   const set = (image: DisplayImage, format: 'avif' | 'webp' | 'png') =>
     image.sources[format].map(({ path, width }) => `${apiResourceUrl(path)} ${width}w`).join(', ');
   const portrait = art[closestLoadingVariant('phone-portrait', staged)!]!;
+  // WebKit downloads this src as well as the <source> it picks (#4281), so it is the smallest WebP, never the PNG.
   const fallback =
-    (portrait.url ? fallbackUrl(portrait.url, gameId, buildId) : portrait.image?.sources.png[0]?.path) ?? EMPTY_ART;
+    (portrait.url ? fallbackUrl(portrait.url, gameId, buildId) : portrait.image?.sources.webp[0]?.path) ?? EMPTY_ART;
   return (
     <picture className={fill ? 'game-loading-art-fill' : 'game-loading-art'} aria-hidden="true">
       {LOADING_BUCKETS.flatMap(([viewport, media]) => {

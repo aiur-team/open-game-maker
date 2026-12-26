@@ -79,7 +79,7 @@ same API and games host as prod), never the public Netlify app (Kevin 2026-12-14
   portrait and landscape. Exit 75 is a host problem (the internal API stayed down through 2 s, 5 s and 15 s retries),
   never a game failure: play it again later.
 - `gm qa load-bar --game <slug> --role <role> --out <dir>` opens the game in the signed-in app in phone-size WebKit,
-  records every loading-bar value and a clip, and fails when a load over 2 s shows nothing between 0 and 100 %.
+  records every loading-bar value and a clip, and fails when the bar stands still for over 2 s and a third of the load.
 
 All three are WebKit or Chromium on the host, not a physical phone: report iPhone Safari on a real device, and sound, as
 unchecked until the creator or a device run confirms them.

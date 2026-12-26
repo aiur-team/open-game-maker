@@ -20,6 +20,8 @@ export type WorkerBuild = {
   ticket: string;
   title: string;
   percent: number | null;
+  /** `failed` when the server could not read the percent, unlike one that nobody has reported yet. */
+  source?: 'daemon' | 'workpad' | 'unknown' | 'failed';
   etaSeconds: number | null;
   startedAt?: string;
   elapsedSeconds?: number;
