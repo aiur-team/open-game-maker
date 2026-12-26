@@ -104,9 +104,9 @@ export class HostBridge {
       v: 1,
       id: this.nextId(),
       t: 'hello',
-      payload: options.ownedData
-        ? { ...options.hello, capabilities: [...new Set([...options.hello.capabilities, OWNED_DATA_PLAY])] }
-        : options.hello,
+      // Every game for now (#4335): built SDKs read this as "capture no frames", whose report ring grows a WebKit page
+      // by a Worker every 5 s. The host's own private-play rules still follow `options.ownedData`.
+      payload: { ...options.hello, capabilities: [...new Set([...options.hello.capabilities, OWNED_DATA_PLAY])] },
     };
     const factory = options.transportFactory ?? openHostBridge;
     this.transport = factory(options.iframe, {
