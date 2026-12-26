@@ -470,3 +470,41 @@
   --to: calc(max(16px, var(--safe-r)) + 408px);
   top: calc(var(--safe-t) + 84px);
 }
+
+/*
+ * Issue 3927: from 1200px the open chat and the catalogue panel stand side by side, the panel to the chat's left and the
+ * game between the tools and the panel. No V2 board draws this pair: the chat keeps its place, and the panel is 400px
+ * as on the Desktop boards, or down to the Landscape boards' 300px where the game would get too narrow.
+ */
+@media (min-width: 1200px) {
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])):has([data-editor-nav='right']) {
+    --edit-beside-chat: calc(max(16px, var(--safe-r)) + 432px);
+    --edit-panel-width: clamp(300px, 100cqw - 980px, 400px);
+    --edit-beside-panel: calc(var(--edit-beside-chat) + var(--edit-panel-width) + 12px);
+    background: var(--ogm-ground-night);
+  }
+  .edit-workspace:has(> .edit-workspace-chat.ticket-chat:not([hidden])):has([data-editor-nav='right']) {
+    --edit-beside-chat: calc(max(14px, var(--safe-r)) + 432px);
+  }
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])):has(.strip[data-editor-nav='right']) {
+    --edit-panel-width: 56px;
+  }
+  .edit-workspace > .edit-workspace-chat:not(.library-composer, [hidden]) ~ .ogm-board.ev [data-editor-nav='right'] {
+    visibility: visible;
+    right: var(--edit-beside-chat);
+  }
+  .edit-workspace > .edit-workspace-chat:not(.library-composer, [hidden]) ~ .ogm-board.ev .rp {
+    width: var(--edit-panel-width);
+  }
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])):has([data-editor-nav='right'])
+    .game-stage {
+    align-self: flex-start;
+    width: calc(100% - var(--edit-beside-panel));
+  }
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])):has([data-editor-nav='right']):has(
+      > .ogm-board.ev[data-framed]
+    )
+    .game-stage {
+    width: calc(100cqw - max(16px, var(--safe-l)) - 68px - var(--edit-beside-panel));
+  }
+}
