@@ -598,10 +598,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       onTextEntryChange: handleTextEntryChange,
       onSaveWrite: options.onSaveWrite,
       onEvent: options.onEvent,
-      onFault: (fault) => {
-        pauses.heardFault(fault);
-        options.onFault?.(fault);
-      },
+      onFault: pauses.faultsTo(options.onFault, () => disposed),
       onFatal: closeSceneWork,
       onError: (failure) => {
         /* The game declined an optional command and keeps running. */
@@ -997,7 +994,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       loadStallTimer.clear();
       firstFrameTimer.clear();
       pauseKeys?.stop();
-      pauses.stop();
       saveLoadErrors.clear();
       arenaErrors.clear();
       window.removeEventListener('message', observeOrigin);

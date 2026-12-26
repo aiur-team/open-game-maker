@@ -79,7 +79,6 @@ export function pauseSignal(send: (type: Lifecycle) => void) {
       return () => void listeners.delete(listener);
     },
     /** The game's faults: after it lost messages it hears the current state again. */
-    heardFault: again.heard,
-    stop: again.stop,
+    faultsTo: again.faultsTo,
   };
 }

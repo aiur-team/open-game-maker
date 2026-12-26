@@ -18,7 +18,8 @@ export function sayAgain() {
   let lifecycle: (() => void) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let saidAt = -Infinity;
-  const repeat = () => {
+  const repeat = (gone: () => boolean) => {
+    if (gone()) return;
     saidAt = Date.now();
     match?.send(match.told);
     waits?.();
@@ -43,12 +44,15 @@ export function sayAgain() {
         waits = undefined;
       }
     },
-    /** A fault the app heard: only a loss to a rush is answered. */
-    heard({ message }: GameFault): void {
-      if (!message.startsWith('dropped:') || !message.includes('rateLimited')) return;
-      clearTimeout(timer);
-      timer = setTimeout(repeat, Math.max(QUIET_MS, saidAt + BETWEEN_MS - Date.now()));
+    /** The frame's fault listener, in front of the app's own: a loss to a rush is answered until the frame is gone. */
+    faultsTo(listener: ((fault: GameFault) => void) | undefined, gone: () => boolean) {
+      return (fault: GameFault): void => {
+        listener?.(fault);
+        const { message } = fault;
+        if (!message.startsWith('dropped:') || !message.includes('rateLimited')) return;
+        clearTimeout(timer);
+        timer = setTimeout(() => repeat(gone), Math.max(QUIET_MS, saidAt + BETWEEN_MS - Date.now()));
+      };
     },
-    stop: () => clearTimeout(timer),
   };
 }
