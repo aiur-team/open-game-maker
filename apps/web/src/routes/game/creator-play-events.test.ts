@@ -1,13 +1,15 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AnalyticsEventSchema } from '@ogm/contracts/browser';
+import { AnalyticsEventSchema, FrameStatsSchema } from '@ogm/contracts/browser';
 
+import type { PlayEvent } from '../../features/creator-analytics/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { useCreatorPlayEvents } from './creator-play-events';
 
 const gameId = 'g_01K8Z6Y7X8P9Q0R1S2T3V4W5X9';
 const branchId = 'b_01K8Z6Y7X8P9Q0R1S2T3V4W5X7';
 const releaseId = 'release_01K8Z6Y7X8P9Q0R1S2T3V4W5XA';
+const buildId = 'build_01K8Z6Y7X8P9Q0R1S2T3V4W5XB';
 const wireEvent = AnalyticsEventSchema.omit({ gameId: true, pseudoUserId: true });
 
 function setup(principalScope: string | undefined = 'player-session') {
@@ -15,13 +17,17 @@ function setup(principalScope: string | undefined = 'player-session') {
   const fetch = vi.fn<(url: string, options: RequestInit) => Promise<Response>>();
   fetch.mockImplementation(async () => Response.json({ accepted: 1, rejected: 0, reasons: [] }));
   vi.stubGlobal('fetch', fetch);
-  const frame = { onEvent: vi.fn<GameFrameController['onEvent']>(() => vi.fn()) };
+  const frame = {
+    onEvent: vi.fn<GameFrameController['onEvent']>(() => vi.fn()),
+    onPaused: vi.fn<NonNullable<GameFrameController['onPaused']>>(() => vi.fn()),
+  };
   const input: Parameters<typeof useCreatorPlayEvents>[0] = {
     frame,
     gameId,
     branchId,
     releaseId,
     build: 'published',
+    buildId,
     principalScope,
   };
   const view = renderHook((props) => useCreatorPlayEvents(props), { initialProps: input });
@@ -87,5 +93,75 @@ describe('useCreatorPlayEvents', () => {
     rerender({ ...input, principalScope: undefined });
     act(() => vi.advanceTimersByTime(15_000));
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('useCreatorPlayEvents frame timing', () => {
+  it('sends one frame summary in every eighth batch and makes no request of its own', () => {
+    const { fetch } = setup();
+    const batches = () => fetch.mock.calls.map(([, options]) => JSON.parse(String(options.body)).events as PlayEvent[]);
+    const summaries = () => batches().flatMap((events) => events.filter(({ name }) => name === 'frame_stats'));
+
+    act(() => vi.advanceTimersByTime(15_000 * 7));
+    expect(summaries()).toEqual([]);
+    act(() => vi.advanceTimersByTime(15_000));
+    // Batches only go when there is something to send: the session start, then the summary.
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(batches()[1]!.map(({ name }) => name)).toEqual(['frame_stats']);
+    act(() => vi.advanceTimersByTime(15_000 * 7));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(summaries()).toHaveLength(2);
+
+    const [first] = summaries();
+    expect(wireEvent.safeParse(first).success).toBe(true);
+    expect(Object.keys(first!.props!).sort()).toEqual([
+      'buckets',
+      'buildId',
+      'deviceKind',
+      'dpr',
+      'height',
+      'width',
+      'worstMs',
+    ]);
+    expect(FrameStatsSchema.parse(first!.props)).toEqual(first!.props);
+    expect(first).toMatchObject({ branchId, releaseId, env: 'published', props: { buildId } });
+    expect(first).not.toHaveProperty('scope');
+  });
+
+  it('counts no frames while the host has the game paused', () => {
+    const { fetch, frame } = setup();
+    act(() => vi.advanceTimersByTime(1_000));
+    act(() => frame.onPaused.mock.lastCall?.[0](true));
+    act(() => vi.advanceTimersByTime(60_000));
+    act(() => frame.onPaused.mock.lastCall?.[0](false));
+    act(() => vi.advanceTimersByTime(1_000));
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    const { events } = JSON.parse(String(fetch.mock.lastCall?.[1].body));
+    const { buckets, worstMs } = events.find(({ name }: PlayEvent) => name === 'frame_stats').props;
+    expect(buckets.reduce((total: number, count: number) => total + count, 0)).toBeLessThan(130);
+    expect(worstMs).toBeLessThanOrEqual(17);
+  });
+
+  it('adds the last frame summary before the session end, in the final batch', () => {
+    const { fetch } = setup();
+    act(() => vi.advanceTimersByTime(1_000));
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const { events } = JSON.parse(String(fetch.mock.lastCall?.[1].body));
+    expect(events.map(({ name }: { name: string }) => name)).toEqual(['session_start', 'frame_stats', 'session_end']);
+  });
+
+  it('keeps the session through a rebuild, names the new build, and sends none for no build', () => {
+    const { fetch, rerender, input } = setup();
+    const rebuilt = 'build_01K8Z6Y7X8P9Q0R1S2T3V4W5XC';
+    const events = () => fetch.mock.calls.flatMap(([, options]) => JSON.parse(String(options.body)).events);
+    rerender({ ...input, buildId: rebuilt });
+    act(() => vi.advanceTimersByTime(15_000 * 8));
+    expect(events().map(({ name }: PlayEvent) => name)).toEqual(['session_start', 'frame_stats']);
+    expect(events()[1].props.buildId).toBe(rebuilt);
+    rerender({ ...input, buildId: 'build_00000000000000000000000000' });
+    act(() => vi.advanceTimersByTime(15_000 * 8));
+    expect(events()).toHaveLength(2);
   });
 });

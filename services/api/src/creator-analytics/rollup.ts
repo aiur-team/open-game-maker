@@ -196,10 +196,10 @@ export function rollup(
     if (rows.length > 0) tx.insert(schema.creatorAnalyticsDaily).values(rows).run();
   });
 
-  const deletedEvents = db
-    .delete(schema.creatorAnalyticsEvents)
-    .where(lt(schema.creatorAnalyticsEvents.ts, cutoff))
-    .run().changes;
+  let deletedEvents = 0;
+  // Frame timing summaries keep exactly the play events' retention.
+  for (const table of [schema.creatorAnalyticsEvents, schema.creatorFrameStats])
+    deletedEvents += db.delete(table).where(lt(table.ts, cutoff)).run().changes;
   const prunedSalts = pruneExpiredSalts(db, cutoff);
   const rotatedSalts = rotateDueSalts(db, now);
   return { day, games, rows: rows.length, deletedEvents, prunedSalts, rotatedSalts, dryRun: false };
