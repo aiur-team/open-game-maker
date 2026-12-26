@@ -11,6 +11,7 @@ import * as frameControl from '../src/qa-frame-control.js';
 /* #3766: the whole command, for a player whose games list opens the game while the game's link may not. */
 let server: Server;
 let origin: string;
+let games: string; // Another address than the app's, as in production.
 let root: string;
 let link: 'works' | 'dead' | 'stalls' = 'works';
 let asked: string[] = [];
@@ -19,9 +20,9 @@ let asked: string[] = [];
 const app = () => `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
 <div data-game-id="g1"><button id="tile">Game</button></div><script>
   const play = (starts) => {
-    if (starts) window.__playTrace.push({ ms: 1, dir: 'in', t: 'load.done', n: 1 });
+    for (const t of starts ? ['ready', 'load.done', 'load.frame'] : []) window.__playTrace.push({ ms: 1, dir: 'in', t, n: 1 });
     document.body.insertAdjacentHTML('beforeend',
-      '<div class="game-frame"><iframe sandbox="allow-scripts" src="/g/g1/b1/index.html"></iframe></div>' +
+      '<div class="game-frame"><iframe sandbox="allow-scripts" src="${games}/g/g1/b1/index.html"></iframe></div>' +
       '<button id="menu" aria-label="Menu">Menu</button>');
     document.querySelector('#menu').onclick = () =>
       document.body.insertAdjacentHTML('beforeend', '<div role="dialog" aria-label="Menu">Menu</div>');
@@ -61,8 +62,9 @@ beforeAll(async () => {
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('server did not bind');
   origin = `http://127.0.0.1:${address.port}`;
+  games = `http://localhost:${address.port}`;
   mkdirSync(join(root, 'env'));
-  writeFileSync(join(root, 'env', 'api.env'), `OGM_APP_ORIGIN=${origin}\nOGM_GAMES_ORIGIN=${origin}\n`);
+  writeFileSync(join(root, 'env', 'api.env'), `OGM_APP_ORIGIN=${origin}\nOGM_GAMES_ORIGIN=${games}\n`);
   writeFileSync(
     join(root, 'env', 'qa-health-player.env'),
     'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=test\n',

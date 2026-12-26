@@ -206,6 +206,26 @@ assert_eq "--repo $scratch/checkout --game g1 --build b4" "$(cat "$CALLS")" 'com
 assert_eq 9 "$(cursor release)" 'the cursor includes the already completed event once the gap closes'
 assert_eq '' "$(cursor release:completed:9)" 'completed event markers are removed after the cursor advances'
 
+# A game that became Coming soon after its check was queued is closed to players on purpose: it is neither opened nor
+# reported (#3766).
+python3 - "$scratch/data/ogm.sqlite3" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("update games set release_state='coming_soon' where id='g1'")
+c.execute("insert into game_health_events (game_id, created_at, game_slug) values ('g1','2026-06-01T00:00:14.000Z','blobs')")
+c.execute("insert into game_health_release_events (game_id,release_id,build_id,created_at,game_slug) values ('g1','r7','b4','2026-06-01T00:00:14.000Z','blobs')")
+c.commit()
+PY
+: > "$CALLS"
+: > "$scratch/attention"
+"$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout"
+[[ ! -s $CALLS && ! -s $scratch/attention ]] || fail 'a Coming soon game must be neither opened nor reported'
+assert_eq 10 "$(cursor release)" 'its release check is acknowledged'
+python3 - "$scratch/data/ogm.sqlite3" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1]); c.execute("update games set release_state='released' where id='g1'"); c.commit()
+PY
+
 # A refused publish changes neither the game's release nor the app, so its check must not settle for an earlier pass
 # (#3766). This part runs the real health check, with a fake browser.
 event() {

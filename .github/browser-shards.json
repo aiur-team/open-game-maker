@@ -41,7 +41,7 @@
     "shard": "gm-cli 3/4",
     "suite": "gm-cli",
     "filter": "--filter=@ogm/gm-cli",
-    "test_files": "test/qa-health-check-cache.browser.test.ts test/play-area.browser.test.ts test/image-distortion.browser.test.ts"
+    "test_files": "test/qa-health-check-cache.browser.test.ts test/qa-health-check-link.browser.test.ts test/qa-game-link.browser.test.ts test/play-area.browser.test.ts test/image-distortion.browser.test.ts"
   },
   {
     "shard": "gm-cli 4/4",
