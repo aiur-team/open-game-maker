@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto';
 
 import { ActivityEvent, ClientEventBatch } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { storeActivity } from '../analytics/store.js';
-import { ingestPlayEvents } from '../creator-analytics/ingest.js';
+import { deleteUserEvents, ingestPlayEvents } from '../creator-analytics/ingest.js';
 import { recordEvents } from '../telemetry/store.js';
 import { INTAKE_BYTES_PER_ACCOUNT, INTAKE_BYTES_TOTAL, INTAKE_ROW_BYTES } from './limits.js';
 
@@ -19,7 +19,7 @@ export const PAGE = 100;
 
 export const IntakeItem = z.object({
   id: z.string().min(1),
-  kind: z.enum(['play', 'activity', 'client']),
+  kind: z.enum(['play', 'activity', 'client', 'erase']),
   userId: z.string().min(1),
   gameId: z.string().nullable(),
   receivedAt: z.iso.datetime(),
@@ -83,7 +83,15 @@ export function takenByStudio(db: Db, ids: readonly string[]): void {
 function apply(deps: AppDeps, item: IntakeItem): void {
   const events: unknown[] = JSON.parse(item.body);
   const now = new Date(item.receivedAt);
-  if (item.kind === 'play') ingestPlayEvents(deps.db, item.userId, item.gameId!, events);
+  if (item.kind === 'erase') {
+    // The account was deleted on prod: its play statistics and frame stats go, and so do the ids of its requests.
+    deleteUserEvents(deps.db, item.userId);
+    const { prodIntake } = schema;
+    deps.db
+      .delete(prodIntake)
+      .where(and(eq(prodIntake.userId, item.userId), ne(prodIntake.id, item.id)))
+      .run();
+  } else if (item.kind === 'play') ingestPlayEvents(deps.db, item.userId, item.gameId!, events);
   else if (item.kind === 'client') {
     recordEvents(deps.sqlite, { userId: item.userId, events: ClientEventBatch.parse({ events }).events, now });
   } else storeActivity(deps.db, z.array(ActivityEvent).parse(events), { kind: 'user', userId: item.userId }, now);
