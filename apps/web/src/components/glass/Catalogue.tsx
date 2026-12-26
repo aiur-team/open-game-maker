@@ -66,12 +66,26 @@ export function CatalogueTileFrame({
   subtitle,
   media,
   className,
+  opens,
   ...button
-}: ButtonHTMLAttributes<HTMLButtonElement> & { title: string; subtitle?: string; media: ReactNode }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  title: string;
+  subtitle?: string;
+  media: ReactNode;
+  /** Set where a tap leads to more tiles. */
+  opens?: boolean;
+}) {
   return (
     <button {...button} type="button" className={['catalogue-tile', className].filter(Boolean).join(' ')}>
       <span className="catalogue-image">{media}</span>
-      <span className="catalogue-name">{title}</span>
+      {opens ? (
+        <span className="catalogue-name catalogue-name-opens">
+          <span>{title}</span>
+          <CatalogueIcon name="chevronRight" size={12} />
+        </span>
+      ) : (
+        <span className="catalogue-name">{title}</span>
+      )}
       {subtitle !== undefined && <span className="catalogue-pack">{subtitle}</span>}
     </button>
   );

@@ -14,7 +14,7 @@ An account is given access by a play invitation, by early access from an adminis
 
 A delisted game is open only to its owner and administrators. Another account's test game is not offered to ordinary accounts, listed or not.
 
-In the game menu, **Invite** shows the room's four-digit code and lets the host share its link. Open the link directly or choose **Join room** from a game menu and enter the code. Both open the same room after sign-in and require access to play the game.
+In the game menu, **Invite** shows the room's six-character code and lets the host share its link, `/<game>/join/<code>`. A code may be typed in any case, with or without spaces and dashes. Open the link directly or choose **Join room** from a game menu and enter the code. Both open the same room after sign-in and require access to play the game.
 
 New accounts choose a display name after signing in and can change it in Settings. A selected game shows its owner's current display name unless the game has its own creator-name override.
 

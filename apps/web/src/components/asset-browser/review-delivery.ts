@@ -9,7 +9,7 @@ import type {
   AssetBrowserSurface,
   AssetBrowserVote,
 } from '../glass/asset-browser/types';
-import type { LocalReview, Refused, useLocalReviews } from './local-reviews';
+import type { Delivered, LocalReview, Refused, useLocalReviews } from './local-reviews';
 import { saveDislikes } from './save-dislikes';
 
 const sources: Record<AssetBrowserSurface, string> = {
@@ -22,26 +22,64 @@ const sources: Record<AssetBrowserSurface, string> = {
 
 const goneText = 'No longer in the catalogue, so not saved';
 
-/** Saves reviews of single assets to the game. A review of a whole category, or a note on its own, is for its agent. */
-async function saveReviews(gameId: string, source: string, batch: readonly LocalReview[]): Promise<Refused> {
+/** The most assets that the server takes in one request. */
+const batchLimit = 100;
+const inBatches = (ids: readonly string[]) =>
+  Array.from({ length: Math.ceil(ids.length / batchLimit) }, (_, index) =>
+    ids.slice(index * batchLimit, (index + 1) * batchLimit),
+  );
+
+/**
+ * Saves reviews of single assets to the game, a batch at a time and in order. A review of a whole category, or a note
+ * on its own, is for its agent. `onBatch` learns of each batch that the game has dealt with.
+ */
+async function saveReviews(
+  gameId: string,
+  source: string,
+  batch: readonly LocalReview[],
+  delivered: Delivered,
+  onBatch: (ids: readonly string[]) => void,
+): Promise<Refused> {
   const path = `/games/${encodeURIComponent(gameId)}/assets`;
   const assets = batch.filter(({ item, vote }) => !item.categoryPath && vote !== undefined);
-  const saved: string[] = [];
-  const save = async (ids: string[], send: (ids: string[]) => Promise<unknown>) => {
-    if (ids.length) saved.push(...(await sendKnownAssets(ids, send)));
+  /** `send` adds what the game has saved to `saved`, and returns false when that is without the note. */
+  const save = async (ids: readonly string[], send: (ids: string[], saved: string[]) => Promise<unknown>) => {
+    for (const part of inBatches(ids)) {
+      const saved: string[] = [];
+      try {
+        if ((await send(part, saved)) === false) delivered.notes.push(...part);
+        delivered.assets.push(...part.filter((id) => !saved.includes(id)));
+      } finally {
+        // Part of a batch can be saved even when the rest is not.
+        delivered.saved.push(...saved);
+        onBatch([...saved, ...delivered.assets]);
+      }
+    }
   };
+  const known = (send: (ids: string[]) => Promise<unknown>) => (ids: string[], saved: string[]) =>
+    sendKnownAssets(ids, async (part) => {
+      await send(part);
+      saved.push(...part);
+    });
   const idsOf = (vote: AssetBrowserVote | null) =>
     assets.filter((review) => review.vote === vote).map(({ item }) => item.id);
-  await save(idsOf('want'), (ids) => api(`${path}/allowlist`, { method: 'POST', json: { ids } }));
+  await save(
+    idsOf('want'),
+    known((ids) => api(`${path}/allowlist`, { method: 'POST', json: { ids } })),
+  );
   const disliked = new Map<string, string[]>();
   for (const { item, vote, note = '' } of assets) {
     if (vote === 'avoid') disliked.set(note.trim(), [...(disliked.get(note.trim()) ?? []), item.id]);
   }
-  const notes: string[] = [];
   for (const [note, ids] of disliked)
-    if (!(await saveDislikes({ gameId, ids, note, source }, (known) => saved.push(...known)))) notes.push(...ids);
-  await save(idsOf(null), (ids) => api(`${path}/decisions`, { method: 'PATCH', json: { ids, state: 'not-yet' } }));
-  return { notes, assets: assets.map(({ item }) => item.id).filter((id) => !saved.includes(id)) };
+    await save(ids, (part, saved) =>
+      saveDislikes({ gameId, ids: part, note, source }, (stored) => saved.push(...stored)),
+    );
+  await save(
+    idsOf(null),
+    known((ids) => api(`${path}/decisions`, { method: 'PATCH', json: { ids, state: 'not-yet' } })),
+  );
+  return delivered;
 }
 
 type Options = {
@@ -57,11 +95,13 @@ type Options = {
   local: ReturnType<typeof useLocalReviews>;
   onAttach?(items: readonly AssetBrowserItem[]): void;
   onNotice(text: string): void;
+  /** The game has these, or can never have them. */
+  onSaved?(ids: readonly string[]): void;
 };
 
 /** Takes the browser's unsent reviews to the game, or to the game and the chat at once. */
 export function useReviewDelivery(options: Options) {
-  const { goesTo, surface, gameId, user, draftKey, ready, local, onAttach, onNotice } = options;
+  const { goesTo, surface, gameId, user, draftKey, ready, local, onAttach, onNotice, onSaved } = options;
   const client = useQueryClient();
   /** The game has the thumb on an asset, but none on a whole category. */
   const forChat = ({ item, vote, note }: LocalReview) => ({
@@ -71,15 +111,24 @@ export function useReviewDelivery(options: Options) {
     ratedIn: gameId && !item.categoryPath ? `saved:${gameId}` : draftKey,
   });
 
-  async function save(batch: readonly LocalReview[]) {
+  async function save(batch: readonly LocalReview[], delivered: Delivered): Promise<Refused> {
     if (!gameId) return { notes: [], assets: [] };
-    try {
-      const refused = await saveReviews(gameId, sources[surface], batch);
-      // Any of these can wait in a chat with the thumb it had before. A new note alone leaves the thumb as it is.
-      const rated = batch.filter(({ item, vote }) => vote !== undefined && !refused.assets.includes(item.id));
+    /** Any of these can wait in a chat with the thumb it had before. A new note alone leaves the thumb as it is. */
+    const tellChats = (ids: readonly string[]) => {
+      const rated = batch.filter(({ item, vote }) => vote !== undefined && ids.includes(item.id));
       updateChatRatings(
-        rated.map(forChat).map((asset) => (refused.notes.includes(asset.id) ? { ...asset, note: '' } : asset)),
+        rated
+          .filter(({ item }) => !delivered.assets.includes(item.id))
+          .map(forChat)
+          .map((asset) => (delivered.notes.includes(asset.id) ? { ...asset, note: '' } : asset)),
       );
+    };
+    try {
+      const refused = await saveReviews(gameId, sources[surface], batch, delivered, (ids) => {
+        tellChats(ids);
+        onSaved?.(ids);
+      });
+      tellChats(batch.filter(({ item }) => item.categoryPath).map(({ item }) => item.id));
       return refused;
     } finally {
       // Part of a batch can be saved even when the rest is not.
@@ -91,8 +140,9 @@ export function useReviewDelivery(options: Options) {
   }
   /** Saves what waits, and then what was rated meanwhile, even when the browser has closed by then. */
   async function saveNow() {
-    const outcome = await local.send(async (batch) => {
-      const refused = await save(batch);
+    const outcome = await local.send(async (batch, delivered) => {
+      const refused = await save(batch, delivered);
+      onSaved?.(batch.map(({ item }) => item.id));
       // With a chat, the agent still gets all of it.
       if (refused.notes.length) onNotice('Saved without the note, which looks like personal details');
       if (refused.assets.length) onNotice(goneText);
@@ -106,7 +156,8 @@ export function useReviewDelivery(options: Options) {
   async function sendToChat(picks: readonly AssetBrowserItem[] = []) {
     let notice = 'Reviews saved';
     const outcome = await local.send(async (batch) => {
-      const refused = await save(batch);
+      // The agent still has to hear of all of them, so after a failure the next message starts over.
+      const refused = await save(batch, { saved: [], notes: [], assets: [] });
       // A rating that was only taken away leaves nothing to say about the asset.
       const said = batch.filter(({ vote, note }) => vote || note);
       const saidOf = new Set(said.map(({ item }) => item.id));

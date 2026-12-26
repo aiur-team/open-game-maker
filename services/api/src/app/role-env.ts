@@ -28,6 +28,15 @@ export const studioOnlyEnvNames = [
   'OGM_BUILDER_WORKSPACES_ROOT',
 ] as const;
 
+type StudioOnlyName = (typeof studioOnlyEnvNames)[number];
+
+// In prod every studio-only name reads `undefined`, so code that needs one narrows on OGM_API_ROLE first.
+export type RoleEnv<S extends EnvSpec> =
+  | (EnvValues<S> & { readonly OGM_API_ROLE: 'studio' })
+  | (EnvValues<Omit<S, StudioOnlyName>> & { readonly [K in StudioOnlyName]?: undefined } & {
+      readonly OGM_API_ROLE: 'prod';
+    });
+
 type Source = Record<string, string | undefined> | undefined;
 
 function loadApiRole(source: Source): ApiRole {
@@ -39,7 +48,7 @@ function loadApiRole(source: Source): ApiRole {
 }
 
 // Loads `spec` for OGM_API_ROLE. Prod refuses any studio-only name that is set, then loads the rest of the spec.
-export function loadRoleEnv<S extends EnvSpec>(spec: S, source: Source): EnvValues<S> & { OGM_API_ROLE: ApiRole } {
+export function loadRoleEnv<S extends EnvSpec>(spec: S, source: Source): RoleEnv<S> {
   const role = loadApiRole(source);
   if (role === 'studio') return { ...loadEnv('api', spec, source), OGM_API_ROLE: role };
   const studioOnly: ReadonlySet<string> = new Set(studioOnlyEnvNames);
@@ -56,7 +65,9 @@ export function loadRoleEnv<S extends EnvSpec>(spec: S, source: Source): EnvValu
       set.map((name) => ({ name, reason: 'studio-only, set in the prod role' })),
     );
   }
-  const prodSpec = Object.fromEntries(Object.entries(spec).filter(([name]) => !studioOnly.has(name))) as EnvSpec;
-  // Prod leaves the studio-only names undefined; only studio contexts, which prod never mounts, read them.
-  return { ...(loadEnv('api', prodSpec, source) as EnvValues<S>), OGM_API_ROLE: role };
+  const prodSpec = Object.fromEntries(Object.entries(spec).filter(([name]) => !studioOnly.has(name))) as Omit<
+    S,
+    StudioOnlyName
+  >;
+  return { ...loadEnv('api', prodSpec, source), OGM_API_ROLE: role };
 }

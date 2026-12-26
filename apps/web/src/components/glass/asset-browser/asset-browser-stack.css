@@ -1,0 +1,36 @@
+/*
+ * What opens more assets looks like a small stack of cards; a single asset stays one flat card (Kevin, 2026-12-25).
+ * The two cards behind are shadows, so they take no room: together they stay inside the smallest gap of the grid.
+ */
+[data-opens] {
+  --asset-browser-stack-edge: color-mix(in srgb, var(--ogm-ink-ink) 72%, var(--ogm-ground-night-2));
+  --asset-browser-stack-back: color-mix(in srgb, var(--ogm-ink-ink) 42%, var(--ogm-ground-night-2));
+  --asset-browser-stack:
+    0 -11px 0 -8px var(--ogm-ground-night-2), 0 -11px 0 -7px var(--asset-browser-stack-edge),
+    0 -21px 0 -14px var(--ogm-ground-night-2), 0 -21px 0 -13px var(--asset-browser-stack-back);
+}
+/* Room for the cards behind the first row. */
+.asset-browser-grid:has(> [data-opens]) {
+  padding-top: 8px;
+}
+.catalogue-name-opens {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.catalogue-name-opens > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.catalogue-name-opens > svg {
+  flex: none;
+}
+.glass-asset-browser [data-opens] :is(.catalogue-image, .asset-browser-album-art) {
+  border: 2px solid var(--asset-browser-stack-edge);
+  box-shadow: var(--asset-browser-stack);
+}
+.glass-asset-browser [data-opens] .asset-browser-category[data-selected='true'] .catalogue-image {
+  box-shadow:
+    0 0 0 3px var(--asset-browser-accent),
+    var(--asset-browser-stack);
+}

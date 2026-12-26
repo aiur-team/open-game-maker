@@ -140,7 +140,7 @@ it('rewrites room links with Join and play invitations on both /welcome and /joi
   const thumb = 'https://games.example.test/card/bbbb.jpg?t=pass';
   answer = (req, res) => {
     const code = req.headers['x-ogm-preview-code'];
-    if (req.url === '/api/v1/link-preview/invite?surface=join' && code === 'room-tok-1') {
+    if (req.url === '/api/v1/link-preview/invite?surface=join' && (code === 'room-tok-1' || code === '12bc34')) {
       res
         .writeHead(200, { 'content-type': 'application/json' })
         .end(JSON.stringify({ kind: 'room', title: 'Arena Clash', image: thumb, imageType: 'image/jpeg' }));
@@ -168,6 +168,12 @@ it('rewrites room links with Join and play invitations on both /welcome and /joi
   expect(room.body).not.toContain('room-tok-1');
   expect(room.body).not.toContain('og:video');
 
+  const short = await get('/blobs/join/12bc34');
+  expect(short.headers['cache-control']).toBe('no-store');
+  expect(short.body).toContain('<title>Join Arena Clash</title>');
+  expect(short.body).toContain(`<meta property="og:image" content="${thumb}" />`);
+  expect(short.body).not.toContain('12bc34');
+
   for (const target of ['/welcome?invite=play-tok-1', '/join/play-tok-1']) {
     const invite = await get(target);
     expect(invite.status).toBe(200);
@@ -179,7 +185,11 @@ it('rewrites room links with Join and play invitations on both /welcome and /joi
   }
 
   // Codes never appear in the upstream API URL.
-  expect(seen.every((call) => !call.url.includes('room-tok-1') && !call.url.includes('play-tok-1'))).toBe(true);
+  expect(
+    seen.every(
+      (call) => !call.url.includes('room-tok-1') && !call.url.includes('play-tok-1') && !call.url.includes('12bc34'),
+    ),
+  ).toBe(true);
 });
 
 it('keeps code-bearing previews isolated from bare links and matches private-no-code to unknown-id in full', async () => {

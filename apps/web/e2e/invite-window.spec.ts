@@ -12,7 +12,7 @@ for (const game of [true, false]) {
     const { joined, seat, load, close } = await lobbyRoom(page, { user: 'host', game });
     try {
       await page.route('**/api/v1/games/game/rooms', (route) => route.fulfill({ json: joined }));
-      await page.route('**/api/v1/rooms/*/invites', (route) =>
+      await page.route(/\/api\/v1\/rooms\/[^/]+\/invites\?link=short$/u, (route) =>
         route.fulfill({ json: { url: 'https://maker.test/join/invite-1', code: 'ABCD' } }),
       );
       load();

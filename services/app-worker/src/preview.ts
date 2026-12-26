@@ -36,7 +36,7 @@ const CACHE_LIMIT = 512;
 
 const GAME_PATH = /^\/g\/([^/]+)(?:\/play)?\/?$/u;
 const PLAY_PATH = /^\/play\/([^/]+)\/?$/u;
-const JOIN_PATH = /^\/join\/([^/]+)\/?$/u;
+const JOIN_PATH = /^\/(?:[^/]+\/)?join\/([^/]+)\/?$/u;
 const WELCOME_PATH = /^\/welcome\/?$/u;
 
 const STRIP_PROPERTY = /^(?:og:title|og:type|og:url|og:image(?::.*)?|og:video(?::.*)?)$/iu;

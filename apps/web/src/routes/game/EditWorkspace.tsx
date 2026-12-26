@@ -50,6 +50,7 @@ const SWIPE_CLOSE = 48;
  * How far the host's touch controls rise from the bottom of the game in the bubble's column, so the bubble sits above
  * them. The host lays them out at fixed sizes (packages/host overlay.ts) and hides their layer on non-touch screens.
  * Editor panels over the game (the map maker's library) mark themselves `data-bubble-clear` and count the same way.
+ * The message bar stands in the bubble's place when there is no bubble, and clears those panels too (#3828).
  */
 function useTouchControlsRise(editing: boolean) {
   const gameRef = useRef<HTMLDivElement>(null);
@@ -63,9 +64,11 @@ function useTouchControlsRise(editing: boolean) {
       /* The bubble's own column, so a notch inset that moves it inward moves the column too. */
       const bubble = bubbleRef.current?.getBoundingClientRect();
       let top = box.bottom;
-      for (const control of bubble ? game.querySelectorAll('[data-action], [data-stick], [data-bubble-clear]') : []) {
+      const clear = bubble ? '[data-action], [data-stick], [data-bubble-clear]' : '[data-bubble-clear]';
+      const column = bubble ?? box;
+      for (const control of game.querySelectorAll(clear)) {
         const rect = control.getBoundingClientRect();
-        if (rect.height > 0 && rect.right > bubble!.left && rect.left < bubble!.right) top = Math.min(top, rect.top);
+        if (rect.height > 0 && rect.right > column.left && rect.left < column.right) top = Math.min(top, rect.top);
       }
       setRise(Math.max(0, Math.round(box.bottom - top)));
     };

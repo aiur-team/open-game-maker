@@ -1,4 +1,12 @@
-import { Fragment, useRef, type PointerEvent, type ReactNode, type RefCallback } from 'react';
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  type PointerEvent,
+  type ReactNode,
+  type RefCallback,
+  type RefObject,
+} from 'react';
 
 import { GlassBoardButton } from '../../../components/glass';
 import { useEditorShell, type EditorCrumb } from './context';
@@ -156,15 +164,36 @@ function Strip({ group, gear, onCollapse }: PanelNavProps) {
   );
 }
 
+/**
+ * A path too long for its row shows its end, where the creator is, as the asset browser's does (#3880). The row also
+ * narrows when a card in hand adds a button beside it.
+ */
+function useShownEnd(row: RefObject<HTMLElement | null>, path: string) {
+  useLayoutEffect(() => {
+    const element = row.current;
+    if (!element) return;
+    const show = () => {
+      element.scrollLeft = element.scrollWidth;
+    };
+    show();
+    if (typeof ResizeObserver === 'undefined') return;
+    const resize = new ResizeObserver(show);
+    resize.observe(element);
+    return () => resize.disconnect();
+  }, [row, path]);
+}
+
 function Header({ trail, toolsRef, onCollapse }: Pick<PanelNavProps, 'trail' | 'toolsRef'> & { onCollapse(): void }) {
   const { category, open, openSettings, settings, size } = useEditorShell();
+  const path = useRef<HTMLElement>(null);
+  useShownEnd(path, [category?.label, ...trail.map(({ label }) => label)].join('/'));
   if (!category) return null;
   /* From an open scene's settings the category is one step up, at its own settings. */
   const up = () => (settings === 'scene' ? openSettings('category') : open(category.id));
   const crumbs: readonly EditorCrumb[] = [{ label: category.label, open: up }, ...trail];
   return (
     <div className="ab-navrow">
-      <nav className="ab-crumbs" aria-label="Breadcrumbs">
+      <nav ref={path} className="ab-crumbs" aria-label="Breadcrumbs">
         {crumbs.map((crumb, index) => {
           const here = index === crumbs.length - 1;
           return (
