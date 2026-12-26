@@ -158,7 +158,7 @@ function mirror(port: MessagePort, output: HostAudioOutputOptions): () => void {
       )
         return;
       if (value && typeof value === 'object' && typeof (value as { buffer?: unknown }).buffer === 'number') {
-        scheduling.assign(owner, buffers.get((value as { buffer: number }).buffer));
+        scheduling.assign(owner, value as { buffer: number; once?: unknown }, buffers);
         return;
       }
       try {

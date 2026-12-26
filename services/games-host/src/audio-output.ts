@@ -222,7 +222,8 @@ export const AUDIO_OUTPUT = `(() => {
         const once = name === 'buffer' && value && value.ogmPlaysOnce === true && ids.has(this);
         descriptor.set.call(this, once ? this.context.createBuffer(1, 1, value.sampleRate) : value);
         try {
-          if (ids.has(this)) send(['set', ids.get(this), name, clone(value)]);
+          /* once: the host plays a late piece from where the clock has reached, so it meets the next one exactly. */
+          if (ids.has(this)) send(['set', ids.get(this), name, once ? { ...clone(value), once: true } : clone(value)]);
           if (once) send(['free', bufferId(value)]);
         } catch {}
       } });
