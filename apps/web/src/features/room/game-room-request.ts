@@ -2,6 +2,7 @@ import { PROTOCOL_VERSION, gameToHostSchema, type AuthorityMode, type Envelope }
 import { api } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
 import { joinRefusal } from '../../net/room-answer';
+import { visibleTimeout } from '../../net/visible-timeout';
 import { createRoom } from './create-room';
 import type { CreatedRoom } from './InviteButton';
 import { roomInviteReference } from './invite-reference';
@@ -38,7 +39,7 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
   )
     return true;
   const request = parsed.data;
-  const signal = AbortSignal.timeout(25_000);
+  const { signal, stop } = visibleTimeout(25_000);
   const reply = (payload: object) =>
     options.send({
       v: 1,
@@ -97,6 +98,8 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
     const refused = joinRefusal(error);
     if (refused && refused.code !== 'GRANT_INVALID') pushToast(rejectionAction(refused).message);
     reply({ ok: false, error: 'Room request failed' });
+  } finally {
+    stop();
   }
   return true;
 }

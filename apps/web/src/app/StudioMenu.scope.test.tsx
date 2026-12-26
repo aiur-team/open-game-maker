@@ -60,7 +60,7 @@ vi.mock('../features/worker-builds/useWorkers', () => ({
       state: workerState.waiting ? 'human-review' : 'in-progress',
     })),
     feeds: [],
-    error: workerState.error,
+    unread: workerState.error,
     loading: false,
   }),
 }));

@@ -1,6 +1,7 @@
 import type { CommandReviewEntry } from '@ogm/contracts/browser';
 import { api } from '../../lib/api/client';
 import type { Round } from '../../routes/review/RoundReviews';
+import { readList } from '../../lib/api/read-list';
 
 /** Whether a round was asked by this Command: a saved answer names only its Command. */
 export const roundAsks = ({ commandIds, decisionIds }: Pick<Round, 'commandIds' | 'decisionIds'>, command: string) =>
@@ -37,7 +38,7 @@ export const gameRounds = (gameId: string | undefined, creatorId: string | undef
   queryKey: ['activity-artifacts', creatorId, gameId, page],
   enabled: Boolean(creatorId && gameId),
   queryFn: () =>
-    api<{ rounds: Round[] }>(
+    readList<{ rounds: Round[] }>(
       `/games/${encodeURIComponent(gameId!)}/review-rounds?includeGameplay=1&activity=1&activityOffset=${page * 20}`,
     ),
   retry: false as const,

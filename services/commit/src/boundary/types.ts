@@ -43,6 +43,8 @@ export type BoundaryInput = {
   /** Registry-verified integrity values and public contact lines for this scoped lockfile. */
   verifiedLockfileIntegrities?: ReadonlySet<string>;
   publicLockfileEmailMatches?: ReadonlySet<string>;
+  /** The lockfile's package count, when it is more than the check looks up. */
+  lockfilePackagesOverLimit?: number | undefined;
   /** The whole vendored core at the head of a diff that touches it. A tree already lists it in `files`. */
   coreFiles?: BoundaryFile[];
   /** Paths whose bytes equal this host's own build of a core main commit. */
