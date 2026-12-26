@@ -94,8 +94,11 @@ it.each(['a new message', 'a retried one'])('shows %s to somebody who had scroll
   Object.defineProperties(log, {
     scrollHeight: { value: 1000 },
     clientHeight: { value: 400 },
-    scrollTop: { writable: true, value: 100 },
+    scrollTop: { writable: true, value: 600 },
   });
+  fireEvent.scroll(log);
+  fireEvent.wheel(log);
+  log.scrollTop = 100;
   fireEvent.scroll(log);
   expect(screen.getByRole('button', { name: 'Scroll to latest message' })).toBeVisible();
 

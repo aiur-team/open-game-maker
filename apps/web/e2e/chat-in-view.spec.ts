@@ -54,26 +54,85 @@ for (const path of ['versions', 'releases'])
     await expect.poll(() => posts).toEqual([expect.objectContaining({ text: 'Make the door red' })]);
   });
 
-// The browser keeps a reader's place when a line above him shrinks, by moving the list up. At the newest message that
-// is no reader scrolling back, so the chat must go on following.
-test('a chat at its newest message stays there when a line above shrinks as a new one arrives', async ({ page }) => {
+/** A chat at its newest message: a task's, or one with no task of its own, as the game's chat is. */
+async function openAtNewest(page: Page, task = false) {
   await installLongChat(page);
-  // A task's chat turns the browser's behaviour off already; one without a ticket, as the game's own chat, does not.
-  await page.route('**/api/v1/jobs?gameId=*', (route) =>
-    json(route, { jobs: [{ ...job, aiurIssueNumber: undefined }] }),
-  );
+  // A task's chat turns the browser's scroll anchoring off already; one without a ticket does not.
+  if (!task)
+    await page.route('**/api/v1/jobs?gameId=*', (route) =>
+      json(route, { jobs: [{ ...job, aiurIssueNumber: undefined }] }),
+    );
   await page.goto('/all?test');
   await openBuildChat(page);
   const log = page.locator('.build-chat-dock').getByRole('log');
   await expect(log.getByText('Message 23:')).toBeInViewport();
+  return { log, toLatest: log.getByRole('button', { name: 'Scroll to latest message' }) };
+}
+
+const LATE = {
+  // The browser keeps a reader's place when a line above him shrinks, by moving the list up.
+  'a line above shrinks as a new one arrives': ['shrink', 'add'],
+  // The shorter list moves up by itself before the next page lands.
+  'a line shrinks, and then a page of messages arrives': ['shrink', 'layout', 'add'],
+  // A font or a picture that comes late changes heights and nothing else.
+  'a line above grows late': ['grow'],
+  'a line shrinks late, and then another grows': ['shrink', 'frame', 'grow'],
+} as const;
+
+// Nobody touches the chat in these, so it must go on following.
+for (const [what, steps] of Object.entries(LATE))
+  test(`a chat at its newest message stays there when ${what}`, async ({ page }) => {
+    const { log, toLatest } = await openAtNewest(page);
+    const left = await log.evaluate(async (list, steps) => {
+      const [first, second] = list.querySelectorAll<HTMLElement>('.build-chat-row');
+      const frame = () => new Promise(requestAnimationFrame);
+      for (const step of steps) {
+        if (step === 'shrink') first!.style.display = 'none';
+        if (step === 'grow') second!.style.minHeight = '300px';
+        if (step === 'layout') void list.scrollTop;
+        if (step === 'frame') await frame();
+        if (step === 'add') {
+          const line = document.createElement('p');
+          line.style.cssText = 'flex: none; height: 200px';
+          list.append(line);
+        }
+      }
+      for (let count = 0; count < 4; count++) await frame();
+      return list.scrollHeight - list.scrollTop - list.clientHeight;
+    }, steps);
+    expect(left).toBeLessThanOrEqual(1);
+    await expect(toLatest).toHaveCount(0);
+  });
+
+test("a task's chat at its newest message stays there when a line above grows late", async ({ page }) => {
+  const { log, toLatest } = await openAtNewest(page, true);
+  // Its rows stand in a wrapper that has no box of its own.
+  const line = log.locator('.conversation-inline-reviews .build-chat-row').first();
+  await expect(line).toBeAttached();
   const left = await log.evaluate(async (list) => {
-    const line = document.createElement('p');
-    line.style.cssText = 'flex: none; height: 100px';
-    list.querySelector<HTMLElement>('.build-chat-row')!.style.display = 'none';
-    list.append(line);
-    for (let frame = 0; frame < 4; frame++) await new Promise(requestAnimationFrame);
+    list.querySelector<HTMLElement>('.conversation-inline-reviews .build-chat-row')!.style.minHeight = '300px';
+    for (let count = 0; count < 4; count++) await new Promise(requestAnimationFrame);
     return list.scrollHeight - list.scrollTop - list.clientHeight;
   });
   expect(left).toBeLessThanOrEqual(1);
-  await expect(log.getByRole('button', { name: 'Scroll to latest message' })).toHaveCount(0);
+  await expect(toLatest).toHaveCount(0);
+
+  // A reader who scrolls back stays there, whatever grows or arrives below him.
+  await log.hover();
+  await page.mouse.wheel(0, -300);
+  await expect(toLatest).toBeVisible();
+  const settled = () =>
+    log.evaluate(async (list) => {
+      const from = list.scrollTop;
+      for (let count = 0; count < 10; count++) await new Promise(requestAnimationFrame);
+      return list.scrollTop === from ? from : undefined;
+    });
+  await expect.poll(settled).toBeDefined();
+  const place = await settled();
+  await log
+    .locator('.build-chat-row')
+    .last()
+    .evaluate((row) => (row.style.minHeight = '300px'));
+  expect(await settled()).toBe(place);
+  await expect(toLatest).toBeVisible();
 });
