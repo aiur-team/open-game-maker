@@ -1,19 +1,12 @@
 /* apps/web/src/tokens.css */
 :root,
 [data-ogm-theme='dark'] {
-  /* Pinned nav fade (#3365): full for the top fifth, then a smoothstep to zero, so the band leaves no line. */
-  --ogm-pinned-nav-fade: linear-gradient(
-    to bottom,
-    rgb(0 0 0) 20%,
-    rgb(0 0 0 / 0.957) 30%,
-    rgb(0 0 0 / 0.844) 40%,
-    rgb(0 0 0 / 0.684) 50%,
-    rgb(0 0 0 / 0.5) 60%,
-    rgb(0 0 0 / 0.316) 70%,
-    rgb(0 0 0 / 0.156) 80%,
-    rgb(0 0 0 / 0.043) 90%,
-    transparent 100%
-  );
+  /* The soft band of a pinned edge (#3365): full for the outer fifth, then a smoothstep to zero, so it leaves no line. */
+  --ogm-pinned-fade-stops:
+    rgb(0 0 0) 20%, rgb(0 0 0 / 0.957) 30%, rgb(0 0 0 / 0.844) 40%, rgb(0 0 0 / 0.684) 50%, rgb(0 0 0 / 0.5) 60%,
+    rgb(0 0 0 / 0.316) 70%, rgb(0 0 0 / 0.156) 80%, rgb(0 0 0 / 0.043) 90%, transparent 100%;
+  --ogm-pinned-nav-fade: linear-gradient(to bottom, var(--ogm-pinned-fade-stops));
+  --ogm-pinned-foot-fade: linear-gradient(to top, var(--ogm-pinned-fade-stops));
   /* UI library catalogue backdrops (/admin/ui, core #2422): Kevin's iOS references show glass over a colourful wallpaper,
      a flat dark and a flat light grey. */
   --ui-specimen-colour:
@@ -105,9 +98,6 @@
   --catalogue-border-light: rgba(255, 255, 255, 0.3);
   --catalogue-control-fill: rgba(40, 36, 52, 0.62);
   --catalogue-panel-fill: rgba(28, 25, 38, 0.72);
-  --catalogue-marker-fill: rgba(15, 14, 22, 0.78);
-  --catalogue-marker-border: rgba(242, 234, 214, 0.7);
-  --catalogue-marker-empty: rgba(15, 14, 22, 0.4);
   --catalogue-flag-scrim: rgba(15, 14, 22, 0.5);
   --catalogue-flag-border-dark: rgba(0, 0, 0, 0.42);
   --catalogue-flag-shadow: rgba(0, 0, 0, 0.3);
@@ -116,7 +106,6 @@
   --catalogue-flag-tile: #000;
   --catalogue-flag-shade: linear-gradient(to top, rgba(11, 10, 7, 0.92), rgba(11, 10, 7, 0.35) 38%, transparent 62%);
   --catalogue-flag-name-shadow: rgba(0, 0, 0, 0.6);
-  --catalogue-flag-composer: rgba(15, 14, 22, 0.55);
   --catalogue-flag-attach: rgba(242, 234, 214, 0.08);
   color-scheme: dark;
   --surface-page: #0f0e16;
@@ -222,7 +211,6 @@
   --build-stripes: repeating-linear-gradient(-45deg, var(--yellow-b) 0 8px, var(--orange-b) 8px 16px);
   --showcase-shade: linear-gradient(to top, rgba(11, 10, 7, 0.94) 0%, rgba(11, 10, 7, 0.4) 34%, transparent 60%);
   --rating-empty: #d5c4a1;
-  --build-badge: #eca2b8;
   --editor-panel: #fffaf0;
   --editor-tile: #fdf1d8;
   --editor-selected: #ffd9b8;
@@ -235,6 +223,7 @@
   --editor-paper-image: url('/proto/demo/assets/img/paper-bg.png');
   --shadow-color: rgba(0, 0, 0, 0.35);
   --menu-sheet-shadow: 0 20px 60px rgb(0 0 0 / 40%);
+  --menu-requests-fill: linear-gradient(180deg, rgba(255, 145, 51, 0.16), rgba(255, 145, 51, 0.06));
   --menu-sheet-backdrop: rgb(0 0 0 / 50%);
   --shadow-color-strong: rgba(0, 0, 0, 0.6);
   --option-media-fill: rgba(0, 0, 0, 0.2);
@@ -245,10 +234,6 @@
   --r: 20px;
   --tap-primary: 64px;
   --tap-secondary: 44px;
-  --safe-l: env(safe-area-inset-left, 0px);
-  --safe-r: env(safe-area-inset-right, 0px);
-  --safe-t: env(safe-area-inset-top, 0px);
-  --safe-b: env(safe-area-inset-bottom, 0px);
   --ticket-image-shade: linear-gradient(90deg, rgb(15 14 22 / 0.75), rgb(15 14 22 / 0.84));
   --ticket-stage-done-base: #2a2140; /* WorkflowProgress.dc.html .stage-node.done base */
   --review-ink: var(--ink);
@@ -370,12 +355,16 @@
   box-sizing: border-box;
 }
 html {
+  --safe-l: env(safe-area-inset-left, 0px); /* not a theme's value: a part that stays dark keeps the page's */
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
   min-height: 100%;
   background: var(--surface-page);
 }
 
 body {
-  min-height: 100svh;
+  min-height: var(--screen-h, 100svh);
   margin: 0;
   background: var(--night);
   color: var(--ink);
@@ -438,7 +427,7 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 
 @media (orientation: landscape) and (max-height: 540px) {
   body {
-    min-height: 100svh;
+    min-height: var(--screen-h, 100svh);
     padding-inline: var(--safe-l) var(--safe-r);
   }
 }
@@ -512,6 +501,13 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 
 .task-screen .ring {
   background: conic-gradient(var(--access-art-22) var(--p), color-mix(in srgb, var(--access-art-22) 18%, #0000) 0);
+}
+.mf .mf-body.is-long {
+  --ogm-menu-rows-fade:
+    linear-gradient(to bottom, transparent var(--mf-head-clear), var(--ogm-ground-night) var(--mf-rows-top)) top / 100%
+      50% no-repeat,
+    linear-gradient(to top, transparent var(--mf-foot-clear), var(--ogm-ground-night) calc(var(--mf-foot-clear) * 1.7))
+      bottom / 100% 50.1% no-repeat;
 }
 
 /* apps/web/src/glass-tokens.css */
@@ -723,9 +719,8 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   --ogm-component-card-fill-hi-fallback: rgba(14, 13, 20, 0.42);
   --ogm-component-row-title-font: 600 calc(17px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-display);
   --ogm-component-row-detail-font: 700 calc(13px * var(--ogm-text-scale, 1))/1.3 var(--ogm-font-body);
-  --ogm-component-composer-placeholder: rgba(242, 234, 214, 0.5);
+  --ogm-component-composer-placeholder: rgba(242, 234, 214, 0.55);
   --ogm-component-composer-font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
-  --ogm-component-composer-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   --ogm-component-composer-muted-wave: rgba(242, 234, 214, 0.3);
   --ogm-component-composer-glow-rim: inset 0 1px 0 rgba(255, 255, 255, 0.6);
   --ogm-component-banner-edge: linear-gradient(
@@ -1374,6 +1369,33 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   --ogm-audio-art-gradient-10: linear-gradient(105deg, color-mix(in srgb, var(--ogm-role-danger) 76%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-component-work-card-pink) 66%, var(--ogm-ground-night)) 48%, color-mix(in srgb, var(--ogm-role-agents) 56%, var(--ogm-ground-night)));
   --ogm-audio-art-gradient-11: radial-gradient(90% 120% at 18% 84%, color-mix(in srgb, var(--ogm-role-focus) 84%, var(--ogm-ground-night)), transparent 62%), radial-gradient(100% 130% at 86% 22%, color-mix(in srgb, var(--ogm-component-work-card-pink) 80%, var(--ogm-ground-night)), transparent 66%), color-mix(in srgb, var(--ogm-role-agents) 34%, var(--ogm-ground-night));
 }
+/* prettier-ignore */
+.ogm-request-light {
+  --ogm-request-light-fill: radial-gradient(38% 46% at 34% 50%, color-mix(in srgb, var(--ogm-role-needs-you) 95%, transparent), transparent 72%), radial-gradient(40% 50% at 68% 50%, color-mix(in srgb, var(--ogm-role-create) 70%, transparent), transparent 72%);
+  --ogm-request-light-mask: linear-gradient(0deg, transparent, #000 14px);
+}
+
+/* apps/web/src/components/glass/asset-browser/asset-browser-art.css */
+.asset-browser-art {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: var(--ogm-radius-sm);
+  background: var(--ogm-ground-night-2);
+}
+.asset-browser-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.asset-browser-art img:is(.asset-browser-image-contain, .asset-browser-image-pixel) {
+  object-fit: contain;
+}
+.asset-browser-art img.asset-browser-image-pixel {
+  image-rendering: pixelated;
+}
 
 /* apps/web/src/components/glass/asset-browser/asset-browser-audio-art.css */
 @import '../../../glass-board-tokens.css';
@@ -1429,6 +1451,16 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 }
 
 @container (width < 650px) {
+  /* Three tools share the row, so the trail takes what its margins can spare. */
+  .glass-asset-browser .asset-browser-nav {
+    gap: 0;
+  }
+  .asset-browser-crumbs {
+    padding-inline: 6px 4px;
+  }
+  .asset-browser-crumbs .asset-browser-crumb {
+    padding-inline: 6px;
+  }
   .asset-browser-crumb-step:not(:first-child):not(:has(.asset-browser-crumb-short)) {
     flex: 0 1 auto;
     min-width: 0;
@@ -1466,6 +1498,15 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   }
 }
 
+@container (max-width: 345px) {
+  .glass-asset-browser .asset-browser-nav {
+    padding-inline-end: 8px;
+  }
+  .asset-browser-crumbs {
+    padding-inline: 2px 0;
+  }
+}
+
 @container (min-width: 650px) {
   .asset-browser-crumb-step[data-collapsed='true'] {
     display: flex;
@@ -1477,6 +1518,31 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   .asset-browser-deep-home {
     display: inline;
   }
+}
+
+/* apps/web/src/components/glass/asset-browser/asset-browser-bulk.css */
+/* A checkbox is blue only once it is checked; before that, its ring keeps the colour of the thumb. */
+.asset-browser-check[data-vote='want'] {
+  --asset-browser-check-ring: var(--ogm-role-go);
+}
+.asset-browser-check[data-vote='avoid'] {
+  --asset-browser-check-ring: var(--ogm-role-danger);
+}
+.glass-asset-browser .asset-browser-check[aria-checked='true'] {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-role-working);
+  box-shadow: none;
+}
+.glass-asset-browser .asset-browser-check[aria-checked='mixed'] {
+  --asset-browser-check-ring: var(--ogm-role-working);
+  color: var(--ogm-role-working);
+}
+/* The gap around the circle belongs to it, for a target of 44 px. */
+.asset-browser-tools .ogm-glass-orb::before {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  content: '';
 }
 
 /* apps/web/src/components/glass/asset-browser/asset-browser-card-orbs.css */
@@ -1745,26 +1811,8 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   gap: 4px;
   padding: 6px;
 }
-.asset-browser-rating-art {
-  flex: none;
-  width: 44px;
-  height: 44px;
+.asset-browser-rating .asset-browser-art {
   margin-inline-end: 4px;
-  overflow: hidden;
-  border-radius: var(--ogm-radius-sm);
-  background: var(--ogm-ground-night-2);
-}
-.asset-browser-rating-art img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.asset-browser-rating-art img:is(.asset-browser-image-contain, .asset-browser-image-pixel) {
-  object-fit: contain;
-}
-.asset-browser-rating-art img.asset-browser-image-pixel {
-  image-rendering: pixelated;
 }
 .asset-browser-rating-text {
   display: grid;
@@ -1836,6 +1884,157 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 .asset-browser-review-previews img.asset-browser-image-pixel {
   image-rendering: pixelated;
 }
+/* The picture itself is the button that shows it full screen. */
+.asset-browser-review-previews .asset-browser-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border-radius: inherit;
+  cursor: zoom-in;
+}
+.asset-browser-review-previews .asset-browser-picture:focus-visible {
+  outline-offset: -2px;
+}
+/* Over the review window, which is itself one above the other overlays. */
+.asset-browser-picture-scrim.ogm-glass-scrim {
+  z-index: calc(var(--ogm-component-overlay-z) + 2);
+}
+.asset-browser-picture-stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* apps/web/src/components/glass/asset-browser/asset-browser-scope.css */
+/* What a game may use (asset scope, AssetScope.dc.html). */
+.catalogue-scope-tiles,
+.catalogue-scope-packs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Two on a phone, five when it is turned. */
+.catalogue-scope-tiles {
+  --asset-browser-tile: 150px;
+}
+.catalogue-scope-tiles > li {
+  min-width: 0;
+}
+@media (min-width: 760px) {
+  .catalogue-scope-tiles {
+    gap: 12px;
+  }
+}
+.catalogue-scope-tile {
+  --asset-browser-accent: var(--blue-b);
+}
+.catalogue-scope-tile .catalogue-image {
+  aspect-ratio: 4 / 3;
+  border-color: var(--ogm-ink-rule) var(--catalogue-flag-border-dark);
+}
+.catalogue-scope-tile .catalogue-name {
+  font-size: calc(15px * var(--ogm-text-scale, 1));
+}
+.catalogue-scope-tile .catalogue-pack {
+  margin-top: -3px;
+  font-size: calc(12px * var(--ogm-text-scale, 1));
+}
+.catalogue-scope-tile[data-scope-state] .catalogue-image {
+  box-shadow:
+    0 0 0 3px var(--asset-browser-accent),
+    var(--ogm-component-shadow-soft);
+}
+.catalogue-scope-tile[data-scope-state='included'] .catalogue-image {
+  background: color-mix(in srgb, var(--asset-browser-accent) 20%, var(--ogm-ground-night-2));
+}
+.catalogue-scope-tile[data-scope-state='excluded'] {
+  --asset-browser-accent: var(--ogm-role-danger);
+}
+.catalogue-scope-tile[data-scope-state='excluded'] img {
+  opacity: 0.55;
+}
+.catalogue-scope-marker {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: var(--ogm-radius-xs);
+  color: transparent;
+  background: var(--ogm-component-progress-track);
+  box-shadow: inset 0 0 0 2px var(--ogm-ink-muted);
+}
+[data-scope-state] .catalogue-scope-marker {
+  color: var(--catalogue-on-blue);
+  background: var(--asset-browser-accent);
+  box-shadow: none;
+}
+[data-scope-state='excluded'] .catalogue-scope-marker {
+  border-radius: 50%;
+  color: var(--ogm-ink-dark);
+  box-shadow: var(--ogm-component-shadow-soft);
+}
+
+.catalogue-scope-packs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+}
+.catalogue-scope-pack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  opacity: 0.62;
+}
+.catalogue-scope-pack[data-in-scope] {
+  opacity: 1;
+}
+.catalogue-scope-pack-art {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.catalogue-scope-pack-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.catalogue-scope-pack-row[aria-pressed='true'] > svg:last-child {
+  color: var(--blue-b);
+}
+.catalogue-scope-pack-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.catalogue-scope-count {
+  color: var(--ogm-ink-muted);
+  font: 700 calc(12px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+}
+.catalogue-scope-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.catalogue-scope-parts .catalogue-chip {
+  flex: none;
+}
+.catalogue-scope-parts [data-scope-state='excluded'] {
+  color: var(--ogm-ink-muted);
+  text-decoration: line-through;
+}
 
 /* apps/web/src/components/glass/asset-browser/asset-browser-selection.css */
 .asset-browser-review-totals,
@@ -1902,38 +2101,13 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   min-width: var(--asset-browser-bar-action);
   height: var(--asset-browser-bar-action);
 }
-.glass-asset-browser .asset-browser-so-far {
-  flex: none;
-  display: flex;
-  align-items: center;
-  padding-inline: 14px;
-  border-radius: var(--ogm-radius-pill);
-  font: 800 calc(14px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-  font-variant-numeric: tabular-nums;
-}
-.asset-browser-so-far .asset-browser-review-totals {
-  padding: 0;
-}
-.asset-browser-so-far :is(.asset-browser-review-totals, .ogm-glass-button) {
-  --asset-browser-totals-inset: 14px;
-  gap: 10px;
-}
-.asset-browser-so-far [data-rating] {
-  gap: 5px;
-}
-.asset-browser-selection-frame:is(:has(.asset-browser-so-far), [data-votes='true']) .asset-browser-selection {
+.asset-browser-selection-frame[data-votes='true'] .asset-browser-selection {
   gap: 4px;
 }
-.asset-browser-selection-frame:is(:has(.asset-browser-so-far), [data-votes='true'])
-  .asset-browser-selection
-  .ogm-glass-orb {
+.asset-browser-selection-frame[data-votes='true'] .asset-browser-selection .ogm-glass-orb {
   width: 38px;
   min-width: 38px;
   height: 38px;
-}
-.asset-browser-selection-frame:has(.asset-browser-so-far) .asset-browser-selection .asset-browser-clear {
-  width: 34px;
-  min-width: 34px;
 }
 .asset-browser-selection-stack {
   display: none;
@@ -1949,12 +2123,7 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   .glass-asset-browser .asset-browser-selection-frame[data-votes='true'] {
     --asset-browser-bar-width: 346px;
   }
-  .glass-asset-browser .asset-browser-so-far {
-    display: none;
-  }
-  .asset-browser-selection-frame:is(:has(.asset-browser-so-far), [data-votes='true'])
-    .asset-browser-selection
-    .ogm-glass-orb {
+  .asset-browser-selection-frame[data-votes='true'] .asset-browser-selection .ogm-glass-orb {
     width: var(--asset-browser-bar-action);
     min-width: var(--asset-browser-bar-action);
     height: var(--asset-browser-bar-action);
@@ -2037,21 +2206,6 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
     margin-left: -10px;
   }
 }
-@container (max-width: 335px) {
-  .glass-asset-browser .asset-browser-so-far {
-    padding-inline: 8px;
-    gap: 6px;
-  }
-  .asset-browser-selection-frame:has(.asset-browser-so-far) .asset-browser-selection .ogm-glass-orb {
-    width: 32px;
-    min-width: 32px;
-    height: 32px;
-  }
-  .asset-browser-selection-frame:has(.asset-browser-so-far) .asset-browser-selection-count {
-    font-size: calc(14px * var(--ogm-text-scale, 1));
-  }
-}
-
 .glass-asset-browser .asset-browser-selection-frame[data-bulk='false'] {
   left: 14px;
   width: max-content;
@@ -2075,6 +2229,44 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 }
 .asset-browser-clear::after {
   display: none;
+}
+
+/* apps/web/src/components/glass/asset-browser/asset-browser-stack.css */
+/*
+ * What opens more assets looks like a small stack of cards; a single asset stays one flat card (Kevin, 2026-12-25).
+ * The two cards behind are shadows, so they take no room: together they stay inside the smallest gap of the grid.
+ */
+[data-opens] {
+  --asset-browser-stack-edge: color-mix(in srgb, var(--ogm-ink-ink) 72%, var(--ogm-ground-night-2));
+  --asset-browser-stack-back: color-mix(in srgb, var(--ogm-ink-ink) 42%, var(--ogm-ground-night-2));
+  --asset-browser-stack:
+    0 -11px 0 -8px var(--ogm-ground-night-2), 0 -11px 0 -7px var(--asset-browser-stack-edge),
+    0 -21px 0 -14px var(--ogm-ground-night-2), 0 -21px 0 -13px var(--asset-browser-stack-back);
+}
+/* Room for the cards behind the first row. */
+.asset-browser-grid:has(> [data-opens]) {
+  padding-top: 8px;
+}
+.catalogue-name-opens {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.catalogue-name-opens > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.catalogue-name-opens > svg {
+  flex: none;
+}
+.glass-asset-browser [data-opens] :is(.catalogue-image, .asset-browser-album-art) {
+  border: 2px solid var(--asset-browser-stack-edge);
+  box-shadow: var(--asset-browser-stack);
+}
+.glass-asset-browser [data-opens] .asset-browser-category[data-selected='true'] .catalogue-image {
+  box-shadow:
+    0 0 0 3px var(--asset-browser-accent),
+    var(--asset-browser-stack);
 }
 
 /* apps/web/src/components/glass/asset-browser/asset-browser.css */
@@ -2104,9 +2296,19 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 
 .asset-browser-context {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 0 14px 10px;
+}
+/* Under the game's name on a phone, beside it where there is room. */
+.asset-browser-context .catalogue-search {
+  order: 1;
+  flex: 1 0 100%;
+}
+/* Inside the field, because the browser's edge would cut off a ring around it. */
+.asset-browser-context .catalogue-search:has(input:focus-visible) {
+  outline-offset: calc(-1 * var(--ogm-component-focus-width));
 }
 .asset-browser-game {
   display: inline-flex;
@@ -2388,68 +2590,21 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   color: var(--ogm-ink-muted);
 }
 .asset-browser-asset[data-asset-state='disliked'] .catalogue-image,
-.catalogue-scope-tile[data-scope-state='excluded'] .catalogue-image,
 .asset-browser-track[data-asset-state='disliked'] {
   box-shadow:
     0 0 0 3px var(--ogm-role-danger),
     var(--ogm-component-shadow-soft);
 }
 .asset-browser-asset[data-asset-state='disliked'] img,
-.catalogue-scope-tile[data-scope-state='excluded'] img,
 .asset-browser-track[data-asset-state='disliked'] .asset-browser-track-player img {
   opacity: 0.55;
 }
-.asset-browser-asset[data-selected='true'] .catalogue-image,
-.catalogue-scope-tile[aria-pressed='true'] .catalogue-image {
+.asset-browser-asset[data-selected='true'] .catalogue-image {
   background: color-mix(in srgb, var(--asset-browser-accent) 20%, var(--ogm-ground-night-2));
   box-shadow:
     0 0 0 3px var(--asset-browser-accent),
     var(--ogm-component-shadow-soft);
 }
-.asset-browser-marker {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: grid;
-  width: 26px;
-  height: 26px;
-  place-items: center;
-  border-radius: var(--ogm-radius-xs);
-  color: transparent;
-  background: var(--ogm-component-progress-track);
-  box-shadow: inset 0 0 0 2px var(--ogm-ink-muted);
-}
-.asset-browser-marker.is-disliked,
-.asset-browser-marker.is-selected {
-  color: var(--ogm-ink-dark);
-  box-shadow: none;
-}
-.asset-browser-marker.is-disliked {
-  border-radius: 50%;
-  background: var(--ogm-role-danger);
-  box-shadow: var(--ogm-component-shadow-soft);
-}
-.asset-browser-marker.is-selected {
-  background: var(--asset-browser-accent);
-}
-.catalogue-scope-tile {
-  --asset-browser-accent: var(--blue-b);
-}
-.catalogue-scope-tile .catalogue-image {
-  aspect-ratio: 4 / 3;
-  border-color: var(--ogm-ink-rule) var(--catalogue-flag-border-dark);
-}
-.catalogue-scope-tile .asset-browser-marker.is-selected {
-  color: var(--catalogue-on-blue);
-}
-.catalogue-scope-tile .catalogue-name {
-  font-size: calc(15px * var(--ogm-text-scale, 1));
-}
-.catalogue-scope-tile .catalogue-pack {
-  margin-top: -3px;
-  font-size: calc(12px * var(--ogm-text-scale, 1));
-}
-
 .asset-browser-tracks {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2538,7 +2693,7 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   padding: 0;
   border: 0;
   background: var(--ogm-component-field-fill);
-  box-shadow: inset 0 0 0 2px var(--ogm-ink-muted);
+  box-shadow: inset 0 0 0 2px var(--asset-browser-check-ring, var(--ogm-ink-muted));
 }
 .glass-asset-browser .asset-browser-card-wrap > .asset-browser-review-circle {
   position: absolute;
@@ -2546,20 +2701,18 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   top: 6px;
   right: 6px;
   margin: 0;
+  /* Its icon has to read over any picture. */
+  background-color: var(--ogm-ground-night);
 }
-.glass-asset-browser .asset-browser-review-circle:is([data-vote], [data-selected='true']) {
+.glass-asset-browser .asset-browser-review-circle[data-vote]:not(.asset-browser-check) {
   color: var(--ogm-ink-dark);
   box-shadow: var(--ogm-component-shadow-soft);
 }
-.glass-asset-browser .asset-browser-review-circle[data-vote='want'] {
+.glass-asset-browser .asset-browser-review-circle[data-vote='want']:not(.asset-browser-check) {
   background: var(--ogm-role-go);
 }
-.glass-asset-browser .asset-browser-review-circle[data-vote='avoid'] {
+.glass-asset-browser .asset-browser-review-circle[data-vote='avoid']:not(.asset-browser-check) {
   background: var(--ogm-role-danger);
-}
-.glass-asset-browser .asset-browser-review-circle[data-selected='true'] {
-  background: var(--ogm-role-working);
-  box-shadow: none;
 }
 .asset-browser-review-note-dot {
   position: absolute;
@@ -2576,14 +2729,6 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   inset: -8px;
   background: none;
   pointer-events: auto;
-}
-.glass-asset-browser .asset-browser-select-all[aria-pressed='true'] {
-  color: var(--ogm-ink-dark);
-  background: var(--ogm-role-working);
-}
-.glass-asset-browser .asset-browser-select-all[aria-pressed='mixed'] {
-  color: var(--ogm-role-working);
-  box-shadow: inset 0 0 0 2px var(--ogm-role-working);
 }
 .asset-browser-review-form {
   display: grid;
@@ -2747,6 +2892,10 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 }
 
 @container (min-width: 650px) {
+  .asset-browser-game ~ .catalogue-search {
+    order: 0;
+    flex: 1 1 0;
+  }
   .asset-browser-results:has(.asset-browser-audio-rail) {
     display: grid;
     grid-template-columns: clamp(234px, 22cqw, 300px) minmax(0, 1fr);
@@ -2798,7 +2947,7 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   .asset-browser-audio-rail .asset-browser-facets .ogm-glass-button {
     min-height: 34px;
   }
-  .asset-browser-results:has(.asset-browser-audio-rail) .asset-browser-tools,
+  .asset-browser-results:has(.asset-browser-audio-rail) .asset-browser-tools > :not(.asset-browser-bulk),
   .asset-browser-results:has(.asset-browser-audio-rail) .asset-browser-column > .asset-browser-facets {
     display: none;
   }
@@ -2813,102 +2962,10 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   }
 }
 
-.asset-browser-dislike-scrim.ogm-glass-scrim {
-  z-index: calc(var(--ogm-component-overlay-z) + 1);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.asset-browser-dislike-sheet.ogm-dialog {
-  inset: auto 0 0;
-  gap: 12px;
-  width: 100%;
-  max-height: calc(100% - 20px);
-  padding: 22px 16px 16px;
-  border-radius: var(--ogm-radius-xl) var(--ogm-radius-xl) 0 0;
-}
-.asset-browser-dislike-sheet.ogm-dialog > h2 {
-  padding: 0;
-}
-.asset-browser-dislike-sheet h2::before {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  width: 44px;
-  height: 5px;
-  border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-component-button-edge);
-  translate: -50% 0;
-  content: '';
-}
-.asset-browser-dislike-heading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.asset-browser-dislike-heading small {
-  display: block;
-  margin-top: 3px;
-  color: var(--ogm-ink-muted);
-  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-}
-.asset-browser-dislike-image {
-  width: 72px;
-  height: 72px;
-  flex: none;
-  overflow: hidden;
-  border-radius: var(--ogm-radius-md);
-  background: var(--ogm-ground-night-2);
-  box-shadow: 0 0 0 3px var(--ogm-role-danger);
-}
-.asset-browser-dislike-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.asset-browser-dislike-image .asset-browser-image-pixel {
-  image-rendering: pixelated;
-}
-.asset-browser-dislike-facts {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--ogm-radius-md);
-  background: var(--card-fill, var(--ogm-component-card-fill-fallback));
-}
-.asset-browser-dislike-facts > div {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font: 700 calc(14px * var(--ogm-text-scale, 1))/1.35 var(--ogm-font-body);
-}
-.asset-browser-dislike-facts svg {
-  flex: none;
-  color: var(--ogm-ink-muted);
-}
-.asset-browser-dislike-facts q {
-  font-style: italic;
-}
-.asset-browser-dislike-actions {
-  display: flex;
-  gap: 8px;
-}
-.asset-browser-dislike-actions .ogm-glass-button {
-  flex: 1;
-}
-
 @container (min-width: 700px) {
   .asset-browser-grid {
     --asset-browser-tile: 160px;
     gap: 16px;
-  }
-}
-
-@media (min-width: 700px) {
-  .asset-browser-dislike-sheet.ogm-dialog {
-    inset: auto 24px 24px auto;
-    width: 420px;
-    border-radius: var(--ogm-radius-xl);
   }
 }
 
@@ -3275,7 +3332,7 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   padding: 0 14px;
   border-radius: 26px;
   background: var(--ogm-component-field-fill);
-  border: 1px solid var(--ogm-component-button-edge);
+  border: 1px solid var(--ogm-ink-rule);
   font-size: calc(24px * var(--ogm-text-scale, 1));
 }
 
@@ -3347,31 +3404,6 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   color: var(--catalogue-on-blue);
   border: 0;
 }
-.catalogue-selection {
-  position: absolute;
-  right: 6px;
-  top: 6px;
-  width: 26px;
-  height: 26px;
-  border-radius: 13px;
-  display: grid;
-  place-items: center;
-  background: var(--ogm-role-working);
-  color: var(--catalogue-on-blue);
-}
-.catalogue-selection.is-allowed {
-  background: var(--catalogue-marker-fill);
-  color: var(--ogm-role-working);
-}
-.catalogue-selection.is-empty {
-  border: 2px solid var(--catalogue-marker-border);
-  background: var(--catalogue-marker-empty);
-}
-
-.catalogue-audio-tile {
-  position: relative;
-  min-width: 0;
-}
 .catalogue-waveform {
   position: absolute;
   inset: 20% 12%;
@@ -3384,13 +3416,6 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 }
 .catalogue-waveform-base {
   opacity: 0.5;
-}
-.catalogue-audio-tile .catalogue-audio-play {
-  position: absolute;
-  left: 6px;
-  top: calc(100% - 84px);
-  width: 44px;
-  height: 44px;
 }
 
 /* apps/web/src/components/glass/catalogue/animation-preview.css */
@@ -3759,60 +3784,6 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   padding: 0;
   border-radius: 50%;
 }
-/* Compact layout from CatEditorMusic.html. */
-.ogm-audio-preview.compact {
-  gap: 10px;
-}
-.compact .ogm-audio-track {
-  gap: 8px;
-  padding: 0;
-}
-.compact .ogm-audio-track.selected {
-  box-shadow: none;
-}
-.compact .ogm-audio-heading {
-  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
-}
-.compact .ogm-audio-heading small {
-  display: inline;
-}
-.compact .ogm-audio-waveform {
-  height: 44px;
-}
-.compact .ogm-audio-track:not(.selected) .ogm-audio-waveform {
-  height: 30px;
-}
-.compact .ogm-audio-controls {
-  gap: 12px;
-}
-.compact .ogm-audio-controls .ogm-glass-button {
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  min-height: 40px;
-  background: transparent;
-}
-.compact .ogm-audio-controls .ogm-glass-button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--ogm-role-working) 24%, transparent);
-}
-.compact .ogm-audio-controls .ogm-glass-button:nth-child(2) {
-  width: 52px;
-  height: 52px;
-  background: var(--ogm-role-working);
-  color: var(--ogm-ground-night);
-}
-.compact .ogm-audio-list {
-  flex: 1;
-  min-height: 0;
-  gap: 0;
-  overflow-y: auto;
-}
-.compact .ogm-audio-list-row {
-  padding: 6px 8px 6px 4px;
-}
-.compact .ogm-audio-list-row .ogm-glass-button {
-  background: var(--catalogue-control-fill);
-}
 
 /* apps/web/src/components/glass/catalogue/cat-board.css */
 /* CatMap, CatAnim and CatAnimCompare board ports (ticket 3046; skills/gm-core/references/design-port.md). The board root
@@ -3821,7 +3792,9 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
    132-140 (.top fade), 90 (.cnt, accent-coloured in CatAnimCompare); catalogue.css 4 (.cat tokens), 5-8 (.gb), 12-17
    (.gf .fb), 32-33 (.lic), 40-51 (.stage .clip .rng .t-num), 118-123 (rim); CatMap.dc.html 14 (.top[data-over]).
    Colours are app tokens or the board group's catalogue-art tokens (glass-board-tokens.css). `.phone` (the 390x844
-   artboard frame) is not copied: the app fills the device. */
+   artboard frame) is not copied: the app fills the device.
+   The .gf, .lic and .stage img rules use :where(.cat) so a screen's own placement (`.cat .ogm-map-controls { position: absolute }`)
+   wins in any order the bundler loads the files; at equal weight this file loaded last and broke the map page. */
 .ogm-board.cat {
   --acc: var(--blue);
   --acc-ink: var(--catalogue-on-blue);
@@ -3843,7 +3816,6 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 }
 .cat .top[data-over] {
   background: var(--catalogue-art-2);
-  height: 96px;
 }
 .cat .gb {
   position: relative;
@@ -3870,7 +3842,7 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   width: 44px;
   padding: 0;
 }
-.cat .gf {
+:where(.cat) .gf {
   position: relative;
   border-radius: 24px;
   border: 1px solid;
@@ -3909,7 +3881,7 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   background: var(--acc);
   color: var(--acc-ink);
 }
-.cat .lic {
+:where(.cat) .lic {
   position: absolute;
   left: 6px;
   top: 6px;
@@ -3933,7 +3905,7 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   overflow: hidden;
   background: var(--catalogue-art-3);
 }
-.cat .stage img {
+:where(.cat) .stage img {
   display: block;
   width: 100%;
   height: 100%;
@@ -4009,7 +3981,7 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 }
 /* Raised-glass rim (catalogue.css lines 118-123). */
 .cat .gb,
-.cat .gf {
+:where(.cat) .gf {
   border-color: transparent;
 }
 .cat .gb::before,
@@ -4106,79 +4078,6 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   visibility: hidden;
 }
 
-/* apps/web/src/components/glass/catalogue/editor-picker.css */
-/* Editor sheet structure from CatEditorAnim.html and CatEditorMusic.html. */
-.ogm-glass-orb.ogm-editor-picker-back {
-  width: var(--ogm-pill-sm);
-  height: var(--ogm-pill-sm);
-}
-.ogm-editor-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  height: 100%;
-  box-sizing: border-box;
-  padding: 12px 14px 14px;
-  border-radius: 28px 28px 0 0;
-}
-.ogm-editor-picker-header,
-.ogm-editor-picker-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ogm-editor-picker-header {
-  gap: 10px;
-}
-.ogm-editor-picker-header h2 {
-  flex: 1;
-  margin: 0;
-  font: 600 calc(18px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
-}
-.ogm-editor-picker-header .ogm-glass-button {
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  min-height: 40px;
-  padding: 0;
-  border-radius: 999px;
-  background: transparent;
-  box-shadow: none;
-}
-.ogm-editor-picker-header .ogm-glass-button[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--ogm-role-working) 24%, transparent);
-}
-.ogm-editor-picker > .ogm-audio-preview,
-.ogm-editor-picker > .ogm-animation-preview {
-  flex: 1;
-  min-height: 0;
-}
-.ogm-editor-picker-actions {
-  margin-top: auto;
-}
-.ogm-editor-picker-actions button {
-  height: 52px;
-}
-.ogm-editor-picker-actions button:first-child {
-  flex: 1;
-}
-.ogm-editor-picker-actions button:last-child {
-  flex: 2;
-}
-.ogm-editor-picker > .ogm-animation-preview:not(.compact) {
-  overflow-y: auto;
-}
-/* No landscape artboard: on short screens the sheet takes the full height and scrolls instead of clipping its actions. */
-@media (max-height: 540px) {
-  .ogm-editor-picker {
-    overflow-y: auto;
-  }
-  .ogm-editor-picker > .ogm-audio-preview,
-  .ogm-editor-picker > .ogm-animation-preview {
-    flex: none;
-  }
-}
-
 /* apps/web/src/components/glass/catalogue/map-preview.css */
 /* CatMap.dc.html line 18: the board's inline styles for the stage, zoom group and summary card. */
 .ogm-map-preview {
@@ -4255,6 +4154,26 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   .cat .ogm-map-controls {
     top: calc(96px + var(--safe-t, 0px));
   }
+}
+/* One picture filling the full-screen viewer: the whole image at 100%, the zoom group at the bottom. */
+.ogm-map-preview[data-picture] {
+  flex: 1;
+  min-height: 0;
+  background: transparent;
+}
+.ogm-map-preview[data-picture] .ogm-map-image {
+  object-fit: contain;
+}
+.ogm-map-preview[data-picture='pixelated'] .ogm-map-image {
+  image-rendering: pixelated;
+}
+.cat .ogm-map-preview[data-picture] .ogm-map-controls {
+  top: auto;
+  right: auto;
+  bottom: calc(12px + var(--safe-b, 0px));
+  left: 50%;
+  translate: -50%;
+  flex-direction: row;
 }
 
 /* apps/web/src/components/glass/catalogue/model-preview.css */
@@ -4414,13 +4333,16 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   height: 32px;
   padding-inline: 4px;
   border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-glass-fill));
+  background:
+    var(--ogm-glass-gloss),
+    color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-strong, var(--ogm-glass-card-fill-hi)));
+  box-shadow: var(--ogm-component-shadow-soft);
   color: var(--ogm-ink-ink);
   font: var(--ogm-component-message-system-font);
 }
 .ogm-glass-asset-chip > img {
   flex: none;
-  border-radius: var(--ogm-radius-sm);
+  border-radius: 7px;
   background: var(--ogm-component-orb-fill);
   object-fit: contain;
 }
@@ -4433,6 +4355,7 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   width: 24px;
   height: 24px;
   border: 0;
+  color: var(--ogm-ink-muted);
   background: transparent;
   box-shadow: none;
 }
@@ -4481,23 +4404,24 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 }
 
 /* apps/web/src/components/glass/chat-composer.css */
+/* ChatComposer.dc.html, the one message box of every chat. The box is flat, as every input box (Kevin 12-22, on core
+   2956's `.rv-ft`): an even thin line, no rim, no shadow. Its `.orb.sm` buttons (glass.css, chat.css). */
 .ogm-glass-composer {
-  --ogm-chat-card-fill: var(--card-fill, var(--ogm-glass-card-fill));
-  --ogm-chat-card-fill-hi: var(--card-fill-hi, var(--ogm-glass-card-fill-hi));
-  --ogm-chat-card-gloss: var(--card-gloss, var(--ogm-glass-card-gloss));
+  --ogm-chat-card-fill-strong: var(--ogm-component-voice-card-fill);
   --ogm-role-focus: var(--ogm-role-chat);
   --focus-ring: var(--ogm-role-chat);
-  --aiur-composer-bg: var(--ogm-chat-card-gloss), var(--ogm-chat-card-fill);
+  --aiur-composer-bg: var(--ogm-component-field-fill);
   --aiur-composer-fg: var(--ogm-ink-ink);
   --aiur-composer-muted: var(--ogm-component-composer-placeholder);
-  --aiur-composer-line: var(--ogm-component-border-light-tb);
+  --aiur-composer-interim: color-mix(in srgb, var(--ogm-ink-ink) 50%, transparent);
+  --aiur-composer-line: var(--ogm-ink-rule);
   --aiur-composer-button-bg: var(--ogm-glass-gloss), var(--ogm-component-orb-fill);
   --aiur-composer-accent: var(--ogm-role-chat);
   --aiur-composer-on-accent: var(--ogm-ink-dark);
   --aiur-composer-focus: var(--ogm-role-chat);
   --aiur-composer-radius: 26px;
   --aiur-composer-font: var(--ogm-font-body);
-  --aiur-composer-shadow: var(--ogm-component-composer-shadow);
+  --aiur-composer-shadow: inset 0 0 0 1px var(--ogm-ink-rule);
   --aiur-composer-button-size: 40px;
   --aiur-composer-caption-height: 66px;
   --aiur-composer-padding: 6px;
@@ -4505,6 +4429,12 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   --aiur-composer-voice-color: var(--ogm-role-chat);
   --aiur-composer-muted-wave: var(--ogm-component-composer-muted-wave);
   --aiur-composer-glow-rim: var(--ogm-component-composer-glow-rim);
+}
+
+/* The board is dark. Under a light theme its dark fill would hide the icons on it, and its faint words would be too pale. */
+:root:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .ogm-glass-composer:not([data-ogm-theme='dark'] *) {
+  --ogm-chat-card-fill-strong: var(--ogm-glass-card-fill-hi);
+  --aiur-composer-interim: var(--ogm-component-composer-placeholder);
 }
 
 .ogm-glass-composer aiur-composer[data-live-call] {
@@ -4518,9 +4448,28 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   backdrop-filter: var(--ogm-glass-blur);
 }
 
-.ogm-glass-composer aiur-composer::part(card)::before {
+.ogm-glass-composer aiur-composer::part(attach),
+.ogm-glass-composer aiur-composer::part(cancel),
+.ogm-glass-composer aiur-composer::part(mic),
+.ogm-glass-composer aiur-composer::part(voice),
+.ogm-glass-composer aiur-composer::part(stop),
+.ogm-glass-composer aiur-composer::part(send) {
+  position: relative;
+  border: var(--ogm-component-rim-width) solid transparent;
+  box-shadow: var(--ogm-component-orb-shadow);
+  -webkit-backdrop-filter: var(--ogm-component-orb-blur);
+  backdrop-filter: var(--ogm-component-orb-blur);
+}
+
+/* The rim goes around in one blended ring, as on every other glass control (glass.css), on the box's buttons.
+   Talk live and Send have none: the board clips theirs (`.vx`). */
+.ogm-glass-composer aiur-composer::part(attach)::after,
+.ogm-glass-composer aiur-composer::part(cancel)::after,
+.ogm-glass-composer aiur-composer::part(mic)::after,
+.ogm-glass-composer aiur-composer::part(stop)::after,
+.ogm-glass-composer aiur-composer::part(attachment)::after {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--ogm-component-rim-width));
   padding: var(--ogm-component-rim-width);
   border-radius: inherit;
   pointer-events: none;
@@ -4536,17 +4485,6 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   mask-composite: exclude;
 }
 
-.ogm-glass-composer aiur-composer::part(attach),
-.ogm-glass-composer aiur-composer::part(cancel),
-.ogm-glass-composer aiur-composer::part(mic),
-.ogm-glass-composer aiur-composer::part(voice),
-.ogm-glass-composer aiur-composer::part(stop),
-.ogm-glass-composer aiur-composer::part(send) {
-  border: 1px solid;
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  box-shadow: var(--ogm-component-orb-shadow);
-}
-
 .ogm-glass-composer aiur-composer::part(send),
 .ogm-glass-composer aiur-composer[data-recording]::part(stop),
 .ogm-glass-composer aiur-composer:is([data-recording], [data-live-call]):not([data-mic-muted])::part(mic) {
@@ -4559,12 +4497,15 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 
 .ogm-glass-composer aiur-composer[data-mic-muted]::part(mic) {
   color: var(--ogm-role-danger);
-  background: var(--ogm-glass-gloss), var(--ogm-chat-card-fill-hi);
+  background: var(--ogm-glass-gloss), var(--ogm-chat-card-fill-strong);
 }
 
 .ogm-glass-composer aiur-composer[data-recording]::part(voice) {
   color: var(--ogm-role-agents);
-  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-agents) 26%, var(--ogm-chat-card-fill-hi));
+  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-agents) 26%, var(--ogm-chat-card-fill-strong));
+  box-shadow:
+    var(--aiur-composer-glow-rim),
+    0 12px 30px -10px var(--ogm-role-agents);
 }
 
 .ogm-glass-composer aiur-composer[data-live-call]::part(voice) {
@@ -4580,12 +4521,27 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 }
 
 .ogm-glass-composer aiur-composer::part(attachment) {
+  position: relative;
   min-height: 32px;
+  border: 0;
   color: var(--ogm-ink-ink);
-  background: var(--ogm-chat-card-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-hi));
+  font: var(--ogm-component-message-system-font);
+  box-shadow: var(--ogm-component-shadow-soft);
+  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-strong));
+}
+
+/* The arrow that sends tagged assets alone is as large as the box's other buttons, so they stand on one line. */
+.ogm-glass-composer [slot='asset-send'] {
+  --ogm-orb-sm: var(--aiur-composer-button-size);
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
+  /* On a phone on its side the box stops at four lines, and sooner where the keyboard makes the page lower. A taller one
+     would push its corner buttons off the page. */
+  .ogm-glass-composer {
+    --aiur-composer-max-input-height: clamp(40px, 100vh - 160px, 108px);
+  }
+
   .edit-workspace-chat .ogm-glass-composer {
     --aiur-composer-radius: 24px;
     --aiur-composer-button-size: 36px;
@@ -4696,7 +4652,8 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   color: var(--ink);
   font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
 }
-.external-game.g button {
+/* The shared Chat in the agent view brings its own. */
+.external-game.g button:where(:not(.ex-chat *)) {
   font: inherit;
   color: inherit;
 }
@@ -5024,7 +4981,8 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   white-space: nowrap;
 }
 
-/* The agent view holds the shared Chat below the top bar. Wide screens keep the board's phone column centred. */
+/* The agent view holds the shared Chat below the top bar, dark in every theme as that chat's cards are. Wide screens
+   keep the board's phone column centred. */
 .external-game .ex-chat {
   position: absolute;
   inset: calc(var(--safe-t) + var(--ex-header-height) + 6px) max(12px, var(--safe-r)) max(18px, var(--safe-b))
@@ -5758,6 +5716,15 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
 .ngf.cat .fprev::before {
   background: var(--board-rim-field);
 }
+/* The search box is flat, as every input box (glass.css .ogm-glass-input). */
+.ngf.cat .gf.search {
+  border-color: var(--ogm-ink-rule);
+  background: var(--ogm-component-field-fill);
+  box-shadow: none;
+}
+.ngf.cat .gf.search::before {
+  content: none;
+}
 /* NgFontsSearch.dc.html:19: the board's Clear glyph is drawn at stroke-width 2.2. */
 .ngf.cat .gf.search .fb[aria-label^='Clear'] svg {
   stroke-width: 2.2;
@@ -5816,10 +5783,12 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   align-items: center;
   gap: 12px;
 }
-.ogm-asset-flag-header > img {
+.ogm-asset-flag-header .asset-browser-art {
   width: 52px;
   height: 52px;
   border-radius: 12px;
+}
+.ogm-asset-flag-header .asset-browser-art .asset-browser-image-contain {
   object-fit: cover;
 }
 .ogm-asset-flag-heading {
@@ -5914,10 +5883,9 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border: 1px solid;
-  border-color: var(--catalogue-border-light) var(--catalogue-flag-border-dark);
+  border: 1px solid var(--ogm-ink-rule);
   border-radius: 24px;
-  background: var(--catalogue-flag-composer);
+  background: var(--ogm-component-field-fill);
 }
 .ogm-asset-flag-composer textarea {
   min-height: 96px;
@@ -5999,8 +5967,6 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   --light-fill: var(--access-art-9);
   --btn-shadow: var(--ogm-component-button-shadow);
   --btn-action-highlight: var(--ogm-component-composer-glow-rim);
-  --input-edge: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  --input-shadow: var(--ogm-component-shadow-soft);
 }
 
 .g.rim {
@@ -6134,9 +6100,7 @@ button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-
   height: 52px;
   border-radius: var(--r-md);
   padding: 0 16px;
-  border: 1px solid;
-  border-color: var(--input-edge);
-  box-shadow: var(--input-shadow);
+  border: 1px solid var(--rule);
   background: var(--field-fill);
   color: var(--ink);
   font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--body);
@@ -6162,8 +6126,10 @@ body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]
 /* Board ports (skills/gm-core/references/design-port.md): docs/design/ux-canvas/project/glass.css, the canvas's own glass
    parts, for a screen copied from its board. Scoped to .ogm-board; colours from app tokens (glass-board-tokens.css, generated
    from tokens.json's board group, for values with no app token). First ported for Resources (ticket 3050): only the parts
-   that board uses. */
-.ogm-board {
+   that board uses. On an element that stays dark in every theme, `:not(html)` lifts its palette just over the one
+   tokens.css gives to `data-ogm-theme`. */
+.ogm-board,
+.ogm-board:where([data-ogm-theme]):not(html) {
   --night: var(--access-art-6);
   --night-2: var(--access-art-7);
   --night-3: var(--access-art-8);
@@ -6928,7 +6894,7 @@ body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]
 .ogm-glass-sheet.ogm-fullscreen {
   inset: 0;
   width: 100%;
-  height: 100dvh;
+  height: var(--screen-h, 100dvh);
   max-height: none;
   overflow: hidden;
   border-radius: 0;
@@ -7021,7 +6987,7 @@ body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]
   place-items: center;
   color: var(--ogm-component-white);
 }
-.ev .ab-art > img + .pp {
+.ev .ab-art > :is(img, .asset-browser-audio-art) + .pp {
   background: color-mix(in srgb, var(--night) 35%, transparent);
 }
 .ev .ab-art[aria-pressed='true'] > .pp {
@@ -7087,6 +7053,49 @@ body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]
 }
 .ev .ab-track.dis .ab-tname {
   color: var(--muted);
+}
+
+/* apps/web/src/components/glass/glass-editor-beside.css */
+/*
+ * Issue 3927: from 1200px the open chat and the catalogue panel stand side by side, the panel to the chat's left and the
+ * game between the tools and the panel. No V2 board draws this pair: the chat keeps its place, and the panel is 400px
+ * as on the Desktop boards, or down to the Landscape boards' 300px where the game would get too narrow.
+ */
+@media (min-width: 1200px) {
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])):has([data-editor-nav='right']) {
+    --edit-beside-chat: calc(max(16px, var(--safe-r)) + 432px);
+    --edit-panel-width: clamp(300px, 100cqw - 980px, 400px);
+    --edit-beside-panel: calc(var(--edit-beside-chat) + var(--edit-panel-width) + 12px);
+    background: var(--ogm-ground-night);
+  }
+  .edit-workspace:has(> .edit-workspace-chat.ticket-chat:not([hidden])):has([data-editor-nav='right']) {
+    --edit-beside-chat: calc(max(14px, var(--safe-r)) + 432px);
+  }
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])):has(.strip[data-editor-nav='right']) {
+    --edit-panel-width: 56px;
+  }
+  .edit-workspace > .edit-workspace-chat:not(.library-composer, [hidden]) ~ .ogm-board.ev [data-editor-nav='right'] {
+    visibility: visible;
+    right: var(--edit-beside-chat);
+  }
+  .edit-workspace > .edit-workspace-chat:not(.library-composer, [hidden]) ~ .ogm-board.ev .rp {
+    width: var(--edit-panel-width);
+  }
+  /* At 300px a chip such as Targeting would end under the gear, so the chips wrap. */
+  .edit-workspace > .edit-workspace-chat:not(.library-composer, [hidden]) ~ .ogm-board.ev .rp .chiprow .ab-facets {
+    flex-wrap: wrap;
+  }
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])):has([data-editor-nav='right'])
+    .game-stage {
+    align-self: flex-start;
+    width: calc(100% - var(--edit-beside-panel));
+  }
+  .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])):has([data-editor-nav='right']):has(
+      > .ogm-board.ev[data-framed]
+    )
+    .game-stage {
+    width: calc(100cqw - max(16px, var(--safe-l)) - 68px - var(--edit-beside-panel));
+  }
 }
 
 /* apps/web/src/components/glass/glass-editor-board.css */
@@ -7471,33 +7480,19 @@ body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]
   right: max(16px, var(--safe-r));
   bottom: calc(var(--safe-b) + 16px);
 }
-/* The boards' blended rim (glass.css .pane and .orb) on the bar and its buttons; the other chats keep chat-composer.css's. */
+/* While it shows, the game's touch controls end above it (packages/host overlay-style.ts). They keep the safe area. */
+.edit-workspace:has(> .ogm-board.ev):has(> .library-composer) {
+  --ogm-controls-bottom: calc(16px + var(--edit-chat-height, 52px));
+}
+/* A running game ends above it too, so the bar covers none of the game's own buttons (issue 4271). Its touch controls stay
+   where they were: they add the safe area themselves, and still take touches only on themselves. */
+.edit-workspace:has(> .ogm-board.ev[data-playing]):has(> .library-composer) .game-frame {
+  height: calc(100% - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
+  --ogm-controls-bottom: calc(-1 * var(--safe-b));
+}
+/* The boards' own rim colours on the bar and its buttons, as on the controls around it. */
 .edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer {
   --ogm-component-rim: var(--board-rim);
-}
-.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(attach),
-.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(mic) {
-  position: relative;
-  border-color: transparent;
-  -webkit-backdrop-filter: blur(14px) saturate(1.35);
-  backdrop-filter: blur(14px) saturate(1.35);
-}
-.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(attach)::after,
-.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(mic)::after {
-  position: absolute;
-  inset: -1px;
-  padding: 1px;
-  border-radius: inherit;
-  pointer-events: none;
-  content: '';
-  background: var(--board-rim);
-  -webkit-mask:
-    var(--rim-mask) content-box,
-    var(--rim-mask);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--rim-mask) content-box exclude,
-    var(--rim-mask);
 }
 /* The V2 boards draw the whole 52px bar on a phone on its side; chat-composer.css shrinks every other editor chat there. */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -8191,6 +8186,15 @@ body:has(.editor-play-zone.editor-top) .studio-menu-control:not([data-play-view]
   padding: 0 6px 0 14px;
   border-radius: 26px;
 }
+/* Flat, as every input box (glass.css .ogm-glass-input). */
+.ev .gf.search {
+  border: 1px solid var(--ogm-ink-rule);
+  background: var(--ogm-component-field-fill);
+  box-shadow: none;
+}
+.ev .gf.search::before {
+  content: none;
+}
 .ev .search input {
   flex: 1;
   min-width: 0;
@@ -8494,7 +8498,8 @@ body:has(> [data-editor-asset-overlay]) .ev > .ctop > .r:first-child > .orb:firs
   font-weight: 800;
 }
 
-.ogm-message-text a {
+/* A board's own link colour is the blue of the creator's bubble, so it must not reach a link inside one. */
+.ogm-message-text a[href] {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -8688,7 +8693,12 @@ body:has(> [data-editor-asset-overlay]) .ev > .ctop > .r:first-child > .orb:firs
   text-wrap: wrap;
   font: 600 calc(17px * var(--ogm-text-scale, 1))/1.2 var(--display);
   color: var(--ink);
-  text-shadow: 0 1px 2px var(--shadow-color-strong);
+}
+/* The words stand on the picture's fade, as on Activity's cards (glass-work-card.css). */
+.task-screen .request-card :is(.task-question, .task-meta > span:not(.pill)) {
+  text-shadow:
+    0 1px 2px color-mix(in srgb, var(--night) 90%, transparent),
+    0 0 14px color-mix(in srgb, var(--night) 85%, transparent);
 }
 .task-screen .request-card .request-options {
   position: absolute;
@@ -8774,6 +8784,25 @@ body:has(> [data-editor-asset-overlay]) .ev > .ctop > .r:first-child > .orb:firs
 }
 .task-screen .request-list-switch .scope.seg button {
   font-size: calc(15px * var(--ogm-text-scale, 1));
+}
+/* The approved page is `.rim` (glass.css lines 235-244). */
+.request-screen .top :is(.orb, .seg) {
+  --gloss: var(--ogm-glass-gloss);
+
+  position: relative;
+  border-color: transparent;
+}
+.request-screen .top :is(.orb, .seg)::after {
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--board-rim);
+  pointer-events: none;
+  content: '';
+  mask:
+    var(--rim-mask) content-box exclude,
+    var(--rim-mask);
 }
 .request-screen .task-list {
   scrollbar-width: none;
@@ -8964,7 +8993,7 @@ body:has(> [data-editor-asset-overlay]) .ev > .ctop > .r:first-child > .orb:firs
 .review-card-root button.k::after {
   content: '';
   position: absolute;
-  inset: -8px;
+  inset: -8px 0 0 -8px; /* 44px into the corner: a tap on the middle of a small picture opens it. */
 }
 .review-card-root .cell > button.k {
   font: 700 calc(18px * var(--ogm-text-scale, 1)) var(--display);
@@ -9211,12 +9240,14 @@ body:has(> [data-editor-asset-overlay]) .ev > .ctop > .r:first-child > .orb:firs
   right: -6px;
   min-width: 20px;
   height: 20px;
+  padding: 0 6px;
   border-radius: 10px;
   display: grid;
   place-items: center;
-  font: 800 calc(12px * var(--ogm-text-scale, 1)) var(--body);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   background: var(--orange);
   color: var(--dark);
+  box-shadow: 0 0 0 2px var(--night-2);
 }
 .review-visually-hidden {
   position: absolute;
@@ -9577,11 +9608,18 @@ button.past {
     transition: none;
   }
 }
+/* The board's `.rim .orb` (glass.css lines 56-58, 235-244). */
+.re-q > .ogm-glass-orb,
+.ticket-chat-header > .ogm-glass-orb {
+  --ogm-component-rim: var(--board-rim);
+  box-shadow: var(--ogm-component-orb-shadow);
+}
 .review-menu-link {
   position: relative;
 }
 .review-menu-link .dot {
   position: absolute;
+  z-index: 1;
   top: -3px;
   right: -3px;
   min-width: 20px;
@@ -9648,13 +9686,7 @@ button.past {
 .ogm-glass-note-field.ogm-note-review {
   align-items: flex-end;
   border-radius: var(--ogm-radius-xl);
-  background: var(--ogm-glass-fill);
-  box-shadow: var(--ogm-component-pane-shadow);
   backdrop-filter: var(--ogm-glass-blur);
-}
-
-.ogm-glass-note-field.ogm-note-review::before {
-  background: var(--ogm-component-rim);
 }
 
 .ogm-note-review .ogm-note-input {
@@ -10199,9 +10231,7 @@ button.past {
   border: 0;
   border-radius: var(--ogm-radius-pill);
   background: var(--ogm-glass-gloss), var(--ogm-component-activity-scope-fill);
-}
-.ogm-glass-select[data-appearance='scope']::after {
-  display: none;
+  box-shadow: var(--ogm-component-shadow-soft);
 }
 .ogm-glass-select[data-appearance='scope'] > select {
   field-sizing: content;
@@ -10225,13 +10255,16 @@ button.past {
 .ogm-glass-select[data-appearance='scope'] .ogm-glass-select-image + select {
   padding-inline-start: 52px;
 }
+/* The board's own arrow (line 193). */
 .ogm-glass-select[data-appearance='scope']::before {
-  right: 17px;
-  width: 7px;
-  height: 7px;
-  border-color: var(--ogm-ink-muted);
-  border-width: 0 2px 2px 0;
-  transform: translateY(-85%) rotate(45deg);
+  right: 12px;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  background: var(--ogm-ink-muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transform: translateY(-50%);
 }
 @media (min-width: 1000px) {
   .ogm-glass-select[data-appearance='scope'] > select {
@@ -10242,7 +10275,7 @@ button.past {
     padding-inline-start: 54px;
   }
   .ogm-glass-select[data-appearance='scope']::before {
-    right: 19px;
+    right: 14px;
   }
 }
 
@@ -10366,79 +10399,45 @@ button.past {
 }
 
 /* apps/web/src/components/glass/glass-task-context.css */
-/* The task's card at the top of its details: state, one bar with its percent, and the last thing that happened. It keeps
-   the 92px of a request row while it loads, so the requests under it do not move. */
+/* `.task-context` of WorkflowProgress.dc.html. It keeps its height while it loads, so the requests under it do not move. */
 .ogm-task-context {
-  position: relative;
+  --ogm-component-rim: var(--access-pane-edge);
+
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 10px;
-  min-height: 92px;
+  min-height: 78px;
   padding: 12px 14px;
-  border-radius: var(--ogm-component-row-radius);
-  background: var(--ogm-glass-card-fill);
   color: var(--ogm-ink-ink);
 }
-.ogm-task-context::after {
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  background: var(--ogm-component-rim);
-  pointer-events: none;
-  content: '';
-  mask:
-    var(--rim-mask) content-box exclude,
-    var(--rim-mask);
+.ogm-task-context-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
 }
 .ogm-task-context-facts {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  color: var(--ogm-ink-ink-2);
-  font: var(--ogm-component-row-detail-font);
+  gap: 2px 0;
+  color: var(--ogm-ink-muted);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1.3 var(--ogm-font-body);
+}
+.ogm-task-context-facts > span + span::before {
+  margin: 0 6px;
+  content: '·';
 }
 .ogm-task-context-progress {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 .ogm-task-context-progress > .ogm-glass-progress {
   flex: 1;
-  height: 8px;
 }
 .ogm-task-context-progress > b {
   color: var(--ogm-role-working);
-  font: 700 calc(20px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
-  font-variant-numeric: tabular-nums;
-}
-.ogm-task-context-progress > b[data-tone='you'] {
-  color: var(--ogm-role-needs-you);
-}
-.ogm-task-context-progress > b[data-tone='done'] {
-  color: var(--ogm-role-go);
-}
-.ogm-task-context-note {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin: 0;
-  font: 600 calc(14px * var(--ogm-text-scale, 1)) / 1.3 var(--ogm-font-body);
-}
-.ogm-task-context-note > span:first-child {
-  display: -webkit-box;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-}
-.ogm-task-context-note > span:last-child:not(:first-child) {
-  flex: none;
-  color: var(--ogm-ink-muted);
+  font: 700 calc(16px * var(--ogm-text-scale, 1)) / 1.25 var(--ogm-font-display);
 }
 
 /* apps/web/src/components/glass/glass-task-list.css */
@@ -10461,14 +10460,15 @@ button.past {
   position: absolute;
   left: max(14px, var(--safe-l));
   right: max(14px, var(--safe-r));
-  top: calc(var(--safe-t) + 80px);
+  top: calc(var(--safe-t) + 74px);
   bottom: 0;
   max-width: 732px;
   margin: auto;
+  padding-top: 6px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  overflow: hidden;
+  overflow: visible clip;
 }
 .task-screen .task-content > * {
   flex: none;
@@ -10480,7 +10480,10 @@ button.past {
   flex-direction: column;
   gap: 16px;
   overflow: auto;
-  padding: 3px 3px 24px;
+  /* The list scrolls past the column, so neither the glow of the requests that wait nor the 44px target of
+     "Past Requests" is cut. */
+  margin: -6px -14px 0;
+  padding: 9px 17px 24px;
 }
 .task-screen .task-list > * {
   flex: none;
@@ -10535,6 +10538,7 @@ button.past {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 0;
   padding: 0 4px;
 }
 .task-screen .task-card {
@@ -10735,7 +10739,7 @@ button.past {
   font: 600 calc(17px * var(--ogm-text-scale, 1)) var(--display);
 }
 
-/* Beyond the board: the build's media, swipe-to-dismiss and stacked rounds of one ticket. */
+/* Beyond the board: the build's media and swipe-to-dismiss. */
 .task-screen .task-preview img,
 .task-screen .task-preview video {
   position: absolute;
@@ -10756,10 +10760,6 @@ button.past {
 .task-screen .task-card[data-swipe] .task-dismiss {
   visibility: hidden;
 }
-.task-screen .task-card[data-stack='middle'],
-.task-screen .task-card[data-stack='last'] {
-  margin-top: -6px;
-}
 .task-screen .task-dismiss:disabled,
 .task-screen .task-open:disabled {
   cursor: default;
@@ -10774,7 +10774,7 @@ button.past {
 
 /* apps/web/src/components/glass/glass-task-section.css */
 /* Kevin 2026-12-22: rows of one list are one card, like Activity's line items (Activity.dc.html lines 111-119). Rows that
-   wait on the creator sit on orange inside an orange rim, over the glow a chosen option has. */
+   wait on the creator have the orange frame and glow of AppTaskScopes.dc.html's `.line-list.hot`. */
 .task-rows {
   position: relative;
   display: flex;
@@ -10797,11 +10797,16 @@ button.past {
     var(--rim-mask);
 }
 .task-rows.attention {
-  background: color-mix(in srgb, var(--ogm-role-needs-you) 14%, var(--ogm-glass-card-fill));
-  box-shadow: var(--ogm-component-choice-shadow);
+  box-shadow: 0 14px 34px -14px var(--ogm-role-needs-you);
 }
 .task-rows.attention::after {
-  background: var(--ogm-component-work-card-attention-rim);
+  padding: 2px;
+  background: var(--ogm-role-needs-you);
+}
+/* The names of the games in it (`.line-game`). */
+.task-screen .task-rows > .cap {
+  margin: 0;
+  padding: 12px 14px 2px;
 }
 .task-screen .task-rows > :is(.task-card, .ogm-work-card, .past):nth-child(n) {
   margin: 0;
@@ -10809,7 +10814,8 @@ button.past {
   border-radius: 0;
   background: transparent;
 }
-.task-screen .task-rows > :is(.task-card, .ogm-work-card, .past):nth-child(n):not(:first-child) {
+.task-screen .task-rows > .cap:not(:first-child),
+.task-screen .task-rows > :not(.cap) + :is(.task-card, .ogm-work-card, .past):nth-child(n) {
   border-top: 1px solid var(--ogm-component-row-edge);
 }
 .task-screen .task-rows > :is(.task-card, .ogm-work-card, .past):nth-child(n):first-child {
@@ -10826,6 +10832,17 @@ button.past {
 .task-screen .task-rows > .task-card.selected {
   z-index: 2;
 }
+/* The request that is open beside the list has its blue rim inside the orange frame. Alone in the list it needs none. */
+.task-screen .task-rows.attention > .task-card.selected {
+  z-index: auto;
+}
+.task-screen .task-rows.attention > .task-card.selected::after {
+  inset: 2px;
+  border-radius: calc(var(--ogm-component-row-radius) - 2px);
+}
+.task-screen .task-rows.attention > .task-card.selected:only-child::after {
+  display: none;
+}
 .task-screen .task-rows :focus-visible {
   outline-offset: -3px;
 }
@@ -10834,7 +10851,7 @@ button.past {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 38px;
+  min-height: 32px;
   padding: 0 4px;
 }
 .task-screen .task-heading > .cap {
@@ -10843,20 +10860,20 @@ button.past {
   gap: 8px;
   margin: 0;
 }
-/* 30px to see, 44px to touch. */
+/* AppTaskScopes.dc.html `.past-toggle`, whose type its `.g button` sets: 32px to see, 44px to touch. */
 .task-screen .task-heading > .past-toggle {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 32px;
   margin-inline-start: auto;
-  padding: 0 10px 0 12px;
+  padding: 0 12px;
   border: 1px solid var(--ogm-ink-rule);
-  border-radius: 15px;
-  background: var(--ogm-component-orb-fill);
+  border-radius: 16px;
+  background: var(--ogm-component-field-fill);
   color: var(--ogm-ink-ink);
-  font: 800 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
 }
 .task-screen .past-toggle::after {
   position: absolute;
@@ -10867,8 +10884,20 @@ button.past {
   width: 14px;
   height: 14px;
 }
+.task-screen .past-toggle g {
+  stroke-width: 33;
+  transform: scale(0.8);
+  transform-origin: center;
+}
 .task-screen .past-toggle[aria-expanded='false'] .icon {
   transform: rotate(180deg);
+}
+.task-screen .task-heading > .cap > .cnt {
+  margin: 0;
+}
+.task-screen .past-below {
+  align-self: flex-start;
+  gap: 8px;
 }
 .task-screen .task-past {
   display: flex;
@@ -10880,7 +10909,8 @@ button.past {
 /* Tasks screen, ported from docs/design/ux-canvas/project/AppTaskScopes.dc.html (CSS 23-74, markup 75-109, in-app
    mode) and the glass.css rules it uses (17-41, 45-49, 53, 56-59, 66-67, 70-75, 87-90, 123-125, 132-140).
    Raw colours, shadows and masks live in tokens.css (--task-art-*; most reuse shared tokens), as the UI lint requires. */
-.task-screen {
+.task-screen,
+.task-screen:where([data-ogm-theme]):not(html) {
   --night: var(--access-art-6);
   --night-2: var(--access-art-7);
   --ink: var(--access-art-9);
@@ -10926,6 +10956,12 @@ button.past {
 .task-screen.g textarea,
 .task-screen.g select {
   font: inherit;
+}
+/* The chosen part of a segmented control keeps its own dark ink on its light fill. */
+.task-screen.g button:where(:not(.ogm-glass-segmented > [aria-pressed='true'])),
+.task-screen.g input,
+.task-screen.g textarea,
+.task-screen.g select {
   color: inherit;
 }
 .task-screen.g button {
@@ -11064,6 +11100,7 @@ button.past {
 }
 .task-screen .dot {
   position: absolute;
+  z-index: 1;
   top: -3px;
   right: -3px;
   min-width: 20px;
@@ -11378,18 +11415,18 @@ button.past {
   color: var(--faint);
 }
 
-/* The phone board is `.g.phone.rim` (glass.css lines 235-244); the desktop window has no rim class. */
-.history-part:not(.tkm *) {
+/* The approved window is `.rim` at every size (glass.css lines 235-244). */
+.ogm-board:is(.history-part, .ogm-task-links, .tkm) {
   --gloss: var(--ogm-glass-gloss);
 }
-.history-part:not(.tkm *) .pane::before,
-.history-part:not(.tkm *) .orb::after {
+.ogm-board.history-part .pane::before,
+.ogm-board:is(.history-part, .ogm-task-links, .tkm) .orb::after {
   background: var(--resources-art-5);
 }
-.history-part:not(.tkm *) .orb {
+.ogm-board:is(.history-part, .ogm-task-links, .tkm) .orb {
   border-color: transparent;
 }
-.history-part:not(.tkm *) .orb::after {
+.ogm-board:is(.history-part, .ogm-task-links, .tkm) .orb::after {
   content: '';
   position: absolute;
   inset: -1px;
@@ -11399,6 +11436,10 @@ button.past {
   -webkit-mask: var(--resources-art-2);
   -webkit-mask-composite: xor;
   mask: var(--resources-art-3);
+}
+/* A button's count stands on the rim, not under its line. */
+.ogm-board.history-part .orb > .dot {
+  z-index: 1;
 }
 
 /* The desktop window: TicketChatHistoryDesktop.dc.html over Activity.dc.html's ticket modal. */
@@ -11427,31 +11468,65 @@ button.past {
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--ogm-component-pane-shadow);
 }
+/* The window's edge runs round the picture behind its header too. */
 .ogm-glass-sheet.ogm-board.tkm::before {
+  z-index: 1;
   display: block;
   background: var(--resources-art-1);
 }
+/* chat.css .ticket-image-nav: the picture of the conversation fills its header (Kevin 2026-12-22, at every size). A
+   game's own logo stands under the title, in the 30px the board's header leaves free there. */
+.ticket-image-nav[data-image]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    var(--ticket-logo, none) center bottom 3px / auto 28px no-repeat,
+    var(--ticket-image-shade),
+    var(--ticket-image, none) center 52% / cover;
+  content: '';
+  pointer-events: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+/* The title stands in the middle and gives way only to what needs the room beside it. */
 .tkm-h {
-  display: flex;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
   gap: 14px;
   padding: 14px 16px 14px 14px;
   border-bottom: 1px solid var(--access-art-51);
 }
 .tkm-h .th {
+  position: relative;
   display: block;
   width: 104px;
   height: 60px;
-  flex: none;
+  overflow: hidden;
   border-radius: 14px;
+}
+.tkm-h .th > img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
+/* As on a game's cover (glass.css .ogm-cover-logo). */
+.tkm-h .th > .th-logo {
+  position: absolute;
+  inset: 9% 10%;
+  width: 80%;
+  height: 82%;
+  object-fit: contain;
+}
 .tkm-h .tt {
-  flex: 1;
+  grid-column: 2;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 .ogm-board .tkm-h .tt h2 {
   overflow: hidden;
@@ -11460,13 +11535,9 @@ button.past {
   text-shadow: none;
   white-space: nowrap;
 }
-/* With the space before the title, the board's 8px. */
-.tkm-h .tt h2 span {
-  margin-right: 2px;
-  color: var(--muted);
-  font-size: calc(18px * var(--ogm-text-scale, 1));
-}
 .tkm-h .tkm-act {
+  grid-column: 3;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -11505,7 +11576,7 @@ button.past {
   flex-direction: column;
   min-height: 0;
 }
-/* The same links at the end of the task's details on a phone, whose header has no room for them. */
+/* The task's actions and links, at the end of its details. */
 .ogm-board.ogm-task-links {
   display: flex;
   align-items: center;
@@ -11524,7 +11595,6 @@ button.past {
 .ogm-board.tkm .tkm-chat .ogm-glass-message {
   max-width: 70%;
 }
-.tkm-chat .rv,
 .tkm-chat .past {
   width: 100%;
   max-width: 732px;
@@ -11570,7 +11640,7 @@ button.past {
 }
 .ogm-glass-timeline-span[data-blocked='true'] {
   border: 2px solid color-mix(in srgb, var(--ogm-role-danger) 85%, transparent);
-  background: var(--ogm-component-timeline-blocked);
+  background: var(--ogm-component-timeline-blocked) border-box;
 }
 .ogm-glass-timeline-dependency {
   position: absolute;
@@ -11583,6 +11653,212 @@ button.past {
 @media (min-width: 1000px) {
   .ogm-glass-timeline-track {
     height: 30px;
+  }
+}
+
+/* apps/web/src/components/glass/glass-trailer.css */
+.ogm-trailer {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ogm-trailer-host {
+  display: contents;
+}
+
+.ogm-trailer video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ogm-trailer-fs-trigger {
+  position: absolute;
+  z-index: 6;
+  right: 10px;
+  bottom: 10px;
+  width: var(--ogm-orb-sm);
+  height: var(--ogm-orb-sm);
+  --ogm-component-shadow-soft: var(--ogm-component-orb-shadow);
+}
+
+.ogm-trailer-fs-trigger .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.game-trailer-layer.is-closing .ogm-trailer-fs-trigger {
+  display: none;
+}
+
+@media (orientation: landscape) and (min-height: 600px) {
+  .games-screen .ogm-trailer-fs-trigger {
+    right: 14px;
+    bottom: 14px;
+    width: var(--ogm-orb-md);
+    height: var(--ogm-orb-md);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 599px) {
+  .games-screen .ogm-trailer-fs-trigger {
+    right: max(10px, var(--safe-r));
+    bottom: max(10px, var(--safe-b));
+  }
+}
+
+.ogm-trailer-fs {
+  position: fixed;
+  z-index: calc(var(--ogm-component-overlay-z) + 20);
+  inset: 0;
+  background: var(--ogm-component-cover-fill);
+  touch-action: none;
+  overscroll-behavior: contain;
+  user-select: none;
+  outline: none;
+}
+
+.ogm-trailer-fs-stage {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  overflow: hidden;
+  transition: opacity 150ms var(--ogm-motion-ease);
+}
+
+/* Rotate wide trailers on upright phones around the viewport centre and remap safe areas to the rotated axes. */
+.ogm-trailer-fs.is-rotated .ogm-trailer-fs-stage {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  height: 100dvw;
+  padding: var(--safe-r) var(--safe-b) var(--safe-l) var(--safe-t);
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.ogm-trailer-fs-video {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ogm-trailer-fs-video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ogm-trailer-fs-chrome {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--safe-t) + 14px) calc(var(--safe-r) + 14px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 14px);
+  background: color-mix(in srgb, black 30%, transparent);
+  pointer-events: none;
+  transition: opacity 200ms var(--ogm-motion-ease);
+}
+
+.ogm-trailer-fs.is-rotated .ogm-trailer-fs-chrome {
+  padding: calc(var(--safe-r) + 14px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 14px) calc(var(--safe-t) + 14px);
+}
+
+.ogm-trailer-fs[data-controls='hidden'] .ogm-trailer-fs-chrome {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.ogm-trailer-fs-top {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ogm-trailer-fs-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.ogm-trailer-fs-close,
+.ogm-trailer-fs-pause,
+.ogm-trailer-fs-exit {
+  pointer-events: auto;
+  width: var(--ogm-orb-sm);
+  height: var(--ogm-orb-sm);
+  --ogm-component-shadow-soft: var(--ogm-component-orb-shadow);
+}
+
+.ogm-trailer-fs-close .icon,
+.ogm-trailer-fs-pause .icon,
+.ogm-trailer-fs-exit .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (min-width: 700px) and (min-height: 600px) {
+  .ogm-trailer-fs-close,
+  .ogm-trailer-fs-pause,
+  .ogm-trailer-fs-exit {
+    width: var(--ogm-orb-md);
+    height: var(--ogm-orb-md);
+  }
+}
+
+.ogm-trailer-fs-progress {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 48px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.ogm-trailer-fs-progress:focus-visible {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: var(--ogm-component-focus-offset);
+  border-radius: var(--ogm-radius-pill);
+}
+
+.ogm-trailer-fs-track {
+  display: block;
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--ogm-radius-pill);
+  background: color-mix(in srgb, white 28%, transparent);
+}
+
+.ogm-trailer-fs-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ogm-ink-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ogm-trailer-fs-stage,
+  .ogm-trailer-fs-chrome {
+    transition: none;
   }
 }
 
@@ -12116,7 +12392,8 @@ body:has(> .ogm-voice-scrim)
 }
 
 /* Light themes glow brighter (their own background colours). Resources keeps its dark board in every theme. */
-:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .ogm-work-card-media[data-fallback] {
+:is([data-ogm-theme='light'], [data-ogm-theme='prism'])
+  .ogm-work-card-media[data-fallback]:where(:not([data-ogm-theme='dark'] *)) {
   --ph-pink: color-mix(in oklab, var(--ogm-work-card-glow-1) 72%, var(--ph-light));
   --ph-gold: color-mix(in oklab, var(--ogm-work-card-glow-2) 62%, var(--ph-pink));
   --ph-mint: var(--ogm-work-card-glow-3);
@@ -12128,7 +12405,7 @@ body:has(> .ogm-voice-scrim)
   --ph-sink: 62%;
   --ph-table-sink: 0%;
 }
-[data-ogm-theme='prism'] .ogm-work-card-media[data-fallback] {
+[data-ogm-theme='prism'] .ogm-work-card-media[data-fallback]:where(:not([data-ogm-theme='dark'] *)) {
   --ph-pink: color-mix(in oklab, var(--ogm-work-card-glow-2) 72%, var(--ph-light));
   --ph-gold: color-mix(in oklab, var(--ogm-role-create) 62%, var(--ph-pink));
 }
@@ -12136,14 +12413,11 @@ body:has(> .ogm-voice-scrim)
 /* No gradient shares the colour of its own task's bar. Pink, plum, violet and rose never meet blue, orange or green; `warm`
    and `cool` are gold and mint, and one stands in for the other where it would come close. A stopped ticket's bar is red. */
 :is(.ogm-work-card, tr):has(.ogm-progress-you) .ogm-work-card-media[data-fallback],
-.activity-ticket-head:has(~ .activity-ticket-side > .ogm-progress-you) .ogm-work-card-media[data-fallback],
 .ogm-work-card:has(+ .ogm-glass-timeline-track [data-tone='you']) .ogm-work-card-media[data-fallback] {
   --ph-warm: var(--ph-mint);
   --ph-warm-tail: var(--ph-mint);
 }
 :is(.ogm-work-card, tr):has(.ogm-progress-work, .ogm-progress-done, .ogm-progress-minerals, .ogm-progress-gas)
-  .ogm-work-card-media[data-fallback],
-.activity-ticket-head:has(~ .activity-ticket-side > :is(.ogm-progress-work, .ogm-progress-done))
   .ogm-work-card-media[data-fallback],
 .ogm-work-card:has(+ .ogm-glass-timeline-track :is([data-tone='work'], [data-tone='done']))
   .ogm-work-card-media[data-fallback],
@@ -12680,6 +12954,19 @@ body:has(> .ogm-voice-scrim)
   overflow-wrap: anywhere;
 }
 
+/* apps/web/src/components/glass/glass-work-progress.css */
+/* How far a task is, on its card and in its row, and all of them above the List and in a phase of the Timeline (Kevin
+   2026-12-22, issue 2598: "always show progress bars and percent"). Without an edge an empty bar can't be told from a flat
+   dark card. */
+.ogm-work-card.ogm-card-surface .ogm-work-card-progress,
+:is(.ogm-work-table-group, .activity-summary, .activity-timeline-phase-heading) .ogm-glass-progress {
+  box-shadow: inset 0 0 0 1px var(--ogm-component-row-edge);
+}
+
+.ogm-work-card-percent[data-tone='wait'] {
+  color: var(--ogm-ink-muted);
+}
+
 /* apps/web/src/components/glass/glass-work-table.css */
 /* The desktop list's rows (Activity.dc.html lines 111-119 and glass.css lines 98-112): rows of one group are one glass
    card. The rim is drawn per row, clipped where rows meet, so a row that waits on the player keeps its orange edge. */
@@ -13169,8 +13456,6 @@ body:has(> .ogm-voice-scrim)
   height: var(--ogm-pill-md);
   padding: 0 16px;
   border: 1px solid var(--ogm-ink-rule);
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  box-shadow: var(--ogm-component-shadow-soft);
   border-radius: var(--ogm-radius-md);
   color: var(--ogm-ink-ink);
   background: var(--ogm-component-field-fill);
@@ -13179,7 +13464,8 @@ body:has(> .ogm-voice-scrim)
 .ogm-glass-input.ogm-input-flat {
   border: 0;
   box-shadow: none;
-  background: var(--ogm-component-field-flat-fill);
+  /* The one field fill, which each theme sets to suit its ink (issue 3913). */
+  background: var(--ogm-component-field-fill);
 }
 textarea.ogm-glass-input {
   height: auto;
@@ -14011,8 +14297,7 @@ div.ogm-choice-picture {
 .ogm-choice-picture:disabled {
   cursor: default;
 }
-.ogm-choice-picture::before,
-.ogm-glass-note-field::before {
+.ogm-choice-picture::before {
   position: absolute;
   inset: 0;
   content: '';
@@ -14070,6 +14355,7 @@ div.ogm-choice-picture {
   padding: 8px;
   border-radius: var(--ogm-radius-lg);
   background: var(--ogm-component-field-fill);
+  box-shadow: inset 0 0 0 1px var(--ogm-ink-rule);
 }
 .ogm-note-text {
   display: grid;
@@ -14114,15 +14400,13 @@ div.ogm-choice-picture {
  * met in a hard diagonal at the corners. Change the look in tokens.json (`component.rim`), never per screen.
  */
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot),
-.ogm-glass-orb,
-.ogm-glass-select {
+.ogm-glass-orb {
   border-color: transparent;
 }
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot)::after,
 .ogm-glass-orb::after,
 .ogm-glass-row.ogm-row-card::after,
 .ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons)::after,
-.ogm-glass-select::after,
 .ogm-work-card-illustrated::after,
 .ogm-work-card-activity::after,
 .ogm-work-card-board::after,
@@ -14154,14 +14438,14 @@ div.ogm-choice-picture {
   background: var(--ogm-role-chat);
 }
 
+/* A picker is an input box, and as flat as the others (issue 3913; SettingsModels2158.dc.html `select.input`). */
 .ogm-glass-select {
   position: relative;
   display: inline-flex;
   width: 100%;
-  border: 1px solid transparent;
+  border: 1px solid var(--ogm-ink-rule);
   border-radius: var(--ogm-radius-md);
   background: var(--ogm-component-field-fill);
-  box-shadow: var(--ogm-component-shadow-soft);
 }
 .ogm-glass-select > select {
   flex: 1;
@@ -14181,7 +14465,6 @@ div.ogm-choice-picture {
 .ogm-glass-select.ogm-select-with-avatar {
   box-sizing: border-box;
   height: var(--ogm-pill-md);
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
 }
 .ogm-glass-select.ogm-select-with-avatar > select {
   min-width: 0;
@@ -14570,154 +14853,6 @@ div.ogm-choice-picture {
 }
 
 /* apps/web/src/components/glass/new-game.css */
-.ogm-want-buttons {
-  display: flex;
-  gap: 6px;
-}
-.ogm-want-buttons[data-variant='adjust'] {
-  margin-top: 6px;
-}
-.ogm-want-buttons[data-variant='adjust'] > button {
-  flex: 1;
-  min-width: 0;
-}
-.ogm-want-buttons[data-variant='canvas'],
-.ogm-want-buttons[data-variant='sound'] {
-  flex: none;
-}
-.ogm-want-buttons[data-variant='canvas'] > button {
-  flex: 1;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 10px;
-}
-.ogm-want-buttons[data-variant='canvas'][data-size='sm'] > button {
-  height: 36px;
-  min-height: 36px;
-  min-width: 36px;
-  padding: 0;
-  box-shadow: none;
-}
-.ogm-want-buttons[data-variant='sound'] > button {
-  width: 40px;
-  min-width: 40px;
-  min-height: 36px;
-  height: 36px;
-  padding: 0;
-  box-shadow: none;
-}
-.ogm-want-buttons:not([data-variant='adjust']) [data-choice='want'][aria-pressed='true'] {
-  background: var(--ogm-role-working);
-  color: var(--ogm-ground-night);
-}
-.ogm-want-buttons:not([data-variant='adjust']) [data-choice='avoid'][aria-pressed='true'] {
-  background: color-mix(in srgb, var(--ogm-ink-ink) 86%, transparent);
-  color: var(--ogm-ground-night);
-}
-
-.ogm-adjust-tile {
-  min-width: 0;
-}
-.ogm-adjust-group-media {
-  position: relative;
-}
-.ogm-adjust-group-media .catalogue-used {
-  top: 6px;
-  bottom: auto;
-}
-.ogm-adjust-group-media .ogm-glass-option {
-  width: 100%;
-}
-.ogm-adjust-group-media img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.ogm-adjust-tile[data-variant='canvas'],
-.new-font-tile[data-appearance='canvas'] {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--ogm-ink-ink);
-}
-.ogm-adjust-tile[data-variant='canvas'] > .catalogue-image,
-.new-font-tile[data-appearance='canvas'] > .catalogue-image {
-  position: relative;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.ogm-adjust-tile[data-variant='canvas'] > .catalogue-image:focus-visible,
-.new-font-tile[data-appearance='canvas'] > .catalogue-image:focus-visible {
-  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
-  outline-offset: var(--ogm-component-focus-offset);
-}
-.ogm-adjust-tile[data-variant='canvas'][data-kind='sprite'] > .catalogue-image img {
-  object-fit: contain;
-  image-rendering: pixelated;
-  padding: 12%;
-}
-.ogm-adjust-tile[data-variant='canvas'][data-choice='avoid'] > .catalogue-image img {
-  opacity: 0.32;
-  filter: grayscale(1);
-}
-.ogm-adjust-tile[data-variant='canvas'][data-choice='avoid'] > :is(.catalogue-name, .catalogue-pack) {
-  opacity: 0.5;
-}
-.ogm-adjust-tile[data-variant='canvas'][data-selected='true'] > .catalogue-image {
-  box-shadow: 0 0 0 3px var(--ogm-role-working);
-}
-.ogm-adjust-tile[data-variant='canvas'] > .ogm-want-buttons {
-  margin-top: 2px;
-}
-.ogm-adjust-tile[data-variant='canvas'] > .ogm-want-buttons > button {
-  padding: 0;
-}
-.ogm-adjust-drill-count {
-  position: absolute;
-  bottom: 6px;
-  left: 6px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: var(--ogm-radius-pill);
-  background: color-mix(in srgb, var(--ogm-ground-night) 78%, transparent);
-  color: var(--ogm-ink-ink);
-  font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-  font-variant-numeric: tabular-nums;
-}
-
-.ogm-drill-tally {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ogm-drill-tally[data-appearance='canvas'] {
-  position: relative;
-  display: inline-flex;
-  width: fit-content;
-  justify-content: center;
-  gap: 6px;
-  height: 56px;
-  padding: 0 16px;
-  border: 1px solid transparent;
-  border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss), var(--ogm-component-button-fill);
-  color: var(--ogm-ink-ink);
-  box-shadow: var(--ogm-component-button-shadow);
-  font-variant-numeric: tabular-nums;
-}
-.ogm-drill-tally[data-appearance='canvas'] b {
-  font: 800 calc(16px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-  margin-right: 6px;
-}
-.ogm-drill-tally[data-appearance='canvas'] b:last-child {
-  margin-right: 0;
-}
-
 .new-dots {
   display: flex;
   justify-content: center;
@@ -14753,77 +14888,6 @@ div.ogm-choice-picture {
 .new-dots[data-appearance='new-game'] i[data-state='current'] {
   background: var(--yellow-b);
   border-color: var(--yellow-b);
-}
-
-.ogm-adjust-pack-row.ogm-glass-row {
-  min-height: 60px;
-  padding: 8px 12px 8px 8px;
-  border-radius: 16px;
-}
-.ogm-adjust-pack-row .ogm-glass-button.ogm-tone-ghost {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  gap: 12px;
-  text-align: left;
-}
-.ogm-adjust-pack-row .ogm-summary-thumb {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--ogm-ground-night-2);
-}
-.ogm-adjust-pack-row .ogm-summary-copy {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-}
-.ogm-adjust-pack-row .ogm-summary-copy b {
-  color: var(--ogm-ink-ink);
-  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-display);
-}
-.ogm-adjust-pack-row .ogm-summary-copy small {
-  color: var(--ogm-ink-muted);
-  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.3 var(--ogm-font-body);
-}
-.ogm-adjust-pack-row .ogm-summary-copy :is(b, small) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ogm-adjust-pack-row[data-choice='avoid'] .ogm-summary-thumb {
-  opacity: 0.4;
-  filter: grayscale(1);
-}
-.ogm-adjust-pack-row[data-choice='avoid'] .ogm-summary-copy {
-  opacity: 0.6;
-}
-.ogm-adjust-pack-row .catalogue-used {
-  position: static;
-  flex: none;
-}
-.ogm-asset-count {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 12px;
-  border: 1px solid var(--ogm-component-row-edge);
-  border-radius: 16px;
-  background: var(--ogm-glass-fill-strong);
-}
-.ogm-asset-count svg {
-  color: var(--ogm-ink-muted);
-}
-.ogm-asset-count b {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font: 800 calc(17px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
-  font-variant-numeric: tabular-nums;
 }
 
 .new-font-preview {
@@ -14873,7 +14937,6 @@ div.ogm-choice-picture {
   position: absolute;
   inset: 0;
 }
-.ogm-drill-tally[data-appearance='canvas']::after,
 .new-font-preview[data-appearance='canvas']::after {
   position: absolute;
   inset: 0;
@@ -14896,61 +14959,6 @@ div.ogm-choice-picture {
 .new-font-preview[data-appearance='canvas'] .new-font-preview-subtitle {
   color: var(--ogm-ink-ink);
 }
-.new-font-tile {
-  position: relative;
-  min-width: 0;
-}
-.new-font-tile .ogm-glass-option {
-  width: 100%;
-}
-.new-font-tile .ogm-option-icon {
-  width: 100%;
-  height: auto;
-  overflow: hidden;
-}
-.new-font-tile[data-appearance='new-game'] > .catalogue-licence {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  left: auto;
-  font-size: var(--ogm-component-font-license-size);
-}
-.new-font-tile[data-appearance='new-game'] > .catalogue-licence + .catalogue-licence {
-  right: auto;
-  left: 6px;
-}
-.new-font-tile > small {
-  display: block;
-  text-transform: capitalize;
-}
-.new-font-tile[data-appearance='canvas'] > .catalogue-image {
-  aspect-ratio: 4 / 3;
-  display: grid;
-  place-items: center;
-  padding: 28px 8px 6px;
-  background: var(--ogm-glass-fill-strong);
-  text-align: center;
-}
-.new-font-tile[data-appearance='canvas'] > .catalogue-image[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--ogm-role-working) 14%, var(--ogm-glass-fill-strong));
-  box-shadow: 0 0 0 3px var(--ogm-role-working);
-}
-.new-font-tile[data-appearance='canvas'] .catalogue-licence + .catalogue-licence {
-  right: 6px;
-  left: auto;
-}
-.ogm-font-sample {
-  display: block;
-  max-width: 100%;
-  max-height: 2.2em;
-  overflow: hidden;
-  overflow-wrap: break-word;
-  color: var(--ogm-ink-ink);
-  font-size: calc(19px * var(--ogm-text-scale, 1));
-  line-height: 1.05;
-  text-wrap: balance;
-}
-
 .ogm-font-styles {
   display: flex;
   gap: 6px;
@@ -15006,6 +15014,12 @@ div.ogm-choice-picture {
   pointer-events: none;
 }
 
+/* The same band along the bottom edge: the list goes on below it (ticket 3833). */
+.ogm-pinned-nav.ogm-pinned-foot::before {
+  -webkit-mask-image: var(--ogm-pinned-foot-fade);
+  mask-image: var(--ogm-pinned-foot-fade);
+}
+
 .ogm-pinned-nav :is(h1, h2, h3) {
   text-shadow:
     0 1px 3px var(--ogm-ground-night),
@@ -15024,20 +15038,89 @@ div.ogm-choice-picture {
 
 /* apps/web/src/components/glass/play-fill.css */
 /*
- * A filling Play pill (GlassPlayButton wide fill) takes the rest of its row. Where its label does not fit it keeps only
- * the filled triangle, as a circular Play does (Kevin 12-18, ticket 3406).
+ * A filling Play pill (GlassPlayButton wide fill) takes the rest of its row and shows only the filled triangle.
  */
 /* Three classes outrank the lg pill's padding in glass.css whatever the import order. */
 .ogm-glass-button.ogm-glass-play.ogm-play-fill {
   flex: 1;
   min-width: 0;
   padding: 0 16px;
-  container-type: inline-size;
 }
-/* The content box must hold the 28px triangle, the 10px gap and the word (2em in Fredoka). */
-@container (max-width: calc(38px + 2.1em)) {
-  .ogm-play-fill > .ogm-play-label {
+/* Resume is the longer word (3.5em): the pause menu's pill keeps its triangle and drops the word first. */
+@container (max-width: calc(38px + 3.6em)) {
+  .ogm-play-fill[aria-label='Resume'] > .ogm-play-label {
     display: none;
+  }
+}
+
+/* apps/web/src/components/glass/request-button.css */
+@import '../../glass-board-tokens.css';
+
+/* The board's `.req-wrap`, `.req` and `.req-glow` (GamesOpenRequest.dc.html:139-150). */
+.ogm-request {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  min-width: 0;
+}
+
+/* Two classes outrank the lg pill's padding in glass.css whatever the import order. */
+.ogm-request > .ogm-glass-button.ogm-size-lg {
+  min-width: 0;
+  padding: 0 4px;
+  box-shadow: var(--ogm-component-button-shadow);
+}
+
+.ogm-request .icon,
+.ogm-request .icon svg {
+  display: block;
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+/* The box keeps the light from adding scroll height; --ogm-request-foot is the free space below the button. */
+.ogm-request-light {
+  position: absolute;
+  z-index: -1;
+  inset: -80px -70px calc(-1 * var(--ogm-request-foot, 38px));
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: var(--ogm-request-light-mask);
+  mask-image: var(--ogm-request-light-mask);
+}
+
+.ogm-request-light::before {
+  position: absolute;
+  inset: 50px 36px calc(var(--ogm-request-foot, 38px) - 30px);
+  background: var(--ogm-request-light-fill);
+  background-size: 130% 130%;
+  content: '';
+  filter: blur(12px);
+  animation: ogm-request-drift 3.6s ease-in-out infinite alternate;
+}
+
+@keyframes ogm-request-drift {
+  from {
+    background-position:
+      0 20%,
+      100% 80%;
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+  to {
+    background-position:
+      100% 80%,
+      0 20%;
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ogm-request-light::before {
+    opacity: 0.8;
+    animation: none;
   }
 }
 
@@ -15090,84 +15173,6 @@ div.ogm-choice-picture {
   .ogm-selection-dots > span {
     transition: none;
   }
-}
-
-/* apps/web/src/components/glass/summary-row.css */
-.ogm-summary-row.ogm-glass-button {
-  width: 100%;
-  min-height: 56px;
-  text-align: left;
-}
-.ogm-summary-row .catalogue-used {
-  position: static;
-}
-.ogm-summary-row .ogm-summary-copy {
-  display: flex;
-  flex-direction: column;
-}
-.ogm-summary-row[data-appearance='new-game'] {
-  justify-content: space-between;
-}
-.ogm-summary-row[data-appearance='new-game'] span {
-  display: flex;
-  flex-direction: column;
-}
-.ogm-summary-row[data-appearance='new-game'] .catalogue-used {
-  display: inline-flex;
-  flex-direction: row;
-}
-.ogm-summary-row[data-appearance='canvas'] {
-  min-height: 60px;
-  padding: 8px 12px 8px 8px;
-  border: 1px solid var(--ogm-component-row-edge);
-  border-radius: 16px;
-  gap: 12px;
-  background: var(--ogm-component-row-fill);
-  box-shadow: none;
-}
-.ogm-summary-row[data-appearance='canvas'] .ogm-summary-copy {
-  flex: 1;
-  min-width: 0;
-}
-.ogm-summary-row[data-appearance='canvas'] .ogm-summary-copy b {
-  font: 600 calc(16px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-display);
-}
-.ogm-summary-row[data-appearance='canvas'] .ogm-summary-copy small {
-  color: var(--ogm-ink-muted);
-  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.3 var(--ogm-font-body);
-}
-.ogm-summary-row[data-appearance='canvas'] .ogm-summary-copy :is(b, small) {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ogm-summary-row[data-appearance='canvas'] .ogm-summary-thumb {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--ogm-ground-night-2);
-}
-.ogm-summary-thumb img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.ogm-summary-row[data-appearance='canvas'] > svg {
-  flex: none;
-  color: var(--ogm-role-working);
-}
-.ogm-summary-row[data-appearance='canvas'][data-choice='avoid'] > svg {
-  color: var(--ogm-ink-muted);
-}
-.ogm-summary-row[data-appearance='canvas'][data-choice='avoid'] .ogm-summary-thumb {
-  opacity: 0.4;
-  filter: grayscale(1);
-}
-.ogm-summary-row[data-appearance='canvas'][data-choice='avoid'] .ogm-summary-copy {
-  opacity: 0.6;
 }
 
 /* apps/web/src/components/glass/talk-board.css */
