@@ -1,0 +1,7 @@
+The message box and "Make the plan": same place and size as on the board (12,696-378,748 and 16,768-374,820); a faint outline differs around the round buttons and the yellow button
+The conversation has other words and is shorter: the app shows its test conversation, the board its own example, whose blue bubble also has a sound wave
+No chips with the earlier choices under the title and no suggested replies above the message box: this test conversation has none, the app draws both when there are any
+The line "Your conversation is saved. Choose Make the plan when you are ready." is not in the app
+Ten progress dots instead of six, because the app has ten steps
+The edges of the title's letters and of the Back button differ slightly
+A small grey handle at the left edge of the board is not in the app
