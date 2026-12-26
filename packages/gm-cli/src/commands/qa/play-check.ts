@@ -35,7 +35,7 @@ import { playContext } from '../../qa-phone-context.js';
 import { watchTransfer, type QaTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
 import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactRead } from '../../qa-artifact-access.js';
-import { tapGameStep } from '../../qa-tap-path.js';
+import { tapGameStep } from '@ogm/gm-verify';
 import { forgetAway, menuHasLeaveGame, reloadFaults, walkBackScreens } from '../../qa-play-screens.js';
 import { backScreens } from '@ogm/contracts/game';
 import { boundedResume, BrowserStoppedError } from '../../qa-resume-check.js';

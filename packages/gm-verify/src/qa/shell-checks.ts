@@ -1,4 +1,5 @@
 /** The pure half of `gm qa sound-resume` and `gm qa two-devices`: what was measured, and what that proves. */
+import { gunzipSync } from 'node:zlib';
 
 export type ShellCheckName = 'sound-resume' | 'two-devices';
 
@@ -103,13 +104,14 @@ export function createSaveServer() {
       const slot = slots.get(slotId);
       if (!slot) return { status: 404, body: { error: 'save_not_found' } };
       const kept = ['x-save-schema', 'x-save-branch', 'x-save-build'].map((name) => [name, slot.headers[name] ?? '']);
+      /* The real server sends the save gzipped and the browser unzips it; a routed reply is handed over as it is. */
+      const gzipped = slot.headers['content-encoding'] === 'gzip';
       return {
         status: 200,
-        body: slot.payload,
+        body: gzipped ? gunzipSync(slot.payload) : slot.payload,
         headers: {
           ...(Object.fromEntries(kept) as Record<string, string>),
           'content-type': 'application/octet-stream',
-          'content-encoding': 'gzip',
           'x-save-revision': String(slot.revision),
         },
       };

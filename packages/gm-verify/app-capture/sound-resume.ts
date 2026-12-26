@@ -45,7 +45,8 @@ const stopSound = (page: Page) =>
 async function tapAndListen(page: Page): Promise<number | null> {
   const stopped = (await listen(page)).clock;
   const started = Date.now();
-  await page.locator('.game-frame iframe').tap();
+  /* Forced: a game with a floating stick has the app's touch zone over it, which takes a finger's tap as the game's. */
+  await page.locator('.game-frame iframe').tap({ force: true });
   while (Date.now() - started <= RESUME_MS) {
     const { clock, peak } = await listen(page);
     /* A stopped analyser repeats its last sound, so only what came after 0.1 s of a running clock counts. */
@@ -73,7 +74,8 @@ await runCheck(async (open) => {
   await page.waitForTimeout(500);
   await setHidden(page, false);
   /* The app pauses a game that went to the background; the player goes on from its menu. */
-  await page.keyboard.press('Escape');
+  if (await page.locator('.platform-pause-dialog:is([aria-label="Paused"], [aria-label="Game menu"])').isVisible())
+    await page.keyboard.press('Escape');
   interruptions.push({ name: 'a trip to another app', backAfterMs: await tapAndListen(page) });
   return judgeSoundResume(heard, interruptions);
 });

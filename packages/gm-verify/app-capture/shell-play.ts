@@ -8,7 +8,8 @@ import { launch } from '../src/browser';
 import { botMoves, type BotControls, type BotKey } from '../src/qa/playtest';
 import type { ShellCheck } from '../src/qa/shell-checks';
 import { serveStatic } from '../src/server';
-import { tapTarget, waitForGameShown } from './game-shown';
+import { tapGameStep } from '../src/qa/tap-path';
+import { waitForGameShown } from './game-shown';
 import { gameFrame, openShell, type ShellOptions } from './open-shell';
 import { botHand } from './playtest-controls';
 
@@ -27,7 +28,7 @@ export type Phone = { page: Page; play(seconds: number): Promise<void> };
 type Extra = Pick<ShellOptions, 'initScript' | 'installRoutes'>;
 
 /** Opens the build on a phone and takes the mode's taps, so the game is in play. */
-async function openPhone(browser: Browser, server: { url: string }, extra: Extra): Promise<Phone> {
+async function openPhone(browser: Browser, server: { url: string }, extra: Extra, pages: Page[]): Promise<Phone> {
   const { page } = await openShell(browser, {
     game: { dist: plan.dist },
     server,
@@ -39,9 +40,10 @@ async function openPhone(browser: Browser, server: { url: string }, extra: Extra
     deviceScaleFactor: 1,
     ...extra,
   });
+  pages.push(page);
   await waitForGameShown(page, LOAD_MS);
   for (const text of plan.taps) {
-    await tapTarget(page, text).tap({ timeout: 45_000 });
+    await tapGameStep(page, page.frameLocator('.game-frame iframe'), text, 45_000);
     await page.waitForTimeout(1_200);
   }
   const frame = gameFrame(page);
@@ -72,15 +74,19 @@ export async function setHidden(page: Page, hidden: boolean): Promise<void> {
 export async function runCheck(check: (open: (extra: Extra) => Promise<Phone>) => Promise<ShellCheck>): Promise<void> {
   const server = await serveStatic(web);
   const browser = await launch(plan.software, true);
+  const pages: Page[] = [];
   let result: ShellCheck;
   try {
-    result = await check((extra) => openPhone(browser, server, extra));
+    result = await check((extra) => openPhone(browser, server, extra, pages));
   } catch (error) {
     const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0];
     result = { verdict: 'inconclusive', reasons: [`could not play: ${reason}`], measured: {} };
   } finally {
-    await browser.close();
-    await server.close();
+    /* What each device showed at the end, beside the result: the evidence for a fail or an inconclusive run. */
+    for (const [index, page] of pages.entries())
+      await page.screenshot({ path: out!.replace(/(\.json)?$/u, `-device${index + 1}.png`) }).catch(() => undefined);
+    await browser.close().catch(() => undefined);
+    await server.close().catch(() => undefined);
   }
   writeFileSync(out!, JSON.stringify(result, null, 2));
 }

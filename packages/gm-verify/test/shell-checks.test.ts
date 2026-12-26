@@ -1,3 +1,5 @@
+import { gzipSync } from 'node:zlib';
+
 import { describe, expect, it } from 'vitest';
 
 import { createSaveServer, judgeSoundResume, judgeTwoDevices, type Device } from '../src/qa/shell-checks.js';
@@ -81,5 +83,15 @@ describe('one account on two devices', () => {
     });
     expect(server.answer('second', { ...request, path: '/auto' }).body).toEqual(Buffer.from('save'));
     expect(save(server, 'first', 0)).toBe(409);
+  });
+
+  it('gives a gzipped save back unzipped, as the browser hands the app a body the real server gzipped', () => {
+    const server = createSaveServer();
+    server.answer('first', { method: 'POST', path: '/lease', headers: {}, payload: Buffer.from('{}') });
+    const headers = { 'if-match': '0', 'content-encoding': 'gzip' };
+    server.answer('first', { method: 'PUT', path: '/auto', headers, payload: gzipSync('{"data":1}') });
+    const reply = server.answer('second', { method: 'GET', path: '/auto', headers: {}, payload: null });
+    expect(reply.body).toEqual(Buffer.from('{"data":1}'));
+    expect(reply).not.toHaveProperty(['headers', 'content-encoding']);
   });
 });

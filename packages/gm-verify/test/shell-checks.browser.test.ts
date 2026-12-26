@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,8 +34,16 @@ messages.push = (message) => {
 };
 `;
 
+/** A game that saves every 25 s, and not when the app pauses it. */
+const TIMED = `setInterval(() => send('save.write', { saveSchemaVersion: 1, data: { scene: 'cave' } }), 25_000);`;
+
 /** Runs one check on the bridge fixture, with this script and these manifest entries added to it. */
-async function check(name: ShellCheckName, script: string, manifest: Record<string, unknown>): Promise<ShellCheck> {
+async function check(
+  name: ShellCheckName,
+  script: string,
+  manifest: Record<string, unknown>,
+  taps: string[] = [],
+): Promise<ShellCheck & { pictures: string[] }> {
   const root = mkdtempSync(join(tmpdir(), 'gm-shell-check-'));
   try {
     const dist = join(root, 'dist');
@@ -50,8 +58,9 @@ async function check(name: ShellCheckName, script: string, manifest: Record<stri
     const software = process.env.GM_VERIFY_SOFTWARE_GL === '1';
     const runner = fileURLToPath(new URL(`../dist/app-capture/${name}.js`, import.meta.url));
     const out = join(root, 'result.json');
-    await exec(process.execPath, [runner, out, JSON.stringify({ dist, taps: [], keys: [], software })]);
-    return JSON.parse(readFileSync(out, 'utf8')) as ShellCheck;
+    await exec(process.execPath, [runner, out, JSON.stringify({ dist, taps, keys: [], software })]);
+    const pictures = readdirSync(root).filter((file) => file.endsWith('.png'));
+    return { ...(JSON.parse(readFileSync(out, 'utf8')) as ShellCheck), pictures };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -68,6 +77,18 @@ it('proves nothing about the sound of a silent game', async () => {
 
 it('sees the second device save and the first keep its save back', async () => {
   const result = await check('two-devices', SAVE, { saves: true });
+  expect(result).toMatchObject({ verdict: 'pass', reasons: [] });
+  expect(result.pictures.sort()).toEqual(['result-device1.png', 'result-device2.png']);
+});
+
+it('plays on the second device until a game that saves on a timer saves there', async () => {
+  const result = await check('two-devices', TIMED, { saves: true });
+  expect(result).toMatchObject({ verdict: 'pass', reasons: [] });
+});
+
+it('takes every kind of play step a manifest can give, not only words', async () => {
+  const canvas = "document.body.append(Object.assign(document.createElement('canvas'), { width: 200, height: 200 }));";
+  const result = await check('sound-resume', `${canvas}\n${HUM}`, {}, ['@0.5,0.5']);
   expect(result).toMatchObject({ verdict: 'pass', reasons: [] });
 });
 

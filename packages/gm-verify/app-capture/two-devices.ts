@@ -4,6 +4,8 @@ import { createSaveServer, judgeTwoDevices, type Device } from '../src/qa/shell-
 import { runCheck, setHidden } from './shell-play';
 
 const SAVE_MS = 10_000;
+/** A game that saves on a timer, not when paused, gets this long in play on the second device to save there. */
+const PLAY_SECONDS = 60;
 const SAVES = /\/api\/v1\/(?:games\/[^/]+\/saves|saves\/[^/]+)(\/[^?]*)?(?:\?.*)?$/u;
 
 type WatchedWindow = Window & { __qaSaveFailed?: boolean };
@@ -19,6 +21,9 @@ const saveFailedShown = (page: Page) => page.evaluate(() => (window as WatchedWi
 
 await runCheck(async (open) => {
   const saves = createSaveServer();
+  /* Every save request, so a device that never saved can be told from one that never asked. */
+  const requests: string[] = [];
+  const started = Date.now();
   const openDevice = (device: Device) =>
     open({
       initScript: watchForSaveFailed,
@@ -31,6 +36,10 @@ await runCheck(async (open) => {
             headers: request.headers(),
             payload: request.postDataBuffer(),
           });
+          const seconds = ((Date.now() - started) / 1000).toFixed(1);
+          requests.push(
+            `${seconds} ${device} ${request.method()} ${SAVES.exec(request.url())![1] || '/'} ${reply.status}`,
+          );
           if (reply.body instanceof Buffer) await route.fulfill(reply as { status: number; body: Buffer });
           else await route.fulfill({ status: reply.status, json: reply.body });
         });
@@ -43,14 +52,18 @@ await runCheck(async (open) => {
   const first = await openDevice('first');
   await first.play(2);
   const second = await openDevice('second');
-  await second.play(5);
+  for (let played = 0; played < PLAY_SECONDS && !saves.devices.second.saved; played += 5) await second.play(5);
   /* A page that is left pauses its game, which then saves: first the device in use, then the one left behind. */
   await setHidden(second.page, true);
   await wait(second.page, () => saves.devices.second.saved > 0);
+  /* The first device's failed heartbeats count too: wait for a new try, its pause-save. */
+  const tries = () => saves.devices.first.heldBack + saves.devices.first.overLease;
+  const before = tries();
   await setHidden(first.page, true);
-  await wait(first.page, () => saves.devices.first.heldBack + saves.devices.first.overLease > 0);
-  return judgeTwoDevices(saves.devices, {
+  await wait(first.page, () => tries() > before);
+  const result = judgeTwoDevices(saves.devices, {
     first: await saveFailedShown(first.page),
     second: await saveFailedShown(second.page),
   });
+  return { ...result, measured: { ...result.measured, requests } };
 });
