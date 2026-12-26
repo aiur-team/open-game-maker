@@ -1,6 +1,6 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-/** Durable notifications that a game became available to players. */
+/** Durable requests to open a game as its players do: it became available to them, or its new version was refused. */
 export const gameHealthEvents = sqliteTable('game_health_events', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   gameId: text('game_id').notNull(),

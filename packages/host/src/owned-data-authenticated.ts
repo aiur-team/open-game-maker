@@ -103,7 +103,7 @@ export function navigateAuthenticatedOwnedData(
     assetApiUrl?: (path: string) => string;
     assetCdnRoot?: string;
     gamesCdnOrigin?: string;
-    onProgress(): void;
+    onProgress(opening: number): void;
     onFailure(): void;
   },
   launch: OwnedDataFrameLaunch,
@@ -154,7 +154,7 @@ export function navigateFrameAssets(
   source: URL,
   appOrigin: string,
   ownedData: OwnedDataFrameLaunch | undefined,
-  onProgress: () => void,
+  onProgress: (opening: number) => void,
   onFailure: () => void,
 ): ReturnType<typeof navigateAssetFrame> {
   // A finished build never changes, so the CDN games origin has it, an owner's draft too. Previews, live builds and

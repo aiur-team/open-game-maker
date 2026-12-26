@@ -137,7 +137,7 @@ it('downloads each file once: none on the next visit, and only the changed ones 
       hero.headers.get('x-ogm-transformed-integrity'),
       hero.headers.get('x-ogm-asset-content-type'),
     ]).toEqual(['hero', 'identity', 'image/png']);
-  expect(progress).toHaveBeenCalledWith(true);
+  expect(progress).toHaveBeenCalledWith(4, 4);
   expect(asked).toEqual(['files.json', `${sha('page')}.bin`, `${sha('hero')}.bin`]);
   await settle();
 

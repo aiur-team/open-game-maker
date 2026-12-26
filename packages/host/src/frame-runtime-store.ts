@@ -1,4 +1,5 @@
 import { keptFile, keepFile, sha256Hex } from './asset-cas.js';
+import { RUNTIME_SHARE } from './asset-opening.js';
 
 const TYPE = 'ogm.frame.runtime';
 const PATH = /^\/frame-runtime\/([0-9a-f]{64})\.js$/u;
@@ -9,7 +10,7 @@ async function readRuntime(
   origin: string,
   path: string,
   signal: AbortSignal,
-  onProgress?: () => void,
+  onBytes: (received: number) => void,
 ): Promise<ArrayBuffer | null> {
   const hash = PATH.exec(path)?.[1];
   if (!hash) return null;
@@ -27,7 +28,7 @@ async function readRuntime(
       return null;
     }
     chunks.push(next.value);
-    onProgress?.();
+    onBytes(size);
   }
   const bytes = new Uint8Array(size);
   chunks.reduce((offset, chunk) => (bytes.set(chunk, offset), offset + chunk.byteLength), 0);
@@ -45,7 +46,7 @@ export function serveFrameRuntime(
   frame: HTMLIFrameElement,
   gamesOrigin: string,
   proof: string,
-  onProgress?: () => void,
+  onProgress?: (opening: number) => void,
 ): () => void {
   const controller = new AbortController();
   const stop = () => {
@@ -54,10 +55,13 @@ export function serveFrameRuntime(
   };
   const answer = (event: MessageEvent<unknown>) => {
     if (!event.source || event.source !== frame.contentWindow || event.origin !== 'null') return;
-    const data = event.data as { type?: unknown; path?: unknown; proof?: unknown } | null;
+    const data = event.data as { type?: unknown; path?: unknown; proof?: unknown; bytes?: unknown } | null;
     if (data?.type !== TYPE || data.proof !== proof || typeof data.path !== 'string') return;
     window.removeEventListener('message', answer);
-    void readRuntime(gamesOrigin, data.path, controller.signal, onProgress)
+    // The page names the size: the `content-length` of a compressed answer is not that. An older page names none.
+    const bytes = Number(data.bytes) || Infinity;
+    const report = (received: number) => onProgress?.(RUNTIME_SHARE * Math.min(1, received / bytes));
+    void readRuntime(gamesOrigin, data.path, controller.signal, report)
       .catch(() => null)
       .then((body) => {
         if (controller.signal.aborted) return;
