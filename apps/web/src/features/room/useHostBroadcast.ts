@@ -38,8 +38,8 @@ export function useHostBroadcast({ room, initialPhase, mode, playing, savedRev, 
     }
     if (savedRev === undefined || savedRev <= Math.max(told.current, lastRev) || !branchId || !actor) return;
     told.current = savedRev;
-    const tx = { branchId, rev: savedRev, baseRev: savedRev - 1, actor, kind: 'manual' as const, patches: [] };
-    session?.send({ t: 'design.tx', tx });
+    const saved = { branchId, rev: savedRev, baseRev: savedRev - 1, actor, kind: 'manual' as const };
+    session?.send({ t: 'design.tx', tx: { ...saved, patches: [] } });
   }, [actor, branchId, hosts, lastRev, savedRev, session]);
 
   useEffect(() => {

@@ -99,9 +99,7 @@ async function setDamage(host: Host, value: string): Promise<void> {
   await slider.fill(value);
 }
 
-test.beforeEach(({}, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'one browser covers the shared room');
-});
+test.skip(({ isMobile }) => isMobile, 'one browser covers the shared room');
 
 test('a friend who may edit sees each saved change, also after either line was away', async ({ browser, baseURL }) => {
   await withRoom(
