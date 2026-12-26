@@ -13,6 +13,8 @@ type BranchLabel = { name: string; version: string };
 type RoomLayerProps = {
   camera: 'follow' | 'free';
   gameTitle: string;
+  /** A guest without edit access, who waits on a card while the host edits. */
+  guestWaits?: boolean;
   lastSaveAt?: string;
   /** Fewest players a match needs; Start waits for them. */
   minPlayers?: number;
@@ -78,6 +80,7 @@ export function playsWithOthers(
 export function RoomLayer({
   camera,
   gameTitle,
+  guestWaits = false,
   lastSaveAt,
   minPlayers = 1,
   onCamera,
@@ -89,7 +92,7 @@ export function RoomLayer({
   snapshot,
 }: RoomLayerProps) {
   const titleId = useId();
-  const watcher = snapshot?.role === 'peer' && snapshot.phase === 'editing';
+  const watcher = !guestWaits && snapshot?.role === 'peer' && snapshot.phase === 'editing';
   const pin = snapshot?.pin;
   const branch = useQuery({
     queryKey: ['room-branch', pin?.gameId, pin?.branchId],
@@ -175,6 +178,8 @@ export function RoomLayer({
       {snapshot.phase === undefined ? null : (
         <PhaseScreens
           ended={snapshot.ended}
+          /* While the connection is away, `RoomEntry` says so instead. */
+          guestWaits={guestWaits && snapshot.status === 'connected'}
           lastSaveAt={lastSaveAt}
           onLeave={onLeave}
           ownerName={ownerName}

@@ -23,6 +23,13 @@ describe('screenFor', () => {
     expect(screenFor({ phase, phaseAt: 1_000, ownerName: 'Kim' }).kind).toBe(kind);
   });
 
+  it('gives only a guest without edit access a card while the host edits', () => {
+    const input = { phase: 'editing' as const, phaseAt: 1_000, ownerName: 'Kim' };
+    expect(screenFor({ ...input, guestWaits: true })).toEqual({ kind: 'waiting', title: 'Waiting' });
+    expect(screenFor(input).kind).toBe('none');
+    expect(screenFor({ ...input, phase: 'playing', guestWaits: true }).kind).toBe('none');
+  });
+
   it.each(endedReasons)('maps %s to its end-state copy', (ended, title) => {
     expect(screenFor({ phase: 'ended', phaseAt: 1_000, ownerName: 'Kim', ended }).title).toBe(title);
   });

@@ -1,72 +1,27 @@
-import { expect, test, type Frame, type Page, type Route } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-import { installAuthRoutes } from './fixtures/auth-routes';
-import { installGameApi } from './support/mock-game-api';
-
-type GameHook = { bridgeState: string; headRev: number; mode: string };
-type FixtureHook = {
-  applies: Array<{ doc: { globals?: Record<string, unknown> }; patches: unknown[]; rev: number }>;
-  cameras: Array<{ mode: string; target?: string }>;
-  selected: string[];
-};
-type FakeRoomHook = {
-  emit(message: unknown): void;
-  setState(state: object): void;
-};
+import {
+  fixtureState,
+  gameFrame,
+  gameState,
+  hasFakeRoom,
+  openRoomPage,
+  roomFake,
+  welcomeWhileHostEdits,
+  type GameHook,
+} from './support/fake-room';
 
 test.use({ serviceWorkers: 'block' });
 
 test('scripts watcher catch-up, phases, and host-left through the fake session', async ({ page }, testInfo) => {
-  await installAuthRoutes(page, { signedIn: true });
-  await installGameApi(page);
-  /* The watcher has no edit access of its own; it still follows the host into the read-only edit view. */
-  await page.route('**/api/v1/games/game', (route) =>
-    route.request().method() === 'GET'
-      ? json(route, { id: 'game', ownerId: 'owner', title: 'Goblin Cellar', canEdit: false })
-      : route.fallback(),
-  );
-  await page.route('**/api/v1/games/game/branches/main', (route) =>
-    json(route, { name: 'Main room', version: '0.0.4' }),
-  );
+  /* A guest with edit access to the game follows the host into the read-only edit view. */
+  await openRoomPage(page, true);
   await page.goto('/g/game?test');
   await expect.poll(() => gameState(page).then((state) => state?.bridgeState), { timeout: 5_000 }).toBe('ready');
   await expect.poll(() => hasFakeRoom(page)).toBe(true);
   const frame = gameFrame(page);
 
-  await roomFake(page, 'emit', {
-    t: 'welcome',
-    you: { userId: 'watcher', playerIndex: 1, sessionId: 'watcher-session' },
-    state: {
-      protocol: 1,
-      pin: { gameId: 'game', branchId: 'main', buildId: 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ' },
-      ownerId: 'owner',
-      editorSessionId: 'owner-session',
-      phase: 'editing',
-      phaseAt: Date.now(),
-      playRev: 5,
-      lastRev: 5,
-      maxPlayers: 4,
-      members: {
-        owner: {
-          userId: 'owner',
-          name: 'Kim',
-          role: 'owner',
-          playerIndex: 0,
-          connected: true,
-          sessions: ['owner-session'],
-        },
-        watcher: {
-          userId: 'watcher',
-          name: 'Sam',
-          role: 'player',
-          playerIndex: 1,
-          connected: true,
-          sessions: ['watcher-session'],
-        },
-      },
-      presence: { selection: ['e-1'], privateMode: false },
-    },
-  });
+  await welcomeWhileHostEdits(page);
   await expect.poll(() => gameState(page).then((current) => current?.mode)).toBe('edit');
   await expect(page.locator('.room-version-badge')).toHaveText('Main room · v0.0.4');
   await expect.poll(() => fixtureState(frame).then((state) => state.selected)).toEqual(['e-1']);
@@ -146,43 +101,3 @@ test('scripts watcher catch-up, phases, and host-left through the fake session',
     expect(box?.height).toBeGreaterThanOrEqual(64);
   }
 });
-
-function gameState(page: Page): Promise<GameHook | undefined> {
-  return page.evaluate(() => (window as Window & { __ogmHost?: { game?: GameHook } }).__ogmHost?.game);
-}
-
-function hasFakeRoom(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
-    type TestWindow = Window & { __ogmHost?: { room?: { fake?: FakeRoomHook } } };
-    return (window as TestWindow).__ogmHost?.room?.fake !== undefined;
-  });
-}
-
-function roomFake(page: Page, method: keyof FakeRoomHook, value: unknown): Promise<void> {
-  return page.evaluate(
-    ({ method, value }) => {
-      type TestWindow = Window & { __ogmHost?: { room?: { fake?: FakeRoomHook } } };
-      const fake = (window as TestWindow).__ogmHost?.room?.fake;
-      if (fake === undefined) throw new Error('fake room session is not installed');
-      (fake[method] as (input: unknown) => void)(value);
-    },
-    { method, value },
-  );
-}
-
-function gameFrame(page: Page): Frame {
-  const frame = page.frames().find((candidate) => {
-    if (candidate === page.mainFrame()) return false;
-    return new URL(candidate.url()).pathname.startsWith('/frame-bootstrap/');
-  });
-  if (!frame) throw new Error('cross-origin game frame was not mounted');
-  return frame;
-}
-
-function fixtureState(frame: Frame): Promise<FixtureHook> {
-  return frame.evaluate(() => (window as Window & { __fixture: FixtureHook }).__fixture);
-}
-
-async function json(route: Route, body: unknown): Promise<void> {
-  await route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
-}
