@@ -194,6 +194,6 @@ test('the window hides the page behind where WebKit draws no blur', async ({ pag
       }
     return getComputedStyle(panel).backgroundColor;
   });
-  /* An opaque colour has no alpha: rgb(…) or color(srgb r g b). */
-  expect(fill).toMatch(/^(rgb|color)\([^/,]+(,[^,]+){0,2}\)$/u);
+  /* An opaque colour has no alpha part. */
+  expect(fill).toMatch(/^(rgb|color|oklch)\([^/,]+(,[^,]+){0,2}\)$/u);
 });
