@@ -10,22 +10,30 @@ const say = (text: string, invalid = false) => {
   email.setAttribute('aria-invalid', String(invalid));
 };
 
+let sending = false;
+
 form.noValidate = true;
 email.addEventListener('input', () => say(''));
 form.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (button.disabled) return;
+  if (sending) return;
   email.value = email.value.trim();
   if (!email.validity.valid) {
     say('Enter a valid email.', true);
     return email.focus();
   }
   say('');
-  button.disabled = true;
   void send();
 });
 
+/** The button stays enabled: disabling it would take the focus away from somebody who pressed it by keyboard. */
+const busy = (on: boolean) => {
+  sending = on;
+  button.setAttribute('aria-disabled', String(on));
+};
+
 async function send(): Promise<void> {
+  busy(true);
   const body = new URLSearchParams();
   for (const [name, value] of new FormData(form)) body.append(name, String(value));
   try {
@@ -37,6 +45,6 @@ async function send(): Promise<void> {
   } catch {
     say('Not sent. Try again.');
   } finally {
-    button.disabled = false;
+    busy(false);
   }
 }

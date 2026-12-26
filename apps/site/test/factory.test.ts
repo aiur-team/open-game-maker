@@ -67,6 +67,11 @@ describe('home page', () => {
       expect(logo.getAttribute('src')).toBe(`/hero/logo.webp?v=${version}`);
   });
 
+  it('names the same stages on the belt as in the list for screen readers, once per set of characters', () => {
+    const words = (selector: string) => [...page.querySelectorAll(selector)].map((stage) => stage.textContent);
+    expect(words('.ow-belt b')).toEqual([...words('.ow-stages li'), ...words('.ow-stages li')]);
+  });
+
   it('ends in the invite form, which the cover links to', () => {
     expect(page.querySelector('main')!.lastElementChild!.id).toBe('invite');
     expect(page.querySelector('#top small a')!.getAttribute('href')).toBe('#invite');
@@ -79,7 +84,9 @@ describe('home page', () => {
   it('is a form that Netlify Forms collects, with its spam trap', () => {
     const form = page.querySelector('#invite form')!;
     expect(form.getAttribute('data-netlify')).toBe('true');
-    expect([form.getAttribute('method'), form.getAttribute('action')]).toEqual(['POST', '/']);
+    expect(form.getAttribute('method')).toBe('POST');
+    /* Without JavaScript the visitor then sees Netlify's own "thank you" page. */
+    expect(form.hasAttribute('action')).toBe(false);
     expect(form.querySelector('[name=form-name]')!.getAttribute('value')).toBe(form.getAttribute('name'));
     expect(form.querySelector(`[name=${form.getAttribute('netlify-honeypot')}]`)!.closest('[hidden]')).not.toBeNull();
     expect(form.querySelector('[name=email]')!.getAttribute('type')).toBe('email');

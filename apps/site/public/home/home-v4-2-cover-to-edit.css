@@ -126,6 +126,7 @@
   background: #1b1a20 radial-gradient(circle, #3a3942 7px, transparent 8px) 0 0 / var(--dot) var(--dot);
 }
 .ow-belt li {
+  --own: var(--tall);
   position: relative;
   flex: 0 0 var(--slot);
   display: flex;
@@ -148,21 +149,25 @@
   top: calc(100% + 2px);
   left: calc(50% - 1px);
   width: 2px;
-  height: calc(var(--stem) - 6px);
+  height: calc(var(--stem) - 6px + var(--tall) - var(--own));
   background: var(--ink);
   border-radius: 2px;
 }
+.ow-belt li:has(.px) {
+  --own: 72px;
+}
+.ow-belt li:has(.k2) {
+  --own: 80px;
+}
 .ow-belt .row img {
-  height: var(--tall);
+  height: var(--own);
   width: auto;
   filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.18));
 }
 .ow-belt .row img.px {
   image-rendering: pixelated;
-  height: 72px;
 }
 .ow-belt .row img.k2 {
-  height: 80px;
   object-fit: cover;
   object-position: left center;
 }

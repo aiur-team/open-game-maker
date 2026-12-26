@@ -71,9 +71,6 @@
     --tall: 80px;
     --stem: 16px;
   }
-  .ow-belt .row {
-    animation-duration: 48s;
-  }
   .ow-belt .row::after {
     background-image: radial-gradient(circle, #3a3942 5px, transparent 6px);
   }
@@ -83,11 +80,11 @@
     font-size: 12px;
     line-height: 16px;
   }
-  .ow-belt .row img {
-    height: 64px;
+  .ow-belt li {
+    --own: 64px;
   }
-  .ow-belt .row img.px {
-    height: 48px;
+  .ow-belt li:has(.px) {
+    --own: 48px;
   }
   .ow-head {
     gap: 12px;
@@ -305,5 +302,14 @@
   }
   .i-field input {
     font-size: 16px;
+  }
+}
+/* The six stages side by side, for reduced motion, on the narrowest phones. */
+@container (max-width: 350px) {
+  .ow-stages {
+    padding: 0 8px;
+  }
+  .ow-stages li span {
+    padding: 2px 4px;
   }
 }

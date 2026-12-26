@@ -370,7 +370,7 @@
   color: var(--paper);
   cursor: pointer;
 }
-.i-field button:disabled {
+.i-field button[aria-disabled='true'] {
   opacity: 0.5;
 }
 .i-error {
@@ -383,7 +383,6 @@
   font-size: 24px;
   line-height: 32px;
   font-weight: 600;
-  color: var(--deep);
   outline: 0;
 }
 .i-done:empty {

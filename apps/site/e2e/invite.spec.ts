@@ -8,6 +8,9 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => site.close());
 
+/** Without the drifting colours behind the page, which take a machine without a GPU most of its time. */
+const still = (width: number, height: number) => ({ viewport: { width, height }, reducedMotion: 'reduce' as const });
+
 /** Open the page with a stand-in for Netlify, which answers a POST to `/`; `answers` holds one status per request. */
 async function open(page: Page, answers: (number | 'never')[]): Promise<URLSearchParams[]> {
   const sent: URLSearchParams[] = [];
@@ -27,10 +30,8 @@ for (const engine of ['chromium', 'webkit'] as const) {
     [320, 568],
     [1440, 900],
   ] as const) {
-    const size = { viewport: { width, height } };
-
     test(`asks for an invite by keyboard, in ${engine} at ${width}x${height}`, () =>
-      withPage(engine, size, async (page) => {
+      withPage(engine, still(width, height), async (page) => {
         const sent = await open(page, [200]);
         await page.getByRole('link', { name: 'Request access.' }).click();
         const email = page.getByRole('textbox', { name: 'Email' });
@@ -66,7 +67,7 @@ for (const engine of ['chromium', 'webkit'] as const) {
   }
 
   test(`says what is wrong and lets the visitor try again, in ${engine}`, () =>
-    withPage(engine, { viewport: { width: 390, height: 844 } }, async (page) => {
+    withPage(engine, still(390, 844), async (page) => {
       await page.addInitScript(() => {
         const timeout = AbortSignal.timeout.bind(AbortSignal);
         AbortSignal.timeout = (ms) => timeout(ms / 20);
@@ -89,9 +90,11 @@ for (const engine of ['chromium', 'webkit'] as const) {
       await expect(error).toBeEmpty();
       /* Refused, then no answer at all. */
       for (const requests of [1, 2]) {
-        await button.click();
-        await expect.poll(() => sent.length).toBe(requests);
+        /* A second press while the first is on its way sends nothing more. */
+        await button.dblclick();
         await expect(error).toHaveText('Not sent. Try again.');
+        expect(sent).toHaveLength(requests);
+        await expect(button).toBeFocused();
         await expect(email).toHaveValue('someone@example.com');
       }
       await button.click();

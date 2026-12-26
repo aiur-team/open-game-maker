@@ -7,6 +7,8 @@ test.beforeAll(async () => {
   site = await serveSite();
 });
 test.afterAll(() => site.close());
+/* It compares a dozen drawn frames, and drawing without a GPU is slow. */
+test.describe.configure({ timeout: 180_000 });
 
 /** Hold the belt at a time, so that a slow machine cannot change what a frame shows. */
 const hold = (page: Page, ms: number) =>
@@ -105,6 +107,7 @@ for (const engine of ['chromium', 'webkit'] as const) {
           });
         await hold(page, 0);
         const first = await places();
+        expect(first).toHaveLength(32);
         for (const ms of [8, 1000, row.ms / 3, row.ms - 0.001]) {
           await hold(page, ms);
           for (const [index, place] of (await places()).entries()) {
