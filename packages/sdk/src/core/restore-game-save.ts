@@ -73,7 +73,16 @@ export function restoreGameSave<D, S>(options: {
     return;
   }
   const restored = requiresMigration ? validateMigration(instance.migrate!(save)) : (save as SaveData<S>);
-  instance.restore(restored);
+  try {
+    instance.restore(restored);
+  } catch (error) {
+    // A restore the game cannot take is answered as unsupported, as before.
+    if ((error as { code?: unknown } | null)?.code === 'save_unsupported') throw error;
+    // The game refused this save, as an asynchronous restore that throws does (OGM #4302).
+    machine?.restoreFailed();
+    send('error', { code: 'save_restore_failed', message: String(error) }, envelope.id);
+    return;
+  }
   machine?.restored(restored);
   reply(restored);
 }

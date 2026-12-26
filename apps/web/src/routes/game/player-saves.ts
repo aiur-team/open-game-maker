@@ -12,6 +12,7 @@ import {
   type SaveContext,
 } from '../../features/editor/api';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
+import { UnreadableSave } from '../../features/editor/save-api';
 import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
 import {
@@ -178,6 +179,16 @@ export class PlayerSaves {
     return local;
   }
 
+  /** Start over: the next save keeps the unreadable cloud save for good; an unsynced one stays on this device. */
+  async keepUnreadable(revision?: number): Promise<void> {
+    const prepared = revision === undefined ? this.prepared.get('auto') : undefined;
+    this.prepared.delete('auto');
+    const client = await this.client();
+    if (prepared?.local) await client.keepRecoveryCopy('auto', prepared.save);
+    client.keepRevision('auto', revision ?? prepared?.revision ?? this.cloudHeads.get('auto'));
+    this.keepsCopies ||= prepared?.local === true;
+  }
+
   async adoptEmpty(slotId: SaveSlotId): Promise<void> {
     (await this.client()).adoptEmpty(slotId);
   }
@@ -291,7 +302,7 @@ export class PlayerSaves {
         revision = result.revision;
         cloudFetched = true;
       } catch (error) {
-        if (!local || (error instanceof ApiError && error.status < 500)) throw error;
+        if (!local || error instanceof UnreadableSave || (error instanceof ApiError && error.status < 500)) throw error;
         save = local.save;
       }
     }
