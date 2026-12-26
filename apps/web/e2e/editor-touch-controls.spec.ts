@@ -36,9 +36,14 @@ const sets = {
   },
   pad: { layout: 'dpad', stick: 'move', buttons: [button('a'), button('b')] },
 };
+/* A menu screen with buttons of its own, as Blobs' fighter select. */
+const menu = {
+  layout: 'tap',
+  buttons: ['a', 'b', 'c', 'd'].map((action, index) => button(action, { side: index < 2 ? 'left' : 'right' })),
+};
 const inputs = {
   actions: { move: 'stick', aim: 'stick', a: 'button', b: 'button', c: 'button', d: 'button', e: 'button' },
-  controls: sets,
+  controls: { ...sets, menu },
 };
 
 /* The diamond set over a line `bottom` px down the page. Play has it over the page's own bottom edge. */
@@ -109,6 +114,40 @@ test('the touch controls stand on the message bar, however tall, and without it 
     await page.setViewportSize(size);
     await expect.poll(() => controls(page), 'play').toEqual(diamond(size.width, size.height));
   }
+});
+
+// #4261: lifted over the bar, Blobs' menu buttons stood on its own Ready, and the area around them took its taps.
+test("a menu's own button over the message bar takes its tap, and only the touch buttons take touches", async ({
+  page,
+}) => {
+  await run(page, 'right');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await controls(page)).length).toBe(5);
+  /* Around and between the play buttons the game gets its touches. */
+  await expect(page.locator('.game-frame [data-ogm-control-area]')).toHaveCount(0);
+  const ready = await gameFrame(page)!.evaluate(() => {
+    const { __fixture: fixture } = window as unknown as { __fixture: { send(type: string, payload: object): void } };
+    fixture.send('host.controls', { layout: 'menu' });
+    const button = document.createElement('button');
+    button.textContent = 'Ready';
+    button.id = 'stand-in-ready';
+    /* Where Blobs draws it: across the screen, 100 px over the bottom. */
+    Object.assign(button.style, { position: 'fixed', inset: 'auto 20px 100px', height: '64px', zIndex: '9' });
+    button.addEventListener('click', () => (button.dataset.taps = String(Number(button.dataset.taps ?? 0) + 1)));
+    document.body.append(button);
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+  const frame = (await page.locator('.game-frame iframe').boundingBox())!;
+  const box = { ...ready, x: ready.x + frame.x, y: ready.y + frame.y };
+  /* The menu's four buttons, and no stick. */
+  await expect.poll(async () => (await controls(page)).map(({ name }) => name).sort()).toEqual(['a', 'b', 'c', 'd']);
+  for (const shown of await controls(page))
+    expect(shown.y >= box.y + box.height || shown.y + shown.size <= box.y, `${shown.name} keeps off Ready`).toBe(true);
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect
+    .poll(() => gameFrame(page)!.evaluate(() => document.getElementById('stand-in-ready')?.dataset.taps))
+    .toBe('1');
 });
 
 /** The game with every set, running in the editor. */
