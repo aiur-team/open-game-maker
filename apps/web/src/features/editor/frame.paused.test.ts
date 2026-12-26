@@ -25,14 +25,18 @@ it('tells listeners of each pause and resume it sends the game, until they unsub
     create: () => frame,
   });
   const heard: boolean[] = [];
-  const stop = controller.onPaused!((paused) => heard.push(paused));
   controller.pause();
+  // A listener that arrives while paused hears it at once.
+  const stop = controller.onPaused!((paused) => heard.push(paused));
   controller.resume();
   const release = controller.holdPause!();
   release(true);
+  // A room pauses the game for its host through its own messages.
+  controller.sendRoomMessage({ v: 1, id: 'room-1', t: 'lifecycle.pause', payload: {} });
+  controller.sendRoomMessage({ v: 1, id: 'room-2', t: 'lifecycle.resume', payload: {} });
   stop();
   controller.pause();
-  expect(heard).toEqual([true, false, true, false]);
+  expect(heard).toEqual([true, false, true, false, true, false]);
   expect(frame.send).toHaveBeenCalledWith('lifecycle.pause', {});
   controller.dispose();
 });

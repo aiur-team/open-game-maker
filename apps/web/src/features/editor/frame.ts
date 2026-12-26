@@ -941,7 +941,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       if (!parsed.success || parsed.data.t === 'hello') return;
       const message = parsed.data;
       const send = frame.send as (type: Exclude<HostToGame['t'], 'hello'>, payload: unknown) => void;
-      send(message.t, message.payload);
+      pauses.relay(send, message.t, message.payload);
     },
     netInfo: (timeoutMs = 1_000) =>
       new Promise((resolve) => {
