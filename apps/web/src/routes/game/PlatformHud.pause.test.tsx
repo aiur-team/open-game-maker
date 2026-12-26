@@ -69,7 +69,6 @@ function renderPaused(props: Partial<Parameters<typeof PlatformHud>[0]> = {}) {
 afterEach(() => {
   cleanup();
   localStorage.clear();
-  delete (navigator as { vibrate?: unknown }).vibrate;
 });
 
 describe('PlatformHud pause panel', () => {
@@ -331,7 +330,6 @@ describe('PlatformHud pause panel', () => {
   });
 
   it('opens Music and Game effects in the same panel from the sound circle', () => {
-    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vi.fn() });
     const { frame } = renderPaused();
     const sound = screen.getByRole('button', { name: 'Sound' });
 
@@ -340,7 +338,7 @@ describe('PlatformHud pause panel', () => {
     expect(sound).toHaveAttribute('aria-expanded', 'true');
     fireEvent.change(within(panel).getByRole('slider', { name: 'Music' }), { target: { value: '20' } });
     expect(frame.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ musicVolume: 0.2 }));
-    expect(within(panel).getByRole('button', { name: 'Haptics' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(panel).queryByRole('button', { name: 'Haptics' })).not.toBeInTheDocument();
     fireEvent.click(sound);
     expect(screen.queryByRole('slider')).not.toBeInTheDocument();
   });
