@@ -41,7 +41,10 @@ async function startGame(page: Page, system: System) {
     if (request.method() === 'PUT' && new URL(request.url()).pathname.endsWith('/saves/auto')) puts.push(request);
   });
   const onScreen = async () => {
-    const text = await gameFrame(page)?.evaluate(() => (window as GameWindow).render_game_to_text?.());
+    // A frame being replaced has no place yet.
+    const text = await gameFrame(page)
+      ?.evaluate(() => (window as GameWindow).render_game_to_text?.())
+      .catch(() => undefined);
     return text === undefined ? NaN : place((JSON.parse(text) as { state: Progress }).state);
   };
   const read = async (query = '') => {
@@ -69,10 +72,14 @@ async function startGame(page: Page, system: System) {
     },
     /** The game saves whenever it pauses. */
     async pause() {
-      if (await menu.isVisible()) await menu.getByRole('button', { name: 'Resume', exact: true }).click();
-      await expect(menu).toBeHidden();
-      await page.getByRole('button', { name: 'Menu', exact: true }).click();
-      await expect(menu).toBeVisible();
+      // A game that just started may open its own Paused menu a moment later, so the whole step is retried.
+      await expect(async () => {
+        if (await menu.isVisible())
+          await menu.getByRole('button', { name: 'Resume', exact: true }).click({ timeout: 2_000 });
+        await expect(menu).toBeHidden({ timeout: 2_000 });
+        await page.getByRole('button', { name: 'Menu', exact: true }).click({ timeout: 2_000 });
+        await expect(menu).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
     },
     async version() {
       const { slots } = (await (await page.request.get(saves)).json()) as { slots: { headRevision: number }[] };
@@ -159,8 +166,19 @@ test('starts over from a save the game throws on, and keeps that save for good',
   await expect(game.notice).toBeVisible();
   await nothingSaved(page, game);
 
+  // Start over first asks the server to keep the old save, then opens a new game frame in place of this one.
+  const before = gameFrame(page);
+  // A slow answer, as on CI, must not let the test read the frame that is going away.
+  await page.route(
+    (url) => url.pathname.endsWith('/saves/auto/revisions/1/keep'),
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      await route.fallback();
+    },
+  );
   await game.choice('Start over').click();
   await expect(game.notice).toHaveCount(0);
+  await expect.poll(() => before?.isDetached() ?? true, { timeout: 30_000 }).toBe(true);
   await expect.poll(() => bridgeState(page), { timeout: 90_000 }).toBe('ready');
   await expect.poll(game.onScreen, { timeout: 60_000 }).toBeLessThan(saved - 0.25);
   await game.pause();

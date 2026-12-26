@@ -179,13 +179,13 @@ export class PlayerSaves {
     return local;
   }
 
-  /** Start over: the next save keeps the unreadable cloud save for good; an unsynced one stays on this device. */
+  /** Start over: the server keeps the unreadable cloud save for good first; an unsynced one stays on this device. */
   async keepUnreadable(revision?: number): Promise<void> {
     const prepared = revision === undefined ? this.prepared.get('auto') : undefined;
     this.prepared.delete('auto');
     const client = await this.client();
+    await client.keepRevision('auto', revision ?? prepared?.revision ?? this.cloudHeads.get('auto'));
     if (prepared?.local) await client.keepRecoveryCopy('auto', prepared.save);
-    client.keepRevision('auto', revision ?? prepared?.revision ?? this.cloudHeads.get('auto'));
     this.keepsCopies ||= prepared?.local === true;
   }
 
