@@ -118,3 +118,28 @@ it.each([
   expect(sheet().classList.contains('ticket-chat')).toBe(!minimises);
   expect(screen.queryAllByRole('button', { name: 'Minimise' })).toHaveLength(minimises ? 1 : 0);
 });
+
+it('folds the open conversation back to the bar on Escape, unless a nearer layer takes the key', () => {
+  const { container } = render(<EditWorkspace shell game={<div />} editor={shell} chat={chat()} />);
+  const composer = container.querySelector('aiur-composer')!;
+  fireEvent.click(composerControls(container).input);
+  expect(sheet()).not.toHaveClass('library-composer');
+
+  /* A dialog or dictation inside the chat that used the key keeps the conversation open. */
+  const nearer = (event: Event) => event.preventDefault();
+  composer.addEventListener('keydown', nearer);
+  fireEvent.keyDown(composer, { key: 'Escape' });
+  expect(sheet()).not.toHaveClass('library-composer');
+  composer.removeEventListener('keydown', nearer);
+
+  fireEvent.keyDown(composer, { key: 'Escape' });
+  expect(sheet()).toHaveClass('library-composer');
+
+  /* From the Minimise orb, which goes with the conversation, the focus lands in the message bar. */
+  fireEvent.click(composerControls(container).input);
+  const minimise = screen.getByRole('button', { name: 'Minimise' });
+  minimise.focus();
+  fireEvent.keyDown(minimise, { key: 'Escape' });
+  expect(sheet()).toHaveClass('library-composer');
+  expect(document.activeElement).toBe(composer);
+});
