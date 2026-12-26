@@ -1,5 +1,6 @@
 import type { AppDeps } from '../app/types.js';
 import { buildOfCode } from '../short-codes/builds.js';
+import { findGameBySlugOrId } from './slug.js';
 
 /*
  * The in-app link to one build: the game's editor page on the app's own origin, so a tap on a phone's home-screen app
@@ -22,11 +23,12 @@ export function sliceUrl(appOrigin: string, gameId: string, buildId: string, sce
 }
 
 /* The app's address of this path: for `/<game>/build/<code>` the long link of that build, else the path as it is. */
-export function longBuildLink(deps: AppDeps, game: { id: string; slug: string | null }, path: string): URL {
+export function longBuildLink(deps: AppDeps, game: { id: string }, path: string): URL {
   /* Joined, not resolved: a path that starts with two slashes must not name another host. */
   const link = new URL(`${new URL(deps.config.appOrigin).origin}${path}`);
-  const [, slug, code] = /^\/([^/]+)\/build\/([^/]+)$/u.exec(link.pathname) ?? [];
-  const build = slug && slug === game.slug ? buildOfCode(deps, game.id, code!) : undefined;
+  const [, slug, code] = /^\/([^/]+)\/build\/([^/]+)\/?$/u.exec(link.pathname) ?? [];
+  const build =
+    slug && findGameBySlugOrId(deps.db, slug)?.id === game.id ? buildOfCode(deps, game.id, code!) : undefined;
   if (!build) return link;
   const rest = new URLSearchParams(link.search);
   rest.delete('build');

@@ -73,6 +73,9 @@ it('checks a build by its short link as by its long one', async () => {
   const long = `${publicApp}/g/${ids.game}?build=build_one&scenario=yard`;
   expect(await (await check(`${short}?scenario=yard`)).json()).toEqual({ state: 'pass', url: long });
   expect(gate).toHaveBeenLastCalledWith(long, ids.user);
+  // A game's old name still leads to it.
+  db.insert(schema.gameSlugs).values({ slug: 'old-castle', gameId: ids.game, createdAt: '2026-11-01' }).run();
+  expect((await check(`${short.replace('castle-game', 'old-castle')}/`)).status).toBe(200);
   for (const link of [`${publicApp}/castle-game/build/00bb00`, short.replace('castle-game', 'other-game')])
     expect((await check(link)).status).toBe(400);
 });
