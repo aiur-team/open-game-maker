@@ -9,7 +9,7 @@
  * Nodes made by a context's create*() methods are mirrored; anything the host cannot rebuild (script processors,
  * worklets, media elements) passes its input through or stays silent. Without the query parameter it does nothing.
  */
-export const AUDIO_OUTPUT_FILE = '__ogm_audio_output_v3.js';
+export const AUDIO_OUTPUT_FILE = '__ogm_audio_output_v4.js';
 
 export const AUDIO_OUTPUT = `(() => {
   const Ctx = window.AudioContext;
@@ -88,7 +88,12 @@ export const AUDIO_OUTPUT = `(() => {
   const register = (node, method, args) => {
     const id = nextId++;
     ids.set(node, id);
-    if (Scheduled ? node instanceof Scheduled : typeof node.start === 'function') objects.set(id, new WeakRef(node));
+    if (Scheduled ? node instanceof Scheduled : typeof node.start === 'function') {
+      objects.set(id, new WeakRef(node));
+      /* The frame's own context can run (Chromium after a tap) and end a sound on its own clock, before the host plays
+         it; a game that disconnects in onended then cut the host's copy. Only the host's report counts. */
+      node.addEventListener('ended', (event) => { if (event.isTrusted) event.stopImmediatePropagation(); }, true);
+    }
     freed && freed.register(node, id);
     send(['node', id, contextId(node.context).id, method, args]);
     held.set(node, paramNames(node).map((name) => {
