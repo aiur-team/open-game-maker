@@ -22,6 +22,9 @@ const linkRetries = {
   refetchOnReconnect: true,
 } as const;
 
+/** A wrong code counts against the person (10 an hour), so coming back to the page must not send it again. */
+const codeRetries = { ...linkRetries, refetchOnWindowFocus: false } as const;
+
 export function usePlayLink(ref: string) {
   return useQuery({
     queryKey: ['play-link', ref],
@@ -38,7 +41,7 @@ export function useBuildLink(slug: string, code: string) {
       api<{ gameId: string; buildId: string }>(
         `/games/resolve/${encodeURIComponent(slug)}/builds/${encodeURIComponent(code)}`,
       ),
-    ...linkRetries,
+    ...codeRetries,
   });
 }
 
