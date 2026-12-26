@@ -9,6 +9,7 @@ import type {
   RoomState,
   ServerMessage,
   RoomClientMessage,
+  RoomServerMessage,
 } from '@ogm/contracts/browser';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 
@@ -44,6 +45,8 @@ export type RoomStore = {
   /** `running`: a match runs now. `hasStarted`: one has started since this page came in. */
   matchLobby?: { seats: readonly NetSeat[]; hasStarted: boolean; running?: boolean };
   matchPause?: { by: string; name: string; resumeAt: number };
+  /** Players who are missing from the match, and who of the others has ticked to go on without them. */
+  matchAway?: Omit<Extract<RoomServerMessage, { t: 'match.away' }>, 't'>;
   serverOffsetMs?: number;
   /** The match that ran in the room when this page last came in, '' for none. */
   epochAtWelcome?: string;
@@ -76,7 +79,7 @@ export function createRoomStore(): RoomStoreApi {
       set({
         status,
         ...(status === 'connecting' ? { rejection: undefined, ended: undefined } : {}),
-        ...(status === 'waiting' ? { matchPause: undefined } : {}),
+        ...(status === 'waiting' ? { matchPause: undefined, matchAway: undefined } : {}),
       });
     },
     reject(rejection) {
