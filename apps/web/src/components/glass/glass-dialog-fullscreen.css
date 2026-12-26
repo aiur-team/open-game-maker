@@ -1,7 +1,7 @@
 .ogm-glass-sheet.ogm-fullscreen {
   inset: 0;
   width: 100%;
-  height: 100dvh;
+  height: var(--screen-h, 100dvh);
   max-height: none;
   overflow: hidden;
   border-radius: 0;

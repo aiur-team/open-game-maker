@@ -101,6 +101,14 @@ test('a game from the home screen reaches the bottom edge, and its buttons keep 
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   expect(await bottoms(page, '.mf-shade:has([aria-label="Paused"])')).toEqual([PAD.height]);
 
+  // A sheet that leaves the top bar clear ends at the same edge.
+  await page.evaluate(() => {
+    const scrim = document.createElement('div');
+    scrim.className = 'ogm-glass-scrim limit-reached-scrim';
+    document.body.append(scrim);
+  });
+  expect(await bottoms(page, '.limit-reached-scrim')).toEqual([PAD.height]);
+
   // On a release that puts an opaque bar above the page there is no inset at the top, and nothing may go below its end.
   await hold({ ...PAD, insets: { top: 0, left: 0, right: 0, bottom: 20 } });
   await expect.poll(() => bottoms(page, ...GAME)).toEqual(GAME.map(() => PAD.height - PAD.short));

@@ -229,3 +229,32 @@ it('keeps the full frame height of an installed app on a phone that lies sideway
   tracker.sendNow();
   expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ h: 200 }));
 });
+
+// An iPad from the home screen: 744 points high sideways, with a page of 712 after the keyboard has gone.
+it('hears of the next keyboard after its own field closed over a page that is short by the status bar', () => {
+  const container = document.createElement('div');
+  vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({ width: 1133, height: 744 } as DOMRect);
+  const visual = Object.assign(new EventTarget(), { width: 1133, height: 744 });
+  const send = vi.fn();
+  const tracker = new ViewportTracker({
+    container,
+    send,
+    raf: (callback) => {
+      callback(0);
+      return undefined as unknown as number;
+    },
+    observe: () => () => undefined,
+    readStyle: () => ({ paddingTop: '32px', paddingRight: '0px', paddingBottom: '20px', paddingLeft: '0px' }),
+    visualViewport: visual as unknown as VisualViewport,
+  });
+  onTestFinished(() => tracker.dispose());
+  const show = (height: number) => Object.assign(visual, { height }).dispatchEvent(new Event('resize'));
+  tracker.hold(true);
+  show(400);
+  tracker.hold(false);
+  show(712);
+  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ h: 744 }));
+  // A field of the game's own.
+  show(400);
+  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ h: 400 }));
+});
