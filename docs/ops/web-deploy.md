@@ -15,7 +15,7 @@ beside the games Worker (`services/games-cdn`) and outside `apps/web`, so wrangl
 | `/api/*`, `/auth/*` | the API's answer, streamed and never cached |
 | game bytes, media, `/blobs/sha256/*` | 404: they come from the asset origin (#3305) |
 | a missing file in `/assets/` or `/town-bake/` | 404, never cached: an old tab must not get a page where it expects code |
-| `/g/<id>`, `/g/<id>/play`, `/play/<ref>`, `/<slug>/build/<code>`, `/join/<code>`, `/<slug>/join/<code>`, `/welcome?invite=<code>` | the app page with the game's Open Graph title and 1200×630 thumbnail rewritten at the edge when allowed |
+| `/g/<id>`, `/g/<id>/play`, `/play/<ref>`, `/<slug>/build/<code>`, `/join/<code>`, `/<slug>/join/<code>`, `/s/<code>`, `/welcome?invite=<code>` | the app page with the game's Open Graph title and 1200×630 thumbnail rewritten at the edge when allowed |
 | anything else | the app page |
 
 For game, room and invitation links, the Worker asks the API's `/api/v1/link-preview/*` endpoints for the game's name

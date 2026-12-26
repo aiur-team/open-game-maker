@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 
 import type { GameMenuAction } from '../../app/GameMenu';
 import { pushToast } from '../../lib/notify/slice';
+import { shortSnapshotLink } from '../../features/share/short-link';
 import { deliverSnapshotLink, snapshotName } from './play-snapshot';
 
 export function useSnapshotShareAction({
@@ -25,7 +26,7 @@ export function useSnapshotShareAction({
       pending.current = true;
       setSharing(true);
       try {
-        await deliverSnapshotLink(await keepMoment(snapshotName(title)));
+        await deliverSnapshotLink(await shortSnapshotLink(await keepMoment(snapshotName(title))));
       } catch {
         pushToast('Could not keep this moment');
       } finally {

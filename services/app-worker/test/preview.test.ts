@@ -304,3 +304,17 @@ it('never lets a person who opens the link wait for the preview', async () => {
   });
   expect(seen).toHaveLength(1);
 });
+
+it('shows the game behind a short link, and sends its code only in a header', async () => {
+  answer = (req, res) => {
+    const known = req.url === '/api/v1/link-preview/short' && req.headers['x-ogm-preview-code'] === '12bc34';
+    res
+      .writeHead(known ? 200 : 404, { 'content-type': 'application/json' })
+      .end(JSON.stringify(known ? { kind: 'game', title: 'Sky Run' } : { error: 'not_found' }));
+  };
+  const response = await get('/s/12bc34');
+  expect(response.headers['cache-control']).toBe('no-store');
+  expect(response.body).toContain('<title>Sky Run</title>');
+  expect(response.body).not.toContain('12bc34');
+  expect((await get('/s/00bb00')).body).toBe(APP_HTML);
+});

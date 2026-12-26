@@ -18,6 +18,7 @@ import { cardAddress, cardFiles, isCardUrl, publishedMedia, storedCards } from '
 import { findGameBySlugOrId } from '../games/slug.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import { hashOf } from '../invites/tokens.js';
+import { linkOfCode } from '../short-codes/links.js';
 import { playTokenSecret } from '../play-tokens/token.js';
 
 export type PreviewSurface = 'join' | 'welcome';
@@ -233,4 +234,21 @@ export async function resolveInvitePreview(
     title: resolved.game.title,
     ...(image ? { image: image.url, imageType: image.type } : {}),
   };
+}
+
+/** A short link shows what its page shows: the card of a public game, and nothing for a task. */
+export async function resolveShortLinkPreview(
+  deps: AppDeps,
+  code: string | undefined,
+  ip: string,
+  guesses: PreviewGuesses,
+  request: Request,
+): Promise<LinkPreview | null> {
+  if (!isValidCode(code) || guesses.spent(ip)) return null;
+  const link = linkOfCode(deps, code);
+  if (!link) {
+    guesses.count(ip);
+    return null;
+  }
+  return link.kind === 'snapshot' && link.gameId ? resolveGamePreview(deps, link.gameId, 'id', request) : null;
 }

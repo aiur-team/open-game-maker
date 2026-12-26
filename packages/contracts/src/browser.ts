@@ -48,3 +48,4 @@ export * from './tasks.js';
 export * from './agent-defaults.js';
 export { gameComeBackSchema } from './game-manifest-fields.js';
 export * from './short-code.js';
+export * from './short-links.js';
