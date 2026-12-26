@@ -96,6 +96,7 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-qa-mobile | Typing and on-screen controls on a real Android phone, before a change players touch on a phone is done. |
 | gm-qa-control | Rerunning a red QA check on the last good build before blaming the game. |
 | gm-qa-slow-phone | Checking that a title does not wait for sounds, music or video, and counting its first download, before a change adds files to the first screen. |
+| gm-qa-reach | Playing a built game with the keyboard alone, then touch alone, to catch screens where no input answers. |
 | gm-playtest | Before every Play link: the playtest pass on each playable rung, and the playtest notes a round ships with. |
 | gm-game-feel | Hit feedback, juice and controls feel: hit-stop, flash, shake, knockback, haptics, by tier. |
 | gm-combat | Attacks, defence, enemies, damage, i-frames, attack tokens and fair difficulty. |
