@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6fed379d-2ff8-42e0-9bee-d73c9ed479fd",
+  "id": "500ee546-4b04-4a04-910f-00b0044fbc64",
   "prevId": "ea42b48a-41bc-4c2b-8651-170783714834",
   "tables": {
     "app_meta": {
@@ -4790,11 +4790,6 @@
           "name": "creator_analytics_events_game_pseudo_idx",
           "columns": ["game_id", "pseudo_user_id"],
           "isUnique": false
-        },
-        "creator_analytics_events_game_name_ts_idx": {
-          "name": "creator_analytics_events_game_name_ts_idx",
-          "columns": ["game_id", "name", "ts"],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -4817,7 +4812,7 @@
         },
         "creator_analytics_events_name_check": {
           "name": "creator_analytics_events_name_check",
-          "value": "\"creator_analytics_events\".\"name\" IN ('session_start', 'session_end', 'active_heartbeat', 'game_load_failed', 'error', 'bug_report', 'update_offered', 'update_accepted', 'save', 'load', 'attempt_start', 'attempt_end', 'marker', 'complete', 'frame_stats')"
+          "value": "\"creator_analytics_events\".\"name\" IN ('session_start', 'session_end', 'active_heartbeat', 'game_load_failed', 'error', 'bug_report', 'update_offered', 'update_accepted', 'save', 'load', 'attempt_start', 'attempt_end', 'marker', 'complete')"
         },
         "creator_analytics_events_outcome_check": {
           "name": "creator_analytics_events_outcome_check",
@@ -10363,6 +10358,114 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "creator_frame_stats": {
+      "name": "creator_frame_stats",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ts": {
+          "name": "ts",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "release_id": {
+          "name": "release_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "env": {
+          "name": "env",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "pseudo_user_id": {
+          "name": "pseudo_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "props_json": {
+          "name": "props_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "creator_frame_stats_game_ts_idx": {
+          "name": "creator_frame_stats_game_ts_idx",
+          "columns": ["game_id", "ts"],
+          "isUnique": false
+        },
+        "creator_frame_stats_game_pseudo_idx": {
+          "name": "creator_frame_stats_game_pseudo_idx",
+          "columns": ["game_id", "pseudo_user_id"],
+          "isUnique": false
+        },
+        "creator_frame_stats_ts_idx": {
+          "name": "creator_frame_stats_ts_idx",
+          "columns": ["ts"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "creator_frame_stats_game_id_games_id_fk": {
+          "name": "creator_frame_stats_game_id_games_id_fk",
+          "tableFrom": "creator_frame_stats",
+          "tableTo": "games",
+          "columnsFrom": ["game_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "creator_frame_stats_env_check": {
+          "name": "creator_frame_stats_env_check",
+          "value": "\"creator_frame_stats\".\"env\" IN ('draft', 'published')"
+        },
+        "creator_frame_stats_props_check": {
+          "name": "creator_frame_stats_props_check",
+          "value": "json_valid(\"creator_frame_stats\".\"props_json\") AND length(CAST(\"creator_frame_stats\".\"props_json\" AS BLOB)) <= 1024"
+        }
+      }
     }
   },
   "views": {},

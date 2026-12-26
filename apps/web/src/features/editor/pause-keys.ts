@@ -44,3 +44,20 @@ export function ownPauseKeys(plays: () => boolean, ready: () => boolean, openMen
     },
   };
 }
+
+type Lifecycle = 'lifecycle.pause' | 'lifecycle.resume';
+
+/** Sends the game its pauses and resumes, and tells whoever listens (the frame timer stops while paused). */
+export function pauseSignal(send: (type: Lifecycle) => void) {
+  const listeners = new Set<(paused: boolean) => void>();
+  return {
+    send(type: Lifecycle) {
+      send(type);
+      for (const listener of listeners) listener(type === 'lifecycle.pause');
+    },
+    on(listener: (paused: boolean) => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}

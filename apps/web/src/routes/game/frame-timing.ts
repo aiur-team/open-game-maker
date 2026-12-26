@@ -18,6 +18,8 @@ export function frameDeviceKind(userAgent: string, maxTouchPoints: number): Fram
 export type FrameTimer = {
   /** The frames counted since the last take, then starts over; `undefined` when none were drawn. */
   take(): Pick<FrameStats, 'buckets' | 'worstMs'> | undefined;
+  /** Stops timing while the game is paused (or in the menu); `false` starts again. */
+  setPaused(paused: boolean): void;
   stop(): void;
 };
 
@@ -32,6 +34,8 @@ export function startFrameTimer(): FrameTimer {
   // [last frame time, worst gap]: a typed array, because a double kept in a closure variable is boxed on every store.
   const times = new Float64Array([-1, 0]);
   let handle = 0;
+  let paused = false;
+  let stopped = false;
   // The hot path: at most five compares and stores into fixed typed arrays, no allocation.
   const tick = (now: number) => {
     const last = times[0]!;
@@ -43,13 +47,21 @@ export function startFrameTimer(): FrameTimer {
     times[0] = now;
     handle = requestAnimationFrame(tick);
   };
-  // A hidden page draws nothing; the gap until it shows again is not a frame.
-  const restart = () => {
+  // No frames are timed while paused or hidden, and the gap until play shows again is not a frame.
+  const update = () => {
+    cancelAnimationFrame(handle);
+    handle = 0;
     times[0] = -1;
+    if (!stopped && !paused && document.visibilityState !== 'hidden') handle = requestAnimationFrame(tick);
   };
-  document.addEventListener('visibilitychange', restart);
-  handle = requestAnimationFrame(tick);
+  document.addEventListener('visibilitychange', update);
+  update();
   return {
+    setPaused(next) {
+      if (next === paused) return;
+      paused = next;
+      update();
+    },
     take() {
       if (counts.every((value) => value === 0)) return undefined;
       const frames = { buckets: Array.from(counts), worstMs: Math.round(times[1]!) };
@@ -58,8 +70,9 @@ export function startFrameTimer(): FrameTimer {
       return frames;
     },
     stop() {
-      cancelAnimationFrame(handle);
-      document.removeEventListener('visibilitychange', restart);
+      stopped = true;
+      update();
+      document.removeEventListener('visibilitychange', update);
     },
   };
 }

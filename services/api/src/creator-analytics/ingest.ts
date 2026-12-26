@@ -120,25 +120,37 @@ export function ingestPlayEvents(db: Db, userId: string, gameId: string, rawEven
 
   if (accepted.length > 0) {
     const pseudonym = pseudonymForUser(db, gameId, userId);
-    db.insert(schema.creatorAnalyticsEvents)
-      .values(
-        accepted.map((event) => ({
-          id: `cae_${randomUUID()}`,
-          ts: new Date(event.ts).toISOString(),
-          gameId,
-          branchId: event.branchId,
-          releaseId: event.releaseId,
-          env: event.env,
-          pseudoUserId: pseudonym,
-          sessionId: event.sessionId,
-          name: event.name as typeof schema.creatorAnalyticsEvents.$inferInsert.name,
-          scope: event.scope,
-          marker: event.marker,
-          outcome: event.outcome,
-          propsJson: JSON.stringify(event.props ?? {}),
-        })),
-      )
-      .run();
+    const row = (event: PlayEvent) => ({
+      ts: new Date(event.ts).toISOString(),
+      gameId,
+      branchId: event.branchId,
+      releaseId: event.releaseId,
+      env: event.env,
+      pseudoUserId: pseudonym,
+      sessionId: event.sessionId,
+      propsJson: JSON.stringify(event.props ?? {}),
+    });
+    const frames = accepted.filter(({ name }) => name === 'frame_stats');
+    const events = accepted.filter(({ name }) => name !== 'frame_stats');
+    db.transaction((tx) => {
+      if (frames.length > 0)
+        tx.insert(schema.creatorFrameStats)
+          .values(frames.map((event) => ({ id: `cfs_${randomUUID()}`, ...row(event) })))
+          .run();
+      if (events.length > 0)
+        tx.insert(schema.creatorAnalyticsEvents)
+          .values(
+            events.map((event) => ({
+              id: `cae_${randomUUID()}`,
+              ...row(event),
+              name: event.name as typeof schema.creatorAnalyticsEvents.$inferInsert.name,
+              scope: event.scope,
+              marker: event.marker,
+              outcome: event.outcome,
+            })),
+          )
+          .run();
+    });
   }
 
   return result;
@@ -156,15 +168,12 @@ export function deleteUserEvents(db: Db, userId: string): number {
   let deleted = 0;
   db.transaction((tx) => {
     for (const [gameId, ids] of pseudonyms) {
-      deleted += tx
-        .delete(schema.creatorAnalyticsEvents)
-        .where(
-          and(
-            eq(schema.creatorAnalyticsEvents.gameId, gameId),
-            inArray(schema.creatorAnalyticsEvents.pseudoUserId, ids),
-          ),
-        )
-        .run().changes;
+      for (const table of [schema.creatorAnalyticsEvents, schema.creatorFrameStats]) {
+        deleted += tx
+          .delete(table)
+          .where(and(eq(table.gameId, gameId), inArray(table.pseudoUserId, ids)))
+          .run().changes;
+      }
     }
   });
   return deleted;

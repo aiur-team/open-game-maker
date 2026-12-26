@@ -14,6 +14,8 @@ export type FrameControlSource = {
 
 export type FrameControls = {
   focusGame?(): void;
+  /** Hears each pause and resume the host sends the game. */
+  onPaused?(callback: (paused: boolean) => void): () => void;
   /** Have the game say where these things are from now on, instead of the last ones. False in a build that cannot. */
   trackThings?(ids: readonly string[]): boolean;
   /** Where the tracked things that moved are now, as 0..1 of the picture. */

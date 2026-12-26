@@ -135,7 +135,7 @@ describe('creator analytics frame timing', () => {
       rejected: 5,
       reasons: [2, 3, 4, 5, 6].map((index) => ({ index, reason: 'frame_stats' })),
     });
-    const stored = deps.db.select().from(schema.creatorAnalyticsEvents).all();
+    const stored = deps.db.select().from(schema.creatorFrameStats).all();
     expect(stored.map(({ propsJson }) => Object.keys(JSON.parse(propsJson)).sort())).toEqual([
       ['buckets', 'buildId', 'deviceKind', 'dpr', 'height', 'width', 'worstMs'],
       ['buckets', 'buildId', 'deviceKind', 'dpr', 'height', 'width', 'worstMs'],

@@ -40,7 +40,7 @@ function frameEvent(kind: string, payload: unknown): FrameEvent | undefined {
 }
 
 type CreatorPlayEventsInput = {
-  frame?: Pick<GameFrameController, 'onEvent'>;
+  frame?: Pick<GameFrameController, 'onEvent' | 'onPaused'>;
   gameId: string;
   branchId?: string;
   releaseId?: string;
@@ -73,6 +73,7 @@ export function useCreatorPlayEvents({
     let ended = false;
     const enqueue = (event: FrameEvent) => queued.push({ ...event, ...identity, ts: new Date().toISOString() });
     const timer = startFrameTimer();
+    const unpause = frame.onPaused?.((paused) => timer.setPaused(paused));
     let flushes = 0;
     const frameStats = () => {
       const frames = timer.take();
@@ -122,6 +123,7 @@ export function useCreatorPlayEvents({
     window.addEventListener('pagehide', pagehide);
     return () => {
       unsubscribe();
+      unpause?.();
       timer.stop();
       window.clearInterval(interval);
       window.removeEventListener('pagehide', pagehide);

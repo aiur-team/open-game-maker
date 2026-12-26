@@ -65,19 +65,38 @@ describe('startFrameTimer', () => {
     expect(timer.take()).toBeUndefined();
   });
 
-  it('does not count the gap while the page was hidden as a frame', () => {
-    const callbacks: FrameRequestCallback[] = [];
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => callbacks.push(callback));
-    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  it('stops asking for frames while paused or hidden, and does not count the gap after', () => {
+    let pending: FrameRequestCallback | undefined;
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      pending = callback;
+      return 1;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => (pending = undefined));
+    const visibility = (state: DocumentVisibilityState) => {
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const frame = (now: number) => {
+      const callback = pending;
+      pending = undefined;
+      callback?.(now);
+    };
     const timer = startFrameTimer();
-    const frame = (now: number) => callbacks.shift()?.(now);
     frame(0);
     frame(16);
-    document.dispatchEvent(new Event('visibilitychange'));
+    timer.setPaused(true);
+    expect(pending).toBeUndefined();
+    timer.setPaused(false);
     frame(60_000);
-    frame(60_040);
-    expect(timer.take()).toEqual({ buckets: [1, 0, 0, 1, 0, 0], worstMs: 40 });
+    frame(60_016);
+    visibility('hidden');
+    expect(pending).toBeUndefined();
+    visibility('visible');
+    frame(90_000);
+    frame(90_040);
+    expect(timer.take()).toEqual({ buckets: [2, 0, 0, 1, 0, 0], worstMs: 40 });
     timer.stop();
+    expect(pending).toBeUndefined();
     vi.unstubAllGlobals();
   });
 });

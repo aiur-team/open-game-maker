@@ -39,7 +39,7 @@ import { frameControls, type FrameControls, type FrameControlSource } from './fr
 import { FrameSceneWork, type FrameScenes } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
 import { declaredPanelState } from './panel-reports';
-import { ownPauseKeys } from './pause-keys';
+import { ownPauseKeys, pauseSignal } from './pause-keys';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings'> & {
   bridge: Pick<GameFrame['bridge'], 'dropped'>;
@@ -266,9 +266,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const sendDesign: GameFrameController['applyDesign'] = (...design) => designs.send(...design);
   let pauseHolds = 0;
   let startupRestorePending = options.startupRestore !== undefined;
+  const pauses = pauseSignal((type) => frame.send(type, {}));
   const resumeFrame = () => {
     if (!disposed && !startupRestorePending && pauseHolds === 0 && options.canResume?.() !== false)
-      frame.send('lifecycle.resume', {});
+      pauses.send('lifecycle.resume');
   };
   let stopEntryVolume: (() => void) | undefined;
   let entryReleased = false;
@@ -735,13 +736,11 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       'net.room.leave',
     ] as const
   ).map((type) => frame.on(type, (payload) => emitRoomMessage(type, payload)));
-
   let currentSettings: PlayerSettings | undefined;
   let editorMusicMuted = false;
   const sendSettings = () => {
     if (currentSettings) frame.setSettings(editorMusicMuted ? { ...currentSettings, musicVolume: 0 } : currentSettings);
   };
-
   return {
     state: snapshot,
     releaseEntryAudio: () => {
@@ -788,7 +787,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       const record = parseReplay(replay);
       if (record.meta.game !== options.gameId || record.meta.buildId !== options.buildId)
         throw new Error('replay belongs to a different game build');
-      frame.send('lifecycle.pause', {});
+      pauses.send('lifecycle.pause');
       const request = frame.request.bind(frame);
       try {
         return await replaySession(record, {
@@ -878,7 +877,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     onPicked: (callback) => frame.on('editor.picked', ({ targets }) => callback(targets)),
     pause: () => {
       if (startupPlayback !== 'complete') startupPlayback = 'paused';
-      frame.send('lifecycle.pause', {});
+      pauses.send('lifecycle.pause');
     },
     resume: () => {
       if (startupPlayback !== 'complete') startupPlayback = 'resume-requested';
@@ -887,7 +886,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     holdPause: () => {
       pauseHolds += 1;
       try {
-        frame.send('lifecycle.pause', {});
+        pauses.send('lifecycle.pause');
       } catch (error) {
         pauseHolds -= 1;
         throw error;
@@ -987,6 +986,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         if (currentMode === 'play') callback(save);
       }),
     onEvent: (callback) => frame.on('event', ({ kind, payload }) => callback(kind, payload)),
+    onPaused: pauses.on,
     dispose: () => {
       if (disposed) return;
       disposed = true;

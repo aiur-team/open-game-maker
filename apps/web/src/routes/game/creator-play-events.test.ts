@@ -17,7 +17,10 @@ function setup(principalScope: string | undefined = 'player-session') {
   const fetch = vi.fn<(url: string, options: RequestInit) => Promise<Response>>();
   fetch.mockImplementation(async () => Response.json({ accepted: 1, rejected: 0, reasons: [] }));
   vi.stubGlobal('fetch', fetch);
-  const frame = { onEvent: vi.fn<GameFrameController['onEvent']>(() => vi.fn()) };
+  const frame = {
+    onEvent: vi.fn<GameFrameController['onEvent']>(() => vi.fn()),
+    onPaused: vi.fn<NonNullable<GameFrameController['onPaused']>>(() => vi.fn()),
+  };
   const input: Parameters<typeof useCreatorPlayEvents>[0] = {
     frame,
     gameId,
@@ -124,6 +127,20 @@ describe('useCreatorPlayEvents frame timing', () => {
     expect(FrameStatsSchema.parse(first!.props)).toEqual(first!.props);
     expect(first).toMatchObject({ branchId, releaseId, env: 'published', props: { buildId } });
     expect(first).not.toHaveProperty('scope');
+  });
+
+  it('counts no frames while the host has the game paused', () => {
+    const { fetch, frame } = setup();
+    act(() => vi.advanceTimersByTime(1_000));
+    act(() => frame.onPaused.mock.lastCall?.[0](true));
+    act(() => vi.advanceTimersByTime(60_000));
+    act(() => frame.onPaused.mock.lastCall?.[0](false));
+    act(() => vi.advanceTimersByTime(1_000));
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    const { events } = JSON.parse(String(fetch.mock.lastCall?.[1].body));
+    const { buckets, worstMs } = events.find(({ name }: PlayEvent) => name === 'frame_stats').props;
+    expect(buckets.reduce((total: number, count: number) => total + count, 0)).toBeLessThan(130);
+    expect(worstMs).toBeLessThanOrEqual(17);
   });
 
   it('adds the last frame summary before the session end, in the final batch', () => {

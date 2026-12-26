@@ -129,14 +129,13 @@ type FrameGroup = Pick<FrameStats, 'buildId' | 'deviceKind' | 'buckets' | 'worst
 
 /** Frame timing from players' devices, summed per build and device kind. */
 export function queryFrames(db: Db, gameId: string, range: AnalyticsRange) {
-  const table = schema.creatorAnalyticsEvents;
+  const table = schema.creatorFrameStats;
   const events = db
     .select({ env: table.env, releaseId: table.releaseId, sessionId: table.sessionId, propsJson: table.propsJson })
     .from(table)
     .where(
       and(
         eq(table.gameId, gameId),
-        eq(table.name, 'frame_stats'),
         gte(table.ts, `${range.from}T00:00:00.000Z`),
         lte(table.ts, `${range.to}T23:59:59.999Z`),
       ),
