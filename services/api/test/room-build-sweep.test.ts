@@ -66,6 +66,9 @@ describe("createRoom and the host's lost rooms (#4206)", () => {
     const late = new Promise((resolve) => setTimeout(() => resolve('late'), 2_000));
     expect(await Promise.race([created.then(({ roomId }) => roomId), late])).toBe('room-new');
     expect(Date.now() - started).toBeLessThan(2_000);
+    // One request made the room; four probes wait on the relay, the rest queue behind them.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(slow).toHaveBeenCalledTimes(5);
     answer();
     await vi.waitFor(() => expect(openOld(deps)).toEqual([]));
   });
