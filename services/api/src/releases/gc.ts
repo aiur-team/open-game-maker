@@ -40,7 +40,7 @@ const REFERENCES = `
     JOIN branches br ON br.id = p.branch_id AND br.latest_build_id = p.from_build_id
   UNION ALL SELECT r.build_id, 'open room' FROM rooms r JOIN builds b ON b.id = r.build_id
     WHERE r.ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM builds n WHERE n.game_id = b.game_id
-      AND n.branch_id = b.branch_id AND n.created_at > b.created_at
+      AND n.branch_id = b.branch_id AND n.created_at > b.created_at AND n.status = 'tested' AND n.artifact = 'present'
       AND n.created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day'))
   UNION ALL SELECT build_id, 'save' FROM save_revisions`;
 

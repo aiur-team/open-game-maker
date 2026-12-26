@@ -64,6 +64,18 @@ describe('a room whose end never comes (#4206)', () => {
     expect(await plays(friend, ids.build)).toEqual(refused);
     expect(await plays(host, ids.build)).toEqual(allowed);
   });
+
+  it('keeps the build of an open room for retention while the only newer build failed', async () => {
+    const { deps, source, openRoom } = await world();
+    await openRoom();
+    deps.db
+      .update(schema.builds)
+      .set({ createdAt: ago(31 * HOUR) })
+      .where(eq(schema.builds.id, ids.build))
+      .run();
+    insertBuild(deps, source, { id: build3, status: 'failed', createdAt: ago(30 * HOUR) });
+    expect(buildReferences(deps, ids.build)).toContain('open room');
+  });
 });
 
 describe('a room on a build players never had, release gate off (#4206)', () => {
