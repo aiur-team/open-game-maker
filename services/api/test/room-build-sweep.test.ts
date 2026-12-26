@@ -53,48 +53,30 @@ const openOld = (deps: Awaited<ReturnType<typeof world>>['deps']) =>
     .filter((room) => room.id !== 'room-new');
 
 describe("createRoom and the host's lost rooms (#4206)", () => {
-  it('creates the new room without waiting for the relay to answer about many old ones', async () => {
+  it('creates the new room without waiting for the relay, then ends only the old rooms the relay lost', async () => {
     const { deps, app } = await world();
     expect((await publish(app, ids.build2)).status).toBe(201);
     openRooms(deps, 13);
-    // Each old room takes the relay 2 s to answer: one after another, 13 of them pass the proxy's 26 s.
+    // The relay still has old-0 and does not answer in time for old-1. It takes 2 s for each of the other rooms,
+    // which it lost: one after another, those pass the proxy's 26 s.
     let answer!: () => void;
     const answered = new Promise<void>((resolve) => (answer = resolve));
-    const slow = relay(() => answered.then(() => new Response('', { status: 404 })));
+    const slow = relay(async (roomId) => {
+      if (roomId === 'old-0') return Response.json(live);
+      if (roomId === 'old-1') throw new DOMException('The operation timed out.', 'TimeoutError');
+      return answered.then(() => new Response('', { status: 404 }));
+    });
     const started = Date.now();
     const created = createRoom(deps, host, newRoom, Date.now(), slow as typeof fetch);
     const late = new Promise((resolve) => setTimeout(() => resolve('late'), 2_000));
     expect(await Promise.race([created.then(({ roomId }) => roomId), late])).toBe('room-new');
     expect(Date.now() - started).toBeLessThan(2_000);
-    // One request made the room; four probes wait on the relay, the rest queue behind them.
+    // One request made the room and two were answered; four probes wait on the relay, the rest queue behind them.
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(slow).toHaveBeenCalledTimes(5);
+    expect(slow).toHaveBeenCalledTimes(7);
+    expect(openOld(deps)).toHaveLength(13);
     answer();
-    await vi.waitFor(() => expect(openOld(deps)).toEqual([]));
-  });
-
-  it('leaves an old room the relay still has open', async () => {
-    const { deps, app } = await world();
-    expect((await publish(app, ids.build2)).status).toBe(201);
-    openRooms(deps, 1);
-    const alive = relay(async () => Response.json(live));
-    await createRoom(deps, host, newRoom, Date.now(), alive as typeof fetch);
-    await vi.waitFor(() => expect(alive.mock.calls.some(([url]) => String(url).includes('old-0'))).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(openOld(deps).map((room) => room.id)).toEqual(['old-0']);
-  });
-
-  it('leaves old rooms alone when the relay does not answer in time', async () => {
-    const { deps, app } = await world();
-    expect((await publish(app, ids.build2)).status).toBe(201);
-    openRooms(deps, 2);
-    const silent = relay(async () => {
-      throw new DOMException('The operation timed out.', 'TimeoutError');
-    });
-    await createRoom(deps, host, newRoom, Date.now(), silent as typeof fetch);
-    await vi.waitFor(() => expect(silent).toHaveBeenCalledTimes(3));
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(openOld(deps).map((room) => room.id)).toEqual(['old-0', 'old-1']);
+    await vi.waitFor(() => expect(openOld(deps).map((room) => room.id)).toEqual(['old-0', 'old-1']));
   });
 
   it('never rejects, since nothing waits for it, and logs what failed', async () => {
@@ -138,11 +120,8 @@ describe('builds a room keeps (#4206)', () => {
     return plays(friend, ids.build2);
   }
 
-  it('holds nothing for a private game rolled back past a build that never had a release', async () => {
+  it('holds nothing for a private game rolled back past a build that never had a release, but only past it', async () => {
     expect(await rolledBack(false)).toEqual(refused);
-  });
-
-  it('still holds a build that never had a release when the rollback came before it', async () => {
     expect(await rolledBack(true)).toEqual(allowed);
   });
 
