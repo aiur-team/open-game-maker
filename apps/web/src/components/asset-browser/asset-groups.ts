@@ -1,5 +1,6 @@
 import type { Asset } from '../../routes/catalogue/api';
 import type { AssetBrowserItem } from '../glass/asset-browser/types';
+import type { WholeCategory } from './whole-categories';
 import { browserPage, isAllowed, type BrowseParams } from './data';
 
 /** A category, an album, or everything the open view lists. */
@@ -11,6 +12,8 @@ export type AssetGroup = {
   count: number;
   /** What has already loaded. */
   items: readonly AssetBrowserItem[];
+  /** Stands for all of it in a selection that cannot hold its assets one by one. */
+  whole?: WholeCategory;
 };
 
 /** What decides which assets a view lists, wherever it is and however it is sorted. */
@@ -21,14 +24,18 @@ export const groupId = (filters: string, { path, packId }: Pick<AssetGroup, 'pat
 
 /** The list an asset was selected from. The catalogue is a tree, so this also says which categories hold the asset. */
 export type Place = { filters: string; path: readonly string[]; generation?: string };
-const within = (path: readonly string[], parent: readonly string[]) => parent.every((id, index) => path[index] === id);
+export const within = (path: readonly string[], parent: readonly string[]) =>
+  parent.every((id, index) => path[index] === id);
 const samePath = (a: readonly string[], b: readonly string[]) => a.length === b.length && within(a, b);
+
+export const isSameList = (a: Place | undefined, b: Place) =>
+  !!a && a.filters === b.filters && samePath(a.path, b.path);
 
 /** Whether a category lists an asset. Undefined where only the server can tell. */
 export function placedIn(place: Place | undefined, { filters, path, generation }: Place): boolean | undefined {
   if (!place) return undefined;
   // One that left this same list when the catalogue changed.
-  if (place.filters === filters && samePath(place.path, path)) return place.generation === generation;
+  if (isSameList(place, { filters, path })) return place.generation === generation;
   if (!within(place.path, path) && !within(path, place.path)) return false;
   return place.filters === filters && within(place.path, path) ? true : undefined;
 }

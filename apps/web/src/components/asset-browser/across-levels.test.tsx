@@ -31,7 +31,12 @@ const tally = (keys: string[]) => {
 };
 
 /** Every asset has one path, and a category lists its children until it has none, as on the server. */
-function stubTree(assets: readonly Placed[], hold?: (body: BrowseParams) => Promise<void> | undefined) {
+function stubTree(
+  assets: readonly Placed[],
+  hold?: (body: BrowseParams) => Promise<void> | undefined,
+  /** Whether the game takes the request with this number. */
+  takes: (request: number) => boolean = () => true,
+) {
   const pages: BrowseParams[] = [];
   const saved: { path: string; body: { ids: string[]; note?: string } }[] = [];
   vi.stubGlobal(
@@ -42,7 +47,7 @@ function stubTree(assets: readonly Placed[], hold?: (body: BrowseParams) => Prom
       if (!init?.body) return Response.json([]);
       if (!url.endsWith('/browser')) {
         saved.push({ path: url, body: JSON.parse(String(init.body)) });
-        return Response.json({ ok: true });
+        return takes(saved.length) ? Response.json({ ok: true }) : new Response(null, { status: 502 });
       }
       const body = JSON.parse(String(init.body)) as BrowseParams & { cursor?: string };
       pages.push(body);
@@ -212,34 +217,143 @@ it('keeps loading a checked category while the creator goes elsewhere, and attac
   await waitFor(() => expect(attached()).toHaveLength(61));
 });
 
-it('rates a category too large to check as one thing, and lets go of what was checked in it', slow, async () => {
-  const crowd = place(['visual', 'pixel', 'crowd'], packAssets('Peasant', 'sprite', 101));
-  const { pages } = stubTree([...crowd, ...trees]);
-  open();
-  await press('Select several');
-  expect(screen.queryByRole('checkbox', { name: 'Select all of Crowd' })).toBeNull();
-  await press('Rate all of Crowd');
-  const review = within(screen.getByRole('dialog', { name: 'Crowd' }));
-  fireEvent.click(review.getByRole('button', { name: 'Thumbs up' }));
-  fireEvent.click(review.getByRole('button', { name: 'Done' }));
-  expect(await screen.findByRole('button', { name: 'Rate all of Crowd, thumbs up' })).toBeVisible();
+const crowd = place(['visual', 'pixel', 'crowd'], packAssets('Peasant', 'sprite', 101));
+const game = { surface: 'allowlist', game: { id: 'game', name: 'Sample' }, initialScope: 'all' } as const;
 
-  await press('Crowd, 101 assets');
-  await press('Select Peasant 5');
-  await goTo('Pixel');
-  await state('Select all of Crowd', 'mixed');
+it('selects a category that is too large to list as one thing, together with others', slow, async () => {
+  stubTree([...crowd, ...trees, ...rocks]);
+  const { onAttach } = open();
+  await press('Select several');
+  await press('Select all of Trees');
   await press('Select all of Crowd');
-  await waitFor(() => expect(screen.queryByRole('group', { name: 'Asset selection' })).toBeNull());
-  // Nothing ever asked for a part of it.
-  expect(pages.some(({ limit, path }) => limit === 100 && path.includes('crowd'))).toBe(false);
+  await count(104);
+  await state('Select all of Crowd', 'true');
+  await press('Crowd, 101 assets');
+  await state('Select Peasant 48', 'true');
+  await state('Select all of Crowd', 'true');
+  await goTo('Visual');
+  await state('Select all of Pixel', 'true');
+  await press('HD, 2 assets');
+  await press('Rocks, 2 assets');
+  await press('Select Rock 1');
+  await count(105);
+
+  await press('Thumbs down on the selection');
+  await press('Apply to the selection');
+  await press('Send 5 reviews to the agent');
+  await waitFor(() => expect(onAttach).toHaveBeenCalledOnce());
+  const sent = onAttach.mock.calls[0]![0].map(({ id, categoryPath, review }) => [id, categoryPath?.join('/'), review]);
+  expect(sent).toHaveLength(5);
+  expect(sent).toEqual(
+    expect.arrayContaining([
+      ['category:visual/pixel/crowd', 'visual/pixel/crowd', 'avoid'],
+      ...['tree-1', 'tree-2', 'tree-3', 'rock-1'].map((id) => [id, undefined, 'avoid']),
+    ]),
+  );
 });
 
-it('says so instead of checking a part, where no rating exists for a whole category', slow, async () => {
-  stubTree([...place(['visual', 'pixel', 'crowd'], packAssets('Peasant', 'sprite', 101)), ...trees]);
-  open({ surface: 'allowlist', game: { id: 'game', name: 'Sample' }, initialScope: 'all', onAttach: undefined });
+it('takes in what was checked inside a large category, so nothing counts twice', slow, async () => {
+  stubTree([...crowd, ...trees]);
+  const { attached } = open({}, ['visual', 'pixel', 'crowd']);
+  await press('Select several');
+  await press('Select Peasant 5');
+  await goTo('Pixel');
+  await press('Select all of Trees');
+  await state('Select all of Crowd', 'mixed');
+  await count(4);
+  await press('Select all of Crowd');
+  await count(104);
+  await press('Attach to chat');
+  await waitFor(() => expect(attached()).toHaveLength(4));
+  expect(new Set(attached())).toEqual(new Set(['tree-1', 'tree-2', 'tree-3', 'category:visual/pixel/crowd']));
+});
+
+it('lets go of a whole large category when one asset in it is unchecked, and says why', slow, async () => {
+  stubTree([...crowd, ...trees]);
+  open();
+  await press('Select several');
+  await press('Select all of Trees');
+  await press('Select all of Crowd');
+  await press('Crowd, 101 assets');
+  await press('Select Peasant 7');
+  expect(await screen.findByText('Select up to 100 assets at a time')).toBeVisible();
+  await count(3);
+  await state('Select Peasant 7', 'false');
+  await state('Select Peasant 8', 'false');
+  await goTo('Pixel');
+  await state('Select all of Crowd', 'false');
+  await state('Select all of Trees', 'true');
+});
+
+it('knows in a search what a large category already holds', slow, async () => {
+  stubTree([...crowd, ...trees]);
+  open();
   await press('Select several');
   await press('Select all of Crowd');
-  expect(await screen.findByText('Select up to 100 assets at a time')).toBeVisible();
+  await count(101);
+  const field = screen.getByRole('textbox', { name: /^Search/ });
+  // Peasant 2, 12, 20 to 29 and so on, with one tree.
+  fireEvent.change(field, { target: { value: '2' } });
+  await state('Select Peasant 12', 'true');
+  await state('Select Tree 2', 'false');
+  await state('Select all of Pixel', 'mixed');
+  await press('Select all of Pixel');
+  await count(102);
+  await state('Select all of Pixel', 'true');
+  fireEvent.change(field, { target: { value: 'tree' } });
+  await state('Select Tree 2', 'true');
+  await state('Select all of Pixel', 'mixed');
+});
+
+it('saves a selection of 240 assets to the game in batches of 100, in order and once each', slow, async () => {
+  const many = place(['visual', 'pixel', 'many'], packAssets('Villager', 'sprite', 237));
+  const { saved } = stubTree([...many, ...trees]);
+  open({ ...game, onAttach: undefined });
+  await press('Select several');
+  await press('Select all of Many');
+  await press('Select all of Trees');
+  await count(240);
+  await press('Thumbs up on the selection');
+  await press('Apply to the selection');
+  await waitFor(() => expect(screen.queryByRole('group', { name: 'Asset selection' })).toBeNull());
+  expect(saved.map(({ body }) => body.ids.length)).toEqual([100, 100, 40]);
+  expect(saved.flatMap(({ body }) => body.ids)).toEqual([...many, ...trees].map(({ id }) => id));
+});
+
+it('keeps exactly what a failed batch left unsent, and sends only that the next time', slow, async () => {
+  const many = place(['visual', 'pixel', 'many'], packAssets('Villager', 'sprite', 240));
+  const { saved } = stubTree([...many, ...trees], undefined, (request) => request !== 2);
+  open({ ...game, onAttach: undefined });
+  await press('Select several');
+  await press('Select all of Many');
+  await count(240);
+  await press('Thumbs down on the selection');
+  await press('Apply to the selection');
+  expect(await screen.findByText('Could not save reviews. Try again.')).toBeVisible();
+  await count(140);
+  await state('Select all of Many', 'mixed');
+  await press('Many, 240 assets');
+  await press('Load more');
+  await press('Load more');
+  await state('Select Villager 100', 'false');
+  await state('Select Villager 101', 'true');
+
+  await press('Apply to the selection');
+  await waitFor(() => expect(screen.queryByRole('group', { name: 'Asset selection' })).toBeNull());
+  expect(saved.map(({ body }) => body.ids.length)).toEqual([100, 100, 100, 40]);
+  expect(saved.slice(2).flatMap(({ body }) => body.ids)).toEqual(many.slice(100).map(({ id }) => id));
+});
+
+it.each([
+  ['a game’s own list', 501, 500, { ...game }],
+  ['a slot of the game', 101, 100, { ...game, surface: 'picks', pick: { label: 'Add to Floors' } }],
+] as const)('says so instead of checking a part, where %s takes no more', slow, async (_, size, limit, props) => {
+  stubTree([...place(['visual', 'pixel', 'crowd'], packAssets('Peasant', 'sprite', size)), ...trees]);
+  open({ ...props, onAttach: undefined });
+  if (screen.getByRole('button', { name: 'Select several' }).getAttribute('aria-pressed') === 'false')
+    await press('Select several');
+  await press('Select all of Crowd');
+  expect(await screen.findByText(`Select up to ${limit} assets at a time`)).toBeVisible();
   expect(screen.queryByRole('group', { name: 'Asset selection' })).toBeNull();
 });
 

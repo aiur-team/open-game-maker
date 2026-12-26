@@ -22,7 +22,7 @@ export function categoryItem(
   categoryPath: readonly string[],
   name: string,
   sample?: AssetBrowserItem,
-): AssetBrowserItem {
+): AssetBrowserItem & { categoryPath: readonly string[] } {
   return {
     id: `category:${categoryPath.join('/')}`,
     categoryPath,

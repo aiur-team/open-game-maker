@@ -7,6 +7,7 @@ import { useSession } from '../../lib/api/session';
 import { cataloguePacks, catalogueWaveform, type Asset } from '../../routes/catalogue/api';
 import { useCatalog } from '../../routes/new/catalog';
 import { GlassAssetBrowser, GlassButton } from '../glass';
+import { assetTotal } from '../glass/asset-browser/AssetBrowserSelection';
 import { categoryTitle } from '../glass/asset-browser/category-title';
 import type {
   AssetBrowserAlbum,
@@ -102,8 +103,8 @@ const emptyPath: readonly string[] = [];
 const emptySelection: readonly AssetBrowserItem[] = [];
 /** One request to a game takes this many assets, whether it saves reviews or fills a slot. */
 const reviewLimit = SLOT_ASSET_LIMIT;
-/** New Game keeps its ratings itself and saves them in batches. */
-const draftLimit = 500;
+/** The most assets one selection can hold. A game saves them in batches, and New Game keeps them itself until then. */
+const bulkLimit = 500;
 /** Selecting assets is what these are opened for, so their cards start with a checkbox. */
 const picksAssets: readonly AssetBrowserSurface[] = ['newgame', 'picks', 'drawer'];
 /** What a list is about, in any order and whatever the game approved since. */
@@ -239,6 +240,9 @@ export function AssetBrowser({
   const recovery = useRef('');
   const queryId = JSON.stringify(queryKey);
   const dislikes = new Map(allowlist.data?.dislikes?.map((entry) => [entry.id, entry]));
+  /** What the selection's thumb still has to reach the game for, and how to let go of it then. */
+  const applying = useRef<ReadonlySet<string>>(new Set());
+  const letGo = useRef<(items: readonly { id: string }[]) => void>(undefined);
   const ratings = useAssetRatings({
     surface,
     gameId: game?.id,
@@ -247,16 +251,26 @@ export function AssetBrowser({
     draft,
     // What waits for the chat stays apart from what goes straight to the game.
     draftKey: reviewDraftKey ?? `${onAttach ? 'chat' : 'game'}:${game?.id}`,
-    limit: reviewLimit,
+    limit: onAttach ? reviewLimit : bulkLimit,
     onAttach,
     approved,
     dislikes,
     onNotice: setNotice,
+    onSaved: (ids) => letGo.current?.(ids.filter((id) => applying.current.has(id)).map((id) => ({ id }))),
   });
-  const limit = pick?.single ? 1 : draft ? draftLimit : reviewLimit;
+  // One message to a chat, and one slot of a game, take fewer assets than a game's own list.
+  const limit = pick?.single ? 1 : pick || onAttach ? reviewLimit : bulkLimit;
   // An album lists the same tracks whether it is opened or not.
   const listPath = showAlbums ? path.slice(0, 3) : path;
   const first = result.data?.pages[0];
+  const assets = new Map(
+    result.data?.pages.flatMap((page) =>
+      page.assets
+        .filter((asset) => !editorKind || editorAssetCompatible(asset, editorKind, editorRig))
+        .map((asset) => [asset.id, asset] as const),
+    ),
+  );
+  const starters = starterPicks && path.length === rootPath.length ? startingAssets(first?.categories ?? []) : [];
   const selection = useAssetSelection({
     initial: initialSelection,
     limit,
@@ -266,11 +280,13 @@ export function AssetBrowser({
     queryKey,
     generation: first?.generation,
     hasCategories: first && first.categories.length > 0,
+    listed: [...assets.values(), ...starters].map((asset) => asBrowserItem(asset)),
     toItem: (asset) => asBrowserItem(asset, approved, dislikes),
     onChange: onSelectionChange,
     onNotice: setNotice,
   });
   const { selected } = selection;
+  letGo.current = selection.drop;
   useEffect(() => {
     if (
       result.isFetchNextPageError &&
@@ -293,7 +309,12 @@ export function AssetBrowser({
     if (!ratings.apply(selected, vote, note)) return false;
     // What was just allowed for a slot still has to go in it. A new game wants what is checked, so a note unchecks nothing.
     const stays = pick ? vote !== 'avoid' && vote !== null : !!draft && vote === undefined;
-    if (!stays) selection.drop(selected);
+    if (!stays) {
+      // A game saves them in batches. What it has not taken yet stays checked, so that a failure shows what is left.
+      const waiting = selected.filter((item) => ratings.waits(item));
+      applying.current = new Set(waiting.map(({ id }) => id));
+      selection.drop(selected.filter((item) => !waiting.includes(item)));
+    }
     selection.setVote(undefined);
     return true;
   }
@@ -364,14 +385,6 @@ export function AssetBrowser({
       }))
       .slice(Math.max(0, rootPath.length - 1)),
   ];
-  const assets = new Map(
-    result.data?.pages.flatMap((page) =>
-      page.assets
-        .filter((asset) => !editorKind || editorAssetCompatible(asset, editorKind, editorRig))
-        .map((asset) => [asset.id, asset] as const),
-    ),
-  );
-  const starters = starterPicks && path.length === rootPath.length ? startingAssets(first?.categories ?? []) : [];
   const tracks: AssetBrowserItem[] = [];
   const albumGroups = new Map<string, AssetBrowserAlbum & { tracks: AssetBrowserItem[] }>();
   const groups = new Map<string, AssetBrowserGroup & { items: AssetBrowserItem[] }>();
@@ -405,15 +418,17 @@ export function AssetBrowser({
 
   const shown = [...tracks, ...[...groups.values()].flatMap(({ items }) => items)];
   const packCounts = Object.values(first?.packs ?? {});
+  const listCount = Math.max(
+    packCounts.reduce((sum, count) => sum + count, 0),
+    shown.length,
+  );
+  const viewTitle = categoryTitle(breadcrumbs.at(-1)!.label);
   const everything: AssetGroup = {
     path: listPath,
-    count: Math.max(
-      packCounts.reduce((sum, count) => sum + count, 0),
-      shown.length,
-    ),
+    count: listCount,
     items: shown,
+    whole: path.length > rootPath.length ? choices.wholeOf(listCount, path, viewTitle, shown[0]) : undefined,
   };
-  const viewTitle = categoryTitle(breadcrumbs.at(-1)!.label);
   // One open album already has its own control.
   const hasViewControl = shown.length > 0 && takesMany && !(showAlbums && packCounts.length === 1);
   const viewFacet: AssetBrowserFacet | undefined =
@@ -440,7 +455,7 @@ export function AssetBrowser({
             })),
           }
         : undefined;
-  const selectionReview = selected.length ? ratings.describe(selected, `${selected.length} selected`) : undefined;
+  const selectionReview = selected.length ? ratings.describe(selected, `${assetTotal(selected)} selected`) : undefined;
   const selectionVote = selection.vote === undefined ? selectionReview?.vote : (selection.vote ?? undefined);
   const canApply =
     !ratings.locked &&
@@ -467,7 +482,8 @@ export function AssetBrowser({
           onDone: canApply ? () => void applyToSelection(selectionVote ?? null) : undefined,
         };
   // Until a category that was checked has loaded, the check would only act on a part of it.
-  const done = nextStep && (selection.loading ? { ...nextStep, onDone: undefined } : nextStep);
+  const done =
+    nextStep && (selection.loading || (!attach && ratings.sending) ? { ...nextStep, onDone: undefined } : nextStep);
   const siblingOptions =
     path.length > rootPath.length
       ? siblings.data?.categories.map(({ id, label }) => ({
@@ -544,17 +560,13 @@ export function AssetBrowser({
               selected: selection.groupState(everything),
               selecting: selection.isSelecting(everything),
               onToggle: () => void selection.toggleGroup(everything),
-              review:
-                path.length > rootPath.length
-                  ? choices.largeReview(everything.count, path, viewTitle, shown[0])
-                  : undefined,
             }
           : undefined
       }
       onSelectionNote={
         ratings.list &&
         ((items) => ({
-          ...ratings.describe(items, `${items.length} selected`),
+          ...ratings.describe(items, `${assetTotal(items)} selected`),
           vote: selectionVote,
           onApply: (vote, note) => applyToSelection(vote === undefined ? selection.vote : vote, note),
           // Only the check that names the slot puts something in it.
@@ -570,6 +582,7 @@ export function AssetBrowser({
       facet={viewFacet}
       sort={path.length || listed ? { value: sort, onCycle: () => setSort(sorts[sort]), onChange: setSort } : undefined}
       selected={selected}
+      covered={selection.covered}
       onToggle={selection.toggle}
       onClear={selection.clear}
       selectionVote={

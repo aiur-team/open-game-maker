@@ -17,7 +17,10 @@ export type AssetBrowserItem = {
   license?: LicenceKind;
   ours?: boolean;
   canAllow?: boolean;
+  /** Set for a whole category or album, which is rated and selected as one thing. */
   categoryPath?: readonly string[];
+  /** How many assets a whole category holds. */
+  count?: number;
   note?: string;
   review?: AssetBrowserVote | null;
   /** Where `review` is kept, so that a chat can follow it. */
@@ -43,7 +46,7 @@ export type AssetBrowserCategory = {
   /** Picks the generated art for audio without a cover. */
   artKey?: string;
   review?: AssetBrowserReview;
-  /** Checks everything in it. Missing where it can only be rated as one thing. */
+  /** Checks everything in it. Missing where only one asset fits. */
   selection?: { state: boolean | 'mixed'; selecting?: boolean; onToggle(): void };
   onClick(): void;
 };
@@ -120,8 +123,6 @@ export type AssetBrowserView = {
   selected: boolean | 'mixed';
   selecting?: boolean;
   onToggle(): void;
-  /** Rates the whole category instead, where it holds too many assets to select one by one. */
-  review?: AssetBrowserReview;
 };
 
 export type AssetBrowserFacet = {
@@ -186,6 +187,8 @@ export type GlassAssetBrowserProps = {
   facet?: AssetBrowserFacet;
   sort?: { value: AssetBrowserSort; onCycle(): void; onChange?(value: AssetBrowserSort): void };
   selected: readonly AssetBrowserItem[];
+  /** Listed assets that are selected with their whole category. */
+  covered?: ReadonlySet<string>;
   onToggle: (item: AssetBrowserItem) => void;
   onClear: () => void;
   selectionVote?: AssetBrowserSelectionVote;

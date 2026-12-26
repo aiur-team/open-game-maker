@@ -18,6 +18,8 @@ const library = [
   ...make(['visual', 'pixel', 'heroes'], 'Knight', 60),
   ...make(['visual', 'pixel', 'trees'], 'Tree', 9),
   ...make(['visual', 'lowpoly', 'rocks'], 'Rock', 5),
+  // More than one selection can list, so it is selected and rated as one thing.
+  ...make(['visual', 'hd', 'crowd'], 'Peasant', 620),
   ...make(['audio', 'music', 'chiptune', 'chip'], 'Chip', 3, 'music'),
   ...make(['audio', 'music', 'chiptune', 'beats'], 'Beats', 2, 'music'),
 ];
@@ -146,7 +148,7 @@ for (const viewport of [
     const bar = page.getByRole('group', { name: 'Asset selection' });
 
     await shot('top');
-    await open(page, button('Visual, 74 assets'));
+    await open(page, button('Visual, 694 assets'));
     await open(page, button('Pixel, 69 assets'));
     await expect(button('Heroes, 60 assets')).toBeVisible();
     await shot('category');
@@ -181,6 +183,22 @@ for (const viewport of [
     await box('Select Rock 2').click();
     await expect(bar).toContainText('62');
 
+    // A category of 620 joins them, with the one asset that was already checked in it.
+    await crumb('Visual');
+    await open(page, button('HD, 620 assets'));
+    await open(page, button('Crowd, 620 assets'));
+    await box('Select Peasant 3').click();
+    await expect(bar).toContainText('63');
+    await crumb('HD');
+    await expect(box('Select all of Crowd')).toBeChecked({ indeterminate: true });
+    await box('Select all of Crowd').click();
+    await expect(bar).toContainText('682');
+    await expect(box('Select all of Crowd')).toBeChecked();
+    await shot('large-bulk');
+    await open(page, button('Crowd, 620 assets'));
+    await expect(box('Select Peasant 48')).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /^Select Peasant/, checked: false })).toHaveCount(0);
+
     // Everything in the category is checked, on the page that was never opened too.
     await crumb('Visual');
     await open(page, button('Pixel, 69 assets'));
@@ -204,11 +222,14 @@ for (const viewport of [
     await shot('albums-bulk');
     await bar.getByRole('button', { name: 'Clear the selection' }).click();
 
-    await page.getByRole('button', { name: 'Send 62 reviews to the agent' }).click();
+    await page.getByRole('button', { name: 'Send 63 reviews to the agent' }).click();
     await expect.poll(() => saved.length).toBe(1);
     expect(saved[0]!.path).toContain('/assets/allowlist/dislikes');
     const knights = Array.from({ length: 60 }, (_, index) => `knight-${index + 1}`);
     expect([...saved[0]!.ids].sort()).toEqual([...knights, 'tree-4', 'rock-2'].sort());
+    // The game has no rating for a whole category, so that one goes to its agent, once.
+    const crowd = page.locator('.ogm-glass-asset-chip').filter({ hasText: 'Crowd' });
+    await expect(crowd).toHaveCount(1);
   });
 
   test(`stacks what opens inside the gaps, at ${viewport.width} px`, async ({ page }, testInfo) => {

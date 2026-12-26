@@ -166,7 +166,6 @@ export function BrowserCategoryCard({
       )}
       {!selection && category.review && (
         <BrowserReviewCircle
-          action={bulk ? `Rate all of ${title}` : undefined}
           review={{ ...category.review, title: categoryTitle(category.review.title) }}
           onOpen={onReview}
         />

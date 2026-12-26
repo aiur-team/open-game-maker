@@ -24,11 +24,10 @@ type Options = {
 
 /** Selecting and rating a whole category or album. */
 export function groupChoices({ selection, ratings, limit, filtered, takesMany }: Options) {
-  /** Rates a whole category as one thing, where it holds too many assets to select one by one. */
-  function largeReview(count: number, path: readonly string[], title: string, sample?: AssetBrowserItem) {
+  /** What stands for a whole category in the selection, where it holds too many assets to select one by one. */
+  function wholeOf(count: number, path: readonly string[], title: string, sample?: AssetBrowserItem) {
     if (count <= limit || filtered || !ratings.ratesCategories) return undefined;
-    const item = categoryItem(path, title, sample);
-    return ratings.describe([item], item.name);
+    return { ...categoryItem(path, title, sample), count };
   }
   /** Rates each asset in a group. */
   function reviewEach(group: AssetGroup, review: AssetBrowserReview): AssetBrowserReview {
@@ -44,21 +43,24 @@ export function groupChoices({ selection, ratings, limit, filtered, takesMany }:
   }
 
   function category(path: readonly string[], { count, label }: AssetBrowserCategory, item: AssetBrowserItem) {
-    const group: AssetGroup = { path, count, items: [] };
+    const group: AssetGroup = {
+      path,
+      count,
+      items: [],
+      whole: wholeOf(count, path, label) && { ...item, categoryPath: path, count },
+    };
     const state = selection.groupState(group);
     const review = ratings.describe([item], label);
     const canRate = ratings.ratesCategories || (ratings.list && count <= limit);
     return {
       review: ratings.ratesCategories ? review : canRate ? reviewEach(group, review) : { ...review, readOnly: true },
-      // What was checked inside a category that is too large to check must still show, and can be let go.
-      selection:
-        takesMany && (state || !largeReview(count, path, label))
-          ? {
-              state,
-              selecting: selection.isSelecting(group),
-              onToggle: () => void selection.toggleGroup(group),
-            }
-          : undefined,
+      selection: takesMany
+        ? {
+            state,
+            selecting: selection.isSelecting(group),
+            onToggle: () => void selection.toggleGroup(group),
+          }
+        : undefined,
     };
   }
 
@@ -69,10 +71,9 @@ export function groupChoices({ selection, ratings, limit, filtered, takesMany }:
   ): AssetBrowserAlbum {
     const { id, title, tracks } = album;
     const count = Math.max(listed, tracks.length);
-    const group: AssetGroup = { path, packId: id, count, items: tracks };
+    const whole = wholeOf(count, [...path, id], title, tracks[0]);
+    const group: AssetGroup = { path, packId: id, count, items: tracks, whole };
     const pressed = selection.groupState(group);
-    const large = largeReview(count, [...path, id], title, tracks[0]);
-    if (large && !pressed) return { ...album, count, onOpen, review: large };
     const onToggle = (select?: boolean) => selection.toggleGroup(group, select);
     const review = { ...ratings.describe(tracks, title), previews: undefined };
     return {
@@ -83,7 +84,7 @@ export function groupChoices({ selection, ratings, limit, filtered, takesMany }:
       onOpen,
       onToggle: takesMany ? () => onToggle() : undefined,
       review:
-        large ??
+        (whole && ratings.describe([whole], title)) ??
         (ratings.list && count <= limit
           ? {
               ...reviewEach(group, review),
@@ -92,5 +93,5 @@ export function groupChoices({ selection, ratings, limit, filtered, takesMany }:
           : { ...review, vote: undefined, note: undefined, readOnly: true }),
     };
   }
-  return { largeReview, category, album };
+  return { wholeOf, category, album };
 }

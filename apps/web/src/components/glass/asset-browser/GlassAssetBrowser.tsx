@@ -51,6 +51,7 @@ export function GlassAssetBrowser({
   facet,
   sort,
   selected,
+  covered,
   onToggle,
   onClear,
   selectionVote,
@@ -66,7 +67,10 @@ export function GlassAssetBrowser({
   const filterRef = useRef<HTMLButtonElement>(null);
   const [review, setReview] = useState<{ details: AssetBrowserReview; anchor: HTMLElement }>();
   const openReview = (details: AssetBrowserReview, anchor: HTMLElement) => setReview({ details, anchor });
-  const selectedIds = useMemo(() => new Set(selected.map((item) => item.id)), [selected]);
+  const selectedIds = useMemo(
+    () => new Set([...selected.map((item) => item.id), ...(covered ?? [])]),
+    [selected, covered],
+  );
   const crumbRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const focusBreadcrumb = useRef(false);
@@ -163,7 +167,7 @@ export function GlassAssetBrowser({
             data-selection={!!(selected.length || reviewQueue || hasReviews)}
           >
             {view ? (
-              <AssetBrowserViewHead view={view} bulk={bulk} onReview={openReview} />
+              <AssetBrowserViewHead view={view} bulk={bulk} />
             ) : (
               packs && <AssetBrowserFilterResults filter={packs} />
             )}
