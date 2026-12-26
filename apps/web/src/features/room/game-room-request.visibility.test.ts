@@ -80,3 +80,13 @@ it('counts only the visible time before and after the page was hidden', async ()
   await vi.advanceTimersByTimeAsync(1);
   expect(cancelRoom).toHaveBeenCalledOnce();
 });
+
+it('stops listening once a request ends while the page is hidden', async () => {
+  show('hidden');
+  const removed = vi.spyOn(document, 'removeEventListener');
+  await handleGameRoomRequest(
+    { v: 1, id: 'test', t: 'net.room.join', payload: { requestId: 'join', invite: 'not an invitation' } },
+    { gameId: 'game', branchId: 'main', buildId: 'build', send: vi.fn(), activate: vi.fn(), leave: vi.fn() },
+  );
+  expect(removed).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+});

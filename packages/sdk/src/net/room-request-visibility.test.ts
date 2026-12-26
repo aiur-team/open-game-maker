@@ -43,10 +43,8 @@ it('does not time out a room request while the page is hidden', async () => {
   show('hidden');
   await vi.advanceTimersByTimeAsync(60_000);
   expect(failed).not.toHaveBeenCalled();
-});
-
-it('still times out a visible room request', async () => {
-  const failed = unansweredJoin();
+  // A visible page that cannot connect still times out after the full 30 s.
+  show('visible');
   await vi.advanceTimersByTimeAsync(29_999);
   expect(failed).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);

@@ -39,7 +39,7 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
   )
     return true;
   const request = parsed.data;
-  const signal = visibleTimeout(25_000);
+  const { signal, stop } = visibleTimeout(25_000);
   const reply = (payload: object) =>
     options.send({
       v: 1,
@@ -98,6 +98,8 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
     const refused = joinRefusal(error);
     if (refused && refused.code !== 'GRANT_INVALID') pushToast(rejectionAction(refused).message);
     reply({ ok: false, error: 'Room request failed' });
+  } finally {
+    stop();
   }
   return true;
 }
