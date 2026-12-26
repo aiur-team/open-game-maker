@@ -18,10 +18,9 @@ const { acquireSlot, launch, pageExceededMemory, recordPlayCheck, watchReviewCra
 }));
 vi.mock('../src/qa-play-report.js', () => ({ recordPlayCheck }));
 vi.mock('../src/qa-resume-check.js', async () => (await import('./short-resume-limits.js')).shortLimits);
-vi.mock('@ogm/gm-verify', () => ({
+vi.mock('@ogm/gm-verify', async (original) => ({
+  tapGameStep: (await original<typeof import('@ogm/gm-verify')>()).tapGameStep,
   acquireSlot,
-  hostControl: () => undefined,
-  labelled: (game: { getByText: () => { or: () => unknown } }) => game.getByText().or(),
   launchWebkit: launch,
   pageExceededMemory,
   watchReviewCrash,

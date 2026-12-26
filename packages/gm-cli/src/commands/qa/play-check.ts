@@ -4,8 +4,7 @@ import { join, relative, resolve, sep } from 'node:path';
 
 import { EXIT, qaAppOriginOrEmpty, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import { parseReplay } from '@gm/host';
-import type { ReplayRunnerResult } from '@gm/host';
+import { parseReplay, type ReplayRunnerResult } from '@gm/host';
 import {
   bootDeadlineFailure,
   changedShare,
@@ -28,6 +27,7 @@ import {
   tapErrorTail,
 } from '../../qa-play-check.js';
 import { ownControls } from '../../qa-play-controls.js';
+import { captureEarlierSave, firstSteps, viewportLine, type ViewportState } from '../../qa-play-return.js';
 import { stateInputChange, type StateSample } from '../../qa-play-state.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
@@ -35,7 +35,7 @@ import { playContext } from '../../qa-phone-context.js';
 import { watchTransfer, type QaTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
 import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactRead } from '../../qa-artifact-access.js';
-import { tapGameStep } from '../../qa-tap-path.js';
+import { tapGameStep } from '@ogm/gm-verify';
 import { forgetAway, menuHasLeaveGame, reloadFaults, walkBackScreens } from '../../qa-play-screens.js';
 import { backScreens } from '@ogm/contracts/game';
 import { boundedResume, BrowserStoppedError } from '../../qa-resume-check.js';
@@ -102,7 +102,7 @@ export const command: GmCommand = {
     const out = resolve(ctx.cwd, flags.out as string);
     rmSync(join(out, 'play-check.json'), { force: true });
     const results = [];
-    const cleanup: { stalled: boolean; priorGameFailure: boolean; backstop?: number } = {
+    const cleanup: ViewportState = {
       stalled: false,
       priorGameFailure: false,
     };
@@ -145,9 +145,7 @@ export const command: GmCommand = {
       if (result === EXIT.host || cleanup.stalled) break;
     }
     mkdirSync(out, { recursive: true });
-    const failures = results.flatMap((item) =>
-      (item.failures ?? []).map((line: string) => `${item.viewport}: ${line}`),
-    );
+    const failures = results.flatMap((item) => (item.failures ?? []).map((line: string) => viewportLine(item, line)));
     const unchecked = results.flatMap((item) =>
       (item.unchecked ?? []).map((line: string) => `${item.viewport}: ${line}`),
     );
@@ -217,7 +215,7 @@ async function runViewport(
   args: string[],
   flags: Record<string, unknown>,
   viewport: { name: string; width: number; height: number },
-  cleanup: { stalled: boolean; priorGameFailure: boolean; backstop?: number },
+  cleanup: ViewportState,
 ): Promise<number> {
   const [gameId, buildId] = args as [string, string];
   const releaseCheck = flags['release-check'] === true;
@@ -408,7 +406,7 @@ async function runViewport(
     bootMs: null,
     tryAgain: false,
     tapPath: manifest ? firstTapPath(manifest, flags.mode as string | undefined) : [],
-    steps: [],
+    steps: firstSteps(cleanup.earlier),
     tapPathDeclared: manifest
       ? typeof flags.mode === 'string'
         ? manifest.modes?.some((mode) => mode.id === flags.mode) === true
@@ -526,8 +524,7 @@ async function runViewport(
         else observedHostProblem ??= problem;
       });
     crashWatch = verify.watchReviewCrash(page, browser);
-    observation.peakJsHeapBytes = null;
-    observation.peakDecodedImageBytes = null;
+    observation.peakJsHeapBytes = observation.peakDecodedImageBytes = null;
     const sampleMemory = () => {
       if (memoryPending) return;
       memoryPending = verify
@@ -551,6 +548,7 @@ async function runViewport(
       title: manifest.title ?? gameId,
       doc,
       ...(designRev === undefined ? {} : { designRev }),
+      ...(cleanup.earlier ? { save: cleanup.earlier } : {}),
     });
     if (!releaseCheck)
       page.on('pageerror', (error) => {
@@ -700,8 +698,7 @@ async function runViewport(
         const tapButton = page.locator('button[data-action]:visible:not([aria-disabled="true"])').first();
         const hostTap = releaseCheck && !stick && !key && (await tapButton.isVisible());
         const input: PlayInput = stick ? 'stick' : key ? 'key' : hostTap ? 'tap' : 'swipe';
-        observation.mouseSwipe = input === 'swipe';
-        observation.syntheticTouch = input === 'stick';
+        [observation.mouseSwipe, observation.syntheticTouch] = [input === 'swipe', input === 'stick'];
         const touchTarget = dpad ? right : stick ? moveStick : null;
         await keepState();
         if (input === 'key') await page.keyboard.down(key!);
@@ -754,6 +751,7 @@ async function runViewport(
         );
       }
     }
+    if (viewport.name === 'phone') cleanup.earlier = await captureEarlierSave(page, manifest, observation);
     const final = await state();
     if (!updatePlayState(observation, final))
       observation.stopped ??= 'check/host problem: could not read final browser bridge state';
