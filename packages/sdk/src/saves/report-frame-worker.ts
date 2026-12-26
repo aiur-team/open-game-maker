@@ -127,7 +127,7 @@ function compose(plan: ReportFramePlan): Promise<ImageBitmap | undefined> {
     const { worker } = compositor;
     return new Promise<ImageBitmap | undefined>((resolve) => {
       // A stuck or broken worker is replaced: its late reply must not answer the next still.
-      const fail = () => (closeReportCompositor(), resolve(undefined));
+      const fail = () => (compositor?.worker === worker && closeReportCompositor(), resolve(undefined));
       timer = setTimeout(fail, 5_000);
       worker.onmessage = ({ data }: MessageEvent<ImageBitmap | null>) => resolve(data ?? undefined);
       worker.onerror = worker.onmessageerror = fail;
