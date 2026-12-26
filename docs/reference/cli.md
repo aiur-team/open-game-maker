@@ -293,10 +293,12 @@ drawing 10 or more callbacks reports `inconclusive: host capture starvation` (ex
 call the game blank (#2260). Save writes (anything but `GET`/`HEAD`) are aborted so a check never overwrites a save, so the shell's
 "Save failed" toast in `menu.png` is expected. See the ops
 runbook for session provisioning and the hourly matrix.
-`gm qa catalogue-check [--app <origin>] [--browse-only]` verifies catalogue thumbnails and the Low poly pack filter in
-phone-sized WebKit with the QA owner session. Both modes require decoded images from the generated taxonomy
+`gm qa catalogue-check [--app <origin>] [--browse-only] [--full]` verifies catalogue thumbnails and the Low poly pack
+filter in phone-sized WebKit with the QA owner session. Both modes require decoded images from the generated taxonomy
 thumbnail route. The full audit records fallback covers as failures, checks the signed-in listings and samples audio
-playback, including items changed since the last successful audit. The post-deploy review hook queues the full audit
+playback: 3 items per category plus items changed since the last pass, stopping with a "partial" line (not a failure)
+after 5 minutes. `--full` plays every audio item with no time limit; `ogm-qa-catalogue-full.timer` runs it weekly. The
+post-deploy review hook queues the full audit
 after catalogue changes on the configured app origin.
 For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still
