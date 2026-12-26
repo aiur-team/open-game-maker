@@ -91,6 +91,7 @@ describe('API roles', () => {
       'reports',
       'rooms',
       'saves',
+      'short-codes',
       'telemetry',
       'users',
     ]);

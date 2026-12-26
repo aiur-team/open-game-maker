@@ -110,7 +110,7 @@ it('rewrites Open Graph tags for public game links without any video tag, leavin
     res.writeHead(404, { 'content-type': 'application/json' }).end('{"error":"not_found"}');
   };
 
-  for (const target of ['/g/g_pub', '/g/g_pub/play', '/play/sky-run']) {
+  for (const target of ['/g/g_pub', '/g/g_pub/play', '/play/sky-run', '/sky-run/build/12bc34']) {
     const response = await get(target, { cookie: 'ogm.session=secret' });
     expect(response.status).toBe(200);
     expect(response.body).toContain('<title>Sky Run</title>');

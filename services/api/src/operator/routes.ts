@@ -20,6 +20,8 @@ import { operatorGameImportRoutes } from './game-imports.js';
 import { OperatorRegisterBody, registerOperatorGame } from './register.js';
 import { rebindOperatorGame } from './rebind-game.js';
 import { publishArchive } from './publish.js';
+import { buildPath } from '../short-codes/builds.js';
+import { releaseOutcome } from './release-outcome.js';
 import { reviewStalls } from '../review-rounds/stalls.js';
 import { reviewReconcileStale } from '../review-rounds/heartbeat.js';
 import { operatorReviewCloseRoutes } from './review-close.js';
@@ -69,18 +71,6 @@ function gameFor(deps: AppDeps, ref: string) {
   const game = findGameBySlugOrId(deps.db, ref);
   if (!game) throw new HttpError(404, 'game_not_found');
   return game;
-}
-
-function releaseOutcome(deps: AppDeps, buildId: string) {
-  const outcome =
-    deps.db
-      .select({ value: schema.publishChecks.publishResult })
-      .from(schema.publishChecks)
-      .where(eq(schema.publishChecks.buildId, buildId))
-      .get()?.value ?? 'skipped';
-  return outcome === 'skipped_private'
-    ? { publishResult: 'skipped', skipReason: 'private' }
-    : { publishResult: outcome };
 }
 
 const routes = new Hono<ApiBindings>()
@@ -512,6 +502,7 @@ const routes = new Hono<ApiBindings>()
             state: 'done',
             jobId: result.jobId,
             buildId: result.buildId,
+            buildPath: buildPath(deps, game, result.buildId),
             ...releaseOutcome(deps, result.buildId),
           },
           201,

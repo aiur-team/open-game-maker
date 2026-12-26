@@ -15,7 +15,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { hashOf } from '../invites/tokens.js';
 import { acceptInvitation } from '../invites/invites.js';
-import { clientIp, createRateLimiter } from '../auth/rate-limit.js';
+import { createGuessLimit } from '../short-codes/guess-limit.js';
 import { deviceMatchRequest, roomPrincipal } from './device.js';
 import {
   createRoom,
@@ -28,22 +28,10 @@ import {
 
 export const prefix = '/';
 
-const joinLimiters = new WeakMap<
-  AppDeps,
-  {
-    ip: ReturnType<typeof createRateLimiter>;
-    codeAccount: ReturnType<typeof createRateLimiter>;
-  }
->();
+const guessLimits = new WeakMap<AppDeps, ReturnType<typeof createGuessLimit>>();
 
 export function setup(deps: AppDeps): void {
-  joinLimiters.set(deps, { ip: createRateLimiter(10), codeAccount: createRateLimiter(10) });
-}
-
-function joinLimiter(c: Context<ApiBindings>) {
-  const limiter = joinLimiters.get(c.get('deps'));
-  if (!limiter) throw new Error('rooms context used before setup');
-  return limiter;
+  guessLimits.set(deps, createGuessLimit());
 }
 
 /** Whether a room code belongs to an invitation that is still open. */
@@ -57,26 +45,12 @@ function isOpenCode(deps: AppDeps, code: string): boolean {
   return !!invitation && !invitation.revokedAt && Date.parse(invitation.expiresAt) > Date.now();
 }
 
-/**
- * Refuses a wrong room code, and after ten wrong ones in an hour every code from that address or account: a code is short
- * enough to guess, so guessing has to be slow. A right code counts nowhere. Nor does a link: nobody guesses its 128 bits (#3914).
- */
+/** A link counts nowhere: nobody guesses its 128 bits (#3914). */
 function requireRoomCode(c: Context<ApiBindings>, code: string): void {
-  const { ip, codeAccount } = joinLimiter(c);
-  const tries = [
-    { limit: ip, key: clientIp(c.req.raw.headers) },
-    { limit: codeAccount, key: roomPrincipal(c).userId },
-  ];
-  const spent = tries.filter(({ limit, key }) => limit.spent(key));
-  if (spent.length > 0) {
-    // The page names the time from which a code works again (#3958).
-    const resetAt = Math.max(...spent.map(({ limit, key }) => limit.resetAt(key) ?? 0));
-    const details = resetAt > 0 ? { resetsAt: new Date(resetAt).toISOString() } : undefined;
-    throw new HttpError(429, 'rate_limited', undefined, details);
-  }
-  if (isOpenCode(c.get('deps'), code)) return;
-  for (const { limit, key } of tries) limit(key);
-  throw new HttpError(410, 'invite_gone');
+  const find = guessLimits.get(c.get('deps'));
+  if (!find) throw new Error('rooms context used before setup');
+  const open = () => isOpenCode(c.get('deps'), code) || undefined;
+  find(c, roomPrincipal(c).userId, open, new HttpError(410, 'invite_gone'));
 }
 
 const invitationBody = z.object({ email: z.email().optional() }).strict();

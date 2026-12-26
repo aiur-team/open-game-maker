@@ -35,9 +35,10 @@ import { editorGallery } from './editor-gallery.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
 import { directCardJson, listedCardMedia } from '../artifacts/card-media.js';
 import { authorizedGameById } from './authorize.js';
+import { requirePlayLink } from './play-link.js';
 import { gameStats } from './stats.js';
 import { assertGameListable, listedGameResponse } from './listing.js';
-import { assignSlug, findGameBySlugOrId } from './slug.js';
+import { assignSlug } from './slug.js';
 import { CommitServiceRepoProvisioner } from './repo-provisioner.js';
 import { createBody, patchBody } from './write-inputs.js';
 import { attachDraftAtCreate, draftGame } from '../game-creation/steps.js';
@@ -352,23 +353,7 @@ const routes = new Hono<ApiBindings>()
   })
   // Every shareable `/play/<ref>` link lands here: the current slug, a slug the game has outgrown, or its id.
   .get('/games/resolve/:ref', (c) => {
-    const game = findGameBySlugOrId(c.get('deps').db, c.req.param('ref'));
-    if (!game) throw new HttpError(404, 'game_not_found');
-    if (game.delistedAt !== null) throw new HttpError(404, 'game_not_found');
-    const current = c.get('principal');
-    if (game.test && current.kind === 'anonymous') throw new HttpError(404, 'game_not_found');
-    if (game.releaseState === 'coming_soon' && current.kind === 'anonymous') throw new HttpError(403, 'coming_soon');
-    const principal = requirePrincipal(c, ['user']);
-    if (!mayReachTestGame(game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
-    requireAuthorization(
-      authorize(actorFromPrincipal(principal), 'game.play', {
-        ownerId: game.ownerId,
-        visibility: game.visibility,
-        releaseState: game.releaseState,
-        granted: hasGameGrant(c.get('deps').db, game.id, principal.userId),
-        gameAccess: getGameAccess(c.get('deps').db, game.id, principal.userId),
-      }),
-    );
+    const { game } = requirePlayLink(c, c.req.param('ref'));
     return c.json({ game: gameResponse(game, c.get('deps').db) });
   })
   .post('/games/:id/play', (c) => {

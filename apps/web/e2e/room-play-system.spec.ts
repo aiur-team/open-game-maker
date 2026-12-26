@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect as baseExpect, type Page } from '@playwright/test';
 
+import { derivedShortCode } from '../../../services/api/src/short-codes/codes';
 import { GRANT_SECRET, INTERNAL_SECRET, defaultTimings, startHarness } from '../../../services/rooms/test/helpers';
 import type { GameRoom } from '../../../services/rooms/src/game-room';
 import { forwardSystemApi, signIn, test, type System } from './support/auth-system';
@@ -108,7 +109,9 @@ async function exercisePublishedInvite(
   });
 
   await host.bringToFront();
-  await host.goto(`${gamePath}?mode=play`, { waitUntil: 'domcontentloaded' });
+  // The short link of the build that the game shows anyway.
+  await host.goto(`/test-game/build/${derivedShortCode(game.buildId)}?mode=play`, { waitUntil: 'domcontentloaded' });
+  await expect(host).toHaveURL((url) => url.pathname === gamePath && url.searchParams.get('build') === game.buildId);
   await expect(host.frameLocator('.game-frame iframe').locator('#canvas')).toHaveText('Bridge fixture', {
     timeout: 60_000,
   });
