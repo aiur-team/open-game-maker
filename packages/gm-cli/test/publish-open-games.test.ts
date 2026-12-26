@@ -14,8 +14,7 @@ import { expect, it } from 'vitest';
 import { RealBoundaryGate } from '../../../services/commit/src/publish-gate/gate.js';
 import { contextWith } from '../../../services/commit/test/helpers.js';
 import { committedGitTree, readGit } from '../../../services/commit/test/publish-gate/git-tree-fixture.js';
-import { legacyPublishRightsIssue } from '../src/legacy-publish-rights.js';
-import { committedSourceVerdict } from './publish-open-games-fixture.js';
+import { committedSourceVerdict, compatibilityBlocked, hostIndependent } from './publish-open-games-fixture.js';
 
 // eslint-disable-next-line no-restricted-properties -- These settings only configure the private integration fixture.
 const fixtureEnv = process.env;
@@ -27,22 +26,6 @@ const {
 const baselineGames = ['blobs', 'goblin-cellar', 'house-of-loki', 'restorebound'];
 // Exercise the technical profile false positive without importing account data into CI.
 const fixtureProfile = { name: 'Browser Profile', email: 'profile@example.invalid', addedBy: null, qaEmail: null };
-
-// Core CI has no host asset library; the merge host decides these when it verifies staging.
-const hostLibraryReasons = [
-  /^(?:host )?asset library verification is unavailable$/u,
-  /^asset inventory manifest is missing$/u,
-  /: source rights cannot be verified for t[12]:/u,
-  /: (?:the asset library cannot verify|.* has an ingredient the asset library cannot verify)/u,
-  /: rights grants are unavailable on this host/u,
-];
-
-function hostIndependent(verdict: BoundaryVerdict): BoundaryVerdict {
-  const reasons = verdict.reasons.filter(
-    ({ code, detail }) => code !== 'rights' || !hostLibraryReasons.some((pattern) => pattern.test(detail)),
-  );
-  return { allowed: reasons.length === 0, reasons };
-}
 
 function rightsDiagnostic(detail: string): string {
   if (detail === 'asset inventory manifest is missing') return 'inventory missing';
@@ -70,37 +53,12 @@ function finding({ code, path, detail }: BoundaryVerdict['reasons'][number], red
   return `${code}${file}${diagnostic}`;
 }
 
-function report(
-  label: string,
-  verdict: BoundaryVerdict | undefined,
-  redact = publicLogs === 'true',
-  legacyIssue?: string,
-): string[] {
+function report(label: string, verdict: BoundaryVerdict | undefined, redact = publicLogs === 'true'): string[] {
   if (!verdict) return [`${label}: no verdict`];
   return [
-    `${label}: ${verdict.allowed ? 'pass' : 'blocked'} (${verdict.reasons.length} reported findings)${
-      legacyIssue ? `; legacy rights allowed in CI only, publishing remains blocked: ${legacyIssue}` : ''
-    }`,
+    `${label}: ${verdict.allowed ? 'pass' : 'blocked'} (${verdict.reasons.length} reported findings)`,
     ...verdict.reasons.map((reason) => `  ${finding(reason, redact)}`),
   ];
-}
-
-function compatibilityBlocked(
-  repository: string,
-  slug: string,
-  localCode: number | undefined,
-  cli: BoundaryVerdict | undefined,
-  release: BoundaryVerdict | undefined,
-): boolean {
-  const cliLegacy = cli && legacyPublishRightsIssue(repository, slug, `games/${slug}`, cli);
-  const releaseLegacy = release && legacyPublishRightsIssue(repository, slug, `games/${slug}`, release);
-  return (
-    !cli ||
-    !((localCode === 0 && cli.allowed) || (localCode === 1 && cliLegacy)) ||
-    !((cli.allowed && cli.reasons.length === 0) || cliLegacy) ||
-    !release ||
-    !((release.allowed && release.reasons.length === 0) || releaseLegacy)
-  );
 }
 
 it('reports all findings while redacting private paths and free-text details from CI logs', () => {
@@ -120,16 +78,6 @@ it('reports all findings while redacting private paths and free-text details fro
     expect.stringMatching(/^ {2}rights file:[0-9a-f]{12}$/u),
   ]);
   expect(report('example hosted', verdict, false).join('\n')).toContain(`${JSON.stringify(path)} ${privateDetail}`);
-  const legacyReport = report(
-    'blobs hosted',
-    { allowed: false, reasons: [{ code: 'rights', path, detail: privateDetail }] },
-    true,
-    'https://github.com/its-everdred/open-games/issues/1961',
-  );
-  expect(legacyReport[0]).toContain(
-    'publishing remains blocked: https://github.com/its-everdred/open-games/issues/1961',
-  );
-  expect(legacyReport[1]).toMatch(/^ {2}rights file:[0-9a-f]{12}$/u);
   const categories = report(
     'blobs hosted',
     {
@@ -159,10 +107,13 @@ it('drops only host-library rights findings from the CI release verdict', () => 
     { code: 'rights', detail: `${id}: the asset library cannot verify t1:pack/coin@2.0. Try: re-register` },
     { code: 'rights', detail: `${id}: ${id} has an ingredient the asset library cannot verify: t1:pack/base@1.0` },
     { code: 'rights', detail: `${id}: rights grants are unavailable on this host. Try: ask a reviewer` },
+    { code: 'rights', detail: `t3:game/atlas: source ${id} fails provenance verification. Try: re-register` },
   ];
   expect(hostIndependent({ allowed: false, reasons: hostOnly })).toEqual({ allowed: true, reasons: [] });
   const kept: BoundaryVerdict['reasons'] = [
     { code: 'rights', detail: `${id}: source rights cannot be verified for t3:game/unknown` },
+    { code: 'rights', detail: `${id}: provenance is unresolved: the source frame is unknown` },
+    { code: 'rights', detail: `t3:game/atlas: ${id} rights do not allow style-reference` },
     { code: 'rights', path: 'design/ui/assets/coin.png', detail: 'library assets must be referenced, not vendored' },
     { code: 'rights', path: 'assets.inventory.json', detail: 'asset inventory mismatch with the host library' },
     { code: 'secret', path: 'src/a.ts', detail: 'asset library verification is unavailable' },
@@ -173,24 +124,18 @@ it('drops only host-library rights findings from the CI release verdict', () => 
   });
 });
 
-it('only exempts named games from rights-only CI findings', () => {
-  const rights: BoundaryVerdict = { allowed: false, reasons: [{ code: 'rights', detail: 'inventory missing' }] };
-  const mixed: BoundaryVerdict = {
-    allowed: false,
-    reasons: [...rights.reasons, { code: 'secret', detail: 'secret found' }],
-  };
-  for (const slug of ['blobs', 'restorebound']) {
-    expect(compatibilityBlocked('its-everdred/open-games', slug, 0, rights, rights)).toBe(true);
-    expect(compatibilityBlocked('its-everdred/open-games', slug, 1, rights, rights)).toBe(false);
-    expect(compatibilityBlocked('its-everdred/open-games', slug, 0, mixed, mixed)).toBe(true);
-    expect(compatibilityBlocked('other/games', slug, 0, rights, rights)).toBe(true);
+it('fails a game whose verdict is missing or refused', () => {
+  const pass: BoundaryVerdict = { allowed: true, reasons: [] };
+  const refused: BoundaryVerdict = { allowed: false, reasons: [{ code: 'rights', detail: 'inventory mismatch' }] };
+  expect(compatibilityBlocked(pass, pass)).toBe(false);
+  for (const failing of [undefined, refused]) {
+    expect(compatibilityBlocked(failing, pass)).toBe(true);
+    expect(compatibilityBlocked(pass, failing)).toBe(true);
   }
-  expect(compatibilityBlocked('its-everdred/open-games', 'other', 0, rights, rights)).toBe(true);
-  expect(compatibilityBlocked('its-everdred/open-games', 'blobs', 0, rights, undefined)).toBe(true);
 });
 
 it.skipIf(!gameCheckout)(
-  'checks host-independent source rules for active Open Games games and reports legacy rights exceptions',
+  'checks host-independent source rules for active Open Games games',
   async () => {
     const checkout = gameCheckout!;
     const { sha, tree, request } = committedGitTree(checkout, ref, 'games/');
@@ -223,23 +168,14 @@ it.skipIf(!gameCheckout)(
       const cli = localResult.status === 'fulfilled' ? localResult.value : undefined;
       const release = hostedResult.status === 'fulfilled' ? hostedResult.value : undefined;
       const hostIndependentRelease = release && hostIndependent(release);
-      const cliLegacy = cli && legacyPublishRightsIssue(repository, slug, `games/${slug}`, cli);
-      const releaseLegacy =
-        hostIndependentRelease && legacyPublishRightsIssue(repository, slug, `games/${slug}`, hostIndependentRelease);
       results.push(
-        ...report(`${slug} CLI source`, cli, undefined, cliLegacy),
-        ...report(`${slug} hosted`, release, undefined, releaseLegacy),
+        ...report(`${slug} CLI source`, cli),
+        ...report(`${slug} hosted`, release),
         `${slug} hosted without host-library findings: ${
           hostIndependentRelease ? `${hostIndependentRelease.reasons.length} findings` : 'no verdict'
         }`,
       );
-      blocked ||= compatibilityBlocked(
-        repository,
-        slug,
-        cli ? (cli.allowed ? 0 : 1) : undefined,
-        cli,
-        hostIndependentRelease,
-      );
+      blocked ||= compatibilityBlocked(cli, hostIndependentRelease);
     }
     const result = `Open Games ${sha}\nHost asset stores are unavailable in core CI; the merge host verifies staging.\n${results.join('\n')}`;
     if (blocked) throw new Error(result);

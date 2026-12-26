@@ -10,12 +10,12 @@ import { expect, it } from 'vitest';
 import { RealBoundaryGate } from '../../../services/commit/src/publish-gate/gate.js';
 import { contextWith } from '../../../services/commit/test/helpers.js';
 import { committedGitTree } from '../../../services/commit/test/publish-gate/git-tree-fixture.js';
-import { legacyPublishRightsIssue } from '../src/legacy-publish-rights.js';
 import { gm, tempDir } from './helpers.js';
 import { git } from './publish-game-fixture.js';
+import { compatibilityBlocked, hostIndependent } from './publish-open-games-fixture.js';
 
 function fixture(slug: string, repository = 'its-everdred/open-games') {
-  const root = tempDir('legacy-rights-');
+  const root = tempDir('asset-rights-');
   const repo = join(root, 'repo');
   const game = join(repo, 'games', slug);
   const data = join(root, 'data');
@@ -75,11 +75,11 @@ function fixture(slug: string, repository = 'its-everdred/open-games') {
 }
 
 it.each(['blobs', 'restorebound'])(
-  'refuses the same legacy rights findings as hosted publication for Open Games %s',
+  'refuses the same rights findings as hosted publication for Open Games %s',
   async (slug) => {
-    const legacy = fixture(slug);
-    legacy.commit();
-    const result = await legacy.check(['--json']);
+    const subject = fixture(slug);
+    subject.commit();
+    const result = await subject.check(['--json']);
     const verdict = BoundaryVerdict.parse(JSON.parse(result.out[0]!));
     expect(result.code).toBe(1);
     expect(verdict.allowed).toBe(false);
@@ -87,7 +87,7 @@ it.each(['blobs', 'restorebound'])(
       expect.objectContaining({ code: 'rights', detail: 'asset inventory manifest is missing' }),
     );
     expect(result.err).toEqual([]);
-    const human = await legacy.check();
+    const human = await subject.check();
     expect(human.code).toBe(1);
     expect(human.err.join('\n')).toContain('asset inventory manifest is missing');
 
@@ -103,9 +103,9 @@ it.each(['blobs', 'restorebound'])(
     namesake.commit();
     expect((await namesake.check()).code).toBe(1);
 
-    writeFileSync(join(legacy.game, 'secret.txt'), `ghp_${'x'.repeat(25)}\n`);
-    legacy.commit();
-    const mixed = await legacy.check(['--json']);
+    writeFileSync(join(subject.game, 'secret.txt'), `ghp_${'x'.repeat(25)}\n`);
+    subject.commit();
+    const mixed = await subject.check(['--json']);
     expect(mixed.code).toBe(1);
     expect(BoundaryVerdict.parse(JSON.parse(mixed.out[0]!)).reasons).toContainEqual(
       expect.objectContaining({ code: 'secret' }),
@@ -114,25 +114,25 @@ it.each(['blobs', 'restorebound'])(
 );
 
 it.each(['blobs', 'restorebound'])('still refuses hosted publication of %s on an inventory mismatch', async (slug) => {
-  const legacy = fixture(slug);
-  const library = join(legacy.root, 'library');
+  const subject = fixture(slug);
+  const library = join(subject.root, 'library');
   mkdirSync(library);
   writeFileSync(join(library, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
-  writeFileSync(join(legacy.game, 'assets.inventory.json'), await createLibraryInventory(library, []));
-  legacy.commit();
+  writeFileSync(join(subject.game, 'assets.inventory.json'), await createLibraryInventory(library, []));
+  subject.commit();
   const added = join(library, 'packs', 'uncarded', '1', 'extracted');
   mkdirSync(added, { recursive: true });
   writeFileSync(join(added, 'pack.json'), 'changed library');
-  writeFileSync(join(legacy.envDir, 'ogm-commit.env'), `OGM_DATA_DIR=${legacy.data}\nOGM_ASSETS_ROOT=${library}\n`);
+  writeFileSync(join(subject.envDir, 'ogm-commit.env'), `OGM_DATA_DIR=${subject.data}\nOGM_ASSETS_ROOT=${library}\n`);
 
-  const result = await legacy.check(['--json'], { OGM_ASSETS_ROOT: library });
+  const result = await subject.check(['--json'], { OGM_ASSETS_ROOT: library });
   expect(result.code, result.err.join('\n')).toBe(1);
   expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!)).reasons).toContainEqual(
     expect.objectContaining({ code: 'rights', detail: 'asset inventory mismatch with the host library' }),
   );
   expect(result.err).toEqual([]);
 
-  const { sha, request } = committedGitTree(legacy.repo, 'HEAD', 'games/');
+  const { sha, request } = committedGitTree(subject.repo, 'HEAD', 'games/');
   const gate = new RealBoundaryGate({
     app: contextWith(request).app,
     api: { activeRepositories: async () => [], piiTerms: async () => [] },
@@ -153,9 +153,9 @@ it.each(['blobs', 'restorebound'])('still refuses hosted publication of %s on an
 });
 
 it.each(['blobs', 'restorebound'])(
-  'reports an ungranted agent-made asset in %s as a legacy rights finding, but publish and the hosted gate refuse it',
+  'refuses an ungranted agent-made asset in %s at publish and the hosted gate',
   async (slug) => {
-    const legacy = fixture(slug);
+    const subject = fixture(slug);
     const bytes = 'agent-made token';
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const receipt = {
@@ -168,8 +168,8 @@ it.each(['blobs', 'restorebound'])(
       inputs: [],
       lineage: 'complete' as const,
     };
-    writeFileSync(join(legacy.game, 'art', 'token.png'), bytes);
-    const lock = JSON.parse(readFileSync(join(legacy.game, 'assets.lock.json'), 'utf8'));
+    writeFileSync(join(subject.game, 'art', 'token.png'), bytes);
+    const lock = JSON.parse(readFileSync(join(subject.game, 'assets.lock.json'), 'utf8'));
     lock.assets = [
       {
         ...lock.assets[0],
@@ -180,15 +180,15 @@ it.each(['blobs', 'restorebound'])(
         provenance: { receipt, digest: provenanceRecordDigest(receipt), license_source: 'default', status: 'asserted' },
       },
     ];
-    writeFileSync(join(legacy.game, 'assets.lock.json'), JSON.stringify(lock));
-    rmSync(join(legacy.game, 'art', 'asset.txt'));
-    legacy.commit();
+    writeFileSync(join(subject.game, 'assets.lock.json'), JSON.stringify(lock));
+    rmSync(join(subject.game, 'art', 'asset.txt'));
+    subject.commit();
     const ungranted = expect.objectContaining({
       code: 'rights',
       detail: expect.stringContaining(`t3:${slug}/art/token: rights grants are unavailable on this host`),
     });
 
-    const result = await legacy.check(['--json']);
+    const result = await subject.check(['--json']);
     expect(result.code).toBe(1);
     const verdict = BoundaryVerdict.parse(JSON.parse(result.out[0]!));
     expect(verdict.reasons).toContainEqual(ungranted);
@@ -196,12 +196,7 @@ it.each(['blobs', 'restorebound'])(
     expect(verdict.reasons).toContainEqual(
       expect.objectContaining({ detail: expect.stringContaining(`provenance-grants/${slug}.json`) }),
     );
-    // Compatibility CI reports the rights-only finding against the migration issue instead of failing.
-    expect(legacyPublishRightsIssue('its-everdred/open-games', slug, `games/${slug}`, verdict)).toBe(
-      'https://github.com/its-everdred/open-games/issues/1961',
-    );
-
-    const { sha, request } = committedGitTree(legacy.repo, 'HEAD', 'games/');
+    const { sha, request } = committedGitTree(subject.repo, 'HEAD', 'games/');
     const gate = new RealBoundaryGate({
       app: contextWith(request).app,
       api: { activeRepositories: async () => [], piiTerms: async () => [] },
@@ -218,3 +213,47 @@ it.each(['blobs', 'restorebound'])(
     expect(hosted.reasons).toContainEqual(ungranted);
   },
 );
+
+// Core CI has no host library, so it must refuse these from the committed game alone (open-games#1961).
+it.each(
+  ['blobs', 'restorebound'].flatMap((slug) => [
+    { slug, mutation: 'unresolved derivative', detail: 'source rights cannot be verified for t3:game/art/unknown' },
+    { slug, mutation: 'unregistered file', detail: 'asset bytes are not in assets.lock.json' },
+  ]),
+)('fails Open Games CI for $slug with an $mutation', async ({ slug, mutation, detail }) => {
+  const subject = fixture(slug);
+  const releaseVerdict = async () => {
+    subject.commit();
+    const { sha, request } = committedGitTree(subject.repo, 'HEAD', 'games/');
+    const gate = new RealBoundaryGate({
+      app: contextWith(request).app,
+      api: { activeRepositories: async () => [], piiTerms: async () => [] },
+      blocklist: { load: async () => new Set() },
+    });
+    const release = await gate.evaluate({
+      kind: 'release',
+      gameId: slug,
+      repository: { owner: 'its-everdred', name: 'open-games', visibility: 'private' },
+      sha,
+      gamePath: `games/${slug}`,
+    });
+    return hostIndependent(release);
+  };
+  const clean = await releaseVerdict();
+  expect(clean).toEqual({ allowed: true, reasons: [] });
+
+  if (mutation === 'unregistered file') {
+    mkdirSync(join(subject.game, 'assets'));
+    writeFileSync(join(subject.game, 'assets', 'extra.png'), 'unregistered');
+  } else {
+    const path = join(subject.game, 'assets.lock.json');
+    const lock = JSON.parse(readFileSync(path, 'utf8'));
+    lock.assets[0].derived_from = ['t3:game/art/unknown'];
+    writeFileSync(path, JSON.stringify(lock));
+  }
+  const release = await releaseVerdict();
+  expect(release.reasons).toContainEqual(expect.objectContaining({ detail: expect.stringContaining(detail) }));
+  // The source half passes here so only the rights finding can fail CI.
+  expect(compatibilityBlocked({ allowed: true, reasons: [] }, clean)).toBe(false);
+  expect(compatibilityBlocked({ allowed: true, reasons: [] }, release)).toBe(true);
+});
