@@ -1,5 +1,12 @@
 import { createElement } from 'react';
-import { createBrowserRouter, createPath, matchRoutes, type RouteObject } from 'react-router';
+import {
+  createBrowserRouter,
+  createPath,
+  matchRoutes,
+  type RouteObject,
+  type RouterNavigateOptions,
+  type To,
+} from 'react-router';
 
 import { keepConversationInHistory } from '../features/build-chat/conversation-history';
 import { markAppLoaded, titleShown } from '../lib/title-start';
@@ -20,7 +27,7 @@ export async function createAppRouter(load = loadRoutes, leave = (url: string) =
     markAppLoaded();
     // Without its bundle the screen says so and offers a reload, never a blank page.
     const failed: RouteObject[] = [{ path: '*', element: createElement(RouteCrash) }];
-    return keepConversationInHistory(createBrowserRouter(await load().catch(() => failed)));
+    return ignoreLeftScreens(keepConversationInHistory(createBrowserRouter(await load().catch(() => failed))));
   }
 
   let added: Promise<void> | undefined;
@@ -42,5 +49,21 @@ export async function createAppRouter(load = loadRoutes, leave = (url: string) =
       }),
   });
   void titleShown.then(addScreens).then(markAppLoaded, markAppLoaded);
-  return keepConversationInHistory(router);
+  return ignoreLeftScreens(keepConversationInHistory(router));
+}
+
+/**
+ * On a slow device the old screen still stands while the next one is prepared. A late change of its own search, such as
+ * the game the list chooses first, would then replace the search of the page the player went to.
+ */
+function ignoreLeftScreens(router: AppRouter): AppRouter {
+  const navigate = router.navigate;
+  router.navigate = ((to: number | To | null, options?: RouterNavigateOptions) => {
+    if (typeof to === 'number') return navigate(to);
+    const from = options?.fromRouteId;
+    const left = from !== undefined && !router.state.matches.some(({ route }) => route.id === from);
+    if (left && typeof to === 'string' && to.startsWith('?')) return Promise.resolve();
+    return navigate(to, options);
+  }) as AppRouter['navigate'];
+  return router;
 }
