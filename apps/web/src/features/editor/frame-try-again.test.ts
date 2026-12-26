@@ -66,9 +66,9 @@ describe('a game that is still running', () => {
     expect(shown()).toMatchObject({ bridgeState: 'ready', manifest });
     vi.advanceTimersByTime(limit - 1);
     expect(shown().bridgeState).toBe('ready');
-    // Silent again: the guess is as good as before.
+    // Silent again, and no load progress since: the room's answer no longer holds the screen.
     vi.advanceTimersByTime(1);
-    expect(shown().errorCode).toBe(code);
+    expect(shown().errorCode).toBe('load-no-progress');
   });
 
   it('takes back a stall when files arrive again after a break in the connection', () => {

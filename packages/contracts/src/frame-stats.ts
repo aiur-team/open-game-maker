@@ -24,6 +24,8 @@ export const FrameStatsSchema = z
     buildId: z.string().regex(/^build_[0-7][0-9A-HJKMNP-TV-Z]{25}$/),
     /** 1 in the first summary of a session that began less than 30 s after play stopped with no leave, else 0. */
     reloadedMidMatch: z.number().int().min(0).max(10).optional(),
+    /** Times the app reloaded a game frame whose loading had stopped, reported once; left out when none. */
+    loadRestarts: z.number().int().min(1).max(10).optional(),
   })
   .strict();
 export type FrameStats = z.infer<typeof FrameStatsSchema>;

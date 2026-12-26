@@ -123,6 +123,8 @@ export function queryReleases(db: Db, gameId: string, range: AnalyticsRange) {
 type FrameGroup = Pick<FrameStats, 'buildId' | 'deviceKind' | 'buckets' | 'worstMs'> & {
   /** Sessions the system reloaded mid-play (a summary from an app before the count adds none). */
   reloads: number;
+  /** Frames the app reloaded because their loading had stopped. */
+  loadRestarts: number;
   env: string;
   releaseId: string | null;
   reports: number;
@@ -147,7 +149,7 @@ export function queryFrames(db: Db, gameId: string, range: AnalyticsRange) {
   for (const event of events) {
     const stats = FrameStatsSchema.safeParse(JSON.parse(event.propsJson));
     if (!stats.success) continue;
-    const { buildId, deviceKind, buckets, worstMs, reloadedMidMatch = 0 } = stats.data;
+    const { buildId, deviceKind, buckets, worstMs, reloadedMidMatch = 0, loadRestarts = 0 } = stats.data;
     const key = `${event.env}\u0000${buildId}\u0000${deviceKind}`;
     const group = groups.get(key) ?? {
       buildId,
@@ -159,12 +161,14 @@ export function queryFrames(db: Db, gameId: string, range: AnalyticsRange) {
       buckets: buckets.map(() => 0),
       worstMs: 0,
       reloads: 0,
+      loadRestarts: 0,
     };
     group.reports += 1;
     group.sessions.add(event.sessionId);
     buckets.forEach((count, index) => (group.buckets[index]! += count));
     group.worstMs = Math.max(group.worstMs, worstMs);
     group.reloads += reloadedMidMatch;
+    group.loadRestarts += loadRestarts;
     groups.set(key, group);
   }
   return [...groups.values()].map(({ sessions, ...group }) => ({ ...group, sessions: sessions.size }));

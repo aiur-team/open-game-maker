@@ -49,6 +49,8 @@ type CreatorPlayEventsInput = {
   /** The running build; without it no frame timing is sent. */
   buildId?: string;
   principalScope?: string;
+  /** Automatic reloads of a stalled load so far in this visit; each is reported once. */
+  loadRestarts?: number;
 };
 
 export function useCreatorPlayEvents({
@@ -59,12 +61,16 @@ export function useCreatorPlayEvents({
   build,
   buildId,
   principalScope,
+  loadRestarts = 0,
 }: CreatorPlayEventsInput) {
   const currentPrincipal = useRef(principalScope);
   currentPrincipal.current = principalScope;
   // A rebuild changes the build mid-session; the session goes on and later summaries name the new build.
   const currentBuild = useRef(buildId);
   currentBuild.current = buildId;
+  // Outlives a session: the reload replaces the frame, so the next session's summary usually reports it.
+  const restarts = useRef({ seen: 0, sent: 0 });
+  restarts.current.seen = loadRestarts;
 
   useEffect(() => {
     if (!frame || !gameId || !branchId || !principalScope || !StableIdSchema.safeParse(branchId).success) return;
@@ -83,6 +89,8 @@ export function useCreatorPlayEvents({
       if (!frames || !timedBuild || timedBuild === NO_BUILD_ID) return;
       const box = document.querySelector('iframe[title="Game"]')?.getBoundingClientRect();
       const reloads = marker.take();
+      const restarted = Math.min(10, restarts.current.seen - restarts.current.sent);
+      restarts.current.sent = restarts.current.seen;
       // Sizes to 10 px: enough to tell screens apart, too coarse to single out a device.
       const props = {
         ...frames,
@@ -93,6 +101,7 @@ export function useCreatorPlayEvents({
         buildId: timedBuild,
         // Only when there is one, so an API from before the field still takes the summary.
         ...(reloads > 0 ? { reloadedMidMatch: reloads } : {}),
+        ...(restarted > 0 ? { loadRestarts: restarted } : {}),
       } satisfies FrameStats;
       enqueue({ name: 'frame_stats', props });
     };

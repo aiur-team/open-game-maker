@@ -1,4 +1,6 @@
 import { startupTimer } from './frame-startup-timer';
+import { frameRenderInfo } from './frame-render-info';
+import { loadWatchdog } from './load-watchdog';
 import {
   createGameFrame,
   parseReplay,
@@ -283,6 +285,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let textEntryOpen = false;
   const loadStallTimer = startupTimer(() => textEntryOpen);
   const firstFrameTimer = startupTimer(() => textEntryOpen);
+  // No load progress while shown and online, whatever else the frame says. A stall guessed from silence goes first;
+  // should other traffic take it back, this looks again a window later.
+  const loadWatch = loadWatchdog(
+    () => {
+      if (disposed || current.bridgeState === 'error') return disposed || !current.errorCode?.endsWith('-stalled');
+      loadStallTimer.clear();
+      firstFrameTimer.clear();
+      current = { ...current, bridgeState: 'error', error: 'load-no-progress', errorCode: 'load-no-progress' };
+      publish();
+      return true;
+    },
+    () => (current.firstFrame ? undefined : current.load?.done ? 60_000 : 20_000),
+  );
   let expectsFirstFrame = false;
   let lastLoadProgress: GameLoadProgress | undefined;
   const mountedAt = performance.now();
@@ -434,6 +449,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       load: loadObserved ? current.load : { phase: 'ready', loaded: 0, total: 0, done: true },
     };
     armFirstFrameTimer(current.load?.done ? 60_000 : 20_000); // no load reported counts as done
+    loadWatch.progress();
     emitRoomMessage('ready', { protocol: SDK_PROTOCOL, manifest, marks });
     publish();
     void switchLive();
@@ -588,9 +604,13 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             if (signOfLife()) finish();
           });
       },
-      onLoad: handleLoad,
+      onLoad: (event) => {
+        handleLoad(event);
+        loadWatch.progress();
+      },
       onAssetProgress: (opening) => {
         if (!signOfLife() || loadObserved) return;
+        if (opening > (current.opening ?? 0)) loadWatch.progress();
         current = { ...current, opening: Math.max(opening, current.opening ?? 0) };
         publish();
       },
@@ -943,28 +963,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       const send = frame.send as (type: Exclude<HostToGame['t'], 'hello'>, payload: unknown) => void;
       pauses.relay(send, message.t, message.payload);
     },
-    netInfo: (timeoutMs = 1_000) =>
-      new Promise((resolve) => {
-        if (disposed) {
-          resolve(undefined);
-          return;
-        }
-        if (frame.request === undefined) {
-          resolve(undefined);
-          return;
-        }
-        const timer = setTimeout(() => resolve(undefined), timeoutMs);
-        void frame
-          .request('test.renderInfo', {})
-          .then((reply: unknown) => {
-            clearTimeout(timer);
-            resolve(reply);
-          })
-          .catch(() => {
-            clearTimeout(timer);
-            resolve(undefined);
-          });
-      }),
+    netInfo: (timeoutMs = 1_000) => (disposed ? Promise.resolve(undefined) : frameRenderInfo(frame, timeoutMs)),
     captureStill: async (...asked) => (disposed ? undefined : frame.captureStill?.(...asked)),
     onSaveWrite: (callback) => {
       startupWriteWindow = false;
@@ -993,6 +992,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       cancelStartupRestore?.();
       loadStallTimer.clear();
       firstFrameTimer.clear();
+      loadWatch.stop();
       pauseKeys?.stop();
       saveLoadErrors.clear();
       arenaErrors.clear();
