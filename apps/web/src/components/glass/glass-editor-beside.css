@@ -23,6 +23,10 @@
   .edit-workspace > .edit-workspace-chat:not(.library-composer, [hidden]) ~ .ogm-board.ev .rp {
     width: var(--edit-panel-width);
   }
+  /* At 300px a chip such as Targeting would end under the gear, so the chips wrap. */
+  .edit-workspace > .edit-workspace-chat:not(.library-composer, [hidden]) ~ .ogm-board.ev .rp .chiprow .ab-facets {
+    flex-wrap: wrap;
+  }
   .edit-workspace:has(> .edit-workspace-chat:not(.library-composer, [hidden])):has([data-editor-nav='right'])
     .game-stage {
     align-self: flex-start;

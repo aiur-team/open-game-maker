@@ -1,0 +1,7 @@
+/* WebKit (the one engine with the prefixed property) can draw a pane unblurred over a game or a card (#4246), so
+   there the strong fill alone must hide what is behind. */
+@supports (-webkit-backdrop-filter: none) {
+  .ogm-glass-pane.ogm-strong {
+    background: rgb(from var(--ogm-glass-fill-strong) r g b / 1);
+  }
+}
