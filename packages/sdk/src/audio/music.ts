@@ -1,5 +1,5 @@
 import type { SampleBank } from './samples.js';
-import { MusicStream, streamStartTime } from './stream.js';
+import { MusicStream, streamStartTime, type StreamVoice } from './stream.js';
 
 export interface MusicOptions {
   fade?: number;
@@ -67,13 +67,18 @@ export class MusicPlayer {
   }
 
   private async start(stems: MusicStem[], options: MusicOptions, key: string, generation: number): Promise<void> {
-    const loaded = await Promise.all(stems.map(async (stem) => ({ stem, music: await this.bank.loadMusic(stem.id) })));
+    const { fade = 1.2, vol = 1, loop } = options;
+    const loaded = await Promise.all(
+      stems.map(async (stem) => ({
+        stem,
+        music: await this.load(stem.id, loop && this.introDone.has(stem.id) ? loop[0] : 0, loop),
+      })),
+    );
     if (generation !== this.generation || this.context.state !== 'running') return;
 
-    const { fade = 1.2, vol = 1, loop } = options;
     const tracks: Track[] = [];
     // Stems belong together: when one is a stream, all start with it.
-    const at = loaded.some(({ music }) => music instanceof MusicStream) ? streamStartTime(this.context) : 0;
+    const at = loaded.some(({ music }) => music && 'start' in music) ? streamStartTime(this.context) : 0;
     for (const { stem, music } of loaded) {
       if (!music) continue;
       const gain = this.context.createGain();
@@ -84,17 +89,24 @@ export class MusicPlayer {
         panner.pan.value = Math.max(-1, Math.min(1, stem.pan));
         gain.connect(panner).connect(this.bus);
       } else gain.connect(this.bus);
-      const offset = loop && this.introDone.has(stem.id) ? loop[0] : 0;
-      const source =
-        music instanceof MusicStream
-          ? music.start(this.context, gain, { at, offset, ...(loop ? { loop } : {}) })
-          : this.playWhole(music, gain, at, offset, loop);
+      let source: Track['source'];
+      if ('start' in music) {
+        music.start(gain, at);
+        source = music;
+      } else source = this.playWhole(music, gain, at, loop && this.introDone.has(stem.id) ? loop[0] : 0, loop);
       this.introDone.add(stem.id);
       tracks.push({ name: stem.id, source, gain });
     }
     if (tracks.length === 0) return;
     this.current = tracks;
     this.currentKey = key;
+  }
+
+  /** A long track with its first piece decoded, or a whole one. */
+  private async load(id: string, offset: number, loop?: [number, number]): Promise<StreamVoice | AudioBuffer | null> {
+    const music = await this.bank.loadMusic(id);
+    if (!(music instanceof MusicStream)) return music;
+    return music.prepare(this.context, { offset, ...(loop ? { loop } : {}) }).catch(() => this.bank.load(id));
   }
 
   private playWhole(

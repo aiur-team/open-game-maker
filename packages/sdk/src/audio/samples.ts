@@ -40,7 +40,10 @@ export class SampleBank {
     let stream = this.streams.get(id);
     if (!stream) {
       // A failure shows in load(), which also reports it.
-      stream = (loader?.bytes ? loader.bytes(id) : this.fetchBytes(id)).then(MusicStream.open).catch(() => null);
+      stream = Promise.resolve()
+        .then(() => (loader?.bytes ? loader.bytes(id) : this.fetchBytes(id)))
+        .then(MusicStream.open)
+        .catch(() => null);
       this.streams.set(id, stream);
     }
     return (await stream) ?? this.load(id);

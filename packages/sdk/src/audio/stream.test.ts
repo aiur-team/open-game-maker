@@ -1,8 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createAudio } from './index.js';
 import { indexMp3 } from './mp3.js';
 import { MusicStream } from './stream.js';
-import { FakeAudioBuffer, FakeAudioContext, FakeGainNode } from './test/fake-audio.js';
+import {
+  FakeAudioBuffer,
+  FakeAudioContext,
+  FakeGainNode,
+  FakeWindow,
+  asWindow,
+  contextConstructor,
+} from './test/fake-audio.js';
 
 const RATE = 48_000;
 const SAMPLES = 1152;
@@ -82,34 +90,38 @@ describe('cutting an MP3', () => {
   });
 });
 
-describe('playing a stream', () => {
-  /** Play for a while and return what was heard: one array per context sample, from the first start on. */
-  async function heard(context: Context, until: number): Promise<void> {
-    while (context.currentTime < until) {
-      await vi.advanceTimersByTimeAsync(500);
-      context.currentTime += 0.5;
-    }
+/** Let the context play until then. */
+async function heard(context: Context, until: number): Promise<void> {
+  while (context.currentTime < until) {
+    await vi.advanceTimersByTimeAsync(500);
+    context.currentTime += 0.5;
   }
-  function render(context: Context): { origin: number; sound: Float32Array } {
-    const starts = context.sources.map((source) => source.starts[0]![0]);
-    const origin = starts[0]!;
-    const last = context.sources.at(-1)!;
-    const sound = new Float32Array(Math.round((starts.at(-1)! - origin) * RATE) + last.buffer!.length);
-    context.sources.forEach((source, index) => {
-      const at = Math.round((starts[index]! - origin) * RATE);
-      const piece = source.buffer!.channels[0]!;
-      for (let i = 0; i < piece.length; i += 1) sound[at + i]! += piece[i]!;
-    });
-    return { origin, sound };
-  }
-  const play = (context: Context, stream: MusicStream, options = {}) =>
-    stream.start(context as unknown as AudioContext, new FakeGainNode() as unknown as AudioNode, options);
+}
+/** What was heard: one value per context sample, from the first start on. */
+function render(context: Context): { origin: number; sound: Float32Array } {
+  const starts = context.sources.map((source) => source.starts[0]![0]);
+  const origin = starts[0]!;
+  const last = context.sources.at(-1)!;
+  const sound = new Float32Array(Math.round((starts.at(-1)! - origin) * RATE) + last.buffer!.length);
+  context.sources.forEach((source, index) => {
+    const at = Math.round((starts[index]! - origin) * RATE);
+    const piece = source.buffer!.channels[0]!;
+    for (let i = 0; i < piece.length; i += 1) sound[at + i]! += piece[i]!;
+  });
+  return { origin, sound };
+}
+async function play(context: Context, stream: MusicStream, options = {}) {
+  const voice = await stream.prepare(context as unknown as AudioContext, options);
+  voice.start(new FakeGainNode() as unknown as AudioNode);
+  return voice;
+}
 
+describe('playing a stream', () => {
   for (const lost of [0, 1])
     it(`plays every sample in order across its seams (decoder that drops ${lost} frames)`, async () => {
       const context = new Context();
       context.lost = lost;
-      play(context, MusicStream.open(mp3(seconds(60)))!);
+      await play(context, MusicStream.open(mp3(seconds(60)))!);
       await heard(context, 30);
       const { sound } = render(context);
       const start = 576 + 529;
@@ -120,7 +132,7 @@ describe('playing a stream', () => {
 
   it('goes from the end of the loop to its start without a gap', async () => {
     const context = new Context();
-    play(context, MusicStream.open(mp3(seconds(60)))!, { loop: [10, 24] });
+    await play(context, MusicStream.open(mp3(seconds(60)))!, { loop: [10, 24] });
     await heard(context, 50);
     const { sound } = render(context);
     const start = 576 + 529;
@@ -135,7 +147,7 @@ describe('playing a stream', () => {
 
   it('starts with a small piece, stays ahead and never holds more than a few pieces', async () => {
     const context = new Context();
-    play(context, MusicStream.open(mp3(seconds(300)))!);
+    await play(context, MusicStream.open(mp3(seconds(300)))!);
     await vi.advanceTimersByTimeAsync(0);
     expect(context.decodes[0]).toBeLessThan(seconds(5));
     for (let time = context.currentTime; time < 120; time += 0.5) {
@@ -154,7 +166,7 @@ describe('playing a stream', () => {
 
   it('decodes nothing while the context stands still, and goes on where it was', async () => {
     const context = new Context();
-    play(context, MusicStream.open(mp3(seconds(300)))!);
+    await play(context, MusicStream.open(mp3(seconds(300)))!);
     await heard(context, 10);
     const pieces = context.sources.length;
     await vi.advanceTimersByTimeAsync(600_000);
@@ -166,7 +178,7 @@ describe('playing a stream', () => {
 
   it('continues from the same place when decoding fell behind', async () => {
     const context = new Context();
-    play(context, MusicStream.open(mp3(seconds(300)))!);
+    await play(context, MusicStream.open(mp3(seconds(300)))!);
     await vi.advanceTimersByTimeAsync(0);
     context.currentTime += 100;
     await heard(context, 130);
@@ -179,12 +191,76 @@ describe('playing a stream', () => {
 
   it('stops every piece at the given time and decodes no more', async () => {
     const context = new Context();
-    const voice = play(context, MusicStream.open(mp3(seconds(300)))!);
+    const voice = await play(context, MusicStream.open(mp3(seconds(300)))!);
     await vi.advanceTimersByTimeAsync(0);
     voice.stop(context.currentTime + 2.4);
     const pieces = context.sources.length;
     await heard(context, 60);
     expect(context.sources).toHaveLength(pieces);
     for (const source of context.sources) expect(source.stops).toEqual([6.4]);
+  });
+});
+
+describe('music that is a stream', () => {
+  function setup() {
+    const context = new Context();
+    context.state = 'running';
+    const files: Record<string, ArrayBuffer> = { long: mp3(seconds(60)), other: mp3(seconds(90)) };
+    const warn = vi.fn();
+    const loader = {
+      audio: vi.fn(async (id: string) => {
+        if (!files[id]) throw new Error(`no ${id}`);
+        return new FakeAudioBuffer() as unknown as AudioBuffer;
+      }),
+      bytes(id: string): Promise<ArrayBuffer> {
+        if (!files[id]) throw new Error(`no ${id}`);
+        return Promise.resolve(files[id]);
+      },
+    };
+    const audio = createAudio({
+      rng: () => 0.5,
+      loader,
+      logger: { warn },
+      win: asWindow(new FakeWindow()),
+      AudioContextCtor: contextConstructor(context),
+    });
+    return { audio, context, loader, warn };
+  }
+
+  it('is never decoded whole', async () => {
+    const { audio, context, loader } = setup();
+    audio.music('long');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(context.sources.length).toBeGreaterThan(0);
+    expect(loader.audio).not.toHaveBeenCalled();
+    expect(Math.max(...context.decodes)).toBeLessThan(seconds(20));
+  });
+
+  it('starts stems together, however long each first piece takes, and plays on without a missing one', async () => {
+    const { audio, context, warn } = setup();
+    const decode = context.decodeAudioData.bind(context);
+    let slow = 0;
+    context.decodeAudioData = async (bytes) => {
+      const wait = (slow += 300);
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      context.currentTime += 0.3;
+      return decode(bytes);
+    };
+    audio.musicStems([{ id: 'long' }, { id: 'missing' }, { id: 'other' }]);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(context.sources).toHaveLength(2);
+    const [first, second] = context.sources.map((source) => source.starts[0]![0]);
+    expect(first).toBe(second);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('is decoded whole after all when the browser refuses a piece', async () => {
+    const { audio, context, loader } = setup();
+    context.decodeAudioData = () => Promise.reject(new Error('refused'));
+    audio.music('long');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(loader.audio).toHaveBeenCalledWith('long');
+    expect(context.sources).toHaveLength(1);
+    expect(context.sources[0]!.loop).toBe(true);
   });
 });

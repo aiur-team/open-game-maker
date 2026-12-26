@@ -25,9 +25,7 @@ const EDGE_SECONDS = 0.005;
 const START_LEAD = 0.02;
 const MIRRORED_START_LEAD = 0.25;
 
-export interface StreamStart {
-  /** Context time of the first sample. */
-  at?: number;
+export interface StreamOptions {
   /** Seconds into the track. */
   offset?: number;
   /** Without one the whole track loops. */
@@ -35,10 +33,12 @@ export interface StreamStart {
 }
 
 export interface StreamVoice {
+  /** Call it once. Without a time it starts as soon as it can. */
+  start(output: AudioNode, at?: number): void;
   stop(at?: number): void;
 }
 
-/** The soonest a stream can start: pass it to several streams that belong together. */
+/** The soonest a prepared stream can start: pass it to several streams that belong together. */
 export function streamStartTime(context: BaseAudioContext): number {
   const mirrored = Reflect.get(globalThis, '__ogmAudioOutput') === true;
   return context.currentTime + (mirrored ? MIRRORED_START_LEAD : START_LEAD);
@@ -60,8 +60,11 @@ export class MusicStream {
     return index && index.length / index.sampleRate >= MIN_SECONDS ? new MusicStream(bytes, index) : null;
   }
 
-  start(context: BaseAudioContext, output: AudioNode, options: StreamStart = {}): StreamVoice {
-    return new Voice(this, context, output, options);
+  /** Decode the first piece, so that the start can be timed. Rejects when the browser cannot decode it. */
+  async prepare(context: BaseAudioContext, options: StreamOptions = {}): Promise<StreamVoice> {
+    const voice = new Voice(this, context, options);
+    await voice.prepare();
+    return voice;
   }
 
   /** Samples `from` to `to` of the track at the context's rate, in new arrays. */
@@ -83,23 +86,31 @@ export class MusicStream {
   }
 }
 
+interface Piece {
+  buffer: AudioBuffer;
+  /** Samples until the next piece starts. */
+  length: number;
+}
+
 class Voice implements StreamVoice {
   private readonly rate: number;
   private readonly loop: [number, number];
   private readonly sources = new Set<AudioBufferSourceNode>();
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private output: AudioNode | undefined;
+  private first: Piece | undefined;
+  /** Where the next piece begins in the track, and whether it follows the last one without a jump. */
   private position: number;
-  /** Context time of `position`. Pieces follow each other by whole samples from here. */
-  private origin: number;
-  private scheduled = 0;
   private continues = false;
+  /** Context time of the first piece. Pieces follow each other by whole samples from here. */
+  private origin = 0;
+  private scheduled = 0;
   private stopAt = Infinity;
 
   constructor(
     private readonly stream: MusicStream,
     private readonly context: BaseAudioContext,
-    private readonly output: AudioNode,
-    { at, offset = 0, loop }: StreamStart,
+    { offset = 0, loop }: StreamOptions,
   ) {
     this.rate = context.sampleRate;
     const end = Math.floor(stream.duration * this.rate);
@@ -107,7 +118,17 @@ class Voice implements StreamVoice {
     this.loop = [Math.round(loopStart * this.rate), Math.min(end, Math.round(loopEnd * this.rate))];
     if (!(this.loop[1] - this.loop[0] >= this.rate)) this.loop = [0, end];
     this.position = Math.min(Math.max(0, Math.round(offset * this.rate)), this.loop[1] - 1);
-    this.origin = this.onGrid(at ?? streamStartTime(context));
+  }
+
+  async prepare(): Promise<void> {
+    this.first = await this.decode(FIRST_SECONDS);
+  }
+
+  start(output: AudioNode, at = streamStartTime(this.context)): void {
+    this.output = output;
+    this.origin = this.onGrid(at);
+    this.play(this.first!);
+    this.first = undefined;
     void this.pump();
   }
 
@@ -127,52 +148,48 @@ class Voice implements StreamVoice {
 
   private async pump(): Promise<void> {
     while (this.end < this.stopAt && this.context.currentTime < this.stopAt) {
-      if (this.scheduled && this.end - this.context.currentTime > AHEAD_SECONDS) {
-        this.timer = setTimeout(() => void this.pump(), TICK_MS);
-        return;
+      if (this.end - this.context.currentTime <= AHEAD_SECONDS) {
+        const piece = await this.decode(PIECE_SECONDS).catch((error: unknown) => console.warn('audio stream', error));
+        if (this.context.currentTime >= this.stopAt) return;
+        if (piece) {
+          this.play(piece);
+          continue;
+        }
       }
-      try {
-        await this.next();
-      } catch (error) {
-        console.warn('audio stream', error);
-        this.timer = setTimeout(() => void this.pump(), TICK_MS);
-        return;
-      }
+      this.timer = setTimeout(() => void this.pump(), TICK_MS);
+      return;
     }
   }
 
-  private async next(): Promise<void> {
+  private async decode(seconds: number): Promise<Piece> {
     const [loopStart, loopEnd] = this.loop;
     const from = this.position;
-    const size = Math.round((this.scheduled ? PIECE_SECONDS : FIRST_SECONDS) * this.rate);
+    const size = Math.round(seconds * this.rate);
     // A short rest joins this piece.
     const to = loopEnd - from - size < 2 * this.rate ? loopEnd : from + size;
-    const seam = to < loopEnd ? Math.round(SEAM_SECONDS * this.rate) : 0;
-    const channels = await this.stream.decode(this.context, from, to + seam);
-    if (this.context.currentTime >= this.stopAt) return;
+    const seam = Math.round(SEAM_SECONDS * this.rate);
     const edge = Math.round(EDGE_SECONDS * this.rate);
-    for (const samples of channels) {
-      fade(samples, this.continues ? Math.round(SEAM_SECONDS * this.rate) : edge, seam || edge);
-    }
-    const buffer = this.context.createBuffer(channels.length, to + seam - from, this.rate);
+    const over = to < loopEnd ? seam : 0;
+    const channels = await this.stream.decode(this.context, from, to + over);
+    for (const samples of channels) fade(samples, this.continues ? seam : edge, over || edge);
+    const buffer = this.context.createBuffer(channels.length, to + over - from, this.rate);
     channels.forEach((samples, channel) => buffer.copyToChannel(samples, channel));
     // On iPhone the app plays the piece: this lets the game's frame pass it on without keeping a copy (games-host).
     Reflect.set(buffer, 'ogmPlaysOnce', true);
-    // Decoding fell behind: go on from the same place, a moment later.
-    const now = this.context.currentTime;
-    if (this.end < now) this.origin += this.onGrid(streamStartTime(this.context)) - this.end;
-    this.play(buffer, this.end);
-    this.scheduled += to - from;
     this.continues = to < loopEnd;
     this.position = this.continues ? to : loopStart;
+    return { buffer, length: to - from };
   }
 
-  private play(buffer: AudioBuffer, at: number): void {
+  private play({ buffer, length }: Piece): void {
+    // Decoding fell behind: go on from the same place, a moment later.
+    if (this.end < this.context.currentTime) this.origin += this.onGrid(streamStartTime(this.context)) - this.end;
     const source = this.context.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.output);
-    source.start(at);
+    source.connect(this.output!);
+    source.start(this.end);
     if (this.stopAt < Infinity) source.stop(this.stopAt);
+    this.scheduled += length;
     this.sources.add(source);
     source.onended = () => {
       this.sources.delete(source);

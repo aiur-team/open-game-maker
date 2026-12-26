@@ -17,8 +17,10 @@ class AudioBuffer {
 
 /** The script in a page with just enough Web Audio to play a buffer; `ops` is what reached the app. */
 function page() {
-  class AudioNode {
-    constructor(readonly context: unknown) {}
+  class AudioNode extends EventTarget {
+    constructor(readonly context: unknown) {
+      super();
+    }
     connect() {}
     disconnect() {}
   }
@@ -99,6 +101,16 @@ it('hands a piece that plays once to the app and keeps no copy', async () => {
   expect(order.indexOf('free')).toBeGreaterThan(order.indexOf('set'));
   expect(ops.find(([kind]) => kind === 'free')).toEqual(['free', pcm[1]]);
   expect(source.buffer).toMatchObject({ length: 1, sampleRate: 48_000 });
+
+  /* The silent stand-in ends at once if the frame's own sound ever runs; the piece is over when the app says so. */
+  let ends = 0;
+  source.addEventListener('ended', () => (ends += 1));
+  const native = new Event('ended');
+  Object.defineProperty(native, 'isTrusted', { value: true });
+  source.dispatchEvent(native);
+  expect(ends).toBe(0);
+  source.dispatchEvent(new Event('ended'));
+  expect(ends).toBe(1);
 });
 
 it('leaves any other buffer with the game, which can play it again', async () => {

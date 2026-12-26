@@ -353,7 +353,7 @@ export class AssetLoader {
     }
   }
 
-  bytes(id: string): Promise<ArrayBuffer> {
+  async bytes(id: string): Promise<ArrayBuffer> {
     return this.#fetchFile(this.resolve(id).file);
   }
 

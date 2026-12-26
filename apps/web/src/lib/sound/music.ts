@@ -45,7 +45,9 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<Sound | null> 
         }
         return r.arrayBuffer();
       })
-      .then((b) => (dir === 'music' && MusicStream.open(b)) || ctx.decodeAudioData(b))
+      .then(
+        async (b): Promise<Sound> => (dir === 'music' ? MusicStream.open(b) : null) ?? (await ctx.decodeAudioData(b)),
+      )
       .catch((e: unknown) => {
         if (dir === 'music' && licensedMusic.has(name) && e instanceof MissingAssetError) {
           if (!missingLicensedMusicLogged) {
@@ -123,14 +125,16 @@ async function playMusic(def: MusicDef | null, fade: number, request: number): P
     buf = await load('music', def.fallback);
     loop = null;
   }
-  if (generation !== request || !buf) return;
+  const offset = loop && introDone.has(name) ? loop[0] : 0;
+  const voice =
+    buf instanceof MusicStream ? await buf.prepare(ctx, { offset, ...(loop ? { loop } : {}) }).catch(() => null) : null;
+  if (generation !== request || !buf || (buf instanceof MusicStream && !voice)) return;
   const previous = track;
   const me: Track = (track = { name, g: node(soundtrack, 0) });
-  const offset = loop && introDone.has(name) ? loop[0] : 0;
-  if (buf instanceof MusicStream) {
-    const voice = buf.start(ctx, me.g, { offset, ...(loop ? { loop } : {}) });
+  if (voice) {
+    voice.start(me.g);
     me.stop = () => voice.stop();
-  } else {
+  } else if (!(buf instanceof MusicStream)) {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
