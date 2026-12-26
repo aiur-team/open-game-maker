@@ -5,6 +5,7 @@ import { GlassAssetChip, GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { readChatAssets, removeChatAssets, stageChatAssets, useChatAssets } from './asset-draft';
 import { ComposerAssetDrawer, type ComposerAssetGame } from './ComposerAssetDrawer';
+import { useKeptMessage } from './message-draft';
 
 const slotStyles = `
   slot[name='asset-tags'] { display:contents; }
@@ -32,6 +33,7 @@ export function ComposerAssetInput({
   game?: ComposerAssetGame;
 }) {
   const assets = useChatAssets(draftKey);
+  useKeptMessage(composer);
   const [open, setOpen] = useState(false);
   const [sendingTagsOnly, setSendingTagsOnly] = useState(false);
 

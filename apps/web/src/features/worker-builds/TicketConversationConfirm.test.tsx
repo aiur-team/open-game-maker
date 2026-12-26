@@ -97,6 +97,8 @@ const messageBarReady = () => waitFor(() => expect(chatComposer()).not.toBeNull(
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  // Each test is a new tab: a message left half written is kept in this one (#3972).
+  sessionStorage.clear();
 });
 
 it('keeps the draft and the conversation when the sign-in goes missing, and sends after confirming', async () => {
