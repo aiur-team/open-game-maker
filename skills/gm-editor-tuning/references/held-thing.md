@@ -10,3 +10,9 @@ While the creator drags a card over the arena or the level, a game can draw the 
 - It needs `screenToWorld` (and the `editor.project` capability on the level), and `validatePlacement` answers for the
   level as it does on a drop.
 - It is called up to once a frame: load models ahead and reuse one instance.
+
+## What a drop means
+
+Say it on the chip that holds the kind of thing, in `manifest.editorCategories`: `drop` is `always` (stays at that spot),
+`once` (starts there once), `room` (may appear in that kind of room) or `test` (this test only). The game carries it
+out. The editor shows no words for it yet.
