@@ -121,6 +121,7 @@ describe('useCreatorPlayEvents frame timing', () => {
       'deviceKind',
       'dpr',
       'height',
+      'reloadedMidMatch',
       'width',
       'worstMs',
     ]);
@@ -163,5 +164,39 @@ describe('useCreatorPlayEvents frame timing', () => {
     rerender({ ...input, buildId: 'build_00000000000000000000000000' });
     act(() => vi.advanceTimersByTime(15_000 * 8));
     expect(events()).toHaveLength(2);
+  });
+});
+
+describe('useCreatorPlayEvents system reloads', () => {
+  const reloads = (fetch: ReturnType<typeof setup>['fetch']) =>
+    fetch.mock.calls
+      .flatMap(([, options]) => JSON.parse(String(options.body)).events as PlayEvent[])
+      .filter(({ name }) => name === 'frame_stats')
+      .map(({ props }) => (props as { reloadedMidMatch: number }).reloadedMidMatch);
+  const startAgain = (input: ReturnType<typeof setup>['input']) =>
+    renderHook((props) => useCreatorPlayEvents(props), { initialProps: input });
+
+  it('counts one reload when a session starts again within 30 s without a leave', () => {
+    localStorage.clear();
+    const { fetch, input } = setup();
+    act(() => vi.advanceTimersByTime(15_000));
+    // The system kills the page: no cleanup and no pagehide. The new page starts a session 10 s later.
+    act(() => vi.advanceTimersByTime(10_000));
+    startAgain(input);
+    act(() => vi.advanceTimersByTime(1_000));
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    // The killed page's own summary here is only the test's: a killed page sends nothing.
+    expect(reloads(fetch).sort()).toEqual([0, 1]);
+  });
+
+  it('counts none after a clean leave', () => {
+    localStorage.clear();
+    const { fetch, input, unmount } = setup();
+    act(() => vi.advanceTimersByTime(15_000));
+    unmount();
+    const second = startAgain(input);
+    act(() => vi.advanceTimersByTime(1_000));
+    second.unmount();
+    expect(reloads(fetch)).toEqual([0, 0]);
   });
 });
