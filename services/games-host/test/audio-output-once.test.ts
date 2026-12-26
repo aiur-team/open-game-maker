@@ -100,6 +100,13 @@ it('hands a piece that plays once to the app and keeps no copy', async () => {
   const order = ops.map(([kind]) => kind);
   expect(order.indexOf('free')).toBeGreaterThan(order.indexOf('set'));
   expect(ops.find(([kind]) => kind === 'free')).toEqual(['free', pcm[1]]);
+  /* The app plays a late piece from where its clock has reached, so it meets the next piece exactly (host audio-source-scheduling). */
+  expect(ops.find(([kind]) => kind === 'set')).toEqual([
+    'set',
+    expect.any(Number),
+    'buffer',
+    { buffer: pcm[1], once: true },
+  ]);
   expect(source.buffer).toMatchObject({ length: 1, sampleRate: 48_000 });
 
   /* The silent stand-in ends at once if the frame's own sound ever runs; the piece is over when the app says so. */
@@ -120,5 +127,6 @@ it('leaves any other buffer with the game, which can play it again', async () =>
   source.buffer = sound;
   await Promise.resolve();
   expect(ops.some(([kind]) => kind === 'free')).toBe(false);
+  expect(ops.find(([kind]) => kind === 'set')?.[3]).not.toHaveProperty('once');
   expect(source.buffer).toBe(sound);
 });
