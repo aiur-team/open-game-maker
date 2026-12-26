@@ -359,6 +359,7 @@ gm sim <game dir> [--scenario <name>] [--seconds 60] [--seed <n>] [--probe <name
 gm qa playtest <game dir> [--all-modes | --mode <id> | --scenario <name>] [--probe feel] [--seconds 15] [--seed 1]
 gm qa sound-resume <game dir> [--mode <id>] [--out <file>]
 gm qa two-devices <game dir> [--mode <id>] [--out <file>]
+gm qa reach <built game dir> [--by both|keyboard|touch] [--scenario <name>] [--seconds 60] [--out <dir>]
 gm qa drive --journey <file> [--app <play url> [--save-round-trip]] [--url <build>]
 gm design app-build
 gm design parity --game <slug> --screen <id> [--build <id> | --dist <dir>] [--sizes 390x844,844x390] [--out <dir>]

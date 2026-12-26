@@ -8,6 +8,7 @@ export * from './room.js';
 export * from './look.js';
 export * from './playtest.js';
 export * from './slow-phone.js';
+export * from './reach.js';
 export * from './save-round-trip.js';
 export * from './shell-checks.js';
 export * from '../handheld/pad.js';

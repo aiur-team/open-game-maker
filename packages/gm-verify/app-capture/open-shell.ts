@@ -44,8 +44,7 @@ export interface ShellOptions {
   scenario?: string;
   /** Seed the game runtime for a deterministic QA bot run. */
   seed?: number;
-  /** Answer more of the app's requests, over the fake API's own answers. */
-  installRoutes?: (page: Page) => Promise<void>;
+  installRoutes?: (page: Page) => Promise<void>; // more of the app's requests, answered over the fake API
 }
 
 export interface OpenShell {

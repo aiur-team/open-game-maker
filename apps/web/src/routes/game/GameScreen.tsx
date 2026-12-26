@@ -98,6 +98,7 @@ import { pushToast } from '../../lib/notify/slice';
 import { MapEditor } from '../../features/editor/map/MapEditor';
 import { DiagnosticsOverlay } from '../../net/diagnostics/DiagnosticsOverlay';
 import { playsWithOthers, RoomLayer, roomLobby } from '../../features/room/RoomLayer';
+import { useGuestWait } from '../../features/room/useGuestWait';
 import { useRoomRuntime } from '../../features/room/useRoomRuntime';
 import { useMatchWait } from '../../features/room/useMatchWait';
 import { useRoomResume } from '../../features/room/useRoomResume';
@@ -270,9 +271,7 @@ export function GameScreen({
         game.isPending ||
         (!game.isError && !game.isFetchedAfterMount)));
   const accessFailed = (wantsEdit || !isGameRoute) && (game.isError || me.isError || account.isError);
-  /* A room peer follows the host into a read-only edit view, so it needs no edit access; set once the room is known. */
-  const [roomPeer, setRoomPeer] = useState(false);
-  const mode: 'play' | 'edit' = canCreate && wantsEdit && (canEdit || roomPeer) ? 'edit' : 'play';
+  const mode: 'play' | 'edit' = wantsEdit && canEdit ? 'edit' : 'play';
   /* A page open in play mode has no game running or loading behind it, except in a room, whose match goes on. */
   const pageAlone = mode === 'play' && !isGameRoute && roomId === undefined;
   const sceneSelection =
@@ -286,7 +285,6 @@ export function GameScreen({
       !accessFailed &&
       !accessPending &&
       !!game.data &&
-      !roomPeer &&
       (isGameRoute ? wantsEdit && !canEdit : !opensPages),
   );
   const loadedGameId = game.data?.id;
@@ -996,7 +994,6 @@ export function GameScreen({
       );
     },
   });
-  useEffect(() => setRoomPeer(room.snapshot?.role === 'peer'), [room.snapshot?.role]);
   const roomSessionRef = useRef(room.session);
   roomSessionRef.current = room.session;
   const exitScenePlaytest = useCallback(() => {
@@ -1416,6 +1413,7 @@ export function GameScreen({
   });
   const arenaMenuHeld = arena.playing && editMenuOpen && roomId === undefined;
   useEditorFrameMode(frameController, mode, previewPlaying && isGameRoute && !arenaMenuHeld, arena.active);
+  const guestWaits = useGuestWait(room.snapshot, canEdit, frameController);
 
   const resumeEditorFrame = useCallback((frame: GameFrameController) => {
     frame.resume();
@@ -1542,7 +1540,7 @@ export function GameScreen({
          edit mode (as `mode` below decides) may follow it there. `?mode=edit` is a creator page: a player who hosted
          or joined a room was sent to the games list by the router; a creator hosting a game it cannot edit swapped
          `mode=edit` and `mode=play` with the access effect thousands of times (open-games #1528, 2026-12-10). */
-      if (nextMode === 'edit' && !(canCreate && (canEdit || roomPeer))) return;
+      if (nextMode === 'edit' && !canEdit) return;
       const next = new URLSearchParams(searchParams);
       next.set('mode', nextMode);
       if (nextMode === 'play' && scenePreviewFailed) {
@@ -1557,18 +1555,7 @@ export function GameScreen({
       );
       setSearchParams(next, { replace: true });
     },
-    [
-      canCreate,
-      canEdit,
-      gameId,
-      liveHead,
-      mode,
-      roomPeer,
-      scenePreviewFailed,
-      searchParams,
-      selectedSceneStatus,
-      setSearchParams,
-    ],
+    [canEdit, gameId, liveHead, mode, scenePreviewFailed, searchParams, selectedSceneStatus, setSearchParams],
   );
   const inMatch = playsWithOthers(room.snapshot, roomGrant, frameState.manifest);
   const { requestMode, requestRoomMode } = useSaveAwareMode({
@@ -2068,7 +2055,6 @@ export function GameScreen({
     accessFailed,
     accessPending,
     canEdit,
-    roomPeer,
     shown:
       playFailed ||
       (mode === 'edit' &&
@@ -2313,6 +2299,7 @@ export function GameScreen({
         <RoomLayer
           showLobby={lobby === 'app'}
           session={room.session}
+          guestWaits={guestWaits}
           gameTitle={game.data?.title ?? ''}
           minPlayers={frameState.manifest?.minPlayers}
           lastSaveAt={lastSaveAt}
