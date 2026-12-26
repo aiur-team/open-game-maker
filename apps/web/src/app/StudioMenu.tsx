@@ -187,7 +187,7 @@ export function StudioMenu() {
   const {
     workers: workerRows,
     feeds: workerFeeds,
-    error: workerError,
+    unread: workersUnread,
     loading: workersLoading,
   } = useWorkers(trackedGames, undefined, reviewPrincipal);
   const workers = reviewPrincipal ? workerRows : [];
@@ -701,7 +701,7 @@ export function StudioMenu() {
         reviews: reviewData.reviews,
         taskFeed,
         error: taskFeed.error || reviewData.error,
-        incomplete: builds.isLoading || workersLoading || taskFeed.loading || reviewData.loading || workerError,
+        incomplete: builds.isLoading || workersLoading || taskFeed.loading || reviewData.loading || workersUnread,
       }}
       creatorId={reviewPrincipal}
       initialOpen={Boolean(tasksLink && tasksLink.creatorId === reviewPrincipal)}
@@ -934,7 +934,7 @@ export function StudioMenu() {
             readOnlyReviewGames,
             targets: [],
             error: taskFeed.error || reviewData.error,
-            incomplete: builds.isLoading || workersLoading || taskFeed.loading || reviewData.loading || workerError,
+            incomplete: builds.isLoading || workersLoading || taskFeed.loading || reviewData.loading || workersUnread,
           }}
           creatorId={reviewPrincipal}
           gamePath={gamePath}

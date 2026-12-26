@@ -52,7 +52,8 @@ export function useBuildOrder(
     available,
     feature,
     document: parsed?.ok ? parsed.document : undefined,
-    loading: plan ? waiting : features.isLoading || order.isLoading,
+    /* With no game picked the reads are switched off, which counts as pending too. */
+    loading: plan ? waiting : Boolean(gameId) && waiting,
     error: features.isError || order.isError || parsed?.ok === false,
     retry: () => {
       if (features.isError) void features.refetch();

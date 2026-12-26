@@ -68,12 +68,29 @@ export function Conversation({
   const [away, setAway] = useState(false);
   const lastLatestRequest = useRef(latestRequest);
 
-  const last = useRef({ height: 0, first: firstKey });
+  const last = useRef({ height: 0, view: 0, first: firstKey });
+
+  /* A redraw can land between the reader's scroll and its event (#3719). The browser moves a list up by itself only
+     when its view changes or its content shrinks, so any other move up from where it was left is the reader's. */
+  const noticeReader = (list: HTMLDivElement) => {
+    const { height, view } = last.current;
+    const { scrollHeight, clientHeight, scrollTop } = list;
+    if (!pinned.current || scrollTop >= top.current || clientHeight !== view || scrollHeight < height) return;
+    if (scrollHeight - scrollTop - clientHeight <= 32) return;
+    pinned.current = false;
+    setAway(true);
+  };
+  const leftAt = (list: HTMLDivElement) => {
+    top.current = list.scrollTop;
+    last.current.height = list.scrollHeight;
+    last.current.view = list.clientHeight;
+  };
 
   // Keep the latest message in view while leaving readers free to scroll back; lines added above keep their place.
   useLayoutEffect(() => {
     const list = log.current;
     if (!list) return;
+    noticeReader(list);
     if (lastLatestRequest.current !== latestRequest) {
       lastLatestRequest.current = latestRequest;
       pinned.current = true;
@@ -81,18 +98,17 @@ export function Conversation({
     }
     if (pinned.current) list.scrollTop = list.scrollHeight;
     else if (firstKey !== last.current.first) list.scrollTop += list.scrollHeight - last.current.height;
-    top.current = list.scrollTop;
-    last.current = { height: list.scrollHeight, first: firstKey };
+    leftAt(list);
+    last.current.first = firstKey;
     if (onNearTop && list.scrollHeight <= list.clientHeight) onNearTop();
   });
   useLayoutEffect(() => {
     const list = log.current;
     if (!list) return;
     const keepLatest = () => {
-      const height = list.scrollHeight;
-      if (pinned.current) list.scrollTop = height;
-      top.current = list.scrollTop;
-      last.current.height = height;
+      noticeReader(list);
+      if (pinned.current) list.scrollTop = list.scrollHeight;
+      leftAt(list);
     };
     const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(keepLatest);
     resize?.observe(list);
@@ -146,7 +162,7 @@ export function Conversation({
           // moved then, however far away the latest message now is (#3637).
           const atLatest = list.scrollHeight - list.scrollTop - list.clientHeight <= 32;
           if (atLatest || list.scrollTop !== top.current) pinned.current = atLatest;
-          top.current = list.scrollTop;
+          leftAt(list);
           setAway(!pinned.current);
           if (onNearTop && list.scrollTop < 200) onNearTop();
         }}

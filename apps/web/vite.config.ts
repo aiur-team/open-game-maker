@@ -133,6 +133,8 @@ export default defineConfig({
     // Maps stay in dist/ for local debugging; deploy.sh leaves them out of the payload (#3003).
     sourcemap: 'hidden',
     target: 'es2022',
+    // A font inlined into the stylesheet would be downloaded by every visit, also where no screen shows it (#4015).
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
   },
   test: {
     environment: 'jsdom',

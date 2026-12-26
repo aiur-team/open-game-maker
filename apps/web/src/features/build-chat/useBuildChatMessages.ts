@@ -37,9 +37,22 @@ export function useBuildChatMessages(
   return { messages, thinking, addMessage, removeMessage };
 }
 
+/** For this long, the same message counts as the one that got no answer. */
+const SAME_MESSAGE_MS = 10 * 60_000;
+const unsent = new Map<string, { key: string; at: number }>();
+
+/** A message whose answer got lost may be stored. Sent again it has the same key, so it stays one message (#3890). */
 export async function postChatText(jobId: string, text: string, attachments?: string[]): Promise<StreamedChatMessage> {
-  return api<StreamedChatMessage>(`/jobs/${encodeURIComponent(jobId)}/chat`, {
+  const message = JSON.stringify([jobId, text, attachments]);
+  const before = unsent.get(message);
+  const attempt =
+    before && Date.now() - before.at < SAME_MESSAGE_MS ? before : { key: crypto.randomUUID(), at: Date.now() };
+  unsent.set(message, attempt);
+  const sent = await api<StreamedChatMessage>(`/jobs/${encodeURIComponent(jobId)}/chat`, {
     method: 'POST',
+    headers: { 'idempotency-key': attempt.key },
     json: { ...(text ? { text } : {}), ...(attachments ? { attachments } : {}) },
   });
+  if (unsent.get(message) === attempt) unsent.delete(message);
+  return sent;
 }

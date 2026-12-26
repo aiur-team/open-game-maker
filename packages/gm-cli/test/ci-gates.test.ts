@@ -85,16 +85,12 @@ describe('job graph', () => {
     ] as string;
     try {
       writeFileSync(log, '');
+      // The script's `--apt` call stands for the system package install; any other call is the browser install.
       writeFileSync(
         join(dir, 'bash'),
-        '#!/bin/sh\nprintf "playwright\\n" >> "$SETUP_LOG"\nexit "$PLAYWRIGHT_STATUS"\n',
-        {
-          mode: 0o755,
-        },
+        '#!/bin/sh\nif [ "$2" = --apt ]; then printf "%s\\n" "$*" >> "$SETUP_LOG"; exit "$SETUP_STATUS"; fi\nprintf "playwright\\n" >> "$SETUP_LOG"\nexit "$PLAYWRIGHT_STATUS"\n',
+        { mode: 0o755 },
       );
-      writeFileSync(join(dir, 'sudo'), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$SETUP_LOG"\nexit "$SETUP_STATUS"\n', {
-        mode: 0o755,
-      });
       const run = (ci: string, status = '0', playwrightStatus = '0') =>
         spawnSync('/bin/sh', ['-c', setup], {
           env: { PATH: dir, CI: ci, SETUP_LOG: log, SETUP_STATUS: status, PLAYWRIGHT_STATUS: playwrightStatus },
@@ -102,7 +98,7 @@ describe('job graph', () => {
       expect(run('').status).toBe(0);
       expect(readFileSync(log, 'utf8')).toBe('');
       expect(run('1').status).toBe(0);
-      expect(readFileSync(log, 'utf8')).toContain('apt-get install -y --no-install-recommends ffmpeg=7:6.1.1-3ubuntu5');
+      expect(readFileSync(log, 'utf8')).toContain('--apt ffmpeg=7:6.1.1-3ubuntu5');
       expect(run('1', '7').status).toBe(7);
       writeFileSync(log, '');
       expect(run('1', '0', '9').status).toBe(9);

@@ -148,6 +148,7 @@ export class BoundaryChecker {
             if (metadata.unavailable) throw new RegistryUnavailableError();
             built.input.scopedRootLockfile = metadata.complete;
             built.input.verifiedLockfileIntegrities = metadata.integrities;
+            built.input.lockfilePackagesOverLimit = metadata.packagesOverLimit;
             built.input.publicLockfileEmailMatches = metadata.emailMatches;
           }
         }

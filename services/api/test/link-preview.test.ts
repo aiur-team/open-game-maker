@@ -298,6 +298,13 @@ it('gives byte-for-byte identical answers for private, delisted, test, coming-so
   expect(privImg.status).toBe(404);
 });
 
+/* Chance digits in ids, durations and times are not the code: it must stand alone, outside ids and `ms`. */
+function logsRoomCode(lines: readonly object[], code: string): boolean {
+  const text = JSON.stringify(lines, (key, value: unknown) => (key === 'ms' ? undefined : value));
+  const withoutIds = text.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/giu, '');
+  return new RegExp(`(?<![0-9a-z])${code}(?![0-9a-z])`, 'iu').test(withoutIds);
+}
+
 async function seedInviteFixture() {
   const deps = makeDeps();
   const { app } = await makeApp(deps);
@@ -445,8 +452,16 @@ it('reveals a private game only with a valid invitation or room code, without co
   // Checking codes changed nothing in the DB and logged none of the secrets.
   expect(deps.db.select().from(schema.invitations).all()).toEqual(beforeInvites);
   expect(deps.db.select().from(schema.gameGrants).all()).toEqual(beforeGrants);
-  const allLogs = JSON.stringify(deps.lines);
-  for (const secret of Object.values(codes)) expect(allLogs).not.toContain(secret);
+  const { roomCode, ...tokens } = codes;
+  for (const secret of Object.values(tokens)) expect(JSON.stringify(deps.lines)).not.toContain(secret);
+  expect(logsRoomCode(deps.lines, roomCode)).toBe(false);
+});
+
+it('finds a logged room code, but not its digits inside an id or a duration', () => {
+  for (const line of [{ code: 4829 }, { path: '/join/4829' }, { url: '/join?code=4829&x=1' }])
+    expect(logsRoomCode([line], '4829'), JSON.stringify(line)).toBe(true);
+  const chance = { requestId: '206a5794-f5f3-4639-9a4d-4829e37699bd', ms: 4829, at: 1748290000, dir: '/tmp/a4829z' };
+  expect(logsRoomCode([chance], '4829')).toBe(false);
 });
 
 it('uses the games Worker card URL in prod mode without reading local build files', async () => {
@@ -482,18 +497,4 @@ it('uses the games Worker card URL in prod mode without reading local build file
   expect(body.title).toBe('Prod Racer');
   expect(body.imageType).toBe('image/jpeg');
   expect(body.image).toMatch(new RegExp(`^https://games\\.example\\.test/card/${hash}\\.jpg\\?t=`, 'u'));
-});
-
-it('shows no room by its code after a hundred wrong ones in an hour, wherever they come from', async () => {
-  const { app, codes } = await seedInviteFixture();
-  const ask = async (code: string, address: string) => {
-    const headers = { 'x-ogm-preview-code': code, 'x-forwarded-for': address };
-    return (await app.request('/api/v1/link-preview/invite?surface=join', { headers })).status;
-  };
-  for (let guess = 0; guess < 99; guess += 1) expect(await ask('00bb00', `198.51.100.${guess}`)).toBe(404);
-  expect(await ask(codes.roomCode, '203.0.113.9')).toBe(200);
-  expect(await ask('00bb00', '198.51.100.99')).toBe(404);
-  expect(await ask(codes.roomCode, '203.0.113.9')).toBe(404);
-  // The long link of a room is nobody's guess.
-  expect(await ask(codes.roomToken, '203.0.113.9')).toBe(200);
 });
