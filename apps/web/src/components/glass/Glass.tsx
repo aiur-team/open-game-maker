@@ -10,7 +10,6 @@ import { Link, type LinkProps } from 'react-router';
 
 import { glassActivation } from './activation';
 import './glass.css';
-import './glass-pane-webkit.css';
 import './glass-card.css';
 import './glass-catalogue-button.css';
 import './glass-canvas-button.css';

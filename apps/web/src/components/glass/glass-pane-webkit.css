@@ -1,8 +1,0 @@
-/* WebKit (the one engine with the prefixed property) can draw a pane unblurred over a game or a card (issue 4246), so
-   there the strong fill alone must hide what is behind: the same colour without its alpha. An older WebKit without
-   relative colours keeps the plain fill. */
-@supports (-webkit-backdrop-filter: none) and (color: oklch(from red l c h)) {
-  .ogm-glass-pane.ogm-strong {
-    background: oklch(from var(--ogm-glass-fill-strong) l c h / 1);
-  }
-}
