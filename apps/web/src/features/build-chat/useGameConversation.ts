@@ -7,6 +7,13 @@ import { awakeInterval } from '../../lib/awake';
 import type { InView } from '../editor/panel-navigation';
 import { attachmentType } from './attachments';
 import { chatLimitLine } from './composer-errors';
+import {
+  firstSendRefused,
+  lostGameConversationAccess,
+  refusedAssets,
+  refusedUpload,
+  refusedWith,
+} from './game-conversation-refusals';
 import { keptMessages } from './kept-messages';
 import { cancelJob, isTerminal } from './jobs';
 import { needsChatConfirmation } from './useChatConfirmation';
@@ -118,13 +125,6 @@ function withDelivery(
   return turn.delivery === delivery && turn.starting === starting ? turn : { ...turn, delivery, starting };
 }
 
-export function lostGameConversationAccess(error: unknown): boolean {
-  return error instanceof ApiError && [401, 403, 404, 409].includes(error.status);
-}
-
-const refusedWith = (error: unknown, code: string): boolean =>
-  error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === code;
-
 function historyReader(
   store: StoreApi<ThreadState>,
   path: (after: number) => string,
@@ -208,10 +208,6 @@ async function stopIfRunning(jobId: string, viewerId: string) {
   if (job && !isTerminal(job.state)) await cancelJob(jobId, { reauthenticate: false, expectedUserId: viewerId });
 }
 
-function refusedUpload(error: unknown): boolean {
-  return error instanceof ApiError && [400, 413, 415, 422].includes(error.status);
-}
-
 type DraftImage = { file: File; preview: ShownAttachment; uploaded?: ChatAttachment };
 
 function draftImages(store: StoreApi<ThreadState>, upload: (file: File, type: string) => Promise<ChatAttachment>) {
@@ -276,13 +272,6 @@ function draftImages(store: StoreApi<ThreadState>, upload: (file: File, type: st
     for (const requestId of drafts.keys()) release(requestId);
   };
   return { prepare, drafts, uploadAll, release, dispose };
-}
-
-/** The server takes no message naming an asset its sender may not use. */
-export const refusedAssets = (error: unknown): boolean => refusedWith(error, 'asset_not_allowed');
-
-export function firstSendRefused(error: unknown): boolean {
-  return lostGameConversationAccess(error) && !refusedWith(error, 'conversation_turn_in_progress');
 }
 
 /** How a new message came in. A Retry has its row already. */

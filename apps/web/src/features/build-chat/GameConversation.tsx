@@ -33,13 +33,8 @@ import { Conversation } from './Conversation';
 import { restoreComposerDraft } from './composer-attachments';
 import { attachmentType } from './attachments';
 import { useChatConfirmation } from './useChatConfirmation';
-import {
-  awaitingWork,
-  firstSendRefused,
-  refusedAssets,
-  useGameConversation,
-  type ShownAttachment,
-} from './useGameConversation';
+import { firstSendRefused, refusedAssets } from './game-conversation-refusals';
+import { awaitingWork, useGameConversation, type ShownAttachment } from './useGameConversation';
 
 type GameConversationProps = {
   gameId: string;

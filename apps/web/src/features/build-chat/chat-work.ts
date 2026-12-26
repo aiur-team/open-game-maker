@@ -3,7 +3,8 @@ import { queryOptions, useQueries } from '@tanstack/react-query';
 
 import { api } from '../../lib/api/client';
 import { isTerminal } from './jobs';
-import { awaitingWork, lostGameConversationAccess, type GameConversationTurn } from './useGameConversation';
+import { lostGameConversationAccess } from './game-conversation-refusals';
+import { awaitingWork, type GameConversationTurn } from './useGameConversation';
 
 const POLL_MS = 5_000;
 
