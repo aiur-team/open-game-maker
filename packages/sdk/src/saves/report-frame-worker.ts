@@ -100,28 +100,58 @@ onmessage = ({ data: plan }) => {
   }
 };`;
 
-export async function composeReportFrame(plan: ReportFramePlan): Promise<ImageBitmap | undefined> {
-  let worker: Worker | undefined;
-  let url: string | undefined;
+// One compositor for every still: WebKit frees a terminated worker only when a late garbage collection finds it, so a
+// worker per still grew an iPad's page by ~100 MB a minute (#4335).
+let compositor: { worker: Worker; url: string } | undefined;
+let pending: Promise<unknown> | undefined;
+
+/** Ends the shared compositor; the next still starts a new one. */
+export function closeReportCompositor(): void {
+  compositor?.worker.terminate();
+  if (compositor) URL.revokeObjectURL(compositor.url);
+  compositor = undefined;
+}
+
+function compose(plan: ReportFramePlan): Promise<ImageBitmap | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    url = URL.createObjectURL(new Blob([workerCode], { type: 'text/javascript' }));
-    const compositor = new Worker(url);
-    worker = compositor;
-    return await new Promise<ImageBitmap | undefined>((resolve) => {
-      timer = setTimeout(() => resolve(undefined), 5_000);
-      compositor.onmessage = ({ data }: MessageEvent<ImageBitmap | null>) => resolve(data ?? undefined);
-      compositor.onerror = compositor.onmessageerror = () => resolve(undefined);
-      compositor.postMessage(
-        plan,
-        plan.layers.map(({ image }) => image),
-      );
-    });
+    if (!compositor) {
+      const url = URL.createObjectURL(new Blob([workerCode], { type: 'text/javascript' }));
+      try {
+        compositor = { worker: new Worker(url), url };
+      } catch (error) {
+        URL.revokeObjectURL(url);
+        throw error;
+      }
+    }
+    const { worker } = compositor;
+    return new Promise<ImageBitmap | undefined>((resolve) => {
+      // A stuck or broken worker is replaced: its late reply must not answer the next still.
+      const fail = () => (closeReportCompositor(), resolve(undefined));
+      timer = setTimeout(fail, 5_000);
+      worker.onmessage = ({ data }: MessageEvent<ImageBitmap | null>) => resolve(data ?? undefined);
+      worker.onerror = worker.onmessageerror = fail;
+      try {
+        worker.postMessage(
+          plan,
+          plan.layers.map(({ image }) => image),
+        );
+      } catch {
+        fail();
+      }
+    }).finally(() => clearTimeout(timer));
   } catch {
-    return undefined;
-  } finally {
-    clearTimeout(timer);
-    worker?.terminate();
-    if (url) URL.revokeObjectURL(url);
+    closeReportCompositor();
+    return Promise.resolve(undefined);
   }
+}
+
+/** Composites one still; stills wait their turn, as each reply has no id. */
+export function composeReportFrame(plan: ReportFramePlan): Promise<ImageBitmap | undefined> {
+  const next = pending ? pending.then(() => compose(plan)) : compose(plan);
+  pending = next;
+  void next.finally(() => {
+    if (pending === next) pending = undefined;
+  });
+  return next;
 }
