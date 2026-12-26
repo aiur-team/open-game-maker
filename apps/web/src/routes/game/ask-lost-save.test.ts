@@ -98,6 +98,8 @@ async function play({ inRoom = false } = {}) {
   };
   /** As many messages as the app takes at once, then the save. Its clock stands still, so nothing refills. */
   const saveInARush = async (next: number) => {
+    // First let the bucket win back the message taken just before: on a fast machine it is still one short (#4284).
+    await new Promise((resolve) => setTimeout(resolve, 10));
     const now = performance.now();
     const clock = vi.spyOn(performance, 'now').mockReturnValue(now);
     for (let n = 0; n < BRIDGE_MAX_MSGS_PER_S; n += 1) {
