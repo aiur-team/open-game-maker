@@ -74,3 +74,10 @@ it.each([
   expect(body.join('')).toContain(line);
   expect(body.join('')).toContain(fill);
 });
+
+/* The flat field takes the theme's ink, so a theme that lightens the field fill has to lighten this one too. */
+it('gives the flat field a fill of its own in every theme that changes the field fill', () => {
+  const tokens = readFileSync(resolve(root, 'glass-tokens.css'), 'utf8');
+  const fills = (name: string) => tokens.match(new RegExp(`--ogm-component-${name}:[^;]+;`, 'g'))?.length;
+  expect(fills('field-flat-fill')).toBe(fills('field-fill'));
+});

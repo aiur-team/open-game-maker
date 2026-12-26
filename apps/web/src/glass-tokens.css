@@ -396,6 +396,7 @@
   --ogm-component-pane-shadow: 0 18px 44px rgba(120, 52, 40, 0.2);
   --ogm-component-row-edge: rgba(120, 52, 40, 0.24);
   --ogm-component-field-fill: rgba(255, 255, 255, 0.5);
+  --ogm-component-field-flat-fill: rgba(255, 255, 255, 0.5);
   --ogm-component-placeholder: rgba(43, 31, 51, 0.7);
   --ogm-component-switch-fill: rgba(43, 31, 51, 0.26);
   --ogm-component-switch-knob: #ffffff;
@@ -575,6 +576,7 @@
   --ogm-component-pane-shadow: 0 18px 44px rgba(70, 44, 98, 0.24);
   --ogm-component-row-edge: rgba(70, 44, 98, 0.25);
   --ogm-component-field-fill: rgba(255, 255, 255, 0.5);
+  --ogm-component-field-flat-fill: rgba(255, 255, 255, 0.5);
   --ogm-component-placeholder: rgba(43, 31, 51, 0.7);
   --ogm-component-switch-fill: rgba(43, 31, 51, 0.26);
   --ogm-component-switch-knob: #ffffff;
