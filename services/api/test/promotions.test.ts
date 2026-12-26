@@ -174,7 +174,7 @@ async function world() {
 
 describe('game version promotion', () => {
   it('lets players open a new game, then its next version, then the one before again', async () => {
-    const { studio, v1, v2, promote, send, open, history } = await world();
+    const { studio, prod, v1, v2, promote, send, open, history } = await world();
     expect(await open(v1)).toEqual({ title: undefined, design: 404, pass: 404 });
 
     const first = await promote(v1);
@@ -190,6 +190,8 @@ describe('game version promotion', () => {
     studio.sqlite.exec("UPDATE games SET title = 'Castle'");
     expect((await promote(v2)).status).toBe(201);
     expect(await open(v2)).toEqual({ title: 'Castle', design: 200, pass: 200 });
+    // A room still open on the version before may load its design again for a day (#4303).
+    expect(prod.sqlite.prepare('SELECT build_id FROM replaced_published_designs').all()).toEqual([{ build_id: v1.buildId }]);
     // Somebody who is still playing the version before keeps getting its files for a while.
     expect(await open(v1)).toEqual({ title: 'Castle', design: 404, pass: 200 });
 

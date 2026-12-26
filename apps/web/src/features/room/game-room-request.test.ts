@@ -158,3 +158,17 @@ it('names the fewest players, and still gets a room from an API that does not kn
   expect(mockApi.mock.calls[1]![1]?.json).not.toHaveProperty('minPlayers');
   expect(activate).toHaveBeenCalledWith(room, expect.any(AbortSignal));
 });
+
+it('opens the invite page of a room on another build, which loads that build', async () => {
+  mockApi.mockRejectedValueOnce(new ApiError(409, { error: 'room_pin_mismatch' }));
+  const send = vi.fn();
+  const open = vi.fn();
+  const activate = vi.fn().mockResolvedValue(undefined);
+  const options = { gameId: 'game', branchId: 'main', buildId: 'build', send, activate, leave, open };
+  await handleGameRoomRequest(message('net.room.join', { requestId: 'six', invite: '12bc34' }), options);
+  expect(open).toHaveBeenCalledExactlyOnceWith('/join/12bc34');
+  expect(activate).not.toHaveBeenCalled();
+  mockApi.mockRejectedValueOnce(new ApiError(410, { error: 'invite_gone' }));
+  await handleGameRoomRequest(message('net.room.join', { requestId: 'seven', invite: '12bc34' }), options);
+  expect(open).toHaveBeenCalledOnce();
+});

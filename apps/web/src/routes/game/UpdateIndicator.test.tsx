@@ -91,6 +91,26 @@ describe('UpdateIndicator', () => {
     );
   });
 
+  it('offers no update inside a room, yet still reports the new release', async () => {
+    vi.useFakeTimers();
+    const api = vi
+      .fn<PublishedApi>()
+      .mockResolvedValueOnce({ available: true, modified: true, etag: '"a"', value: release(currentBuild) })
+      .mockResolvedValueOnce({ available: true, modified: true, etag: '"b"', value: release(nextBuild) });
+    const onPublishedRelease = vi.fn();
+    const props = { api, currentBuildId: currentBuild, gameId: 'game', onPublishedRelease, onUpdate: vi.fn() };
+    const view = render(<UpdateIndicator {...props} inRoom />);
+    await act(async () => {
+      await Promise.resolve();
+      vi.advanceTimersByTime(60_000);
+      await Promise.resolve();
+    });
+    expect(onPublishedRelease).toHaveBeenLastCalledWith(release(nextBuild));
+    expect(screen.queryByRole('button', { name: 'Update available' })).not.toBeInTheDocument();
+    view.rerender(<UpdateIndicator {...props} />);
+    expect(screen.getByRole('button', { name: 'Update available' })).toBeVisible();
+  });
+
   it('hides when the optional published route is unavailable', async () => {
     const api = vi.fn<PublishedApi>().mockResolvedValue({ available: false });
     render(<UpdateIndicator api={api} currentBuildId={currentBuild} gameId="game" onUpdate={vi.fn()} />);
