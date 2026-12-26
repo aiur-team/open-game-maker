@@ -379,6 +379,10 @@
   right: max(16px, var(--safe-r));
   bottom: calc(var(--safe-b) + 16px);
 }
+/* While it shows, the game's touch controls end above it (packages/host overlay-style.ts). They keep the safe area. */
+.edit-workspace:has(> .ogm-board.ev):has(> .library-composer) {
+  --ogm-controls-bottom: calc(16px + var(--edit-chat-height, 52px));
+}
 /* The boards' own rim colours on the bar and its buttons, as on the controls around it. */
 .edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer {
   --ogm-component-rim: var(--board-rim);
