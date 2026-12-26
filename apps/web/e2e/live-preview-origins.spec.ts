@@ -382,7 +382,8 @@ for (const [how, name] of [
       await page.goto(`${stack.appOrigin}/test-game/review`);
       await expect(publishedCard(page)).toBeVisible();
       const line = publishedCard(page).getByText(UNREACHABLE);
-      await expect(line).toBeVisible({ timeout: 10_000 });
+      /* FrameCover.test.tsx holds it to 10 seconds on a clock that a busy computer can't slow down. */
+      await expect(line).toBeVisible();
       cutOff.clear();
       /* The same page takes the line back and plays. */
       await expect(line).toHaveCount(0, { timeout: 40_000 });
