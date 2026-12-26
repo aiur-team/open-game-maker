@@ -5,6 +5,7 @@ import {
   useState,
   type ComponentProps,
   type CSSProperties,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import { FocusZone } from '../../lib/input';
@@ -137,6 +138,15 @@ export function EditWorkspace({
   const pinnedChat = usePinnedChat(shell && composerOnly, () => {
     if (!chatDisabledReason) setOpen(true);
   });
+  /* Escape does what Minimise does, unless a nearer layer in the chat (a dialog, a dictation) took the key. */
+  const minimiseOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    setOpen(false);
+    /* The Minimise orb and the messages go; the message bar stays. */
+    const bar = event.currentTarget.querySelector('aiur-composer');
+    if (bar instanceof HTMLElement && !bar.contains(event.target as Node)) bar.focus({ preventScroll: true });
+  };
   return (
     <PanelNavigationContext.Provider
       value={{
@@ -177,6 +187,12 @@ export function EditWorkspace({
             data-ogm-theme={ticketChat && !composerOnly ? 'dark' : undefined}
             hidden={!chatOpen && !composerOnly}
             placement="bottom"
+            /* The message bar ends a dictation with Escape, which is over by the time the key comes back up. */
+            onKeyDownCapture={(event) => {
+              if (event.key === 'Escape' && event.currentTarget.querySelector('[data-recording]'))
+                event.preventDefault();
+            }}
+            onKeyDown={shell && chatOpen && !ticketChat ? minimiseOnEscape : undefined}
           >
             {ticketChat && <GlowBackdrop presentation="canvas" />}
             <div
