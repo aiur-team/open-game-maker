@@ -1,0 +1,53 @@
+import { CommandError, UsageError, type GmCommand } from '../../command.js';
+import { progressRequest } from '../../work-progress-api.js';
+
+type Missing = { repo: string; issue: number; agent: string; step: string; error: string; at: string };
+
+/** An agent's report of how far its ticket is (#3934), and the hourly check's list of tickets with no number. */
+export const command: GmCommand = {
+  name: 'work progress',
+  summary: "report a ticket's progress in percent, or list the tickets with no number",
+  usage:
+    '<owner/name>#<issue> (<percent> <reason> | --failed <step> --error <text>) [--agent <name>] | --missing [--api <url>]',
+  example: 'work progress its-everdred/open-games#42 40 "built, not tested"',
+  flags: {
+    failed: { type: 'string', help: 'the step at which no percent could be had' },
+    error: { type: 'string', help: 'with --failed, what went wrong' },
+    agent: { type: 'string', help: 'who is reporting: worker (default) or executor' },
+    missing: { type: 'boolean', help: 'list tickets with no number: agent, step and error' },
+    api: { type: 'string', help: 'API base URL (default http://127.0.0.1:$OGM_API_PORT from api.env)' },
+  },
+  async run(ctx, args, flags) {
+    const api = typeof flags.api === 'string' ? flags.api : undefined;
+    const send = async (path: string, body?: unknown) => {
+      const result = await progressRequest(ctx, path, body, api);
+      if (result.status !== 200) throw new CommandError(`progress request failed (HTTP ${result.status})`);
+      return result.body;
+    };
+    if (flags.missing === true) {
+      const { missing } = JSON.parse(await send('/missing')) as { missing: Missing[] };
+      if (ctx.json) ctx.out(JSON.stringify({ missing }));
+      else
+        for (const { repo, issue, agent, step, error, at } of missing)
+          ctx.out(`${repo}#${issue} agent=${agent} step=${step} error=${error} at=${at}`);
+      return 0;
+    }
+    const usage = (message: string) => new UsageError(message, 'gm help work progress');
+    const [target, percent, ...words] = args;
+    const ref = /^([\w.-]+\/[\w.-]+)#([1-9][0-9]*)$/u.exec(target ?? '');
+    if (!ref) throw usage('one ticket is required as <owner/name>#<issue>');
+    const agent = typeof flags.agent === 'string' ? { agent: flags.agent } : {};
+    const ticket = { repo: ref[1]!, issue: Number(ref[2]), ...agent };
+    if (typeof flags.failed === 'string') {
+      if (typeof flags.error !== 'string') throw usage('--failed needs --error <text>');
+      await send('', { ...ticket, failed: { step: flags.failed, error: flags.error } });
+      return 0;
+    }
+    const reason = words.join(' ').trim();
+    if (!/^(100|[1-9]?[0-9])$/u.test(percent ?? '') || !reason)
+      throw usage('a percent from 0 to 100 and the reason for it are required');
+    await send('', { ...ticket, percent: Number(percent), reason });
+    ctx.out(`reported ${percent}%`);
+    return 0;
+  },
+};

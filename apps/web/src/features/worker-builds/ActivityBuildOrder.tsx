@@ -8,7 +8,7 @@ import './activity-build-order.css';
 
 export type ActivityBuildMedia = ReadonlyMap<
   string,
-  { image?: string; worker?: Pick<WorkerBuild, 'state' | 'percent' | 'source'> }
+  { image?: string; worker?: Pick<WorkerBuild, 'state' | 'percent' | 'source' | 'old'> }
 >;
 
 type Props = {
@@ -141,7 +141,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                             ? (running?.percent ?? ticket.progress_percent ?? unreported)
                             : undefined
                         }
-                        progressTone={status === 'human-review' ? 'you' : 'work'}
+                        progressTone={status === 'human-review' ? 'you' : running?.old ? 'wait' : 'work'}
                         status={<TicketState status={status} />}
                         onSelect={open(ticket)}
                       />

@@ -106,6 +106,7 @@ export function RequestWorkRows({
         image={images[index]}
         look={looks[index]}
         percent={worker.percent}
+        old={worker.old}
         status={worker.percent === 100 ? DONE : workerStatus(worker.state)}
         detail={detail(task, worker.last)}
         waiting={scope === 'all' ? 0 : requests.length}
@@ -154,6 +155,7 @@ function TaskRow({
   image,
   look,
   percent,
+  old,
   status,
   detail,
   waiting = 0,
@@ -164,6 +166,7 @@ function TaskRow({
   image?: string | null;
   look?: PlaceholderLook;
   percent?: number | null;
+  old?: boolean;
   status: TaskStatus;
   detail?: string;
   waiting?: number;
@@ -179,7 +182,7 @@ function TaskRow({
       fallbackKey={task.ticket}
       fallbackLook={look}
       progress={percent}
-      progressTone={percent === 100 ? 'done' : 'work'}
+      progressTone={percent === 100 ? 'done' : old ? 'wait' : 'work'}
       status={
         <GlassStatus ref={rowRef} tone={status.tone}>
           {status.label}
