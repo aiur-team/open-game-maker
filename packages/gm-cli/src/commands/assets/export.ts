@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { loadIndex } from '@ogm/asset-cards';
 
 import { planAll, planUsed, scanGames, gameIdOf, type ExportPlan, type Game } from '../../assets-export/plan.js';
+import { assetFolders } from '../../asset-game-paths.js';
 import { ZipWriter } from '../../assets-export/zip-write.js';
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { requireAssetsRoot } from '../../context.js';
@@ -25,9 +26,10 @@ async function gamesInScope(ctx: GmContext, flags: Record<string, unknown>): Pro
       );
     return [game];
   }
-  const lock = await readLock(ctx.cwd);
+  const { metadata, files } = assetFolders(ctx.cwd);
+  const lock = await readLock(metadata);
   if (lock === null) throw new UsageError('no assets.lock.json in this directory', USAGE);
-  return [{ id: await gameIdOf(ctx.cwd), dir: ctx.cwd, lock }];
+  return [{ id: await gameIdOf(files), dir: metadata, files, lock }];
 }
 
 function megabytes(bytes: number): string {

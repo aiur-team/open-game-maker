@@ -3,7 +3,7 @@ import { MAX_COMMAND_OPTIONS } from '@ogm/contracts';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { checkOptions, readLedger, type OptionUnderCheck, type OptionViolation } from '../../ledger/index.js';
 import { OPTION_ID, pair, provenancePairs, strings } from '../../ledger/provenance.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
 
 export const optionsFlags = {
   option: {
@@ -57,7 +57,7 @@ export const command: GmCommand = {
   async run(ctx, _args, flags) {
     const root = workspaceRoot(ctx.cwd);
     const options = readOptions(flags, root);
-    const ledger = readLedger(gameDir(ctx.cwd, root));
+    const ledger = readLedger(gameMetadataDir(ctx.cwd, root));
     const result = checkOptions(options, ledger);
     if (ctx.json) ctx.out(JSON.stringify(result));
     else if (result.ok)

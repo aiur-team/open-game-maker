@@ -8,6 +8,7 @@ import { inventoryMatches, inventorySources } from '@ogm/asset-cards';
 import { derivativeFailures } from '@ogm/game-repo-template';
 
 import { checkedGameInventory } from '../../asset-inventory.js';
+import { assetFolders } from '../../asset-game-paths.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { resolveContainedPath } from '../../context.js';
 import { readLock, sha256File, writeLock } from '../../lock.js';
@@ -35,15 +36,17 @@ function collectionSlug(id: string): string {
 }
 
 /** Keep each source tree intact and isolate equal pack paths under their collection slug. */
-export function vendorPath(entry: LockEntry, path: string): string | null {
-  const normalized = path.replaceAll('\\', '/').replace(/^assets\//u, '');
+export function vendorPath(entry: LockEntry, path: string, prefix = ''): string | null {
+  const portable = path.replaceAll('\\', '/');
+  const own = portable.startsWith(prefix) ? portable.slice(prefix.length) : portable;
+  const normalized = own.replace(/^assets\//u, '');
   if (normalized.startsWith('/') || /^[A-Za-z]:\//u.test(normalized)) return null;
 
   const root = posix.join('assets', collectionSlug(entry.id));
   const candidate = posix.join(root, normalized);
   const fromRoot = posix.relative(root, candidate);
   return fromRoot !== '' && fromRoot !== '..' && !fromRoot.startsWith('../') && !posix.isAbsolute(fromRoot)
-    ? candidate
+    ? `${prefix}${candidate}`
     : null;
 }
 
@@ -67,8 +70,9 @@ async function destinationRefusal(
   entry: LockEntry,
   file: ResolvedFile,
   held: Map<string, string>,
+  prefix: string,
 ): Promise<DestinationResult> {
-  const repoPath = vendorPath(entry, file.path);
+  const repoPath = vendorPath(entry, file.path, prefix);
   if (repoPath === null) {
     return {
       ok: false,
@@ -141,7 +145,12 @@ function vendoredEntry(entry: LockEntry, files: PlannedFile[]): LockEntry {
   };
 }
 
-async function planEntry(entry: LockEntry, locations: Locations, held: Map<string, string>): Promise<PlanResult> {
+async function planEntry(
+  entry: LockEntry,
+  locations: Locations,
+  held: Map<string, string>,
+  prefix: string,
+): Promise<PlanResult> {
   if (entry.rights.redistribution !== 'free') {
     return {
       ok: false,
@@ -171,7 +180,7 @@ async function planEntry(entry: LockEntry, locations: Locations, held: Map<strin
   const files: PlannedFile[] = [];
   const ownPaths = new Set<string>();
   for (const resolved of resolution.files) {
-    const target = await destinationRefusal(locations.cwd, entry, resolved, held);
+    const target = await destinationRefusal(locations.cwd, entry, resolved, held, prefix);
     if (!target.ok) return target;
     if (ownPaths.has(target.file.repoPath)) {
       return {
@@ -228,7 +237,8 @@ export const command: GmCommand = {
   async run(ctx, args) {
     const ids = [...new Set(args)];
     if (ids.length === 0) throw new UsageError('no asset id given', 'gm assets vendor <id...>');
-    const lock = await readLock(ctx.cwd);
+    const { metadata, files, prefix } = assetFolders(ctx.cwd);
+    const lock = await readLock(metadata);
     if (lock === null) throw new UsageError('assets.lock.json not found', 'gm assets use <id>');
 
     const byId = new Map(lock.assets.map((entry) => [entry.id, entry]));
@@ -253,7 +263,7 @@ export const command: GmCommand = {
           (asset) => entrySource(asset) === 'vendored' || ids.includes(asset.id),
         )) {
           const result = await resolveEntry(entry, {
-            cwd: ctx.cwd,
+            cwd: files,
             assetsRoot: ctx.assetsRoot,
             blobRoot: ctx.blobRoot,
           });
@@ -266,14 +276,14 @@ export const command: GmCommand = {
             if (size > 25 * 1024 * 1024) {
               throw new UsageError(`${file.path} exceeds 25 MiB`, `gm assets why ${entry.id}`);
             }
-            const path = entrySource(entry) === 'vendored' ? file.path : vendorPath(entry, file.path);
+            const path = entrySource(entry) === 'vendored' ? file.path : vendorPath(entry, file.path, prefix);
             if (path !== null) snapshot.set(path, size);
           }
         }
         if ([...snapshot.values()].reduce((sum, size) => sum + size, 0) > 64 * 1024 * 1024) {
           throw new UsageError('vendored game assets exceed 64 MiB in total', 'gm assets vendor <id>');
         }
-        const { inventory } = await checkedGameInventory(ctx.cwd, ctx.assetsRoot);
+        const { inventory } = await checkedGameInventory(metadata, ctx.assetsRoot);
         const sources = inventorySources(inventory);
         const proposed = lock.assets.map((entry) =>
           ids.includes(entry.id) ? { ...entry, source: 'vendored' as const } : entry,
@@ -295,7 +305,7 @@ export const command: GmCommand = {
     const held = new Map<string, string>(
       lock.assets.flatMap((entry) => repoPaths(entry).map((path) => [path.replaceAll('\\', '/'), entry.id] as const)),
     );
-    const locations: Locations = { cwd: ctx.cwd, assetsRoot: ctx.assetsRoot, blobRoot: ctx.blobRoot };
+    const locations: Locations = { cwd: files, assetsRoot: ctx.assetsRoot, blobRoot: ctx.blobRoot };
     const plans: VendorPlan[] = [];
     const refusals: Refusal[] = [];
     for (const id of ids) {
@@ -309,7 +319,7 @@ export const command: GmCommand = {
         });
         continue;
       }
-      const planned = await planEntry(entry, locations, held);
+      const planned = await planEntry(entry, locations, held, prefix);
       if (!planned.ok) refusals.push(planned.refusal);
       else {
         plans.push(planned.plan);
@@ -317,8 +327,8 @@ export const command: GmCommand = {
       }
     }
 
-    const updated = await applyPlans(ctx.cwd, lock, plans);
-    if (updated !== lock) await writeLock(ctx.cwd, updated);
+    const updated = await applyPlans(files, lock, plans);
+    if (updated !== lock) await writeLock(metadata, updated);
     refusals.forEach((refusal) => ctx.err(refusalLine(refusal)));
     ctx.emit('assets.vendor', { ids, vendored: plans.length, refused: refusals.length });
     return refusals.length === 0 ? EXIT.ok : EXIT.usage;
