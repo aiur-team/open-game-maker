@@ -26,8 +26,8 @@
 }
 
 /* When the page behind a chat gets shorter, Android Chrome keeps the reader's place in it and pulls the part above the
-   keyboard along, which puts the message box under the keyboard. */
-@media (hover: none) {
+   keyboard along, which puts the message box under the keyboard. Not `hover: none`: some Samsung phones say they hover. */
+@media (pointer: coarse) {
   html:has(.ogm-glass-composer:focus-within) {
     overflow-anchor: none;
   }
