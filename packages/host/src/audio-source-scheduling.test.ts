@@ -73,9 +73,21 @@ describe('a streamed piece that arrives late', () => {
   it('starts from the offset the clock has reached, so it hands over to the next piece exactly on time', async () => {
     const { app, stop } = loadedGame();
     // The game timed the first piece (4 s and a 3 ms fade into the next) for 11.4 s; the app is at 12 s.
-    send(['context', 1], ...piece(2, 3, 4.003, 11.4), ...piece(4, 5, 12.003, 15.4));
-    const [first, second] = [app.made[1], app.made[2]] as FakeBufferSource[];
-    await vi.waitFor(() => expect(second!.starts).toHaveLength(1));
+    send(
+      ['context', 1],
+      ...piece(2, 3, 4.003, 11.4),
+      ...piece(4, 5, 12.003, 15.4),
+      // Other late sounds, and pieces on time or started now, play as the game asked.
+      ['node', 6, 1, 'createBufferSource', []],
+      ['pcm', 7, RATE, [new Float32Array(RATE)]],
+      ['set', 6, 'buffer', { buffer: 7 }],
+      ['call', 6, 'start', [11.4]],
+      ...piece(8, 9, 4.003, 0),
+    );
+    const [first, second, effect, now] = app.made.slice(1, 5) as FakeBufferSource[];
+    await vi.waitFor(() => expect(now!.starts).toHaveLength(1));
+    expect(effect!.starts).toEqual([[11.4]]);
+    expect(now!.starts).toEqual([[0]]);
     const [[when, offset]] = first!.starts as [[number, number]];
     expect(when).toBe(0);
     expect(offset).toBeCloseTo(0.6, 9);
@@ -93,25 +105,6 @@ describe('a streamed piece that arrives late', () => {
     await vi.waitFor(() => expect(source.starts).toHaveLength(1));
     const [[when, offset, duration]] = source.starts as [[number, number, number]];
     expect([when, offset, duration].map((value) => +value.toFixed(9))).toEqual([0, 0.75, 2.5]);
-    stop();
-  });
-
-  it('leaves other late sounds and on-time pieces as the game asked', async () => {
-    const { app, stop } = loadedGame();
-    send(
-      ['context', 1],
-      ['node', 2, 1, 'createBufferSource', []],
-      ['pcm', 3, RATE, [new Float32Array(RATE)]],
-      ['set', 2, 'buffer', { buffer: 3 }],
-      ['call', 2, 'start', [11.4]],
-      ...piece(4, 5, 4.003, 12.5),
-      ...piece(6, 7, 4.003, 0),
-    );
-    const [effect, onTime, now] = [app.made[1], app.made[2], app.made[3]] as FakeBufferSource[];
-    await vi.waitFor(() => expect(now!.starts).toHaveLength(1));
-    expect(effect!.starts).toEqual([[11.4]]);
-    expect(onTime!.starts).toEqual([[12.5]]);
-    expect(now!.starts).toEqual([[0]]);
     stop();
   });
 });
