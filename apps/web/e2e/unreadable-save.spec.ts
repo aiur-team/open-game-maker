@@ -61,6 +61,7 @@ async function startGame(page: Page, system: System) {
       await expect.poll(() => bridgeState(page), { timeout: 90_000 }).toBe('ready');
     },
     async walk(there: (place: number) => boolean) {
+      if (await menu.isVisible()) await menu.getByRole('button', { name: 'Resume', exact: true }).click();
       await gameFrame(page)!.locator('canvas').first().click();
       await page.keyboard.down('KeyD');
       await expect.poll(async () => there(await onScreen()), { timeout: 60_000 }).toBe(true);
