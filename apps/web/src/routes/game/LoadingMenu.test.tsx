@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { GameMenuProvider, useGameMenu, useGameMenuControls } from '../../app/GameMenu';
 import { StudioMenu } from '../../app/StudioMenu';
+import type { RoomSessionSnapshot } from '../../features/room/session';
 import { rawControls } from '../../features/game-menu/raw-controls.testing';
 import { gameExtraElements } from './extras';
 import { LoadingMenu, type PlayMenuProps } from './LoadingMenu';
@@ -37,11 +38,17 @@ afterEach(() => {
   api.role = { platformRole: 'none', capability: 'creator' };
 });
 
-type Props = Partial<PlayMenuProps> & { running?: boolean; hosts?: boolean; admin?: boolean };
+type Props = Partial<PlayMenuProps> & {
+  running?: boolean;
+
+  room?: RoomSessionSnapshot;
+  hosts?: boolean;
+  admin?: boolean;
+};
 
 function Game({ running = false, hosts = true, admin = false, ...menu }: Props) {
   const { open, setOpen, setMoreHost } = useGameMenu();
-  const loadingMenu = useLoadingMenu({ hosts, running, frame });
+  const loadingMenu = useLoadingMenu({ hosts, running, room: menu.room, frame });
   useGameMenuControls(
     useMemo(
       () => ({
@@ -188,6 +195,35 @@ describe('the menu while a game loads', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(menuButton());
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  });
+});
+
+describe('a menu that is open when the game gets ready', () => {
+  it('stays as it is when the game is ready, until the match waits for somebody', () => {
+    const update = renderGame();
+    fireEvent.click(menuButton());
+    fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
+    const panel = screen.getByRole('dialog', { name: 'Game menu' });
+    update({ running: true, room: { status: 'reconnecting', members: {} } });
+    expect(screen.getAllByRole('dialog')).toEqual([panel]);
+    expect(within(panel).getByText('Reconnecting…')).toBeVisible();
+    expect(within(panel).getByRole('button', { name: 'Sound' })).toHaveAttribute('aria-expanded', 'true');
+    update({
+      running: true,
+      room: { status: 'connected', members: {}, matchPause: { by: 'u_two', name: 'Kim', resumeAt: 0 } },
+    });
+    expect(screen.getAllByRole('dialog')).toEqual([screen.getByRole('dialog', { name: 'Paused' })]);
+    update({ running: true });
+    expect(screen.getAllByRole('dialog')).toEqual([screen.getByRole('dialog', { name: 'Paused' })]);
+  });
+
+  it('gives the game the keyboard when it is closed over the running game', () => {
+    const update = renderGame();
+    fireEvent.click(menuButton());
+    update({ running: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(focusGame).toHaveBeenCalled();
   });
 });
 

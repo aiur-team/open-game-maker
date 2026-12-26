@@ -9,6 +9,7 @@ import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
 import { AccessibilityPage } from '../../features/game-menu/family/SettingsPages';
 import { focusMenuControl, moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 import { useGameSettings } from '../../features/settings/useGameSettings';
+import { roomNote } from '../../features/room/RoomEntry';
 import type { RoomSessionSnapshot } from '../../features/room/session';
 import { openModals } from '../../lib/input/focus-dom';
 import { pushToast } from '../../lib/notify/slice';
@@ -52,6 +53,8 @@ export function LoadingMenu({
   gameId,
   gameTitle = 'Game menu',
   admin,
+  room,
+  paused = false,
   page,
   setPage,
   resumeDisabled,
@@ -65,6 +68,9 @@ export function LoadingMenu({
 }: PlayMenuProps & {
   gameId: string;
   admin: boolean;
+  room?: RoomSessionSnapshot;
+  /** The game runs by now and waits behind this menu. */
+  paused?: boolean;
   page: LoadingMenuPage;
   setPage(page: LoadingMenuPage): void;
 }) {
@@ -124,7 +130,7 @@ export function LoadingMenu({
     >
       <MenuPanel
         className="platform-pause-dialog"
-        label={page === 'pause' ? 'Game menu' : title}
+        label={page !== 'pause' ? title : paused ? 'Paused' : 'Game menu'}
         title={title}
         onBack={page === 'pause' ? undefined : back}
         backRef={backRef}
@@ -144,6 +150,7 @@ export function LoadingMenu({
           <AccessibilityPage settings={settings} onChange={update} />
         ) : (
           <PlayRoot
+            note={roomNote(room, gameTitle)}
             settings={settings}
             onSettings={update}
             resumeRef={resumeRef}

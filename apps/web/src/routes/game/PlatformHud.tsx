@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { CreditsDocument, GameManifest, SaveData } from '@ogm/contracts/browser';
 
@@ -16,7 +16,7 @@ import { useOptionalGameMenu, type GameMenuControls } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
 import { PlatformSavePanel, type PlatformSaveRecovery } from './PlatformSavePanel';
 import { ACCESSIBILITY_PAGE, PlayMore, type PlayMorePage } from './PlayMore';
-import { usePausePanel } from './use-pause-panel';
+import { usePausedFrame, usePausePanel } from './use-pause-panel';
 import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
 export type { PlatformSaveApi } from './usePlatformSaves';
 import { getCredits } from './credits';
@@ -46,6 +46,8 @@ type PlatformHudProps = {
   /** Answers the run-start sheet: Play, or backed out. */
   onRunOptionsClose?(play: boolean): void;
   open?: boolean;
+  /** The page it opens at when it takes over from the loading menu. */
+  firstPage?: 'more';
   /** The global game menu pauses solo play while it is open; room play remains live. */
   paused: boolean;
   resumeDisabled?: boolean;
@@ -84,8 +86,6 @@ type PlatformHudProps = {
   onAwayVote?(yes: boolean): void;
 };
 
-const pausedHudOwners = new WeakMap<GameFrameController, symbol>();
-
 export function PlatformHud({
   build,
   frame,
@@ -98,6 +98,7 @@ export function PlatformHud({
   runOptions,
   onRunOptionsClose,
   open,
+  firstPage,
   paused,
   resumeDisabled,
   checkpointing = false,
@@ -200,6 +201,10 @@ export function PlatformHud({
     });
   }, [frame, settings, gameOptions, optionValues, controlBindings, bindings]);
 
+  useLayoutEffect(() => {
+    if (visible && firstPage) setPage(firstPage);
+  }, [visible, firstPage]);
+
   useEffect(() => {
     /* The bug page manages its own focus. */
     if (!visible || page === 'bug') return;
@@ -228,22 +233,7 @@ export function PlatformHud({
     if (runSheet) playRef.current?.focus();
   }, [runSheet]);
 
-  useEffect(() => {
-    if (!paused) return;
-    const owner = Symbol();
-    pausedHudOwners.set(frame, owner);
-    frame.pause();
-    return () => {
-      // A remount can claim the same paused frame before the outgoing HUD releases it.
-      queueMicrotask(() => {
-        if (pausedHudOwners.get(frame) !== owner) return;
-        pausedHudOwners.delete(frame);
-        frame.resume();
-        // Only now can the host's own pointer take the keyboard, in a game that has one.
-        if (document.activeElement?.localName === 'iframe') frame.focusGame?.();
-      });
-    };
-  }, [frame, paused]);
+  usePausedFrame(frame, paused);
 
   useEffect(() => {
     setCredits(undefined);

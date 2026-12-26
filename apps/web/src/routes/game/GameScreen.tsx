@@ -1793,11 +1793,13 @@ export function GameScreen({
   const closeMenu = useCloseMenuAfterCheckpoint(persistNativeBeforeClose, suppressMenuStart, menuOpenRef, setMenuOpen);
   const identityScope = roomInviteIdentity(verified, launchScope, branch, roomBuildId, roomId, location, roomGrant);
   const { onRoomCreated, pendingRoom } = useRoomInviteActivation(mode, closeMenu, activateRoom, identityScope);
+  const buildPending = mode === 'play' && !snapshotId && !pageAlone && !designLoadFailed;
   const extraProps: GameExtraProps = useMemo(
     () => ({
       gameId,
       branchId: branch,
       buildId: roomBuildId,
+      buildPending,
       mode,
       canEdit,
       canViewVersions: verified && me.data?.platformRole === 'qa',
@@ -1812,6 +1814,7 @@ export function GameScreen({
     }),
     [
       roomBuildId,
+      buildPending,
       branch,
       canEdit,
       verified,
@@ -1946,9 +1949,12 @@ export function GameScreen({
     frameRef.current !== undefined &&
     frameState.manifest !== undefined &&
     frameSnapshot !== undefined;
+  const menuPauses =
+    roomId === undefined ? menuOpen : room.snapshot?.matchPause !== undefined || (menuOpen && awayHold.current);
   const loadingMenu = useLoadingMenu({
     hosts: mode === 'play' && isGameRoute && !holdingList && !(wantsEdit && accessPending),
     running: hudShown,
+    room: room.snapshot,
     frame: frameController,
   });
   useCreatorPlayEvents({
@@ -2259,7 +2265,7 @@ export function GameScreen({
             build={build}
             frame={frameRef.current}
             gameId={gameId}
-            {...playMenu}
+            {...{ ...playMenu, firstPage: loadingMenu.runningPage, paused: menuPauses }}
             actions={frameState.manifest.inputs.actions}
             controlBindings={frameState.manifest.controlBindings}
             controlReservedKeys={frameState.manifest.controlReservedKeys}
@@ -2267,11 +2273,6 @@ export function GameScreen({
             runOptions={loadingMenu.shown ? undefined : frameState.runOptions}
             onRunOptionsClose={(play) => frameRef.current?.closeRunOptions?.(play)}
             open={isGameRoute && !loadingMenu.shown && (menuOpen || room.snapshot?.matchPause !== undefined)}
-            paused={
-              roomId === undefined
-                ? menuOpen
-                : room.snapshot?.matchPause !== undefined || (menuOpen && awayHold.current)
-            }
             checkpointing={checkpointing}
             room={room.snapshot}
             saveContext={{
@@ -2549,10 +2550,8 @@ export function GameScreen({
       ) : null}
       {loadingMenu.shown ? (
         <LoadingMenu
-          {...{ ...playMenu, gameId }}
+          {...{ ...playMenu, ...loadingMenu, gameId, room: room.snapshot, paused: hudShown && menuPauses }}
           admin={requireAdmin(me.data ?? null) === 'ok'}
-          page={loadingMenu.page}
-          setPage={loadingMenu.setPage}
         />
       ) : null}
       {canEdit && pendingBuild ? (
