@@ -1,10 +1,12 @@
 /* Release history shares the grouped user list; only the expanded content needs layout. */
 /* The shared menu sets its root height inline as a minimum; Versions has a fixed, centered design. */
-.mf.mf-panel:has(.mf-versions-list) {
+.mf.mf-panel:has(.mf-versions-list),
+.mf.mf-panel.mf-versions-window {
   min-height: min(492px, calc(100svh - 20px - var(--safe-b))) !important;
   max-height: min(492px, calc(100svh - 20px - var(--safe-b)));
 }
-.mf-shade:has(.mf-versions-list) > .mf-lead {
+.mf-shade:has(.mf-versions-list) > .mf-lead,
+.mf-versions-shade > .mf-lead {
   flex-basis: max(10px, calc((100svh - 492px - var(--safe-b)) / 2));
 }
 .mf-vis .ogm-glass-segmented .icon {
