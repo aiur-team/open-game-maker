@@ -13,6 +13,6 @@ describe('play game frame sizing', () => {
     expect(baseRule).toBeDefined();
     expect(baseRule).not.toMatch(/\bheight:\s*100dvh\b/);
     expect(prototypeCss).toMatch(/\.game-screen\.is-playing\s*\{[^}]*padding:\s*0;/s);
-    expect(prototypeCss).toMatch(/\.game-screen\.is-editing\s*\{[^}]*height:\s*calc\(100dvh/s);
+    expect(prototypeCss).toMatch(/\.game-screen\.is-editing\s*\{[^}]*height:\s*calc\(var\(--screen-h, 100dvh\)/s);
   });
 });

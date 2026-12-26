@@ -17,7 +17,7 @@
 }
 
 .game-screen.is-editing {
-  height: calc(100dvh - var(--executor-chat-clearance, 0px));
+  height: calc(var(--screen-h, 100dvh) - var(--executor-chat-clearance, 0px));
   --ink: var(--editor-ink);
   --ink-2: var(--editor-ink);
   --muted: var(--editor-muted);
