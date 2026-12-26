@@ -1,10 +1,17 @@
 require('ogm-boot.guards')
+local setVolumes = require('ogm-boot.volumes')
 require('game-main')
 
 local run = love.run
 function love.run(...)
   local frame = run(...)
   return function(...)
+    local volumes = io.open('/ogm-volumes', 'r')
+    if volumes then
+      setVolumes(volumes:read('*n', '*n'))
+      volumes:close()
+      os.remove('/ogm-volumes')
+    end
     local file = io.open('/ogm-control', 'r')
     if file then
       local message = file:read('*a')
