@@ -106,9 +106,8 @@ export function LoadingLayer({
       className={`game-loading-layer${cover ? ' is-cover' : ''}${neutral ? ' is-neutral' : ''}${done && phase === 'leaving' ? ' is-done' : ''}`}
       data-coming-soon={comingSoon || game.releaseState === 'coming_soon' || undefined}
     >
-      <div className="game-loading-cover">
-        <Cover game={game} />
-      </div>
+      {/* Art covers the whole layer, so the cover is fetched only without it (#4272: 1.5 MB on a slow phone). */}
+      <div className="game-loading-cover">{artKey === '' || artStatus === 'error' ? <Cover game={game} /> : null}</div>
       {artKey !== '' && artStatus !== 'error' && (
         <>
           {cover ? null : <ResponsiveLoadingArt art={art} gameId={gameId} buildId={buildId} fill />}
