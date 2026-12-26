@@ -39,20 +39,27 @@ const FRESH = `${SAVE}
 const start = Object.assign(document.createElement('button'), { textContent: 'New game' });
 start.onclick = () => send('save.write', { saveSchemaVersion: 1, data: { scene: 'cave' } });
 document.body.append(start, Object.assign(document.createElement('button'), { textContent: 'Play' }));
+/* It holds its start for a save, as an SDK game does, and shows its first frame only once the app lets it go on. */
+const post = MessagePort.prototype.postMessage;
+const held = [];
+let resumed = false;
+MessagePort.prototype.postMessage = function (data, ...rest) {
+  const message = typeof data === 'string' && JSON.parse(data);
+  if (message && message.t === 'ready') data = JSON.stringify({ ...message, payload: { ...message.payload, startupHold: true } });
+  if (!resumed && message && message.t.startsWith('load.')) return void held.push(() => post.call(this, data, ...rest));
+  return post.call(this, data, ...rest);
+};
 const saving = messages.push;
 messages.push = (message) => {
   if (message.t === 'save.restore') {
     start.remove();
     send('save.restored', { save: message.payload }, message.id);
   }
+  if (message.t === 'lifecycle.resume' && !resumed) {
+    resumed = true;
+    held.splice(0).forEach((deliver) => deliver());
+  }
   return saving(message);
-};
-/* It holds its start for a save, as an SDK game does. */
-const post = MessagePort.prototype.postMessage;
-MessagePort.prototype.postMessage = function (data, ...rest) {
-  const message = typeof data === 'string' && JSON.parse(data);
-  if (message && message.t === 'ready') data = JSON.stringify({ ...message, payload: { ...message.payload, startupHold: true } });
-  return post.call(this, data, ...rest);
 };
 `;
 
