@@ -113,7 +113,7 @@ export async function createRoom(
           recordRoomEnded(deps, existing.id, { reason: 'relay_gone', endedAt: new Date(nowMs).toISOString() });
         }
       }
-      await endLostPlayingRooms(deps, input.gameId, principal.userId, nowMs, fetchImpl);
+      await endLostPlayingRooms(deps, game, principal, existing?.id, nowMs, fetchImpl);
 
       const created = await createRelayRoom(
         deps,
@@ -183,27 +183,29 @@ export async function createRoom(
   }
 }
 
-/** The host's other open playing rooms of a game that the relay no longer has: their end was never reported, and each
- * would keep its build open to its players (#4206). A relay that does not answer leaves them as they are. */
+/** The host's other open playing rooms on a replaced build that the relay no longer has: their end was never reported,
+ * and each would keep its build open to its players (#4206). A relay that does not answer leaves them as they are. */
 async function endLostPlayingRooms(
   deps: AppDeps,
-  gameId: string,
-  ownerId: string,
+  game: typeof schema.games.$inferSelect,
+  principal: RoomPrincipal,
+  checked: string | undefined,
   nowMs: number,
   fetchImpl: typeof fetch,
 ): Promise<void> {
   const open = deps.db
-    .select({ id: schema.rooms.id })
+    .select({ id: schema.rooms.id, buildId: schema.rooms.buildId })
     .from(schema.rooms)
     .where(
       and(
-        eq(schema.rooms.gameId, gameId),
-        eq(schema.rooms.ownerId, ownerId),
+        eq(schema.rooms.gameId, game.id),
+        eq(schema.rooms.ownerId, principal.userId),
         eq(schema.rooms.initialPhase, 'playing'),
         isNull(schema.rooms.endedAt),
       ),
     )
-    .all();
+    .all()
+    .filter(({ id, buildId }) => id !== checked && !canStartBuild(deps, game, principal, buildId));
   for (const { id } of open) {
     const options = await relayRoomOptions(deps, id, fetchImpl).catch(() => undefined);
     if (options === null) recordRoomEnded(deps, id, { reason: 'relay_gone', endedAt: new Date(nowMs).toISOString() });
