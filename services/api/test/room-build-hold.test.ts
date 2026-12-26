@@ -164,7 +164,9 @@ describe('a build with an open room on it (#4206)', () => {
     expect((await inspectGrant(deps, grant, ids.game, ids.build)).allowed).toBe(false);
     expect(buildReferences(deps, ids.build)).not.toContain('open room');
   });
+});
 
+describe('who a room holds a replaced build for (#4206)', () => {
   it('drops a player the host removed from the room', async () => {
     const { deps, app, plays, openRoom, join } = await world();
     expect((await join(friend, await openRoom())).status).toBe(200);
