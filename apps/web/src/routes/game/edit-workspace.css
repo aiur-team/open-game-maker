@@ -385,7 +385,8 @@ body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
 .ogm-glass-sheet.edit-workspace-chat.library-composer {
   left: 12px;
   right: 12px;
-  bottom: calc(var(--safe-b) + 14px);
+  /* Above the closed asset library (issue 3828), whose height the rise is; it already holds the safe area. */
+  bottom: calc(max(var(--safe-b), var(--edit-chat-rise, 0px)) + 14px);
   max-width: 720px;
   width: auto;
   height: auto;
