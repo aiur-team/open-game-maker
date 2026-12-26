@@ -625,6 +625,8 @@ importers:
         specifier: 27.4.0
         version: 27.4.0(@noble/hashes@2.4.0)
 
+  packages/multiplayer: {}
+
   packages/pack-adapters/kaykit:
     dependencies:
       '@gm/sdk':
