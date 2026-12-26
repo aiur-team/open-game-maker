@@ -34,7 +34,7 @@
 }
 .ogm-glass-timeline-span[data-blocked='true'] {
   border: 2px solid color-mix(in srgb, var(--ogm-role-danger) 85%, transparent);
-  background: var(--ogm-component-timeline-blocked);
+  background: var(--ogm-component-timeline-blocked) border-box;
 }
 .ogm-glass-timeline-dependency {
   position: absolute;

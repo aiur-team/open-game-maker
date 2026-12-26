@@ -242,6 +242,24 @@ it('shows the one parked task of a plan, without an empty path', async () => {
   expect(container.querySelector('.activity-build-path')).toBeNull();
 });
 
+// Kevin on #2598: "always show progress bars and percent. N/A if an error occurred".
+it.each([
+  ['in-progress', 'unknown', '0%'],
+  ['in-progress', 'failed', 'N/A'],
+  ['human-review', 'unknown', '0%'],
+] as const)('shows the bar of a task that is %s while its percent is %s', async (state, source, shown) => {
+  vi.mocked(api).mockResolvedValueOnce(listed).mockResolvedValueOnce(plan('running'));
+  const media = new Map([['game:62', { worker: { state, source, percent: null } }]]);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BuildOrder gameId="game" creatorId="owner" presentation="activity" activityMedia={media} />
+    </QueryClientProvider>,
+  );
+  const card = await screen.findByRole('button', { name: /First playable/ });
+  expect(card.querySelector('.ogm-work-card-percent')).toHaveTextContent(shown);
+  expect(card.querySelector('.ogm-glass-progress')).toHaveAttribute('aria-valuenow', '0');
+});
+
 it('follows a plan in Activity, from the first filed task to its next state', async () => {
   const mocked = vi.mocked(api).getMockImplementation()!;
   let builds: object = { features: [], source: 'off' };
