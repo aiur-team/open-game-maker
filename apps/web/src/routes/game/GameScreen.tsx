@@ -25,7 +25,6 @@ import { AGENT_EDITS_REQUIRE_MAIN, editJobRequest } from '../../features/build-c
 import { gameJobsQueryKey, myJobsQueryKey } from '../../features/build-chat/jobs';
 import {
   getBuildDesign,
-  getGame,
   getFallbackPalette,
   getEditorPreviews,
   getEditorStage,
@@ -109,6 +108,7 @@ import { requireAdmin } from '../admin/guard';
 import { LoadingMenu, playMenuAccess, type PlayMenuProps } from './LoadingMenu';
 import { GameLoading, LoadingLine } from './GameLoading';
 import { LoadingLayer } from './LoadingLayer';
+import { useFreshLoadingArt } from './fresh-loading-art';
 import { gameUncreated, NoEditorStage, untilFirstBuild } from './no-editor';
 import { useAccessChecks } from './access-checks';
 import { useEntryHold } from './entry-hold';
@@ -170,8 +170,6 @@ type TestHost = OgmHost & {
     verifyReplay(replay: ReplayRecord): Promise<unknown>;
   };
 };
-
-const LOADING_LOGO_REFRESH_MS = 5000;
 
 function snapshotAccessDenied(error: unknown): boolean {
   return error instanceof ApiError && [401, 403, 404].includes(error.status);
@@ -235,19 +233,12 @@ export function GameScreen({
   /* Set once the coming-soon decision is made below; only that page polls for the creation and the first build. */
   const awaitingEditor = useRef(false);
   const { account, game, me } = useAccessChecks(gameId, awaitingEditor);
-  // A loading-art refresh can fail without changing the active frame's access or build.
-  const hasPendingLogo = game.isFetchedAfterMount && !game.isError && game.data?.logoStatus === 'pending';
-  const loadingArt = useQuery({
-    queryKey: ['game-loading-art', gameId, session?.user?.id, session?.session?.id],
-    queryFn: () => getGame(gameId),
-    enabled: hasPendingLogo && isGameRoute && !wantsEdit && !frameShown && frameState.bridgeState !== 'error',
-    initialData: null,
-    staleTime: LOADING_LOGO_REFRESH_MS,
-    gcTime: 0,
-    retry: false,
-    refetchInterval: ({ state }) =>
-      !state.data || state.data.logoStatus === 'pending' ? LOADING_LOGO_REFRESH_MS : false,
-  });
+  const freshArt = useFreshLoadingArt(
+    gameId,
+    session,
+    game,
+    isGameRoute && !wantsEdit && !frameShown && frameState.bridgeState !== 'error',
+  );
   const canCreate = creatorCapability && me.data?.capability === 'creator';
   const verified =
     Boolean(session?.user?.id) && !me.isError && me.attested !== false && me.data?.user?.id === session?.user?.id;
@@ -313,7 +304,7 @@ export function GameScreen({
     return queryClient.getQueryData<GameSummary[]>(key)?.find((item) => item.id === gameId);
   }, [queryClient, gameId, verified, me.data?.capability, session?.user?.id]);
   /* The game as its loading page and a failed start show it. */
-  const stillGame = (hasPendingLogo ? loadingArt.data : null) ?? game.data ?? listedGame ?? { title: '' };
+  const stillGame = freshArt ?? game.data ?? listedGame ?? { title: '' };
   const designAccessReady =
     !accessPending && (!!game.data || game.isError) && !!me.data && me.attested !== false && !me.isError;
   const designKey = [
