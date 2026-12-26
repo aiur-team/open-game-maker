@@ -5,6 +5,7 @@ import { postPlayEvents, type PlayEvent } from '../../features/creator-analytics
 import { NO_BUILD_ID } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { frameDeviceKind, startFrameTimer } from './frame-timing';
+import { playMarker } from './reload-marker';
 
 type FrameEvent = Pick<PlayEvent, 'name' | 'scope' | 'marker' | 'outcome' | 'props'>;
 const FLUSH_INTERVAL_MS = 15_000;
@@ -75,11 +76,13 @@ export function useCreatorPlayEvents({
     const timer = startFrameTimer();
     const unpause = frame.onPaused?.((paused) => timer.setPaused(paused));
     let flushes = 0;
+    const marker = playMarker(gameId);
     const frameStats = () => {
       const frames = timer.take();
       const timedBuild = FrameStatsSchema.shape.buildId.safeParse(currentBuild.current).data;
       if (!frames || !timedBuild || timedBuild === NO_BUILD_ID) return;
       const box = document.querySelector('iframe[title="Game"]')?.getBoundingClientRect();
+      const reloads = marker.take();
       // Sizes to 10 px: enough to tell screens apart, too coarse to single out a device.
       const props = {
         ...frames,
@@ -88,6 +91,8 @@ export function useCreatorPlayEvents({
         dpr: Math.round(window.devicePixelRatio * 10) / 10,
         deviceKind: frameDeviceKind(navigator.userAgent, navigator.maxTouchPoints),
         buildId: timedBuild,
+        // Only when there is one, so an API from before the field still takes the summary.
+        ...(reloads > 0 ? { reloadedMidMatch: reloads } : {}),
       } satisfies FrameStats;
       enqueue({ name: 'frame_stats', props });
     };
@@ -102,6 +107,7 @@ export function useCreatorPlayEvents({
       if (ended) return;
       ended = true;
       frameStats();
+      marker.left();
       enqueue({ name: 'session_end' });
     };
 
@@ -114,19 +120,25 @@ export function useCreatorPlayEvents({
     const interval = window.setInterval(() => {
       flushes += 1;
       if (flushes % FRAME_STATS_EVERY === 0) frameStats();
+      marker.seen();
       flush(false);
     }, FLUSH_INTERVAL_MS);
     const pagehide = (event: PageTransitionEvent) => {
-      if (!event.persisted) end();
+      // A page kept for Back may still be dropped; until it shows again, it is not in play.
+      if (event.persisted) marker.left();
+      else end();
       flush(true);
     };
+    const pageshow = (event: PageTransitionEvent) => event.persisted && !ended && marker.seen();
     window.addEventListener('pagehide', pagehide);
+    window.addEventListener('pageshow', pageshow);
     return () => {
       unsubscribe();
       unpause?.();
       timer.stop();
       window.clearInterval(interval);
       window.removeEventListener('pagehide', pagehide);
+      window.removeEventListener('pageshow', pageshow);
       end();
       flush(true);
     };

@@ -10,6 +10,7 @@ const summary = {
   dpr: 2,
   deviceKind: 'ipad',
   buildId: 'build_01ARZ3NDEKTSV4RRFFQ69G5FAV',
+  reloadedMidMatch: 1,
 };
 
 describe('FrameStatsSchema', () => {
@@ -20,10 +21,20 @@ describe('FrameStatsSchema', () => {
       'deviceKind',
       'dpr',
       'height',
+      'reloadedMidMatch',
       'width',
       'worstMs',
     ]);
     expect(FrameStatsSchema.parse(summary)).toEqual(summary);
+    // A summary from an app before the reload count is still accepted.
+    const older = { ...summary, reloadedMidMatch: undefined };
+    expect(FrameStatsSchema.parse(older)).toEqual(older);
+  });
+
+  it('takes the reload count as a small whole number only', () => {
+    expect(FrameStatsSchema.safeParse({ ...summary, reloadedMidMatch: 11 }).success).toBe(false);
+    expect(FrameStatsSchema.safeParse({ ...summary, reloadedMidMatch: 0.5 }).success).toBe(false);
+    expect(FrameStatsSchema.safeParse({ ...summary, reloadedMidMatch: true }).success).toBe(false);
   });
 
   it('refuses unknown keys, free text and the wrong bucket count', () => {
