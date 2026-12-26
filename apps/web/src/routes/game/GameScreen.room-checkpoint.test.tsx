@@ -59,5 +59,5 @@ it('keeps the created room after a failed checkpoint so the same room can be ret
   await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent('room=room-1'));
   expect(checkpoint).toHaveBeenCalledTimes(2);
   expect(fetch.mock.calls.filter(([url]) => url === '/api/v1/games/game/rooms')).toHaveLength(1);
-  expect(fetch.mock.calls.filter(([url]) => url === '/api/v1/rooms/room-1/invites')).toHaveLength(1);
+  expect(fetch.mock.calls.filter(([url]) => url === '/api/v1/rooms/room-1/invites?link=short')).toHaveLength(1);
 });

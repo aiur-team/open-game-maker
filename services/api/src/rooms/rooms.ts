@@ -1,4 +1,4 @@
-import type { Principal } from '@ogm/contracts';
+import { readRoomCode, type Principal } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
@@ -186,7 +186,7 @@ export async function createRoomInvitation(
   deps: AppDeps,
   principal: UserPrincipal,
   roomId: string,
-  input: { email?: string },
+  input: { email?: string; short?: boolean },
   nowMs = Date.now(),
   origin = deps.config.appOrigin,
 ): Promise<{ url: string; expiresAt: string; code?: string }> {
@@ -204,9 +204,10 @@ export async function createRoomInvitation(
         { kind: 'room', email: input.email, gameId: room.gameId, roomId },
         { nowMs, ttlMs: ROOM_INVITE_TTL_MS, delivery: 'link' },
       )
-    : openRoomShare(deps, room, nowMs, ROOM_INVITE_TTL_MS);
-  const url = `${origin.replace(/\/$/, '')}/join/${created.token}`;
-  return { url, expiresAt: created.expiresAt, ...('code' in created ? { code: created.code } : {}) };
+    : openRoomShare(deps, room, nowMs, ROOM_INVITE_TTL_MS, input.short);
+  const base = origin.replace(/\/$/, '');
+  if ('token' in created) return { url: `${base}/join/${created.token}`, expiresAt: created.expiresAt };
+  return { url: `${base}${created.path}`, code: created.code, expiresAt: created.expiresAt };
 }
 
 export async function joinRoom(
@@ -216,12 +217,11 @@ export async function joinRoom(
   nowMs = Date.now(),
   expectedPin?: { gameId: string; branchId: string; buildId: string },
 ): Promise<RoomGrantResponse> {
+  const code = readRoomCode(token);
   const invitation = deps.db
     .select()
     .from(schema.invitations)
-    .where(
-      /^\d{4}$/.test(token) ? eq(schema.invitations.roomCode, token) : eq(schema.invitations.tokenHash, hashOf(token)),
-    )
+    .where(code ? eq(schema.invitations.roomCode, code) : eq(schema.invitations.tokenHash, hashOf(token)))
     .get();
   if (!invitation || invitation.kind !== 'room' || !invitation.gameId || !invitation.roomId) {
     throw new HttpError(410, 'invite_gone');

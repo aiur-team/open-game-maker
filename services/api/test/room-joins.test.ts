@@ -1,6 +1,7 @@
 import { schema } from '@ogm/db';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { hashOf } from '../src/invites/tokens.js';
 import { createRoomInvitation } from '../src/rooms/rooms.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
@@ -43,12 +44,18 @@ async function setup() {
     .insert(schema.rooms)
     .values({ id: 'room-1', gameId: 'g-1', branchId: 'b-1', buildId: 'v-1', ownerId: host.userId, createdAt })
     .run();
-  const { url, code } = await createRoomInvitation(deps, host, 'room-1', {});
+  const { code } = await createRoomInvitation(deps, host, 'room-1', {});
+  // The long link of a room that was shared before the short codes.
+  const link = 'the-long-token-of-it';
+  deps.db
+    .update(schema.invitations)
+    .set({ tokenHash: hashOf(link) })
+    .run();
   const { app } = await makeApp(deps);
   const answer = (reference: string, address = home, who = friend) =>
     app.request(`/api/v1/join/${reference}`, { headers: { ...asUser(who.userId), 'x-forwarded-for': address } });
   const join = async (...request: Parameters<typeof answer>) => (await answer(...request)).status;
-  return { deps, answer, join, link: url.split('/').at(-1)!, code: code!, wrong: code === '0000' ? '0001' : '0000' };
+  return { deps, answer, join, link, code: code!, wrong: '00bb00' };
 }
 
 const times = async (count: number, run: (index: number) => Promise<number>): Promise<number[]> => {
@@ -137,4 +144,17 @@ it('counts the code of a link that is over', async () => {
     .run();
   expect(new Set(await times(10, () => join(code)))).toEqual(only(410));
   expect(await join(code)).toBe(429);
+});
+
+it('counts a wrong code however it is typed, and never logs one', async () => {
+  const { deps, join, code } = await setup();
+  const logged: unknown[] = [];
+  deps.log = (entry) => void logged.push(entry);
+  const typed = ['00bb00', '00BB00', 'oobboo', '00b-b00', '0000', '00%20bb%2000'];
+  expect(await Promise.all(typed.map((reference) => join(reference)))).toEqual(typed.map(() => 410));
+  expect(new Set(await times(4, () => join('00BB00')))).toEqual(only(410));
+  expect(await join(code)).toBe(429);
+  expect(await join(code, elsewhere, guest)).toBe(200);
+  expect(JSON.stringify(logged)).toContain('/api/v1/join/:token');
+  for (const secret of [code, ...typed]) expect(JSON.stringify(logged)).not.toContain(secret);
 });
