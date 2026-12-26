@@ -135,3 +135,19 @@ describe('createAppRouter', () => {
     expect(app.loaded()).toBe(true);
   });
 });
+
+it('keeps the address of the page the player went to when the screen before it changes its own search late', async () => {
+  const app = await open('/all?test');
+  await app.release();
+  const router = await app.opening;
+  const list = router.state.matches.at(-1)!.route.id;
+  await router.navigate('?spotlight=g_1', { fromRouteId: list });
+  expect(window.location.search).toBe('?spotlight=g_1');
+
+  await router.navigate('/g/g_1?mode=edit');
+  await router.navigate('?spotlight=g_2', { fromRouteId: list, replace: true });
+  expect(window.location.pathname + window.location.search).toBe('/g/g_1?mode=edit');
+  // It can still send him somewhere.
+  await router.navigate('/all', { fromRouteId: list });
+  expect(window.location.pathname).toBe('/all');
+});
