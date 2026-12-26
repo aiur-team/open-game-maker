@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { LoadingLayer } from './LoadingLayer';
 
@@ -21,4 +21,13 @@ it('does not fetch the cover while loading art covers it, and shows it when the 
 it('shows the cover of a game without loading art', () => {
   const view = render(<LoadingLayer game={{ title: 'Goblin Cellar', coverUrl: '/cover.png' }} />);
   expect(view.container.querySelector('.game-loading-cover img')).toHaveAttribute('src', '/cover.png');
+});
+
+it('shows the cover while the art loads when the layer is not hidden for it', async () => {
+  const words = await import('../../features/live-preview/local-network');
+  vi.spyOn(words, 'useLocalNetworkWords').mockReturnValue('Connecting on your network');
+  const game = { title: 'Goblin Cellar', coverUrl: '/cover.png', loadingUrls: { landscape: '/art.png' } };
+  const view = render(<LoadingLayer game={game} />);
+  expect(view.container.querySelector('.game-loading-cover img')).toHaveAttribute('src', '/cover.png');
+  vi.restoreAllMocks();
 });
