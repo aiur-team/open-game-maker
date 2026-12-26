@@ -284,10 +284,10 @@
   --scene-chip-rule: rgb(245 231 200 / 0.18);
   --scene-chip-picture: #1c1528;
   --scene-chip-live: rgb(111 214 180 / 0.25);
-  /* Map maker (#1209): the backdrop, the map's footprint and the cell outlines drawn on its canvas. */
-  --map-backdrop: #1c1528;
-  --map-footprint: rgb(255 255 255 / 0.04);
-  --map-footprint-edge: rgb(255 255 255 / 0.18);
+  /* Map maker (#1209): its ground, from docs/design/ux-canvas/project/editor-v2.css 75-76 (.blank, and .grid-iso with its
+     opacity), and the cell outlines drawn on its canvas. */
+  --map-backdrop: radial-gradient(ellipse at 50% 38%, #2a2738, #15131d 70%);
+  --map-dots: rgb(242 234 214 / 0.0875);
   --map-empty: rgb(255 255 255 / 0.12);
   --map-hover: rgb(255 255 255 / 0.7);
   --map-select: #ffc43a;
