@@ -15,15 +15,18 @@ import { as, chatJob, jobTable, JOB_ID, makeChatApp, OTHER_JOB_ID } from './setu
 const url = (path = '', jobId = JOB_ID) => `/api/v1/jobs/${jobId}/chat${path}`;
 const json = { 'content-type': 'application/json' };
 const MARKDOWN = '# Castle\n\nFour towers, a moat, and a drawbridge that opens at dawn.\n';
+const MARKDOWN_FILE = {
+  kind: 'text',
+  mime: 'text/markdown',
+  bytes: Buffer.byteLength(MARKDOWN),
+  blob_id: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
+};
 
 function recordingAiur() {
   const texts: string[] = [];
   const fetchImpl = vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
     texts.push((JSON.parse(String(init?.body)) as { text: string }).text);
-    return new Response(JSON.stringify({ request_id: 'req-1' }), {
-      status: 202,
-      headers: { 'content-type': 'application/json' },
-    });
+    return new Response(JSON.stringify({ request_id: 'req-1' }), { status: 202, headers: json });
   });
   return {
     client: createAiurClient({ baseUrl: 'http://127.0.0.1:4101', token: 'aiur-token-for-tests' }, fetchImpl),
@@ -69,13 +72,7 @@ describe('build chat attachments', () => {
     const image = await uploaded(app, new Uint8Array(await png()), 'image/png', 'castle sketch.png');
     const notes = await uploaded(app, MARKDOWN, 'text/markdown; charset=utf-8', 'C:\\Users\\kid\\level notes.md');
     expect(image).toMatchObject({ kind: 'image', name: 'castle sketch.png', mime: 'image/webp' });
-    expect(notes).toEqual({
-      id: notes.id,
-      kind: 'text',
-      name: 'level notes.md',
-      mime: 'text/markdown',
-      bytes: Buffer.byteLength(MARKDOWN),
-    });
+    expect(notes).toEqual({ ...MARKDOWN_FILE, id: notes.id, name: 'level notes.md' });
 
     const response = await post(app, { text: 'build this castle', attachments: [image.id, notes.id] });
     expect(response.status).toBe(201);

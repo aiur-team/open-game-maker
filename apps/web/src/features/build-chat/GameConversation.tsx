@@ -14,6 +14,7 @@ import {
   resultLine,
   settledConversationReply,
   useChatWork,
+  waitingForWorker,
   workingLine,
 } from './chat-work';
 import { startGameConversationVoice, type OpenGameVoice } from './game-conversation-voice';
@@ -201,7 +202,7 @@ export function GameConversation({
       {turns.map((turn) => {
         const title = turn.proposal?.plan.title ?? '';
         const job = turn.jobId ? work.get(turn.jobId) : null;
-        const result = resultLine(job, title);
+        const result = resultLine(job, title) ?? (waitingForWorker(job) ? preflightFailureLine(job) : undefined);
         // An admitted request may still fail its start checks. Wait for dispatch before promising work.
         const unsettled = awaitingWork(turn);
         const retryStart = unsettled && !turn.starting;

@@ -17,6 +17,8 @@ export const ConversationAnswer = z
     proposal: WorkProposal.optional(),
     /** The person asked to stop the work this chat started ("stop", "never mind"). */
     stop: z.boolean().optional(),
+    /** Short (~6-word) summary title for a newly filed bug report. */
+    title: z.string().trim().min(1).max(120).optional(),
   })
   .strict();
 
@@ -56,6 +58,8 @@ export interface GameConversationAdapter {
     running?: string;
     /** The answer cannot start work: in a task's own chat, a change request is for that task's worker. */
     replyOnly?: boolean;
+    /** Opening turn of a bug report: summarize the title (~6 words) and state what is checked first. */
+    bugReport?: boolean;
     signal: AbortSignal;
   }): Promise<z.output<typeof ConversationAnswer>>;
 }

@@ -436,4 +436,43 @@ describe('with aiur off, ticket chat writes through the work runner', () => {
     await get('/workers');
     expect(runner.read).not.toHaveBeenCalled();
   });
+
+  it('reads tickets for a game in its own repository from the instance queue repository', async () => {
+    const { deps, get, runner } = await setup({
+      11: { title: 'Fix solo crash', labels: ['game:blobs', 'agent:in-progress'] },
+      12: { title: 'Old solo fix', labels: ['game:blobs'], state: 'closed', reason: 'completed', closedAt: AT },
+    });
+    deps.db.update(schema.games).set({ githubOwner: 'solo-owner', githubRepo: 'solo-game', githubPath: '' }).run();
+    const seen: string[] = [];
+    deps.registry.trackerTickets = vi.fn(async (repo, state) => {
+      const full = `${repo.owner}/${repo.name}`;
+      seen.push(full);
+      if (full !== `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`) throw new Error('404');
+      return {
+        tickets: snapshot(
+          {
+            11: { title: 'Fix solo crash', labels: ['game:blobs', 'agent:in-progress'] },
+            12: { title: 'Old solo fix', labels: ['game:blobs'], state: 'closed', reason: 'completed', closedAt: AT },
+          },
+          state,
+        ),
+        stale: false,
+      };
+    });
+    const workers = await get('/workers');
+    expect(workers.status).toBe(200);
+    expect(workers.body).toMatchObject({ trackerStale: false, workers: [{ ticket: '11', title: 'Fix solo crash' }] });
+    expect(runner.read).toHaveBeenCalledWith({
+      repo: `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`,
+      issue: 11,
+    });
+    expect((await get('/tickets/completed')).body).toMatchObject({
+      stale: false,
+      tickets: [{ ticket: '12', title: 'Old solo fix' }],
+    });
+    expect((await get('/tickets/11/detail')).status).toBe(200);
+    expect(seen.every((repo) => repo === `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`)).toBe(
+      true,
+    );
+  });
 });

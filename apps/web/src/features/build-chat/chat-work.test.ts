@@ -38,3 +38,23 @@ it('says once that no agent is free, without "Starting…" beside it, while the 
     text: 'Starting…',
   });
 });
+
+it('never shows "Starting…" beside a failed latest turn', () => {
+  const first = turn('t1', 'j1', 'Door stuck');
+  const failed = turn('t2', 'j2', 'Key stuck');
+  expect(
+    workingLine(
+      [first, failed],
+      new Map([
+        ['j1', job('admitted')],
+        ['j2', job('failed')],
+      ]),
+    ),
+  ).toBeUndefined();
+  expect(
+    workingLine(
+      [first, { ...failed, jobId: null, admissionError: 'rate_limited' } as unknown as GameConversationTurn],
+      new Map([['j1', job('queued')]]),
+    ),
+  ).toBeUndefined();
+});

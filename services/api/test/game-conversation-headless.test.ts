@@ -259,6 +259,24 @@ describe('createHeadlessConversation backends and turns', () => {
     expect(order).toEqual(['first', 'second']);
     expect(transport.run).toHaveBeenCalledTimes(2);
   });
+
+  it('asks for a ~6-word summary title and immediate check-first reply on a bug report opening turn', async () => {
+    const transport = replying(
+      JSON.stringify({
+        reply: 'I see the walk loop stays stuck after the shift. I will check the shift-end state first.',
+        title: 'Endless walk after the café shift',
+      }),
+    );
+    const { conversation } = adapter([transport]);
+    const answer = await conversation.answer(input({ replyOnly: true, bugReport: true }));
+    expect(answer).toEqual({
+      reply: 'I see the walk loop stays stuck after the shift. I will check the shift-end state first.',
+      title: 'Endless walk after the café shift',
+    });
+    const prompt = String(vi.mocked(transport.run).mock.calls[0]![0]);
+    expect(prompt).toContain('about six words');
+    expect(prompt).toContain('"title": "~6-word summary"');
+  });
 });
 
 describe('login privacy and spent failures', () => {

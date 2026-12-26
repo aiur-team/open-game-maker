@@ -55,6 +55,14 @@ const MessageBody = z.object({
 const ticketChatKey = (gameId: string, repo: { owner: string; name: string }, ticket: string) =>
   `ticket:${gameId}:${repo.owner.toLowerCase()}/${repo.name.toLowerCase()}:${ticket}`;
 
+// A game in its own repository has its tickets filed in the instance queue repository when the work runner serves it.
+function ticketRepo(deps: AppDeps, game: GameRow): { owner: string; name: string } | undefined {
+  if (!game.githubOwner || !game.githubRepo) return undefined;
+  return workReader(deps) && game.githubPath === ''
+    ? deps.config.instanceRepo
+    : { owner: game.githubOwner, name: game.githubRepo };
+}
+
 export const prefix = '/api/v1';
 const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) => {
   const activity = c.req.query('activity') === '1';
@@ -64,7 +72,7 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
   // The QA game (#859) has no repository and no workers.
   if (isQaGame(deps.db, game.id))
     return c.json({ workers: qaWorkers(deps), daemonUnavailable: false, trackerStale: false, ...history });
-  const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
+  const repo = ticketRepo(deps, game);
   const activeJob = deps.db
     .select({ id: schema.jobs.id })
     .from(schema.jobs)
@@ -172,7 +180,7 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
 routes.post('/games/:gameId/tickets/:ticket/missing-review', async (c) => {
   const game = authorizedCreatorReviewGame(c);
   const deps = c.get('deps');
-  const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
+  const repo = ticketRepo(deps, game);
   if (!repo || !game.slug || !deps.registry.trackerTickets) throw new HttpError(503, 'ticket_scope_unavailable');
   const scope = ticketScope(deps.db, game.id, game.slug, `${repo.owner}/${repo.name}`);
   const snapshot = await deps.registry.trackerTickets(repo, 'open');
@@ -249,7 +257,7 @@ routes.get('/games/:gameId/tickets/completed', async (c) => {
   const game = authorizedReviewGame(c);
   const deps = c.get('deps');
   if (isQaGame(deps.db, game.id)) return c.json({ tickets: qaCompleted(deps), stale: false });
-  const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
+  const repo = ticketRepo(deps, game);
   if (!repo) return c.json({ tickets: [], stale: false });
   if (!game.slug || !deps.registry.trackerTickets) throw new HttpError(503, 'ticket_history_unavailable');
   const scope = ticketScope(deps.db, game.id, game.slug, `${repo.owner}/${repo.name}`);
@@ -283,7 +291,7 @@ export async function gameTicketChat(deps: AppDeps, game: GameRow, ticket: strin
     if (!qaWorkers(deps).some((worker) => worker.ticket === ticket)) throw new HttpError(404, 'ticket_not_found');
     return { ticket, key: qaTicketChatKey(game.id, ticket), repo: null };
   }
-  const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
+  const repo = ticketRepo(deps, game);
   if (!repo || !game.slug || !deps.registry.trackerTickets || !deps.registry.ticketConversation)
     throw new HttpError(503, 'ticket_scope_unavailable');
   const read = deps.registry.ticketConversation;
@@ -409,7 +417,7 @@ routes.get('/games/:gameId/tickets/:ticket/detail', async (c) => {
   const ticket = c.req.param('ticket');
   if (!/^[\w-]{1,64}$/u.test(ticket)) throw new HttpError(404, 'ticket_not_found');
   if (!isQaGame(deps.db, game.id)) {
-    const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
+    const repo = ticketRepo(deps, game);
     if (!repo || !game.slug || !deps.registry.trackerTickets) throw new HttpError(503, 'ticket_scope_unavailable');
     const scope = ticketScope(deps.db, game.id, game.slug, `${repo.owner}/${repo.name}`);
     const owned = await ownsTicket(deps, repo, scope, ticket).catch(() => {
