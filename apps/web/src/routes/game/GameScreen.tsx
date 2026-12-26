@@ -1929,7 +1929,6 @@ export function GameScreen({
     ],
   );
   useGameMenuControls(holdingList ? undefined : playMenuControls);
-
   const hudShown =
     mode === 'play' &&
     !needsSaveRestore &&
@@ -1956,6 +1955,7 @@ export function GameScreen({
         ? getRunningReleaseId(gameId, runningBuildId, design.data?.release, publishedRelease)
         : undefined,
     build,
+    buildId: runningBuildId,
     principalScope: verified ? JSON.stringify([session?.user?.id, session?.session?.id]) : undefined,
   });
   /* The game confirmed the snapshot's payload: the review Play gate reads this from the app window. */

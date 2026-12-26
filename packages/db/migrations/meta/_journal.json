@@ -708,6 +708,13 @@
       "when": 1798253885231,
       "tag": "20261226025805_short_links",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "6",
+      "when": 1798298917385,
+      "tag": "20261226152837_frame_stats",
+      "breakpoints": true
     }
   ]
 }

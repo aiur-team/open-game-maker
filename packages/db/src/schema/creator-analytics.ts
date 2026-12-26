@@ -18,6 +18,7 @@ const eventNames = [
   'attempt_end',
   'marker',
   'complete',
+  'frame_stats',
 ] as const;
 
 const dailyMetrics = [
@@ -59,6 +60,8 @@ export const creatorAnalyticsEvents = sqliteTable(
     index('creator_analytics_events_game_ts_idx').on(table.gameId, table.ts),
     index('creator_analytics_events_game_env_release_idx').on(table.gameId, table.env, table.releaseId),
     index('creator_analytics_events_game_pseudo_idx').on(table.gameId, table.pseudoUserId),
+    // The frames view reads one event name of one game.
+    index('creator_analytics_events_game_name_ts_idx').on(table.gameId, table.name, table.ts),
     check('creator_analytics_events_env_check', sql`${table.env} IN ('draft', 'published')`),
     check(
       'creator_analytics_events_name_check',
