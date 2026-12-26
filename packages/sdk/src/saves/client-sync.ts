@@ -87,6 +87,9 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
           }
           this.transition(entry.slotId, 'saved_cloud');
           this.lineage(entry.slotId).delete(entry.key);
+          // The server now keeps that revision for good.
+          if (SaveClientBase.kept(entry.headers) === this.keptRevisions.get(entry.slotId))
+            this.keptRevisions.delete(entry.slotId);
         });
         return { state: 'saved_cloud', revision: result.revision };
       }
@@ -110,6 +113,17 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
         this.scheduleRetry(delay);
         this.transition(entry.slotId, 'read_only');
         return { state: 'read_only', heldBy: result.heldBy };
+      }
+      if (response.status === 422 && SaveClientBase.kept(entry.headers) !== undefined) {
+        // The revision to keep is already gone from the server: saving must not stop over it.
+        this.keptRevisions.delete(entry.slotId);
+        const current = await this.cloud.options.outbox.getPending(entry.key);
+        if (current) {
+          delete current.headers['x-save-migrated-from'];
+          await this.cloud.options.outbox.enqueue(current);
+        }
+        this.requestDrain();
+        return { state: 'queued' };
       }
       if (response.status === 413 || response.status === 422) {
         if (!(await this.cloud.options.outbox.getPending(entry.key))) return { state: 'queued' };

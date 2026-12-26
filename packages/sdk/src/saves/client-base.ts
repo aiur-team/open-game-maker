@@ -111,9 +111,16 @@ export abstract class SaveClientBase<S> {
     this.lineageKeys.delete(slotId);
   }
 
-  /** The next save of this slot keeps this revision for good: an unreadable save the player started over from. */
+  /** Saves of this slot name this revision until one is stored, so the server keeps it for good (OGM #4302). */
   keepRevision(slotId: SaveSlotId, revision: number | undefined): void {
     if (revision !== undefined && revision > 0) this.keptRevisions.set(slotId, revision);
+  }
+
+  /** The revision a waiting save names only to keep it: an unreadable save the player started over from. */
+  protected static kept(headers: Record<string, string> | undefined): number | undefined {
+    return headers?.['x-save-reason'] === 'migration'
+      ? undefined
+      : Number(headers?.['x-save-migrated-from']) || undefined;
   }
 
   /** An unversioned recovery must conflict with any existing cloud head. */
@@ -140,9 +147,14 @@ export abstract class SaveClientBase<S> {
         copy.userId === this.cloud.options.userId &&
         copy.gameId === this.cloud.options.gameId &&
         copy.headers?.['x-save-branch'] === this.cloud.options.branchId
-      )
+      ) {
         this.transition(copy.slotId, 'conflict');
+        this.keepRevision(copy.slotId, SaveClientBase.kept(copy.headers));
+      }
     }
+    // A save refused or left waiting last time still has a revision to keep; later saves name it too.
+    for (const entry of await this.cloud.options.outbox.pending(this.scope()))
+      this.keepRevision(entry.slotId, SaveClientBase.kept(entry.headers));
     await this.drain(true);
   }
 
@@ -293,7 +305,6 @@ export abstract class SaveClientBase<S> {
       options.advanceOwnHead === true || options.ifMatch === undefined,
     );
     this.lastCreatedAt = Math.max(this.lastCreatedAt, entry.createdAt);
-    if (entry.headers['x-save-reason'] !== 'migration') this.keptRevisions.delete(slotId);
     if (queued.acknowledgedRevision !== undefined && this.heads.get(slotId) === knownHead)
       this.heads.set(slotId, queued.acknowledgedRevision);
     if (queued.replacedKey) lineage.delete(queued.replacedKey);
