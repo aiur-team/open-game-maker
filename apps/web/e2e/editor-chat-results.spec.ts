@@ -17,8 +17,6 @@ const sizes = [
 ];
 const door = { ...fixture, id: 'j_1', gameId: 'game', plan: { ...fixture.plan, title: 'Add a red door' } };
 const goblins = { ...door, id: 'j_2', aiurIssueNumber: 402, plan: { ...door.plan, title: 'Speed up the goblins' } };
-const lines =
-  'Paint the door red.\nMake the goblins faster.\nAdd a second torch by the stairs.\nKeep the music as it is.';
 
 for (const size of sizes) {
   const at = `${size.width}x${size.height}`;
