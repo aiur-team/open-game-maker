@@ -95,7 +95,11 @@ async function describeRoom(room: Room): Promise<string> {
 /** One second stands for the time that a seat waits. The pages' own clocks jump over the two minutes. */
 export async function withRoom(
   run: (room: Room, harness: Harness) => Promise<void>,
-  { maxPlayers = 2, seatReconnectSec = 1 }: { maxPlayers?: number; seatReconnectSec?: number } = {},
+  {
+    maxPlayers = 2,
+    seatReconnectSec = 1,
+    initialPhase = 'playing',
+  }: { maxPlayers?: number; seatReconnectSec?: number; initialPhase?: 'playing' | 'editing' } = {},
 ): Promise<void> {
   const harness = await startHarness({ timings: { ...defaultTimings, seatReconnectSec } });
   try {
@@ -103,7 +107,7 @@ export async function withRoom(
       ...pin,
       protocol: 2,
       mode: 'per-seat',
-      initialPhase: 'playing',
+      initialPhase,
       maxPlayers,
     });
     watched.set(room, []);
@@ -158,6 +162,7 @@ export async function openPlayer(
   room: Room,
   userId: string,
   game?: Buffer,
+  initialPhase: 'playing' | 'editing' = 'playing',
 ) {
   const line = await openLine((harness.gameServer.transport.server!.address() as AddressInfo).port);
   const context = await browser.newContext({ baseURL });
@@ -172,7 +177,7 @@ export async function openPlayer(
       await page.route(`**/api/v1/${path}`, async (route) => {
         if (line.isBroken()) return route.abort('internetdisconnected');
         const { grant } = await joinOptions(room, userId, userId === 'owner' ? 'owner' : 'player');
-        await route.fulfill({ json: { roomId: room.roomId, grant, pin, roomsUrl: line.url, initialPhase: 'playing' } });
+        await route.fulfill({ json: { roomId: room.roomId, grant, pin, roomsUrl: line.url, initialPhase } });
       });
     }
     return page;

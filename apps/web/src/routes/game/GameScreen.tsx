@@ -99,6 +99,7 @@ import { MapEditor } from '../../features/editor/map/MapEditor';
 import { DiagnosticsOverlay } from '../../net/diagnostics/DiagnosticsOverlay';
 import { playsWithOthers, RoomLayer, roomLobby } from '../../features/room/RoomLayer';
 import { useGuestWait } from '../../features/room/useGuestWait';
+import { useHostBroadcast } from '../../features/room/useHostBroadcast';
 import { useRoomRuntime } from '../../features/room/useRoomRuntime';
 import { useMatchWait } from '../../features/room/useMatchWait';
 import { useRoomResume } from '../../features/room/useRoomResume';
@@ -1572,6 +1573,14 @@ export function GameScreen({
     scopePending: playScope.pending,
     freezeScope: playScope.freeze ? freezeSaveScope : undefined,
   });
+  const followRoomMode = useHostBroadcast({
+    room,
+    initialPhase: roomGrant?.initialPhase,
+    mode,
+    playing: editorPlaying,
+    savedRev: sessionView?.saved === 'saved' ? sessionView.headRev : undefined,
+    onMode: requestRoomMode,
+  });
   const usesShell = useMemo(() => usesEditorShell(frameState.manifest), [frameState.manifest]);
   const playFromEditor = useCallback(() => {
     const currentArena = arenaRef.current;
@@ -2305,7 +2314,7 @@ export function GameScreen({
           camera={watcherCamera}
           onCamera={setWatcherCamera}
           onLeave={() => void leaveRoom()}
-          onMode={requestRoomMode}
+          onMode={followRoomMode}
           onSelection={(ids) => frameRef.current?.select(ids)}
           snapshot={room.snapshot}
         />
