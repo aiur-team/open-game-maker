@@ -19,7 +19,7 @@ test('copies a fresh owner invite when the share sheet is unavailable', async ({
       roomsUrl: 'ws://127.0.0.1:9',
     }),
   );
-  await page.route('**/api/v1/rooms/room-1/invites', (route) =>
+  await page.route(/\/api\/v1\/rooms\/[^/]+\/invites\?link=short$/u, (route) =>
     json(route, { url: 'http://127.0.0.1:43170/castle-game/join/12bc34', code: '12bc34' }),
   );
   await page.goto('/g/game?test');
