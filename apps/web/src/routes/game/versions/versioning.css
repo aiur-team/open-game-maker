@@ -11,7 +11,8 @@
   z-index: 50;
 }
 
-.app-chrome:has(.versioning-screen) > .studio-menu-control {
+.app-chrome:has(.versioning-screen) > .studio-menu-control,
+.app-chrome:has(.release-screen) > .studio-logo {
   z-index: 51;
 }
 
