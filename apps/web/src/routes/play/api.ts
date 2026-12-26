@@ -49,7 +49,7 @@ export function useShortLink(code: string) {
   return useQuery({
     queryKey: ['short-link', code],
     queryFn: () => api<{ path: string }>(`/short-links/${encodeURIComponent(code)}`),
-    ...linkRetries,
+    ...codeRetries,
   });
 }
 

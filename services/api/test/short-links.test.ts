@@ -136,3 +136,11 @@ it('takes no code after ten wrong ones in an hour, and logs none', async () => {
   expect(JSON.stringify(logged)).toContain('/api/v1/short-links/:token');
   for (const secret of [code, '00bb00']) expect(JSON.stringify(logged)).not.toContain(secret);
 });
+
+it('makes no more than 200 links an hour for one account', async () => {
+  const { make } = await setup();
+  for (let seed = 0; seed < 200; seed += 1)
+    expect((await make({ ...snapshot, scenario: 'yard', seed })).status).toBe(201);
+  expect((await make({ ...snapshot, scenario: 'yard', seed: 200 })).status).toBe(429);
+  expect((await make(snapshot, owner)).status).toBe(201);
+});

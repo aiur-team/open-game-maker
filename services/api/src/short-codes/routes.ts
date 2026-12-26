@@ -5,6 +5,7 @@ import { actorFromPrincipal } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
+import { createRateLimiter } from '../auth/rate-limit.js';
 import { parseBody } from '../app/validate.js';
 import { findVisibleGame } from '../games/games.js';
 import { requirePlayLink } from '../games/play-link.js';
@@ -14,11 +15,19 @@ import { codeForLink, linkOf, linkOfCode } from './links.js';
 
 export const prefix = '/api/v1';
 
-type Limits = Record<'builds' | 'links', ReturnType<typeof createGuessLimit>>;
+/** New links in an hour for one account: each keeps a row, and a moment has one for every seed. */
+const NEW_LINKS_AN_HOUR = 200;
+type Limits = Record<'builds' | 'links', ReturnType<typeof createGuessLimit>> & {
+  made: ReturnType<typeof createRateLimiter>;
+};
 const limits = new WeakMap<AppDeps, Limits>();
 
 export function setup(deps: AppDeps): void {
-  limits.set(deps, { builds: createGuessLimit(), links: createGuessLimit() });
+  limits.set(deps, {
+    builds: createGuessLimit(),
+    links: createGuessLimit(),
+    made: createRateLimiter(NEW_LINKS_AN_HOUR),
+  });
 }
 
 export default new Hono<ApiBindings>()
@@ -41,6 +50,7 @@ export default new Hono<ApiBindings>()
     else if (principal.capability !== 'creator') throw new HttpError(403, 'forbidden');
     const link = linkOf(deps, target);
     if (target.kind === 'task' && link.gameId) findVisibleGame(deps.db, link.gameId, actorFromPrincipal(principal));
+    if (!limits.get(deps)!.made(principal.userId)) throw new HttpError(429, 'rate_limited');
     c.header('cache-control', 'no-store');
     return c.json({ path: shortLinkPath(codeForLink(deps, link)) }, 201);
   })
