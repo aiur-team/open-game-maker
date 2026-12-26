@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildReferences } from '../src/releases/gc.js';
 import { endLostPlayingRooms } from '../src/rooms/play-access.js';
 import { createRoom } from '../src/rooms/rooms.js';
-import { friend, host, refused, world } from './room-build-fixture.js';
+import { allowed, friend, host, refused, world } from './room-build-fixture.js';
 import { ids, insertBuild, publish } from './release-fixtures.js';
 
 /* #4206 follow-up: the sweep of a host's lost rooms, and the builds a room keeps that the first change missed. */
@@ -110,23 +110,34 @@ describe("createRoom and the host's lost rooms (#4206)", () => {
 });
 
 describe('builds a room keeps (#4206)', () => {
-  it('holds nothing for a private game rolled back past a build that never had a release', async () => {
+  /** Build2 reaches main of a private gate-off game without a release, a friend joins a room on it, the owner rolls
+   * the game back to build1 (before build2 was made when `rollbackFirst`), then main moves on. */
+  async function rolledBack(rollbackFirst: boolean) {
     const made = await world({ gate: false, visibility: 'private' });
     const { deps, plays, openRoom, join } = made;
     deps.db.insert(schema.gameEarlyAccess).values({ gameId: ids.game, userId: friend.userId }).run();
-    // Build2 reached main without a release; then the owner rolled the game back to build1.
     deps.db.update(schema.branches).set({ latestBuildId: ids.build2 }).run();
     expect((await join(friend, await openRoom('playing', ids.build2))).status).toBe(200);
     const [first] = deps.db.select().from(schema.releases).all();
     const rollback = { ...first!, id: 'release-rollback', seq: 2, gitTag: 'rollback-2', kind: 'rollback' as const };
     deps.db
       .insert(schema.releases)
-      .values({ ...rollback, restoresReleaseId: first!.id, predecessorReleaseId: first!.id, publishedAt: ago(0) })
+      .values({ ...rollback, restoresReleaseId: first!.id, predecessorReleaseId: first!.id, publishedAt: ago(60_000) })
       .run();
     deps.db.update(schema.games).set({ publishedReleaseId: rollback.id }).run();
+    const build2At = rollbackFirst ? ago(30_000) : ago(HOUR);
+    deps.db.update(schema.builds).set({ createdAt: build2At }).where(eq(schema.builds.id, ids.build2)).run();
     insertBuild(deps, made.source, { id: 'build_three', createdAt: ago(0) });
     deps.db.update(schema.branches).set({ latestBuildId: 'build_three' }).run();
-    expect(await plays(friend, ids.build2)).toEqual(refused);
+    return plays(friend, ids.build2);
+  }
+
+  it('holds nothing for a private game rolled back past a build that never had a release', async () => {
+    expect(await rolledBack(false)).toEqual(refused);
+  });
+
+  it('still holds a build that never had a release when the rollback came before it', async () => {
+    expect(await rolledBack(true)).toEqual(allowed);
   });
 
   it('keeps the build of a room opened within a day, however long ago its build was replaced', async () => {
@@ -137,5 +148,28 @@ describe('builds a room keeps (#4206)', () => {
     insertBuild(deps, source, { id: 'build_three', createdAt: ago(29 * HOUR) });
     await openRoom('editing');
     expect(buildReferences(deps, ids.build)).toContain('open room');
+  });
+
+  it('keeps no build of another game for a room', async () => {
+    const { deps, openRoom } = await world();
+    // An editing room takes any build ID it is given, so a room must not keep another game's build.
+    const copy = <T extends object>(row: T, changes: Partial<T>) => ({ ...row, ...changes });
+    const game = deps.db.select().from(schema.games).get()!;
+    deps.db
+      .insert(schema.games)
+      .values(copy(game, { id: 'game_elsewhere', slug: 'elsewhere', publishedReleaseId: null }))
+      .run();
+    const branch = deps.db.select().from(schema.branches).where(eq(schema.branches.id, ids.main)).get()!;
+    deps.db
+      .insert(schema.branches)
+      .values(copy(branch, { id: 'branch_elsewhere', gameId: 'game_elsewhere', latestBuildId: null }))
+      .run();
+    const build = deps.db.select().from(schema.builds).where(eq(schema.builds.id, ids.build)).get()!;
+    deps.db
+      .insert(schema.builds)
+      .values(copy(build, { id: 'build_elsewhere', gameId: 'game_elsewhere', branchId: 'branch_elsewhere' }))
+      .run();
+    await openRoom('editing', 'build_elsewhere');
+    expect(buildReferences(deps, 'build_elsewhere')).not.toContain('open room');
   });
 });
