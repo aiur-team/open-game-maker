@@ -1,4 +1,5 @@
 import type { SampleBank } from './samples.js';
+import { MusicStream, streamStartTime, type StreamVoice } from './stream.js';
 
 export interface MusicOptions {
   fade?: number;
@@ -14,7 +15,7 @@ export interface MusicStem {
 
 interface Track {
   name: string;
-  source: AudioBufferSourceNode;
+  source: { stop(at: number): void };
   gain: GainNode;
 }
 
@@ -66,33 +67,62 @@ export class MusicPlayer {
   }
 
   private async start(stems: MusicStem[], options: MusicOptions, key: string, generation: number): Promise<void> {
-    const buffers = await Promise.all(stems.map(async (stem) => ({ stem, buffer: await this.bank.load(stem.id) })));
+    const { fade = 1.2, vol = 1, loop } = options;
+    const loaded = await Promise.all(
+      stems.map(async (stem) => ({
+        stem,
+        music: await this.load(stem.id, loop && this.introDone.has(stem.id) ? loop[0] : 0, loop),
+      })),
+    );
     if (generation !== this.generation || this.context.state !== 'running') return;
 
-    const { fade = 1.2, vol = 1, loop } = options;
     const tracks: Track[] = [];
-    for (const { stem, buffer } of buffers) {
-      if (!buffer) continue;
-      const source = this.context.createBufferSource();
+    // Stems belong together: when one is a stream, all start with it.
+    const at = loaded.some(({ music }) => music && 'start' in music) ? streamStartTime(this.context) : 0;
+    for (const { stem, music } of loaded) {
+      if (!music) continue;
       const gain = this.context.createGain();
-      source.buffer = smoothLoopEdges(this.context, buffer, loop);
-      source.loop = true;
-      if (loop) [source.loopStart, source.loopEnd] = loop;
       gain.gain.value = 0;
       gain.gain.setTargetAtTime(vol * (stem.gain ?? 1), this.context.currentTime, Math.max(fade / 4, 0.001));
-      source.connect(gain);
       if (stem.pan !== undefined) {
         const panner = this.context.createStereoPanner();
         panner.pan.value = Math.max(-1, Math.min(1, stem.pan));
         gain.connect(panner).connect(this.bus);
       } else gain.connect(this.bus);
-      source.start(0, loop && this.introDone.has(stem.id) ? loop[0] : 0);
+      let source: Track['source'];
+      if ('start' in music) {
+        music.start(gain, at);
+        source = music;
+      } else source = this.playWhole(music, gain, at, loop && this.introDone.has(stem.id) ? loop[0] : 0, loop);
       this.introDone.add(stem.id);
       tracks.push({ name: stem.id, source, gain });
     }
     if (tracks.length === 0) return;
     this.current = tracks;
     this.currentKey = key;
+  }
+
+  /** A long track with its first piece decoded, or a whole one. */
+  private async load(id: string, offset: number, loop?: [number, number]): Promise<StreamVoice | AudioBuffer | null> {
+    const music = await this.bank.loadMusic(id);
+    if (!(music instanceof MusicStream)) return music;
+    return music.prepare(this.context, { offset, ...(loop ? { loop } : {}) }).catch(() => this.bank.load(id));
+  }
+
+  private playWhole(
+    buffer: AudioBuffer,
+    output: AudioNode,
+    at: number,
+    offset: number,
+    loop?: [number, number],
+  ): AudioBufferSourceNode {
+    const source = this.context.createBufferSource();
+    source.buffer = smoothLoopEdges(this.context, buffer, loop);
+    source.loop = true;
+    if (loop) [source.loopStart, source.loopEnd] = loop;
+    source.connect(output);
+    source.start(at, offset);
+    return source;
   }
 
   private endCurrent(fade: number): void {

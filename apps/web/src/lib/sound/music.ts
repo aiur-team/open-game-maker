@@ -1,3 +1,5 @@
+import { MusicStream } from '@gm/sdk/audio-stream';
+
 import { fetchApiResource } from '../api/origin';
 import { appLoaded } from '../title-start';
 import { ctx, node, notify, ramp, musicBus, sfxBus } from './context';
@@ -21,13 +23,17 @@ export const EDITOR_MUSIC = [
 
 type Track = { name: string; g: GainNode; stop?: () => void };
 
-const files = new Map<string, Promise<AudioBuffer | null>>();
+/** Long music is a stream: decoded a piece at a time while it plays. */
+type Sound = AudioBuffer | MusicStream;
+const files = new Map<string, Promise<Sound | null>>();
 class MissingAssetError extends Error {}
 const licensedMusic = new Set([MUSIC.title.file, MUSIC.menu.file, ...EDITOR_MUSIC.map((track) => track.file)]);
 let missingLicensedMusicLogged = false;
 
 /** A name is a file in public/art/<dir>; a game's loading track URL is fetched as it is. */
-export function load(dir: 'music' | 'sfx', name: string): Promise<AudioBuffer | null> {
+export function load(dir: 'sfx', name: string): Promise<AudioBuffer | null>;
+export function load(dir: 'music', name: string): Promise<Sound | null>;
+export function load(dir: 'music' | 'sfx', name: string): Promise<Sound | null> {
   const url = /^https?:\/\//u.test(name) || name.startsWith('/api/v1/artifacts/media/');
   const key = url ? name : `${dir}/${name}`;
   let file = files.get(key);
@@ -39,7 +45,9 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<AudioBuffer | 
         }
         return r.arrayBuffer();
       })
-      .then((b) => ctx.decodeAudioData(b))
+      .then(
+        async (b): Promise<Sound> => (dir === 'music' ? MusicStream.open(b) : null) ?? (await ctx.decodeAudioData(b)),
+      )
       .catch((e: unknown) => {
         if (dir === 'music' && licensedMusic.has(name) && e instanceof MissingAssetError) {
           if (!missingLicensedMusicLogged) {
@@ -56,11 +64,10 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<AudioBuffer | 
   return file;
 }
 
-// On the title screen both tracks are fetched and decoded early (a suspended context can still decode), so the first tap
-// plays straight away: the title's own once the app is loaded, the menu's after it. Elsewhere they wait until music is
-// wanted: 5 MB of audio would hold back the games list's art.
+// On the title screen both tracks are fetched early, so the first tap plays straight away: the title's own once the app
+// is loaded, the menu's after it. Elsewhere they wait until music is wanted: 5 MB of audio would hold back the games list's art.
 const startsOnTitle = location.pathname === '/';
-export const titleReady: Promise<AudioBuffer | null> = startsOnTitle
+export const titleReady: Promise<Sound | null> = startsOnTitle
   ? appLoaded.then(() => load('music', MUSIC.title.file))
   : Promise.resolve(null);
 if (startsOnTitle) void titleReady.then(() => load('music', MUSIC.menu.file));
@@ -118,17 +125,25 @@ async function playMusic(def: MusicDef | null, fade: number, request: number): P
     buf = await load('music', def.fallback);
     loop = null;
   }
-  if (generation !== request || !buf) return;
+  const offset = loop && introDone.has(name) ? loop[0] : 0;
+  const voice =
+    buf instanceof MusicStream ? await buf.prepare(ctx, { offset, ...(loop ? { loop } : {}) }).catch(() => null) : null;
+  if (generation !== request || !buf || (buf instanceof MusicStream && !voice)) return;
   const previous = track;
   const me: Track = (track = { name, g: node(soundtrack, 0) });
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  src.loop = true;
-  if (loop) [src.loopStart, src.loopEnd] = loop;
-  src.connect(me.g);
-  src.start(0, loop && introDone.has(name) ? loop[0] : 0);
+  if (voice) {
+    voice.start(me.g);
+    me.stop = () => voice.stop();
+  } else if (!(buf instanceof MusicStream)) {
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    if (loop) [src.loopStart, src.loopEnd] = loop;
+    src.connect(me.g);
+    src.start(0, offset);
+    me.stop = () => src.stop();
+  }
   introDone.add(name);
-  me.stop = () => src.stop();
   ramp(me.g, usingFallback ? 1 : (def.gain ?? 1), fade);
   if (previous) end(previous, fade);
 }
