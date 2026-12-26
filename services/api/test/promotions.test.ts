@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { buildRefKey, FsCdnTarget } from '@ogm/asset-cdn';
 import { schema } from '@ogm/db';
+import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // The Worker that players read games from: prod has to find a version there before it makes it live.
@@ -14,6 +15,7 @@ import { CONTENT_TYPES } from '../../../packages/asset-cdn/src/content-types.js'
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
 import { createApp } from '../src/app/app.js';
 import { scanRoutes } from '../src/app/routes-scan.js';
+import { ensureSocialImage } from '../src/builds/display-images.js';
 import { uploadBuildObjects } from '../src/builds/publish-failure.js';
 import type { GameMedia } from '../src/games/media.js';
 import type { PromotionBundle } from '../src/promotions/bundle.js';
@@ -328,6 +330,37 @@ describe('what prod shows of a game without its folder', () => {
     w.studio.sqlite.exec("UPDATE games SET test = 0, delisted_at = '2026-12-24T00:00:00.000Z'");
     await storePublishedCards(w.studio);
     expect([head.mock.calls, put.mock.calls]).toEqual([[], []]);
+  });
+});
+
+describe('the picture that prod gives a link to a game', () => {
+  it('gives links to a version that is already live the picture with the logo, without a promotion', async () => {
+    const w = await world();
+    const folder = join(w.studio.config.gamesRoot, ids.game, w.v2.buildId);
+    const plain = (width: number, height: number, background: string) =>
+      sharp({ create: { width, height, channels: 3, background } })
+        .png()
+        .toBuffer();
+    // A picture that could not be made once is tried again the next minute.
+    await storePublishedCards(w.studio);
+    writeFileSync(join(folder, 'media', 'thumbnail.png'), await plain(1200, 630, '#123'));
+    writeFileSync(join(folder, 'media', 'logo.png'), await plain(400, 200, '#fd4'));
+    writeFileSync(join(folder, 'manifest.json'), JSON.stringify({ logo: 'media/logo.png' }));
+    // Promoted by a studio from before: the card names the picture of the art alone.
+    const before = `${'b'.repeat(64)}.jpg`;
+    const card = { buildId: w.v2.buildId, source: 'old', media: JSON.stringify({ socialImageUrl: `card/${before}` }) };
+    expect((await w.send(w.v2, { ...(await w.bundleOf(w.v2)), card })).status).toBe(201);
+    const image = async () => {
+      const answer = await w.app.request(`/api/v1/link-preview/game/${ids.game}`);
+      return ((await answer.json()) as { image: string }).image;
+    };
+    expect(await image()).toContain(before);
+
+    await storePublishedCards(w.studio);
+    await synced(w);
+    const path = (await ensureSocialImage(folder))!;
+    expect(await image()).toContain(`/card/${path.split('/').at(-1)}?`);
+    expect(Buffer.from(await (await fetch(await image())).arrayBuffer())).toEqual(readFileSync(join(folder, path)));
   });
 });
 

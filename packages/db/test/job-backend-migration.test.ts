@@ -6,7 +6,7 @@ import { MIGRATIONS_DIR, migrate } from '../src/migrate.js';
 import { openDb } from '../src/open.js';
 import { expectedMigrations } from './migration-fixtures.js';
 
-const MIGRATION = '20261225022719_job_backend.sql';
+const MIGRATION = '20261226030022_job_backend.sql';
 const RESERVED = 4_000;
 const DAY = '2026-12-18';
 

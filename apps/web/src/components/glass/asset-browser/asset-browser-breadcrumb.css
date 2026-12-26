@@ -44,6 +44,16 @@
 }
 
 @container (width < 650px) {
+  /* Three tools share the row, so the trail takes what its margins can spare. */
+  .glass-asset-browser .asset-browser-nav {
+    gap: 0;
+  }
+  .asset-browser-crumbs {
+    padding-inline: 6px 4px;
+  }
+  .asset-browser-crumbs .asset-browser-crumb {
+    padding-inline: 6px;
+  }
   .asset-browser-crumb-step:not(:first-child):not(:has(.asset-browser-crumb-short)) {
     flex: 0 1 auto;
     min-width: 0;
@@ -78,6 +88,15 @@
   }
   .asset-browser-crumbs .asset-browser-crumb > span::-webkit-scrollbar {
     display: none;
+  }
+}
+
+@container (max-width: 345px) {
+  .glass-asset-browser .asset-browser-nav {
+    padding-inline-end: 8px;
+  }
+  .asset-browser-crumbs {
+    padding-inline: 2px 0;
   }
 }
 

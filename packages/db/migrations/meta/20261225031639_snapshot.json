@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "95169c28-4fad-48f8-94c4-6806845b249f",
+  "id": "e079abe3-578a-4c77-9bc3-c96ac5073614",
   "prevId": "b9b0d081-3b0a-492a-affb-ae999f7b8e1f",
   "tables": {
     "app_meta": {
@@ -2576,13 +2576,6 @@
         },
         "usage_coverage": {
           "name": "usage_coverage",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "backend": {
-          "name": "backend",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -9085,6 +9078,77 @@
           "value": "length(\"play_snapshots\".\"name\") BETWEEN 1 AND 80"
         }
       }
+    },
+    "prod_intake": {
+      "name": "prod_intake",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "prod_intake_received_idx": {
+          "name": "prod_intake_received_idx",
+          "columns": ["received_at"],
+          "isUnique": false
+        },
+        "prod_intake_user_bytes_idx": {
+          "name": "prod_intake_user_bytes_idx",
+          "columns": ["user_id", "bytes"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "device_pairings": {
       "name": "device_pairings",

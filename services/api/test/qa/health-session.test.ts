@@ -105,3 +105,40 @@ describe('health sessions', () => {
     mint.mockRestore();
   }, 60_000);
 });
+
+describe('read-only health session', () => {
+  it('lets the read-only QA session sign itself out and nothing else', async () => {
+    const { app, deps, request } = await healthApp();
+    const email = fixed('qa');
+    deps.db
+      .insert(schema.allowedUsers)
+      .values({ email, role: 'player', addedBy: 'qa-health', addedAt: '2026-01-01' })
+      .run();
+    deps.db.insert(schema.qaUsers).values({ email }).run();
+    const signIn = async () => {
+      const response = await request({ email, role: 'qa' });
+      const { cookie } = (await response.json()) as { cookie: { name: string; value: string } };
+      return { cookie: `${cookie.name}=${cookie.value}`, origin: 'https://app.example.test' };
+    };
+    const [headers, other] = [await signIn(), await signIn()];
+    const session = async (from: typeof headers) => (await app.request('/auth/get-session', { headers: from })).json();
+
+    for (const [method, path] of [
+      ['PUT', '/auth/sign-out'],
+      ['DELETE', '/auth/sign-out'],
+      ['POST', '/auth/sign-out/'],
+      ['POST', '/auth/revoke-sessions'],
+      ['POST', '/auth/revoke-other-sessions'],
+      ['POST', '/auth/update-user'],
+      ['POST', '/api/v1/games'],
+    ] as const) {
+      const response = await app.request(path, { method, headers });
+      expect(response.status, `${method} ${path}`).toBe(403);
+    }
+    expect(await session(headers)).not.toBeNull();
+
+    expect((await app.request('/auth/sign-out', { method: 'POST', headers })).status).toBe(200);
+    expect(await session(headers)).toBeNull();
+    expect(await session(other)).not.toBeNull();
+  }, 60_000);
+});

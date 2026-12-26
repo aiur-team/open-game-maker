@@ -152,7 +152,11 @@ describe('calls, idle wakes and the lease', () => {
     const polled = { observers: [{ options: { refetchInterval: 30_000 } }] } as never;
     await vi.advanceTimersByTimeAsync(IDLE_AFTER_MS);
     window.dispatchEvent(new Event('pointerdown'));
+    // A function is asked (#3705): one that has stopped polling loads once, like a query with no interval.
+    const interval = ({ state }: { state: { built: boolean } }) => (state.built ? false : 5_000);
+    const asked = (built: boolean) => ({ state: { built }, observers: [{ options: { refetchInterval: interval } }] });
     expect([refetchOnWake(once), refetchOnWake(polled)]).toEqual([false, true]);
+    expect([refetchOnWake(asked(true)), refetchOnWake(asked(false))]).toEqual([false, true]);
     show('hidden');
     show('visible');
     expect(refetchOnWake(once)).toBe(true);

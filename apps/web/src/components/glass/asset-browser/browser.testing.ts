@@ -4,6 +4,10 @@ import type { AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } fro
 
 const votes = { allowed: 'want', disliked: 'avoid', unallowed: undefined } as const;
 
+/** While several assets are being selected, the corner of each card is a checkbox. */
+export const cornerRole = (name: string | RegExp) =>
+  /^\^?Select (?!several)/.test(typeof name === 'string' ? name : name.source) ? 'checkbox' : 'button';
+
 /** What a tap on an asset opens, with the rating its state stands for. */
 export const reviewOf = (item: AssetBrowserItem): AssetBrowserReview => ({
   title: item.name,
@@ -21,3 +25,5 @@ export const emptyBrowser: GlassAssetBrowserProps = {
   onToggle: vi.fn(),
   onClear: vi.fn(),
 };
+/** One that selects several assets from the start. */
+export const bulkBrowser: GlassAssetBrowserProps = { ...emptyBrowser, startInBulk: true };

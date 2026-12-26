@@ -15,7 +15,8 @@ import { buildResponse, ReleaseError } from './service.js';
  * may open or read a build keeps it. Not listed, because nothing reopens the build through them: telemetry, preview
  * dismissals, design transactions' base builds, reapply reports whose base is no longer the branch head (an answer
  * needs the head), and cards that are answered and consumed. A card matches by the build id anywhere in its media, as
- * a `ref` or inside a link.
+ * a `ref` or inside a link. An open room keeps its build until a day (`ROOM_BUILD_HOLD_MS`) after a newer build of its
+ * branch, because a room's end may never be reported (#4206); a released build stays referenced by its release.
  */
 const REFERENCES = `
   SELECT build_id AS id, 'release' AS reason FROM releases
@@ -37,7 +38,10 @@ const REFERENCES = `
   UNION ALL SELECT build_hash, 'bug report' FROM reports
   UNION ALL SELECT p.to_build_id, 'pending design reapply' FROM reapply_reports p
     JOIN branches br ON br.id = p.branch_id AND br.latest_build_id = p.from_build_id
-  UNION ALL SELECT build_id, 'room' FROM rooms
+  UNION ALL SELECT r.build_id, 'open room' FROM rooms r JOIN builds b ON b.id = r.build_id
+    WHERE r.ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM builds n WHERE n.game_id = b.game_id
+      AND n.branch_id = b.branch_id AND n.created_at > b.created_at AND n.status = 'tested' AND n.artifact = 'present'
+      AND n.created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day'))
   UNION ALL SELECT build_id, 'save' FROM save_revisions`;
 
 export function buildReferences(deps: AppDeps, buildId: string): string[] {

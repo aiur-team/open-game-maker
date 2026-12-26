@@ -52,7 +52,8 @@ function entryMessage(status: RoomStatus, rejection: JoinRejection | undefined, 
 /** The line above Resume. The pause menu opens when a player leaves the page, and covers what the room says there. */
 export function roomNote(room: RoomSessionSnapshot | undefined, gameTitle: string): string | undefined {
   if (room === undefined) return undefined;
-  const pausedBy = room.matchPause && `Paused by ${room.matchPause.name}`;
+  const without = room.matchPause?.without?.join(' and ');
+  const pausedBy = room.matchPause && (without ? `Going on without ${without}` : `Paused by ${room.matchPause.name}`);
   return entryMessage(room.status, room.rejection, gameTitle) ?? pausedBy;
 }
 

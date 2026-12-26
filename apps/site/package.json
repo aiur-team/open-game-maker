@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "lint": "eslint src",
+    "pretest:browser": "if [ -n \"$CI\" ]; then bash ../../.github/scripts/browser-deps.sh . webkit; fi",
     "test:browser": "pnpm run check && playwright test"
   },
   "dependencies": {

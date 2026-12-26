@@ -20,6 +20,15 @@ comparison are in [design-port.md](skills/gm-core/references/design-port.md).
 - Test one package with `pnpm --filter @ogm/<pkg> test`; Python workers use `make test` after OGM-009.
 - Browser tests use Playwright on Chromium with `--use-angle=gl-egl --enable-gpu --ignore-gpu-blocklist`; set
   `GM_VERIFY_SOFTWARE_GL=1` for SwiftShader (CI does).
+  For web app specs, do CI's steps: `pnpm install --frozen-lockfile`, then
+  `pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build`, then
+  `GM_VERIFY_SOFTWARE_GL=1 pnpm --filter @ogm/web e2e <spec names> --workers=2 --trace off`. `e2e` first runs
+  `prepare:browser`; calling `playwright test` yourself skips it, and a plain build loads games from a port the test
+  servers do not use, so editor specs time out.
+- A machine may carry another Chromium revision than Playwright asks for (cloud sessions do; do not download one).
+  Make a scratch `PLAYWRIGHT_BROWSERS_PATH` that links the installed browser and headless shell folders under the
+  asked names. A newer browser can differ from CI: Chromium 159 reports `align-self: flex-start` as `flow-start`,
+  which fails one phone test in `build-chat.spec.ts` there only.
 
 ## Layout
 

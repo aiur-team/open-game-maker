@@ -404,11 +404,10 @@ async function writeDisplayImages(target: string, manifest: DisplayManifest): Pr
     current && typeof current === 'object' && 'partial' in current && current.partial === true && 'images' in current
       ? (current.images as Record<string, DisplayImage>)
       : undefined;
-  if (!cards) {
-    cards = await publishDisplayImages(target, manifest, {}, await makeDisplayImages(target, manifest.logo), true);
-  }
+  const build = { kept: target };
+  cards ??= await publishDisplayImages(target, manifest, {}, await makeDisplayImages(build, manifest.logo), true);
   const rest = await makeDisplayImages(
-    target,
+    build,
     manifest.logo,
     manifest.loading
       ? [...(manifest.loading.portrait ? [manifest.loading.portrait] : []), manifest.loading.landscape]
