@@ -50,7 +50,7 @@ export function readRepoMove(home: string, gameId: string, repo: { owner: string
   if (!move || current === move.oldRepo) return null;
   if (current !== move.newRepo)
     throw new CommandError(
-      `The release commit map ${move.file} is for ${move.newRepo}, but the game is registered at ${current}.`,
+      `The release commit map ${move.file} is for ${move.newRepo}, but the game is registered at ${current}. If the repository was renamed, change newRepo in that file; otherwise correct the registration.`,
     );
   return move;
 }
@@ -66,17 +66,19 @@ export function findRepoMove(home: string, origin: string): RepoMove | null {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
   }
+  const broken: string[] = [];
   for (const name of files) {
     let move: RepoMove | null;
     try {
       move = readMove(join(directory, name));
     } catch (error) {
-      /* Another game's broken file must not stop this one; if it is this game's, its release will not resolve. */
-      process.stderr.write(`${(error as Error).message}\n`);
+      broken.push((error as Error).message);
       continue;
     }
     if (move && move.newRepo === current) return move;
   }
+  /* Another game's broken file must not stop this one; if it is this game's, its release will not resolve. */
+  for (const message of broken) process.stderr.write(`${message}\n`);
   return null;
 }
 

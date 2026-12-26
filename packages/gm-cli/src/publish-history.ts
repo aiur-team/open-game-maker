@@ -8,9 +8,27 @@ export function releasePaths(repoPath: string): string[] {
   return repoPath ? [repoPath, 'packages', 'vendor', 'pnpm-lock.yaml'] : ['.'];
 }
 
+const missingEntry = (move: RepoMove, sha: string) =>
+  new CommandError(
+    `This game moved from ${move.oldRepo} to ${move.newRepo}, and its released commit ${sha} is not in ${move.file}. If that release was made before the move, write the map again with \`gm games split\`, or add "${sha}" to its commits with the last commit of the new repository that the release contained. If it was made after the move, fetch the commit and check its release tag.`,
+  );
+
+function taggedCommit(git: ReleaseGit, tag: string): string | null {
+  if (!/^[A-Za-z0-9._/-]+$/u.test(tag) || tag.includes('..')) return null;
+  const local = `refs/tags/${tag}`;
+  let result = git(['rev-parse', '--verify', `${local}^{commit}`]);
+  if (!result.ok) {
+    const ref = `refs/ogm/release-boundary/${createHash('sha256').update(tag).digest('hex')}`;
+    const fetched = git(['fetch', '--no-tags', 'origin', `${local}:${ref}`]);
+    if (fetched.ok) result = git(['rev-parse', '--verify', `${ref}^{commit}`]);
+  }
+  const found = result.out.trim();
+  return result.ok && /^[a-f0-9]{40}$/u.test(found) ? found : null;
+}
+
 /**
  * A legacy rollback has no stored commit; the annotated release tag names the restore commit. A moved game's stored
- * commit is translated to its new repository first.
+ * commit is first translated to its new repository, where its release tag names the same commit.
  */
 export function resolveReleaseSource(
   git: ReleaseGit,
@@ -21,32 +39,21 @@ export function resolveReleaseSource(
 ) {
   if (!releaseId) return null;
   const sha = movedCommit(move, stored);
-  if (sha && /^[a-f0-9]{40}$/u.test(sha) && git(['cat-file', '-e', `${sha}^{commit}`]).ok) return sha;
-  if (tag && /^[A-Za-z0-9._/-]+$/u.test(tag) && !tag.includes('..')) {
-    const local = `refs/tags/${tag}`;
-    let result = git(['rev-parse', '--verify', `${local}^{commit}`]);
-    if (!result.ok) {
-      const ref = `refs/ogm/release-boundary/${createHash('sha256').update(tag).digest('hex')}`;
-      const fetched = git(['fetch', '--no-tags', 'origin', `${local}:${ref}`]);
-      if (fetched.ok) result = git(['rev-parse', '--verify', `${ref}^{commit}`]);
-    }
-    const found = result.out.trim();
-    if (result.ok && /^[a-f0-9]{40}$/u.test(found)) {
-      if (sha && sha !== found) {
-        if (move && stored && !move.commits[stored]) throw missingEntry(move, stored);
-        throw new CommandError('The release tag does not match the stored source commit.');
-      }
-      return found;
-    }
-  }
-  if (move && stored && !move.commits[stored]) throw missingEntry(move, stored);
+  const translated = sha !== stored;
+  const present = !!sha && /^[a-f0-9]{40}$/u.test(sha) && git(['cat-file', '-e', `${sha}^{commit}`]).ok;
+  if (present && !translated) return sha;
+  const found = tag ? taggedCommit(git, tag) : null;
+  if (found && (!sha || sha === found)) return found;
+  if (move && stored && !translated) throw missingEntry(move, stored);
+  if (found)
+    throw new CommandError(
+      translated
+        ? `The release tag ${tag} names ${found}, but ${move!.file} translates its commit ${stored} to ${sha}. Correct the map or the tag.`
+        : 'The release tag does not match the stored source commit.',
+    );
+  if (present) return sha;
   throw new CommandError('The previous release commit is unavailable. Fetch its release tag before publishing.');
 }
-
-const missingEntry = (move: RepoMove, sha: string) =>
-  new CommandError(
-    `This game moved from ${move.oldRepo} to ${move.newRepo}, and ${move.file} has no entry for its released commit ${sha}. Add "${sha}" to its commits with the last commit of the new repository that the release contained, or write the map again with \`gm games split\`.`,
-  );
 
 /** The first release of a game starts when its own folder appeared, not at the instance repository's root. */
 export function firstGameBoundary(git: ReleaseGit, head: string, repoPath: string): string | null {

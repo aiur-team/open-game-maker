@@ -32,7 +32,7 @@ export async function readFacts(
   token: string,
   slug: string,
   request: Request,
-  home?: string,
+  home: string,
 ): Promise<Facts> {
   const url = `${api}/internal/operator/games/${encodeURIComponent(slug)}`;
   const { status, body } = await request(url, {
@@ -86,7 +86,7 @@ export async function readFacts(
   const serving = answer.servingBuild;
   const servingRelease = serving?.releaseId && serving.releaseId === published?.releaseId ? serving : null;
   const repo = { owner: answer.game?.repo?.owner ?? '', name: answer.game?.repo?.name ?? '' };
-  const move = home ? readRepoMove(home, gameId, repo) : null;
+  const move = readRepoMove(home, gameId, repo);
   return {
     gameId,
     publishBindingVersion: answer.publishBindingVersion ?? null,

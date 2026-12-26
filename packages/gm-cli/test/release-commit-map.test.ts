@@ -2,7 +2,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { GmContext } from '../src/command.js';
+import { command as backfillCommand } from '../src/commands/release/changelog-backfill.js';
 import { readFacts } from '../src/publish-facts.js';
 import { stageReleaseNotes } from '../src/publish-note-stage.js';
 import { resolveReleaseSource } from '../src/publish-release-notes.js';
@@ -31,7 +33,7 @@ function repository() {
     const result = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
     return { ok: result.status === 0, out: result.stdout ?? '', err: result.stderr ?? '' };
   };
-  return { run, commit, git };
+  return { dir, run, commit, git };
 }
 
 function writeMap(commits: Record<string, string>, text?: string) {
@@ -55,7 +57,7 @@ function movedGame() {
   const newSecond = moved.commit('game.txt', 'two', 'Fix the gate (#2)');
   moved.run('tag', 'lantern/v1.0.1', newSecond);
   const head = moved.commit('game.txt', 'three', 'Add rain (#4)');
-  return { git: moved.git, first, second, elsewhere, newFirst, newSecond, head };
+  return { git: moved.git, run: moved.run, dir: moved.dir, first, second, elsewhere, newFirst, newSecond, head };
 }
 
 const facts = (publishedBuildSha: string) => ({
@@ -89,17 +91,19 @@ describe('a game that moved to its own repository', () => {
     const move = readRepoMove(home, 'game_1', { owner, name });
     for (const tag of ['lantern/v1.0.1', 'lantern/v9.0.0']) {
       expect(() => resolveReleaseSource(game.git, 'rel_2', game.second, tag, move)).toThrow(
-        `${join(repoMovesDirectory(home), 'game_1.json')} has no entry for its released commit ${game.second}. Add `,
+        `its released commit ${game.second} is not in ${join(repoMovesDirectory(home), 'game_1.json')}. `,
       );
     }
   });
 
-  it('still refuses a tag that names another commit than the translated one', () => {
+  it('refuses an entry that names another commit than the release tag, even an existing one', () => {
     const game = movedGame();
-    const move = readRepoMove(writeMap({ [game.second]: 'f'.repeat(40) }), 'game_1', { owner, name });
-    expect(() => resolveReleaseSource(game.git, 'rel_2', game.second, 'lantern/v1.0.1', move)).toThrow(
-      'does not match',
-    );
+    for (const wrong of [game.newFirst, 'f'.repeat(40)]) {
+      const move = readRepoMove(writeMap({ [game.second]: wrong }), 'game_1', { owner, name });
+      expect(() => resolveReleaseSource(game.git, 'rel_2', game.second, 'lantern/v1.0.1', move)).toThrow(
+        `The release tag lantern/v1.0.1 names ${game.newSecond}, but `,
+      );
+    }
   });
 
   it('uses releases made after the move as they are', () => {
@@ -122,6 +126,61 @@ describe('a game that moved to its own repository', () => {
       [game.elsewhere, ['Fix the gate']],
       [game.head, ['Add rain']],
     ]);
+  });
+});
+
+describe('the entry points of a moved game', () => {
+  it('prepares the builder hook’s notes from the checkout alone', async () => {
+    const game = movedGame();
+    game.run('remote', 'add', 'origin', `https://github.com/${NEW}.git`);
+    const args = [game.dir, game.elsewhere, game.head, '', 'private', 'rel_2', 'lantern/v1.0.1'];
+    const run = async (home: string) => {
+      vi.stubEnv('HOME', home);
+      vi.resetModules();
+      const written = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+      const argv = process.argv;
+      process.argv = ['node', 'helper', ...args];
+      try {
+        await import('../src/publish-release-notes-helper.js');
+        return JSON.parse(String(written.mock.lastCall![0]));
+      } finally {
+        process.argv = argv;
+        written.mockRestore();
+        vi.unstubAllEnvs();
+      }
+    };
+    const notes = await run(writeMap({ [game.elsewhere]: game.newSecond }));
+    expect(notes.baseSha).toBe(game.newSecond);
+    expect(notes.entries.map(({ text }: { text: string }) => text)).toEqual(['Add rain']);
+    await expect(run(temp())).rejects.toThrow('does not match');
+  });
+
+  it('gives the backfill command the map of the registered game', async () => {
+    const game = movedGame();
+    const release = (id: string, sha: string) => ({ id, sha, sourceSha: sha, tag: `lantern/${id}`, kind: 'publish' });
+    const answers = [
+      { game: { id: 'game_1', repo: { path: '', owner, name } }, daemon: { checkoutPath: game.dir } },
+      {
+        releases: [
+          { ...release('v1.0.0', game.first), backfilled: true },
+          { ...release('v1.0.1', game.elsewhere), backfilled: false },
+        ],
+      },
+    ];
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(answers.shift())));
+    const lines: string[] = [];
+    const context = {
+      cwd: game.dir,
+      home: writeMap({ [game.first]: game.newFirst, [game.elsewhere]: game.newSecond }),
+      env: { OGM_INTERNAL_TOKEN: 'token' },
+      out: (line: string) => lines.push(line),
+    } as unknown as GmContext;
+    try {
+      await backfillCommand.run(context, ['lantern'], { api: 'http://127.0.0.1:1' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(JSON.parse(lines[0]!).entries).toMatchObject([{ sha: game.elsewhere, items: [{ text: 'Fix the gate' }] }]);
   });
 
   it('translates the serving and reviewed commits that publish compares with the new history', async () => {
