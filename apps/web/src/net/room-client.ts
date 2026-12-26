@@ -258,10 +258,10 @@ export class RoomClient {
         return;
       }
     }
-    /* Accepts a protocol-1 or protocol-2 frame and hands the editor the v1 view of it. */
+    /* The v1 view of either protocol. A welcome behind the room's state is older than it: a friend may be missing. */
     const message = serverMessageV1(candidate);
     if (message === undefined) return;
-    const welcome = parsed.success && parsed.data.t === 'welcome' ? parsed.data.state : undefined;
+    const welcome = !this.welcomed && parsed.success && parsed.data.t === 'welcome' ? parsed.data.state : undefined;
     this.acceptMessage(message, true, epochOf(welcome));
     if (welcome) this.syncMatchState(welcome);
   }
