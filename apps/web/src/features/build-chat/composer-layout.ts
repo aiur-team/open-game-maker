@@ -9,7 +9,7 @@ const iconsAndChips = `
 `;
 
 /** The buttons' motion. Send fades in at its full size and place, so a tap just after a paste or the first letter
- * lands on it (a Send that grew in from a sliver took such taps beside it). */
+ * lands on it. The board's `.vx` (chat.css) grows Send from width 0; that sliver took such taps beside it (#4245). */
 const motion = `
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background 200ms, box-shadow 200ms; }
