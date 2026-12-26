@@ -88,8 +88,8 @@ export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]:
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;
-  /** Bytes of the runtime or of the game's files arrived: the connection is alive, however slow it is. */
-  onAssetProgress?: () => void;
+  /** Bytes arrived, however slowly. `opening`: how much of the runtime and the game's code is here, from 0 to 1. */
+  onAssetProgress?: (opening: number) => void;
   onSceneStartupProgress?: () => void;
   /** A text prompt may wait for the player while the game is still starting. */
   onTextEntryChange?: (open: boolean) => void;
@@ -253,9 +253,9 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         source,
         origins.appOrigin,
         ownedData,
-        () => {
+        (opening) => {
           reportAuthenticatedProgress();
-          options.onAssetProgress?.();
+          options.onAssetProgress?.(opening);
         },
         () => fail('owned-data-frame'),
       );

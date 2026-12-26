@@ -12,30 +12,33 @@ describe('judgeLoadBar', () => {
     ]);
     expect(result.verdict).toBe('fail');
     expect(result.durationMs).toBe(24_400);
-    expect(result.failure).toBe('the bar did not move until the end of a 24.4 s load: it showed 0 % then 100 %');
+    expect(result.failure).toBe('the bar stood still at 0 % for 23.5 s of a 24.4 s load: it showed 0 % then 100 %');
   });
 
-  it('passes a long load once the bar shows progress between the ends', () => {
+  it('passes a long load whose bar keeps moving', () => {
     const result = judgeLoadBar([
       { at: 0, value: 0 },
-      { at: 4_000, value: 3 },
-      { at: 6_000, value: 85 },
+      { at: 2_500, value: 3 },
+      { at: 5_000, value: 40 },
+      { at: 7_500, value: 85 },
       { at: 9_000, value: 100 },
       { at: 9_300, value: null },
     ]);
-    expect(result).toEqual({ verdict: 'pass', durationMs: 9_300, values: [0, 3, 85, 100] });
+    expect(result).toEqual({ verdict: 'pass', durationMs: 9_300, values: [0, 3, 40, 85, 100] });
   });
 
-  it('fails a bar that sat still for most of the load and moved only in its last moments', () => {
+  it('fails a bar that moved early and then stood still until the last second (House of Loki after #3373)', () => {
     const result = judgeLoadBar([
       { at: 0, value: 0 },
-      { at: 23_500, value: 97 },
-      { at: 23_600, value: 100 },
-      { at: 24_500, value: null, ready: true },
+      { at: 10_600, value: 3 },
+      { at: 18_100, value: 40 },
+      { at: 18_900, value: 85 },
+      { at: 19_000, value: 100 },
+      { at: 19_300, value: null, ready: true },
     ]);
     expect(result.verdict).toBe('fail');
     expect(result.failure).toBe(
-      'the bar did not move until the end of a 24.5 s load: it showed 0 % then 97 % then 100 %',
+      'the bar stood still at 0 % for 10.6 s of a 19.3 s load: it showed 0 % then 3 % then 40 % then 85 % then 100 %',
     );
   });
 

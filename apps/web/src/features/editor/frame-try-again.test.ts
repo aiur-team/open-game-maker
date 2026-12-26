@@ -76,7 +76,7 @@ describe('a game that is still running', () => {
     options.onLoad?.({ t: 'load.progress', payload: progress });
     vi.advanceTimersByTime(20_000);
     expect(shown().errorCode).toBe('load-stalled');
-    options.onAssetProgress?.();
+    options.onAssetProgress?.(0);
     expect(shown().bridgeState).toBe('ready');
   });
 
@@ -142,7 +142,7 @@ describe('a game that is really dead', () => {
     options.onLoad?.({ t: 'load.progress', payload: progress });
     options.onError?.({ code, message: 'gone' });
     talkToRoom();
-    options.onAssetProgress?.();
+    options.onAssetProgress?.(0);
     options.onLoad?.({ t: 'load.progress', payload: progress });
     options.onReady?.(manifest, []);
     vi.advanceTimersByTime(MINUTES);

@@ -45,7 +45,7 @@ type PublishedBuild = {
   gamesCdnOrigin: string;
   gameId: string;
   buildId: string;
-  onProgress?: () => void;
+  onProgress?: (opening: number) => void;
   assetApiUrl?: (path: string) => string;
 };
 
