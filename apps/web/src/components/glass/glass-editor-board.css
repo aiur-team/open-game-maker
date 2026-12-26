@@ -383,6 +383,12 @@
 .edit-workspace:has(> .ogm-board.ev):has(> .library-composer) {
   --ogm-controls-bottom: calc(16px + var(--edit-chat-height, 52px));
 }
+/* A running game ends above it too, so the bar covers none of the game's own buttons (issue 4271). Its touch controls stay
+   where they were: they add the safe area themselves, and still take touches only on themselves. */
+.edit-workspace:has(> .ogm-board.ev[data-playing]):has(> .library-composer) .game-frame {
+  height: calc(100% - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
+  --ogm-controls-bottom: calc(-1 * var(--safe-b));
+}
 /* The boards' own rim colours on the bar and its buttons, as on the controls around it. */
 .edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer {
   --ogm-component-rim: var(--board-rim);
