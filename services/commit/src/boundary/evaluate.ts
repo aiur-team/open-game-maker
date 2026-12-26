@@ -4,6 +4,7 @@ import { summarizeBoundaryVerdict } from '../result.js';
 import { corePinRule } from './core-pin.js';
 import { denylistRule } from './rules/denylist.js';
 import { gameFolderRule } from './rules/game-folder.js';
+import { lockfileLimitRule } from './rules/lockfile-limit.js';
 import { derivativeRightsRule, lockTransitionRule } from './rules/lock-transition.js';
 import { pathRule } from './rules/path.js';
 import { piiRule } from './rules/pii.js';
@@ -15,6 +16,7 @@ import { vendoredRule } from './rules/vendored.js';
 import type { BoundaryInput, BoundaryRule } from './types.js';
 
 export const boundaryRules: readonly BoundaryRule[] = [
+  lockfileLimitRule,
   pathRule,
   gameFolderRule,
   sizeRule,

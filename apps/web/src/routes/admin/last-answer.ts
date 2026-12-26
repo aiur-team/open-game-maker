@@ -29,6 +29,23 @@ export function useCheckStands(scope: string, check: Check, answered: boolean): 
   return answered || stands;
 }
 
+/**
+ * For a list that is read again and again (#3890). A refusal is an answer, so it empties the list. No answer says nothing
+ * new, so the list stays as it was until there is one, and `isError` only means that.
+ */
+export async function orDenied<T extends object>(request: Promise<T>, empty: T): Promise<T & { denied?: boolean }> {
+  try {
+    return await request;
+  } catch (error) {
+    if (isTransientAdminError(error)) throw error;
+    return { ...empty, denied: true };
+  }
+}
+
+/** Whether to say that a list did not load: after a refusal, and as long as there was no answer at all. */
+export const unread = ({ isError, error, data }: { isError: boolean; error: unknown; data?: unknown }): boolean =>
+  isError && (data === undefined || !isTransientAdminError(error));
+
 /** For a check that nothing repeats: after a gap it is asked again until there is an answer, so no refusal is missed. */
 export const untilAnswered = ({ state: { error } }: { state: { error: unknown } }): number | false =>
   error && isTransientAdminError(error) ? 30_000 : false;

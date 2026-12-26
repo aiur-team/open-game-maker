@@ -133,7 +133,7 @@ for (const viewport of viewports) {
     await expect.poll(async () => (await more.boundingBox())!.height - card!.height).toBeGreaterThanOrEqual(-1);
     const menuRow = more.getByRole('group', { name: 'Menu' });
     await expect(menuRow.getByRole('button', { name: 'Invite', exact: true })).toBeVisible();
-    for (const name of ['Leave game', 'Edit', 'Ask for a change', 'Report a problem']) {
+    for (const name of ['Leave game', 'Edit', 'Ask for a change', 'Report a problem', 'Versions', 'Releases']) {
       await expect(menuRow.getByRole('button', { name, exact: true })).toHaveCount(0);
     }
     await artifactShot(page, {

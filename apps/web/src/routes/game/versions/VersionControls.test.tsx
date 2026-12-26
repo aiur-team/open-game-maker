@@ -63,18 +63,30 @@ function renderControls(mode: 'play' | 'edit') {
   );
 }
 
-// Core #2423: icon orbs from the library, with drawn icons rather than text glyphs.
-it('draws the version and release shortcuts as library icon orbs', () => {
+// Kevin, 2026-12-22: "i dont think we need versions, releases, catalogue in game mode".
+it('stays out of the menu while the game is played', () => {
+  const at = (path: string) => (
+    <MemoryRouter key={path} initialEntries={[path]}>
+      <VersionControls gameId="game" branchId="main" mode="play" canEdit canViewVersions />
+    </MemoryRouter>
+  );
+  const { rerender } = render(at('/g/game'));
+  expect(screen.queryByRole('button')).toBeNull();
+  rerender(at('/g/game/versions'));
+  expect(screen.getByRole('group', { name: 'Versions and releases' })).toBeVisible();
+});
+
+// Core #2423: menu rows from the library, with drawn icons rather than text glyphs.
+it('draws the version and release shortcuts as library menu rows', () => {
   render(
     <MemoryRouter>
       <VersionControls gameId="game" branchId="main" mode="play" canEdit />
     </MemoryRouter>,
   );
   for (const name of ['Versions', 'Releases']) {
-    const orb = screen.getByRole('button', { name });
-    expect(orb).toHaveClass('ogm-glass-orb');
-    expect(orb.querySelector('svg')).not.toBeNull();
-    expect(orb).toHaveTextContent(/^$/);
+    const row = screen.getByRole('button', { name });
+    expect(row).toHaveClass('ogm-glass-menu-item');
+    expect(row.querySelector('.mf-tint svg')).not.toBeNull();
   }
   expect(rawControls()).toEqual([]);
 });

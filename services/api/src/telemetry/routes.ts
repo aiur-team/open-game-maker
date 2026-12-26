@@ -7,6 +7,7 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { readBoundedBody } from '../app/read-body.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
+import { keepForStudio } from '../prod-intake/store.js';
 import { pruneEvents, recordEvents } from './store.js';
 
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -47,6 +48,10 @@ export default new Hono<ApiBindings>().post('/client-events', async (c) => {
   }
 
   const now = new Date();
+  if (deps.config.production) {
+    keepForStudio(deps.db, 'client', principal.userId, null, parsed.data.events, now);
+    return c.json({ stored: parsed.data.events.length }, 202);
+  }
   const { stored } = recordEvents(deps.sqlite, { userId: principal.userId, events: parsed.data.events, now });
   if (now.getTime() - ctx.prunedAt > PRUNE_EVERY_MS) {
     ctx.prunedAt = now.getTime();

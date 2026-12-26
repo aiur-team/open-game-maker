@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { NewGameAssetStep } from '../../routes/new/NewGameAssetStep';
 import { useNewGameAssetChoices } from '../../routes/new/useNewGameAssetChoices';
 import { GlassButton } from '../glass';
+import { cornerRole } from '../glass/asset-browser/browser.testing';
 import type { BrowseParams } from './data';
 
 /** Numbered assets of one pack, as the catalogue lists them. */
@@ -52,7 +53,11 @@ export function stubCatalogue(
       }
       pages.push(body);
       if (body.limit && whole.status) return new Response(null, { status: whole.status });
-      const matches = assets.filter(({ pack }) => !body.packs?.length || body.packs.includes(pack.id));
+      const matches = assets.filter(
+        ({ id, pack }) =>
+          (!body.packs?.length || body.packs.includes(pack.id)) &&
+          (!body.allowed?.ids.length || body.allowed.ids.includes(id) || body.allowed.packs.includes(pack.id)),
+      );
       const start = Number(body.cursor ?? 0);
       const end = start + (body.limit ?? 48);
       const packs: Record<string, number> = {};
@@ -114,5 +119,5 @@ export const choices = () =>
   );
 
 export const press = async (name: string | RegExp) =>
-  fireEvent.click(await screen.findByRole('button', { name }, { timeout: 5000 }));
+  fireEvent.click(await screen.findByRole(cornerRole(name), { name }, { timeout: 5000 }));
 export const selectionBar = () => within(screen.getByRole('group', { name: 'Asset selection' }));

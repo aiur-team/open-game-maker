@@ -27,7 +27,7 @@ const state = vi.hoisted(() => ({
 }));
 const fetchApi = vi.hoisted(() => vi.fn(async () => ({ jobs: [] })));
 const refetchQueries = vi.hoisted(() => vi.fn());
-vi.mock('../../lib/api/client', () => ({ api: fetchApi }));
+vi.mock('../../lib/api/client', async (actual) => ({ ...(await actual<object>()), api: fetchApi }));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
 vi.mock('../admin/api', () => ({
   useAdminMe: () => ({
@@ -137,7 +137,7 @@ vi.mock('@tanstack/react-query', () => ({
   useQuery: (query: { queryKey: unknown[]; queryFn: () => Promise<unknown> }) => {
     if (query.queryKey[0] === 'build-order-features')
       return {
-        isLoading: Boolean(query.queryKey[2]) && state.buildOrderState === 'loading',
+        isPending: Boolean(query.queryKey[2]) && state.buildOrderState === 'loading',
         isError: Boolean(query.queryKey[2]) && state.buildOrderState === 'error',
       };
     if (query.queryKey[0] === 'build-order') return {};
@@ -420,7 +420,7 @@ describe('Activity', () => {
       </MemoryRouter>,
     );
     await state.adminQuery?.();
-    expect(fetchApi).toHaveBeenCalledWith('/jobs?gameId=other');
+    expect(fetchApi).toHaveBeenCalledWith('/jobs?gameId=other', expect.anything());
   });
   it.each([false, true])('opens completed on-demand conversations for admin=%s', (admin) => {
     state.capability = 'creator';

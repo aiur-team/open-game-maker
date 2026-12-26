@@ -36,6 +36,7 @@ const open = (next: string, more = '') =>
 // #3946: a friend has just opened an invitation, so the page says so instead of "Access is by invitation".
 it.each([
   ['a room link', '/join/invite-1'],
+  ['the short link of a room', '/castle-game/join/12bc34'],
   ['an emailed invite', '/welcome?invite=invite-1'],
 ])('welcomes a friend from %s and signs them in as the plain page does', async (_what, next) => {
   open(next);

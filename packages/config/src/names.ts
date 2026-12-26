@@ -5,6 +5,7 @@ import { OGM_AUTH_ENV_NAMES } from './names-auth.js';
 import type { EnvKind } from './kinds.js';
 import { OGM_ASSET_ENV_NAMES } from './names-assets.js';
 import { OGM_QA_ENV_NAMES } from './names-qa.js';
+import { OGM_PUBLISH_ENV_NAMES } from './names-publish.js';
 import { OGM_WEB_ORIGIN_ENV_NAMES } from './names-web-origins.js';
 export const OGM_ENV_UNITS = [
   'api',
@@ -275,24 +276,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
   { name: 'AIUR_TICKET_BRANCH', unit: 'gm', kind: 'string', doc: 'Aiur run branch stamped on gm activity' },
   { name: 'OGM_INTERNAL_URL', unit: 'gm', kind: 'url', doc: 'loopback API URL a game daemon puts blobs to' },
   { name: 'OGM_HOOK_SECRET_FILE', unit: 'gm', kind: 'path', doc: "file holding the game daemon's hook secret" },
-  {
-    name: 'OGM_PUBLISH_BUILD_TIMEOUT_MS',
-    unit: 'gm',
-    kind: 'int',
-    doc: 'maximum gm publish build duration in milliseconds (default 1800000)',
-  },
-  {
-    name: 'OGM_PUBLISH_SATURATED_LOAD_PCT',
-    unit: 'gm',
-    kind: 'int',
-    doc: 'gm publish: 1-min load as % of cores at which game test timeouts are the host (default 200)',
-  },
-  {
-    name: 'OGM_PUBLISH_RETRY_TEST_TIMEOUT_MS',
-    unit: 'gm',
-    kind: 'int',
-    doc: 'gm publish: test and hook timeout of the rerun after host-load timeouts, in ms (default 300000)',
-  },
+  ...OGM_PUBLISH_ENV_NAMES,
   {
     name: 'OGM_API_INTERNAL_URL',
     unit: 'shared',

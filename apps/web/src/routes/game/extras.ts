@@ -1,7 +1,7 @@
 import { createElement, type ComponentType, type RefObject } from 'react';
 import type { AuthorityMode } from '@ogm/contracts/browser';
 
-import { InviteRoomControl, RoomMembersControl } from '../../features/room/RoomControls';
+import { InviteRoomControl, JoinRoomControl, RoomMembersControl } from '../../features/room/RoomControls';
 import type { CreatedRoom, PendingRoomInvite } from '../../features/room/InviteButton';
 import type { RoomSession, RoomSessionSnapshot } from '../../features/room/session';
 import { VersionControls } from './versions/VersionControls';
@@ -34,6 +34,7 @@ export type GameExtra = {
 
 /** Additive seam owned by OGM-077 and OGM-078. */
 export const gameExtras: GameExtra[] = [
+  { id: 'room-join', placement: 'topbar', Component: JoinRoomControl },
   { id: 'room-invite', placement: 'topbar', Component: InviteRoomControl },
   { id: 'room-members', placement: 'topbar', Component: RoomMembersControl },
   { id: 'versions-nav', placement: 'topbar', Component: VersionControls },

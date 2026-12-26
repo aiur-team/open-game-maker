@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { CreditsDocument, GameManifest, SaveData } from '@ogm/contracts/browser';
 
@@ -6,16 +6,16 @@ import type { SaveContext } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
+import { AwayVote } from '../../features/room/AwayVote';
 import { roomNote } from '../../features/room/RoomEntry';
+import { useSecondsLeft } from '../../features/room/useSecondsLeft';
 import type { RoomSessionSnapshot } from '../../features/room/session';
 import { useGameSettings } from '../../features/settings/useGameSettings';
 import { pushToast } from '../../lib/notify/slice';
-import { Icon } from '../../components/Icon';
-import { GlassMenuItem } from '../../components/glass';
 import { useOptionalGameMenu, type GameMenuControls } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
 import { PlatformSavePanel, type PlatformSaveRecovery } from './PlatformSavePanel';
-import { SnapshotShareRow } from './SnapshotShareRow';
+import { ACCESSIBILITY_PAGE, PlayMore, type PlayMorePage } from './PlayMore';
 import { usePausePanel } from './use-pause-panel';
 import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
 export type { PlatformSaveApi } from './usePlatformSaves';
@@ -25,13 +25,12 @@ import { GameControlsSheet } from './GameControlsSheet';
 import { loadGameOptions, storeGamePreference } from './game-options';
 import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
 import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
-import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
 import { AccessibilityPage, GameOptionsPage, RunOptionsPage } from '../../features/game-menu/family/SettingsPages';
 import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
 import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
-import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
-type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
+import { focusMenuControl, moveMenuFocus } from '../../features/game-menu/family/menu-focus';
+type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug';
 
 type PlatformHudProps = {
   build: 'draft' | 'published';
@@ -76,12 +75,13 @@ type PlatformHudProps = {
   onEdit?(): void;
   editDisabled?: boolean | string;
   playerOnly?: boolean;
-  hideDownload?: boolean;
   /** Receives the More page's container, where the studio menu shows the rest of the actions. */
   onMoreHost?(host: HTMLElement | null): void;
   /** Files a bug from the play menu; without it the menu offers none. */
   bug?: GameMenuControls['bug'];
   onResume(): void;
+  /** Ticks or clears this player's box: go on without the players who are missing from the match. */
+  onAwayVote?(yes: boolean): void;
 };
 
 const pausedHudOwners = new WeakMap<GameFrameController, symbol>();
@@ -122,21 +122,13 @@ export function PlatformHud({
   onEdit,
   editDisabled,
   playerOnly = false,
-  hideDownload = false,
   onMoreHost,
   bug,
   onResume,
+  onAwayVote,
 }: PlatformHudProps) {
   const visible = open ?? paused;
-  const gameMenu = useOptionalGameMenu();
-  const setHostsPlayMenu = gameMenu?.setHostsPlayMenu;
-  // The Menu orb opens this panel for as long as a game with a host pause is on screen (ticket 2155).
-  useLayoutEffect(() => {
-    setHostsPlayMenu?.(true);
-    return () => setHostsPlayMenu?.(false);
-  }, [setHostsPlayMenu]);
-  const hasExtras = !playerOnly && (gameMenu?.controls?.extras.length ?? 0) > 0;
-  usePausePanel(visible, frame, gameMenu?.setPausePanelVisible);
+  usePausePanel(visible, frame, useOptionalGameMenu()?.setPausePanelVisible);
   const [detailSlot, setDetailSlot] = useState<SaveSlotId>();
   const [settings, update] = useGameSettings(gameId);
   const [page, setPage] = useState<Page>('pause');
@@ -151,14 +143,8 @@ export function PlatformHud({
   const [credits, setCredits] = useState<CreditsDocument>();
   const [creditsFailed, setCreditsFailed] = useState(false);
   const resumeAt = room?.matchPause?.resumeAt;
-  const serverOffsetMs = room?.serverOffsetMs ?? 0;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!resumeAt) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(timer);
-  }, [resumeAt]);
+  const votes = onAwayVote && room?.status === 'connected' && room.matchAway !== undefined;
+  const secondsLeft = useSecondsLeft(resumeAt, room?.serverOffsetMs);
   const resumeRef = useRef<HTMLButtonElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
@@ -215,26 +201,10 @@ export function PlatformHud({
   }, [frame, settings, gameOptions, optionValues, controlBindings, bindings]);
 
   useEffect(() => {
-    /* The bug and Download pages manage their own focus. */
-    if (!visible || page === 'bug' || page === 'download') return;
+    /* The bug page manages its own focus. */
+    if (!visible || page === 'bug') return;
     const pauseTarget = resumeRef.current?.disabled ? moreRef.current : resumeRef.current;
-    const target = page === 'pause' ? pauseTarget : backRef.current;
-    if (!target) return;
-    if (page !== 'pause' && page !== 'controls') {
-      target.focus();
-      return;
-    }
-    // Programmatic focus keeps keyboard access without showing the focus ring until keyboard input.
-    target.dataset.programmaticFocus = 'true';
-    const revealFocus = () => delete target.dataset.programmaticFocus;
-    document.addEventListener('keydown', revealFocus);
-    target.addEventListener('blur', revealFocus);
-    target.focus();
-    return () => {
-      revealFocus();
-      document.removeEventListener('keydown', revealFocus);
-      target.removeEventListener('blur', revealFocus);
-    };
+    return focusMenuControl(page === 'pause' ? pauseTarget : backRef.current, page === 'pause' || page === 'controls');
   }, [page, visible]);
 
   useEffect(() => {
@@ -321,9 +291,9 @@ export function PlatformHud({
       }
     : undefined;
   const label = paused ? 'Paused' : 'Game menu';
-  const pages: Array<{ page: Page; title: string; icon: string; color: string; shown: boolean }> = [
-    { page: 'controls', title: 'Controls', icon: 'versus', color: 'var(--blue-b)', shown: true },
-    { page: 'a11y', title: 'Accessibility', icon: 'solo', color: 'var(--aqua-b)', shown: true },
+  const pages: PlayMorePage<Page>[] = [
+    { page: 'controls', title: 'Controls', icon: 'menuControls', color: 'var(--blue-b)', shown: true },
+    ACCESSIBILITY_PAGE,
     {
       page: 'options',
       title: 'Game options',
@@ -334,44 +304,15 @@ export function PlatformHud({
     {
       page: 'saves',
       title: 'Saves',
-      icon: 'publish',
+      icon: 'menuSaves',
       color: 'var(--green-b)',
       shown: savesShown,
     },
-    {
-      page: 'download',
-      title: 'Download',
-      icon: 'download',
-      color: 'var(--green-b)',
-      shown: build === 'published' && !!saveContext.buildId && !hideDownload,
-    },
-    { page: 'credits', title: 'Credits', icon: 'credits', color: 'var(--yellow-b)', shown: true },
+    { page: 'credits', title: 'Credits', icon: 'menuCredits', color: 'var(--yellow-b)', shown: true },
   ];
   const title = page === 'more' ? 'More' : pages.find((item) => item.page === page)?.title;
   let body: ReactNode;
-  if (page === 'more')
-    body = (
-      <>
-        <div className="mf-rows">
-          <SnapshotShareRow action={gameMenu?.controls?.actions.find((action) => action.id === 'snapshot')} />
-          {pages
-            .filter((item) => item.shown)
-            .map((item) => {
-              const Row = item.page === 'download' ? GlassMenuItem : 'button';
-              return (
-                <Row key={item.page} type="button" className="mf-row" onClick={() => setPage(item.page)}>
-                  <span className="mf-tint" style={{ '--k': item.color } as React.CSSProperties}>
-                    <Icon name={item.icon} />
-                  </span>
-                  <span className="mf-grow">{item.title}</span>
-                  <Icon name="caretRight" />
-                </Row>
-              );
-            })}
-        </div>
-        {hasExtras ? <div ref={onMoreHost} className="pause-more-host" /> : null}
-      </>
-    );
+  if (page === 'more') body = <PlayMore<Page> onPage={setPage} {...{ pages, playerOnly, onMoreHost }} />;
   else if (page === 'a11y') body = <AccessibilityPage settings={settings} onChange={update} />;
   else if (page === 'options')
     body = (
@@ -467,23 +408,6 @@ export function PlatformHud({
           onClose={onResume}
           resumeDisabled={!!(resumeAt || resumeDisabled)}
         />
-      ) : visible && page === 'download' ? (
-        <div
-          className="platform-pause-shade ogm-glass-scrim deck-export-scrim"
-          data-gm-overlay-allowed
-          onMouseDown={(event) => {
-            if (event.target instanceof Element && !event.target.closest('button:not(:disabled), a[href]')) {
-              event.preventDefault();
-            }
-          }}
-        >
-          <DeckExportSheet
-            onBack={back}
-            onClose={onResume}
-            resumeDisabled={!!(resumeAt || resumeDisabled)}
-            onReport={openBug}
-          />
-        </div>
       ) : visible ? (
         <div
           ref={page === 'more' ? listenForMoreKeys : undefined}
@@ -505,13 +429,14 @@ export function PlatformHud({
           >
             {page === 'pause' ? (
               <PlayRoot
-                note={roomNote(room, gameTitle ?? '')}
-                countdown={resumeAt ? Math.max(1, Math.ceil((resumeAt - (now + serverOffsetMs)) / 1000)) : undefined}
+                note={votes ? undefined : roomNote(room, gameTitle ?? '')}
+                vote={votes ? <AwayVote room={room} onVote={onAwayVote} /> : undefined}
+                countdown={resumeAt ? Math.max(1, secondsLeft) : undefined}
                 settings={settings}
                 onSettings={update}
                 resumeRef={resumeRef}
                 moreRef={moreRef}
-                resumeDisabled={resumeDisabled}
+                resumeDisabled={resumeDisabled || votes}
                 editDisabled={editDisabled}
                 onResume={onResume}
                 onRestart={onRestart}
