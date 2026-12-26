@@ -99,7 +99,7 @@ export async function releasePlayDesign(input: {
 export async function installPlayRoutes(
   page: PlayPage,
   app: string,
-  input: { gameId: string; buildId: string; title: string; doc: unknown; designRev?: number },
+  input: Omit<Parameters<typeof gameApiAnswer>[0], 'method' | 'path'>,
 ): Promise<void> {
   const prefix = `/api/v1/games/${input.gameId}`;
   await page.route(`${app}${prefix}**`, async (route) => {

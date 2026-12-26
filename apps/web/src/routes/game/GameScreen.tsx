@@ -1524,6 +1524,7 @@ export function GameScreen({
       get: () => ({
         ...testStateRef.current,
         captureReplay: () => frameRef.current?.captureReplay?.() ?? Promise.resolve(undefined),
+        captureSave: () => frameRef.current?.captureSave?.() ?? Promise.resolve(undefined),
         verifyReplay: (replay: ReplayRecord) =>
           frameRef.current?.verifyReplay?.(replay) ?? Promise.reject(new Error('game frame does not support replay')),
       }),

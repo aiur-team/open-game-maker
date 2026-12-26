@@ -28,6 +28,7 @@ import {
   tapErrorTail,
 } from '../../qa-play-check.js';
 import { ownControls } from '../../qa-play-controls.js';
+import { captureEarlierSave, RETURN_STEP, type EarlierSave } from '../../qa-play-return.js';
 import { stateInputChange, type StateSample } from '../../qa-play-state.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
@@ -102,7 +103,7 @@ export const command: GmCommand = {
     const out = resolve(ctx.cwd, flags.out as string);
     rmSync(join(out, 'play-check.json'), { force: true });
     const results = [];
-    const cleanup: { stalled: boolean; priorGameFailure: boolean; backstop?: number } = {
+    const cleanup: ViewportState = {
       stalled: false,
       priorGameFailure: false,
     };
@@ -146,7 +147,9 @@ export const command: GmCommand = {
     }
     mkdirSync(out, { recursive: true });
     const failures = results.flatMap((item) =>
-      (item.failures ?? []).map((line: string) => `${item.viewport}: ${line}`),
+      (item.failures ?? []).map(
+        (line: string) => `${item.viewport}${item.path?.[0] === RETURN_STEP ? `, ${RETURN_STEP}` : ''}: ${line}`,
+      ),
     );
     const unchecked = results.flatMap((item) =>
       (item.unchecked ?? []).map((line: string) => `${item.viewport}: ${line}`),
@@ -212,12 +215,20 @@ function validateArgs(ctx: Parameters<GmCommand['run']>[0], args: string[], flag
     throw new UsageError('--web-dist has no index.html', 'gm help qa play-check');
 }
 
+/** What one viewport leaves for the next: portrait plays as a new player, landscape comes back to portrait's save. */
+type ViewportState = {
+  stalled: boolean;
+  priorGameFailure: boolean;
+  backstop?: number;
+  earlier?: EarlierSave;
+};
+
 async function runViewport(
   ctx: Parameters<GmCommand['run']>[0],
   args: string[],
   flags: Record<string, unknown>,
   viewport: { name: string; width: number; height: number },
-  cleanup: { stalled: boolean; priorGameFailure: boolean; backstop?: number },
+  cleanup: ViewportState,
 ): Promise<number> {
   const [gameId, buildId] = args as [string, string];
   const releaseCheck = flags['release-check'] === true;
@@ -551,6 +562,7 @@ async function runViewport(
       title: manifest.title ?? gameId,
       doc,
       ...(designRev === undefined ? {} : { designRev }),
+      ...(cleanup.earlier ? { save: cleanup.earlier } : {}),
     });
     if (!releaseCheck)
       page.on('pageerror', (error) => {
@@ -561,6 +573,7 @@ async function runViewport(
     const opened = Date.now();
     progress('opening the game');
     const opening = `${app}/g/${encodeURIComponent(gameId)}?test=1&build=${encodeURIComponent(buildId)}`;
+    if (cleanup.earlier) observation.steps!.push(RETURN_STEP);
     observation.steps!.push(typeof flags.mode === 'string' ? `open the game (mode ${flags.mode})` : 'open the game');
     // Page errors can identify a game failure during navigation, even if navigation itself does not complete.
     navigationStarted = true;
@@ -754,6 +767,7 @@ async function runViewport(
         );
       }
     }
+    if (observation.input && viewport.name === 'phone') cleanup.earlier = await captureEarlierSave(page, manifest);
     const final = await state();
     if (!updatePlayState(observation, final))
       observation.stopped ??= 'check/host problem: could not read final browser bridge state';
