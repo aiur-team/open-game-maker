@@ -1,8 +1,11 @@
 /** One sample of the game's own state: the shell's replay keyframe (`__ogmHost.game.captureReplay`). */
 export type StateSample = { tick: number; state: unknown };
 
-/** State fields the input changed that no idle sample changed, and the game ticks each side covered. */
-export type StateInputChange = { novel: string[]; idleTicks: number; inputTicks: number };
+/**
+ * State fields the input changed that no idle sample changed, and the game ticks each side covered. `still`: no field
+ * changed between the idle samples either, as with a game that reports its save as its state.
+ */
+export type StateInputChange = { novel: string[]; idleTicks: number; inputTicks: number; still?: true };
 
 function stateLeaves(value: unknown, path: string, out: Map<string, string>): Map<string, string> {
   if (value !== null && typeof value === 'object')
@@ -36,5 +39,6 @@ export function stateInputChange(idle: readonly StateSample[], after: StateSampl
     novel: changedLeaves(before.state, after.state).filter((path) => !seen.has(path)),
     idleTicks: before.tick - idle[0]!.tick,
     inputTicks: after.tick - before.tick,
+    ...(seen.size ? {} : { still: true as const }),
   };
 }

@@ -294,7 +294,7 @@ export function judgePlay(
       frameMoved &&
       !smallMoveOverIdle &&
       observation.inputChange - maxIdleChange < MIN_INPUT_CHANGE;
-    const vetoed = frameMoved && stateUnmoved(state);
+    const vetoed = frameMoved && stateUnmoved(state) && !state?.still; // A still state can be a save (RestoreBound).
     // To verify release input from pixels, require a settled frame and account for every sampled idle window.
     const moved =
       (frameMoved && !ambiguousFrameMove && !vetoed && (!requireInputEvidence || !observation.unsettled)) ||
