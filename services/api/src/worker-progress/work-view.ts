@@ -6,6 +6,7 @@ import type { AppDeps } from '../app/types.js';
 import type { TicketDetailView } from './detail.js';
 import { logIncomplete, sourceError, type FailedReads } from './incomplete-log.js';
 import { workerProgress, type WorkerProgress } from './progress.js';
+import { ASK_AFTER_MS, isOld, latestReport, recordMissing, startedAt, type Report } from './reports.js';
 import type { ticketScope } from './scope.js';
 import { plannedStep, taskPlan } from './task-plan.js';
 import type { TrackerTicket } from './tracker.js';
@@ -102,6 +103,27 @@ function checklistProgress(read: PromiseSettledResult<string> | undefined): Work
   return { ...progress, percent: progress.percent === null ? null : Math.min(progress.percent, 99) };
 }
 
+/** The agent's own last number stands ahead of its checklist; 100% is still only for what is done. */
+function reportedProgress(report: Report): WorkerProgress {
+  return {
+    percent: Math.min(report.percent, 99),
+    etaSeconds: null,
+    source: 'report',
+    ...(isOld(report.at) ? { old: true } : {}),
+  };
+}
+
+/** Notes why a task being worked on has no number, so the hourly check can find the cause (#3934). */
+function noteMissing(deps: AppDeps, ref: WorkRef, state: string, unread: PromiseRejectedResult | undefined) {
+  const since = startedAt(deps.db, ref);
+  const failure = unread
+    ? { step: 'read_checklist', error: sourceError(unread.reason) }
+    : (state === 'in-progress' || state === 'rework') && since && Date.now() - Date.parse(since) >= ASK_AFTER_MS
+      ? { step: state, error: 'no_report' }
+      : undefined;
+  if (failure) recordMissing(deps.db, ref, { agent: 'worker', ...failure });
+}
+
 export type WorkRow = WorkerProgress & {
   ticket: string;
   title: string;
@@ -131,6 +153,11 @@ export async function workRows(
     (ticket) => (!stale || scope.owned.has(ticket.ticket)) && lanes(ticket.labels, scope.slugs).length > 0,
   );
   const results = await settled(candidates, (ticket) => runner.read(workRef(repo, ticket.ticket)));
+  results.forEach((result, index) => {
+    if (result.status !== 'rejected') return;
+    const failure = { agent: 'worker', step: 'read_ticket', error: sourceError(result.reason) };
+    recordMissing(deps.db, workRef(repo, candidates[index]!.ticket), failure);
+  });
   const rows = candidates.flatMap((ticket, index) => {
     const result = results[index]!;
     if (result.status === 'rejected') return [];
@@ -140,14 +167,16 @@ export async function workRows(
   const workpad = deps.registry.workerWorkpad ?? (async () => '');
   const started = rows.filter(({ state }) => state !== 'queued').map(({ ticket }) => ticket);
   const checklists = await settled(started, ({ ticket, updatedAt }) => workpad(ticket, repo, updatedAt));
-  const workers = rows.map(({ ticket, state, facts: { held, blocked } }): WorkRow => ({
-    ticket: ticket.ticket,
-    title: ticket.title,
-    state,
-    ...checklistProgress(checklists[started.indexOf(ticket)]),
-    held,
-    blocked,
-  }));
+  const workers = rows.map(({ ticket, state, facts: { held, blocked } }): WorkRow => {
+    const index = started.indexOf(ticket);
+    const ref = workRef(repo, ticket.ticket);
+    const report = index < 0 ? undefined : latestReport(deps.db, ref);
+    const read = checklists[index];
+    const progress = report ? reportedProgress(report) : checklistProgress(read);
+    if (index >= 0 && progress.percent === null)
+      noteMissing(deps, ref, state, read?.status === 'rejected' ? read : undefined);
+    return { ticket: ticket.ticket, title: ticket.title, state, ...progress, held, blocked };
+  });
   const failed = failedReads(candidates, results);
   const unread = failedReads(started, checklists);
   logIncomplete(deps.log, gameId, {

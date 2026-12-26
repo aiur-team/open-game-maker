@@ -115,6 +115,7 @@ export const Job = z.object({
   stageText: z.string().optional(),
   phase: z.enum(['brainstorm', 'plan', 'work', 'review']).optional(),
   progressPercent: z.number().int().min(0).max(100).optional(),
+  progressOld: z.boolean().optional(),
   openRequestCount: z.number().int().nonnegative().optional(),
   position: z.number().int().positive().optional(),
 });

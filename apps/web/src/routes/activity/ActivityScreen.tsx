@@ -183,6 +183,7 @@ export function ActivityScreen() {
           : 'Failed'
       : jobStatus(job),
     percent: job.progressPercent,
+    old: job.progressOld,
     queuePosition: job.position,
     start: activityTime(job.createdAt),
     end: activityTime(completed ? job.terminalAt : job.updatedAt),

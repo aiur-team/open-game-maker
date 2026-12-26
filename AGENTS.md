@@ -41,6 +41,7 @@ or a raw control outside `components/glass`, so a design's CSS for such a part g
 (`docs/design/ui-library.md`); a screen's own stylesheet holds its layout.
 Game-dev direction (how games, reviews, assets and the in-app agents work) lives only in `skills/` and `preferences/`:
 start from `skills/gm-core/SKILL.md`; the in-app agents' entry skills are `gm-new-game` and `gm-editor`.
+Working a ticket: report your percent as [progress.md](skills/gm-core/references/progress.md) says.
 Before building anything: 1) check our skills (`gm skills search <words>`); 2) then check `skills/gm-core/references/external-resources.md` for a tool that fits; record in the workpad what you checked.
 
 ## New package

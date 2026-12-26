@@ -1,9 +1,11 @@
 import type { AiurClient } from '@ogm/aiur-client';
-import { workFacts } from '@ogm/builder';
+import { createWorkEventLog, workFacts } from '@ogm/builder';
 import type { WorkFacts, WorkRef, WorkRunner } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
+import { listJobs, findJob } from '../../src/jobs/repo.js';
+import { listMissing, recordReport } from '../../src/worker-progress/reports.js';
 import { boardState } from '../../src/worker-progress/work-view.js';
 import { TrackerError, type TrackerTicket } from '../../src/worker-progress/tracker.js';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
@@ -435,5 +437,59 @@ describe('with aiur off, ticket chat writes through the work runner', () => {
     const { get, runner } = await setup(OPEN, true);
     await get('/workers');
     expect(runner.read).not.toHaveBeenCalled();
+  });
+});
+
+// #3934: the agent's own number stands ahead of its checklist, on the task and on its job.
+describe('a reported percent', () => {
+  const issues: Record<number, Issue> = {
+    3: { title: 'Building', labels: ['game:blobs', 'agent:in-progress'] },
+  };
+  const ref = { repo: 'fixture/shared', issue: 3 };
+  const report = (percent: number) => ({ percent, reason: 'left: review', agent: 'worker' });
+  type Row = { percent: number | null; source: string; old?: boolean };
+  const rows = async (get: Awaited<ReturnType<typeof setup>>['get']) =>
+    (await get('/workers?activity=1')).body.workers as Row[];
+
+  it('shows the last one, marked old after 30 minutes, and never 100 while open', async () => {
+    const { get, deps } = await setup(issues);
+    const tickets = [{ key: 'k', skills: [], dependsOn: [], acceptanceCriteria: [] }];
+    const plan = { title: 'Child', summary: '', scope: { included: [], excluded: [] }, tickets };
+    deps.db
+      .update(schema.jobs)
+      .set({ plan: JSON.stringify(plan) })
+      .run();
+    deps.registry.workerWorkpad = async () => '- [x] one\n- [ ] two';
+    expect((await rows(get))[0]).toMatchObject({ percent: 50, source: 'workpad' });
+
+    recordReport(deps.db, ref, report(100));
+    expect((await rows(get))[0]).toMatchObject({ percent: 99, source: 'report' });
+    expect((await rows(get))[0]!.old).toBeUndefined();
+    expect(findJob(deps.db, 'j_3434')).toMatchObject({ progressPercent: 99 });
+
+    recordReport(deps.db, ref, report(30), new Date(Date.now() - 31 * 60_000));
+    expect((await rows(get))[0]).toMatchObject({ percent: 30, old: true });
+    expect(listJobs(deps.db, ids.game)[0]).toMatchObject({ progressPercent: 30, progressOld: true });
+  });
+
+  it('forgets the number of a run before the ticket was queued again', async () => {
+    const { get, deps } = await setup(issues);
+    recordReport(deps.db, ref, report(80), new Date('2026-12-01T00:00:00Z'));
+    createWorkEventLog(deps.db).record(ref, 'ticket.queued');
+    expect((await rows(get))[0]).toMatchObject({ percent: null, source: 'unknown' });
+  });
+
+  it('records a checklist that cannot be read, and a quiet worker with no number', async () => {
+    const { get, deps } = await setup(issues);
+    deps.registry.workerWorkpad = async () => {
+      throw new TrackerError(502, new Headers());
+    };
+    await rows(get);
+    expect(listMissing(deps.db)).toMatchObject([{ issue: 3, agent: 'worker', step: 'read_checklist' }]);
+
+    deps.registry.workerWorkpad = async () => '';
+    createWorkEventLog(deps.db, () => new Date(Date.now() - 11 * 60_000)).record(ref, 'ticket.started');
+    await rows(get);
+    expect(listMissing(deps.db)).toMatchObject([{ issue: 3, step: 'in-progress', error: 'no_report' }]);
   });
 });

@@ -103,3 +103,18 @@ it.each([
     ['8', 'true'],
   ]);
 });
+
+// #3934: a report over 30 minutes old stays on screen, muted as the card already mutes a waiting task's number.
+it.each([false, true])('mutes an old percent (old: %s)', (old) => {
+  render(
+    <ActivityWorkViews
+      title="Game"
+      board={false}
+      desktop={false}
+      entries={[entry('41', 'Forest road', { bucket: 'work', status: 'Working', percent: 55, old })]}
+    />,
+  );
+  const percent = screen.getByRole('button', { name: /Forest road/ }).querySelector('.ogm-work-card-percent');
+  expect(percent).toHaveTextContent('55%');
+  expect(percent).toHaveAttribute('data-tone', old ? 'wait' : 'work');
+});

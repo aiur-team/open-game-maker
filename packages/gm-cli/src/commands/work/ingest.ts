@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 
 import { UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { workJsonLines, workRead } from '../../work-io.js';
+import { progressAsk } from '../../work-progress-api.js';
 
 /** The fleet tick's queue kinds and the repositories app-filed work lands in. */
 const DEFAULT_REPOS = ['og=its-everdred/open-games', 'core=its-everdred/open-game-maker'];
@@ -101,8 +102,12 @@ export const command: GmCommand = {
         // A launch reads every comment on the ticket, so messages posted before it ride along with the launch.
         for (const key of fresh) delivered.add(`${repo}#${issue.number}:${key}`);
         if (queued) lines.push(`${kind} ${issue.number}`);
-        else if (fresh.length)
-          lines.push(`${kind} ${issue.number} --resume --note ${quote(note(repo!, issue.number, fresh))}`);
+        else if (fresh.length) {
+          /* The question rides on a resume that happens anyway, so it never costs a turn of its own (#3934). */
+          const working = states.some((s) => s === 'in-progress' || s === 'rework') && !states.includes('human-review');
+          const ask = working ? await progressAsk(ctx, repo!, issue.number) : '';
+          lines.push(`${kind} ${issue.number} --resume --note ${quote(note(repo!, issue.number, fresh) + ask)}`);
+        }
       }
     }
     if (path) {
