@@ -766,6 +766,7 @@ textarea.ogm-glass-input {
   position: fixed;
   z-index: var(--ogm-component-overlay-z);
   inset: 0;
+  height: var(--screen-h);
   background: var(--ogm-component-scrim-fill);
   -webkit-backdrop-filter: var(--ogm-component-scrim-blur);
   backdrop-filter: var(--ogm-component-scrim-blur);

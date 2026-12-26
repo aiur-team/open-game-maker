@@ -205,3 +205,27 @@ it('keeps the full frame height when visualViewport omits safe-area insets on an
     safe: { top: 59, right: 0, bottom: 34, left: 0 },
   });
 });
+
+// Its page is 59 points short, as it is upright, but sideways that inset is at the sides and not at the top.
+it('keeps the full frame height of an installed app on a phone that lies sideways', () => {
+  const container = document.createElement('div');
+  vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({ width: 932, height: 430 } as DOMRect);
+  const visual = Object.assign(new EventTarget(), { width: 932, height: 371 });
+  const send = vi.fn();
+  const tracker = new ViewportTracker({
+    container,
+    send,
+    raf: () => 1,
+    observe: () => () => undefined,
+    readStyle: () => ({ paddingTop: '0px', paddingRight: '59px', paddingBottom: '21px', paddingLeft: '59px' }),
+    visualViewport: visual as unknown as VisualViewport,
+  });
+  onTestFinished(() => tracker.dispose());
+  tracker.sendNow();
+  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ w: 932, h: 430 }));
+
+  // The keyboard is taller than any inset.
+  visual.height = 200;
+  tracker.sendNow();
+  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ h: 200 }));
+});

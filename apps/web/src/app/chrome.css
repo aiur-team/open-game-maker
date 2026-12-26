@@ -18,6 +18,7 @@
   body:has(.is-game-playing) {
     position: fixed;
     inset: 0;
+    height: var(--screen-h);
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
@@ -33,6 +34,7 @@
 .studio-backdrop {
   position: fixed;
   inset: 0;
+  height: var(--screen-h);
   z-index: 0;
   overflow: hidden;
   pointer-events: none;

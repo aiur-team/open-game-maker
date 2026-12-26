@@ -70,13 +70,14 @@ export class ViewportTracker {
       left: this.pixels(style.paddingLeft),
     };
     const visual = this.uncovered === undefined ? this.visualViewport : undefined;
-    // Installed phone apps can report visualViewport shorter by the safe-area inset; keep the full frame height.
+    // Installed phone apps can report visualViewport shorter by the safe-area inset; keep the full frame height. They
+    // leave out the status bar's height also when the phone lies sideways, where its insets are at the sides.
     const width =
       visual?.width && bounds.width - visual.width > safe.left + safe.right
         ? Math.min(bounds.width, visual.width)
         : bounds.width;
     const height =
-      visual?.height && bounds.height - visual.height > safe.top + safe.bottom
+      visual?.height && bounds.height - visual.height > Math.max(safe.top, safe.left, safe.right) + safe.bottom
         ? Math.min(bounds.height, visual.height)
         : bounds.height;
     this.options.send({
