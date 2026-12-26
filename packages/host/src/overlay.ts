@@ -19,6 +19,7 @@ import { PointerOverlay } from './pointer-overlay.js';
 import { mountPointerOverlay } from './pointer-overlay-host.js';
 import { OverlayModality, watchTouch } from './overlay-modality.js';
 import { ControllerPlacement } from './overlay-placement.js';
+import { secondFingers } from './stick-second-finger.js';
 import * as style from './overlay-style.js';
 import { TouchSurface } from './touch-surface.js';
 
@@ -429,6 +430,10 @@ export class TouchOverlay {
     let tapTimer: ReturnType<typeof setTimeout> | undefined;
     let holdTimer: ReturnType<typeof setTimeout> | undefined;
     let holding = false;
+    const seconds = secondFingers(
+      () => this.now(),
+      (event) => !this.areas.own(event) && this.touches.tap(event),
+    );
     const endHold = () => {
       if (holdTimer) clearTimeout(holdTimer);
       holdTimer = undefined;
@@ -469,6 +474,7 @@ export class TouchOverlay {
     };
     this.buttonResets.push(() => {
       pointerId = undefined;
+      seconds.clear();
       if (tapTimer) clearTimeout(tapTimer);
       tapTimer = undefined;
       endHold();
@@ -476,7 +482,9 @@ export class TouchOverlay {
       if (zone) rest();
     });
     const start = (event: PointerEvent, target: HTMLElement) => {
-      if (!this.shown(stick) || (zone && pointerId !== undefined)) return;
+      if (!this.shown(stick)) return;
+      /* A finger beside the one that steers cannot take the stick, but its tap is still the game's. */
+      if (zone && pointerId !== undefined) return void (event.pointerId !== pointerId && seconds.down(event));
       pointerId = event.pointerId;
       startX = event.clientX;
       startY = event.clientY;
@@ -526,11 +534,12 @@ export class TouchOverlay {
     };
     stick.addEventListener('pointerdown', (event) => start(event, stick));
     stick.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== pointerId) seconds.move(event);
       /* A layout change hides the stick under a thumb that keeps dragging; it must not steer anything. */
-      if (event.pointerId === pointerId && this.shown(stick)) move(event);
+      else if (this.shown(stick)) move(event);
     });
     const release = (event: PointerEvent) => {
-      if (event.pointerId !== pointerId) return;
+      if (event.pointerId !== pointerId) return seconds.up(event);
       pointerId = undefined;
       this.actions[action] = { x: 0, y: 0 };
       const held = holding;
@@ -571,7 +580,8 @@ export class TouchOverlay {
     const area = style.createStickZone(this.hostDocument, action, side, zone);
     area.addEventListener('pointerdown', (event) => start(event, area));
     area.addEventListener('pointermove', (event) => {
-      if (event.pointerId === pointerId && this.shown(stick)) move(event);
+      if (event.pointerId !== pointerId) seconds.move(event);
+      else if (this.shown(stick)) move(event);
     });
     area.addEventListener('pointerup', release);
     area.addEventListener('pointercancel', release);
