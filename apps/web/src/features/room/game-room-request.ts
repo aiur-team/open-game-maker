@@ -69,7 +69,7 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
         },
         signal,
       );
-      const invitation = await api<{ url: string }>(`/rooms/${encodeURIComponent(room.roomId)}/invites`, {
+      const invitation = await api<{ url: string }>(`/rooms/${encodeURIComponent(room.roomId)}/invites?link=short`, {
         method: 'POST',
         signal,
         json: {},

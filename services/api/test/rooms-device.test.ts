@@ -140,8 +140,7 @@ describe('a paired device in online rooms', () => {
     expect((await send(`/rooms/${editor.roomId}/invites`, asDevice, {})).status).toBe(403);
     expect((await send(`/rooms/${editor.roomId}/revoke`, asDevice, { userId: owner.userId })).status).toBe(403);
 
-    // An invitation to an address keeps the long link, as every play invitation does.
-    const invitation = await createRoomInvitation(deps, owner, editor.roomId, { email: member.email });
+    const invitation = await createRoomInvitation(deps, owner, editor.roomId, {});
     deps.db.update(schema.invitations).set({ kind: 'play', roomId: null }).run();
     expect((await send(`/join/${invitation.url.split('/').at(-1)!}`, asDevice)).status).toBe(403);
   });

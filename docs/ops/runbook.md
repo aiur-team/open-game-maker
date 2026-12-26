@@ -1722,6 +1722,16 @@ After a web or API deployment, an operator with a signed-in admin account opens 
 If the session predates agent proof, sign in again and confirm the browser returns to Users. Do not invite users or
 change roles during the check.
 
+#### Short links (rooms, builds, sharing)
+
+1. The API (`ogm-railway-deploy`). It hands out `/<game>/join/<code>` only to an app that asks for it, so the live app
+   goes on with `/join/<token>` links. A six-character code can be typed only in the new app: do step 2 soon.
+2. The edge worker and the web app, which `ogm-app-deploy` ships together.
+3. The games that show the code, Blobs first.
+
+To go back, go in the opposite order. While the app or the API is from before the short links, codes and short links that
+somebody already sent do not work; `/join/<token>` and `?build=` links go on.
+
 ### Published screenshot evidence
 
 See [Published screenshot evidence](published-screenshots.md) for the release QA timer, site inventory and capture commands.
