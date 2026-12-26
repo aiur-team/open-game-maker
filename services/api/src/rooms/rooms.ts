@@ -6,7 +6,7 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
-import { canPlayBuild } from '../artifacts/grants.js';
+import { canStartBuild } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import { createInvitation } from '../invites/invites.js';
 import { hashOf } from '../invites/tokens.js';
@@ -14,7 +14,7 @@ import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js
 import { requireDeviceMatch, type RoomPrincipal } from './device.js';
 import { grantResponse, type RoomGrantResponse } from './grant.js';
 import { createRelayRoom, invalidateRelayRoomUser, relayRoomOptions, revokeRelayRoom } from './client.js';
-import { requireJoinAccess, requirePlayAccess } from './play-access.js';
+import { endLostPlayingRooms, requireJoinAccess, requirePlayAccess } from './play-access.js';
 import { openRoomShare } from './share.js';
 import { seatCount } from './seat-count.js';
 
@@ -68,7 +68,7 @@ export async function createRoom(
 
   const initialPhase = input.initialPhase ?? 'editing';
   const playBuild = initialPhase === 'playing' ? input.buildId : undefined;
-  if (playBuild && currentPublishedBuild(deps, game.id) && !canPlayBuild(deps, game, principal, playBuild))
+  if (playBuild && currentPublishedBuild(deps, game.id) && !canStartBuild(deps, game, principal, playBuild))
     throw new HttpError(409, 'room_build_unavailable');
   const maxPlayers = seatCount(input.maxPlayers);
   const requestedOptions = {
@@ -113,7 +113,7 @@ export async function createRoom(
           recordRoomEnded(deps, existing.id, { reason: 'relay_gone', endedAt: new Date(nowMs).toISOString() });
         }
       }
-
+      await endLostPlayingRooms(deps, game, principal, existing?.id, nowMs, fetchImpl);
       const created = await createRelayRoom(
         deps,
         {
@@ -351,7 +351,6 @@ export async function revokeRoomAccess(
   if (!room) throw new HttpError(404, 'room_not_found');
   requireRoomOwner(room, principal);
   if (room.endedAt) throw new HttpError(410, 'room_ended');
-  await revokeRelayRoom(deps, roomId, input, fetchImpl);
   if (input.userId) {
     deps.db
       .update(schema.roomMembers)
@@ -359,6 +358,7 @@ export async function revokeRoomAccess(
       .where(and(eq(schema.roomMembers.roomId, roomId), eq(schema.roomMembers.userId, input.userId)))
       .run();
   }
+  await revokeRelayRoom(deps, roomId, input, fetchImpl);
 }
 
 export function recordRoomEnded(deps: AppDeps, roomId: string, input: { reason: string; endedAt: string }): void {

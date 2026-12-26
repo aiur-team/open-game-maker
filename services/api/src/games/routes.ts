@@ -9,6 +9,7 @@ import { and, count, eq, inArray, lt, sql } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { publicResourceRoot } from '../app/browser-origins.js';
+import { commitService } from '../app/commit-service.js';
 import { HttpError } from '../app/errors.js';
 import { budgetAudience, refusalView } from '../budget/audience.js';
 import { sameSecret } from '../app/internal-auth.js';
@@ -58,14 +59,13 @@ import { chooseGameLogo, logoImageResponse } from '../new-game/logos.js';
 export const prefix = '/api/v1';
 
 async function commitAuditIds(deps: AppDeps): Promise<string[]> {
+  const commit = commitService(deps);
+  if (!commit) throw new HttpError(503, 'create_audit_unavailable');
   try {
-    const response = await fetch(
-      `${deps.config.commitInternalUrl.replace(/\/$/u, '')}/internal/admin/games/failed-create-audits`,
-      {
-        headers: { 'x-ogm-internal': deps.config.internalToken, 'x-ogm-service': 'commit' },
-        signal: AbortSignal.timeout(10_000),
-      },
-    );
+    const response = await fetch(`${commit.baseUrl}/internal/admin/games/failed-create-audits`, {
+      headers: { 'x-ogm-internal': deps.config.internalToken, 'x-ogm-service': 'commit' },
+      signal: AbortSignal.timeout(10_000),
+    });
     if (!response.ok) throw new Error('audit lookup failed');
     const body = (await response.json().catch(() => null)) as { gameIds?: unknown } | null;
     if (!Array.isArray(body?.gameIds) || body.gameIds.some((id) => typeof id !== 'string'))
@@ -118,12 +118,10 @@ export async function pruneFailedCreate(deps: AppDeps, id: string): Promise<bool
 }
 
 export function setup(deps: AppDeps): void {
-  deps.registry.repoProvisioner ??= new CommitServiceRepoProvisioner({
-    baseUrl: deps.config.commitInternalUrl,
-    token: deps.config.commitServiceToken,
-    instanceRepo: deps.config.instanceRepo,
-    templateRef: deps.config.gameTemplateRef,
-  });
+  const { instanceRepo, gameTemplateRef: templateRef } = deps.config;
+  const commit = commitService(deps);
+  if (commit)
+    deps.registry.repoProvisioner ??= new CommitServiceRepoProvisioner({ ...commit, instanceRepo, templateRef });
   deps.registry.gameResolver = async (id) => {
     const game = deps.db
       .select({ ownerId: schema.games.ownerId, visibility: schema.games.visibility })

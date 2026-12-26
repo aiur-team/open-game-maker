@@ -45,6 +45,7 @@ export * from './release-tag-reservations.js';
 export * from './game-health-events.js';
 export * from './fork-offers.js';
 export * from './play-snapshots.js';
+export * from './prod-intake.js';
 export * from './devices.js';
 export * from './game-imports.js';
 export * from './game-conversation.js';

@@ -1,0 +1,23 @@
+/* A checkbox is blue only once it is checked; before that, its ring keeps the colour of the thumb. */
+.asset-browser-check[data-vote='want'] {
+  --asset-browser-check-ring: var(--ogm-role-go);
+}
+.asset-browser-check[data-vote='avoid'] {
+  --asset-browser-check-ring: var(--ogm-role-danger);
+}
+.glass-asset-browser .asset-browser-check[aria-checked='true'] {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-role-working);
+  box-shadow: none;
+}
+.glass-asset-browser .asset-browser-check[aria-checked='mixed'] {
+  --asset-browser-check-ring: var(--ogm-role-working);
+  color: var(--ogm-role-working);
+}
+/* The gap around the circle belongs to it, for a target of 44 px. */
+.asset-browser-tools .ogm-glass-orb::before {
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  content: '';
+}

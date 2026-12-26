@@ -205,7 +205,7 @@ const references: [string, (deps: Deps, buildId: string) => void][] = [
         .run(ids.game, id, ids.user, now),
   ],
   [
-    'room',
+    'open room',
     (deps, id) =>
       deps.sqlite
         .prepare(

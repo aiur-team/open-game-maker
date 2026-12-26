@@ -8,6 +8,11 @@ only what a live site needs: the font, a skip link, picture sizes with lazy load
 (`src/page/theme.ts`) and the four player film (`src/page/match.ts`). Sizes follow the `.ow` container, so a board and a
 phone of the same width lay out the same.
 
+After the approved boards the page got a last section, "Request an Invite" (`src/page/invite.ts`), and the stages of the
+cover's line now ride on the belt above their characters. Belt, characters and labels are one element with one
+transform, and one set of 16 slots is a whole number of the belt's dots long: keep both when changing sizes, or the belt
+jitters again (`e2e/belt.spec.ts`).
+
 Every picture is a capture of the running app or game, in several widths, listed in `screenshots.json`.
 
 A recording takes the place of a still without moving the page: it goes over the still inside the same phone frame (`.dv-phone`), loads

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import type { EditorCategory } from '@ogm/contracts/browser';
 
 import { stubAudio } from '../../../components/glass/asset-browser/audio.testing';
+import { cornerRole } from '../../../components/glass/asset-browser/browser.testing';
 import type { ArenaControls } from '../arena';
 import { asset, stubAssets } from '../place/place.testing';
 import { renderEditor } from '../shell/shell.testing';
@@ -149,7 +150,7 @@ it('gives a card its own catalogue pick back when the creator takes theirs away'
   };
   const { arena } = renderPanel({ categories: [category] });
   for (const name of ['Attack: Slash', 'Select Roar', 'Use for Attack', 'Remove Roar']) {
-    fireEvent.click(await screen.findByRole('button', { name }));
+    fireEvent.click(await screen.findByRole(cornerRole(name), { name }));
     await act(async () => {});
   }
   expect(button('Attack: Slash')).toBeVisible();

@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "868e6d5b-aa2e-49a3-afb4-3f91731fc6f5",
-  "prevId": "b9b0d081-3b0a-492a-affb-ae999f7b8e1f",
+  "id": "ea42b48a-41bc-4c2b-8651-170783714834",
+  "prevId": "e079abe3-578a-4c77-9bc3-c96ac5073614",
   "tables": {
     "app_meta": {
       "name": "app_meta",
@@ -9078,6 +9078,77 @@
           "value": "length(\"play_snapshots\".\"name\") BETWEEN 1 AND 80"
         }
       }
+    },
+    "prod_intake": {
+      "name": "prod_intake",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "prod_intake_received_idx": {
+          "name": "prod_intake_received_idx",
+          "columns": ["received_at"],
+          "isUnique": false
+        },
+        "prod_intake_user_bytes_idx": {
+          "name": "prod_intake_user_bytes_idx",
+          "columns": ["user_id", "bytes"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "device_pairings": {
       "name": "device_pairings",
