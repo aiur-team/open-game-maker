@@ -234,14 +234,10 @@ export async function joinRoom(
   if (!room || room.gameId !== invitation.gameId) throw new HttpError(410, 'invite_gone');
   requireDeviceMatch(principal, room.initialPhase);
   if (room.endedAt) throw new HttpError(410, 'room_ended');
-  if (
-    expectedPin &&
-    (room.gameId !== expectedPin.gameId ||
-      room.branchId !== expectedPin.branchId ||
-      room.buildId !== expectedPin.buildId)
-  ) {
+  // Another game's room is its own refusal: a page sends its player on to the invite only for another build (#4303).
+  if (expectedPin && room.gameId !== expectedPin.gameId) throw new HttpError(409, 'room_game_mismatch');
+  if (expectedPin && (room.branchId !== expectedPin.branchId || room.buildId !== expectedPin.buildId))
     throw new HttpError(409, 'room_pin_mismatch');
-  }
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, room.gameId)).get();
   if (!game) throw new HttpError(410, 'invite_gone');
   requireJoinAccess(deps, principal, game, nowMs);

@@ -2291,7 +2291,7 @@ export function GameScreen({
             gameId={gameId}
             onPublishedRelease={setPublishedRelease}
             onError={reportUpdateFailure}
-            onUpdate={() => window.location.reload()}
+            onUpdate={roomId === undefined ? () => window.location.reload() : undefined}
           />
         ) : null}
         <GameExtras placement="overlay" {...extraProps} />

@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION, gameToHostSchema, type AuthorityMode, type Envelope } from '@ogm/contracts/browser';
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
 import { joinRefusal } from '../../net/room-answer';
 import { visibleTimeout } from '../../net/visible-timeout';
@@ -18,6 +18,8 @@ type Options = {
   activate(room: CreatedRoom, signal: AbortSignal): Promise<void>;
   leave(): Promise<void>;
   send(envelope: Envelope<string, unknown>): void;
+  /** Opens a page of the app; the invite route loads the room's own build. */
+  open?(path: string): void;
 };
 
 /** What a frame's manifest says about its room: who is in charge of the match, and how many players it needs. */
@@ -87,7 +89,12 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
         branchId: options.branchId,
         buildId: options.buildId,
       });
-      const room = await api<CreatedRoom>(`/join/${reference}?${expected}`, { signal });
+      const room = await api<CreatedRoom>(`/join/${reference}?${expected}`, { signal }).catch((error: unknown) => {
+        // The room plays another build than this page (a release came since it opened): its invite page loads that one.
+        if (error instanceof ApiError && (error.body as { error?: unknown } | undefined)?.error === 'room_pin_mismatch')
+          (options.open ?? ((path) => window.location.assign(path)))(`/join/${reference}`);
+        throw error;
+      });
       if (room.pin.gameId !== options.gameId) throw new Error('Invitation is for another game');
       signal.throwIfAborted();
       await options.activate(room, signal);
