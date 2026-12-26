@@ -113,7 +113,7 @@ export async function createRoom(
           recordRoomEnded(deps, existing.id, { reason: 'relay_gone', endedAt: new Date(nowMs).toISOString() });
         }
       }
-      await endLostPlayingRooms(deps, game, principal, existing?.id, nowMs, fetchImpl);
+      void endLostPlayingRooms(deps, game, principal, existing?.id, nowMs, fetchImpl);
       const created = await createRelayRoom(
         deps,
         {

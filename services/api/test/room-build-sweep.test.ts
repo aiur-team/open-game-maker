@@ -3,6 +3,7 @@ import { eq, isNull } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildReferences } from '../src/releases/gc.js';
+import { endLostPlayingRooms } from '../src/rooms/play-access.js';
 import { createRoom } from '../src/rooms/rooms.js';
 import { friend, host, refused, world } from './room-build-fixture.js';
 import { ids, insertBuild, publish } from './release-fixtures.js';
@@ -91,6 +92,20 @@ describe("createRoom and the host's lost rooms (#4206)", () => {
     await vi.waitFor(() => expect(silent).toHaveBeenCalledTimes(3));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(openOld(deps).map((room) => room.id)).toEqual(['old-0', 'old-1']);
+  });
+
+  it('never rejects, since nothing waits for it', async () => {
+    const { deps } = await world();
+    const game = deps.db.select().from(schema.games).get()!;
+    const broken = {
+      ...deps,
+      db: {
+        select: () => {
+          throw new Error('database is locked');
+        },
+      },
+    } as unknown as typeof deps;
+    await expect(endLostPlayingRooms(broken, game, host, undefined, Date.now(), fetch)).resolves.toBeUndefined();
   });
 });
 

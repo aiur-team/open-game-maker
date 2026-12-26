@@ -153,7 +153,9 @@ export function buildSupersededAt(
       AND n.status = 'tested' AND n.artifact = 'present'
       AND NOT (? AND EXISTS (SELECT 1 FROM releases r WHERE r.game_id = g.id AND r.build_id = b.id))
       AND NOT EXISTS (SELECT 1 FROM releases rb WHERE rb.game_id = g.id AND rb.kind = 'rollback' AND rb.build_id <> b.id
-        AND rb.seq > (SELECT MAX(r.seq) FROM releases r WHERE r.game_id = g.id AND r.build_id = b.id))
+        -- A build that never had a release counts as rolled back past by any rollback published after it was made.
+        AND COALESCE(rb.seq > (SELECT MAX(r.seq) FROM releases r WHERE r.game_id = g.id AND r.build_id = b.id),
+          rb.published_at > b.created_at))
   `,
           )
           .get(buildId, gameId, playerBuild(deps, gameId)?.released ? 1 : 0)
