@@ -3,8 +3,9 @@
  * marker every flush; a clean leave removes it; a new session that finds a fresh one for the same game counts a reload.
  * The marker also carries reloads not yet sent, so a page killed again before its first summary loses none.
  * ponytail: one marker per browser (localStorage, which an installed web app keeps too), so a second tab opening the
- * same game within 30 s of play in the first counts one. A page killed in the background has usually not written for
- * over 30 s and is not counted.
+ * same game within 30 s of play in the first counts one (or reports the first tab's waiting count too). A count that
+ * waits through a clean leave is reported with the game's next session, under that session's build and date. A page
+ * killed in the background has usually not written for over 30 s and is not counted.
  */
 const KEY = 'ogm.in-match';
 const WINDOW_MS = 30_000;

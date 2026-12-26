@@ -216,11 +216,13 @@ describe('useCreatorPlayEvents system reloads', () => {
     second.unmount();
     const third = start(input);
     act(() => vi.advanceTimersByTime(15_000));
+    expect(reloads(fetch)).toEqual([0, 0]);
+    // Kept for Back, then dropped by the browser with no cleanup, and opened again.
     leave(new PageTransitionEvent('pagehide', { persisted: true }));
-    third.unmount();
+    kill(third, fetch);
     start(input);
     act(() => vi.advanceTimersByTime(1_000));
     leave();
-    expect(reloads(fetch)).toEqual([0, 0, 0, 0]);
+    expect(reloads(fetch)).toEqual([0]);
   });
 });
