@@ -6,11 +6,27 @@
   --asset-browser-stack-edge: color-mix(in srgb, var(--ogm-ink-ink) 72%, var(--ogm-ground-night-2));
   --asset-browser-stack-back: color-mix(in srgb, var(--ogm-ink-ink) 42%, var(--ogm-ground-night-2));
   --asset-browser-stack:
-    6px 0 0 -3px var(--ogm-ground-night-2), 6px 0 0 -2px var(--asset-browser-stack-edge),
-    12px 0 0 -6px var(--ogm-ground-night-2), 12px 0 0 -5px var(--asset-browser-stack-back);
+    0 -11px 0 -8px var(--ogm-ground-night-2), 0 -11px 0 -7px var(--asset-browser-stack-edge),
+    0 -21px 0 -14px var(--ogm-ground-night-2), 0 -21px 0 -13px var(--asset-browser-stack-back);
+}
+/* Room for the cards behind the first row. */
+.asset-browser-grid:has(> [data-opens]) {
+  padding-top: 8px;
+}
+.catalogue-name-opens {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.catalogue-name-opens > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.catalogue-name-opens > svg {
+  flex: none;
 }
 .glass-asset-browser [data-opens] :is(.catalogue-image, .asset-browser-album-art) {
-  border-color: var(--asset-browser-stack-edge);
+  border: 2px solid var(--asset-browser-stack-edge);
   box-shadow: var(--asset-browser-stack);
 }
 .glass-asset-browser [data-opens] .asset-browser-category[data-selected='true'] .catalogue-image {

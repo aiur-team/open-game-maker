@@ -121,6 +121,7 @@ export function BrowserCategoryCard({
         title={title}
         subtitle={category.subtitle}
         className="asset-browser-category"
+        opens
         data-selected={selection?.state === true || undefined}
         onClick={onOpen}
         media={

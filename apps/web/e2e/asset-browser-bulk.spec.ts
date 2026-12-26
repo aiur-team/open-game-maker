@@ -222,9 +222,9 @@ for (const viewport of [
         .locator('.catalogue-image')
         .evaluate((image) => {
           const { borderTopColor, boxShadow } = getComputedStyle(image);
-          // How far each hard edge reaches past the right side: its offset and its spread.
-          const reach = [...boxShadow.matchAll(/(-?[\d.]+)px 0px 0px (-?[\d.]+)px/g)].map(
-            ([, x, spread]) => Number(x) + Number(spread),
+          // How far each hard edge reaches past the top: its offset and its spread.
+          const reach = [...boxShadow.matchAll(/ 0px (-?[\d.]+)px 0px (-?[\d.]+)px/g)].map(
+            ([, y, spread]) => Number(spread) - Number(y),
           );
           return { borderTopColor, reach: Math.max(0, ...reach) };
         });
