@@ -92,6 +92,7 @@ export function TicketConversationBody({
   );
   return (
     <TaskScope
+      keeps
       layout={layout}
       thread={{ target: ticket, creatorId, data, inCall: reviewVoice != null, settling: !ready }}
     >

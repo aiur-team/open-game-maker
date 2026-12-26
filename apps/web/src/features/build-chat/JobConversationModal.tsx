@@ -16,6 +16,7 @@ import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
 import { conversationJobQueryKey, useConversation } from './conversation';
 import { buildChatTitle } from './edit';
 import { JobChat } from './JobChat';
+import { MessageDraft } from './message-draft';
 import { useMyJobs } from './jobs';
 import { needsChatConfirmation } from './useChatConfirmation';
 import './conversation-modal.css';
@@ -104,7 +105,9 @@ function JobConversation({ job, creatorId, close }: { job: MemberJob; creatorId?
               requestsElsewhere={requestsElsewhere}
               onBack={close}
             />
-            <JobChat job={job} title={buildChatTitle(job.branchId, job.plan.title)} onClose={close} />
+            <MessageDraft value={JSON.stringify([creatorId, job.id])}>
+              <JobChat job={job} title={buildChatTitle(job.branchId, job.plan.title)} onClose={close} />
+            </MessageDraft>
           </>
         )}
       />

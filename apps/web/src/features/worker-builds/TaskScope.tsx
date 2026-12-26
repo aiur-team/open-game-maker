@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { ConversationTarget } from './review-conversation-target';
+import { MessageDraft } from '../build-chat/message-draft';
+import { conversationKey, type ConversationTarget } from './review-conversation-target';
 import { ReviewLayoutContext, useReviewLayout, type TicketReviewLayout } from './TicketReviewLayout';
 import type { TicketConversationData } from './useTicketConversationData';
 
@@ -20,15 +21,26 @@ export const useTaskThread = () => useContext(TaskThreadContext);
 export function TaskScope({
   layout,
   thread,
+  keeps = false,
   children,
 }: {
   layout: TicketReviewLayout;
   thread?: TaskThreadData;
+  /** Keeps a half-written message to this task, which closing its window would otherwise lose. */
+  keeps?: boolean;
   children: ReactNode;
 }) {
+  // A chat inside the task's window names no task of its own to keep for, and takes the window's.
+  const outer = useContext(MessageDraft);
   return (
     <ReviewLayoutContext.Provider value={layout}>
-      <TaskThreadContext.Provider value={thread}>{children}</TaskThreadContext.Provider>
+      <TaskThreadContext.Provider value={thread}>
+        <MessageDraft
+          value={keeps && thread ? JSON.stringify([thread.creatorId, conversationKey(thread.target)]) : outer}
+        >
+          {children}
+        </MessageDraft>
+      </TaskThreadContext.Provider>
     </ReviewLayoutContext.Provider>
   );
 }

@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { createBrowserRouter, createPath, matchRoutes, type RouteObject } from 'react-router';
 
+import { keepConversationInHistory } from '../features/build-chat/conversation-history';
 import { markAppLoaded, titleShown } from '../lib/title-start';
 import { route as signIn } from '../routes/signin/route';
 import { route as title } from '../routes/title/route';
@@ -19,7 +20,7 @@ export async function createAppRouter(load = loadRoutes, leave = (url: string) =
     markAppLoaded();
     // Without its bundle the screen says so and offers a reload, never a blank page.
     const failed: RouteObject[] = [{ path: '*', element: createElement(RouteCrash) }];
-    return createBrowserRouter(await load().catch(() => failed));
+    return keepConversationInHistory(createBrowserRouter(await load().catch(() => failed)));
   }
 
   let added: Promise<void> | undefined;
@@ -41,5 +42,5 @@ export async function createAppRouter(load = loadRoutes, leave = (url: string) =
       }),
   });
   void titleShown.then(addScreens).then(markAppLoaded, markAppLoaded);
-  return router;
+  return keepConversationInHistory(router);
 }
