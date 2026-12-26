@@ -30,11 +30,17 @@ afterEach(() => {
 });
 
 let layout: TicketReviewLayout;
+type TaskProps = {
+  jump?: string;
+  settling?: boolean;
+  said?: Partial<TicketConversationData>;
+  children?: ReactNode;
+};
 /** A task with nothing said on it but its build's chat. */
-function Task({ jump, settling, children }: { jump?: string; settling?: boolean; children?: ReactNode }) {
+function Task({ jump, settling, said, children }: TaskProps) {
   layout = useTicketReviewLayout('chat', () => {}, jump);
   const history = { messages: [], hasOlder: false, loadingOlder: false, loadOlder: vi.fn() };
-  const data = { messages: [], history, canReadReviews: false } as unknown as TicketConversationData;
+  const data = { messages: [], history, canReadReviews: false, ...said } as unknown as TicketConversationData;
   return (
     <TaskScope layout={layout} thread={{ target: { gameId: 'g', ticket: '12', title: 'Door' }, data, settling }}>
       {children}
@@ -134,6 +140,21 @@ it('leads from a creator’s reply back to the message it answers', () => {
   expect(within(source).getByText('I added the moonlight.')).toBeVisible();
   fireEvent.click(source);
   expect(layout.jump).toBe('message:words');
+});
+
+it('returns to the newest message when a failed one is sent again', () => {
+  const resend = vi.fn(async () => {});
+  const failed = { id: 'm_1', at: '2026-12-20T09:00:00Z', actor: 'creator', text: 'Add a door', pending: true };
+  const said = { messages: [failed], resend } as unknown as Partial<TicketConversationData>;
+  render(
+    <Task said={said}>
+      <TaskThread jobId="j_1" rows={[]} />
+    </Task>,
+  );
+  const before = layout.latestRequest;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(resend).toHaveBeenCalledOnce();
+  expect(layout.latestRequest).not.toBe(before);
 });
 
 // The chat of a task with a build replaces the first log once the build is known, and starts at its newest line.

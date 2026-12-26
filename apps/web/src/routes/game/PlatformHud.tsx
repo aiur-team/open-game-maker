@@ -16,7 +16,7 @@ import { useOptionalGameMenu, type GameMenuControls } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
 import { PlatformSavePanel, type PlatformSaveRecovery } from './PlatformSavePanel';
 import { ACCESSIBILITY_PAGE, PlayMore, type PlayMorePage } from './PlayMore';
-import { usePausePanel } from './use-pause-panel';
+import { usePausedFrame, usePausePanel } from './use-pause-panel';
 import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
 export type { PlatformSaveApi } from './usePlatformSaves';
 import { getCredits } from './credits';
@@ -85,8 +85,6 @@ type PlatformHudProps = {
   /** Ticks or clears this player's box: go on without the players who are missing from the match. */
   onAwayVote?(yes: boolean): void;
 };
-
-const pausedHudOwners = new WeakMap<GameFrameController, symbol>();
 
 export function PlatformHud({
   build,
@@ -235,22 +233,7 @@ export function PlatformHud({
     if (runSheet) playRef.current?.focus();
   }, [runSheet]);
 
-  useEffect(() => {
-    if (!paused) return;
-    const owner = Symbol();
-    pausedHudOwners.set(frame, owner);
-    frame.pause();
-    return () => {
-      // A remount can claim the same paused frame before the outgoing HUD releases it.
-      queueMicrotask(() => {
-        if (pausedHudOwners.get(frame) !== owner) return;
-        pausedHudOwners.delete(frame);
-        frame.resume();
-        // Only now can the host's own pointer take the keyboard, in a game that has one.
-        if (document.activeElement?.localName === 'iframe') frame.focusGame?.();
-      });
-    };
-  }, [frame, paused]);
+  usePausedFrame(frame, paused);
 
   useEffect(() => {
     setCredits(undefined);

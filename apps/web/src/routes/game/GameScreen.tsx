@@ -42,7 +42,6 @@ import {
 import { GameEditor, usesEditorShell, type EditorBar } from '../../features/editor/GameEditor';
 import { HintStrip } from '../../features/editor/HintStrip';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
-import { roomNote } from '../../features/room/RoomEntry';
 import { ReplayControls } from '../../features/editor/ReplayViewer';
 import { defaultSaveInstruction } from '../../features/editor/default-save';
 import { parseAchievementUpdate, type GameEventKind } from '../../features/editor/hud/achievements';
@@ -1794,12 +1793,13 @@ export function GameScreen({
   const closeMenu = useCloseMenuAfterCheckpoint(persistNativeBeforeClose, suppressMenuStart, menuOpenRef, setMenuOpen);
   const identityScope = roomInviteIdentity(verified, launchScope, branch, roomBuildId, roomId, location, roomGrant);
   const { onRoomCreated, pendingRoom } = useRoomInviteActivation(mode, closeMenu, activateRoom, identityScope);
+  const buildPending = mode === 'play' && !snapshotId && !pageAlone && !designLoadFailed;
   const extraProps: GameExtraProps = useMemo(
     () => ({
       gameId,
       branchId: branch,
       buildId: roomBuildId,
-      buildPending: mode === 'play' && !snapshotId && !pageAlone && !designLoadFailed,
+      buildPending,
       mode,
       canEdit,
       canViewVersions: verified && me.data?.platformRole === 'qa',
@@ -1814,9 +1814,7 @@ export function GameScreen({
     }),
     [
       roomBuildId,
-      snapshotId,
-      pageAlone,
-      designLoadFailed,
+      buildPending,
       branch,
       canEdit,
       verified,
@@ -1956,7 +1954,7 @@ export function GameScreen({
   const loadingMenu = useLoadingMenu({
     hosts: mode === 'play' && isGameRoute && !holdingList && !(wantsEdit && accessPending),
     running: hudShown,
-    interrupted: roomNote(room.snapshot, '') !== undefined || room.snapshot?.matchAway !== undefined,
+    room: room.snapshot,
     frame: frameController,
   });
   useCreatorPlayEvents({
@@ -2267,7 +2265,7 @@ export function GameScreen({
             build={build}
             frame={frameRef.current}
             gameId={gameId}
-            {...playMenu}
+            {...{ ...playMenu, firstPage: loadingMenu.runningPage, paused: menuPauses }}
             actions={frameState.manifest.inputs.actions}
             controlBindings={frameState.manifest.controlBindings}
             controlReservedKeys={frameState.manifest.controlReservedKeys}
@@ -2275,8 +2273,6 @@ export function GameScreen({
             runOptions={loadingMenu.shown ? undefined : frameState.runOptions}
             onRunOptionsClose={(play) => frameRef.current?.closeRunOptions?.(play)}
             open={isGameRoute && !loadingMenu.shown && (menuOpen || room.snapshot?.matchPause !== undefined)}
-            firstPage={loadingMenu.runningPage}
-            paused={menuPauses}
             checkpointing={checkpointing}
             room={room.snapshot}
             saveContext={{
@@ -2554,11 +2550,8 @@ export function GameScreen({
       ) : null}
       {loadingMenu.shown ? (
         <LoadingMenu
-          {...{ ...playMenu, gameId }}
-          paused={hudShown && menuPauses}
+          {...{ ...playMenu, ...loadingMenu, gameId, room: room.snapshot, paused: hudShown && menuPauses }}
           admin={requireAdmin(me.data ?? null) === 'ok'}
-          page={loadingMenu.page}
-          setPage={loadingMenu.setPage}
         />
       ) : null}
       {canEdit && pendingBuild ? (

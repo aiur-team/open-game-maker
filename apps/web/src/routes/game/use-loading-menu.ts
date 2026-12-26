@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useGameMenu } from '../../app/GameMenu';
 import type { GameFrameController } from '../../features/editor/frame';
+import type { RoomSessionSnapshot } from '../../features/room/session';
 import { isTyping, openModals } from '../../lib/input/focus-dom';
 
 export type LoadingMenuPage = 'pause' | 'more' | 'a11y' | 'bug';
@@ -14,15 +15,14 @@ export type LoadingMenuPage = 'pause' | 'more' | 'a11y' | 'bug';
 export function useLoadingMenu({
   hosts,
   running,
-  interrupted,
+  room,
   frame,
 }: {
   /** A game to play is on screen. */
   hosts: boolean;
   /** Its own pause menu is there. */
   running: boolean;
-  /** The room has something to say or to ask: only the running game's menu shows it. */
-  interrupted?: boolean;
+  room?: Pick<RoomSessionSnapshot, 'matchPause' | 'matchAway'>;
   frame?: Pick<GameFrameController, 'focusGame'>;
 }) {
   const { open, setOpen, setHostsPlayMenu } = useGameMenu();
@@ -31,7 +31,8 @@ export function useLoadingMenu({
   // root or More page is the running game's own, which has all the rows.
   const [kept, setKept] = useState(false);
   const [runningPage, setRunningPage] = useState<'more'>();
-  const handsOver = interrupted && page === 'pause';
+  // While the match waits for somebody, only the running game's menu counts down and asks for a vote.
+  const handsOver = page === 'pause' && (room?.matchPause !== undefined || room?.matchAway !== undefined);
   const shown = hosts && open && (!running || (kept && !handsOver));
   useEffect(() => {
     if (!open || (running && handsOver)) setKept(false);
