@@ -131,6 +131,11 @@ it('folds the open conversation back to the bar on Escape, unless a nearer layer
   fireEvent.keyDown(composer, { key: 'Escape' });
   expect(sheet()).not.toHaveClass('library-composer');
   composer.removeEventListener('keydown', nearer);
+  /* The message bar ends a dictation with it before the key gets any further. */
+  composer.setAttribute('data-recording', '');
+  composer.addEventListener('keydown', () => composer.removeAttribute('data-recording'), { once: true });
+  fireEvent.keyDown(composer, { key: 'Escape' });
+  expect(sheet()).not.toHaveClass('library-composer');
 
   fireEvent.keyDown(composer, { key: 'Escape' });
   expect(sheet()).toHaveClass('library-composer');

@@ -142,8 +142,6 @@ export function EditWorkspace({
   const minimiseOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    /* The message bar ends a dictation with it. */
-    if (event.currentTarget.querySelector('[data-recording]')) return;
     setOpen(false);
     /* The Minimise orb and the messages go; the message bar stays. */
     const bar = event.currentTarget.querySelector('aiur-composer');
@@ -189,6 +187,11 @@ export function EditWorkspace({
             data-ogm-theme={ticketChat && !composerOnly ? 'dark' : undefined}
             hidden={!chatOpen && !composerOnly}
             placement="bottom"
+            /* The message bar ends a dictation with Escape, which is over by the time the key comes back up. */
+            onKeyDownCapture={(event) => {
+              if (event.key === 'Escape' && event.currentTarget.querySelector('[data-recording]'))
+                event.preventDefault();
+            }}
             onKeyDown={shell && chatOpen && !ticketChat ? minimiseOnEscape : undefined}
           >
             {ticketChat && <GlowBackdrop presentation="canvas" />}
