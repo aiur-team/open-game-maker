@@ -218,10 +218,9 @@ export const AUDIO_OUTPUT = `(() => {
       if (!descriptor || !descriptor.set || /^on/.test(name)) continue;
       Object.defineProperty(proto, name, { ...descriptor, set(value) {
         /* A piece of streamed music plays once, and only in the app: this node gets a silent one, and nobody asks for
-           the piece again. The silent one can end long before the piece does: only the app says when that ends. */
+           the piece again. */
         const once = name === 'buffer' && value && value.ogmPlaysOnce === true && ids.has(this);
         descriptor.set.call(this, once ? this.context.createBuffer(1, 1, value.sampleRate) : value);
-        if (once) this.addEventListener('ended', (event) => { if (event.isTrusted) event.stopImmediatePropagation(); });
         try {
           if (ids.has(this)) send(['set', ids.get(this), name, clone(value)]);
           if (once) send(['free', bufferId(value)]);
