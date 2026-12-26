@@ -11,6 +11,7 @@ import { SlotBrowser } from '../../features/editor/SlotBrowser';
 import { CatalogueScreen } from '../../routes/catalogue/CatalogueScreen';
 import { AllowlistScreen } from '../../routes/game/allowlist/AllowlistScreen';
 import { stubAudio } from '../glass/asset-browser/audio.testing';
+import { cornerRole } from '../glass/asset-browser/browser.testing';
 import { resetLocalReviewDrafts } from './local-reviews';
 import { openStep, packAssets, press, selectionBar, stubCatalogue } from './new-game-browser.testing';
 
@@ -73,9 +74,13 @@ it.each(screens)(
     stubCatalogue(assets);
     openScreen();
     const [first, second, third] = assets.map(({ title }) => title) as [string, string, string];
-    const button = (name: string | RegExp) => screen.getByRole('button', { name });
+    const button = (name: string | RegExp) => screen.getByRole(cornerRole(name), { name });
 
-    // The corner of a card selects it.
+    // The corner of a card selects it, once several are being selected. Screens for picking assets start that way.
+    const several = await screen.findByRole('button', { name: 'Select several' }, { timeout: 5000 });
+    const startsWithPicking = !/catalogue|allowed/.test(name);
+    expect(several).toHaveAttribute('aria-pressed', String(startsWithPicking));
+    if (!startsWithPicking) fireEvent.click(several);
     await press(`Select ${first}`);
     const bar = selectionBar();
     expect(bar.getAllByRole('button').map((control) => control.getAttribute('aria-label'))).toEqual([
@@ -93,7 +98,7 @@ it.each(screens)(
     fireEvent.change(review.getByRole('textbox', { name: 'Note' }), { target: { value: 'Too loud' } });
     fireEvent.click(review.getByRole('button', { name: 'Done' }));
     expect(await screen.findByRole('button', { name: `Review ${second}, thumbs down, has a note` })).toBeVisible();
-    expect(button(`Select ${first}`)).toHaveAttribute('aria-pressed', 'true');
+    expect(button(`Select ${first}`)).toHaveAttribute('aria-checked', 'true');
     expect(bar.getByText('1')).toBeVisible();
 
     // The bar rates the whole selection.

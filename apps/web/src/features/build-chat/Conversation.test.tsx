@@ -234,3 +234,25 @@ it('stays on the latest message when the composer grows before the last scroll i
     vi.unstubAllGlobals();
   }
 });
+
+// #3719: the list redraws after the reader scrolls and before the browser reports that scroll.
+it.each(['a redraw', 'a new line'])(
+  'leaves the reader in place when %s lands before the scroll event',
+  async (what) => {
+    const { rerender } = render(<Conversation>Message</Conversation>);
+    const log = screen.getByRole('log');
+    scrollable(log, 600);
+    fireEvent.scroll(log);
+
+    log.scrollTop = 200;
+    if (what === 'a redraw') rerender(<Conversation>Message, redrawn</Conversation>);
+    else
+      await act(async () => {
+        Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1300 });
+        log.append(document.createElement('p'));
+      });
+    fireEvent.scroll(log);
+    expect(log.scrollTop).toBe(200);
+    expect(screen.getByRole('button', { name: 'Scroll to latest message' })).toBeVisible();
+  },
+);

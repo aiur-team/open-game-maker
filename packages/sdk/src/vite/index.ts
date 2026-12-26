@@ -145,7 +145,7 @@ export function foldDesignFiles(designDir: string): DesignDoc {
  * A packed core release names its core commit in its version: `0.0.0-core.<sha12>`, or `<x>-<pre>.core.<sha12>` when the
  * package version is already a prerelease (packages/core-release/src/version.ts).
  */
-export const CORE_VERSION = /[-.]core\.([0-9a-f]{12})$/;
+export const CORE_VERSION = /[-.]core\.(?:g(?=0\d{11}$))?([0-9a-f]{12})$/;
 
 /** This package's own version: the core release a game installed, or the workspace's `0.0.0`. */
 export function ownSdkVersion(): string {

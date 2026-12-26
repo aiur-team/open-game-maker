@@ -3,6 +3,7 @@ import { Navigate, useLocation, type RouteObject } from 'react-router';
 
 import { NameForm } from '../features/account/NameForm';
 import { GlassPane } from '../components/glass/Glass';
+import { isInvitePath } from '../features/room/invite-reference';
 import { useSession } from '../lib/api/session';
 import { useCapability } from '../lib/api/capability';
 import { AccountGap, SessionGate, useGap } from './AccountGap';
@@ -108,7 +109,7 @@ function RequireName({ children, loading = null }: { children: ReactNode; loadin
 
 function sessionReturnPath(pathname: string, search: string): string {
   const params = new URLSearchParams(search);
-  if (!pathname.startsWith('/join/')) params.delete('test');
+  if (!isInvitePath(pathname)) params.delete('test');
   const query = params.toString();
   return `${pathname}${query ? `?${query}` : ''}`;
 }

@@ -246,14 +246,17 @@ export function GlassReviewChoice({
 export function GlassReviewViewer({
   title,
   onClose,
+  backdropClassName,
   children,
 }: {
   title: string;
   onClose(): void;
+  backdropClassName?: string;
   children: ReactNode;
 }) {
   return (
     <GlassDialog
+      backdropClassName={backdropClassName}
       title={title}
       onClose={onClose}
       placement="fullscreen"

@@ -1,12 +1,16 @@
-import type { schema } from '@ogm/db';
+import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
+import { and, eq, isNull } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { canStartBuild } from '../artifacts/grants.js';
 import { getGameAccess, hasGameGrant, requireGameVisibility } from '../games/games.js';
 import { hasUnopenedInvitation } from '../invites/invites.js';
+import { relayRoomOptions } from './client.js';
 import type { RoomPrincipal } from './device.js';
+import { recordRoomEnded } from './rooms.js';
 
 type GameRow = typeof schema.games.$inferSelect;
 
@@ -35,5 +39,34 @@ export function requireJoinAccess(deps: AppDeps, principal: RoomPrincipal, game:
     const opens = error instanceof HttpError && ['private_game', 'coming_soon'].includes(error.code);
     if (!opens || !hasUnopenedInvitation(deps.db, principal.userId, game.id, nowMs)) throw error;
     throw new HttpError(403, 'invite_unopened');
+  }
+}
+
+/** The host's other open playing rooms on a replaced build that the relay no longer has: their end was never reported,
+ * and each would keep its build open to its players (#4206). A relay that does not answer leaves them as they are. */
+export async function endLostPlayingRooms(
+  deps: AppDeps,
+  game: typeof schema.games.$inferSelect,
+  principal: RoomPrincipal,
+  checked: string | undefined,
+  nowMs: number,
+  fetchImpl: typeof fetch,
+): Promise<void> {
+  const open = deps.db
+    .select({ id: schema.rooms.id, buildId: schema.rooms.buildId })
+    .from(schema.rooms)
+    .where(
+      and(
+        eq(schema.rooms.gameId, game.id),
+        eq(schema.rooms.ownerId, principal.userId),
+        eq(schema.rooms.initialPhase, 'playing'),
+        isNull(schema.rooms.endedAt),
+      ),
+    )
+    .all()
+    .filter(({ id, buildId }) => id !== checked && !canStartBuild(deps, game, principal, buildId));
+  for (const { id } of open) {
+    const options = await relayRoomOptions(deps, id, fetchImpl).catch(() => undefined);
+    if (options === null) recordRoomEnded(deps, id, { reason: 'relay_gone', endedAt: new Date(nowMs).toISOString() });
   }
 }

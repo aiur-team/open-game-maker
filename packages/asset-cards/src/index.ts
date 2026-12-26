@@ -151,6 +151,7 @@ export {
   taxonomyThumbnailNodeKey,
   type TaxonomyThumbnail,
   type TaxonomyThumbnailManifest,
+  writeThumbnailFile,
 } from './taxonomy-thumbnail-store.js';
 
 export { openPublishedCatalog, type CatalogSource, type PublishedCatalog } from './catalog-snapshot.js';

@@ -16,6 +16,7 @@ import {
   servesBuild,
 } from './published.js';
 import { isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
+import { roomHoldsBuild } from '../rooms/room-build.js';
 import { HttpError } from '../app/errors.js';
 import { authContextFor } from '../auth/routes.js';
 import {
@@ -65,8 +66,8 @@ export function canAccessDraft(
   );
 }
 
-/** Whether somebody may play a build: the version players have or, for whoever may open drafts, main's newest (#3731). */
-export function canPlayBuild(
+/** Whether somebody may start on a build: the version players have or, for whoever may open drafts, main's newest (#3731). */
+export function canStartBuild(
   deps: AppDeps,
   game: typeof schema.games.$inferSelect,
   principal: Extract<Principal, { kind: 'user' }>,
@@ -76,6 +77,16 @@ export function canPlayBuild(
     servesBuild(deps, game.id, buildId) ||
     (newestBuild(deps, game.id) === buildId && canAccessDraft(deps, game, principal))
   );
+}
+
+/** Whether somebody may play a build: one they may start on, or a replaced one an open room of theirs is on (#4206). */
+export function canPlayBuild(
+  deps: AppDeps,
+  game: typeof schema.games.$inferSelect,
+  principal: Extract<Principal, { kind: 'user' }>,
+  buildId: string,
+): boolean {
+  return canStartBuild(deps, game, principal, buildId) || roomHoldsBuild(deps, game.id, buildId, principal.userId);
 }
 
 /** Preview builds are open to whoever may play the game, plus editors and review admins (Kevin 2026-12-17). */
@@ -330,6 +341,7 @@ async function validOwner(deps: AppDeps, grant: Grant): Promise<boolean> {
     currentPublishedBuild(deps, game.id) !== grant.buildId &&
     !publishedBuilds(deps).some((build) => build.game_id === game.id && build.build_id === grant.buildId) &&
     !recentlySupersededBuild(deps, game.id, grant.buildId) &&
+    !roomHoldsBuild(deps, game.id, grant.buildId, grant.userId) &&
     (!grant.snapshotId || !isPlayableSnapshotBuild(deps, game.id, grant.buildId, grant.snapshotId))
   )
     return false;

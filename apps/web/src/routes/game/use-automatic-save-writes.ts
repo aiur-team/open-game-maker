@@ -45,6 +45,11 @@ function supersededSave(error: unknown): boolean {
   return error instanceof Error && (error.message === 'save superseded' || error.message === 'save frame retired');
 }
 
+/** Two saves wait for the player's choice. `PlayerSaves` says that once; an autosave does not repeat it as a failure. */
+function waitsForChoice(error: unknown): boolean {
+  return error instanceof Error && error.message === 'save conflict';
+}
+
 /** Serialize automatic checkpoints against manual save and restore operations. */
 export function useAutomaticSaveWrites({
   frame,
@@ -120,7 +125,8 @@ export function useAutomaticSaveWrites({
                 }
               })
               .catch((error: unknown) => {
-                if (supersededSave(error)) return;
+                /* A save the player asked for still says that it failed. */
+                if (supersededSave(error) || (!autoCapture && waitsForChoice(error))) return;
                 if (active)
                   toast(
                     error instanceof Error && error.message === 'save quota' ? 'Save storage is full' : 'Save failed',

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ControlDecl, DesignDoc, EditorCategory, GameManifest } from '@ogm/contracts/browser';
 
+import { cornerRole } from '../../../components/glass/asset-browser/browser.testing';
 import { stubAudio } from '../../../components/glass/asset-browser/audio.testing';
 import { designServer } from '../session-test-fixtures';
 import { renderEditor } from '../shell/shell.testing';
@@ -108,14 +109,14 @@ const region = (name: string) => screen.getByRole('region', { name });
 const card = (name: string) => within(region(name));
 const names = (name: string) => [...region(name).querySelectorAll('.ab-tname')].map((track) => track.textContent);
 const press = (where: ReturnType<typeof within>, name: string | RegExp) =>
-  fireEvent.click(where.getByRole('button', { name }));
+  fireEvent.click(where.getByRole(cornerRole(name), { name }));
 /** Opens the asset browser on a slot, and waits for what the game approved. */
 async function browse(slot: string, label: string) {
   const add = card(slot).getByRole('button', { name: 'Add from the catalogue' });
   add.focus();
   fireEvent.click(add);
   const browser = card(label);
-  await browser.findAllByRole('button', { name: /^Select /u });
+  await browser.findAllByRole('checkbox', { name: /^Select /u });
   return browser;
 }
 

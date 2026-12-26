@@ -6,6 +6,7 @@ type Issue = {
   body: string;
   state: 'open' | 'closed';
   state_reason: string | null;
+  closed_at?: string;
   labels: string[];
   updated_at: string;
   comments: string[];
@@ -27,6 +28,7 @@ const view = (issue: Issue) => ({
   body: issue.body,
   state: issue.state,
   state_reason: issue.state_reason,
+  closed_at: issue.closed_at ?? null,
   labels: issue.labels.map((name) => ({ name })),
   updated_at: issue.updated_at,
   issue_dependencies_summary: { blocked_by: issue.blockers },

@@ -20,6 +20,7 @@ import { retryRefusedMedia } from './lib/api/refused-media';
 import { watchAwake } from './lib/awake';
 import { initFocus, startGamepadPoller } from './lib/input';
 import { preparePlayDocument, watchPlayDocument } from './routes/game/play-document';
+import './fonts/fonts.css';
 import './tokens.css';
 import './links.css';
 import './coming-soon.css';

@@ -112,7 +112,7 @@ test('sound effects, pack filters, and review retain their controls', async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Effects, 1 assets' }).click();
   await page.getByRole('button', { name: 'Combat, 1 assets' }).click();
-  await expect(page.getByRole('button', { name: 'Select Chime' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Select Chime' })).toBeVisible();
   await page.getByRole('button', { name: 'Review Chime' }).click();
   const review = page.getByRole('dialog', { name: 'Chime' });
   await expect(review.getByRole('button', { name: 'Thumbs up' })).toBeVisible();
