@@ -154,6 +154,47 @@ test("a menu's own button over the message bar takes its tap, and only the touch
   await expect(page.locator('.game-frame [data-ogm-control-area]').first()).toBeAttached();
 });
 
+// #4271: on a phone on its side the bar lay over the game's own lowest button, as Blobs' title Play.
+test("the message bar covers none of the game's own buttons on a phone on its side", async ({ page }) => {
+  await run(page, 'right');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await gameFrame(page)!.evaluate(() => {
+    const { __fixture: fixture } = window as unknown as { __fixture: { send(type: string, payload: object): void } };
+    fixture.send('host.controls', { layout: 'menu' });
+    const button = document.createElement('button');
+    button.textContent = 'Play';
+    button.id = 'stand-in-play';
+    /* Where Blobs draws its title Play on a phone on its side: 3% over the bottom. */
+    Object.assign(button.style, { position: 'fixed', inset: 'auto 262px 3%', height: '68px', zIndex: '9' });
+    button.addEventListener('click', () => (button.dataset.taps = String(Number(button.dataset.taps ?? 0) + 1)));
+    document.body.append(button);
+  });
+  /* The bar measures itself after the turn; the frame follows it. */
+  await expect(async () => {
+    const bar = (await page.locator('#edit-chat').boundingBox())!;
+    const play = (await gameFrame(page)!.locator('#stand-in-play').boundingBox())!;
+    expect(play.y + play.height, 'the whole button stands over the bar').toBeLessThanOrEqual(bar.y);
+  }).toPass({ timeout: 10_000 });
+  const frame = (await page.locator('.game-frame iframe').boundingBox())!;
+  const play = (await gameFrame(page)!.locator('#stand-in-play').boundingBox())!;
+  /* Its bottom corners and middle reach it: nothing of the editor's lies over it. */
+  for (const [x, y] of [
+    [play.x + 4, play.y + play.height - 4],
+    [play.x + play.width / 2, play.y + play.height - 4],
+    [play.x + play.width - 4, play.y + play.height - 4],
+  ] as const) {
+    await expect.poll(() => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [x, y])).toBe('IFRAME');
+    const inFrame = [x - frame.x, y - frame.y] as const;
+    expect(await gameFrame(page)!.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, inFrame)).toBe(
+      'stand-in-play',
+    );
+  }
+  await page.touchscreen.tap(play.x + play.width / 2, play.y + play.height - 4);
+  await expect
+    .poll(() => gameFrame(page)!.evaluate(() => document.getElementById('stand-in-play')?.dataset.taps))
+    .toBe('1');
+});
+
 /** The game with every set, running in the editor. */
 async function run(page: Page, hand: string) {
   await page.addInitScript(
