@@ -1,6 +1,6 @@
 import type { RoomClientMessage, RoomServerMessage } from '@ogm/contracts/browser';
 
-import type { RoomStoreApi } from './room-store';
+import type { RoomStore, RoomStoreApi } from './room-store';
 
 /** What the room says about a match that stands still: who paused it, who is missing, and when it goes on. */
 export class MatchPause {
@@ -58,6 +58,12 @@ export class MatchPause {
       default:
         return false;
     }
+  }
+
+  /** The pause the room's state names. The state knows no `without`: the vote's names stay for this same pause. */
+  fromState(by: string, name: string, resumeAt: number): NonNullable<RoomStore['matchPause']> {
+    const kept = this.store.getState().matchPause;
+    return { by, name, resumeAt, ...(kept?.by === by && kept.without && { without: kept.without }) };
   }
 
   schedule(at: number): void {
