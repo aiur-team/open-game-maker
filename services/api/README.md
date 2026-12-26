@@ -36,6 +36,10 @@ and `/internal` stays off the internet.
 Prod serves only what `src/app/roles.ts` lists. Of the admin's pages that is the account list, invitations and early access.
 A bug report filed on prod is stored there with its replay and starts nothing: the inbox, agents and repair jobs are on the
 studio. `ops/bin/ogm-sync-identities` copies it there without the replay, and the game's owner gets a card (#3723).
+Prod's database is a copy of the studio's, so prod starts
+no background worker (#3336): `src/app/studio-workers.ts` runs only in the studio role, and so does every route context
+whose setup starts a loop. `test/role-workers.test.ts` boots both roles and lists every loop, so a new one fails until
+its role is decided.
 Temporary game-scope tickets reserve their full hard cap against the creator and the platform cap before dispatch. The reservation
 stays charged for each day the worker may run, including its confirmed stop day; cleanup retains it if cancellation
 cannot be confirmed. This is conservative when exact draft usage is unavailable.
@@ -46,7 +50,7 @@ The API also reads `OGM_COMMIT_INTERNAL_URL`, `OGM_COMMIT_SERVICE_TOKEN`, `OGM_G
 `game-2d@1`), `OGM_INSTANCE_REPO` (`owner/repository` of the one repository every game's folder lives in),
 `OGM_VAPID_KEY_FILE`, `OGM_VAPID_SUBJECT`, `OGM_BUILDER_WORKSPACES_ROOT` (optional), and
 `OGM_CHAT_POLL_MS` (default `10000`), and `OGM_COMMAND_POLL_MS` (default `5000`).
-`OGM_AIUR_ENABLED` (default `false` until aiur V1) switches aiur off: the API builds no aiur client and starts no aiur
+`OGM_AIUR_ENABLED` (default `false` until aiur V1; ignored in prod, where aiur is always off) switches aiur off: the API builds no aiur client and starts no aiur
 poller, aiur-only reads (core Commands, the Executor thread, the new-ticket default, a ticket's workflow when the work
 runner has none) answer 200 with `source: "off"`, a game's workers list keeps its tracker half with `aiur: "off"`, a
 game's build orders are empty apart from `plan`, the steps its planner filed, `GET /me/tasks` leaves out aiur's tasks

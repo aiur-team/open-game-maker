@@ -1,57 +1,15 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { extname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
-const dist = fileURLToPath(new URL('../dist', import.meta.url));
-const types: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.jpg': 'image/jpeg',
-  '.mp4': 'video/mp4',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.webp': 'image/webp',
-  '.woff2': 'font/woff2',
-};
-let server: Server;
+import { serveSite } from './serve-site.js';
+
+let site: Awaited<ReturnType<typeof serveSite>>;
 let origin: string;
 
 test.beforeAll(async () => {
-  server = createServer((request, response) => {
-    const path = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname);
-    const file = [join(dist, path), join(dist, path, 'index.html')].find(
-      (candidate) => candidate.startsWith(dist) && existsSync(candidate) && statSync(candidate).isFile(),
-    );
-    if (!file) return void response.writeHead(404).end();
-    const data = readFileSync(file);
-    const contentType = types[extname(file)] ?? 'application/octet-stream';
-    const range = request.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
-    if (range) {
-      const start = Number(range[1]);
-      const end = Math.min(range[2] ? Number(range[2]) : data.length - 1, data.length - 1);
-      if (start > end) return void response.writeHead(416, { 'content-range': `bytes */${data.length}` }).end();
-      response.writeHead(206, {
-        'content-type': contentType,
-        'content-range': `bytes ${start}-${end}/${data.length}`,
-        'content-length': end - start + 1,
-        'accept-ranges': 'bytes',
-      });
-      return void response.end(data.subarray(start, end + 1));
-    }
-    response.writeHead(200, { 'content-type': contentType, 'content-length': data.length, 'accept-ranges': 'bytes' });
-    response.end(data);
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  site = await serveSite();
+  origin = site.origin;
 });
-
-test.afterAll(async () => {
-  await new Promise((resolve) => server.close(resolve));
-});
+test.afterAll(() => site.close());
 
 for (const [width, height] of [
   [390, 844],
@@ -132,8 +90,8 @@ test('the colours drift slowly behind every section, and stand still when motion
           .filter((animation) => animation.playState === 'running').length,
     );
   await page.goto(origin, { waitUntil: 'load' });
-  /* three fields in each of the ten sections */
-  expect(await drifting()).toBe(30);
+  /* three fields in each of the eleven sections */
+  expect(await drifting()).toBe(33);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect.poll(drifting).toBe(0);
 });

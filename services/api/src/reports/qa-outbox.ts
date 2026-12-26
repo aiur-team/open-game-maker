@@ -3,7 +3,7 @@ import type { IssueWriter } from '@ogm/contracts';
 import { and, asc, eq, isNull, like, lte, or, sql } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
-import { CommitServiceIssueWriter } from './issue-writer.js';
+import { commitIssueWriter } from './issue-writer.js';
 import { notifyQaIssue } from './qa-delivery.js';
 
 const LEASE_MS = 120_000;
@@ -11,11 +11,9 @@ const LEASE_MS = 120_000;
 /** Deliver one stored report. The issue reference is persisted before notification is attempted. */
 export async function deliverQaReport(
   deps: AppDeps,
-  writer: IssueWriter = new CommitServiceIssueWriter({
-    baseUrl: deps.config.commitInternalUrl,
-    token: deps.config.commitServiceToken,
-  }),
+  writer: IssueWriter | null = commitIssueWriter(deps),
 ): Promise<boolean> {
+  if (!writer) return false;
   const unfiled = deps.db
     .select()
     .from(schema.platformIssueQueue)
