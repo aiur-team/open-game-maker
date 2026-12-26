@@ -39,7 +39,8 @@ const REFERENCES = `
   UNION ALL SELECT build_hash, 'bug report' FROM reports
   UNION ALL SELECT p.to_build_id, 'pending design reapply' FROM reapply_reports p
     JOIN branches br ON br.id = p.branch_id AND br.latest_build_id = p.from_build_id
-  UNION ALL SELECT r.build_id, 'open room' FROM rooms r JOIN builds b ON b.id = r.build_id
+  UNION ALL SELECT r.build_id, 'open room' FROM rooms r
+    JOIN builds b ON b.id = r.build_id AND b.game_id = r.game_id
     WHERE r.ended_at IS NULL AND (r.created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day')
       OR NOT EXISTS (SELECT 1 FROM builds n WHERE n.game_id = b.game_id
       AND n.branch_id = b.branch_id AND n.created_at > b.created_at AND n.status = 'tested' AND n.artifact = 'present'
