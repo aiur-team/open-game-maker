@@ -44,7 +44,8 @@ export type RoomStore = {
   rttMs?: number;
   /** `running`: a match runs now. `hasStarted`: one has started since this page came in. */
   matchLobby?: { seats: readonly NetSeat[]; hasStarted: boolean; running?: boolean };
-  matchPause?: { by: string; name: string; resumeAt: number };
+  /** `without`: the missing players the others voted to go on without; the countdown that follows is theirs. */
+  matchPause?: { by: string; name: string; resumeAt: number; without?: readonly string[] };
   /** Players who are missing from the match, and who of the others has ticked to go on without them. */
   matchAway?: Omit<Extract<RoomServerMessage, { t: 'match.away' }>, 't'>;
   serverOffsetMs?: number;
