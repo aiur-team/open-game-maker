@@ -1109,7 +1109,7 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
 
    Changes to room entry, the shared room shell or the rooms service run `ops/bin/ogm-qa-rooms.ts`.
    Two signed-in iPhone WebKit contexts use the QA creator and `qa-health-player.env` sessions. Both
-   accounts need play access to Blobs. They verify that the invite URL and four-digit code reach the same
+   accounts need play access to Blobs. They verify that the invite URL and room code reach the same
    live room, both players can ready up and the host can start, and either account can host after leaving
    or following an invalid invitation.
    For the creator check, set `OGM_QA_ROOMS_OWNER_GAME=<game-id>` in `qa-hook.env` to a playable test
@@ -1749,6 +1749,16 @@ a normal update completes.
 After a web or API deployment, an operator with a signed-in admin account opens `/admin/users` and confirms the user list loads.
 If the session predates agent proof, sign in again and confirm the browser returns to Users. Do not invite users or
 change roles during the check.
+
+#### Short links (rooms, builds, sharing)
+
+1. The API (`ogm-railway-deploy`). It hands out `/<game>/join/<code>` only to an app that asks for it, so the live app
+   goes on with `/join/<token>` links. A six-character code can be typed only in the new app: do step 2 soon.
+2. The edge worker and the web app, which `ogm-app-deploy` ships together.
+3. The games that show the code, Blobs first.
+
+To go back, go in the opposite order. While the app or the API is from before the short links, codes and short links that
+somebody already sent do not work; `/join/<token>` and `?build=` links go on.
 
 ### Published screenshot evidence
 
