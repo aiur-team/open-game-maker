@@ -48,7 +48,7 @@ import {
   scopedPlayTarget,
 } from '../../qa-play-route.js';
 import { GameLinkStalled, linkPage, openGameLink, pageWatch } from '../../qa-game-link.js';
-import { tapGameStep } from '../../qa-tap-path.js';
+import { tapGameStep } from '@ogm/gm-verify';
 import { checkHostMenu } from '../../qa-host-menu.js';
 import { healthChromiumDns } from '../../qa-health-dns.js';
 import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-control.js';

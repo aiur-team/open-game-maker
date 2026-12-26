@@ -44,6 +44,7 @@ export interface ShellOptions {
   scenario?: string;
   /** Seed the game runtime for a deterministic QA bot run. */
   seed?: number;
+  installRoutes?: (page: Page) => Promise<void>; // more of the app's requests, answered over the fake API
 }
 
 export interface OpenShell {
@@ -164,6 +165,8 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
     const errors: string[] = [];
     const hosted = 'url' in options.game && options.game.credentialFile ? options.game : undefined;
     const entryUrl = hosted ? new URL(hosted.url) : new URL('g/game?test=1', options.server.url);
+    if (options.scenario) entryUrl.searchParams.set('scenario', options.scenario);
+    if (options.seed !== undefined) entryUrl.searchParams.set('seed', String(options.seed));
     let expected: ExpectedFrame = { origin: GAMES_ORIGIN, gameId: 'game', build: buildId };
     if (hosted) {
       const match = /^\/g\/([^/]+)$/u.exec(entryUrl.pathname);
@@ -195,8 +198,6 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
       };
       if (new URL(cookie.url).origin !== entryUrl.origin) throw new Error('QA session does not match app origin');
       await context.addCookies([cookie]);
-      if (options.scenario) entryUrl.searchParams.set('scenario', options.scenario);
-      if (options.seed !== undefined) entryUrl.searchParams.set('seed', String(options.seed));
       // The shell only exposes bridge readiness and scenarios in test mode.
       entryUrl.searchParams.set('test', '1');
       await page.goto(entryUrl.href);
@@ -205,6 +206,7 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
     }
     await installAuthRoutes(page, { signedIn: true });
     await installGameApi(page, options.design, options.title);
+    await options.installRoutes?.(page);
     await page.route(`**/api/v1/artifacts/bytes/game/${buildId}/**`, async (route) => {
       const request = route.request();
       if (request.method() !== 'GET' && request.method() !== 'HEAD') return route.fallback();
@@ -308,8 +310,6 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
     const entry = page.waitForResponse((response) => isGameEntry(response.url(), expected), {
       timeout: 30_000,
     });
-    if (options.scenario) entryUrl.searchParams.set('scenario', options.scenario);
-    if (options.seed !== undefined) entryUrl.searchParams.set('seed', String(options.seed));
     await page.goto(entryUrl.href);
     console.error(`shell capture: waiting for game entry at ${size}`);
     const response = await entry;

@@ -1,8 +1,6 @@
 /** Take one step of a game's play path as a player would: in the game's frame, or on OGM's own controls. */
-import { hostControl, labelled } from '@ogm/gm-verify';
-type Page = Awaited<ReturnType<Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>['newPage']>>;
-type Locator = ReturnType<Page['locator']>;
-type GameFrame = ReturnType<Page['frameLocator']>;
+import type { FrameLocator as GameFrame, Locator, Page } from 'playwright';
+import { hostControl, labelled } from './host-control.js';
 
 /** How long a game that was handed a save has to ask for a name before its name steps count as done. */
 const SAVED_WAIT_MS = 3_000;
