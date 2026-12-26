@@ -9,17 +9,30 @@ export const SAVE_ELSEWHERE = 'Playing on another device. Progress here stays on
 /** The page the player is looking at is the device they are using. */
 export const inUse = () => typeof document === 'undefined' || document.visibilityState === 'visible';
 
-/** Calls `onUse` whenever the player comes back to this device (page shown, window focused); returns the stop. */
+/**
+ * Calls `onUse` whenever the player comes back to this device (page shown, window focused); returns the stop. Focus
+ * coming back from the game's own frame (a click on the app's Menu after playing) is no return: it would ask for a
+ * second lease beside the one the pause save takes.
+ */
 export function onDeviceUse(onUse: () => void): () => void {
   if (typeof window === 'undefined') return () => undefined;
-  const handler = () => {
-    if (inUse()) onUse();
+  // ponytail: leaving the browser from inside the frame and coming back through the app's own controls is not seen as a
+  // return; a hidden page still is. Poll document.hasFocus() while inFrame if that case shows up.
+  let inFrame = false;
+  // The frame becomes the active element only once the window's blur has run.
+  const onBlur = () => setTimeout(() => (inFrame = document.activeElement instanceof HTMLIFrameElement));
+  const handler = (event: Event) => {
+    const fromFrame = event.type === 'focus' && inFrame;
+    inFrame = false;
+    if (!fromFrame && inUse()) onUse();
   };
   document.addEventListener('visibilitychange', handler);
   window.addEventListener('focus', handler);
+  window.addEventListener('blur', onBlur);
   return () => {
     document.removeEventListener('visibilitychange', handler);
     window.removeEventListener('focus', handler);
+    window.removeEventListener('blur', onBlur);
   };
 }
 

@@ -94,6 +94,29 @@ it('takes the save lease over on the device the player opens or comes back to', 
   }
 });
 
+it('asks for no takeover when the focus only comes back from the game’s own frame', async () => {
+  mocks.start.mockResolvedValue(undefined);
+  showPage('visible');
+  const frame = document.body.appendChild(document.createElement('iframe'));
+  const saves = new PlayerSaves({ userId: 'user_one', gameId: 'game_one', branch: 'main', buildId: 'build_one' });
+  try {
+    await saves.start();
+    expect(mocks.lease).toHaveBeenCalledOnce();
+    frame.focus();
+    window.dispatchEvent(new Event('blur'));
+    await new Promise((resolve) => setTimeout(resolve));
+    window.dispatchEvent(new Event('focus'));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(mocks.lease).toHaveBeenCalledOnce();
+    /* Away from the page and back is a return. */
+    window.dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => expect(mocks.lease).toHaveBeenCalledTimes(2));
+  } finally {
+    saves.dispose();
+    frame.remove();
+  }
+});
+
 it('does not take the lease from the device in use when it opens in a hidden tab', async () => {
   mocks.start.mockResolvedValue(undefined);
   showPage('hidden');
