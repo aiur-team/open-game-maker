@@ -14,7 +14,7 @@ import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js
 import { requireDeviceMatch, type RoomPrincipal } from './device.js';
 import { grantResponse, type RoomGrantResponse } from './grant.js';
 import { createRelayRoom, invalidateRelayRoomUser, relayRoomOptions, revokeRelayRoom } from './client.js';
-import { requireJoinAccess, requirePlayAccess } from './play-access.js';
+import { endLostPlayingRooms, requireJoinAccess, requirePlayAccess } from './play-access.js';
 import { openRoomShare } from './share.js';
 import { seatCount } from './seat-count.js';
 
@@ -114,7 +114,6 @@ export async function createRoom(
         }
       }
       await endLostPlayingRooms(deps, game, principal, existing?.id, nowMs, fetchImpl);
-
       const created = await createRelayRoom(
         deps,
         {
@@ -180,35 +179,6 @@ export async function createRoom(
       options.pauseOnDisconnect === requestedOptions.pauseOnDisconnect &&
       options.rulesetHash === requestedOptions.rulesetHash
     );
-  }
-}
-
-/** The host's other open playing rooms on a replaced build that the relay no longer has: their end was never reported,
- * and each would keep its build open to its players (#4206). A relay that does not answer leaves them as they are. */
-async function endLostPlayingRooms(
-  deps: AppDeps,
-  game: typeof schema.games.$inferSelect,
-  principal: RoomPrincipal,
-  checked: string | undefined,
-  nowMs: number,
-  fetchImpl: typeof fetch,
-): Promise<void> {
-  const open = deps.db
-    .select({ id: schema.rooms.id, buildId: schema.rooms.buildId })
-    .from(schema.rooms)
-    .where(
-      and(
-        eq(schema.rooms.gameId, game.id),
-        eq(schema.rooms.ownerId, principal.userId),
-        eq(schema.rooms.initialPhase, 'playing'),
-        isNull(schema.rooms.endedAt),
-      ),
-    )
-    .all()
-    .filter(({ id, buildId }) => id !== checked && !canStartBuild(deps, game, principal, buildId));
-  for (const { id } of open) {
-    const options = await relayRoomOptions(deps, id, fetchImpl).catch(() => undefined);
-    if (options === null) recordRoomEnded(deps, id, { reason: 'relay_gone', endedAt: new Date(nowMs).toISOString() });
   }
 }
 
@@ -381,7 +351,6 @@ export async function revokeRoomAccess(
   if (!room) throw new HttpError(404, 'room_not_found');
   requireRoomOwner(room, principal);
   if (room.endedAt) throw new HttpError(410, 'room_ended');
-  // Recorded first: the seat also opens the room's build (#4206), even when the relay cannot be told.
   if (input.userId) {
     deps.db
       .update(schema.roomMembers)
