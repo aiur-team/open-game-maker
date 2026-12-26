@@ -1,4 +1,5 @@
 import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildReferences } from '../src/releases/gc.js';
@@ -35,10 +36,11 @@ describe('a room whose end never comes (#4206)', () => {
     expect((await join(friend, await openRoom())).status).toBe(200);
     clock.ago = 25 * HOUR;
     expect((await publish(app, ids.build2)).status).toBe(201);
-    deps.db
-      .update(schema.builds)
-      .set({ createdAt: ago(26 * HOUR) })
-      .run();
+    // Both builds were made before that release, so more than a day ago too.
+    const madeAt = (id: string, createdAt: string) =>
+      deps.db.update(schema.builds).set({ createdAt }).where(eq(schema.builds.id, id)).run();
+    madeAt(ids.build, ago(27 * HOUR));
+    madeAt(ids.build2, ago(26 * HOUR));
     expect(await plays(friend, ids.build)).toEqual(refused);
     expect(buildReferences(deps, ids.build)).not.toContain('open room');
   });

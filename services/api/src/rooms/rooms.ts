@@ -113,6 +113,7 @@ export async function createRoom(
           recordRoomEnded(deps, existing.id, { reason: 'relay_gone', endedAt: new Date(nowMs).toISOString() });
         }
       }
+      await endLostPlayingRooms(deps, input.gameId, principal.userId, nowMs, fetchImpl);
 
       const created = await createRelayRoom(
         deps,
@@ -179,6 +180,33 @@ export async function createRoom(
       options.pauseOnDisconnect === requestedOptions.pauseOnDisconnect &&
       options.rulesetHash === requestedOptions.rulesetHash
     );
+  }
+}
+
+/** The host's other open playing rooms of a game that the relay no longer has: their end was never reported, and each
+ * would keep its build open to its players (#4206). A relay that does not answer leaves them as they are. */
+async function endLostPlayingRooms(
+  deps: AppDeps,
+  gameId: string,
+  ownerId: string,
+  nowMs: number,
+  fetchImpl: typeof fetch,
+): Promise<void> {
+  const open = deps.db
+    .select({ id: schema.rooms.id })
+    .from(schema.rooms)
+    .where(
+      and(
+        eq(schema.rooms.gameId, gameId),
+        eq(schema.rooms.ownerId, ownerId),
+        eq(schema.rooms.initialPhase, 'playing'),
+        isNull(schema.rooms.endedAt),
+      ),
+    )
+    .all();
+  for (const { id } of open) {
+    const options = await relayRoomOptions(deps, id, fetchImpl).catch(() => undefined);
+    if (options === null) recordRoomEnded(deps, id, { reason: 'relay_gone', endedAt: new Date(nowMs).toISOString() });
   }
 }
 
@@ -351,7 +379,7 @@ export async function revokeRoomAccess(
   if (!room) throw new HttpError(404, 'room_not_found');
   requireRoomOwner(room, principal);
   if (room.endedAt) throw new HttpError(410, 'room_ended');
-  await revokeRelayRoom(deps, roomId, input, fetchImpl);
+  // Recorded first: the seat also opens the room's build (#4206), even when the relay cannot be told.
   if (input.userId) {
     deps.db
       .update(schema.roomMembers)
@@ -359,6 +387,7 @@ export async function revokeRoomAccess(
       .where(and(eq(schema.roomMembers.roomId, roomId), eq(schema.roomMembers.userId, input.userId)))
       .run();
   }
+  await revokeRelayRoom(deps, roomId, input, fetchImpl);
 }
 
 export function recordRoomEnded(deps: AppDeps, roomId: string, input: { reason: string; endedAt: string }): void {

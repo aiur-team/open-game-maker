@@ -100,8 +100,14 @@ export function recentlySupersededBuild(deps: AppDeps, gameId: string, buildId: 
   return supersededAt !== undefined && now - supersededAt < SUPERSEDED_BUILD_GRACE_MS;
 }
 
-/** When a newer build replaced one players were served; undefined if none did or the build was revoked. */
-export function buildSupersededAt(deps: AppDeps, gameId: string, buildId: string): number | undefined {
+/** When a newer build replaced one players were served; undefined if none did or the build was revoked. Without
+ * `mainFallback` only a replaced release counts, never a build that was only on main. */
+export function buildSupersededAt(
+  deps: AppDeps,
+  gameId: string,
+  buildId: string,
+  mainFallback = true,
+): number | undefined {
   if (releaseCheck(deps, buildId) === 'failed' || closedByFileGrants(deps.db, buildId)) return undefined;
   const gateOff = !deps.config.artifactReleaseGate;
   const release = deps.sqlite
@@ -135,7 +141,7 @@ export function buildSupersededAt(deps: AppDeps, gameId: string, buildId: string
     .get(gameId, buildId, gateOff ? 1 : 0, failedReleasePrefix, failedReleaseSnapshotPrefix);
   const row =
     release ??
-    (gateOff
+    (gateOff && mainFallback
       ? deps.sqlite
           .prepare<[string, string, number], { superseded_at: string | null }>(
             `
@@ -146,6 +152,8 @@ export function buildSupersededAt(deps: AppDeps, gameId: string, buildId: string
     WHERE g.id = ? AND g.delisted_at IS NULL AND b.status = 'tested' AND b.artifact = 'present'
       AND n.status = 'tested' AND n.artifact = 'present'
       AND NOT (? AND EXISTS (SELECT 1 FROM releases r WHERE r.game_id = g.id AND r.build_id = b.id))
+      AND NOT EXISTS (SELECT 1 FROM releases rb WHERE rb.game_id = g.id AND rb.kind = 'rollback' AND rb.build_id <> b.id
+        AND rb.seq > (SELECT MAX(r.seq) FROM releases r WHERE r.game_id = g.id AND r.build_id = b.id))
   `,
           )
           .get(buildId, gameId, playerBuild(deps, gameId)?.released ? 1 : 0)
