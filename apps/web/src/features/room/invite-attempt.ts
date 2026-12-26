@@ -53,7 +53,7 @@ export async function prepareRoomInvite(options: InviteAttempt): Promise<RoomInv
   const id = created?.roomId ?? roomId!;
   const invitation =
     (created && existing?.invitation) ||
-    (await api<RoomInvite>(`/rooms/${encodeURIComponent(id)}/invites`, { method: 'POST', json: {} }));
+    (await api<RoomInvite>(`/rooms/${encodeURIComponent(id)}/invites?link=short`, { method: 'POST', json: {} }));
   if (!isCurrent()) return undefined;
   if (created && pending.current?.room === created) pending.current.invitation = invitation;
   if (created && (await onRoomCreated?.(created, isCurrent)) === false) return undefined;

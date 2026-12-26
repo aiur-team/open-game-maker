@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { api } from '../../lib/api/client';
 import type { RoomSession, RoomSessionSnapshot } from './session';
-import { RoomMembersControl } from './RoomControls';
+import { JoinRoomControl, RoomMembersControl } from './RoomControls';
 
 vi.mock('../../lib/api/client', () => ({ api: vi.fn() }));
 
@@ -55,4 +56,33 @@ it('lets only the owner kick a member through the relay and revoke route', async
       json: { userId: 'player' },
     }),
   );
+});
+
+function Where() {
+  return <output>{useLocation().pathname}</output>;
+}
+
+it.each([true, false])('opens the page for a room’s code once the game let go (%s)', async (left) => {
+  const onNavigate = vi.fn(async () => left);
+  render(
+    <MemoryRouter initialEntries={['/g/game']}>
+      <JoinRoomControl branchId="main" gameId="game" mode="play" onNavigate={onNavigate} />
+      <Where />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+  await waitFor(() => expect(onNavigate).toHaveBeenCalledOnce());
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(left ? '/join' : '/g/game'));
+});
+
+it.each([
+  ['in a room', '/g/game?room=room-1', 'play'],
+  ['in the editor', '/g/game?mode=edit', 'edit'],
+] as const)('offers no Join %s', (_, path, mode) => {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <JoinRoomControl branchId="main" gameId="game" mode={mode} />
+    </MemoryRouter>,
+  );
+  expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
 });

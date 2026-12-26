@@ -22,7 +22,6 @@
     "raw-colour": 2
   },
   "apps/web/src/app/StudioMenu.tsx": {
-    "own-modal-sheet": 1,
     "own-progress-bar": 4
   },
   "apps/web/src/app/VolumeCircle.tsx": {

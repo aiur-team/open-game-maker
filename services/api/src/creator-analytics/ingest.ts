@@ -65,7 +65,7 @@ function hasSafeProps(props: Record<string, unknown>, releaseId: unknown): boole
   return true;
 }
 
-function validateEvent(raw: unknown): { ok: true; event: PlayEvent } | { ok: false; reason: string } {
+function validateEvent(raw: unknown, maxText: number): { ok: true; event: PlayEvent } | { ok: false; reason: string } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'event_shape' };
   const record = raw as Record<string, unknown>;
   if (Object.keys(record).some((key) => !eventKeys.has(key))) return { ok: false, reason: 'event_key' };
@@ -83,6 +83,8 @@ function validateEvent(raw: unknown): { ok: true; event: PlayEvent } | { ok: fal
   const parsed = eventSchema.safeParse(record);
   if (!parsed.success) return { ok: false, reason: 'invalid_event' };
   const event = parsed.data;
+  if ([event.sessionId, event.scope, event.marker].some((value) => value && value.length > maxText))
+    return { ok: false, reason: 'text_too_long' };
   if (!eventNames.has(event.name)) return { ok: false, reason: 'name' };
   if (event.name === 'attempt_start' && event.scope === undefined) return { ok: false, reason: 'scope' };
   if (event.name === 'attempt_end' && (event.scope === undefined || event.outcome === undefined)) {
@@ -92,14 +94,23 @@ function validateEvent(raw: unknown): { ok: true; event: PlayEvent } | { ok: fal
   return { ok: true, event };
 }
 
-export function ingestPlayEvents(db: Db, userId: string, gameId: string, rawEvents: readonly unknown[]): IngestResult {
+export function checkPlayEvents(rawEvents: readonly unknown[], maxText = Infinity) {
   const reasons: IngestResult['reasons'] = [];
   const accepted: PlayEvent[] = [];
+  const sent: unknown[] = [];
   for (const [index, raw] of rawEvents.entries()) {
-    const result = validateEvent(raw);
-    if (result.ok) accepted.push(result.event);
-    else reasons.push({ index, reason: result.reason });
+    const result = validateEvent(raw, maxText);
+    if (result.ok) {
+      accepted.push(result.event);
+      sent.push(raw);
+    } else reasons.push({ index, reason: result.reason });
   }
+  const result: IngestResult = { accepted: accepted.length, rejected: reasons.length, reasons };
+  return { accepted, sent, result };
+}
+
+export function ingestPlayEvents(db: Db, userId: string, gameId: string, rawEvents: readonly unknown[]): IngestResult {
+  const { accepted, result } = checkPlayEvents(rawEvents);
 
   if (accepted.length > 0) {
     const pseudonym = pseudonymForUser(db, gameId, userId);
@@ -124,7 +135,7 @@ export function ingestPlayEvents(db: Db, userId: string, gameId: string, rawEven
       .run();
   }
 
-  return { accepted: accepted.length, rejected: reasons.length, reasons };
+  return result;
 }
 
 export function deleteUserEvents(db: Db, userId: string): number {

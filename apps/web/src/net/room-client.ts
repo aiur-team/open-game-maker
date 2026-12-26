@@ -309,7 +309,7 @@ export class RoomClient {
       // Once the start arrives, the game owns later match and rematch screens.
       matchLobby: { seats, running, hasStarted: running || this.store.getState().matchLobby?.hasStarted === true },
       matchPause: matchPausedBy
-        ? { by: matchPausedBy, name: matchPauseName || matchPausedBy, resumeAt: matchResumeAt ?? 0 }
+        ? this.pause.fromState(matchPausedBy, matchPauseName || matchPausedBy, matchResumeAt ?? 0)
         : undefined,
     });
     if (matchPausedBy && matchResumeAt) this.pause.schedule(matchResumeAt);

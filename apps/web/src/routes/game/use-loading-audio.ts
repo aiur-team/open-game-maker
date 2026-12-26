@@ -1,4 +1,6 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
+import type { PlayerSettings } from '@ogm/contracts/browser';
+
 import { hostOwnsGameAudio, type GameFrameController, type GameFrameState } from '../../features/editor/frame';
 import { loadSettings } from '../../features/editor/hud/settings';
 import { set as setMusic } from '../../lib/sound';
@@ -23,6 +25,17 @@ type Options = {
   loadingMusicUrl: string | null;
 };
 
+/** The pause menu is there while a game loads, so its Mute silences the loading music too (#3827). */
+function useMuted(): boolean {
+  const [muted, setMuted] = useState(() => loadSettings().mute);
+  useEffect(() => {
+    const sync = (event: Event) => setMuted((event as CustomEvent<PlayerSettings>).detail.mute);
+    window.addEventListener('ogm:player-settings', sync);
+    return () => window.removeEventListener('ogm:player-settings', sync);
+  }, []);
+  return muted;
+}
+
 /** Manage loading music and the handoff to game audio when a frame becomes visible. */
 export function useLoadingAudio({
   holdingList,
@@ -39,6 +52,7 @@ export function useLoadingAudio({
   gameAudioStarted,
   loadingMusicUrl,
 }: Options): void {
+  const muted = useMuted();
   useEffect(() => {
     if (
       holdingList ||
@@ -57,7 +71,7 @@ export function useLoadingAudio({
       setMusic('editor', LOADING_MUSIC_FADE_S);
       return;
     }
-    if (frameState.bridgeState === 'error' || gameAudioStarted) {
+    if (frameState.bridgeState === 'error' || gameAudioStarted || muted) {
       setMusic('off', LOADING_MUSIC_FADE_S);
       return;
     }
@@ -77,6 +91,7 @@ export function useLoadingAudio({
     gameAudioStarted,
     gameShown,
     loadingMusicUrl,
+    muted,
   ]);
   useEffect(() => () => setMusic('off'), []);
   useEffect(() => {

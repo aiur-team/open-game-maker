@@ -61,7 +61,7 @@ it("opens at the chip's kind of asset and sends what is selected to the chat", a
   const onAttachAssets = vi.fn();
   const { sheet, search } = open({ onAttachAssets });
   expect(search.closest('.ab-tools')).not.toBeNull();
-  fireEvent.click(await sheet.findByRole('button', { name: /^Select Dawn/u }));
+  fireEvent.click(await sheet.findByRole('checkbox', { name: /^Select Dawn/u }));
   expect(paths[0]).toEqual(['audio', 'music']);
   fireEvent.click(sheet.getByRole('button', { name: 'Attach to chat' }));
   await waitFor(() => expect(onAttachAssets).toHaveBeenCalledTimes(1));
@@ -75,7 +75,7 @@ it.each([
   [{}, 'Only the owner can chat.'],
 ])('rates as usual, without the chat, while the chat takes no requests (%j, %s)', async (edits, chat) => {
   const { sheet } = open({ onAttachAssets: vi.fn(), ...edits }, chat);
-  fireEvent.click(await sheet.findByRole('button', { name: /^Select Dawn/u }));
+  fireEvent.click(await sheet.findByRole('checkbox', { name: /^Select Dawn/u }));
   expect(sheet.getByRole('button', { name: 'Thumbs down on the selection' })).toBeVisible();
   expect(sheet.getByRole('button', { name: 'Add a note to the selection' })).toBeVisible();
   expect(sheet.queryByRole('button', { name: 'Attach to chat' })).toBeNull();

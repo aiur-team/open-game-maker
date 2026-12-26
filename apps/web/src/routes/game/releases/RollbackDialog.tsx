@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { Release } from '@ogm/contracts/browser';
 
@@ -7,6 +7,9 @@ import { ApiError } from '../../../lib/api/client';
 import { VersioningDialog } from '../versions/VersioningDialog';
 import { refreshReleaseData, rollbackRelease, useRollbackPreview } from './api';
 import { releaseErrorMessage } from './rules';
+
+/** Longer than a double press: the answer can appear right where "Roll back" was pressed. */
+const DOUBLE_PRESS_MS = 600;
 
 export function RollbackDialog({
   gameId,
@@ -20,8 +23,14 @@ export function RollbackDialog({
   onClose(): void;
 }) {
   const preview = useRollbackPreview(gameId, release.id);
+  const [justOpened, setJustOpened] = useState(true);
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState<string>();
+
+  useEffect(() => {
+    const timer = setTimeout(() => setJustOpened(false), DOUBLE_PRESS_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   const confirm = async () => {
     if (preview.data === undefined) return;
@@ -57,7 +66,12 @@ export function RollbackDialog({
         <GlassButton disabled={busy} onClick={onClose}>
           Cancel
         </GlassButton>
-        <GlassButton tone="go" size="lg" disabled={preview.data === undefined || busy} onClick={() => void confirm()}>
+        <GlassButton
+          tone="go"
+          size="lg"
+          disabled={preview.data === undefined || justOpened || busy}
+          onClick={() => void confirm()}
+        >
           {busy ? 'Rolling back…' : `Roll back to ${release.version}`}
         </GlassButton>
       </div>

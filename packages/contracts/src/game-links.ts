@@ -56,6 +56,16 @@ export function gamePlayPath(slug: string): string {
   return `${gamePath(slug)}/play`;
 }
 
+/** A room of this game, by its short code. */
+export function gameJoinPath(slug: string, code: string): string {
+  return `${gamePath(slug)}/join/${code}`;
+}
+
+/** One build of this game, by its short code. */
+export function gameBuildPath(slug: string, code: string): string {
+  return `${gamePath(slug)}/build/${code}`;
+}
+
 export function reviewPath(slug: string, number: number): string {
   return `${gamePath(slug)}/review/${number}`;
 }

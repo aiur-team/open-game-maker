@@ -28,7 +28,7 @@ export function useNewGameAssetChoices() {
     return result;
   }, [preferences]);
   const visualWants = useMemo(() => {
-    const wanted = new Map(assetPicks.map((item) => [item.id, item]));
+    const wanted = new Map(assetPicks.filter(({ categoryPath }) => !categoryPath).map((item) => [item.id, item]));
     for (const item of Object.values(assetRatings)) {
       if (item.categoryPath) continue;
       if (item.kind === 'want') wanted.set(item.id, item);

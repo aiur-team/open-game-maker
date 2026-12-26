@@ -106,3 +106,12 @@ export async function request(
 export function waitingOutRestarts(notify: (line: string) => void): typeof request {
   return (url, init) => request(url, init, { refusedWaitMs: REFUSED_WAIT_MS, notify });
 }
+
+/** The link that opens the published build. An API from before the short links answers without `buildPath`. */
+export function playLink(appOrigin: string | undefined, gameId: string, answer: Record<string, unknown>): string {
+  const path =
+    typeof answer.buildPath === 'string'
+      ? answer.buildPath
+      : `/g/${encodeURIComponent(gameId)}?build=${encodeURIComponent(String(answer.buildId ?? ''))}`;
+  return `${appOrigin?.replace(/\/+$/, '') ?? ''}${path}`;
+}

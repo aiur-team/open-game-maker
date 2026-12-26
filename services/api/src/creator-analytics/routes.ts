@@ -8,10 +8,18 @@ import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
-import { parseBody, parseQuery } from '../app/validate.js';
+import { parseQuery } from '../app/validate.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
 import { findVisibleGame, getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
-import { ingestPlayEvents } from './ingest.js';
+import {
+  intakeBody,
+  MAX_PLAY_BYTES,
+  MAX_PLAY_SESSIONS,
+  MAX_PLAY_TEXT,
+  PLAY_BATCHES_PER_MINUTE,
+} from '../prod-intake/limits.js';
+import { keepForStudio } from '../prod-intake/store.js';
+import { checkPlayEvents, ingestPlayEvents } from './ingest.js';
 import { queryAttempts, queryFunnel, queryOverview, queryReleases, type AnalyticsRange } from './query.js';
 
 export const prefix = '/api/v1';
@@ -28,6 +36,13 @@ const rangeQuery = z.object({
     .optional(),
 });
 const limiters = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
+
+const gameLimiters = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
+function perGame(deps: AppDeps) {
+  const limiter = gameLimiters.get(deps) ?? createRateLimiter(PLAY_BATCHES_PER_MINUTE, 60_000);
+  gameLimiters.set(deps, limiter);
+  return limiter;
+}
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 
@@ -79,15 +94,23 @@ function sessionIdForRateLimit(event: unknown): string {
 const routes = new Hono<ApiBindings>()
   .post('/games/:gameId/play-events', async (c) => {
     const { principal, game } = playableGame(c);
-    const body = await parseBody(c, playEventsBody);
+    const { db, config } = c.get('deps');
+    // Before the body is read and before any session is counted.
+    if (config.production && !perGame(c.get('deps'))(`${principal.userId}:${game.id}`))
+      throw new HttpError(429, 'rate_limited');
+    const body = await intakeBody(c, playEventsBody, MAX_PLAY_BYTES);
     if (body.events.length > 200) throw new HttpError(413, 'too_many_events');
     const limiter = limiters.get(c.get('deps')) ?? createRateLimiter(5, 60_000);
     limiters.set(c.get('deps'), limiter);
     const sessions = new Set(body.events.map(sessionIdForRateLimit));
+    if (config.production && sessions.size > MAX_PLAY_SESSIONS) throw new HttpError(429, 'rate_limited');
     for (const sessionId of sessions) {
       if (!limiter(`${principal.userId}:${game.id}:${sessionId}`)) throw new HttpError(429, 'rate_limited');
     }
-    return c.json(ingestPlayEvents(c.get('deps').db, principal.userId, game.id, body.events), 202);
+    if (!config.production) return c.json(ingestPlayEvents(db, principal.userId, game.id, body.events), 202);
+    const { sent, result } = checkPlayEvents(body.events, MAX_PLAY_TEXT);
+    keepForStudio(db, 'play', principal.userId, game.id, sent);
+    return c.json(result, 202);
   })
   .get('/games/:gameId/analytics/overview', (c) => {
     const game = ownedGame(c);

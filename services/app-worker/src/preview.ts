@@ -36,7 +36,8 @@ const CACHE_LIMIT = 512;
 
 const GAME_PATH = /^\/g\/([^/]+)(?:\/play)?\/?$/u;
 const PLAY_PATH = /^\/play\/([^/]+)\/?$/u;
-const JOIN_PATH = /^\/join\/([^/]+)\/?$/u;
+const BUILD_PATH = /^\/([^/]+)\/build\/[^/]+\/?$/u;
+const JOIN_PATH = /^\/(?:[^/]+\/)?join\/([^/]+)\/?$/u;
 const WELCOME_PATH = /^\/welcome\/?$/u;
 
 const STRIP_PROPERTY = /^(?:og:title|og:type|og:url|og:image(?::.*)?|og:video(?::.*)?)$/iu;
@@ -81,7 +82,8 @@ export function matchPreview(url: URL): PreviewLookup | undefined {
     const id = decodeSegment(game, 128);
     return id && id !== 'showcase' ? { kind: 'game', id } : undefined;
   }
-  const play = PLAY_PATH.exec(url.pathname)?.[1];
+  // A build shows its game's card.
+  const play = (PLAY_PATH.exec(url.pathname) ?? BUILD_PATH.exec(url.pathname))?.[1];
   if (play) {
     const ref = decodeSegment(play, 128);
     return ref ? { kind: 'play', ref } : undefined;

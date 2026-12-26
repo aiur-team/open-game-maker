@@ -24,6 +24,8 @@ type Draft = {
 export type SavedRating = { vote?: AssetBrowserVote; note?: string };
 /** What the game did not take: only the note of some assets, and all about others, which have left the catalogue. */
 export type Refused = { notes: readonly string[]; assets: readonly string[] };
+/** How far a delivery came, for when the rest of it fails. */
+export type Delivered = { saved: string[]; notes: string[]; assets: string[] };
 
 const empty: Draft = { reviews: {} };
 // Unsent thumbs and notes outlive the browser they were given in, which closes with its sheet or drawer.
@@ -53,6 +55,18 @@ function takenBack(before: LocalReview | undefined, inGame: SavedRating, sending
 }
 
 const waiting = (reviews: Reviews) => Object.values(reviews).filter((review) => review.pending);
+
+/** Sent reviews stay for display, but only pending ones count and ride along with later picks. */
+function settle(current: Reviews, sent: readonly LocalReview[], refused: Refused): Reviews {
+  const reviews = { ...current };
+  for (const review of sent) {
+    const { id } = review.item;
+    if (reviews[id] !== review) continue;
+    if (refused.assets.includes(id)) delete reviews[id];
+    else reviews[id] = { ...review, note: refused.notes.includes(id) ? '' : review.note, pending: false };
+  }
+  return reviews;
+}
 
 type Options = {
   draftKey: string;
@@ -128,30 +142,35 @@ export function useLocalReviews({ draftKey, limit, saved, hasGame }: Options) {
     return review?.pending ? { ...item, review: review.vote, note: review.note, ratedIn: draftKey } : item;
   };
 
-  /** Hands the unsent reviews to `deliver`. They stay unsent when that fails. */
-  async function send(deliver: (batch: readonly LocalReview[]) => Promise<Refused>) {
+  /** Hands the unsent reviews to `deliver`. When that fails, all but what it says was delivered stay unsent. */
+  async function send(deliver: (batch: readonly LocalReview[], delivered: Delivered) => Promise<Refused>) {
     const draft = read();
     const batch = waiting(draft.reviews);
     if (draft.sending || !batch.length) return 'idle' as const;
     write({ reviews: draft.reviews, sending: new Set(batch.map(({ item }) => item.id)) });
-    let refused: Refused;
+    const delivered: Delivered = { saved: [], notes: [], assets: [] };
     try {
-      refused = await deliver(batch);
+      const refused = await deliver(batch, delivered);
+      write({ reviews: settle(read().reviews, batch, refused) });
+      return 'sent' as const;
     } catch {
-      write({ reviews: read().reviews, failed: true });
+      const done = new Set([...delivered.saved, ...delivered.assets]);
+      const sent = batch.filter(({ item }) => done.has(item.id));
+      write({ reviews: settle(read().reviews, sent, delivered), failed: true });
       return 'failed' as const;
     }
-    // Sent reviews stay for display, but only pending ones count and ride along with later picks.
-    const reviews = { ...read().reviews };
-    for (const review of batch) {
-      const { id } = review.item;
-      if (reviews[id] !== review) continue;
-      if (refused.assets.includes(id)) delete reviews[id];
-      else reviews[id] = { ...review, note: refused.notes.includes(id) ? '' : review.note, pending: false };
-    }
-    write({ reviews });
-    return 'sent' as const;
   }
+  const isPending = (id: string) => !!read().reviews[id]?.pending;
 
-  return { reviews, pending: waiting(reviews), sending: !!sending, failed: !!failed, apply, forget, withReview, send };
+  return {
+    reviews,
+    pending: waiting(reviews),
+    sending: !!sending,
+    failed: !!failed,
+    apply,
+    forget,
+    isPending,
+    withReview,
+    send,
+  };
 }
