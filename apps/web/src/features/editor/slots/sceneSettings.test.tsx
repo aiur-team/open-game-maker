@@ -21,6 +21,7 @@ import {
 } from '../scenes/scene-work';
 import { renderEditor } from '../shell/shell.testing';
 import SceneSettings from './sceneSettings';
+import Settings from './settings';
 
 const map: EditorCategory = {
   id: 'map',
@@ -149,4 +150,15 @@ it('says so when the scene is gone', async () => {
   renderEditor({ categories: [map], slots: { sceneSettings: SceneSettings }, editorSearch: 'scene=hall' });
   fireEvent.click(button('Settings'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not read the scene');
+});
+
+it('offers the asset search in the header, as on the boards', async () => {
+  await openSettings();
+  expect(screen.getByRole('button', { name: 'Search assets' })).toBeVisible();
+});
+
+it('offers it in the Map’s own settings too', async () => {
+  renderEditor({ categories: [{ ...map, settings: { controls: [] } }], slots: { settings: Settings } });
+  fireEvent.click(button('Settings'));
+  expect(await screen.findByRole('button', { name: 'Search assets' })).toBeVisible();
 });

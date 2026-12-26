@@ -20,6 +20,7 @@ import {
   type SceneWork,
 } from '../scenes/scene-work';
 import { TryScene } from '../scenes/TryScene';
+import { SearchAssets } from '../SearchAssets';
 import { useEditorShell, usePanelTrail } from '../shell';
 import '../scenes/scene-panel.css';
 
@@ -66,6 +67,7 @@ function Settings({ category, scene }: { category: EditorCategory; scene: Listed
 
   return (
     <div className="set">
+      <SearchAssets path={[]} />
       <GlassInput
         aria-label="Scene name"
         placeholder="Scene name"
