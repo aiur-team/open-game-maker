@@ -148,9 +148,15 @@ it('knows from its welcome whether the match it left still runs', async () => {
   await friend.cut();
   expect(await back()).toBe(room.state.epoch);
 
+  const leftAt = Date.now();
   await friend.cut();
-  // The host goes on without him, which he may after ten seconds.
-  await vi.waitFor(() => expect(host.store.getState().matchAway?.voters).toHaveLength(1), 5_000);
+  // The host goes on without him, which he may after ten seconds. His page can still show the first absence, and a vote
+  // about that one does not count: `opensAt` tells the two apart.
+  await vi.waitFor(() => {
+    const away = host.store.getState().matchAway;
+    expect(away?.voters).toHaveLength(1);
+    expect(away?.opensAt).toBeGreaterThanOrEqual(leftAt + 10_000);
+  }, 5_000);
   const now = Date.now.bind(Date);
   vi.spyOn(Date, 'now').mockImplementation(() => now() + 11_000);
   host.client.send({ t: 'match.away.vote', epoch: room.state.epoch, yes: true });
