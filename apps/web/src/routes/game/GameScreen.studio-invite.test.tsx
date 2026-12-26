@@ -20,7 +20,9 @@ vi.mock('../../features/build-chat/jobs', async (importOriginal) => ({
   useMyJobs: () => ({ jobs: [], active: [], games: [{ id: 'game', title: 'Game', ownerId: 'owner' }] }),
   setJobPaused: vi.fn(),
 }));
-vi.mock('../../features/worker-builds/useWorkers', () => ({ useWorkers: () => ({ workers: [], feeds: [] }) }));
+vi.mock('../../features/worker-builds/useWorkers', () => ({
+  useWorkers: () => ({ workers: [], feeds: [], failed: [] }),
+}));
 vi.mock('../../features/worker-builds/useAdminReviewGames', () => ({
   useAdminReviewGames: () => ({ data: undefined, isError: false, isLoading: false }),
 }));
@@ -64,7 +66,7 @@ function mockRoomRequests() {
     'fetch',
     vi.fn(async (url: string) => {
       if (url === '/api/v1/games/game/rooms') return Response.json(created);
-      if (url === '/api/v1/rooms/room-1/invites')
+      if (url === '/api/v1/rooms/room-1/invites?link=short')
         return Response.json({ url: 'https://maker.test/join/one', code: '0123' });
       return Response.json({});
     }),

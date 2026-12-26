@@ -60,7 +60,9 @@ carries it to the canvas and the export. Building from an exported design is [gm
   detail preview.
 - Every asset view is the shared `AssetBrowser` and follows Kevin's 2026-12-21 rules: rows fill the width, never a fixed
   column count (`asset-view-columns`); filter and sort are separate controls with the same choices at every size
-  (`asset-filter-sort`); one control selects a whole album, category or filtered list (`asset-select-all`); colour marks
+  (`asset-filter-sort`); a picture goes into a category or opens an asset, the corner button reviews either, and bulk
+  select turns the corners into checkboxes that work across categories (`asset-open-review-bulk`); in it, one control
+  selects a whole album, category or filtered list (`asset-select-all`); colour marks
   only a chosen thumb (`asset-selection-thumbs`); the rating totals open a list to edit them (`asset-ratings-list`);
   audio without a cover gets a varied gradient design (`asset-audio-art`).
 - Icons in circle buttons are always centred (Kevin, 2026-12-08), by construction: use `GlassOrb` (or a class listed in

@@ -329,11 +329,12 @@ Use `gm.net.primarySeat` to identify the room's elected primary: the editor's `r
 Before a match it is `null` when no connected seat is eligible. During a match it retains the room's last elected
 primary until the room elects another; `onSeats` fires when that primary changes.
 
-Games can request a room with `await gm.net.createRoom(maxPlayers)`, which returns a single-use invitation URL, or
-accept one with `await gm.net.joinRoom(invite)`. The host authenticates both operations and keeps the room grant out
+Games can request a room with `await gm.net.createRoom(maxPlayers)`, which returns its link, `<app>/<game>/join/<code>`:
+show the six-character code for a player to read out, and copy the link. `await gm.net.joinRoom(invite)` takes a link or
+a code as the player typed it. The host authenticates both operations and keeps the room grant out
 of the game. `gm.net.inRoom` reports whether a room is attached; call `await gm.net.leaveRoom()` to leave. Requests
-reject on failure, disposal or timeout; the invitation is a bearer capability and should only
-be shared with the intended player.
+reject on failure, disposal or timeout. The code lets any signed-in player who may play the game into the room until it
+ends, so share it only with the intended players.
 
 A per-seat manifest must implement `MultiplayerHooksV2`: `capture({ seat })` returns that seat's owned slice and
 `capture({})` the shared one, `restore(snapshot)` applies exactly the slice it is given, and `digest()` returns

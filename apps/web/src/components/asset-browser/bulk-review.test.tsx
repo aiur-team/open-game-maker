@@ -51,7 +51,7 @@ it('shows the whole asset in its review window', { timeout: 30_000 }, async () =
 it('reviews a selection with a note in one window and folds it into the totals', { timeout: 30_000 }, async () => {
   openDrawer({ categories: [], assets: ['Knight', 'Mage', 'Archer'].map(tile) });
   for (const name of ['Knight', 'Mage'])
-    fireEvent.click(await screen.findByRole('button', { name: `Select ${name}` }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: `Select ${name}` }, { timeout: 5000 }));
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
 
   const dialog = screen.getByRole('dialog', { name: '2 selected' });
@@ -75,7 +75,7 @@ it('rates a selection from its bar, and has one check for that and for the chat'
   const onAttach = vi.fn();
   openDrawer({ categories: [], assets: ['Knight', 'Mage', 'Archer'].map(tile) }, onAttach);
   for (const name of ['Knight', 'Mage'])
-    fireEvent.click(await screen.findByRole('button', { name: `Select ${name}` }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: `Select ${name}` }, { timeout: 5000 }));
   const bar = within(screen.getByRole('group', { name: 'Asset selection' }));
   expect(bar.getByRole('button', { name: 'Attach to chat' })).toBeEnabled();
   fireEvent.click(bar.getByRole('button', { name: 'Thumbs up on the selection' }));
@@ -85,7 +85,7 @@ it('rates a selection from its bar, and has one check for that and for the chat'
   expect(screen.getByRole('button', { name: 'Review Knight, thumbs up' })).toBeVisible();
   expect(onAttach).not.toHaveBeenCalled();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Select Archer' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Archer' }));
   fireEvent.click(screen.getByRole('button', { name: 'Attach to chat' }));
   await waitFor(() => expect(onAttach).toHaveBeenCalledOnce());
   expect(onAttach.mock.calls[0]![0]).toEqual([
@@ -98,7 +98,7 @@ it('rates a selection from its bar, and has one check for that and for the chat'
 it('keeps the bulk selection while reviewing a separate asset', { timeout: 30_000 }, async () => {
   openDrawer({ categories: [], assets: ['Knight', 'Mage', 'Archer'].map(tile) });
   for (const name of ['Knight', 'Mage'])
-    fireEvent.click(await screen.findByRole('button', { name: `Select ${name}` }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: `Select ${name}` }, { timeout: 5000 }));
   fireEvent.click(screen.getByRole('button', { name: 'Review Archer' }));
   const review = within(screen.getByRole('dialog', { name: 'Archer' }));
   fireEvent.click(review.getByRole('button', { name: 'Thumbs up' }));
@@ -106,8 +106,8 @@ it('keeps the bulk selection while reviewing a separate asset', { timeout: 30_00
   fireEvent.click(review.getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   for (const name of ['Knight', 'Mage'])
-    expect(screen.getByRole('button', { name: `Select ${name}` })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('button', { name: 'Select Archer' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('checkbox', { name: `Select ${name}` })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('checkbox', { name: 'Select Archer' })).toHaveAttribute('aria-checked', 'false');
   expect(screen.getByRole('button', { name: 'Review Archer, thumbs up, has a note' })).toBeVisible();
   expect(screen.queryByRole('button', { name: /Details for/ })).toBeNull();
 });

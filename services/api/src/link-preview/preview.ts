@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
+import { readRoomCode } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { eq } from 'drizzle-orm';
@@ -9,7 +10,7 @@ import { eq } from 'drizzle-orm';
 import { appPageOrigin } from '../app/browser-origins.js';
 import { sameSecret } from '../app/internal-auth.js';
 import type { AppDeps } from '../app/types.js';
-import type { createRateLimiter } from '../auth/rate-limit.js';
+import { createRateLimiter } from '../auth/rate-limit.js';
 import { ensureSocialImage } from '../builds/display-images.js';
 import type { GameRow } from '../games/games.js';
 import { gameMediaBuilds } from '../games/media.js';
@@ -29,7 +30,6 @@ export type LinkPreview = {
 
 const FILE_NAME = /^[0-9a-f]{64}\.(?:jpg|png)$/u;
 const TOKEN_PART = /^[A-Za-z0-9_-]{1,512}$/u;
-const ROOM_CODE = /^\d{4}$/u;
 
 export function isPublicPreviewGame(game: GameRow): boolean {
   return game.delistedAt === null && !game.test && game.visibility === 'listed' && game.releaseState === 'released';
@@ -94,7 +94,7 @@ async function resolvePreviewImage(
     return undefined;
   }
   if (!(await isComplete(directory))) return undefined;
-  const relative = await ensureSocialImage(directory);
+  const relative = await ensureSocialImage(directory, deps.config.gamesRoot);
   if (!relative) return undefined;
   const file = basename(relative);
   const gamesCdnOrigin = deps.config.gamesCdnOrigin;
@@ -184,23 +184,38 @@ function isValidCode(code: string | undefined): code is string {
   return true;
 }
 
+/** Wrong room codes in an hour: ten from one address, and a hundred from all, since anybody may ask for a preview. */
+export function createPreviewGuesses() {
+  const address = createRateLimiter(10);
+  const everybody = createRateLimiter(100);
+  return {
+    spent: (ip: string): boolean => address.spent(ip) || everybody.spent('all'),
+    count(ip: string): void {
+      address(ip);
+      everybody('all');
+    },
+  };
+}
+export type PreviewGuesses = ReturnType<typeof createPreviewGuesses>;
+
 export async function resolveInvitePreview(
   deps: AppDeps,
   code: string | undefined,
   surface: PreviewSurface,
   ip: string,
-  codeLimiter: ReturnType<typeof createRateLimiter>,
+  guesses: PreviewGuesses,
   request: Request,
   nowMs = Date.now(),
 ): Promise<LinkPreview | null> {
   if (!isValidCode(code)) return null;
   let resolved: { kind: 'play' | 'room'; game: GameRow } | null;
-  if (ROOM_CODE.test(code)) {
-    if (surface !== 'join' || codeLimiter.spent(ip)) return null;
-    const invitation = deps.db.select().from(schema.invitations).where(eq(schema.invitations.roomCode, code)).get();
+  const roomCode = readRoomCode(code);
+  if (roomCode) {
+    if (surface !== 'join' || guesses.spent(ip)) return null;
+    const invitation = deps.db.select().from(schema.invitations).where(eq(schema.invitations.roomCode, roomCode)).get();
     resolved = validInvitationGame(deps, invitation, surface, nowMs);
     if (!resolved) {
-      codeLimiter(ip);
+      guesses.count(ip);
       return null;
     }
   } else {

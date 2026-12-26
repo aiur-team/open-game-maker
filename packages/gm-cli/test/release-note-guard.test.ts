@@ -186,3 +186,20 @@ it('allows an executor core bump limited to generated core pins', () => {
     expect.stringContaining('games/cellar/release-notes/<ticket>.json'),
   );
 });
+
+it('accepts a ticket’s numbered note, and no other ticket’s', () => {
+  const { write, note, check } = repoFixture();
+  write('games/cellar/src/main.ts');
+  note('cellar', '420-4');
+  expect(check()).toEqual([expect.stringContaining('games/cellar/release-notes/42.json')]);
+  note('cellar', '42-4');
+  expect(check()).toEqual([]);
+});
+
+it('names the file and the limit for a note that is too long', () => {
+  const { note, check } = repoFixture();
+  note('cellar', '42', JSON.stringify({ impact: 'patch', text: 'a'.repeat(241) }));
+  expect(check()).toEqual([
+    expect.stringContaining('games/cellar/release-notes/42.json: text is 241 characters, the limit is 240.'),
+  ]);
+});

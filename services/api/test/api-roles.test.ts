@@ -70,7 +70,9 @@ describe('API roles', () => {
       'accounts',
       'achievements',
       'admin',
+      'analytics',
       'auth',
+      'creator-analytics',
       'credits',
       'devices',
       'game-access',
@@ -89,6 +91,7 @@ describe('API roles', () => {
       'reports',
       'rooms',
       'saves',
+      'telemetry',
       'users',
     ]);
     const prodOnly = Object.entries(contextRoles).filter(([, roles]) => !roles.includes('studio'));

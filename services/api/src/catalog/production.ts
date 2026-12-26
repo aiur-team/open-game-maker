@@ -4,6 +4,7 @@ import { atlasDatabasePath, warmAtlasCounts } from '@ogm/asset-cards';
 import { loadEnv } from '@ogm/config';
 
 import { catalogCache } from './cache.js';
+import { warmThumbnailList } from './taxonomy-thumbnails.js';
 
 const env = loadEnv('api', { OGM_ASSETS_ROOT: { kind: 'path', required: false } });
 const cachedCatalog = catalogCache(env.OGM_ASSETS_ROOT);
@@ -24,8 +25,10 @@ export async function productionCatalog() {
   }
 }
 
-// Open the published catalogue and warm Atlas counts during startup. The API leaves both files untouched.
-void cachedCatalog();
+// Open the published catalogue, ready its style list and warm Atlas counts at startup. All files stay untouched.
+void cachedCatalog()
+  .then((catalog) => (env.OGM_ASSETS_ROOT ? warmThumbnailList(env.OGM_ASSETS_ROOT, catalog) : undefined))
+  .catch(() => {});
 if (env.OGM_ASSETS_ROOT) {
   void realpath(env.OGM_ASSETS_ROOT)
     .then(async (root) => {

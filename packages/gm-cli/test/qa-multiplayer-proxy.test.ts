@@ -12,6 +12,9 @@ it('uses the selected preview origin for invitations issued with a public origin
   expect(inviteOnOrigin('https://makeopen.games/join/abc_123', 'http://127.0.0.1:4317')).toBe(
     'http://127.0.0.1:4317/join/abc_123',
   );
+  expect(inviteOnOrigin('https://makeopen.games/castle-game/join/12bc34', 'http://127.0.0.1:4317')).toBe(
+    'http://127.0.0.1:4317/castle-game/join/12bc34',
+  );
   expect(() => inviteOnOrigin('https://makeopen.games/join/abc?x=1', 'http://127.0.0.1:4317')).toThrow();
 });
 

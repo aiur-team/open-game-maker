@@ -10,7 +10,8 @@ export type Env = {
 const PROXIED = /^\/(?:api|auth)\//u;
 
 // Game bytes, media and blobs come from the asset origin (#3305); one that reaches this host fails loudly.
-const BYTES = /^\/(?:blobs|api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes|media|blob))\//u;
+// Not all of `/blobs/`: a game may have that name, and its links start with it (#3969).
+const BYTES = /^\/(?:blobs\/sha256|api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes|media|blob))\//u;
 
 // The folders public/_headers marks immutable. A stale tab that asks for a file of an older build must get a 404: the
 // app page would run as code, and the browser would keep it for a year.

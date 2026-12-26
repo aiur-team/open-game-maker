@@ -53,7 +53,7 @@ async function seated(page: QaPage, game: Game, room: string) {
 export function inviteOnOrigin(raw: unknown, origin: string): string {
   if (typeof raw !== 'string') throw new RoomFailure('invalid room invite');
   const source = new URL(raw);
-  if (!/^\/join\/[A-Za-z0-9_-]+$/u.test(source.pathname) || source.search || source.hash)
+  if (!/^\/(?:[a-z0-9-]+\/)?join\/[A-Za-z0-9_-]+$/u.test(source.pathname) || source.search || source.hash)
     throw new RoomFailure('invalid room invite');
   return new URL(source.pathname, origin).href;
 }
@@ -116,23 +116,52 @@ export type RoomOptions = Seating & {
   code?: string;
   /** Hand the code of the room created here to the players on another machine. */
   share?(code: string): void;
+  /** Hears each step of the setup as it begins, so a failed run can say where it stopped. */
+  step?(name: string): void;
 };
 
 /** The host creates a room in the app and the other player opens its invite. The game then deals both its default mode. */
-async function joinByInvite([host, peer]: QaPage[], origin: string, game: Game): Promise<void> {
+async function joinByInvite(
+  [host, peer]: QaPage[],
+  origin: string,
+  game: Game,
+  step: (name: string) => void,
+): Promise<void> {
+  step('create the room');
   const { room, link } = await createRoom(host!, origin, game);
+  step('open the invite');
   const response = await peer!.goto(link, { waitUntil: 'domcontentloaded', timeout: TIMEOUT });
   if (!response?.ok()) throw new RoomFailure('room invite did not open');
+  step('seat both players');
   await Promise.all([host!, peer!].map((page) => seated(page, game, room)));
+  step('close the invite');
   // Entering the room can dismiss the Invite dialog before either player is seated.
   const closeInvite = host!
     .getByRole('dialog', { name: 'Invite', exact: true })
     .getByRole('button', { name: 'Close', exact: true });
   if (await closeInvite.isVisible()) await closeInvite.click();
+  step('resume from the menu');
+  /* The invite is reached through the game menu, which pauses the room for both seats while it stays open. */
+  const resume = host!.getByRole('button', { name: 'Resume', exact: true });
+  if (!(await resume.isVisible())) return;
+  await resume.click();
+  await resume.waitFor({ state: 'hidden' });
 }
 
 export async function joinMultiplayerRoom(pages: QaPage[], options: RoomOptions): Promise<Game> {
-  const { origin, slug, accountDomain, journey, roles, players, first, code, share = () => {} } = options;
+  const {
+    origin,
+    slug,
+    accountDomain,
+    journey,
+    roles,
+    players,
+    first,
+    code,
+    share = () => {},
+    step = () => {},
+  } = options;
+  step('check the accounts');
   const found = await Promise.all(
     pages.map((page, index) => identity(page, origin, slug, roles[index]!, accountDomain)),
   );
@@ -140,12 +169,14 @@ export async function joinMultiplayerRoom(pages: QaPage[], options: RoomOptions)
   if (new Set(found.map(({ user }) => user)).size !== pages.length || found.some((one) => one.game.id !== game.id))
     throw new RoomFailure('distinct QA accounts and one game are required');
   if (journey.enter) {
+    step('enter the room');
     await journey.enter(pages, { url: playUrl(origin, game), first, share, ...(code ? { code } : {}) });
     await pages[0]!.waitForURL((url) => url.searchParams.has('room'));
     const room = new URL(pages[0]!.url()).searchParams.get('room');
     await Promise.all(pages.map((page) => page.waitForURL((url) => url.searchParams.get('room') === room)));
-  } else if (players === 2 && pages.length === 2) await joinByInvite(pages, origin, game);
+  } else if (players === 2 && pages.length === 2) await joinByInvite(pages, origin, game, step);
   else throw new RoomFailure('this journey seats only two players on one machine');
+  step('ready and start');
   await startMatch(pages, game, journey, options);
   return game;
 }

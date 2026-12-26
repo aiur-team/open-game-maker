@@ -80,6 +80,8 @@ async function checkKeyboard(page: Page, size: Size, kind: KeyboardKind, hasTouc
     await page.evaluate((numeric) => {
       const input = document.createElement(numeric ? 'input' : 'textarea');
       input.id = 'keyboard-test-field';
+      /* A bare field is wider than a small phone in large text, and would widen the page under the keyboard. */
+      input.style.maxWidth = '100%';
       if (numeric) input.inputMode = 'numeric';
       document.body.append(input);
     }, kind === 'numeric');

@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 
-import { ChatPostBody, ChatSinceQuery, type ChatMessagesPage } from '@ogm/contracts';
+import { ChatPostBody, ChatSinceQuery, Id, type ChatMessagesPage } from '@ogm/contracts';
 import { resourceOrigin } from '../app/browser-origins.js';
 import { HttpError } from '../app/errors.js';
 import { aiurOff } from '../app/aiur-switch.js';
@@ -26,6 +26,7 @@ import { loadOutboxHandlers } from './outbox-handlers.js';
 import { createOutboxRelay } from './outbox-relay.js';
 import { createProgressPoller } from './progress-poller.js';
 import {
+  getChatRow,
   insertChatRow,
   latestSequence,
   listSince,
@@ -146,6 +147,15 @@ function allow(window: Map<string, number[]>, key: string, limit: number, now = 
   recent.push(now);
   window.set(key, recent);
   return true;
+}
+
+/** The app's own key for a message, so that sending it again is not a second message (#3890). */
+function messageIdFrom(c: Context<ApiBindings>): string {
+  const key = c.req.header('idempotency-key');
+  if (key === undefined) return newMessageId();
+  const id = Id.safeParse(`m_${key}`);
+  if (!id.success) throw new HttpError(400, 'invalid_request');
+  return id.data;
 }
 
 // Creator rows carry their attachments; other rows never do, so they skip the lookup.
@@ -289,6 +299,13 @@ export default new Hono<ApiBindings>()
     const body = await parseBody(c, ChatPostBody);
     const deps = c.get('deps');
     const runtime = getChatRuntime(deps);
+    const id = messageIdFrom(c);
+    const known = getChatRow(deps.sqlite, id);
+    if (known) {
+      // Sent again because the answer got lost. It is stored and on its way already.
+      if (known.jobId !== job.jobId || known.actor !== 'creator') throw new HttpError(409, 'message_exists');
+      return c.json(await messageOf(deps, known, resourceOrigin(deps.config, c.req.raw)));
+    }
     if (!allow(runtime.posts, job.jobId, POSTS_PER_MINUTE)) throw new HttpError(429, 'rate_limited');
     const principal = requirePrincipal(c, ['user']);
     const { userId } = principal;
@@ -300,7 +317,6 @@ export default new Hono<ApiBindings>()
     const { row, attachments } = deps.sqlite.transaction(() => {
       requireDraftChatOpen(deps.db, job.jobId);
       guardExternalChat(deps.db, job.jobId);
-      const id = newMessageId();
       const attached =
         body.attachments === undefined
           ? []

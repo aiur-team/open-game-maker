@@ -10,6 +10,7 @@ import { canAccessDraft } from './grants.js';
 import { authContextFor } from '../auth/routes.js';
 import { isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
 import { currentPublishedBuild, publishedBuilds, recentlySupersededBuild } from './published.js';
+import { roomHoldsBuild } from '../rooms/room-build.js';
 
 type GrantOptions = { existingFrame?: boolean; snapshotId?: string | undefined };
 
@@ -69,7 +70,8 @@ export async function authorizedGrantRole(
         ? isPlayableSnapshotBuild(deps, latest.id, buildId, options.snapshotId)
         : currentPublishedBuild(deps, latest.id) === buildId ||
           publishedBuilds(deps).some((item) => item.game_id === latest.id && item.build_id === buildId) ||
-          (options.existingFrame === true && recentlySupersededBuild(deps, latest.id, buildId));
+          (options.existingFrame === true && recentlySupersededBuild(deps, latest.id, buildId)) ||
+          roomHoldsBuild(deps, latest.id, buildId, principal.userId);
     const canPlay =
       released &&
       authorize(actorFromPrincipal(principal), 'game.play', {

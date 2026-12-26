@@ -137,12 +137,24 @@ export async function openPlayer(
   return { userId, line, newPage, page: await newPage() };
 }
 
-/** Two minutes in another app, with the page asleep. In a page that stays awake all that time every retry fails. */
-export async function lookAway({ page, line, userId }: Player, room: Room): Promise<void> {
+/**
+ * Two minutes in another app, with the page asleep. In a page that stays awake all that time every retry fails. A match
+ * waits for him until all the `others` in it have ticked their own box to go on without him.
+ */
+export async function lookAway(
+  { page, line, userId }: Player,
+  room: Room,
+  others: readonly Page[] = [],
+): Promise<void> {
   await setHidden(page, true);
   // A match stops for everybody first.
   if (room.state.epoch !== '') await expect.poll(() => room.state.pausedAt).not.toBe(0);
   line.cut();
+  // A page whose clock has jumped may open its box too early, and the room refuses that tick.
+  const opens = Date.now() + 10_500;
+  if (others.length > 0) await expect.poll(() => Date.now()).toBeGreaterThan(opens);
+  // A click: the room answers before the box shows the tick, and with the last one the question goes away.
+  for (const other of others) await other.locator('.away-vote input:enabled').click({ timeout: 30_000 });
   await expect.poll(() => seated(room)).not.toContain(userId);
   for (let passed = 0; passed < 120; passed += 10) await page.clock.fastForward(10_000);
 }
