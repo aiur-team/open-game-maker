@@ -263,3 +263,30 @@ it.each(['a redraw', 'a new line'])(
     expect(screen.getByRole('button', { name: 'Scroll to latest message' })).toBeVisible();
   },
 );
+
+// A late font shortens a line, so the browser moves the list up, and the next page lands before anything reports it.
+it.each([
+  ['nobody touched the list', undefined],
+  ['the reader last touched it two seconds ago', 2000],
+])('follows when the list moved up as its content changed and %s', async (_, ago) => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+  try {
+    render(<Conversation>Message</Conversation>);
+    const log = screen.getByRole('log');
+    scrollable(log, 600);
+    fireEvent.scroll(log);
+    if (ago) {
+      fireEvent.wheel(log);
+      now.mockReturnValue(10_000 + ago);
+    }
+    log.scrollTop = 500;
+    await act(async () => {
+      Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1300 });
+      log.append(document.createElement('p'));
+    });
+    expect(log.scrollTop).toBe(1300);
+    expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
+  } finally {
+    now.mockRestore();
+  }
+});

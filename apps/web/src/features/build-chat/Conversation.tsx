@@ -123,18 +123,26 @@ export function Conversation({
     };
     const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(keepLatest);
     resize?.observe(list);
-    // A late font or picture changes a row's height and nothing in the document.
-    for (const row of list.children) resize?.observe(row);
+    // A late font or picture changes a row's height and nothing in the document. A task's rows stand in a wrapper that
+    // has no box of its own.
+    const holders = new Set<Node>([list]);
+    const watch = (row: Node) => {
+      if (!(row instanceof Element)) return;
+      if (getComputedStyle(row).display !== 'contents') return resize?.observe(row);
+      holders.add(row);
+      row.childNodes.forEach(watch);
+    };
+    list.childNodes.forEach(watch);
     // Reviews and other asynchronous children render inside the log without resizing its fixed scroll box.
     const mutations = new MutationObserver((records) => {
-      for (const { target, addedNodes } of records)
-        if (target === list) for (const row of addedNodes) if (row instanceof Element) resize?.observe(row);
+      for (const { target, addedNodes } of records) if (holders.has(target)) addedNodes.forEach(watch);
       keepLatest();
     });
     mutations.observe(list, { childList: true, subtree: true, characterData: true });
     list.addEventListener('load', keepLatest, true);
-    const onInput = () => {
-      input.current = performance.now();
+    const onInput = (event: Event) => {
+      // A press on the list itself is its scrollbar; one on a card inside scrolls nothing.
+      if (event.type !== 'pointerdown' || event.target === list) input.current = performance.now();
     };
     const inputs = ['wheel', 'touchmove', 'pointerdown', 'keydown'];
     for (const type of inputs) list.addEventListener(type, onInput, { passive: true });
@@ -186,11 +194,11 @@ export function Conversation({
           const list = event.currentTarget;
           // A late event for our own scroll can arrive after a phone turned and the view shrank. The reader has not
           // moved then, however far away the latest message now is (#3637).
-          if (list.scrollHeight - list.scrollTop - list.clientHeight <= 32) pinned.current = true;
-          else {
-            noticeReader(list);
-            if (pinned.current) list.scrollTop = list.scrollHeight;
-          }
+          const left = list.scrollHeight - list.scrollTop - list.clientHeight;
+          // On its way up, a jump to an older message starts within this distance too.
+          if (left <= 1 || (left <= 32 && list.scrollTop >= top.current)) pinned.current = true;
+          else noticeReader(list);
+          if (pinned.current && left > 32) list.scrollTop = list.scrollHeight;
           leftAt(list);
           setAway(!pinned.current);
           if (onNearTop && list.scrollTop < 200) onNearTop();
