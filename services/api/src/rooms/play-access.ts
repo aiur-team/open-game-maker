@@ -42,8 +42,12 @@ export function requireJoinAccess(deps: AppDeps, principal: RoomPrincipal, game:
   }
 }
 
+/** How many of a host's old rooms the relay is asked about at once. */
+const LOST_ROOM_PROBES = 4;
+
 /** The host's other open playing rooms on a replaced build that the relay no longer has: their end was never reported,
- * and each would keep its build open to its players (#4206). A relay that does not answer leaves them as they are. */
+ * and each would keep its build open to its players (#4206). A relay that does not answer leaves them as they are.
+ * Never rejects: `createRoom` does not wait for it, since a host with many old rooms would outlast the proxy. */
 export async function endLostPlayingRooms(
   deps: AppDeps,
   game: typeof schema.games.$inferSelect,
@@ -52,21 +56,30 @@ export async function endLostPlayingRooms(
   nowMs: number,
   fetchImpl: typeof fetch,
 ): Promise<void> {
-  const open = deps.db
-    .select({ id: schema.rooms.id, buildId: schema.rooms.buildId })
-    .from(schema.rooms)
-    .where(
-      and(
-        eq(schema.rooms.gameId, game.id),
-        eq(schema.rooms.ownerId, principal.userId),
-        eq(schema.rooms.initialPhase, 'playing'),
-        isNull(schema.rooms.endedAt),
-      ),
-    )
-    .all()
-    .filter(({ id, buildId }) => id !== checked && !canStartBuild(deps, game, principal, buildId));
-  for (const { id } of open) {
-    const options = await relayRoomOptions(deps, id, fetchImpl).catch(() => undefined);
-    if (options === null) recordRoomEnded(deps, id, { reason: 'relay_gone', endedAt: new Date(nowMs).toISOString() });
+  try {
+    const open = deps.db
+      .select({ id: schema.rooms.id, buildId: schema.rooms.buildId })
+      .from(schema.rooms)
+      .where(
+        and(
+          eq(schema.rooms.gameId, game.id),
+          eq(schema.rooms.ownerId, principal.userId),
+          eq(schema.rooms.initialPhase, 'playing'),
+          isNull(schema.rooms.endedAt),
+        ),
+      )
+      .all()
+      .filter(({ id, buildId }) => id !== checked && !canStartBuild(deps, game, principal, buildId));
+    const probe = async (): Promise<void> => {
+      for (let room = open.shift(); room; room = open.shift()) {
+        const options = await relayRoomOptions(deps, room.id, fetchImpl).catch(() => undefined);
+        if (options === null)
+          recordRoomEnded(deps, room.id, { reason: 'relay_gone', endedAt: new Date(nowMs).toISOString() });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(LOST_ROOM_PROBES, open.length) }, probe));
+  } catch (error) {
+    // A sweep that fails leaves the rooms open, as a relay that does not answer does.
+    deps.log({ event: 'lost-room-sweep-error', error: (error as Error).name });
   }
 }
