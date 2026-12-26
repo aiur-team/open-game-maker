@@ -65,11 +65,38 @@ export function matchesChatScope(url: URL, target: ChatTarget): boolean {
 }
 
 const ACTION_TIMEOUT = 60_000;
+const SETTLE_FRAMES = 3;
+const SETTLE_TIMEOUT = 5_000;
+
+/** Waits until the button's box stays the same over a few frames (or five seconds pass): a control that is still
+ * growing in, as the composer's Send does after typing, would take a tap aimed at a box it has already left. */
+async function settled(button: Locator): Promise<void> {
+  await button.evaluate(
+    (element, [frames, timeout]) =>
+      new Promise<void>((resolve) => {
+        const end = performance.now() + timeout;
+        let last = '';
+        let same = 0;
+        const frame = () => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          const box = `${x},${y},${width},${height}`;
+          same = box === last ? same + 1 : 0;
+          last = box;
+          if (same >= frames || performance.now() > end) resolve();
+          else requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }),
+    [SETTLE_FRAMES, SETTLE_TIMEOUT] as const,
+    { timeout: ACTION_TIMEOUT },
+  );
+}
 
 /** Real phone input for controls whose animation never reaches Playwright's stable-element state. */
 export async function tapChatButton(page: Page, button: Locator): Promise<void> {
   const enabled = button.and(page.locator('button:enabled'));
   await enabled.waitFor({ state: 'visible', timeout: ACTION_TIMEOUT });
+  await settled(enabled);
   const box = await enabled.boundingBox({ timeout: ACTION_TIMEOUT });
   const viewport = page.viewportSize();
   if (!box || !viewport || box.width <= 0 || box.height <= 0) throw new Error('chat button is not visible');
