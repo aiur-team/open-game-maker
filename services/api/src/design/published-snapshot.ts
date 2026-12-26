@@ -98,13 +98,18 @@ export async function roomHeldDesign(
   releaseId?: string,
 ) {
   if (!roomHoldsBuild(deps, gameId, buildId, userId)) return undefined;
+  // A failed release never served: recovery went back to the one before it, which is what the room had.
   const newest = deps.sqlite
     .prepare<[string, string], { id: string }>(
-      'SELECT id FROM releases WHERE game_id = ? AND build_id = ? ORDER BY seq DESC LIMIT 1',
+      'SELECT id FROM releases WHERE game_id = ? AND build_id = ? ORDER BY seq DESC',
     )
-    .get(gameId, buildId)?.id;
+    .all(gameId, buildId)
+    .find(({ id }) => !releaseFailed(deps, id))?.id;
   if (!newest || (releaseId !== undefined && releaseId !== newest)) return undefined;
-  const held = await publishedSnapshotWithRelease(deps, source, gameId, buildId, newest).catch(() => undefined);
+  const held = await publishedSnapshotWithRelease(deps, source, gameId, buildId, newest).catch(() => {
+    deps.log({ event: 'published_design_missing', gameId, releaseId: newest, buildId });
+    return undefined;
+  });
   // No snapshot permit: it would let a seated player publish a replaced design for everybody, past the room.
   return held && withBuildWasmRuntime(source, gameId, { ...held.design, branchId: held.branchId });
 }

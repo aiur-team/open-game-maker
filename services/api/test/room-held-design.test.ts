@@ -86,16 +86,20 @@ describe('the design of a build an open room holds (#4303)', () => {
   });
 
   it('is kept in prod for the hold only, and then deleted', async () => {
-    const { deps, prod, design } = await released();
-    const kept = () => deps.sqlite.prepare('SELECT release_id FROM replaced_published_designs').all();
-    expect(kept()).toHaveLength(1);
-    deps.sqlite
-      .prepare('UPDATE replaced_published_designs SET replaced_at = ?')
-      .run(new Date(Date.now() - 25 * HOUR).toISOString());
-    // The room still holds the build (it was replaced just now), but its kept design is past the hold.
-    expect(await design(prod, friend)).toBeTypeOf('number');
-    const live = deps.sqlite.prepare('SELECT published_release_id AS id FROM games').get() as { id: string };
-    keepReplacedDesign(deps.db, ids.game, { releaseId: live.id, buildId: ids.build2 }, new Date());
-    expect(kept()).toEqual([]);
+    for (const end of ['a request', 'a release'] as const) {
+      const { deps, prod, design } = await released();
+      const kept = () => deps.sqlite.prepare('SELECT release_id FROM replaced_published_designs').all();
+      expect(kept()).toHaveLength(1);
+      deps.sqlite
+        .prepare('UPDATE replaced_published_designs SET replaced_at = ?')
+        .run(new Date(Date.now() - 25 * HOUR).toISOString());
+      // The room still holds the build (it was replaced just now), but its kept design is past the hold.
+      if (end === 'a request') expect(await design(prod, friend)).toBeTypeOf('number');
+      const live = deps.sqlite.prepare('SELECT published_release_id AS id FROM games').get() as { id: string };
+      if (end === 'a release')
+        keepReplacedDesign(deps.db, ids.game, { releaseId: live.id, buildId: ids.build2 }, new Date());
+      expect(kept()).toEqual([]);
+      vi.restoreAllMocks();
+    }
   });
 });

@@ -653,7 +653,7 @@ const routes = new Hono<ApiBindings>()
       return c.json(await withBuildWasmRuntime(source, game.id, design));
     }
     const held = await roomHeldDesign(deps, source, game.id, buildId, principal.userId, release);
-    if (held) return c.json(held);
+    if (held) return c.json(held, 200, { 'Cache-Control': 'private, no-store' });
     if (release !== undefined) {
       const { design, branchId, releaseId } = await publishedSnapshotForPlay(deps, source, game, buildId, release);
       return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
