@@ -72,26 +72,6 @@ describe('home page', () => {
     expect(words('.ow-belt b')).toEqual([...words('.ow-stages li'), ...words('.ow-stages li')]);
   });
 
-  it('ends in the invite form, which the cover links to', () => {
-    expect(page.querySelector('main')!.lastElementChild!.id).toBe('invite');
-    expect(page.querySelector('#top small a')!.getAttribute('href')).toBe('#invite');
-    expect([...page.querySelectorAll('#devices .x-acts a')].map((link) => link.getAttribute('href'))).toEqual([
-      '/setup',
-    ]);
-  });
-
-  /* Netlify reads these out of the page at deploy time; without them the requests go nowhere. */
-  it('is a form that Netlify Forms collects, with its spam trap', () => {
-    const form = page.querySelector('#invite form')!;
-    expect(form.getAttribute('data-netlify')).toBe('true');
-    expect(form.getAttribute('method')).toBe('POST');
-    /* Without JavaScript the visitor then sees Netlify's own "thank you" page. */
-    expect(form.hasAttribute('action')).toBe(false);
-    expect(form.querySelector('[name=form-name]')!.getAttribute('value')).toBe(form.getAttribute('name'));
-    expect(form.querySelector(`[name=${form.getAttribute('netlify-honeypot')}]`)!.closest('[hidden]')).not.toBeNull();
-    expect(form.querySelector('[name=email]')!.getAttribute('type')).toBe('email');
-  });
-
   it('gives each section a colour of its own in both modes, the whole rainbow down the page', () => {
     const css = ['1-base', '2-cover-to-edit', '3-editor-to-screens', '4-phone']
       .map((part) => readFileSync(`${dist}/home/home-v4-${part}.css`, 'utf8'))
@@ -115,5 +95,27 @@ describe('home page', () => {
     expect(new Set(light).size).toBe(names.length);
     expect(new Set(dark).size).toBe(names.length);
     expect(sections.map((section) => section.classList[1])).toEqual(names.map((name) => `s-${name}`));
+  });
+});
+
+describe('invite form', () => {
+  it('ends in the invite form, which the cover links to', () => {
+    expect(page.querySelector('main')!.lastElementChild!.id).toBe('invite');
+    expect(page.querySelector('#top small a')!.getAttribute('href')).toBe('#invite');
+    expect([...page.querySelectorAll('#devices .x-acts a')].map((link) => link.getAttribute('href'))).toEqual([
+      '/setup',
+    ]);
+  });
+
+  /* Netlify reads these out of the page at deploy time; without them the requests go nowhere. */
+  it('is a form that Netlify Forms collects, with its spam trap', () => {
+    const form = page.querySelector('#invite form')!;
+    expect(form.getAttribute('data-netlify')).toBe('true');
+    expect(form.getAttribute('method')).toBe('POST');
+    /* Without JavaScript the visitor then sees Netlify's own "thank you" page. */
+    expect(form.hasAttribute('action')).toBe(false);
+    expect(form.querySelector('[name=form-name]')!.getAttribute('value')).toBe(form.getAttribute('name'));
+    expect(form.querySelector(`[name=${form.getAttribute('netlify-honeypot')}]`)!.closest('[hidden]')).not.toBeNull();
+    expect(form.querySelector('[name=email]')!.getAttribute('type')).toBe('email');
   });
 });

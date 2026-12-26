@@ -133,7 +133,9 @@ for (const engine of ['chromium', 'webkit'] as const) {
     withPage(engine, { viewport: { width: 390, height: 844 } }, async (page) => {
       await page.goto(site.origin, { waitUntil: 'load' });
       const state = () =>
-        page.locator('.ow-belt .row').evaluate((element: HTMLElement) => {
+        page.locator('.ow-belt .row').evaluate(async (element: HTMLElement) => {
+          /* Inside a frame the clock and the position are of the same moment; between two WebKit's clock runs ahead. */
+          await new Promise(requestAnimationFrame);
           const [animation] = element.getAnimations();
           const { duration } = animation!.effect!.getComputedTiming();
           const ran = Number(animation!.currentTime) % Number(duration);
