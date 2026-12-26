@@ -42,10 +42,18 @@ async function openTask(page: Page) {
   await expect(taskWindow(page).getByText('Light the door.')).toBeVisible();
 }
 
-/** Arrives on Activity from the games page, so that there is a page for Back to skip to. */
-async function fromGames(page: Page) {
+/** The games page once it has chosen its first game, which it writes into its address a moment after it loads. */
+const games = new RegExp(`/all\\?test=&spotlight=${job.gameId}$`, 'u');
+
+async function openGames(page: Page) {
   await page.goto('/all?test');
   await page.waitForFunction(() => window.__ogmHost);
+  await expect(page).toHaveURL(games);
+}
+
+/** Arrives on Activity from the games page, so that there is a page for Back to skip to. */
+async function fromGames(page: Page) {
+  await openGames(page);
   await page.evaluate((to) => window.__ogmHost!.navigate(to), activity);
   await openTask(page);
 }
@@ -66,7 +74,7 @@ test('Back closes the task and leaves Activity, and Forward brings the task back
   await page.goBack();
   await expectActivity(page);
   await page.goBack();
-  await expect(page).toHaveURL(/\/all\?test$/u);
+  await expect(page).toHaveURL(games);
 });
 
 test("the window's own way out leaves no step behind for Back", async ({ page }) => {
@@ -77,7 +85,7 @@ test("the window's own way out leaves no step behind for Back", async ({ page })
     .click();
   await expectActivity(page);
   await page.goBack();
-  await expect(page).toHaveURL(/\/all\?test$/u);
+  await expect(page).toHaveURL(games);
 });
 
 test('a reload keeps the task, and one Back still closes it on a page opened directly', async ({ page }) => {
@@ -106,7 +114,7 @@ test('going to another page takes the window away and adds no step for Back', as
   await page.goBack();
   await expectActivity(page);
   await page.goBack();
-  await expect(page).toHaveURL(/\/all\?test$/u);
+  await expect(page).toHaveURL(games);
 });
 
 test('a half-written message is still there after Back and after a reload', async ({ page }) => {
@@ -125,8 +133,7 @@ test('Back closes a task opened over the editor, and the next Back leaves the ed
   await installGameApi(page, undefined, 'Goblin Cellar', job.gameId);
   await installTask(page);
   const editor = `/g/${job.gameId}?mode=edit`;
-  await page.goto('/all?test');
-  await page.waitForFunction(() => window.__ogmHost);
+  await openGames(page);
   await page.evaluate((to) => window.__ogmHost!.navigate(to), editor);
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: /^Activity/u }).click();
@@ -139,5 +146,5 @@ test('Back closes a task opened over the editor, and the next Back leaves the ed
   await expect(taskWindow(page)).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/g/${job.gameId}\\?mode=edit$`, 'u'));
   await page.goBack();
-  await expect(page).toHaveURL(/\/all\?test$/u);
+  await expect(page).toHaveURL(games);
 });
