@@ -1,12 +1,20 @@
 import type { GameSummary, JobView } from './types';
 
-type Snapshot = { id: string; userId: string; sessionId: string | null; games: GameSummary[]; jobs: JobView[] };
+type Snapshot = {
+  id: string;
+  userId: string;
+  sessionId: string | null;
+  games: GameSummary[];
+  jobs: JobView[];
+  /** The Executor chat's bar was on the list. It leaves at once, and the held list keeps its room. */
+  chatBar: boolean;
+};
 let current: Snapshot | undefined;
 
 /** Keep private library data out of browser history, and scope it to the originating session. */
-export function rememberEditTransition(snapshot: Omit<Snapshot, 'id'>): string {
+export function rememberEditTransition(snapshot: Omit<Snapshot, 'id' | 'chatBar'>): string {
   const id = crypto.randomUUID();
-  current = { ...snapshot, id };
+  current = { ...snapshot, id, chatBar: document.body.classList.contains('has-executor-chat-bar') };
   return id;
 }
 
