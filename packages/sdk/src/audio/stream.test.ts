@@ -205,7 +205,11 @@ describe('music that is a stream', () => {
   function setup() {
     const context = new Context();
     context.state = 'running';
-    const files: Record<string, ArrayBuffer> = { long: mp3(seconds(60)), other: mp3(seconds(90)) };
+    const files: Record<string, ArrayBuffer> = {
+      long: mp3(seconds(60)),
+      other: mp3(seconds(90)),
+      short: mp3(seconds(2)),
+    };
     const warn = vi.fn();
     const loader = {
       audio: vi.fn(async (id: string) => {
@@ -234,6 +238,30 @@ describe('music that is a stream', () => {
     expect(context.sources.length).toBeGreaterThan(0);
     expect(loader.audio).not.toHaveBeenCalled();
     expect(Math.max(...context.decodes)).toBeLessThan(seconds(20));
+  });
+
+  /* #4322 */
+  it('is only fetched by preload, and decoded whole when play() first needs it', async () => {
+    const { audio, context, loader } = setup();
+    await audio.preload(['long']);
+    expect(loader.audio).not.toHaveBeenCalled();
+    audio.music('long');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(context.sources.length).toBeGreaterThan(0);
+    expect(loader.audio).not.toHaveBeenCalled();
+    audio.play('long');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(loader.audio).toHaveBeenCalledExactlyOnceWith('long');
+  });
+
+  it('leaves a short effect decoded by preload, so that play() starts it at once', async () => {
+    const { audio, context, loader } = setup();
+    await audio.preload(['short']);
+    expect(loader.audio).toHaveBeenCalledExactlyOnceWith('short');
+    audio.play('short');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(context.sources).toHaveLength(1);
+    expect(loader.audio).toHaveBeenCalledOnce();
   });
 
   it('starts stems together, however long each first piece takes, and plays on without a missing one', async () => {

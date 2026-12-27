@@ -33,7 +33,10 @@ export class SampleBank {
     return request;
   }
 
-  /** Long music as a stream, anything else decoded whole. */
+  /**
+   * A long MP3 as a stream, anything else decoded whole. preload() uses this too: a long track is only fetched, so it is
+   * not held whole next to its stream, and the first play() of it decodes it (#4322).
+   */
   async loadMusic(id: string): Promise<MusicStream | AudioBuffer | null> {
     const { loader } = this.options;
     if (loader && !loader.bytes) return this.load(id);
