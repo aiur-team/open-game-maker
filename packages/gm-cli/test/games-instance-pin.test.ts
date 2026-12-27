@@ -218,18 +218,18 @@ it.each<[string, Record<string, string>, RegExp]>([
   ],
   [
     'a peer the game does not have',
-    { 'packages/pack-example/package.json': json(pack(EXAMPLE, { peerDependencies: { '@gm/sdk': '>=0.0.0-0' } })) },
-    /needs @gm\/sdk .* in the game's own dependencies/u,
+    {
+      'packages/pack-example/package.json': json(
+        pack(EXAMPLE, { peerDependencies: { [OTHER]: '>=0.0.0-0' }, devDependencies: { [OTHER]: 'workspace:*' } }),
+      ),
+    },
+    /needs @gm\/pack-other .* in the game's own dependencies/u,
   ],
 ])('does not vendor a package with %s', { timeout: 180_000 }, async (_name, change, reason) => {
   const h = host();
-  const lock = readFileSync(join(h.instance.work, 'pnpm-lock.yaml'), 'utf8');
   h.instance.push(change);
-  if (change['packages/pack-example/package.json']) {
-    execFileSync('pnpm', ['install', '--lockfile-only', '--config.auto-install-peers=false'], { cwd: h.instance.work });
-    const next = readFileSync(join(h.instance.work, 'pnpm-lock.yaml'), 'utf8');
-    if (next !== lock) h.instance.push({ '.npmrc': 'auto-install-peers=false\n' });
-  }
+  execFileSync('pnpm', ['install', '--lockfile-only'], { cwd: h.instance.work, stdio: 'pipe' });
+  if (git(h.instance.work, 'status', '--porcelain')) h.instance.push({});
   const games = h.repository('studio/games', single);
   const result = await h.run('instance-pin', '--checkout', games.work, '--add', EXAMPLE);
   expect(result.err.join()).toMatch(reason);
