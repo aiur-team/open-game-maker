@@ -168,6 +168,37 @@ and the files that the set-up commit added or changed (such as `package.json`) a
 dependency removed since then has to be repaired before the next build. Finish open review promotions before the move:
 their approved commits are not translated. The map is ignored while the game is registered at its old repository.
 
+## Shared packages of an instance
+
+An instance can keep what its games share, such as pack adapters, in one private repository of its own: a pnpm workspace
+whose packages are named `@gm/<name>`. A game carries an exact copy, so it builds offline and a change in the shared
+repository reaches it only through a pull request of that game.
+
+```text
+gm games instance-pin --instance <owner/name> --folder <games/slug|.> --add <@gm/name,...> [--at <commit>]
+gm games instance-pin --instance <owner/name> --folder <games/slug|.> [--sha <game commit>]
+gm games instance-update --instance <owner/name> --games <owner/name,...> [--hold <slug,...>] [--apply]
+```
+
+`--checkout <path>` names the checkout (default: the current directory); `.` is a game with its own repository.
+
+- `instance-pin --add` builds the packages from the main of the shared repository in a disposable clone, writes
+  `vendor/instance.json` and `vendor/instance/<sha12>/*.tgz` beside the game's `package.json`, and updates
+  `package.json` and the lockfile. Name every shared package the game uses: the set replaces the one before. Commit the
+  result. A package that core also offers keeps its name, so the game's source does not change.
+- `instance-pin` without `--add` records this host's own build of the commit a game already pins, and exits 1 when the
+  committed files differ.
+- `instance-update` lists the games whose vendored code differs from the main of the shared repository. With `--apply`
+  it opens one pull request for each. A game that already has an open update, or is named in `--hold`, is left alone.
+
+Both write `~/.config/ogm/instance-pins/<sha256-of-vendor/instance.json>.json`. The pull request check,
+`gm publish --check` and the release gate accept vendored instance packages only when every path, file mode and byte
+equals such a record, and never in a public repository. Record on the host that runs the commit service.
+
+A package holds code only: a build that would pack anything but JavaScript, types, JSON, CSS and Markdown is refused.
+Its `dependencies` are exact npm versions; `@gm/sdk` and other shared packages are `peerDependencies`, which the game
+must declare itself.
+
 ## Publish a game
 
 ```text
@@ -179,6 +210,8 @@ publishing. Findings, including legacy asset-rights findings, fail the check; un
 For a standalone game it also confirms every package in `pnpm-lock.yaml` with the npm registry, and accepts a vendored
 core only after `gm games core-pin --checkout <path> [--sha <ref>]` has recorded this host's own build of it. See
 [the release proof](../ops/external-game-release-proof.md#vendored-core-packages).
+The instance's own shared packages in `vendor/instance/` need the same record from `gm games instance-pin`, in every
+repository ([below](#shared-packages-of-an-instance)).
 Some refusals of a private imported game's own files end with the kind of host grant that is missing. The operator can
 [let exact files through](../ops/external-game-release-proof.md#files-that-keep-a-game-private), which keeps the game
 private.

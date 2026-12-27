@@ -9,6 +9,8 @@ import { checkLocalBoundary, localGitEnvironment, sensitiveLocalDiagnostic } fro
 import { loadEnv } from '@ogm/config';
 import { boundaryProfileTerms, gameFolder, githubCheckoutRepository, type BoundaryVerdict } from '@ogm/contracts';
 import { corePinDirectory } from '@ogm/game-repo-template/core-pin-record';
+import { pinDirectory } from '@ogm/game-repo-template/host-pin-record';
+import { INSTANCE_PIN } from '@ogm/game-repo-template/instance-pin-record';
 
 import { EXIT, UsageError, type GmContext } from './command.js';
 import { commitEnvFile, missingBlocklist, missingPolicy } from './commit-env.js';
@@ -245,6 +247,7 @@ export async function checkPublish(ctx: GmContext, slug: string, flags: Record<s
       gitSettings,
       assetsRoot: policy.commitAssetsRoot,
       corePins: corePinDirectory(gitSettings.home),
+      instancePins: pinDirectory(INSTANCE_PIN, gitSettings.home),
       privateInstance: policy.listed && policy.instanceAudience === 'private',
       fileGrants,
       ref: commit,

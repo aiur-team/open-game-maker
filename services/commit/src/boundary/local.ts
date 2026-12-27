@@ -6,7 +6,7 @@ import type { BoundaryVerdict } from '@ogm/contracts';
 import type { GitHubRequest } from '../types.js';
 import { normalizeGamePath } from '../paths.js';
 import { createBlocklistLoader } from './blocklist.js';
-import { withCoreEvidence, type CoreEvidence } from './core-pin.js';
+import { withCoreEvidence, type CoreEvidence } from './vendored-pins.js';
 import { evaluateBoundary } from './evaluate.js';
 import { BoundaryInputError, buildTreeInput } from './inputs.js';
 import { piiRule } from './rules/pii.js';

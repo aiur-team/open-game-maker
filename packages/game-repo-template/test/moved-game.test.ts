@@ -25,7 +25,7 @@ const lock = {
   importers: { '.': {}, 'games/lantern': { dependencies: { zod: '4.6.7' } }, 'games/other': {} },
   packages: { 'zod@4.6.7': {} },
 };
-const render = (own = files, uses = false) => {
+const render = (own = files, uses = false, sharedLock: object = lock) => {
   const game: MovedGame = {
     slug: 'lantern',
     repo: 'studio/lantern',
@@ -33,7 +33,7 @@ const render = (own = files, uses = false) => {
     uses: () => uses,
     shared: {
       manifest: JSON.stringify({ packageManager: 'pnpm@10.33.0', engines: { node: '>=24' } }),
-      lock: JSON.stringify(lock),
+      lock: JSON.stringify(sharedLock),
       tsconfig: JSON.stringify({ compilerOptions: { strict: true, types: ['node'] } }),
     },
   };
@@ -81,5 +81,22 @@ it('carries the shared settings over: third-party versions and compiler options'
   expect(JSON.parse(text(rendered, 'tsconfig.json'))).toEqual({
     include: ['src'],
     compilerOptions: { strict: true, types: ['vite/client'] },
+  });
+});
+
+it('keeps an instance package that sits in the game folder, by its new path', () => {
+  const archive = 'vendor/instance/0123456789ab/gm-pack-example.tgz';
+  const old = `@gm/pack-example@file:games/lantern/${archive}`;
+  const importer = { dependencies: { '@gm/pack-example': { specifier: `file:${archive}`, version: old.slice(17) } } };
+  const packages = { [old]: { resolution: { integrity: 'sha512-x', tarball: old.slice(17) } } };
+  const moved = render(files, false, { ...lock, importers: { 'games/lantern': importer }, packages });
+  expect(parse(text(moved, 'pnpm-lock.yaml'))).toEqual({
+    lockfileVersion: '9.0',
+    importers: {
+      '.': { dependencies: { '@gm/pack-example': { specifier: `file:${archive}`, version: `file:${archive}` } } },
+    },
+    packages: {
+      [`@gm/pack-example@file:${archive}`]: { resolution: { integrity: 'sha512-x', tarball: `file:${archive}` } },
+    },
   });
 });

@@ -21,6 +21,22 @@
       "types": "./dist/core-pin-record.d.ts",
       "default": "./dist/core-pin-record.js"
     },
+    "./host-pin-record": {
+      "types": "./dist/host-pin-record.d.ts",
+      "default": "./dist/host-pin-record.js"
+    },
+    "./instance-pin": {
+      "types": "./dist/instance-pin.d.ts",
+      "default": "./dist/instance-pin.js"
+    },
+    "./instance-pin-build": {
+      "types": "./dist/instance-pin-build.d.ts",
+      "default": "./dist/instance-pin-build.js"
+    },
+    "./instance-pin-record": {
+      "types": "./dist/instance-pin-record.d.ts",
+      "default": "./dist/instance-pin-record.js"
+    },
     "./release-commit-map": {
       "types": "./dist/release-commit-map.d.ts",
       "default": "./dist/release-commit-map.js"

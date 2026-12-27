@@ -45,13 +45,13 @@ export type BoundaryInput = {
   publicLockfileEmailMatches?: ReadonlySet<string>;
   /** The lockfile's package count, when it is more than the check looks up. */
   lockfilePackagesOverLimit?: number | undefined;
-  /** The whole vendored core at the head of a diff that touches it. A tree already lists it in `files`. */
-  coreFiles?: BoundaryFile[];
-  /** Paths whose bytes equal this host's own build of a core main commit. */
-  verifiedCoreFiles?: ReadonlySet<string>;
-  /** The verified files' SHA-512 integrity by path, for the lockfile entries that name them. */
-  coreArchives?: ReadonlyMap<string, string>;
-  corePinFailure?: string | undefined;
+  /** All vendored core and instance packages at the head of a diff that touches one. A tree lists them in `files`. */
+  pinFiles?: BoundaryFile[];
+  /** SHA-256 by path of the vendored files that equal this host's own build of a main commit. */
+  verifiedPinFiles?: ReadonlyMap<string, string>;
+  /** The verified archives' SHA-512 integrity, by the path a lockfile entry names them with. */
+  pinnedArchives?: ReadonlyMap<string, string>;
+  pinProblems?: BoundaryReason[];
   /** Source rights independently resolved from the host library catalogue. */
   verifiedSources?: ReadonlyMap<string, DerivativeSource>;
   libraryVerification?: LibraryVerification;

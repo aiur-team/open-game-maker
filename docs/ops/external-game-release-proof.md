@@ -160,7 +160,8 @@ and about 1.5 GB of free space for a minute or two. One record serves every game
 
 The pull request check, `gm publish --check` and the release gate accept `vendor/core.json` and `vendor/core/` only when
 every path, file mode and byte equals a record. Every package in the game's lockfile must also match the npm registry or
-a recorded archive. Any other archive, extra file or unconfirmed digest is refused.
+a recorded archive. Packages of the instance's own shared repository work the same way in `vendor/instance/`, recorded by
+[`gm games instance-pin`](../reference/cli.md#shared-packages-of-an-instance). Any other archive, extra file or unconfirmed digest is refused.
 
 Record the pin before opening the pull request. A refused check is final for that head, so a pin recorded later needs a
 new commit. An unreadable record or an npm outage gives no verdict, and the check runs again.

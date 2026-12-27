@@ -21,6 +21,8 @@ read and adapt the idea. In a PR, add `## Promote` with the observed second use,
 Keep one package at `packages/pack-adapters/<set>/`, published as `@gm/pack-<set>`. Public exports come only from
 `src/index.ts`: verified convention data, canonical vocabulary, bindings over plain state, Tiled JSON map loading,
 and a card-derived editor palette. Bindings may register with `defineFeature`; synthetic timing tests use `FixedClock`.
+An adapter for packs of one instance belongs in that instance's private shared repository instead, with the same shape
+and name; games take it with `gm games instance-pin` (docs/reference/cli.md, "Shared packages of an instance").
 From an instance repository, `gm new <template> <game-slug> --set <set>` pins it; `gm skills sync` keeps only the chosen
 set skill installed.
 

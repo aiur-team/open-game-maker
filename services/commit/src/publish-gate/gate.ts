@@ -2,9 +2,9 @@ import { GitHubRateLimitError } from '../github-request.js';
 import type { BoundaryVerdict } from '@ogm/contracts';
 
 import type { BoundaryApi } from '../boundary/api-client.js';
-import { withCoreEvidence, type CoreEvidence } from '../boundary/core-pin.js';
 import { readFileGrants } from '../boundary/file-grants.js';
 import { withVerifiedSources } from '../boundary/verified-sources.js';
+import { withCoreEvidence, type CoreEvidence } from '../boundary/vendored-pins.js';
 import type { BlocklistLoader } from '../boundary/blocklist.js';
 import { evaluateBoundary } from '../boundary/evaluate.js';
 import {

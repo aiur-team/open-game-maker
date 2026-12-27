@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { stringify } from 'yaml';
-import { withVerifiedLockfile } from '../../src/boundary/core-pin.js';
+import { withVerifiedLockfile } from '../../src/boundary/vendored-pins.js';
 import { evaluateBoundary } from '../../src/boundary/evaluate.js';
 import { buildInlineTreeInput } from '../../src/boundary/inputs.js';
 

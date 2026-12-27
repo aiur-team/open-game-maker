@@ -3,6 +3,7 @@ import { parse, stringify } from 'yaml';
 import type { PinnedManifest } from './core-pin.js';
 import { renderDaemonFiles } from './daemon-files.js';
 import { fill, readTemplate } from './files.js';
+import { INSTANCE_PIN } from './instance-pin-record.js';
 import type { StandaloneFile } from './repo.js';
 
 type Json = Record<string, unknown>;
@@ -59,7 +60,9 @@ function manifest(game: MovedGame): PinnedManifest {
 
 /** The game's part of the shared lockfile, so every third-party package keeps the version it was released with. */
 function lockfile({ slug, shared }: MovedGame): string {
-  const lock = parse(shared.lock) as Json & { importers: Json };
+  /* The archives inside the game's folder move with it. */
+  const own = shared.lock.replaceAll(`file:games/${slug}/${INSTANCE_PIN.folder}/`, `file:${INSTANCE_PIN.folder}/`);
+  const lock = parse(own) as Json & { importers: Json };
   const importer = lock.importers[`games/${slug}`];
   if (!importer) throw new Error(`the shared lockfile does not list games/${slug}`);
   /* The shared overrides name other core sets; the core pin writes the game's own. */

@@ -6,6 +6,7 @@ import { fileGranted, missingGrant } from '../file-grants.js';
 import { gameRelative } from '../game-relative.js';
 import { libraryCandidates } from '../library-candidates.js';
 import type { BoundaryFile, BoundaryReason, BoundaryRule } from '../types.js';
+import { isVerifiedPinFile } from '../vendored-pins.js';
 
 /** Binaries above this size anywhere in the repo are treated as asset bytes (D-ASSETS-REFERENCE). */
 export const MAX_UNVENDORED_BINARY_BYTES = 32 * 1024;
@@ -109,7 +110,7 @@ export const vendoredRule: BoundaryRule = (input) => {
   }
   for (const file of input.files) {
     const path = gameRelative(file.path, input.gamePath);
-    const asset = isAssetBytes(file, path) && !input.verifiedCoreFiles?.has(file.path);
+    const asset = isAssetBytes(file, path) && !isVerifiedPinFile(input, file);
     if (!asset && !vendoredPaths.has(path)) continue;
     if (file.status === 'removed') {
       reasons.push({ code: 'rights', path: file.path, detail: 'locked asset file is missing' });
