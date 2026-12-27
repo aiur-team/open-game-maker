@@ -40,6 +40,10 @@
       "types": "./dist/audio/stream.d.ts",
       "import": "./dist/audio/stream.js"
     },
+    "./bus-gains": {
+      "types": "./dist/audio/bus-gains.d.ts",
+      "import": "./dist/audio/bus-gains.js"
+    },
     "./camera": {
       "types": "./dist/camera/index.d.ts",
       "import": "./dist/camera/index.js"

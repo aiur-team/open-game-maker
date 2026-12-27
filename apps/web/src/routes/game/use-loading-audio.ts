@@ -2,6 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import type { PlayerSettings } from '@ogm/contracts/browser';
 
 import { hostOwnsGameAudio, type GameFrameController, type GameFrameState } from '../../features/editor/frame';
+import { useCarriedMusic } from '../../features/editor/carried-music';
 import { loadSettings } from '../../features/editor/hud/settings';
 import { set as setMusic } from '../../lib/sound';
 
@@ -58,6 +59,7 @@ export function useLoadingAudio({
   const muted = useMuted();
   /* Until the game that plays in the editor shows, the editor's music goes on. */
   const editing = mode === 'edit' && !(editorPlaying && gameShown);
+  const carried = useCarriedMusic();
   useEffect(() => {
     if (
       holdingList ||
@@ -102,7 +104,7 @@ export function useLoadingAudio({
   useEffect(() => {
     if (mode !== 'edit' || !frameController) return;
     // Keep game effects audible while the editor soundtrack owns the music bus. A frame mounts muted in the editor.
-    frameController.setEditorMusicMuted?.(editing, loadSettings());
+    frameController.setEditorMusicMuted?.(editing || carried, loadSettings());
     return () => frameController.setEditorMusicMuted?.(false, loadSettings());
-  }, [editing, frameController, mode]);
+  }, [carried, editing, frameController, mode]);
 }

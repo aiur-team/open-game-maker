@@ -114,6 +114,7 @@ export function asBrowserItem(
             waveform: asset.waveform?.peaks,
             waveformUrl: catalogueMediaUrl(asset.waveform?.url),
             duration: asset.durationSeconds,
+            sound: asset.sound,
           },
         }
       : {}),
