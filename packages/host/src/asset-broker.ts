@@ -7,7 +7,7 @@ const MAX_ACTIVE = 4;
 const MAX_PENDING = 256;
 const MAX_BYTES = 128 * 1024 * 1024;
 const MAX_BUFFERED_BYTES = 256 * 1024 * 1024;
-const IDLE_TIMEOUT_MS = 30_000;
+const IDLE_TIMEOUT_MS = 60_000; // the app's LOAD_SILENCE_MS: a stalled file restarts the frame instead of failing
 /** How often the frame hears how much of a file has arrived. */
 const PROGRESS_MS = 100;
 
