@@ -7,7 +7,6 @@ import { printJson } from '../../context.js';
 import { parseReplay, type ReplayRunnerResult } from '@gm/host';
 import {
   bootDeadlineFailure,
-  changedShare,
   expectsHostStick,
   firstTapPath,
   frameStddev,
@@ -17,7 +16,6 @@ import {
   moveKey,
   requiredReplayFailure,
   sawFirstFrame,
-  settledBaseline,
   startsInPlay,
   updatePlayState,
   type PlayInput,
@@ -27,6 +25,7 @@ import {
   tapErrorTail,
 } from '../../qa-play-check.js';
 import { ownControls } from '../../qa-play-controls.js';
+import { burst, measureInput, settledBaseline } from '../../qa-play-motion.js';
 import { captureEarlierSave, firstSteps, viewportLine, type ViewportState } from '../../qa-play-return.js';
 import { stateInputChange, type StateSample } from '../../qa-play-state.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
@@ -684,14 +683,11 @@ async function runViewport(
         for (const end = Date.now() + IDLE_STATE_MS; Date.now() < end; await page.waitForTimeout(500))
           await keepState();
         const baseline = await settledBaseline(shot, (ms) => page.waitForTimeout(ms), exclude);
-        const { before, idle, area } = baseline;
+        const { before, idleChange, idlePeak, idleTravel } = baseline;
         writeFileSync(join(out, 'ingame.png'), before);
         observation.frameStddev = await frameStddev(before);
-        [observation.idleChange, observation.idlePeak, observation.unsettled] = [
-          baseline.idleChange,
-          baseline.idlePeak,
-          !baseline.settled,
-        ];
+        Object.assign(observation, { idleChange, idlePeak, idleTravel, unsettled: !baseline.settled });
+        observation.restless = !baseline.still;
         const right = page.locator('[data-stick="move"][data-dpad] [data-direction="right"]').first();
         const dpad = stick ? await visibleControlBox(right) : null;
         const key = moveKey(manifest);
@@ -732,9 +728,10 @@ async function runViewport(
             await page.waitForTimeout(16);
           }
         }
-        // Hold the input as long as the idle wait lasted, so both comparisons span the same time.
+        // Hold the input as long as the idle wait lasted; then a burst, still holding, shows a small hero walk (#4382).
         await page.waitForTimeout(input === 'key' ? 800 : 670);
-        const moved = await shot();
+        const walk = [await shot(), ...(await burst(shot, (ms) => page.waitForTimeout(ms), 9))];
+        const moved = walk[0]!;
         const afterState = await gameState();
         if (input === 'key') await page.keyboard.up(key!);
         else if (touchTarget) await touchTarget.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch' });
@@ -744,10 +741,10 @@ async function runViewport(
         observation.steps!.push(
           input === 'key' ? `hold ${key} 800 ms` : input === 'tap' ? 'tap gameplay' : `${dpad ? 'd-pad' : input} right`,
         );
-        observation.inputChange = await changedShare(idle, moved, exclude, area);
+        const { inputChange, inputTravel } = Object.assign(observation, await measureInput(baseline, walk, exclude));
         observation.stateChange = afterState ? stateInputChange(idleStates, afterState) : null;
         progress(
-          `${input}: idle ${observation.idleChange.toFixed(3)} (peak ${baseline.idlePeak.toFixed(3)}), input ${observation.inputChange.toFixed(3)}, state ${JSON.stringify(observation.stateChange ?? null)}`,
+          `${input}: idle ${idleChange.toFixed(3)} (peak ${idlePeak.toFixed(3)}, travel ${idleTravel.toFixed(1)}${baseline.still ? '' : ', never still'}), input ${inputChange.toFixed(3)} (travel ${inputTravel.toFixed(1)}), state ${JSON.stringify(observation.stateChange ?? null)}`,
         );
       }
     }

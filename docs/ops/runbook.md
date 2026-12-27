@@ -1574,8 +1574,13 @@ from its hosted `manifest.json` (the first mode's `tap`, else `playArea.tap`), a
 host's move stick, else a key bound to `move.right`, else a swipe. It fails when the bridge is not ready, the shell
 shows Try again, no first frame arrives, a tap never appears, the frame is blank, or the input changes the frame no
 more than waiting does (it needs 2% more of the frame, or at least 0.5% and four times the most any of three idle
-windows changed, so one small puzzle piece moving counts but a piece falling on its own does not, #2131). The frame is
-measured without OGM's own buttons and stick. A game that reports its state must change that too. The frame alone decides
+windows changed, so one small puzzle piece moving counts but a piece falling on its own does not, #2131). Idle is
+measured once the picture has stood still for about 1 s (up to 6 s, else the result says "never still"), so a fade-in is
+not idle change. Ten shots taken while the input is held also count a compact patch of change that keeps travelling one
+way, however small (a hero walking), unless a patch travels as far in ten idle shots. A change of nearly the whole frame
+is a flash, not movement, unless the view keeps scrolling through the input's shots and not the idle ones (a camera
+following the player). In those ten shots, a pixel whose new colour lies within its neighbours' colours is a camera
+nudge, not a change (#4382). The frame is measured without OGM's own buttons and stick. A game that reports its state must change that too. The frame alone decides
 for a game that reports none or only its save as one string (#3727), and after OGM's text entry was open, which ends the
 replay that the state is read from. A missing or empty tap path is unchecked. Games that start in play can declare
 `playArea.directToPlay: true`; they must still pass the frame and input checks. An uncaught page error fails. A swipe
