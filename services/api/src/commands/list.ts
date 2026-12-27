@@ -299,7 +299,7 @@ export async function listCreatorCommands(
       : listGames(deps.db, actor).filter(
           (game) =>
             (!ownOnly ||
-              hasOwnerRights(deps, game, principal) ||
+              game.ownerId === principal.userId ||
               getGameAccess(deps.db, game.id, principal.userId) === 'edit') &&
             authorize(actor, 'game.edit', {
               ownerId: game.ownerId,

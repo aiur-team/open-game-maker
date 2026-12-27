@@ -14,6 +14,7 @@ import {
 } from '../build-chat/attachments.js';
 import { getChatRuntime } from '../build-chat/routes.js';
 import { getChatRow, insertChatRow, markMirror } from '../build-chat/store.js';
+import { findGame } from '../games/games.js';
 import { userHasOwnerRights } from '../games/review-admin.js';
 import { findReport } from './store.js';
 
@@ -26,12 +27,11 @@ export async function deliverReportCaptures(deps: AppDeps, reportId: string): Pr
   const report = findReport(deps.db, reportId);
   if (!report.jobId || !report.capturesJson) return;
   const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, report.jobId)).get();
-  if (!job) return;
+  const game = findGame(deps.db, report.gameId);
   if (report.approval !== 'approved') {
-    const game = deps.db.select().from(schema.games).where(eq(schema.games.id, report.gameId)).get();
     if (
       report.approval !== null ||
-      !game ||
+      !job ||
       !userHasOwnerRights(deps.db, game, report.reporterId) ||
       job.creatorId !== report.reporterId ||
       job.gameId !== game.id ||
@@ -54,6 +54,7 @@ export async function deliverReportCaptures(deps: AppDeps, reportId: string): Pr
     return;
   }
   const captures = JSON.parse(report.capturesJson) as { label: string; image: string }[];
+  const creatorId = job?.creatorId ?? game.ownerId;
   const uploads: AttachmentRow[] = [];
   let unreadable = false;
   let row: ReturnType<typeof getChatRow>;
@@ -80,7 +81,7 @@ export async function deliverReportCaptures(deps: AppDeps, reportId: string): Pr
         uploads.push(
           await storeAttachment(deps.sqlite, deps.blobStore, {
             jobId,
-            creatorId: job.creatorId,
+            creatorId,
             type: 'image',
             name: `report-${index + 1}-${label
               .replace(/[^a-z0-9]+/giu, '-')
@@ -108,7 +109,7 @@ export async function deliverReportCaptures(deps: AppDeps, reportId: string): Pr
         claimAttachments(deps.sqlite, {
           ids: uploads.map((attachment) => attachment.id),
           jobId,
-          creatorId: job.creatorId,
+          creatorId,
           messageId: id,
         });
       return inserted.row;
