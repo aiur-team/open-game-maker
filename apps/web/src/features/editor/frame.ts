@@ -1,5 +1,6 @@
 import { startupTimer } from './frame-startup-timer';
 import { frameRenderInfo } from './frame-render-info';
+import { seekFrameReplay } from './frame-replay-seek';
 import { loadWatchdog } from './load-watchdog';
 import {
   createGameFrame,
@@ -9,7 +10,6 @@ import {
   type GameLoadEvent,
   type ReplayRecord,
   replaySession,
-  replayInputsThrough,
   type ReplayRunnerResult,
 } from '@gm/host';
 import type {
@@ -449,8 +449,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       load: loadObserved ? current.load : { phase: 'ready', loaded: 0, total: 0, done: true },
     };
     armFirstFrameTimer(current.load?.done ? 60_000 : 20_000); // no load reported counts as done
-    loadWatch.progress();
     emitRoomMessage('ready', { protocol: SDK_PROTOCOL, manifest, marks });
+    loadWatch.progress(); // after the older timers, so they keep their say at the same moment
     publish();
     void switchLive();
   };
@@ -608,12 +608,15 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         loadWatch.progress();
       },
       onAssetProgress: (opening) => {
-        if (!signOfLife() || loadObserved) return;
-        if (opening > (current.opening ?? 0)) loadWatch.progress();
+        if (!signOfLife()) return;
+        loadWatch.progress(); // bytes of the game's files arrived
+        if (loadObserved) return;
         current = { ...current, opening: Math.max(opening, current.opening ?? 0) };
         publish();
       },
-      onSceneStartupProgress: signOfLife,
+      onSceneStartupProgress: () => {
+        if (signOfLife()) loadWatch.progress();
+      },
       onTextEntryChange: handleTextEntryChange,
       onSaveWrite: options.onSaveWrite,
       onEvent: options.onEvent,
@@ -779,29 +782,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     },
     captureDesignVersion: () => designs.sent,
     captureReplay: () => frame.captureReplay?.() ?? Promise.resolve(undefined),
-    seekReplay: async (replay, targetTick) => {
-      if (!frame.request) throw new Error('game frame does not support replay');
-      const record = parseReplay(replay);
-      if (!record.meta.replayable) throw new Error('replay is marked non-replayable');
-      if (record.meta.game !== options.gameId || record.meta.buildId !== options.buildId)
-        throw new Error('replay belongs to a different game build');
-      const keyframe =
-        [...record.keyframes].reverse().find((entry) => entry.tick <= targetTick && entry.rngState !== undefined) ??
-        record.keyframes[0];
-      if (!keyframe) throw new Error('replay has no keyframe before this tick');
-      await frame.request('test.restore', {
-        save: { saveSchemaVersion: 1, data: keyframe.state },
-        tick: keyframe.tick,
-      });
-      await frame.request('test.setSeed', {
-        seed: record.meta.seed,
-        ...(keyframe.rngState ? { state: keyframe.rngState } : {}),
-      });
-      await replayInputsThrough(record.inputs, keyframe.tick, targetTick, {
-        renderAt: async (ms) => void (await frame.request!('test.renderAt', { ms })),
-        inject: async (action) => void (await frame.request!('test.inject', action)),
-      });
-    },
+    seekReplay: (replay, targetTick) => seekFrameReplay(frame, options, replay, targetTick),
     verifyReplay: async (replay) => {
       if (!frame.request) throw new Error('game frame does not support replay');
       const record = parseReplay(replay);
