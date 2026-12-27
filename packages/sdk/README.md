@@ -265,6 +265,39 @@ same 16,777,216-character envelope limit as a scene load. Existing `design.apply
 Hooks must finish within eight seconds; preload assets before a transition or scene update.
 The host bridge coalesces pending snapshots and waits for the latest confirmed scene before returning to Play.
 
+## LÖVE games
+
+A game on the LÖVE preset gets its editor values and buttons in Lua. Pass them to `bootLoveGame`:
+
+```ts
+bootLoveGame({ config, manifest, build, design: { schema: designSchema, controls } });
+```
+
+`schema` gives the design its defaults. Only `global` controls are sent. Buttons are the manifest's `editorPanels`
+actions. The game reads both in a port file, so its own files stay as the author wrote them:
+
+```lua
+if love.ogm then
+  love.ogm.onDesign(function(design, changed)
+    Rules.ROUNDS = design['rules.rounds']
+    love.ogm.set(Player.new, 'SPEED', design['player.speed'])
+  end)
+  love.ogm.onAction(function(id) if id == 'player.heal' then player:heal() end end)
+end
+```
+
+- `love.ogm.design` holds each control's value under its id, from the first line of `main.lua`.
+- `love.ogm.onDesign(callback)` calls `callback` at once with every control, then after each change and undo.
+  `changed[id]` is true for each control that changed. Every change applies live.
+- `love.ogm.onAction(callback)` receives the id of each pressed button. Without one, a press only logs a warning.
+- `love.ogm.set(fn, name, value)` gives a new value to a local that `fn` reads from outside itself, such as a file's
+  `local SPEED = 5`, for every function that shares it. It returns false, with a warning, when there is none.
+- A change to a paused game draws one picture with `love.draw`. No update runs and the game's clock does not move.
+- Text arrives as data, never as code. An unpaired UTF-16 surrogate arrives as U+FFFD.
+- An error in a callback is logged with the control's id, and the game goes on.
+
+Saving works as it does without an editor.
+
 ## Editor camera
 
 The host sends `editor.camera { mode: 'follow' | 'free', target?: entityId }` (a room watcher's Follow/Free toggle).
