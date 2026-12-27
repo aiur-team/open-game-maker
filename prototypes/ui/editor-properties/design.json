@@ -1,0 +1,140 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/goblin-brute.png",
+    "assets/goblin-chief.png",
+    "assets/goblin-scout.png",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "one",
+      "shows": "One thing: this one or all of its kind, where it is, its values, tags, Copy, Lock, Delete",
+      "at": "?state=one",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "all",
+      "shows": "All 12: only what may be the same for all",
+      "at": "?state=all",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "name",
+      "shows": "The title pressed: a name of its own",
+      "at": "?state=name",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "locked",
+      "shows": "Locked: it stays where it is; its other values can change",
+      "at": "?state=locked",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "several",
+      "shows": "Three things of one kind: All 12, Group, a value that differs",
+      "at": "?state=several",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "group",
+      "shows": "A group: Ungroup",
+      "at": "?state=group",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "wave",
+      "shows": "An enemy of the second wave",
+      "at": "?state=wave",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "nothing",
+      "shows": "Edit is on and nothing is selected: play from here",
+      "at": "?state=nothing",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "one-end",
+      "shows": "The last rows",
+      "at": "?state=one&end",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "long",
+      "shows": "Long German names",
+      "at": "?state=name&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: what is selected",
+  "ticket": 4438,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4438"
+  },
+  "date": "2026-12-27",
+  "version": "8c9b4762621d"
+}
