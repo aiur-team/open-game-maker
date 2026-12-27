@@ -41,6 +41,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   'design-reset': studio,
   devices: both,
   'editor-library': studio,
+  'editor-saved': studio,
   energy: studio,
   'executor-replies': studio,
   'executor-thread': studio,

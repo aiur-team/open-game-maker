@@ -1,8 +1,8 @@
+import { arenaDeclares } from '@ogm/contracts/browser';
 import type { HostToGame } from '@ogm/contracts/bridge';
 import type { GameManifest, SaveData } from '@ogm/contracts/game';
 
 import { STEP_MS } from './clock.js';
-import { arenaDeclares } from './editor-declarations.js';
 import type { SendEnvelope } from './host-api.js';
 import type { RngState } from './rng.js';
 import type { RuntimeImpl } from './runtime.js';
