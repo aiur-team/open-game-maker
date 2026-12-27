@@ -34,7 +34,11 @@ export async function openRanged(get: TrackFetch): Promise<MusicStream | ArrayBu
   const music = mp3Music(head, head.frames);
   const { sampleRate } = head.first;
   if (music.length <= 0 || !MusicStream.streams({ length: music.length, sampleRate })) return null;
-  return MusicStream.from(new RangedMp3(get, head, answer.bytes));
+  try {
+    return MusicStream.from(new RangedMp3(get, head, answer.bytes));
+  } catch {
+    return null;
+  }
 }
 
 interface Answer {

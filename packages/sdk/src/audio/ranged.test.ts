@@ -182,6 +182,12 @@ describe('what is fetched whole', () => {
       expect(await openRanged(server(file as ArrayBuffer).get)).toBeNull();
     });
 
+  it('leaves a file with a broken frame in its first range to a whole fetch', async () => {
+    const file = LONG();
+    new Uint8Array(file).fill(0, 20 * FRAME_BYTES, 21 * FRAME_BYTES);
+    expect(await openRanged(server(file).get)).toBeNull();
+  });
+
   it('leaves a file whose first range fails to a whole fetch', async () => {
     const web = server(LONG());
     web.state.answer = () => 'fail';
