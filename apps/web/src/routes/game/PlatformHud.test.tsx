@@ -147,7 +147,7 @@ describe('PlatformHud', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Higher starting level' }));
     await waitFor(() =>
       expect(test.frame.setSettings).toHaveBeenLastCalledWith(
-        expect.objectContaining({ gameOptions: { hints: true, 'run-style': 'colour-pair', 'starting-level': 2 } }),
+        expect.objectContaining({ gameOptions: { 'run-style': 'colour-pair', 'starting-level': 2 } }),
       ),
     );
     expect(close).not.toHaveBeenCalled();
@@ -156,6 +156,47 @@ describe('PlatformHud', () => {
     fireEvent.click(play);
     expect(close).toHaveBeenCalledWith(true);
     expect(JSON.parse(localStorage.getItem('ogm.game-options.game') ?? '{}')).toMatchObject({ 'starting-level': 2 });
+    localStorage.clear();
+  });
+  /* A default the player never chose must not reach the game, or it overwrites the game's own saved pick (#4491). */
+  it('sends and stores only the options the player set', async () => {
+    localStorage.clear();
+    const options: NonNullable<GameManifest['gameOptions']> = [
+      { id: 'hints', label: 'Hints', kind: 'toggle', default: true },
+      { id: 'sound-on', label: 'Sound on', kind: 'toggle', default: true },
+    ];
+    const hud = (frame: ReturnType<typeof frameHarness>['frame']) => (
+      <MemoryRouter>
+        <PlatformHud
+          build="draft"
+          frame={frame}
+          gameId="game"
+          open
+          paused={false}
+          saveContext={saveContext}
+          saves={false}
+          gameOptions={options}
+          onResume={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    const test = frameHarness();
+    const view = render(hud(test.frame));
+    expect(test.frame.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ gameOptions: {} }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByText('Game options'));
+    expect(screen.getByLabelText('Sound on')).toBeChecked();
+    fireEvent.click(screen.getByLabelText('Hints'));
+    await waitFor(() =>
+      expect(test.frame.setSettings).toHaveBeenLastCalledWith(
+        expect.objectContaining({ gameOptions: { hints: false } }),
+      ),
+    );
+    expect(JSON.parse(localStorage.getItem('ogm.game-options.game') ?? '{}')).toEqual({ hints: false });
+    view.unmount();
+    const next = frameHarness();
+    render(hud(next.frame));
+    expect(next.frame.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ gameOptions: { hints: false } }));
     localStorage.clear();
   });
   it('answers a run-start request naming no declared option so the game falls back', () => {
@@ -224,7 +265,7 @@ describe('PlatformHud', () => {
       </MemoryRouter>,
     );
     expect(test.frame.pause).not.toHaveBeenCalled();
-    expect(test.frame.setSettings).toHaveBeenCalledWith(expect.objectContaining({ gameOptions: { hints: true } }));
+    expect(test.frame.setSettings).toHaveBeenCalledWith(expect.objectContaining({ gameOptions: {} }));
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByText('Game options'));
     fireEvent.click(screen.getByLabelText('Hints'));

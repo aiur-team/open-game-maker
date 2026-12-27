@@ -1,6 +1,13 @@
 import type { GameManifest } from '@ogm/contracts/browser';
 
-export function loadGameOptions(gameId: string, options: NonNullable<GameManifest['gameOptions']>) {
+type Options = NonNullable<GameManifest['gameOptions']>;
+type Values = Record<string, boolean | string | number>;
+
+/**
+ * The options the player set, and only those. A manifest default is not a choice: sent to the game it would overwrite
+ * the game's own saved pick on every load (#4491), so an unset option is left out and the game keeps its own value.
+ */
+export function loadGameOptions(gameId: string, options: Options): Values {
   let stored: unknown;
   try {
     stored = JSON.parse(localStorage.getItem(`ogm.game-options.${gameId}`) ?? '{}');
@@ -8,7 +15,7 @@ export function loadGameOptions(gameId: string, options: NonNullable<GameManifes
     stored = {};
   }
   return Object.fromEntries(
-    options.map((option) => {
+    options.flatMap((option) => {
       const value =
         typeof stored === 'object' && stored !== null ? (stored as Record<string, unknown>)[option.id] : undefined;
       const valid =
@@ -21,9 +28,19 @@ export function loadGameOptions(gameId: string, options: NonNullable<GameManifes
               value >= option.min &&
               value <= option.max &&
               Math.abs((value - option.min) / option.step - Math.round((value - option.min) / option.step)) < 1e-9;
-      return [option.id, valid ? (value as boolean | string | number) : option.default];
+      return valid ? [[option.id, value as boolean | string | number]] : [];
     }),
   );
+}
+
+/** What the options pages show: the player's values over the manifest defaults. */
+export function shownGameOptions(options: Options, chosen: Values): Values {
+  return { ...Object.fromEntries(options.map((option) => [option.id, option.default])), ...chosen };
+}
+
+/** The player's values after a page changed `shown` into `next`: only the option that changed becomes a choice. */
+export function chooseGameOptions(chosen: Values, shown: Values, next: Values): Values {
+  return { ...chosen, ...Object.fromEntries(Object.entries(next).filter(([id, value]) => shown[id] !== value)) };
 }
 
 export function storeGamePreference(key: string, value: object | null): void {
