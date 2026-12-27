@@ -1,3 +1,5 @@
+import { createUnplayable } from './audio-unplayable.js';
+
 /* A piece started after its time would, natively, play from its beginning behind the clock and overlap the next piece,
    which keeps its slot: the music would skip. Play it from where the clock has reached instead. */
 function onTime(context: BaseAudioContext, args: unknown[]): unknown[] {
@@ -12,18 +14,16 @@ export function createSourceScheduling(
   context: AudioContext,
   sources: Set<AudioScheduledSourceNode>,
   isClosed: () => boolean,
+  never: (source: AudioNode) => void,
   onStart?: () => void,
 ) {
   const pendingBuffers = new WeakMap<AudioBufferSourceNode, Promise<void>>();
   const pendingStarts = new WeakSet<AudioBufferSourceNode>();
-  /* Sources the game gave a buffer: one with none left after decoding will never play. */
-  const wanted = new WeakSet<AudioBufferSourceNode>();
-  /* Looping sources that never started. A loop ends only when stopped, so its report waits for stop(). */
-  const deadLoops = new WeakSet<AudioNode>();
   const startsAt = new WeakMap<AudioNode, number>();
   /* Pieces of a streamed track (sdk audio/stream.ts), timed back to back. */
   const pieces = new WeakSet<AudioBufferSourceNode>();
   let started = false;
+  const unplayable = createUnplayable(never);
 
   const signal = (source: AudioNode) => {
     if (started) return;
@@ -42,24 +42,15 @@ export function createSourceScheduling(
     onStart?.();
   };
 
-  const unplayable = (owner: AudioNode, never: () => void) => {
-    if (owner instanceof AudioBufferSourceNode && owner.loop) deadLoops.add(owner);
-    else never();
-  };
-
-  /** `never`: tells the game a sound ended that the app will not play (#4325). */
-  const invoke = (owner: AudioNode, name: string, given: unknown[], never: () => void) => {
+  const invoke = (owner: AudioNode, name: string, given: unknown[]) => {
     const args = name === 'start' && pieces.has(owner as AudioBufferSourceNode) ? onTime(context, given) : given;
     const method = (owner as unknown as Record<string, unknown>)[name];
-    if (name === 'stop' && deadLoops.delete(owner)) return never();
     const starting = name === 'start' && !sources.has(owner as AudioScheduledSourceNode);
-    if (starting && owner instanceof AudioBufferSourceNode && wanted.has(owner) && !owner.buffer)
-      return unplayable(owner, never);
-    if (typeof method !== 'function') return starting ? unplayable(owner, never) : undefined;
+    if (unplayable.takes(owner, name, starting) || typeof method !== 'function') return;
     try {
       method.apply(owner, args);
     } catch {
-      if (starting) unplayable(owner, never);
+      if (starting) unplayable.fail(owner);
       return;
     }
     if (name === 'start' && owner instanceof AudioScheduledSourceNode) {
@@ -77,7 +68,7 @@ export function createSourceScheduling(
       buffers: ReadonlyMap<number, Promise<AudioBuffer | null>>,
     ) {
       if (!(source instanceof AudioBufferSourceNode)) return;
-      wanted.add(source);
+      unplayable.want(source);
       const buffer = buffers.get(ref.buffer);
       if (!buffer) return;
       if (ref.once === true) pieces.add(source);
@@ -95,7 +86,7 @@ export function createSourceScheduling(
         if (pendingBuffers.get(source) === assignment) pendingBuffers.delete(source);
       });
     },
-    call(owner: AudioNode, name: string, args: unknown[], isPresent: () => boolean, never: () => void) {
+    call(owner: AudioNode, name: string, args: unknown[], isPresent: () => boolean) {
       if (owner instanceof AudioBufferSourceNode) {
         const assignment = pendingBuffers.get(owner);
         if (assignment) {
@@ -104,12 +95,12 @@ export function createSourceScheduling(
           if (name === 'start') pendingStarts.add(owner);
           void assignment.then(() => {
             if (name === 'start') pendingStarts.delete(owner);
-            if (!isClosed() && isPresent()) invoke(owner, name, args, never);
+            if (!isClosed() && isPresent()) invoke(owner, name, args);
           });
           return;
         }
       }
-      invoke(owner, name, args, never);
+      invoke(owner, name, args);
     },
     owns(source: AudioNode | PeriodicWave | undefined) {
       return (
