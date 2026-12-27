@@ -1,7 +1,8 @@
-import { cp, mkdir, readdir, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, isAbsolute, join } from 'node:path';
 
 import type { Manifest, WorkspacePackage } from './graph.js';
+import { deterministicTarball } from './deterministic-tar.js';
 import { ReleaseError } from './graph.js';
 import type { RegistryProfile } from './profile.js';
 import type { RunCommand } from './run.js';
@@ -188,10 +189,16 @@ export async function packTarball(args: { dir: string; outDir: string; run: RunC
     .map((token) => token.trim())
     .filter((token) => token.endsWith('.tgz'))
     .pop();
-  if (printed !== undefined && printed !== '') return isAbsolute(printed) ? printed : join(outDir, basename(printed));
-
-  const tarballs = (await readdir(outDir)).filter((entry) => entry.endsWith('.tgz'));
-  if (tarballs.length === 0) throw new ReleaseError(`pnpm pack printed no tarball for ${dir}`);
-  tarballs.sort();
-  return join(outDir, tarballs[tarballs.length - 1] as string);
+  let tarball: string;
+  if (printed !== undefined && printed !== '')
+    tarball = isAbsolute(printed) ? printed : join(outDir, basename(printed));
+  else {
+    const tarballs = (await readdir(outDir)).filter((entry) => entry.endsWith('.tgz'));
+    if (tarballs.length === 0) throw new ReleaseError(`pnpm pack printed no tarball for ${dir}`);
+    tarballs.sort();
+    tarball = join(outDir, tarballs[tarballs.length - 1] as string);
+  }
+  // pnpm's entry order follows readdir and its gzip follows Node's zlib; the release check needs equal bytes.
+  await writeFile(tarball, deterministicTarball(await readFile(tarball)));
+  return tarball;
 }

@@ -84,7 +84,7 @@ const run: RunCommand = async (file, args, options) => {
       version: string;
     };
     const tarball = join(destination, `${manifest.name.replace(/[^a-z0-9]+/gi, '-')}.tgz`);
-    await writeFile(tarball, 'packed\n');
+    await writeFile(tarball, Buffer.from('H4sIAAAAAAAAA2NgGAWjYBSMVAAALq+17wAEAAA=', 'base64'));
     return { code: 0, stdout: `📦  ${tarball}\n`, stderr: '' };
   }
   return { code: 1, stdout: '', stderr: `unexpected command ${file} ${args.join(' ')}` };
