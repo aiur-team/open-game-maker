@@ -13,7 +13,7 @@ import {
 } from '@ogm/contracts/browser';
 
 import type { ContextPart } from '../../build-chat/context-draft';
-import { controlContext } from '../Inspector';
+import { controlContext } from '../control-context';
 import { parseCell, pieceOf, tileAt } from '../map/edit';
 import { assetName } from '../map/pack';
 import { panelChanges } from '../panel-changes';
