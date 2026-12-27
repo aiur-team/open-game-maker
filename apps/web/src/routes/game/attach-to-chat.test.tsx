@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import type { EditorContext } from '@ogm/contracts/browser';
+
 import {
   claimChatAssets,
   editorAssetDraftKey,
@@ -11,12 +13,12 @@ import {
   stageChatAssets,
 } from '../../features/build-chat/asset-draft';
 import { enterComposerText } from '../../features/build-chat/composer.testing';
+import { offerContext, takeContext, type ContextPart } from '../../features/build-chat/context-draft';
 import type { GameConversationTurn } from '../../features/build-chat/useGameConversation';
-import { usePanelNavigation } from '../../features/editor/panel-navigation';
 import { ApiError, type ApiInit } from '../../lib/api/client';
 import { GameEditWorkspace } from './EditWorkspace';
 
-type Sent = { requestId: string; message: string; view?: { scene?: string; panel?: string } };
+type Sent = { requestId: string; message: string; context?: EditorContext };
 const api = vi.hoisted(() => vi.fn<(path: string, init?: ApiInit) => Promise<unknown>>());
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 vi.mock('../../lib/api/client', async (original) => ({
@@ -30,6 +32,10 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllEnvs();
+  act(() => {
+    takeContext(editorAssetDraftKey('g_1', 'main')).goes();
+    editorCloses();
+  });
   resetChatAssetDrafts();
 });
 
@@ -37,6 +43,25 @@ const gravestone = { id: 'map/crypt/gravestone', name: 'Gravestone' };
 const reference = 'Asset IDs: ["map/crypt/gravestone"]';
 /** What every button in the editor that attaches something does with it. */
 const attach = (gameId: string) => act(() => stageChatAssets(editorAssetDraftKey(gameId, 'main'), [gravestone]));
+
+let editorCloses = () => {};
+const contextOf = (id: string): EditorContext => ({
+  ...{ v: 1, rev: 4, build: 'b_1', mode: 'edit', panel: 'map/crypt', scene: 'scene-1' },
+  selected: [{ mark: 1, canvas: 'scene', id, kind: 'cross' }],
+});
+/** The editor has this thing selected, as its own layer says it. */
+const select = (id: string) =>
+  act(() => {
+    editorCloses();
+    editorCloses = offerContext(editorAssetDraftKey('g_1', 'main'), {
+      chips: [{ part: 'selected', label: `Cross ${id}`, asset: `map/crypt/${id}`, state: id }],
+      read: (without: ReadonlySet<ContextPart>) => {
+        const { selected, ...context } = contextOf(id);
+        return without.has('selected') ? context : { ...context, selected };
+      },
+    });
+  });
+const selected = () => screen.queryByLabelText('From the editor')?.textContent;
 
 const reply = (sent: Sent): GameConversationTurn => {
   const at = '2026-12-22T18:00:00.000Z';
@@ -47,15 +72,13 @@ const reply = (sent: Sent): GameConversationTurn => {
   };
 };
 
-const noMessages = (): Promise<unknown> => Promise.resolve({ messages: [], nextAfter: 0, takes: ['panel'] });
-/** The server that does not know of panels, and refuses a whole message that names one. */
+const noMessages = (): Promise<unknown> => Promise.resolve({ messages: [], nextAfter: 0, takes: ['context'] });
+/** The server that does not know of a context, and refuses a whole message with one. */
 const olderServer = (): Promise<unknown> => Promise.resolve({ messages: [], nextAfter: 0 });
 
 /** A game's editor beside its owner's chat. `answer` is what the server says to a message, `history` to a read. */
 function openEditor(answer: (sent: Sent) => Promise<GameConversationTurn>, history = noMessages) {
   const sent: Sent[] = [];
-  let view: ReturnType<typeof usePanelNavigation>['inView'];
-  const Editor = () => ((view = usePanelNavigation().inView), null);
   api.mockReset().mockImplementation(async (path, init) => {
     if (!path.startsWith('/games/g_1/conversation/messages?branch=main')) throw new ApiError(503, {});
     if (init?.method !== 'POST') return history();
@@ -68,7 +91,6 @@ function openEditor(answer: (sent: Sent) => Promise<GameConversationTurn>, histo
         editing
         shell
         game={<div />}
-        editor={<Editor />}
         conversation={{ gameId: 'g_1', branchId: 'main', title: 'Cellar', reading: 'inline', onAdmitted: vi.fn() }}
       />
     </QueryClientProvider>,
@@ -78,7 +100,6 @@ function openEditor(answer: (sent: Sent) => Promise<GameConversationTurn>, histo
     sent,
     box,
     unmount,
-    open: (scene?: string) => (view!.current = scene === undefined ? undefined : { scene, panel: 'map/scenes' }),
     attached: () => screen.queryByLabelText('Tagged assets')?.textContent,
     async send(text: string) {
       await waitFor(() => expect(box.disabled).toBe(false));
@@ -88,11 +109,11 @@ function openEditor(answer: (sent: Sent) => Promise<GameConversationTurn>, histo
   };
 }
 
-it('sends what was attached in the editor once, by id, with the open scene and panel', async () => {
+it('sends what was attached in the editor once, by id, with what the editor has open', async () => {
   let answer!: () => void;
   const answered = new Promise<void>((resolve) => (answer = resolve));
-  const { sent, open, attached, send } = openEditor((message) => answered.then(() => reply(message)));
-  open('scene-1');
+  const { sent, attached, send } = openEditor((message) => answered.then(() => reply(message)));
+  select('a');
   attach('g_1');
   expect(attached()).toBe('Gravestone');
 
@@ -101,26 +122,79 @@ it('sends what was attached in the editor once, by id, with the open scene and p
   expect(sent[0]).toEqual({
     requestId: expect.any(String),
     message: `${reference}\n\nMake this one twice as tall`,
-    view: { scene: 'scene-1', panel: 'map/scenes' },
+    context: contextOf('a'),
   });
   /* It is part of the message now, and not in the box, where it could be sent a second time. */
   expect(attached()).toBeUndefined();
 
   await act(async () => answer());
   expect(await screen.findByText('On it.')).toBeVisible();
-  open();
+  act(() => editorCloses());
   await send('Thank you');
   await waitFor(() => expect(sent).toHaveLength(2));
   expect(sent[1]).toEqual({ requestId: expect.any(String), message: 'Thank you' });
 });
 
-it('names only the scene to a server that does not take a panel', async () => {
-  const { sent, open, send } = openEditor(async (message) => reply(message), olderServer);
-  open('scene-1');
-  attach('g_1');
+// The app can be newer than the server for a while.
+it('sends and shows no context while the server does not take one', async () => {
+  const { sent, send } = openEditor(async (message) => reply(message), olderServer);
+  select('a');
   await send('Make this one twice as tall');
   await waitFor(() => expect(sent).toHaveLength(1));
-  expect(sent[0]!.view).toStrictEqual({ scene: 'scene-1' });
+  expect(sent[0]!.context).toBeUndefined();
+  expect(selected()).toBeUndefined();
+});
+
+// What a person takes off must not go out, and only from this message.
+it('leaves out a part that was taken off, for one message', async () => {
+  const { sent, send } = openEditor(async (message) => reply(message));
+  select('a');
+  await waitFor(() => expect(selected()).toBe('Cross a'));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Cross a' }));
+  expect(selected()).toBeUndefined();
+  await send('Hello');
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]!.context).toMatchObject({ scene: 'scene-1' });
+  expect(sent[0]!.context).not.toHaveProperty('selected');
+  expect(selected()).toBe('Cross a');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Cross a' }));
+  select('b');
+  expect(selected()).toBe('Cross b');
+});
+
+it('shows a selected thing that is attached too only once', async () => {
+  openEditor(async (message) => reply(message));
+  select('a');
+  await waitFor(() => expect(selected()).toBe('Cross a'));
+  act(() => stageChatAssets(editorAssetDraftKey('g_1', 'main'), [{ id: 'map/crypt/a', name: 'Cross a' }]));
+  expect(selected()).toBeUndefined();
+});
+
+it('is no message by itself', async () => {
+  const { sent, box } = openEditor(async (message) => reply(message));
+  select('a');
+  await waitFor(() => expect(selected()).toBe('Cross a'));
+  fireEvent.keyDown(box.shadowRoot!.querySelector('textarea')!, { key: 'Enter' });
+  await act(async () => {});
+  expect(screen.queryByRole('button', { name: 'Send tagged assets' })).toBeNull();
+  expect(sent).toEqual([]);
+});
+
+// What was taken off and never went out must not slip into the next try.
+it('keeps a part off when its message is refused and comes back', async () => {
+  let refuse!: () => void;
+  const refusal = new Promise<never>((_, reject) => {
+    refuse = () => reject(new ApiError(429, { error: 'rate_limited' }));
+  });
+  const { sent, box, send } = openEditor(() => refusal);
+  select('a');
+  await waitFor(() => expect(selected()).toBe('Cross a'));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Cross a' }));
+  await send('Hello');
+  await waitFor(() => expect(sent).toHaveLength(1));
+  await act(async () => refuse());
+  await waitFor(() => expect(box.value).toBe('Hello'));
+  expect(selected()).toBeUndefined();
 });
 
 it('takes it off again, and never sends it with another game’s message', async () => {
@@ -152,21 +226,22 @@ it('is back in the box, once, when the message is refused', async () => {
 
 it('sends a lost message again as it was, whatever is open and attached by then', async () => {
   let online = false;
-  const { sent, open, attached, send } = openEditor(async (message) => {
+  const { sent, attached, send } = openEditor(async (message) => {
     if (!online) throw new ApiError(504, {});
     return reply(message);
   });
-  open('scene-1');
+  select('a');
+  await waitFor(() => expect(selected()).toBe('Cross a'));
   attach('g_1');
   await send('Make this one twice as tall');
   const retry = await screen.findByRole('button', { name: 'Retry message' });
-  open('scene-2');
+  select('b');
   attach('g_1');
   online = true;
   fireEvent.click(retry);
   expect(await screen.findByText('On it.')).toBeVisible();
   expect(sent).toEqual([sent[0], sent[0]]);
-  expect(sent[0]).toMatchObject({ message: expect.stringContaining(reference), view: { scene: 'scene-1' } });
+  expect(sent[0]).toMatchObject({ message: expect.stringContaining(reference), context: contextOf('a') });
   expect(attached()).toBe('Gravestone');
 });
 
@@ -174,7 +249,7 @@ it('keeps the ids and what was open with a lost message, through a new page', as
   const lost = openEditor(async () => {
     throw new ApiError(504, {});
   });
-  lost.open('scene-1');
+  select('a');
   attach('g_1');
   await lost.send('Make this one twice as tall');
   await screen.findByRole('button', { name: 'Retry message' });
@@ -186,6 +261,31 @@ it('keeps the ids and what was open with a lost message, through a new page', as
   fireEvent.click(await screen.findByRole('button', { name: 'Retry message' }));
   expect(await screen.findByText('On it.')).toBeVisible();
   expect(next.sent).toEqual([lost.sent[0]]);
+});
+
+// The row and its Retry are there at once, and the server keeps what comes first.
+it('waits for the history before it sends a kept message again', async () => {
+  const lost = openEditor(async () => {
+    throw new ApiError(504, {});
+  });
+  select('a');
+  await waitFor(() => expect(selected()).toBe('Cross a'));
+  await lost.send('Make this one twice as tall');
+  await screen.findByRole('button', { name: 'Retry message' });
+  lost.unmount();
+
+  let read!: () => void;
+  const reading = new Promise<void>((resolve) => (read = resolve));
+  const next = openEditor(
+    async (message) => reply(message),
+    () => reading.then(noMessages),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry message' }));
+  await act(async () => {});
+  expect(next.sent).toEqual([]);
+  await act(async () => read());
+  expect(await screen.findByText('On it.')).toBeVisible();
+  expect(next.sent[0]!.context).toEqual(contextOf('a'));
 });
 
 it('gives a refused asset back to the box, to be taken off there', async () => {

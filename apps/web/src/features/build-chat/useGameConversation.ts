@@ -1,12 +1,12 @@
-import type { ChatAttachment, JobPlan, MemberJob } from '@ogm/contracts';
+import type { ChatAttachment, EditorContext, JobPlan, MemberJob } from '@ogm/contracts';
 import { useEffect, useMemo } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 
 import { api, ApiError } from '../../lib/api/client';
 import { awakeInterval } from '../../lib/awake';
-import type { InView } from '../editor/panel-navigation';
 import { attachmentType } from './attachments';
 import { chatLimitLine } from './composer-errors';
+import { threadPaths } from './game-conversation-paths';
 import {
   firstSendRefused,
   lostGameConversationAccess,
@@ -59,30 +59,14 @@ type ThreadState = {
   accessDenied: boolean;
   /** The server refused this viewer because someone else owns the game. */
   ownerOnly?: boolean;
-  takesPanel?: boolean;
+  /** Unknown until the history was read. */
+  takesContext?: boolean;
 };
 type PendingSends = Map<string, { message: string; promise: Promise<void> }>;
 const POLL_MS = 30_000;
 const ANSWERING_POLL_MS = 2_000;
 // An unsent echo sorts last until the server returns the stored turn.
 const OPTIMISTIC_SEQ = Number.MAX_SAFE_INTEGER;
-
-function threadPaths(gameId: string, branchId?: string, taskJobId?: string) {
-  const messages = `/games/${encodeURIComponent(gameId)}/conversation/messages`;
-  const query = new URLSearchParams();
-  if (branchId !== undefined) query.set('branch', branchId);
-  if (taskJobId !== undefined) query.set('job', taskJobId);
-  const suffix = query.size ? `?${query}` : '';
-  return {
-    history: (after: number) => {
-      const params = new URLSearchParams(query);
-      params.set('after', String(after));
-      return `${messages}?${params}`;
-    },
-    send: `${messages}${suffix}`,
-    upload: `/games/${encodeURIComponent(gameId)}/conversation/uploads${suffix}`,
-  };
-}
 
 function mergeTurns(
   current: GameConversationTurn[],
@@ -158,7 +142,11 @@ function historyReader(
           };
         });
         if (caughtUp) {
-          store.setState({ loading: false, historyError: false, takesPanel: page.takes?.includes('panel') });
+          store.setState({
+            loading: false,
+            historyError: false,
+            takesContext: page.takes?.includes('context') ?? false,
+          });
           return answering;
         }
         after = page.nextAfter;
@@ -282,8 +270,8 @@ type DeliveryContext = {
   reload: ReturnType<typeof historyReader>;
   paths: ReturnType<typeof threadPaths>;
   viewerId: string;
-  /** What was open when each message was written, which a retry says again. */
-  views: Map<string, InView>;
+  /** What the editor had open when each message was sent, which a retry says again. */
+  contexts: Map<string, EditorContext>;
 };
 
 function acceptTurn({ store, pending }: DeliveryContext, turn: GameConversationTurn) {
@@ -291,19 +279,23 @@ function acceptTurn({ store, pending }: DeliveryContext, turn: GameConversationT
 }
 
 async function deliverTurn(
-  context: DeliveryContext,
+  delivery: DeliveryContext,
   images: ReturnType<typeof draftImages>,
   turn: GameConversationTurn,
   draft: DraftImage[] | undefined,
   firstSend: FirstSend,
 ) {
-  const { store, pending, reload, paths, viewerId, views } = context;
+  const { store, pending, reload, paths, viewerId, contexts } = delivery;
   const { requestId, message } = turn;
-  const seen = views.get(requestId);
-  const view = seen && { scene: seen.scene, ...(store.getState().takesPanel ? { panel: seen.panel } : {}) };
   let uploading = Boolean(draft);
   let answering: ReadonlySet<string> | undefined;
   try {
+    // A message kept from an earlier page can go before the history is read. The server stores what comes first.
+    if (contexts.has(requestId) && store.getState().takesContext === undefined) await reload();
+    const { takesContext } = store.getState();
+    if (contexts.has(requestId) && takesContext === undefined)
+      throw new ApiError(503, { error: 'history_unavailable' });
+    const context = takesContext ? contexts.get(requestId) : undefined;
     const uploaded = draft ? await images.uploadAll(draft) : turn.attachments.map(({ id }) => id);
     uploading = false;
     const { accessDenied, turns } = store.getState();
@@ -316,11 +308,11 @@ async function deliverTurn(
       turns: turns.map((row) => (row.requestId === requestId ? { ...row, uploading: undefined } : row)),
     }));
     acceptTurn(
-      context,
+      delivery,
       await api<GameConversationTurn>(paths.send, {
         method: 'POST',
         expectedUserId: viewerId,
-        json: { requestId, message, view, ...(attachmentIds.length ? { attachments: attachmentIds } : {}) },
+        json: { requestId, message, context, ...(attachmentIds.length ? { attachments: attachmentIds } : {}) },
         // Longer than the server's own turn budget (60 s) plus starting the work.
         signal: AbortSignal.timeout(90_000),
       }),
@@ -361,8 +353,8 @@ async function deliverTurn(
   }
 }
 
-function conversationDelivery(context: DeliveryContext) {
-  const { store, pending, paths, viewerId, views } = context;
+function conversationDelivery(delivery: DeliveryContext) {
+  const { store, pending, paths, viewerId, contexts } = delivery;
   const upload = (file: File, type: string): Promise<ChatAttachment> =>
     api<ChatAttachment>(paths.upload, {
       method: 'POST',
@@ -377,13 +369,13 @@ function conversationDelivery(context: DeliveryContext) {
     const { requestId, message } = turn;
     const draft = images.drafts.get(requestId);
     // Publish the local row before starting any network work, including the uploads.
-    const promise = Promise.resolve().then(() => deliverTurn(context, images, turn, draft, firstSend));
+    const promise = Promise.resolve().then(() => deliverTurn(delivery, images, turn, draft, firstSend));
     pending.set(requestId, { message, promise });
-    acceptTurn(context, { ...turn, limit: undefined, uploading: draft?.length ? true : undefined });
+    acceptTurn(delivery, { ...turn, limit: undefined, uploading: draft?.length ? true : undefined });
     return promise;
   }
 
-  function send(message: string, requestId: string, view?: InView): Promise<void> {
+  function send(message: string, requestId: string, context?: EditorContext): Promise<void> {
     const { turns, accessDenied } = store.getState();
     if (accessDenied) return Promise.reject(new ApiError(403, { error: 'forbidden' }));
     const current = turns.find((turn) => turn.requestId === requestId);
@@ -392,16 +384,16 @@ function conversationDelivery(context: DeliveryContext) {
       return Promise.reject(new ApiError(409, { error: 'conversation_request_conflict' }));
     if (current?.reply && !awaitingWork(current)) return Promise.resolve();
     if (existing) return existing.promise;
-    if (!current && view) views.set(requestId, view);
+    if (!current && context) contexts.set(requestId, context);
     return startDelivery(current ?? optimisticTurn(requestId, message, []), current ? undefined : 'spoken');
   }
 
-  async function sendDraft(message: string, requestId: string, files: readonly File[], view?: InView) {
+  async function sendDraft(message: string, requestId: string, files: readonly File[], context?: EditorContext) {
     if (store.getState().accessDenied) throw new ApiError(403, { error: 'forbidden' });
     if (store.getState().turns.some((turn) => turn.requestId === requestId))
       throw new ApiError(409, { error: 'conversation_request_conflict' });
     const attachments = files.length ? images.prepare(requestId, files) : [];
-    if (view) views.set(requestId, view);
+    if (context) contexts.set(requestId, context);
     try {
       await startDelivery(optimisticTurn(requestId, message, attachments), 'typed');
     } catch (error) {
@@ -419,7 +411,9 @@ function gameThread({ gameId, branchId, taskJobId, viewerId }: ThreadScope) {
   const stops = new Set<string>();
   const kept = keptMessages(viewerId, JSON.stringify([gameId, branchId, taskJobId]));
   const waiting = kept.read();
-  const views = new Map(waiting.flatMap(({ requestId, view }) => (view ? [[requestId, view] as const] : [])));
+  const contexts = new Map(
+    waiting.flatMap(({ requestId, context }) => (context ? [[requestId, context] as const] : [])),
+  );
   const store = createStore<ThreadState>()(() => ({
     turns: waiting.map(({ requestId, message, sentAt }): GameConversationTurn => ({
       ...optimisticTurn(requestId, message, []),
@@ -436,7 +430,7 @@ function gameThread({ gameId, branchId, taskJobId, viewerId }: ThreadScope) {
   store.subscribe(({ turns, accessDenied }) => {
     if (accessDenied) return;
     const unconfirmed = turns.filter((turn) => turn.seq === OPTIMISTIC_SEQ && !turn.attachments.length);
-    kept.keep(unconfirmed.map((turn) => ({ ...turn, view: views.get(turn.requestId) })));
+    kept.keep(unconfirmed.map((turn) => ({ ...turn, context: contexts.get(turn.requestId) })));
   });
 
   // A stop cancels only work still running: an old stop in the history whose job finished, or that this sign-in can't
@@ -453,7 +447,7 @@ function gameThread({ gameId, branchId, taskJobId, viewerId }: ThreadScope) {
     }
   });
 
-  return { store, reload, ...conversationDelivery({ store, pending, reload, paths, viewerId, views }) };
+  return { store, reload, ...conversationDelivery({ store, pending, reload, paths, viewerId, contexts }) };
 }
 
 export function useGameConversation({
@@ -469,7 +463,7 @@ export function useGameConversation({
     () => gameThread({ gameId, branchId, taskJobId, viewerId }),
     [gameId, branchId, taskJobId, viewerId],
   );
-  const { turns, loading, historyError, accessDenied, ownerOnly } = useStore(thread.store);
+  const { turns, loading, historyError, accessDenied, ownerOnly, takesContext } = useStore(thread.store);
   const answering = turns.some((turn) => (turn.delivery === 'sending' && !turn.uploading) || turn.starting);
   useEffect(() => thread.dispose, [thread]);
   useEffect(() => {
@@ -489,6 +483,7 @@ export function useGameConversation({
     historyError,
     accessDenied,
     ownerOnly,
+    takesContext,
     reload: thread.reload,
     send: thread.send,
     sendDraft: thread.sendDraft,

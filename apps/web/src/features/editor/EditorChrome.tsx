@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 
 import { type EditorCommand, type DesignDoc, type GameManifest, type PlacementResult } from '@ogm/contracts/browser';
 
-import { GlassButton, type AssetBrowserItem } from '../../components/glass';
+import { GlassButton } from '../../components/glass';
+import type { EditorChat } from '../build-chat/context-draft';
 import type { EditorSessionState } from './session';
 import { DevPanelHost } from './DevPanelHost';
 import { manifestControls } from './manifest-controls';
@@ -23,7 +24,7 @@ import { TopHistory } from './Tools';
 import { createIntent, sceneryLightIntent } from './transactions';
 import './editor.css';
 
-export type EditorChromeProps = {
+export type EditorChromeProps = EditorChat & {
   gameId: string;
   game?: EditorGame;
   manifest: GameManifest;
@@ -54,7 +55,6 @@ export type EditorChromeProps = {
   onInstanceCount(change: InstanceCountChange): Promise<PlacementResult>;
   onSelection?(ids: string[]): void;
   onCanvasChange?(value: { prefab?: string; snap: SnapPrefs }): void;
-  onAttachAssets?(assets: readonly AssetBrowserItem[]): void;
   onRequestLight?(preset: 'warm-forest' | 'night' | 'cave'): void;
   editorSearch?: string;
   suspendEditorPortals?: boolean;
