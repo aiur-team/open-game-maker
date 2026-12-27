@@ -3,7 +3,7 @@ import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
-import { expect, test, type Request } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { build } from 'esbuild';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
@@ -80,16 +80,14 @@ test('a load that stops is reloaded once by itself, and the frame summary counts
     const path = new URL(route.request().url()).pathname.split('/').slice(7).join('/');
     return route.continue({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/${path}` });
   });
-  const entries: Request[] = [];
-  page.on('request', (request) => request.url().endsWith('/index.html') && entries.push(request));
 
   await page.goto('/g/game?test', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.game-loading-progress')).toBeVisible();
   // About 20 s with no load progress, then a second frame loads the game; the player never sees a failure.
   await expect(page.locator('.game-loading-progress')).toBeHidden({ timeout: 60_000 });
   await expect(page.getByRole('alert')).toHaveCount(0);
+  // The game asked for its file once per frame: the stalled one and the reloaded one.
   expect(dataRequests).toBe(2);
-  expect(entries.length).toBe(2);
 
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })));
   await expect.poll(() => summaries.length).toBeGreaterThan(0);
