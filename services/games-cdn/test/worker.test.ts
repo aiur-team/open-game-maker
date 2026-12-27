@@ -262,6 +262,8 @@ describe('games Worker, pictures of a card (#3723)', () => {
     expect([picture.status, await picture.text()]).toEqual([200, 'a cover']);
     expect(picture.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
     expect(picture.headers.get('etag')).toBe(`"${file.slice(0, 64)}"`);
+    // #4416: another origin reads the length of a part, so that a loading track can be read as it plays.
+    expect(picture.headers.get('access-control-expose-headers')).toContain('Content-Range');
     const gone = `${sha('another')}.png`;
     expect(await status(`/card/${gone}`, pass(gone))).toBe(404);
   });
@@ -284,6 +286,7 @@ describe('games Worker, pictures of a card (#3723)', () => {
     const second = await ask(pass(file, NOW + 9000));
     expect([second.headers.get('x-ogm-edge'), await second.text()]).toEqual(['hit', 'a cover']);
     expect(second.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(second.headers.get('access-control-expose-headers')).toContain('Content-Range');
     expect(reads).toEqual([]);
     expect((await ask(pass(file, NOW - 1))).status).toBe(403);
     // The address that the edge keeps it under is no way in.

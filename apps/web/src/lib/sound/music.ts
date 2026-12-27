@@ -42,8 +42,10 @@ function id3End(data: ArrayBuffer): number {
   return 10 + (b[5]! & 0x10 ? 10 : 0) + [6, 7, 8, 9].reduce((sum, at) => sum * 128 + (b[at]! & 0x7f), 0);
 }
 
-/** The tag and the first seconds of a long track; the stream reads the rest as it plays. */
-const HEAD_BYTES = 65_536;
+/** The tag and the first piece of a long track up to about 240 kbps, so it starts with no second read. */
+const HEAD_BYTES = 131_072;
+/** A read that hangs would hold every later piece: give up, and the next piece reads again. */
+const READ_TIMEOUT_MS = 30_000;
 
 /**
  * A game's loading track plays while the game itself loads: on a slow line a whole 5 MB track would hold back the
@@ -52,13 +54,17 @@ const HEAD_BYTES = 65_536;
  */
 async function trackFromUrl(url: string, decode: (b: ArrayBuffer) => Promise<Sound>): Promise<Sound> {
   const range = (from: number, to: number) => ({ headers: { Range: `bytes=${from}-${to - 1}` } });
-  const head = await fetchApiResource(url, range(0, HEAD_BYTES));
+  const whole = async () => decode(await audioBytes(await fetchApiResource(url)));
+  // A browser that asks first whether it may send a range can be refused: then as before.
+  const head = await fetchApiResource(url, range(0, HEAD_BYTES)).catch(() => null);
+  if (!head) return whole();
   const total = Number(/\/(\d+)$/u.exec(head.headers.get('content-range') ?? '')?.[1]);
   let first = await audioBytes(head);
   if (head.status !== 206) return decode(first);
-  if (!total) return decode(await audioBytes(await fetchApiResource(url)));
+  // The length is hidden from another origin unless the server shows it.
+  if (!total) return whole();
   const read = async (from: number, to: number) => {
-    const part = await fetchApiResource(url, range(from, to));
+    const part = await fetchApiResource(url, { ...range(from, to), signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
     if (part.status !== 206) throw new Error(`a range of the loading track came back as ${part.status}`);
     return part.arrayBuffer();
   };
@@ -72,11 +78,7 @@ async function trackFromUrl(url: string, decode: (b: ArrayBuffer) => Promise<Sou
   }
   const stream = MusicStream.openRanged(first, total, read);
   if (stream) return stream;
-  if (first.byteLength >= total) return decode(first);
-  const whole = new Uint8Array(total);
-  whole.set(new Uint8Array(first));
-  whole.set(new Uint8Array(await read(first.byteLength, total)), first.byteLength);
-  return decode(whole.buffer);
+  return first.byteLength >= total ? decode(first) : whole();
 }
 
 /** A name is a file in public/art/<dir>; a game's loading track URL is fetched as it is. */

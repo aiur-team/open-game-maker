@@ -357,12 +357,35 @@ describe('loading music', () => {
     sound.set('loading', 0, 'https://games.example.test/g/cellar/b1/media/cellar.mp3');
     await flush();
     await flush();
-    expect(ranges[0]).toBe('bytes=0-65535');
+    expect(ranges[0]).toBe('bytes=0-131071');
     const fetched = ranges.reduce((sum, range) => {
       const [from, to] = range.slice(6).split('-').map(Number) as [number, number];
       return sum + to + 1 - from;
     }, 0);
     expect(fetched).toBeLessThan(file.length / 10);
+  });
+
+  it('fetches the track whole when another origin hides its length, or refuses the range', async () => {
+    window.history.replaceState(null, '', '/g/cellar');
+    const url = 'https://games.example.test/card/cellar.mp3';
+    for (const refuse of [false, true]) {
+      fetchMock.mockReset();
+      fetchMock.mockImplementation(async (_url, init?: RequestInit) => {
+        if (!new Headers(init?.headers).get('range')) return audioResponse();
+        if (refuse) throw new TypeError('Failed to fetch');
+        return new Response(new ArrayBuffer(8), { status: 206, headers: { 'content-type': 'audio/mpeg' } });
+      });
+      const { sound, ctx } = await loadSound();
+      sound.unlock();
+      sound.set('loading', 0, url);
+      await flush();
+      await flush();
+      expect(fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get('range'))).toEqual([
+        'bytes=0-131071',
+        null,
+      ]);
+      expect(ctx.sources.at(-1)!.start).toHaveBeenCalled();
+    }
   });
 
   it('still fetches a sound effect named by its URL whole, from that URL', async () => {

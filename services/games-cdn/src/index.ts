@@ -138,11 +138,14 @@ async function serve(bucket: Bucket, key: string, head: boolean, headers: Record
 }
 
 const CARD_CACHE = 'private, max-age=31536000, immutable';
+const EXPOSED = 'Content-Range, Content-Length, Accept-Ranges';
 
 /** Browsers keep a part of a file, such as the start of a trailer, only when the answer has an `ETag`. */
 const cardHeaders = (key: string, object: BucketObject): Record<string, string> => ({
   ...fileHeaders('public, max-age=31536000, immutable'),
   'Accept-Ranges': 'bytes',
+  // The app reads a loading track in parts and needs the whole length from the first one (#4416).
+  'Access-Control-Expose-Headers': EXPOSED,
   ETag: `"${key.slice(0, 64)}"`,
   'Content-Type': object.httpMetadata?.contentType ?? 'application/octet-stream',
 });
@@ -172,6 +175,7 @@ async function serveCard(request: Request, env: Env, key: string, now: number, e
     if (hit) {
       const headers = new Headers(hit.headers);
       headers.set('Cache-Control', CARD_CACHE);
+      headers.set('Access-Control-Expose-Headers', EXPOSED); // entries kept before #4416 lack it
       headers.set('X-Ogm-Edge', 'hit');
       return new Response(hit.body, { status: hit.status, headers });
     }
