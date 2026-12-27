@@ -22,7 +22,13 @@ export type { PlatformSaveApi } from './usePlatformSaves';
 import { getCredits } from './credits';
 import { loadBindings } from './control-bindings';
 import { GameControlsSheet } from './GameControlsSheet';
-import { chooseGameOptions, loadGameOptions, shownGameOptions, storeGamePreference } from './game-options';
+import {
+  chooseGameOptions,
+  gameOptionsKey,
+  loadGameOptions,
+  shownGameOptions,
+  storeGamePreference,
+} from './game-options';
 import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
 import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
 import { AccessibilityPage, GameOptionsPage, RunOptionsPage } from '../../features/game-menu/family/SettingsPages';
@@ -195,13 +201,16 @@ export function PlatformHud({
     setBindings(loadBindings(gameId, controlBindings, actions, controlReservedKeys));
   }, [gameId, controlBindings, actions, controlReservedKeys]);
 
-  useEffect(() => {
+  const sendSettings = (chosen: Record<string, boolean | string | number>) =>
     frame.setSettings({
       ...settings,
-      ...(gameOptions?.length ? { gameOptions: chosenOptions } : {}),
+      ...(gameOptions?.length ? { gameOptions: chosen } : {}),
       ...(controlBindings ? { keyboardBindings: bindings } : {}),
     });
-  }, [frame, settings, gameOptions, chosenOptions, controlBindings, bindings]);
+  useEffect(
+    () => sendSettings(chosenOptions),
+    [frame, settings, gameOptions, chosenOptions, controlBindings, bindings],
+  );
 
   useLayoutEffect(() => {
     if (visible && firstPage) setPage(firstPage);
@@ -314,7 +323,7 @@ export function PlatformHud({
         onChange={(values) => {
           const chosen = chooseGameOptions(chosenOptions, optionValues, values);
           setChosenOptions(chosen);
-          storeGamePreference(`ogm.game-options.${gameId}`, chosen);
+          storeGamePreference(gameOptionsKey(gameId), chosen);
         }}
       />
     );
@@ -347,9 +356,19 @@ export function PlatformHud({
               onChange={(values) => {
                 const chosen = chooseGameOptions(chosenOptions, optionValues, values);
                 setChosenOptions(chosen);
-                storeGamePreference(`ogm.game-options.${gameId}`, chosen);
+                storeGamePreference(gameOptionsKey(gameId), chosen);
               }}
-              onPlay={() => onRunOptionsClose?.(true)}
+              onPlay={() => {
+                /* Play confirms what the sheet showed, defaults included, and the game hears it before the run starts. */
+                const chosen = {
+                  ...chosenOptions,
+                  ...Object.fromEntries(runOptionList.map(({ id }) => [id, optionValues[id]!])),
+                };
+                setChosenOptions(chosen);
+                storeGamePreference(gameOptionsKey(gameId), chosen);
+                sendSettings(chosen);
+                onRunOptionsClose?.(true);
+              }}
             />
           </MenuPanel>
         </div>

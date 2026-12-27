@@ -7,10 +7,16 @@ type Values = Record<string, boolean | string | number>;
  * The options the player set, and only those. A manifest default is not a choice: sent to the game it would overwrite
  * the game's own saved pick on every load (#4491), so an unset option is left out and the game keeps its own value.
  */
+export const gameOptionsKey = (gameId: string) => `ogm.game-options.v2.${gameId}`;
+
 export function loadGameOptions(gameId: string, options: Options): Values {
   let stored: unknown;
+  /* The first key stored every option once any changed, defaults too: from it only a value off the default is a choice. */
+  let legacy = false;
   try {
-    stored = JSON.parse(localStorage.getItem(`ogm.game-options.${gameId}`) ?? '{}');
+    const current = localStorage.getItem(gameOptionsKey(gameId));
+    legacy = current === null;
+    stored = JSON.parse(current ?? localStorage.getItem(`ogm.game-options.${gameId}`) ?? '{}');
   } catch {
     stored = {};
   }
@@ -28,7 +34,7 @@ export function loadGameOptions(gameId: string, options: Options): Values {
               value >= option.min &&
               value <= option.max &&
               Math.abs((value - option.min) / option.step - Math.round((value - option.min) / option.step)) < 1e-9;
-      return valid ? [[option.id, value as boolean | string | number]] : [];
+      return valid && !(legacy && value === option.default) ? [[option.id, value as boolean | string | number]] : [];
     }),
   );
 }

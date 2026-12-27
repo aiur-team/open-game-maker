@@ -155,7 +155,67 @@ describe('PlatformHud', () => {
     expect(play).toHaveTextContent(/^$/);
     fireEvent.click(play);
     expect(close).toHaveBeenCalledWith(true);
-    expect(JSON.parse(localStorage.getItem('ogm.game-options.game') ?? '{}')).toMatchObject({ 'starting-level': 2 });
+    expect(JSON.parse(localStorage.getItem('ogm.game-options.v2.game') ?? '{}')).toMatchObject({ 'starting-level': 2 });
+    localStorage.clear();
+  });
+  it('takes from the old store only the values off their default', () => {
+    localStorage.clear();
+    localStorage.setItem('ogm.game-options.game', JSON.stringify({ hints: true, 'sound-on': false }));
+    const test = frameHarness();
+    const options: NonNullable<GameManifest['gameOptions']> = [
+      { id: 'hints', label: 'Hints', kind: 'toggle', default: true },
+      { id: 'sound-on', label: 'Sound on', kind: 'toggle', default: true },
+    ];
+    render(
+      <MemoryRouter>
+        <PlatformHud
+          build="draft"
+          frame={test.frame}
+          gameId="game"
+          paused={false}
+          saveContext={saveContext}
+          saves={false}
+          gameOptions={options}
+          onResume={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(test.frame.setSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ gameOptions: { 'sound-on': false } }),
+    );
+    localStorage.clear();
+  });
+  it('confirms the values the run-start sheet showed when Play is pressed unchanged, before answering', () => {
+    localStorage.clear();
+    const test = frameHarness();
+    const close = vi.fn(() =>
+      expect(test.frame.setSettings).toHaveBeenLastCalledWith(
+        expect.objectContaining({ gameOptions: { 'starting-level': 1 } }),
+      ),
+    );
+    render(
+      <MemoryRouter>
+        <PlatformHud
+          build="draft"
+          frame={test.frame}
+          gameId="game"
+          paused={false}
+          saveContext={saveContext}
+          saves={false}
+          gameOptions={[
+            { id: 'hints', label: 'Hints', kind: 'toggle', default: true },
+            { id: 'starting-level', label: 'Starting level', kind: 'number', default: 1, min: 1, max: 10, step: 1 },
+          ]}
+          runOptions={{ title: 'Endless', options: ['starting-level'] }}
+          onRunOptionsClose={close}
+          onResume={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(test.frame.setSettings).toHaveBeenLastCalledWith(expect.objectContaining({ gameOptions: {} }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(close).toHaveBeenCalledWith(true);
+    expect(JSON.parse(localStorage.getItem('ogm.game-options.v2.game') ?? '{}')).toEqual({ 'starting-level': 1 });
     localStorage.clear();
   });
   /* A default the player never chose must not reach the game, or it overwrites the game's own saved pick (#4491). */
@@ -192,7 +252,7 @@ describe('PlatformHud', () => {
         expect.objectContaining({ gameOptions: { hints: false } }),
       ),
     );
-    expect(JSON.parse(localStorage.getItem('ogm.game-options.game') ?? '{}')).toEqual({ hints: false });
+    expect(JSON.parse(localStorage.getItem('ogm.game-options.v2.game') ?? '{}')).toEqual({ hints: false });
     view.unmount();
     const next = frameHarness();
     render(hud(next.frame));
