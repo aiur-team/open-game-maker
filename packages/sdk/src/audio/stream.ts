@@ -74,15 +74,17 @@ export class MusicStream {
     const frames = offsets.length - 1;
     // Each piece is resampled on its own, from its first frame. Pieces share one sample grid only if they begin a whole
     // number of grid periods apart: 49 frames from 44.1 to 48 kHz. Off the grid a piece is a fraction of a sample out.
-    const grid = sampleRate / gcd(samplesPerFrame * context.sampleRate, sampleRate);
+    const rate = context.sampleRate;
+    const grid = Number.isInteger(rate) ? sampleRate / gcd(samplesPerFrame * rate, sampleRate) : 1;
     const lead = Math.floor((start + from / ratio) / samplesPerFrame) - LEAD_FRAMES;
     const first = Math.max(0, Math.floor(lead / grid) * grid);
     const last = Math.min(frames, Math.ceil((start + to / ratio) / samplesPerFrame) + TAIL_FRAMES);
     const decoded = await context.decodeAudioData(this.bytes.slice(offsets[first]!, offsets[last]!));
-    // A decoder may drop the first frames, whose predecessors are missing. Counted from the start, every piece rounds alike.
-    const frame = samplesPerFrame * ratio;
-    const dropped = Math.max(0, Math.round(((last - first) * frame - decoded.length) / frame));
-    const skip = Math.round((start - (first + dropped) * samplesPerFrame) * ratio + from);
+    // Counted from the start, every piece rounds alike. A decoder may drop the first frames, whose predecessors are
+    // missing: then count from the end, as the two counts differ by whole frames rather than a rounding.
+    const fromStart = Math.round((start - first * samplesPerFrame) * ratio + from);
+    const fromEnd = Math.round(decoded.length - (last * samplesPerFrame - start) * ratio + from);
+    const skip = Math.abs(fromStart - fromEnd) <= 1 ? fromStart : fromEnd;
     return Array.from({ length: decoded.numberOfChannels }, (_, channel) => {
       const samples = new Float32Array(to - from);
       const begin = Math.max(0, skip);

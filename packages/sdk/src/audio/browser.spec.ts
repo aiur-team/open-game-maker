@@ -86,6 +86,9 @@ test('a streamed track renders like the whole track at its seams, resampled 44.1
   await page.goto('/audio/');
   const { first, seams, later, peak } = await page.evaluate(() => window.__streamSeams());
   // A piece decoded on its own differs from the whole decode by a fraction of a sample; a seam or a drift adds to that.
+  // The stream plays the track at all: the first piece is the whole decode, and the track is not silence.
+  expect(peak).toBeGreaterThan(0.1);
+  expect(first).toBeLessThan(peak * 0.01);
   const bound = Math.max(first * 2, peak * 0.01);
   expect(
     seams.every((seam) => seam <= bound),
