@@ -1,6 +1,6 @@
 import type { ControlDecl, DesignDoc, EditorCommand, Entity } from '@ogm/contracts/browser';
 
-import { controlContext, type ControlContext } from './Inspector';
+import { controlContext, type ControlContext } from './control-context';
 
 export type PanelChange = {
   context: ControlContext;
