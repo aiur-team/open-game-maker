@@ -37,23 +37,33 @@ const reads: string[] = [];
 
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', mp3: 'audio/mpeg' };
 
-/** An R2 binding over the directory store, which answers a `bytes=` range with that part, as R2 does. */
+/** Every part the Worker asked R2 to cut. */
+const cuts: string[] = [];
+
+/** An R2 binding over the directory store, which cuts a `bytes=` range or an `{ offset, length }` part, as R2 does. */
 const bucket: Bucket = {
   async get(key, options) {
     reads.push(key);
     const bytes = await readFile(join(root, key)).catch(() => null);
     if (!bytes) return null;
-    const asked = /^bytes=(\d*)-(\d*)$/u.exec(options?.range?.get('range') ?? '');
-    const offset = !asked ? 0 : asked[1] ? Number(asked[1]) : bytes.length - Number(asked[2]);
-    const end = asked?.[1] && asked[2] ? Math.min(Number(asked[2]), bytes.length - 1) : bytes.length - 1;
-    if (offset > end) throw new Error('InvalidRange'); // R2 refuses a part past the end
+    const range = options?.range;
+    const asked = range instanceof Headers ? /^bytes=(\d*)-(\d*)$/u.exec(range.get('range') ?? '') : null;
+    let offset = !asked ? 0 : asked[1] ? Number(asked[1]) : bytes.length - Number(asked[2]);
+    let end = asked?.[1] && asked[2] ? Math.min(Number(asked[2]), bytes.length - 1) : bytes.length - 1;
+    if (range && !(range instanceof Headers)) [offset, end] = [range.offset, range.offset + range.length - 1];
+    if (range) cuts.push(`${offset}-${end}`);
+    if (offset > end || end >= bytes.length) throw new Error('InvalidRange'); // R2 refuses a part it cannot cut
     return {
       body: new Blob([bytes.subarray(offset, end + 1)]).stream(),
       size: bytes.length,
-      ...(asked ? { range: { offset, length: end - offset + 1 } } : {}),
+      ...(range && (asked || !(range instanceof Headers)) ? { range: { offset, length: end - offset + 1 } } : {}),
       httpMetadata: { contentType: TYPES[key.split('.').pop()!] ?? 'image/png' },
       text: async () => bytes.toString('utf8'),
     };
+  },
+  async head(key) {
+    const bytes = await readFile(join(root, key)).catch(() => null);
+    return bytes && { size: bytes.length };
   },
 };
 
@@ -96,7 +106,7 @@ beforeAll(async () => {
   secret = await publishBuild('g_private', 'b1', 'private hero art');
   listed = await publishBuild('g_listed', 'b1', 'listed hero art');
 });
-beforeEach(() => void (reads.length = 0));
+beforeEach(() => void (reads.length = cuts.length = 0));
 
 describe('games Worker (#3324)', () => {
   it('serves a build its entry, its file list and its files with a play token', async () => {
@@ -161,9 +171,12 @@ describe('games Worker (#3324)', () => {
     expect(await (await ask('bytes=-5')).text()).toBe('track');
     const full = await ask();
     expect([full.status, full.headers.get('content-length'), await full.text()]).toEqual([200, '22', whole]);
-    // A part past the end gets the whole file, and HEAD only the whole length.
-    const past = await ask('bytes=99-');
-    expect([past.status, past.headers.get('content-range'), await past.text()]).toEqual([200, null, whole]);
+    // A part past the end is refused here, as games-host refuses it, and never reaches R2. HEAD gets the whole length.
+    for (const outside of ['bytes=22-', 'bytes=9-3', 'bytes=-0']) {
+      const past = await ask(outside);
+      expect([past.status, past.headers.get('content-range'), await past.text()]).toEqual([416, 'bytes */22', '']);
+    }
+    expect(cuts).toEqual(['8-11', '17-21']);
     const head = await handle(new Request(path, { method: 'HEAD', headers: { range: 'bytes=0-1' } }), env, NOW);
     expect([head.status, head.headers.get('content-length'), head.headers.get('content-range')]).toEqual([
       200,

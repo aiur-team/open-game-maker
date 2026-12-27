@@ -162,9 +162,7 @@ export function createApp(options: GamesHostOptions): Hono {
           crossOriginIsolationHeaders['Cross-Origin-Embedder-Policy'],
         );
     }
-    /* /a/ too: an opaque-origin draft frame fetches shared-blob URLs it builds at runtime (Goblin Cellar's manifest). */
-    // A game's loading track: the app fetches and plays it on its own AudioContext while the game loads (#1668), in parts
-    // whose place it reads from Content-Range (#4416).
+    // Shared blobs, whose URLs a draft frame builds, and loading tracks (#1668), which the app reads in parts (#4416).
     if (/^\/a\/|^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(url.pathname)) {
       context.res.headers.set('Access-Control-Allow-Origin', '*');
       context.res.headers.set('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges');
@@ -633,7 +631,6 @@ async function serveFile(
     'Content-Type': mimeForPath(file),
     ...extraHeaders,
   });
-  // Safari plays a trailer only in parts, and the app reads a loading track in parts as it plays (#4416).
   if (/^(?:video|audio)\//u.test(mimeForPath(file))) {
     headers.set('Accept-Ranges', 'bytes');
     const range = context.req.method === 'GET' ? context.req.header('Range') : undefined;

@@ -11,7 +11,11 @@ export type BucketObject = {
   httpMetadata?: { contentType?: string };
   text(): Promise<string>;
 };
-export type Bucket = { get(key: string, options?: { range?: Headers }): Promise<BucketObject | null> };
+export type Part = { offset: number; length: number };
+export type Bucket = {
+  get(key: string, options?: { range?: Headers | Part }): Promise<BucketObject | null>;
+  head(key: string): Promise<{ size: number } | null>;
+};
 /** Cloudflare's cache at the edge the request came to, and how to go on after the answer. */
 export type Edge = { cache: Pick<Cache, 'match' | 'put'>; waitUntil(work: Promise<unknown>): void };
 export type Env = { BUCKET: Bucket; PLAY_TOKEN_SECRET: string; APP_ORIGINS: string };
@@ -135,6 +139,15 @@ function setPart(headers: Headers, object: BucketObject, asked: boolean): 200 | 
   return 206;
 }
 
+/** The one part of a file of `size` bytes that `range` asks for, `outside` for a part past its end, or null for none. */
+function askedPart(range: string | null, size: number): Part | 'outside' | null {
+  const match = range ? /^bytes=(\d*)-(\d*)$/u.exec(range) : null;
+  if (!match || (!match[1] && !match[2])) return null;
+  const offset = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  return offset > end ? 'outside' : { offset, length: end - offset + 1 };
+}
+
 /** `request`, when given, may ask for a part: a build's files are read in parts, its loading track as it plays (#4416). */
 async function serve(
   bucket: Bucket,
@@ -143,23 +156,28 @@ async function serve(
   headers: Record<string, string>,
   request?: Request,
 ): Promise<Response> {
-  let asked = !head && !!request?.headers.has('range');
-  // A part that R2 cannot cut, such as one past the end, gets the whole file: a server may always ignore Range.
-  const part = asked ? await bucket.get(key, { range: request!.headers }).catch(() => undefined) : undefined;
-  if (part === undefined) asked = false;
-  const object = part === undefined ? await bucket.get(key) : part;
-  if (!object) return refusal(404);
+  const range = (!head && request?.headers.get('range')) || null;
+  // The part is checked against the length here, as games-host does, so that R2 only ever gets one it can cut.
+  const stored = range ? await bucket.head(key) : null;
+  if (range && !stored) return refusal(404);
+  const part = stored ? askedPart(range, stored.size) : null;
   const response = new Headers(headers);
+  if (request) {
+    response.set('Accept-Ranges', 'bytes');
+    response.set('Access-Control-Expose-Headers', EXPOSED);
+  }
+  if (part === 'outside') {
+    response.set('Content-Range', `bytes */${stored!.size}`);
+    return new Response(null, { status: 416, headers: response });
+  }
+  const object = await bucket.get(key, part ? { range: part } : undefined);
+  if (!object) return refusal(404);
   if (!response.has('Content-Type'))
     response.set('Content-Type', object.httpMetadata?.contentType ?? 'application/octet-stream');
   // By default Cloudflare puts scripts of its own into pages, and one changed byte fails the app's hash check.
   if (response.get('Content-Type')!.startsWith('text/html'))
     response.set('Cache-Control', `${headers['Cache-Control']}, no-transform`);
-  if (request) {
-    response.set('Accept-Ranges', 'bytes');
-    response.set('Access-Control-Expose-Headers', EXPOSED);
-  }
-  const status = setPart(response, object, asked);
+  const status = setPart(response, object, part !== null);
   if (head) await object.body.cancel();
   return new Response(head ? null : object.body, { status, headers: response });
 }

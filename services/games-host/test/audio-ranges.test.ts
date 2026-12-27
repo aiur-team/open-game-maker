@@ -17,6 +17,7 @@ describe('games-host audio in parts', () => {
     await mkdir(join(build, 'media'), { recursive: true });
     await writeFile(join(build, 'index.html'), '<h1>demo</h1>');
     await writeFile(join(build, 'media', 'loading-music.mp3'), 'loading track');
+    await writeFile(join(build, 'media', 'trailer.webm'), 'webm trailer');
     await mkdir(join(root, '_a'));
     await writeFile(join(root, '_a', `${blobSha}.mp3`), 'shared track');
     await markComplete(build);
@@ -39,14 +40,15 @@ describe('games-host audio in parts', () => {
   it.each([
     ['a build', '/g/demo/b1/media/loading-music.mp3', 'loading track'],
     ['a shared blob', `/a/${blobSha}.mp3`, 'shared track'],
-  ])('serves an mp3 of %s in parts, and whole after a part', async (_what, path, whole) => {
+    ['a WebM video', '/g/demo/b1/media/trailer.webm', 'webm trailer'],
+  ])('serves %s in parts, and whole after a part', async (_what, path, whole) => {
     const host = app();
     const part = await host.request(path, { headers: { Range: 'bytes=0-6' } });
     expect(part.status).toBe(206);
     expect(part.headers.get('content-range')).toBe(`bytes 0-6/${whole.length}`);
     expect(part.headers.get('accept-ranges')).toBe('bytes');
     // The app reads it from another origin, and needs the whole length from the first part.
-    expect(part.headers.get('access-control-expose-headers')).toContain('Content-Range');
+    if (path.endsWith('.mp3')) expect(part.headers.get('access-control-expose-headers')).toContain('Content-Range');
     expect(await part.text()).toBe(whole.slice(0, 7));
     const rest = await host.request(path, { headers: { Range: 'bytes=7-' } });
     expect(await rest.text()).toBe(whole.slice(7));
