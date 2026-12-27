@@ -40,14 +40,31 @@ export function musicText({ added, total, limit, estimated }: NonNullable<Publis
   return `${size}, ${total > added ? `${mb(total)} in all, ` : ''}limit ${mb(limit)}`;
 }
 
+const LATER = 'Could not publish now. Your changes are kept in the draft.';
+
+/** Whether the list of changes on screen is no longer what would be published. */
+export function isListOutdated(error: unknown): boolean {
+  if (!(error instanceof ApiError) || !error.body || typeof error.body !== 'object') return false;
+  return 'error' in error.body && ['design_superseded', 'pointer_moved'].includes(String(error.body.error));
+}
+
 export function releaseErrorMessage(error: unknown, fallback = 'Release failed'): string {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : fallback;
+  if (gateReasons(error.body).includes('game changed since the build'))
+    return 'The game has changed since this version was built. Your changes go live with the next one.';
   if (error.body && typeof error.body === 'object' && 'error' in error.body) {
     const messages: Record<string, string> = {
       invalid_release_version: 'The current release version is invalid. Repair it before publishing.',
       release_notes_missing: 'This build needs release notes. Rebuild it before publishing.',
       release_notes_invalid: 'The release notes could not be read. Rebuild this version and try again.',
       release_notes_stale: 'The release changed while this build was prepared. Rebuild it and try again.',
+      design_superseded: 'The game changed while you were saving. Look at the list again.',
+      pointer_moved: 'Another version went live meanwhile.',
+      build_superseded: 'There is a newer version of the game. Open the editor again, then save.',
+      release_check_required: 'Being checked. Publish it again once the check has passed.',
+      release_check_failed: 'This version failed its check, so it can’t go live.',
+      commit_unavailable: LATER,
+      rights_check_unavailable: LATER,
     };
     const code = error.body.error;
     if (typeof code === 'string' && messages[code]) return messages[code];
@@ -61,4 +78,9 @@ export function releaseErrorMessage(error: unknown, fallback = 'Release failed')
     }
   }
   return fallback;
+}
+
+function gateReasons(body: unknown): string[] {
+  const { verdict } = (body ?? {}) as { verdict?: { reasons?: { detail: string }[] } };
+  return verdict?.reasons?.map(({ detail }) => detail) ?? [];
 }

@@ -1,6 +1,6 @@
 import { ChangeNoteSchema, type ChangeNote } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { and, asc, desc, eq, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { BuildReleaseNotesSchema } from '../builds/release-notes.js';
 
 import type { AppDeps } from '../app/types.js';
@@ -160,19 +160,16 @@ async function assembleChangelog(
     ...(note.url ? { url: note.url } : {}),
     text: lintText(note.text),
   }));
-  const latestPublish = deps.db
-    .select()
+  // After a rollback players are without the later changes again, so these are listed once more.
+  const live = eq(schema.releases.id, sql`(SELECT published_release_id FROM games WHERE id = ${gameId})`);
+  const released = deps.db
+    .select({ headRev: schema.overrideSnapshots.headRev })
     .from(schema.releases)
-    .where(and(eq(schema.releases.gameId, gameId), eq(schema.releases.kind, 'publish')))
-    .orderBy(desc(schema.releases.seq))
+    .innerJoin(schema.overrideSnapshots, eq(schema.overrideSnapshots.id, schema.releases.snapshotId))
+    .where(and(eq(schema.releases.gameId, gameId), or(live, eq(schema.releases.kind, 'publish'))))
+    .orderBy(desc(live), desc(schema.releases.seq))
     .get();
-  const afterRev = latestPublish
-    ? (deps.db
-        .select({ headRev: schema.overrideSnapshots.headRev })
-        .from(schema.overrideSnapshots)
-        .where(eq(schema.overrideSnapshots.id, latestPublish.snapshotId))
-        .get()?.headRev ?? 0)
-    : 0;
+  const afterRev = released?.headRev ?? 0;
   const edits = await editNotes(deps, runtime.source, build, afterRev);
   const seenSources = new Set<string>();
   const seenText = new Set<string>();
@@ -217,10 +214,12 @@ export async function publishPreview(
   runtime: ReleaseRuntime,
   input: { gameId: string; buildId: string },
 ) {
-  const { build } = requireMainBuild(deps, input.gameId, input.buildId);
+  const { build, game } = requireMainBuild(deps, input.gameId, input.buildId);
   if (!build.releaseNotesJson) throw new ReleaseError('release_notes_missing', 409);
+  // Read before the list, so that a change which comes in between is refused instead of released unseen.
+  const { headRev: rev } = requireGameBranch(deps, input.gameId, build.branchId);
   const { version, prepared } = await preparePublish(deps, runtime, input.gameId, input.buildId);
-  return { version, changelog: prepared.changelog };
+  return { version, rev, liveReleaseId: game.publishedReleaseId, changelog: prepared.changelog };
 }
 
 export function requireRollbackTarget(deps: AppDeps, gameId: string, releaseId: string) {

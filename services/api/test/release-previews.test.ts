@@ -22,8 +22,8 @@ describe('release previews', () => {
     });
 
     expect(response.status).toBe(200);
-    const preview = await response.json();
-    expect(preview).toEqual({
+    const { version, changelog } = (await response.json()) as { version: string; changelog: object };
+    expect({ version, changelog }).toEqual({
       version: '1.0.0',
       changelog: {
         summary: 'New map',
@@ -40,7 +40,7 @@ describe('release previews', () => {
     expect(commit).not.toHaveBeenCalled();
 
     const release = await (await publish(app)).json();
-    expect(release).toMatchObject(preview as object);
+    expect(release).toMatchObject({ version, changelog });
   });
 
   it.each([3, null])(
