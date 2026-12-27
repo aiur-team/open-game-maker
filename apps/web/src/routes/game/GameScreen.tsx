@@ -1379,6 +1379,7 @@ export function GameScreen({
     accessPending,
     accessFailed,
     mode,
+    editorPlaying: previewPlaying,
     gameAudioStarted: audioStartedAttempt === frameAttempt || pageAlone,
     loadingMusicUrl: (game.data ?? listedGame)?.loadingMusicUrl ?? null,
   });
