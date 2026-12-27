@@ -64,32 +64,48 @@ export async function burst(shot: Shot, wait: Wait, count = 10, gapMs = 100): Pr
   return shots;
 }
 
+type Patch = { centre: [number, number]; box: [number, number, number, number] };
+
+/** The changed cells as one patch, or none when too few or too many (more than `PATCH_MAX`) changed. */
+function patchOf({ cells, counted }: { cells: [number, number][]; counted: number }): Patch | undefined {
+  if (cells.length < 3 || cells.length > PATCH_MAX * counted) return undefined;
+  const [xs, ys] = [cells.map(([x]) => x), cells.map(([, y]) => y)];
+  const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  return { centre: [mean(xs), mean(ys)], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+}
+
+/** Two windows in a row both hold the sprite at the shot between them, so one moving thing's patches touch. */
+const touch = (a: Patch, b: Patch) =>
+  a.box[0] <= b.box[2] + 1 && b.box[0] <= a.box[2] + 1 && a.box[1] <= b.box[3] + 1 && b.box[1] <= a.box[3] + 1;
+
 /**
  * How far, in thumbnail cells, a compact patch of change kept travelling one way over a burst of shots: a sprite
- * walking, however small (#4382). Each window between two shots with such a patch gives its centre; a window with
- * none (nothing changed, or the whole scene did: a lightning flash, a fade) is skipped. Two steps of the centre in a
- * row that agree in direction count, so one shake of the camera does not; `travel` is 0 when no two steps agree.
- * `sweep` is the share of windows where more than `PATCH_MAX` changed: near 1 for a camera scrolling all along.
+ * walking, however small (#4382). Each window between two shots gives a patch, unless nothing changed or the whole
+ * scene did (a lightning flash, a fade). A step joins the patches of two windows in a row that touch, so unrelated
+ * flickers far apart do not; two steps in a row that agree in direction count, so one shake of the camera does not.
+ * `travel` is 0 when no two steps agree. `sweep` is the share of windows where more than `PATCH_MAX` changed: near 1
+ * for a camera scrolling all along. `peak` is the most any window changed.
  */
 export async function burstTravel(shots: readonly Buffer[], exclude: readonly FrameRect[], area: FrameRect) {
   const windows = await Promise.all(
     shots.slice(1).map((after, index) => changedCells(shots[index]!, after, exclude, area)),
   );
-  const centres = windows.flatMap(({ cells, counted }) =>
-    cells.length >= 3 && cells.length <= PATCH_MAX * counted
-      ? [cells.reduce(([x, y], [cx, cy]) => [x + cx / cells.length, y + cy / cells.length], [0, 0])]
-      : [],
-  );
-  const steps = centres
-    .slice(1)
-    .map((centre, index) => [centre[0]! - centres[index]![0]!, centre[1]! - centres[index]![1]!]);
+  const patches = windows.map(patchOf);
+  const steps = patches.slice(1).map((patch, index) => {
+    const last = patches[index];
+    return patch && last && touch(last, patch)
+      ? [patch.centre[0] - last.centre[0], patch.centre[1] - last.centre[1]]
+      : undefined;
+  });
   let travel = 0;
   for (let index = 1; index < steps.length; index += 1) {
-    const [[ax, ay], [bx, by]] = [steps[index - 1]!, steps[index]!];
-    if (ax! * bx! + ay! * by! > 0) travel = Math.max(travel, Math.min(Math.hypot(ax!, ay!), Math.hypot(bx!, by!)));
+    const [a, b] = [steps[index - 1], steps[index]];
+    if (a && b && a[0]! * b[0]! + a[1]! * b[1]! > 0)
+      travel = Math.max(travel, Math.min(Math.hypot(a[0]!, a[1]!), Math.hypot(b[0]!, b[1]!)));
   }
-  const swept = windows.filter(({ cells, counted }) => cells.length > PATCH_MAX * counted).length;
-  return { travel, sweep: windows.length ? swept / windows.length : 0 };
+  const shares = windows.map(({ cells, counted }) => (counted ? cells.length / counted : 0));
+  const sweep = shares.length ? shares.filter((share) => share > PATCH_MAX).length / shares.length : 0;
+  return { travel, sweep, peak: Math.max(0, ...shares) };
 }
 
 /**
@@ -139,7 +155,9 @@ export async function settledBaseline(
       last = next;
     }
     const shots = await burst(shot, wait);
-    const { travel: idleTravel, sweep: idleSweep } = await burstTravel([last, ...shots], exclude, area);
+    const { travel: idleTravel, sweep: idleSweep, peak } = await burstTravel([last, ...shots], exclude, area);
+    // An animation that shows only in the idle burst still counts against the input (#4382 review).
+    idlePeak = Math.max(idlePeak, peak);
     const still = start?.still ?? true;
     return {
       before,

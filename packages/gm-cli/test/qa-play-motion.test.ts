@@ -125,7 +125,7 @@ describe('qa play-check movement (#4382)', () => {
 
   // RestoreBound's storm washes the whole room purple every second or two, while the hero walks.
   it('still sees the hero walk through a lightning flash', async () => {
-    const walk = await walking();
+    const walk = await walking(10);
     walk[2] = await room(76, true, 1.6);
     const { judged } = await play([], flickering(), walk);
     expect(judged.failures).toEqual([]);
@@ -180,6 +180,32 @@ describe('qa play-check camera (#4382)', () => {
     const shake = await Promise.all([40, 52, 40, 52, 40, 52].map((x) => room(x, false)));
     expect((await burstTravel(jump, [], area)).travel).toBe(0);
     expect((await burstTravel(shake, [], area)).travel).toBe(0);
+  });
+
+  it('counts an animation that shows only in the idle burst in the idle peak', async () => {
+    const [dark, lit] = await Promise.all([room(40, false), room(40, true)]);
+    let shots = 0;
+    // stillMs 0: shots 1-4 are the baseline and its peak windows, 5-14 the idle burst.
+    const blink = async () => ((shots += 1) > 6 && shots % 2 ? lit : dark);
+    const baseline = await settledBaseline(blink, async () => undefined, [], { stillMs: 0 });
+    expect(baseline.idlePeak).toBeGreaterThan(0.005);
+  });
+
+  it('gives no travel to lights far apart that come on one after another', async () => {
+    const area = { left: 0, top: 0, width: SIZE, height: SIZE };
+    const lights = (count: number) =>
+      sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: '#202020' } })
+        .composite(
+          [16, 80, 144].slice(0, count).map((left) => ({
+            input: { create: { width: 16, height: 16, channels: 3 as const, background: '#ffcc33' } },
+            left,
+            top: 88,
+          })),
+        )
+        .png()
+        .toBuffer();
+    const shots = await Promise.all([0, 1, 2, 3].map(lights));
+    expect(await burstTravel(shots, [], area)).toMatchObject({ travel: 0, peak: expect.any(Number) });
   });
 });
 
