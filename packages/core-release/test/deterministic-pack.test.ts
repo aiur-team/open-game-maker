@@ -22,14 +22,17 @@ const WIDE = `package/dist/${'w'.repeat(110)}.js`;
 // Binary content that ends mid-block.
 const BINARY = Buffer.from(Array.from({ length: 1300 }, (_, index) => (index * 7) % 256));
 // Recorded once: a change here means every core archive changes bytes and the release host must rebuild.
-const FIXTURE_SHA256 = '0072515ec66d1607b57f60452b5d0a93a5a6eb0fbbb6ad00bc943dfc7aca440b';
+const FIXTURE_SHA256 = '19fe708fd44c17cbcb4e86e263d9714e72632aede68e0143f2f1e44cc6ff5f26';
 
 /** A fixed package tree, written with the given permissions. */
 async function fixture(executable: number, plain: number): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'ogm-pack-'));
   dirs.push(root);
   await mkdir(join(root, LONG, '..'), { recursive: true });
-  await writeFile(join(root, 'package/package.json'), '{"name":"@gm/fixture","version":"0.0.0"}\n');
+  await writeFile(
+    join(root, 'package/package.json'),
+    '{"name":"@gm/fixture","version":"0.0.0","bin":{"fixture":"./bin.js"}}\n',
+  );
   await writeFile(join(root, 'package/bin.js'), '#!/usr/bin/env node\n');
   await writeFile(join(root, LONG), 'export const deep = 1;\n');
   await writeFile(join(root, 'package/data.bin'), BINARY);
@@ -68,7 +71,8 @@ async function unpack(tarball: string, paths: string[]) {
 describe('packTarball', () => {
   it('packs the same files to the same bytes whatever the order, owner, time, permissions and compressor', async () => {
     const first = await fixture(0o775, 0o664);
-    const second = await fixture(0o700, 0o600);
+    // The bin file has no exec bit here: its mode comes from package.json alone.
+    const second = await fixture(0o600, 0o600);
     const out = await mkdtemp(join(tmpdir(), 'ogm-pack-out-'));
     dirs.push(out);
     const a = await packTarball({
@@ -102,6 +106,19 @@ describe('packTarball', () => {
     expect(unpacked.paths).toEqual(paths);
     expect(unpacked.modes).toEqual(['-rwxr-xr-x 0/0', '-rw-r--r-- 0/0', '-rw-r--r-- 0/0', '-rw-r--r-- 0/0']);
     expect(unpacked.files).toEqual(await Promise.all(paths.map((path) => readFile(join(first, path)))));
+  });
+
+  it('packs a file to the same bytes with and without its exec bit when package.json names no such bin', async () => {
+    const tarballs = [];
+    for (const plain of [0o755, 0o644]) {
+      const root = await fixture(0o755, plain);
+      const run = packWith(root, ['--format=pax'], ['package/data.bin', 'package/package.json', 'package/bin.js'], 6);
+      tarballs.push(await packTarball({ dir: root, outDir: join(root, 'out'), run }));
+    }
+    const [exec, plain] = await Promise.all(tarballs.map((path) => readFile(path)));
+    expect(sha256(exec as Buffer)).toBe(sha256(plain as Buffer));
+    const unpacked = await unpack(tarballs[0] as string, []);
+    expect(unpacked.modes).toEqual(['-rwxr-xr-x 0/0', '-rw-r--r-- 0/0', '-rw-r--r-- 0/0']);
   });
 
   it('keeps a file name too long for ustar through a pax path record', async () => {
