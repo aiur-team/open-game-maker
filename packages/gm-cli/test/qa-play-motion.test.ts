@@ -210,6 +210,22 @@ describe('qa play-check camera (#4382)', () => {
 });
 
 describe('qa play-check picture noise (#4382)', () => {
+  // A slow walker moves a cell in the whole wait, as little as a camera nudge: the share rules still see it.
+  it('passes a big sprite that walks slowly', async () => {
+    const floor = await room(null, false);
+    const block = (left: number) =>
+      sharp(floor)
+        .composite([
+          { input: { create: { width: 40, height: 120, channels: 3, background: '#f0f0f0' } }, left, top: 36 },
+        ])
+        .png()
+        .toBuffer();
+    const walk = await Promise.all(Array.from({ length: 10 }, () => block(62)));
+    const { measured, judged } = await play([], () => block(60), walk);
+    expect(measured.inputTravel).toBe(0);
+    expect(judged.failures).toEqual([]);
+  });
+
   // RestoreBound's camera settles by a pixel or less now and then while idle: every edge in the room changes a little.
   it('does not count the whole room nudged by a pixel or less', async () => {
     const stripes = await sharp({ create: { width: SIZE * 4, height: SIZE * 4, channels: 3, background: '#000000' } })
@@ -236,8 +252,8 @@ describe('qa play-check picture noise (#4382)', () => {
         .toBuffer();
     const still = await nudged(0);
     // Half a pixel and a pixel and a half; only the black row the shift pulls in at the top edge is left.
-    expect(await changedShare(still, await nudged(2))).toBeLessThan(0.015);
-    expect(await changedShare(still, await nudged(6))).toBeLessThan(0.015);
+    expect(await changedShare(still, await nudged(2), [], undefined, true)).toBeLessThan(0.015);
+    expect(await changedShare(still, await nudged(6), [], undefined, true)).toBeLessThan(0.015);
   });
 
   it('reports a picture that never stands still', async () => {

@@ -33,7 +33,8 @@ async function stillPicture(
     await wait(stepMs);
     const next = await shot();
     const quiet =
-      (await changedShare(last, next, exclude)) < STILL_CHANGE && (await frameStddev(next, exclude)) >= BLANK_STDDEV;
+      (await changedShare(last, next, exclude, undefined, true)) < STILL_CHANGE &&
+      (await frameStddev(next, exclude)) >= BLANK_STDDEV;
     stillFor = quiet ? stillFor + stepMs : 0;
     last = next;
   }
@@ -88,7 +89,7 @@ const touch = (a: Patch, b: Patch) =>
  */
 export async function burstTravel(shots: readonly Buffer[], exclude: readonly FrameRect[], area: FrameRect) {
   const windows = await Promise.all(
-    shots.slice(1).map((after, index) => changedCells(shots[index]!, after, exclude, area)),
+    shots.slice(1).map((after, index) => changedCells(shots[index]!, after, exclude, area, true)),
   );
   const patches = windows.map(patchOf);
   const steps = patches.slice(1).map((patch, index) => {
