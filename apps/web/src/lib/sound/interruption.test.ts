@@ -93,6 +93,75 @@ describe('sound after an interruption', () => {
   });
 });
 
+describe('sound while the page is hidden', () => {
+  const setHidden = (hidden: boolean) => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  // The last gain before the speakers: everything the app plays (its music, effects and a game's mirrored sound).
+  afterEach(() => vi.useRealTimers());
+  const output = (ctx: FakeAudioContext) =>
+    ctx.gains.find((g) => g.connect.mock.calls.some(([to]) => to === ctx.destination))!;
+
+  it('fades out within 100 ms when the page hides and fades back in, without a restart, when it shows', async () => {
+    vi.useFakeTimers();
+    const { ctx } = await loadSound();
+    window.dispatchEvent(new Event('pointerup'));
+    await vi.advanceTimersByTimeAsync(0);
+    const out = output(ctx);
+    const starts = ctx.resume.mock.calls.length;
+
+    setHidden(true);
+    // A hard suspend stops the output mid-wave and clicks: fade first, then suspend once silent.
+    const [down] = out.gain.setTargetAtTime.mock.calls.at(-1)!;
+    expect(down).toBe(0);
+    expect(out.gain.setTargetAtTime.mock.calls.at(-1)![2]).toBeLessThanOrEqual(0.02);
+    await vi.advanceTimersByTimeAsync(60);
+    expect(ctx.suspend).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(40);
+    expect(ctx.suspend).toHaveBeenCalledOnce();
+    expect(ctx.state).toBe('suspended');
+
+    out.gain.setTargetAtTime.mockClear();
+    setHidden(false);
+    await vi.advanceTimersByTimeAsync(0);
+    // Resume where it paused (no new sources), from the faded-out level up to full over a short fade.
+    expect(ctx.resume.mock.calls.length).toBe(starts + 1);
+    const [up, , tau] = out.gain.setTargetAtTime.mock.calls.at(-1)!;
+    expect(up).toBe(1);
+    expect(tau).toBeGreaterThanOrEqual(0.05);
+    // It comes back from silence, not from the level the hide froze.
+    expect(out.gain.setValueAtTime).toHaveBeenLastCalledWith(0, ctx.currentTime);
+  });
+
+  it("plays a game's sound through the same fade, past the app's volume", async () => {
+    const { ctx } = await loadSound();
+    const { appAudioOutput } = await import('../../features/editor/app-audio-output');
+    const { master } = await import('./context');
+
+    const { destination } = appAudioOutput(document.createElement('div'), null, undefined);
+
+    expect(destination).toBe(output(ctx));
+    expect(destination).not.toBe(master);
+    // The app's own sound reaches the same fade through its volume.
+    expect(master.connect).toHaveBeenCalledWith(destination);
+  });
+
+  it('does not suspend when the page shows again before the fade-out ends', async () => {
+    vi.useFakeTimers();
+    const { ctx } = await loadSound();
+    window.dispatchEvent(new Event('pointerup'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    setHidden(true);
+    setHidden(false);
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(ctx.suspend).not.toHaveBeenCalled();
+    expect(ctx.state).toBe('running');
+  });
+});
+
 describe('a tap inside the game while the sound is off', () => {
   it('a tap inside the game restarts stopped sound, and on iPhone one cover takes the next tap on the app page', async () => {
     vi.useFakeTimers();
