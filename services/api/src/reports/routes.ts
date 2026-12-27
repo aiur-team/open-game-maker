@@ -21,7 +21,7 @@ import { and, eq } from 'drizzle-orm';
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
 import { findGame, findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
-import { isReviewAdmin } from '../games/review-admin.js';
+import { hasOwnerRights, isReviewAdmin } from '../games/review-admin.js';
 import { latestRoundForTicket } from '../review-rounds/store.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
@@ -83,7 +83,9 @@ const LIVE_JOB_STATES = new Set(['queued', 'admitted', 'filed', 'running', 'paus
 export async function routeRepair(
   deps: AppDeps,
   { report, signature: sig }: Pick<Intake, 'report' | 'signature'>,
-  game: { id: string; ownerId: string },
+  game: { id: string },
+  // Who filed or approved the report: the repair runs in their name and allowance.
+  requesterId: string,
   qaEnergyProbe = false,
 ): Promise<{
   route?: ReportRoute;
@@ -103,7 +105,7 @@ export async function routeRepair(
     return { route: 'stored' };
   }
 
-  if (!allowJobCreate(deps, game.ownerId)) throw new HttpError(429, 'rate_limited');
+  if (!allowJobCreate(deps, requesterId)) throw new HttpError(429, 'rate_limited');
 
   let outcome;
   try {
@@ -122,7 +124,7 @@ export async function routeRepair(
       },
       {
         gameId: game.id,
-        ownerId: game.ownerId,
+        requesterId,
         reportId: report.id,
         releaseId: report.releaseId,
         signature: sig.signature,
@@ -202,7 +204,8 @@ const routes = new Hono<ApiBindings>()
       if (!liveReview) requireAuthorization(authorize(actor, 'game.play', resource));
       requireAuthorization(authorize(actor, 'report.file'));
       const canEdit = authorize(actor, 'game.edit', resource).ok;
-      if (canEdit && actor.userId === game.ownerId && !body.skipRepair) {
+      const actsAsOwner = canEdit && hasOwnerRights(deps, game, principal);
+      if (actsAsOwner && !body.skipRepair) {
         if (principal.capability !== 'creator' || principal.platformRole === 'qa')
           throw new HttpError(403, 'forbidden');
         if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
@@ -232,8 +235,7 @@ const routes = new Hono<ApiBindings>()
           ...(canEdit ? {} : { approval: { reporterType: actor.capability } }),
           now: new Date(),
           ...(!(probe || storedOnly) &&
-          canEdit &&
-          actor.userId === game.ownerId &&
+          actsAsOwner &&
           actor.userId === deps.config.instanceOwnerId &&
           principal.capability === 'creator' &&
           principal.platformRole !== 'qa' &&
@@ -255,8 +257,8 @@ const routes = new Hono<ApiBindings>()
           return c.json(response, 201);
         }
         if (report.route === 'game_repair') {
-          if (canEdit && actor.userId === game.ownerId && !body.skipRepair) {
-            Object.assign(response, await routeRepair(deps, intake, game, probe));
+          if (actsAsOwner && !body.skipRepair) {
+            Object.assign(response, await routeRepair(deps, intake, game, actor.userId, probe));
           } else {
             setReportRoute(deps.db, report.id, 'stored');
             response.route = 'stored';

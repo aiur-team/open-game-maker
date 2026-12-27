@@ -200,3 +200,17 @@ it('refuses all legacy host callbacks and rechecks access for briefing delivery'
   demoteToPlayer(deps, 'c@example.test');
   expect(voiceActor(deps.db, target)).toBeNull();
 });
+
+it('gives an administrator the voice of a game somebody else owns, and an editor none', async () => {
+  const { deps, token } = await setup();
+  const mine = (creator_id: string) => ({ ...target, creator_id });
+  const minted = await token('token', mine(ids.admin), asUser(ids.admin));
+  expect(minted.status, await minted.clone().text()).toBe(200);
+  expect(voiceActor(deps.db, mine(ids.admin))).toMatchObject({ userId: ids.admin, platformRole: 'admin' });
+  deps.db
+    .insert(schema.gameAccess)
+    .values({ gameId: ids.game, email: 'o@example.test', access: 'edit', updatedBy: ids.creator, updatedAt: '2026' })
+    .run();
+  await expectError(await token('token', mine(ids.other), asUser(ids.other)), 403, 'conversation_owner_only');
+  expect(voiceActor(deps.db, mine(ids.other))).toBeNull();
+});

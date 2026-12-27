@@ -1,4 +1,7 @@
 import type { Principal } from '@ogm/contracts';
+import type { Db } from '@ogm/db';
+
+import { accountRoleForUser } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 
 // Maintainer is an independent break-glass role and can mask an allow-list administrator role.
@@ -13,4 +16,29 @@ export function isReviewAdmin(deps: AppDeps, principal: Extract<Principal, { kin
     )
     .get(principal.userId);
   return Boolean(row);
+}
+
+type Owned = { ownerId: string };
+
+/**
+ * Who may do what a game's owner may: its owner and every administrator, so a game can belong to someone else while an
+ * administrator keeps the same rights. An Edit grant is not enough. Whoever asks is who pays and who is named.
+ */
+export function hasOwnerRights(deps: AppDeps, game: Owned, principal: Extract<Principal, { kind: 'user' }>): boolean {
+  return game.ownerId === principal.userId || isReviewAdmin(deps, principal);
+}
+
+/** The same rule for a stored account id (a saved turn, answer or report), read from the allow list as it stands now. */
+export function userHasOwnerRights(db: Db, game: Owned, userId: string): boolean {
+  return game.ownerId === userId || accountRoleForUser(db, userId) === 'admin';
+}
+
+/**
+ * Who is told that a game's reviews wait: its owner, and the instance owner while they are an administrator, because
+ * only they can answer a review Command. Other administrators find the cards without a notification for every game.
+ */
+export function reviewRecipients(db: Db, game: Owned & { test: boolean }, instanceOwnerId?: string): string[] {
+  const also =
+    instanceOwnerId && instanceOwnerId !== game.ownerId && !game.test && userHasOwnerRights(db, game, instanceOwnerId);
+  return also ? [game.ownerId, instanceOwnerId] : [game.ownerId];
 }

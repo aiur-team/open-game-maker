@@ -27,6 +27,7 @@ import { type ReviewRound } from './store.js';
 import { createPendingDeliveries } from './pending-deliveries.js';
 
 export function createReviewSync(deps: {
+  instanceOwnerId?: string;
   db: Db;
   clientForGame: (gameId: string) => Promise<AiurClient>;
   issues: ReviewIssues;
@@ -88,6 +89,7 @@ export function createReviewSync(deps: {
         deps.sqlite,
         now(),
         (gameId, ticket) => !deps.mayRemind || allowed.has(JSON.stringify([gameId, ticket])),
+        deps.instanceOwnerId,
       )) {
         void deps.publishReminder?.(notification).catch((error: unknown) => {
           deps.log({ event: 'review_reminder_stream_error', error: (error as Error).name });

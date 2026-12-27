@@ -69,6 +69,18 @@ describe('build chat jobs', () => {
     expect(await tasks()).toEqual(['g_good']);
   });
 
+  // An administrator keeps their tasks in a game that now belongs to somebody else (#4503).
+  it('reads the tasks an administrator started in a game somebody else owns', async () => {
+    const mine = buildChatJob({ id: 'mine', gameId: 'g_other' });
+    const theirs = buildChatJob({ id: 'theirs', gameId: 'g_other', creatorId: 'owner' });
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) =>
+      String(input) === '/api/v1/games'
+        ? json({ games: [{ id: 'g_other', ownerId: 'owner', canManageAccess: true }] })
+        : json({ jobs: [mine, theirs] }),
+    );
+    expect((await fetchMyJobs(mine.creatorId)).jobs.map(({ id }) => id)).toEqual(['mine']);
+  });
+
   it('does not request a playable game’s internal jobs from a player account', async () => {
     const fetchMock = vi.fn(async () => json({ games: [{ id: 'g_other', ownerId: 'creator', title: 'Game' }] }));
     vi.stubGlobal('fetch', fetchMock);

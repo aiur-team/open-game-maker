@@ -17,6 +17,7 @@ import { sanitizeForRepo } from '../releases/changelog-policy.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { activeForkReleases } from './fork-history.js';
 import { canPlayGame, publishedFork } from './fork-tree.js';
+import { userHasOwnerRights } from '../games/review-admin.js';
 import { canManageForks } from './permissions.js';
 import { ForkError } from './service.js';
 
@@ -38,6 +39,11 @@ export type ForkOffer = {
 };
 
 const BRANCH_NAME_MAX = 60;
+
+/** A hide row never applies to an administrator. */
+function hiddenFrom(deps: AppDeps, game: GameRow, actor: Actor): boolean {
+  return actor.platformRole !== 'admin' && getGameAccess(deps.db, game.id, actor.userId) === 'hide';
+}
 
 function isOwner(game: GameRow, actor: Actor): boolean {
   return canManageForks(game, actor);
@@ -101,11 +107,11 @@ function offerFacts(deps: AppDeps, row: OfferRow, source: GameRow, actor: Actor,
     const publicFork =
       source.visibility === 'listed' && source.releaseState === 'released' && source.delistedAt === null;
     const privateOffer =
-      source.visibility === 'private' && source.delistedAt === null && source.ownerId === row.offeredBy;
+      source.visibility === 'private' &&
+      source.delistedAt === null &&
+      userHasOwnerRights(deps.db, source, row.offeredBy);
     const shared =
-      (publicFork || privateOffer) && getGameAccess(deps.db, source.id, actor.userId) !== 'hide'
-        ? publishedFork(deps, source)
-        : undefined;
+      (publicFork || privateOffer) && !hiddenFrom(deps, source, actor) ? publishedFork(deps, source) : undefined;
     if (!shared) return result;
     const transactions = deps.sqlite
       .prepare<[string, string, number, number], OfferedTransaction>(
@@ -188,14 +194,14 @@ function sourceBuildForOffer(deps: AppDeps, gameId: string, buildId: string) {
   return build;
 }
 
-/** A fork's owner offers a change of one of its versions (revisions fromRev..toRev, by default all of it) back. */
+/** A fork's owner (or an administrator) offers a change of one of its versions (revisions fromRev..toRev, by default all of it) back. */
 export async function offerChange(
   deps: AppDeps,
   runtime: ReleaseRuntime,
   input: { gameId: string; branchId: string; fromRev?: number; toRev?: number; title?: string; actor: Actor },
 ): Promise<ForkOffer> {
   const copy = findVisibleGame(deps.db, input.gameId, input.actor);
-  if (copy.ownerId !== input.actor.userId || !canManageForks(copy, input.actor)) throw new ForkError('not_owner', 403);
+  if (!canManageForks(copy, input.actor)) throw new ForkError('not_owner', 403);
   if (copy.forkedFromGameId === null) throw new ForkError('not_a_fork', 409);
   const original = findVisibleGame(deps.db, copy.forkedFromGameId, input.actor);
   const branch = getBranch(deps.sqlite, copy.id, input.branchId);
@@ -218,7 +224,6 @@ export async function offerChange(
       if (
         current.headRev !== branch.headRev ||
         current.latestBuildId !== branch.latestBuildId ||
-        currentCopy.ownerId !== input.actor.userId ||
         currentCopy.forkedFromGameId !== original.id ||
         !canManageForks(currentCopy, input.actor) ||
         currentOriginal.repoVisibility !== original.repoVisibility
@@ -312,10 +317,10 @@ function recheckOffer(deps: AppDeps, game: GameRow, offer: OfferRow, actor: Acto
     current.game.githubRepo !== game.githubRepo ||
     current.game.githubPath !== game.githubPath ||
     !source ||
-    source.ownerId !== offer.offeredBy ||
+    !userHasOwnerRights(deps.db, source, offer.offeredBy) ||
     source.forkedFromGameId !== game.id ||
     source.delistedAt !== null ||
-    getGameAccess(deps.db, source.id, actor.userId) === 'hide'
+    hiddenFrom(deps, source, actor)
   )
     throw new ForkError('offer_source_changed', 409);
   if (!offer.sourceBuildId) throw new ForkError('offer_build_missing', 409);

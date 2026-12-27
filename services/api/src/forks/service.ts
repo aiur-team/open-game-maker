@@ -237,7 +237,7 @@ export function listForks(deps: AppDeps, gameId: string, actor: Actor): ForksRes
   return {
     forkedFrom,
     forkReleaseId: canFork ? game.publishedReleaseId : null,
-    canOffer: forkedFrom !== null && game.ownerId === actor.userId && canManageForks(game, actor),
+    canOffer: forkedFrom !== null && canManageForks(game, actor),
     forks: forks.map((row) => ({
       id: row.id,
       title: row.title,

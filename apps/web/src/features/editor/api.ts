@@ -59,6 +59,7 @@ export async function requestSceneGrant(
 export type GameMetadata = {
   id: string;
   ownerId: string;
+  canManageAccess?: boolean;
   canEdit?: boolean;
   canManageRelease?: boolean;
   releaseState?: 'released' | 'coming_soon';

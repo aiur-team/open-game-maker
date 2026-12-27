@@ -3,6 +3,7 @@ import type { IssueWriter } from '@ogm/contracts';
 import { and, asc, eq, isNull, like, lte, or, sql } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { userHasOwnerRights } from '../games/review-admin.js';
 import { commitIssueWriter } from './issue-writer.js';
 import { notifyQaIssue } from './qa-delivery.js';
 
@@ -78,7 +79,8 @@ export async function deliverQaReport(
     !authorization ||
     authorization.value !== report.reporterId ||
     report.reporterId !== deps.config.instanceOwnerId ||
-    game?.ownerId !== report.reporterId ||
+    !game ||
+    !userHasOwnerRights(deps.db, game, report.reporterId) ||
     account === undefined ||
     account.role === 'player'
   ) {

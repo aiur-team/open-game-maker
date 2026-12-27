@@ -13,7 +13,7 @@ import { gameCommandsFromAiur } from './aiur.js';
 import { withPhases } from './advance.js';
 import { reviewMediaUrl } from '../blobs/review-url.js';
 import { isCreatorCommand } from './audience.js';
-import { isReviewAdmin } from '../games/review-admin.js';
+import { hasOwnerRights, isReviewAdmin } from '../games/review-admin.js';
 import { inboxDismissals, questionSnapshot } from './dismissals.js';
 import { reportApprovalCommands } from '../reports/approval.js';
 import { localCommandJobs } from './local.js';
@@ -247,7 +247,9 @@ export async function listGameCommandPage(
     ...(principal.kind === 'user' ? reportApprovalCommands(deps, game, principal.userId, origin) : []),
   ];
   const missingMediaCommands =
-    principal.kind === 'user' && game.ownerId === principal.userId ? missingMediaReviewCommands(game, resolved) : [];
+    principal.kind === 'user' && hasOwnerRights(deps, game, principal)
+      ? missingMediaReviewCommands(game, resolved)
+      : [];
   return { commands, missing_media_commands: missingMediaCommands };
 }
 
@@ -299,7 +301,7 @@ export async function listCreatorCommands(
       : listGames(deps.db, actor).filter(
           (game) =>
             (!ownOnly ||
-              game.ownerId === principal.userId ||
+              hasOwnerRights(deps, game, principal) ||
               getGameAccess(deps.db, game.id, principal.userId) === 'edit') &&
             authorize(actor, 'game.edit', {
               ownerId: game.ownerId,
@@ -332,7 +334,7 @@ export async function listCreatorCommands(
         // Report approvals are always listed one by one, even text-only ones: they are not voice-session questions.
         const reports = reportApprovalCommands(deps, game, principal.userId, origin).map(titled);
         const missingMediaCommands =
-          includeQuestions && game.ownerId === principal.userId ? missingMediaReviewCommands(game, resolved) : [];
+          includeQuestions && hasOwnerRights(deps, game, principal) ? missingMediaReviewCommands(game, resolved) : [];
         for (const command of resolved) decisionIds.add(command.decision_id);
         return { commands, reports, missingMediaCommands, decisionIds: [...decisionIds] };
       } catch (error) {

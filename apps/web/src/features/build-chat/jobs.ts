@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { MemberBudgetStatus, MemberJob } from '@ogm/contracts';
 
 import { queryClient } from '../../app/query';
+import { hasOwnerRights } from '../../lib/owner-rights';
 import { api, ApiError, type ApiInit } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
@@ -16,6 +17,7 @@ import { readList } from '../../lib/api/read-list';
 type GameSummary = {
   id: string;
   ownerId: string;
+  canManageAccess?: boolean;
   title?: string;
   slug?: string | null;
   live?: boolean;
@@ -107,7 +109,7 @@ export function refreshJobsForNotification(
 /** `known` is the answer before this one: a game whose list gets no answer keeps its tasks, and an open chat (#3825). */
 export async function fetchMyJobs(creatorId: string, sessionId?: string, known?: JobsData): Promise<JobsData> {
   const { games } = await readList<{ games: GameSummary[] }>('/games');
-  const owned = games.filter((game) => game.ownerId === creatorId);
+  const owned = games.filter((game) => hasOwnerRights(game, creatorId));
   const results = await Promise.allSettled(
     owned.map(({ id }) => {
       const path = `/jobs?gameId=${encodeURIComponent(id)}`;

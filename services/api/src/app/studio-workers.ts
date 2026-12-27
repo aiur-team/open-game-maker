@@ -119,6 +119,7 @@ function studioDecisionWaits(studio: Studio) {
   const syncReviewRounds = createReviewSync({
     db,
     sqlite,
+    instanceOwnerId: deps.config.instanceOwnerId,
     publishReminder: (notification) => getNotifyRuntime(deps).deliverStored(notification),
     clientForGame: withQaAiur(db, qaAiur, reviewClientForGame(db, fleet)),
     clientForInboxSource: async (source) => {
