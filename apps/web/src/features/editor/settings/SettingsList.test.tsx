@@ -70,6 +70,7 @@ function openSettings({
     defaults: { schemaVersion: 1, globals: {}, entities } as never,
     frame,
     onCommand,
+    onPanelSave: vi.fn(),
     ...props,
   });
   if (category.settings) fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -282,7 +283,13 @@ describe('the buttons under the settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
     expect(ids(onPanelRevert)).toEqual(['game.speed', 'game.floors']);
     fireEvent.click(screen.getByRole('button', { name: 'Save as default' }));
-    expect(ids(onPanelSave)).toEqual(['game.speed', 'game.floors']);
+    expect(onPanelSave).toHaveBeenCalledOnce();
+  });
+
+  it('has no Save as default where players have no version to replace', () => {
+    openSettings({ globals: { 'game.speed': 3 }, onPanelSave: undefined });
+    expect(screen.getByRole('button', { name: 'Revert' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Save as default' })).toBeNull();
   });
 
   it('has nothing to revert or save while nothing is changed', () => {

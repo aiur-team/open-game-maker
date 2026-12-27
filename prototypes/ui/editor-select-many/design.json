@@ -1,0 +1,77 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/goblin-brute.png",
+    "assets/goblin-chief.png",
+    "assets/goblin-scout.png",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "several",
+      "shows": "Select pressed twice: each tap adds or takes away",
+      "at": "?state=several",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "folded",
+      "shows": "The same with the tools folded",
+      "at": "?state=folded",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "locked",
+      "shows": "A locked thing: its ring and a lock",
+      "at": "?state=locked",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "red",
+      "shows": "A spot the game refuses: a red ring",
+      "at": "?state=red",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    },
+    {
+      "name": "wave",
+      "shows": "Things of the second and third wave carry their number",
+      "at": "?state=wave",
+      "sizes": [
+        "1180x820",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: select several",
+  "ticket": 4438,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4438"
+  },
+  "date": "2026-12-27",
+  "version": "a85ed3d5c375"
+}

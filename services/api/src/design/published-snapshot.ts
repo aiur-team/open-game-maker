@@ -20,7 +20,7 @@ export async function publishedSnapshotWithRelease(
 ) {
   const row = deps.sqlite
     .prepare(
-      `SELECT r.id AS release_id, s.branch_id, s.head_rev, s.build_id, s.entries_json, s.entity_ops_json, s.sha256 FROM games g JOIN releases r ON r.id = coalesce(?, g.published_release_id) AND r.game_id = g.id JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = r.build_id WHERE g.id = ?`,
+      `SELECT r.id AS release_id, r.version, s.branch_id, s.head_rev, s.build_id, s.entries_json, s.entity_ops_json, s.sha256 FROM games g JOIN releases r ON r.id = coalesce(?, g.published_release_id) AND r.game_id = g.id JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = r.build_id WHERE g.id = ?`,
     )
     .get(releaseId ?? null, gameId) as
     | {
@@ -31,6 +31,7 @@ export async function publishedSnapshotWithRelease(
         entity_ops_json: string;
         sha256: string;
         release_id: string;
+        version: string;
       }
     | undefined;
   if (!row || row.build_id !== buildId) throw new HttpError(404, 'build_not_found');
@@ -51,6 +52,9 @@ export async function publishedSnapshotWithRelease(
       design: { rev: row.head_rev, buildId, doc: result.doc },
       branchId: row.branch_id,
       releaseId: row.release_id,
+      version: row.version,
+      /** The values it has of its own, apart from the build's. */
+      keys: Object.keys(workingSet.entries).sort(),
     };
   } catch {
     throw new HttpError(404, 'build_not_found');

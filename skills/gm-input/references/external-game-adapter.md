@@ -54,6 +54,11 @@ Supply these hooks through `ExternalGameAdapter`.
   without this probe and checks that it freezes on pause and advances after resume. An idle probe fails the check as
   inconclusive; arrange an active simulation for the test build when verifying a turn-based game. Do not expose private game data.
 
+A LÖVE game's editor controls and buttons go to `bootLoveGame` as `design: { schema, controls }`. The game reads them
+in a port file with `love.ogm.onDesign`, `love.ogm.onAction` and, for a file's own `local`, `love.ogm.set`; its author's
+files stay unchanged. See "LÖVE games" in `packages/sdk/README.md`. An adapter's own `editor` may leave `serialize` and
+`restore` out of what it mounts, and saving then works as it does with no editor.
+
 The SDK sends the regular manifest-ready handshake as soon as it mounts; `load.frame` and `load.done` wait for the
 adapter's first-frame callback. The scaffold declares `external-game` and an empty editor surface. The editor retains
 the preview and conversation rather than suggesting unsupported object controls. Later integrations can expose real

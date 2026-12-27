@@ -6,6 +6,8 @@ export function frameCapabilities(options: MountGameFrameOptions): string[] {
   return [
     ...SCENE_CAPABILITIES,
     'events.achievement',
+    /* How its fights end, for the editor's chat. One frame serves Play and Edit, so it is offered in both. */
+    'events.analytics',
     ...(options.roomRequests && options.onRoomMessage ? ['multiplayer'] : []),
     ...(options.hostBack ? ['host.back'] : []),
     ...(options.onPauseRequest ? ['host.pause', 'host.menuResume'] : []),

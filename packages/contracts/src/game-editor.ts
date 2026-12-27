@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { lockAssetIdSchema } from './assets.js';
+import { lookGroupSchema, lookKindIdSchema, MAX_LOOKS, type LookKind } from './looks.js';
 import { manifestLabelSchema as label } from './game-manifest-fields.js';
 
 const help = z.string().max(200);
@@ -22,6 +23,7 @@ export type Widget =
   | { kind: 'text'; maxLength: number }
   | { kind: 'asset'; assetKind: 'animation' | 'music' | 'sfx'; rigId?: string; list?: boolean }
   | { kind: 'place'; prefab: string }
+  | { kind: 'looks'; kinds: LookKind[] }
   | { kind: 'path' }
   | { kind: 'tilemap'; tileset: string }
   | { kind: 'rule'; template: string; slots: Record<string, Widget> }
@@ -51,6 +53,24 @@ export const assetWidgetSchema = z.looseObject({
   list: z.boolean().optional(),
 });
 
+/** Colours of the game's figures, by kind and by group. The SDK draws the value; the game never sees it. */
+export const looksWidgetSchema = z.looseObject({
+  kind: z.literal('looks'),
+  kinds: z
+    .array(
+      z.looseObject({
+        id: lookKindIdSchema,
+        label,
+        group: lookGroupSchema,
+        /** Pack assets drawn as this kind, for figures a pack helper makes. */
+        assets: z.array(lockAssetIdSchema).min(1).max(100).optional(),
+      }),
+    )
+    .min(1)
+    .max(MAX_LOOKS)
+    .refine((kinds) => new Set(kinds.map(({ id }) => id)).size === kinds.length, 'Kind IDs must be unique'),
+});
+
 /** A4 §6 widget vocabulary plus B7 §3 `count.semantics`. */
 export const widgetSchema: z.ZodType<Widget> = z.lazy(() =>
   z.discriminatedUnion('kind', [
@@ -68,6 +88,7 @@ export const widgetSchema: z.ZodType<Widget> = z.lazy(() =>
     z.looseObject({ kind: z.literal('text'), maxLength: z.number().int().positive() }),
     assetWidgetSchema,
     z.looseObject({ kind: z.literal('place'), prefab: z.string().min(1) }),
+    looksWidgetSchema,
     z.looseObject({ kind: z.literal('path') }),
     z.looseObject({ kind: z.literal('tilemap'), tileset: z.string().min(1) }),
     z.looseObject({

@@ -3332,6 +3332,8 @@ describe('GameScreen', () => {
 
   it.each(['main', 'b_side'])('editor actions on %s', { timeout: 15000 }, async (branch) => {
     branchList.value = [{ id: 'b_side', name: 'side' }];
+    const doc = { schemaVersion: 1, globals: { 'hero.speed': 1 }, entities: {} };
+    editorApi.getEditorBaseline.mockResolvedValue({ rev: 4, buildId: 'build', doc, overrides: [], released: true });
     host.mountGameFrame.mockImplementationOnce(() => host.controller);
     editorApi.getDesignSnapshot.mockResolvedValue({
       rev: 4,
@@ -3399,23 +3401,12 @@ describe('GameScreen', () => {
     const after = modeOrders.findIndex((order) => order > actionOrder);
     expect(modeCalls[before]).toEqual(['edit']);
     expect(modeCalls[after]).toEqual(['play']);
-    const save = screen.getByRole('button', { name: 'Save as default' });
     if (branch === 'main') {
-      fireEvent.click(save);
-      await waitFor(() =>
-        expect(fallbackAdmission.admitJob).toHaveBeenCalledWith(
-          expect.objectContaining({
-            branchId: 'main',
-            plan: expect.objectContaining({ summary: expect.stringContaining('hero.speed') }),
-          }),
-        ),
-      );
-    } else {
-      expect(save).toBeDisabled();
-      expect(save).toHaveAccessibleDescription('Agent edits are only available on the main version.');
-      fireEvent.click(save);
-      expect(fallbackAdmission.admitJob).not.toHaveBeenCalled();
-    }
+      fireEvent.click(screen.getByRole('button', { name: 'Save as default' }));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    } else expect(screen.queryByRole('button', { name: 'Save as default' })).toBeNull();
+    // It used to ask a coding agent.
+    expect(fallbackAdmission.admitJob).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
     await waitFor(() =>
       expect(editorApi.postTransaction).toHaveBeenCalledWith(

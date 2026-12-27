@@ -17,7 +17,7 @@ import { privateGameConversationEnabled } from '../../features/build-chat/game-c
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
 import { GlassOrb, GlassSegmented, GlassSheet } from '../../components/glass';
-import { PanelNavigationContext, type InView } from '../../features/editor/panel-navigation';
+import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { EditConversation } from './EditConversation';
 import { ChatHead, ChatUnavailable, usePinnedChat } from './PinnedChat';
@@ -125,7 +125,6 @@ export function EditWorkspace({
   const toggleChat = () => {
     if (!chatDisabledReason) setOpen((was) => !was);
   };
-  const inView = useRef<InView>(undefined);
   const [seen, setSeen] = useState(lastReply);
   const { gameRef, bubbleRef, rise } = useTouchControlsRise(editing);
   const swipeFrom = useRef<number | undefined>(undefined);
@@ -164,7 +163,6 @@ export function EditWorkspace({
         closeMap: () => onPanelMapClose?.(),
         chatOpen: open && editing,
         chatVisible: editing && (chatOpen || composerOnly),
-        inView,
       }}
     >
       <div

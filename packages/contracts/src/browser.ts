@@ -51,3 +51,4 @@ export { gameComeBackSchema } from './game-manifest-fields.js';
 export * from './short-code.js';
 export * from './short-links.js';
 export * from './frame-stats.js';
+export * from './editor-context.js';
