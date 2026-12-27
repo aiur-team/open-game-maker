@@ -10,7 +10,7 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
 
 test.use({ serviceWorkers: 'block' });
-test.setTimeout(120_000);
+test.setTimeout(180_000);
 
 const files: Record<string, { body: Buffer; type: string }> = {
   'index.html': {
@@ -83,10 +83,12 @@ test('a load that stops is reloaded once by itself, and the frame summary counts
 
   await page.goto('/g/game?test', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.game-loading-progress')).toBeVisible();
-  // About 20 s with no load progress, then a second frame loads the game; the player never sees a failure.
-  await expect(page.locator('.game-loading-progress')).toBeHidden({ timeout: 60_000 });
+  // Up to a minute without load progress, then a second frame asks for the file again (the frame swap can briefly
+  // hide the bar, so wait for the request, not the bar).
+  await expect.poll(() => dataRequests, { timeout: 100_000 }).toBe(2);
+  // The second frame loads the game; the player never sees a failure.
+  await expect(page.locator('.game-loading-progress')).toBeHidden({ timeout: 30_000 });
   await expect(page.getByRole('alert')).toHaveCount(0);
-  // The game asked for its file once per frame: the stalled one and the reloaded one.
   expect(dataRequests).toBe(2);
 
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })));
