@@ -60,7 +60,9 @@ export async function bootLoveGame(options: {
   if (!(canvas instanceof HTMLCanvasElement)) throw new Error(`Missing LÖVE canvas: ${config.canvasId}`);
   const manifest = emscriptenAdapter.configureManifest(options.manifest, config);
   const sets = manifest.inputs.controls ?? {};
-  const loveControls = trackLoveControls(sets);
+  /* The canvas leaves mouse and touches to the host only while the set on screen has a pointer (#3708). */
+  const loveControls = trackLoveControls(sets, () => markPointer());
+  const markPointer = () => void canvas.toggleAttribute(lovePointerMarker, loveControls.pointer() !== undefined);
   const hasPointer = Object.values(sets).some((set) => set.pointer);
   const hasTouch = Object.values(sets).some((set) => set.touchEvents);
   const link: LoveHostLink = { typing: false };
@@ -82,7 +84,7 @@ export async function bootLoveGame(options: {
   let stopControls: (() => void) | undefined;
   let disposed = false;
   const previousMarker = canvas.getAttribute(lovePointerMarker);
-  if (hasPointer) canvas.setAttribute(lovePointerMarker, '');
+  markPointer();
   adapter.start = (context) => {
     if (context.host.controls) stopControls = loveControls.attach(context.host.controls);
     link.external = context.host.external;

@@ -5,7 +5,7 @@ type Controls = NonNullable<HostApi['controls']>;
 type ControlsRequest = Parameters<Controls['set']>[0];
 
 /** The host's pointer or touch surface covers the frame. Yield it while the in-frame text field needs trusted taps. */
-export function trackLoveControls(sets: ControlSets) {
+export function trackLoveControls(sets: ControlSets, changed: () => void = () => {}) {
   const covers = (layout: string) => Boolean(sets[layout]?.pointer || sets[layout]?.touchEvents);
   let requested: ControlsRequest = { layout: 'gameplay' };
   let textActive = false;
@@ -18,6 +18,7 @@ export function trackLoveControls(sets: ControlSets) {
     if (shouldYield && yielded) return;
     yielded = shouldYield;
     send(yielded ? { layout: 'none' } : requested);
+    changed();
   }
 
   return {
