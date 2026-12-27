@@ -37,7 +37,6 @@ export interface Runtime<D, S> {
   readonly build: BuildKind;
   readonly mode: GameMode;
   readonly localPlayerIndex: number;
-  /** The colours the creator chose for the game's figures: `bindLook` draws them. */
   readonly looks: RuntimeLooks;
   readonly send: RuntimeSender;
   /** Called once per drawn frame; `alpha` (0 to 1) is how far the clock is into the next fixed step. */

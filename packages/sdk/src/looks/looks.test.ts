@@ -116,6 +116,18 @@ describe('design.apply with colours', () => {
     runtime.dispose();
   });
 
+  it('stays quiet when the editor confirms the saved colour, and hears the next resync', async () => {
+    const { runtime, metrics } = await start();
+    const colours = { 'look.things': { 'group:enemy': BLUE } };
+    apply(colours, 'look.things');
+    apply(colours);
+    expect(metrics.applyCalls).toBe(0);
+    /* The editor also sends an unchanged design to put a dragged thing back. */
+    apply(colours);
+    expect(metrics.applyCalls).toBe(1);
+    runtime.dispose();
+  });
+
   it('applies a setting the game has not seen yet, though only a colour was changed last', async () => {
     const { runtime, metrics } = await start();
     apply({ 'player.speed': 4, 'look.things': { 'group:enemy': BLUE } }, 'look.things');

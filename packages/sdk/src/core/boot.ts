@@ -227,6 +227,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   runtimeState.host = host;
   sceneHost.current = host;
   const designState: { current?: D } = {};
+  let colourRev: number | undefined;
   const syncLocalInputHold = (runtime: RuntimeImpl<D, S>) => {
     const holdAllPlayers = arena.inputHeld || host.textEntryActive || runtime.clock.isEditHeld;
     runtime.setLocalInputHeld(reportInputHeld || holdAllPlayers, holdAllPlayers);
@@ -658,10 +659,13 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           const design = module.designSchema.safeParse(doc);
           if (!design.success)
             return void send('error', { code: 'apply_failed', message: design.error.message }, envelope.id);
-          /* A colour is no change to the game: it must not end a run. */
-          if (only && JSON.stringify(design.data) === JSON.stringify(designState.current)) {
+          /* A colour is no change to the game: it must not end a run. The editor sends it again, saved, without patches. */
+          const { rev } = envelope.payload;
+          const confirms = colourRev !== undefined && rev > colourRev && envelope.payload.patches.length === 0;
+          colourRev = only ? rev : undefined;
+          if ((only || confirms) && JSON.stringify(design.data) === JSON.stringify(designState.current)) {
             active.looks.set(looks);
-            return void send('design.applied', { rev: envelope.payload.rev, result: 'live' }, envelope.id);
+            return void send('design.applied', { rev, result: 'live' }, envelope.id);
           }
           const before = active.instance.serialize();
           const nextDesign = structuredClone(design.data);

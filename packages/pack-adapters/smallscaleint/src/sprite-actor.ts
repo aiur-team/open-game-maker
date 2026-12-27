@@ -145,10 +145,9 @@ export async function createSpriteActor(
     }
   }
 
-  const first = actions.values().next().value!;
-  const object = scene.add.sprite(0, 0, first.texture, 0);
+  let activeTexture = actions.values().next().value!.texture;
+  const object = scene.add.sprite(0, 0, activeTexture, 0);
   bindLookSprite(object, { asset: id });
-  let activeTexture = first.texture;
   const timing = new SpriteActorTiming(object);
 
   return {

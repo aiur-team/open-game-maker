@@ -23,6 +23,7 @@ export interface LooksStore extends RuntimeLooks {
 export function createLooks(kinds: readonly LookKind[] = []): LooksStore {
   const listeners = new Set<() => void>();
   let looks: Looks = {};
+  let tints: ReadonlySet<string> = new Set();
   return {
     of({ kind: id, group, asset }) {
       const kind = kinds.find((each) => (id === undefined ? asset && each.assets?.includes(asset) : each.id === id));
@@ -30,10 +31,11 @@ export function createLooks(kinds: readonly LookKind[] = []): LooksStore {
       const shared = looks[`group:${group ?? kind?.group}` as `group:${LookGroup}`];
       return { ...shared, ...own };
     },
-    tints: () => new Set(Object.values(looks).flatMap((look) => look?.tint ?? [])),
+    tints: () => tints,
     set(next) {
       if (JSON.stringify(next) === JSON.stringify(looks)) return;
       looks = next;
+      tints = new Set(Object.values(next).flatMap((look) => look?.tint ?? []));
       for (const listener of [...listeners]) listener();
     },
     onChange(listener) {

@@ -77,6 +77,8 @@ test('three: vertex colours and sprites are recoloured, a shader of the game is 
   await setLooks(page, BLUE);
   await near(page, 'vertices', blue);
   await near(page, 'sprite', blue);
+  await near(page, 'pooled', blue);
+  await near(page, 'copied', blue);
   expect(await game(page, 'pixel', 'shader')).toEqual([0, 255, 0]);
   expect(warnings).toHaveLength(1);
 });
@@ -92,6 +94,9 @@ test('phaser: an animation and a soft edge keep the colour, and old copies are d
     blue.map((channel) => channel / 2),
     8,
   );
+  /* One sheet in one colour is one copy, also for a sprite bound twice. */
+  await near(page, 'twice', blue);
+  expect(await game(page, 'extra')).toMatchObject({ copies: 1 });
   for (let at = 0; at < 10; at += 1) await setLooks(page, { 'group:enemy': { tint: `#2f6b${10 + at}` } });
   const extra = await game<{ copies: number; origin: number }>(page, 'extra');
   /* A copy of a large sheet is 16 MB, on a tablet too. */
@@ -99,4 +104,5 @@ test('phaser: an animation and a soft edge keep the colour, and old copies are d
   expect(extra.origin).toBe(0.25);
   await setLooks(page, {});
   expect(await game(page, 'extra')).toMatchObject({ texture: 'figure' });
+  expect(await game(page, 'drop')).toBe(0);
 });

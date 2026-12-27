@@ -31,7 +31,7 @@ export async function startPhaser(runtime: Runtime<unknown, unknown>, parent: HT
   };
   class Level extends Phaser.Scene {
     create() {
-      scene = this;
+      scene = this.scene.scene;
       this.cameras.main.setBackgroundColor('#000000');
       this.textures.addSpriteSheet('figure', sheet() as unknown as HTMLImageElement, {
         frameWidth: SIZE,
@@ -43,6 +43,10 @@ export async function startPhaser(runtime: Runtime<unknown, unknown>, parent: HT
       bindLookSprite(place('walking').play('walk'), { group: 'enemy' });
       bindLookSprite(place('edge', 1), { group: 'enemy' });
       bindLookSprite(place('struck'), { group: 'enemy' });
+      /* A pack helper binds by asset, then the game says more. */
+      const twice = place('twice');
+      bindLookSprite(twice, { asset: 't3:looks/scout' });
+      bindLookSprite(twice, { group: 'enemy' });
     }
   }
   const { game } = await createPhaserGame(runtime, {
@@ -69,6 +73,11 @@ export async function startPhaser(runtime: Runtime<unknown, unknown>, parent: HT
       const struck = sprites.get('struck')!;
       if (on) struck.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
       else struck.clearTint();
+    },
+    drop: () => {
+      for (const sprite of sprites.values()) sprite.destroy();
+      scene.textures.remove('figure');
+      return scene.textures.getTextureKeys().filter((key) => key.includes('|look:')).length;
     },
     extra: () => ({
       copies: scene.textures.getTextureKeys().filter((key) => key.includes('|look:')).length,

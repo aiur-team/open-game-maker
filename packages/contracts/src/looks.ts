@@ -9,8 +9,8 @@ export type LookGroup = z.infer<typeof lookGroupSchema>;
 
 export const lookKindIdSchema = z
   .string()
-  .max(64)
-  .regex(/^[a-z0-9][a-z0-9._-]*$/);
+  /* The length is in the pattern: a key of the saved value keeps only that. */
+  .regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
 
 const lookSchema = z.strictObject({
   tint: z

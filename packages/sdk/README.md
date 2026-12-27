@@ -57,7 +57,9 @@ calls `applyDesign`. Each figure needs one line where it is made:
 - Phaser, `@gm/sdk/looks/phaser`: `bindLookSprite(sprite, { kind: 'scout' })`. Sprites from the pack helpers
   (`createSpriteActor`, `createSpriteActor4`) need no line: list their asset ids in `assets`. The sprite's own tint stays
   free. A fill tint shows a hit on any colour; a multiplied one turns grey on its opposite, such as amber on blue.
-  `sprite.texture.key` names the recoloured copy while a colour is on.
+  `sprite.texture.key` names the recoloured copy while a colour is on, and copies go when colours change: give an
+  afterimage the sheet's own key. `createPhaserGame` hands the looks to the scenes; a game that makes its own
+  `Phaser.Game` sets `gm.looks` in its registry to `runtime.looks`.
 
 The colour replaces hue and keeps light and dark, so a green goblin turns a clean blue. The API must know the control
 before a game that declares it is published: it refuses every edit of a build with a control it does not know.

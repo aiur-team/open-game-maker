@@ -12,6 +12,7 @@ export interface Figures {
   spawn(): void;
   flash(on: boolean): void;
   extra?(): unknown;
+  drop?(): number;
 }
 export type LooksGame = Figures & { applied: number };
 

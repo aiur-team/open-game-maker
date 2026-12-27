@@ -21,11 +21,21 @@ const AMOUNT = 0.9;
 
 let warned = false;
 
-function recolour(material: Material, look: { value: Vector4 }): void {
-  const compile = material.onBeforeCompile;
-  const cacheKey = material.customProgramCacheKey();
+interface Recoloured {
+  /** The one uniform of this material: three keeps the first it compiled with. */
+  look: { value: Vector4 };
+  /** What the material was before, for a clone of a figure that is bound already. */
+  before: Pick<Material, 'onBeforeCompile' | 'customProgramCacheKey'>;
+  /** The binding that colours it now. */
+  owner?: symbol;
+}
+const recoloured = new WeakMap<Material, Recoloured>();
+
+function recolour(material: Material, before: Recoloured['before']): Recoloured {
+  const look = { value: new Vector4() };
+  const cacheKey = before.customProgramCacheKey.call(material);
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
-    compile.call(material, shader, renderer);
+    before.onBeforeCompile.call(material, shader, renderer);
     shader.uniforms.ogmLook = look;
     /* After vertex colours where the material has them, so they are recoloured as well. */
     const at = ['#include <color_fragment>', '#include <map_fragment>'].find((line) =>
@@ -36,6 +46,9 @@ function recolour(material: Material, look: { value: Vector4 }): void {
   };
   material.customProgramCacheKey = () => `${cacheKey}|ogm-look`;
   material.needsUpdate = true;
+  const entry: Recoloured = { look, before };
+  recoloured.set(material, entry);
+  return entry;
 }
 
 /**
@@ -49,9 +62,10 @@ export function bindLook(
   who: LookWho,
   { skip = [], own = false }: BindLookOptions = {},
 ): () => void {
-  const look = { value: new Vector4() };
+  const binding = Symbol();
   const originals = new Map<Mesh, Material | Material[]>();
   const copies = new Map<Material, Material>();
+  const entries: Recoloured[] = [];
 
   const bound = (material: Material): Material => {
     if ('isShaderMaterial' in material && material.isShaderMaterial) {
@@ -62,11 +76,13 @@ export function bindLook(
     }
     let copy = copies.get(material);
     if (!copy) {
+      const known = recoloured.get(material);
+      /* `clone` leaves the two program hooks behind. */
+      const { onBeforeCompile, customProgramCacheKey } = known?.before ?? material;
       copy = own ? material : material.clone();
-      /* `clone` leaves these two behind. */
-      copy.onBeforeCompile = material.onBeforeCompile;
-      copy.customProgramCacheKey = material.customProgramCacheKey;
-      recolour(copy, look);
+      const entry = own && known ? known : recolour(copy, { onBeforeCompile, customProgramCacheKey });
+      entry.owner = binding;
+      entries.push(entry);
       copies.set(material, copy);
     }
     return copy;
@@ -82,17 +98,16 @@ export function bindLook(
   };
   visit(root);
 
-  const paint = () => {
-    const { tint } = looks.of(who);
-    if (!tint) return void look.value.setW(0);
-    const [r, g, b] = [1, 3, 5].map((at) => parseInt(tint.slice(at, at + 2), 16) / 255) as [number, number, number];
-    look.value.set(r, g, b, AMOUNT);
+  const paint = (tint: string | undefined) => {
+    const [r, g, b] = [1, 3, 5].map((at) => (tint ? parseInt(tint.slice(at, at + 2), 16) / 255 : 0));
+    for (const { look, owner } of entries) if (owner === binding) look.value.set(r!, g!, b!, tint ? AMOUNT : 0);
   };
-  paint();
-  const stop = looks.onChange(paint);
+  const follow = () => paint(looks.of(who).tint);
+  follow();
+  const stop = looks.onChange(follow);
   return () => {
     stop();
-    if (own) return void look.value.setW(0);
+    if (own) return paint(undefined);
     for (const [mesh, material] of originals) mesh.material = material;
     for (const copy of copies.values()) copy.dispose();
   };

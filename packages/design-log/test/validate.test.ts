@@ -50,6 +50,7 @@ describe('validateValue', () => {
       { 'group:boss': { tint } },
       { scout: { tint } },
       { 'kind:No Spaces': { tint } },
+      { [`kind:${'k'.repeat(65)}`]: { tint } },
       { 'group:enemy': { tint: 'blue' } },
       { 'group:enemy': { tint, size: 2 } },
       many,

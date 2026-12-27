@@ -25,8 +25,7 @@ export function takeLooks<T extends StoredDesign>(
   if (!control) return { stored, looks: {}, only: false };
   const without = (globals: unknown) => {
     if (!isRecord(globals) || !(control.id in globals)) return globals;
-    const { [control.id]: _looks, ...rest } = globals;
-    return rest;
+    return Object.fromEntries(Object.entries(globals).filter(([id]) => id !== control.id));
   };
   const { doc } = stored;
   const value = isRecord(doc) && isRecord(doc.globals) ? doc.globals[control.id] : undefined;

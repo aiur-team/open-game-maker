@@ -29,7 +29,7 @@ export function startThree(runtime: Runtime<unknown, unknown>, parent: HTMLEleme
   const places = new Map<string, number>();
   const box = new BoxGeometry(40, 40, 40);
   const place = (name: string, node: Mesh | Sprite) => {
-    const x = 40 + places.size * 80;
+    const x = 35 + places.size * 64;
     node.position.set(x, 80, 0);
     places.set(name, x);
     scene.add(node);
@@ -55,6 +55,16 @@ export function startThree(runtime: Runtime<unknown, unknown>, parent: HTMLEleme
   /* No light, so only what glows is seen. */
   const struck = place('struck', new Mesh(box, new MeshStandardMaterial({ color: GREEN }))) as Mesh;
   bindLook(runtime.looks, struck, { group: 'enemy' });
+
+  /* A pooled figure: bound, let go and bound again, with its materials kept. */
+  const pooled = place('pooled', new Mesh(box, new MeshBasicMaterial({ color: GREEN })));
+  const letGo = bindLook(runtime.looks, pooled, { group: 'enemy' }, { own: true });
+  renderer.render(scene, camera);
+  letGo();
+  bindLook(runtime.looks, pooled, { group: 'enemy' }, { own: true });
+
+  const copied = place('copied', (scene.children[0] as Mesh).clone());
+  bindLook(runtime.looks, copied, { group: 'enemy' });
 
   const own = new ShaderMaterial({
     fragmentShader: 'void main() { gl_FragColor = vec4(0.0, 1.0, 0.0, 1.0); }',
