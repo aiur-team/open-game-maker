@@ -113,20 +113,23 @@ test('one finger on a handle and one beside it move nothing', async ({ page }) =
   const move = await middle(page.getByRole('button', { name: 'Move', exact: true }));
   const beside = right(thing, 110);
   const send = await fingers(page);
-  for (const [first, second] of [
-    [move, beside],
-    [beside, move],
-  ] as const) {
+  for (const handle of [0, 1]) {
+    const [first, second] = handle === 0 ? [move, beside] : [beside, move];
+    const at: [number, Point][] = [
+      [0, right(first, 60)],
+      [1, right(second, 40)],
+    ];
     await send('touchStart', [0, first]);
-    await send('touchMove', [0, right(first, 30)]);
-    await send('touchStart', [0, right(first, 30)], [1, second]);
-    await send('touchMove', [0, right(first, 60)], [1, right(second, 40)]);
-    await send('touchEnd', [1, right(second, 40)]);
-    await send('touchMove', [0, right(first, 90)]);
+    /* The handle is dragged before the other finger comes, and lifts while that one is still down. */
+    if (handle === 0) await send('touchMove', [0, right(first, 60)]);
+    await send('touchStart', [0, handle === 0 ? right(first, 60) : first], [1, second]);
+    await send('touchMove', ...at);
+    await send('touchEnd', at[handle]!);
     await send('touchEnd');
     /* The game answers after its next frames. */
     await page.waitForTimeout(500);
     expect(await layout()).toEqual([[3, 4]]);
+    await expect(page.getByRole('button', { name: 'Move', exact: true })).toBeVisible();
   }
 });
 
