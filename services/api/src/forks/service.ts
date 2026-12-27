@@ -18,6 +18,7 @@ import { CommitUnavailable } from '../releases/commit-client.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { buildResponse } from './build-response.js';
 import { ForkError, requireRelease } from './fork-source.js';
+import { userHasOwnerRights } from '../games/review-admin.js';
 import { canManageForks } from './permissions.js';
 
 type BuildRow = typeof schema.builds.$inferSelect;
@@ -237,7 +238,7 @@ export function listForks(deps: AppDeps, gameId: string, actor: Actor): ForksRes
   return {
     forkedFrom,
     forkReleaseId: canFork ? game.publishedReleaseId : null,
-    canOffer: forkedFrom !== null && canManageForks(game, actor),
+    canOffer: forkedFrom !== null && userHasOwnerRights(deps.db, game, actor.userId) && canManageForks(game, actor),
     forks: forks.map((row) => ({
       id: row.id,
       title: row.title,

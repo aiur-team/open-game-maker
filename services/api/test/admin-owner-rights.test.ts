@@ -2,6 +2,8 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { expect, it, onTestFinished, vi } from 'vitest';
 
+import { createApp } from '../src/app/app.js';
+import artifactRoutes from '../src/artifacts/routes.js';
 import { addAllowedUser, setAllowedRole } from '../src/auth/allow-list.js';
 import { getsTaskAnswer } from '../src/game-conversation/task-turns.js';
 import { queueReviewReminders } from '../src/review-rounds/reminders.js';
@@ -120,7 +122,7 @@ it('starts the work an administrator asks for in the chat in the administratorâ€
     .run();
   const proposal = {
     kind: 'feature',
-    complexity: 'low',
+    complexity: 1,
     plan: {
       title: 'Add a lantern',
       summary: 'Light.',
@@ -150,11 +152,31 @@ it('starts the work an administrator asks for in the chat in the administratorâ€
   expect(getsTaskAnswer(deps, ids.admin, jobId)).toBe(false);
 });
 
+// The QA administrator's account has the admin role, but it only looks (#2953).
+it('gives the QA administrator no owner rights', async () => {
+  const { call, deps, post, jobs } = await setup();
+  deps.db
+    .update(schema.allowedUsers)
+    .set({ addedBy: 'qa-health' })
+    .where(eq(schema.allowedUsers.email, 'a@example.test'))
+    .run();
+  const answer = vi.fn().mockResolvedValue({ reply: 'Hello!' });
+  deps.gameConversation = { answer };
+  deps.config.gameConversationEnabled = true;
+  const games = `/games/${ids.game}`;
+  expect((await call(ids.admin, 'PUT', `${games}/access/maker%40example.test`, { access: 'edit' })).status).toBe(403);
+  const sent = await call(ids.admin, 'POST', `${games}/conversation/messages`, { requestId: 'r', message: 'Hi' });
+  expect(sent.status).toBe(403);
+  expect(answer).not.toHaveBeenCalled();
+  expect((await post(crash(), ids.admin)).status).toBe(201);
+  expect(jobs()).toEqual([]);
+});
+
 it('repairs a bug an administrator files at once, booked on them and not on the owner', async () => {
   const { post, jobs } = await setup();
   for (const as of others) await post(crash(), as);
   expect(jobs()).toEqual([]);
-  expect(await (await post(crash(ids.otherGame), ids.admin)).json()).toMatchObject({ route: 'game_repair' });
+  expect(await (await post(crash(), ids.admin)).json()).toMatchObject({ route: 'game_repair' });
   expect(jobs().map((job) => job.creatorId)).toEqual([ids.admin]);
 });
 
@@ -195,7 +217,7 @@ it('reminds the owner and the administrator who can answer, not every administra
   expect(remind('2026-01-03T00:00:00Z')).toEqual([]);
   // An instance owner who is no administrator gets nothing for a game that is not theirs.
   setAllowedRole(deps.db, 'a@example.test', 'maker');
-  postRound(deps.db, { ...round, id: 'two', ticket: '43' });
+  postRound(deps.db, { ...round, id: 'two', round: 2, ticket: '43' });
   expect(remind('2026-01-04T00:00:00Z')).toEqual([ids.owner]);
 });
 
@@ -203,6 +225,20 @@ it('opens the released version of a listed coming soon game for its owner, and f
   const { deps, source } = setupRelease();
   const buildId = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
   insertBuild(deps, source, { id: buildId });
+  deps.db
+    .insert(schema.overrideSnapshots)
+    .values({
+      id: 'snap_soon',
+      gameId: release.game,
+      branchId: release.main,
+      buildId,
+      headRev: 0,
+      sha256: 'b'.repeat(64),
+      entriesJson: '[]',
+      entityOpsJson: '[]',
+      createdAt: '2026-12-27T00:00:00.000Z',
+    })
+    .run();
   deps.db
     .insert(schema.releases)
     .values({
@@ -229,7 +265,8 @@ it('opens the released version of a listed coming soon game for its owner, and f
     user(maker, 'maker@example.test'),
     { ...user(ids.player, 'p@example.test'), capability: 'player' },
   ]);
-  const { app } = await makeApp(deps);
+  const app = createApp(deps);
+  app.route('/api/v1/artifacts', artifactRoutes);
   const open = async (as: string) =>
     (
       await app.request('/api/v1/artifacts/access', {

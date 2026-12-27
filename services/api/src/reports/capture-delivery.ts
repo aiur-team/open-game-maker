@@ -26,12 +26,12 @@ export async function deliverReportCaptures(deps: AppDeps, reportId: string): Pr
   const report = findReport(deps.db, reportId);
   if (!report.jobId || !report.capturesJson) return;
   const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, report.jobId)).get();
+  if (!job) return;
   if (report.approval !== 'approved') {
     const game = deps.db.select().from(schema.games).where(eq(schema.games.id, report.gameId)).get();
     if (
       report.approval !== null ||
       !game ||
-      !job ||
       !userHasOwnerRights(deps.db, game, report.reporterId) ||
       job.creatorId !== report.reporterId ||
       job.gameId !== game.id ||
@@ -80,7 +80,7 @@ export async function deliverReportCaptures(deps: AppDeps, reportId: string): Pr
         uploads.push(
           await storeAttachment(deps.sqlite, deps.blobStore, {
             jobId,
-            creatorId: job!.creatorId,
+            creatorId: job.creatorId,
             type: 'image',
             name: `report-${index + 1}-${label
               .replace(/[^a-z0-9]+/giu, '-')
@@ -108,7 +108,7 @@ export async function deliverReportCaptures(deps: AppDeps, reportId: string): Pr
         claimAttachments(deps.sqlite, {
           ids: uploads.map((attachment) => attachment.id),
           jobId,
-          creatorId: job!.creatorId,
+          creatorId: job.creatorId,
           messageId: id,
         });
       return inserted.row;

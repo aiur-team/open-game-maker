@@ -204,7 +204,11 @@ const routes = new Hono<ApiBindings>()
       if (!liveReview) requireAuthorization(authorize(actor, 'game.play', resource));
       requireAuthorization(authorize(actor, 'report.file'));
       const canEdit = authorize(actor, 'game.edit', resource).ok;
-      const actsAsOwner = canEdit && hasOwnerRights(deps, game, principal);
+      // An administrator without a fresh sign-in still files the report; it is stored and starts nothing.
+      const actsAsOwner =
+        canEdit &&
+        (actor.userId === game.ownerId ||
+          (c.get('agentAuthenticated') === true && hasOwnerRights(deps, game, principal)));
       if (actsAsOwner && !body.skipRepair) {
         if (principal.capability !== 'creator' || principal.platformRole === 'qa')
           throw new HttpError(403, 'forbidden');

@@ -100,13 +100,8 @@ it('enforces owner, fresh sign-in, expected account and branch scope before mint
     .run();
   for (const mode of ['token', 'dictation-token'] as const) {
     await expectError(await token(mode, target, asUser(ids.other)), 403, 'not_target_creator');
-    for (const userId of [ids.other, ids.admin]) {
-      await expectError(
-        await token(mode, { ...target, creator_id: userId }, asUser(userId)),
-        403,
-        'conversation_owner_only',
-      );
-    }
+    const other = { ...target, creator_id: ids.other };
+    await expectError(await token(mode, other, asUser(ids.other)), 403, 'conversation_owner_only');
     await expectError(
       await token(mode, target, { ...asUser(ids.creator), 'x-ogm-expected-user-id': ids.other }),
       409,

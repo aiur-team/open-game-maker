@@ -134,9 +134,9 @@ function readyCandidates(
   const rounds = deps.db.select().from(schema.reviewRounds).where(isNull(schema.reviewRounds.verdict)).all();
   for (const game of games) {
     if (!game.ownerId) continue;
+    const recipients = reviewRecipients(deps.db, game, deps.config.instanceOwnerId);
     const add = (item: Omit<Candidate, 'userId'>) => {
-      for (const userId of reviewRecipients(deps.db, game, deps.config.instanceOwnerId))
-        candidates.push({ userId, ...item });
+      for (const userId of recipients) candidates.push({ userId, ...item });
     };
     const latestTickets = new Map<string, string | undefined>();
     let publishedLoaded = false;

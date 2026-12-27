@@ -451,7 +451,7 @@ const routes = new Hono<ApiBindings>()
         : game.slug;
     deps.db.transaction((tx) => {
       const logoChange =
-        logo === undefined ? {} : { newGameLogo: chooseGameLogo(deps, principal.userId, title ?? game.title, logo) };
+        logo === undefined ? {} : { newGameLogo: chooseGameLogo(deps, game.ownerId, title ?? game.title, logo) };
       tx.update(schema.games)
         .set({ ...changes, slug, ...logoChange })
         .where(eq(schema.games.id, game.id))

@@ -42,7 +42,11 @@ const BRANCH_NAME_MAX = 60;
 
 /** A hide row never applies to an administrator. */
 function hiddenFrom(deps: AppDeps, game: GameRow, actor: Actor): boolean {
-  return actor.platformRole !== 'admin' && getGameAccess(deps.db, game.id, actor.userId) === 'hide';
+  return !userHasOwnerRights(deps.db, game, actor.userId) && getGameAccess(deps.db, game.id, actor.userId) === 'hide';
+}
+
+function mayOffer(deps: AppDeps, copy: GameRow, actor: Actor): boolean {
+  return userHasOwnerRights(deps.db, copy, actor.userId) && canManageForks(copy, actor);
 }
 
 function isOwner(game: GameRow, actor: Actor): boolean {
@@ -201,7 +205,7 @@ export async function offerChange(
   input: { gameId: string; branchId: string; fromRev?: number; toRev?: number; title?: string; actor: Actor },
 ): Promise<ForkOffer> {
   const copy = findVisibleGame(deps.db, input.gameId, input.actor);
-  if (!canManageForks(copy, input.actor)) throw new ForkError('not_owner', 403);
+  if (!mayOffer(deps, copy, input.actor)) throw new ForkError('not_owner', 403);
   if (copy.forkedFromGameId === null) throw new ForkError('not_a_fork', 409);
   const original = findVisibleGame(deps.db, copy.forkedFromGameId, input.actor);
   const branch = getBranch(deps.sqlite, copy.id, input.branchId);
@@ -225,7 +229,7 @@ export async function offerChange(
         current.headRev !== branch.headRev ||
         current.latestBuildId !== branch.latestBuildId ||
         currentCopy.forkedFromGameId !== original.id ||
-        !canManageForks(currentCopy, input.actor) ||
+        !mayOffer(deps, currentCopy, input.actor) ||
         currentOriginal.repoVisibility !== original.repoVisibility
       )
         throw new ForkError('offer_source_changed', 409);
