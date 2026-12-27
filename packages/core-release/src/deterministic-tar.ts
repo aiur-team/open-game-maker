@@ -1,3 +1,4 @@
+import { posix } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
 import { gzipSync } from 'fflate';
@@ -8,7 +9,7 @@ const BLOCK = 512;
 /** npm's and pnpm's fixed entry time, 1985-10-26T08:15:00Z. */
 const MTIME = 499_162_500;
 
-type Entry = { path: string; executable: boolean; data: Uint8Array };
+type Entry = { path: string; data: Uint8Array };
 
 function text(block: Buffer, start: number, length: number): string {
   const field = block.subarray(start, start + length);
@@ -51,7 +52,6 @@ function readTar(tar: Buffer): Entry[] {
     const name = text(header, 0, 100);
     entries.push({
       path: path ?? (prefix ? `${prefix}/${name}` : name),
-      executable: (Number.parseInt(text(header, 100, 8), 8) & 0o111) !== 0,
       data,
     });
     path = undefined;
@@ -88,7 +88,7 @@ function block(name: string, prefix: string, type: string, mode: number, size: n
 const padding = (size: number) => Buffer.alloc((BLOCK - (size % BLOCK)) % BLOCK);
 
 /** The entry's header: plain ustar when the path fits the name and prefix fields, else a pax path record first. */
-function header({ path, executable, data }: Entry): Buffer {
+function header({ path, data }: Entry, executable: boolean): Buffer {
   const mode = executable ? 0o755 : 0o644;
   if (Buffer.byteLength(path) <= 100) return block(path, '', '0', mode, data.length);
   const cut = [...path.matchAll(/\//gu)]
@@ -109,14 +109,29 @@ function header({ path, executable, data }: Entry): Buffer {
 }
 
 /**
+ * The paths package.json's `bin` names. Only these get 0755: exec bits on disk vary with the checkout, umask and build.
+ */
+function binPaths(entries: Entry[]): Set<string> {
+  const manifest = entries.find((entry) => entry.path === 'package/package.json');
+  const bin = manifest && (JSON.parse(Buffer.from(manifest.data).toString('utf8')) as { bin?: unknown }).bin;
+  const targets = typeof bin === 'string' ? [bin] : typeof bin === 'object' && bin !== null ? Object.values(bin) : [];
+  return new Set(targets.filter((target) => typeof target === 'string').map((target) => posix.join('package', target)));
+}
+
+/**
  * Re-packs a gzipped package archive so the same files give the same bytes on every machine: entries sorted by path,
- * fixed owner, time and mode, and a gzip stream from a pure-JS deflate (Node's bundled zlib may compress differently
+ * fixed owner and time, mode 0755 for bin files and 0644 for the rest, and a gzip stream from a pure-JS deflate (Node's bundled zlib may compress differently
  * per build and CPU) with mtime 0, no file name and the Unix OS byte.
  */
 export function deterministicTarball(gz: Uint8Array): Uint8Array {
   const entries = readTar(gunzipSync(gz)).sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
   const duplicate = entries.find((entry, index) => index > 0 && entry.path === entries[index - 1]?.path);
   if (duplicate) throw new ReleaseError(`the packed archive holds ${duplicate.path} twice`);
-  const parts = entries.flatMap((entry) => [header(entry), entry.data, padding(entry.data.length)]);
+  const bins = binPaths(entries);
+  const parts = entries.flatMap((entry) => [
+    header(entry, bins.has(entry.path)),
+    entry.data,
+    padding(entry.data.length),
+  ]);
   return gzipSync(Buffer.concat([...parts, Buffer.alloc(BLOCK * 2)]), { level: 9, mtime: 0 });
 }

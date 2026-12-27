@@ -1,4 +1,4 @@
-import { MusicStream } from '@gm/sdk/audio-stream';
+import { id3Length, MusicStream } from '@gm/sdk/audio-stream';
 
 import { fetchApiResource } from '../api/origin';
 import { appLoaded } from '../title-start';
@@ -30,6 +30,50 @@ class MissingAssetError extends Error {}
 const licensedMusic = new Set([MUSIC.title.file, MUSIC.menu.file, ...EDITOR_MUSIC.map((track) => track.file)]);
 let missingLicensedMusicLogged = false;
 
+function audioBytes(r: Response): Promise<ArrayBuffer> {
+  if (!r.ok || !r.headers.get('content-type')?.toLowerCase().startsWith('audio/')) throw new MissingAssetError();
+  return r.arrayBuffer();
+}
+
+/** The tag and the first piece of a long track up to about 240 kbps, so it starts with no second read. */
+const HEAD_BYTES = 131_072;
+/** A read that hangs would hold every later piece: give up, and the next piece reads again. */
+const READ_TIMEOUT_MS = 30_000;
+
+/**
+ * A game's loading track plays while the game itself loads: on a slow line a whole 5 MB track would hold back the
+ * game's own files. Fetched in ranges, it takes only what it plays (#4416). A server that ignores the range, or a
+ * track that can't be cut, gets the whole fetch as before.
+ */
+async function trackFromUrl(url: string, decode: (b: ArrayBuffer) => Promise<Sound>): Promise<Sound> {
+  const range = (from: number, to: number) => ({ headers: { Range: `bytes=${from}-${to - 1}` } });
+  const whole = async () => decode(await audioBytes(await fetchApiResource(url)));
+  // A browser that asks first whether it may send a range can be refused: then as before.
+  const head = await fetchApiResource(url, range(0, HEAD_BYTES)).catch(() => null);
+  if (!head) return whole();
+  const total = Number(/\/(\d+)$/u.exec(head.headers.get('content-range') ?? '')?.[1]);
+  let first = await audioBytes(head);
+  if (head.status !== 206) return decode(first);
+  // The length is hidden from another origin unless the server shows it.
+  if (!total) return whole();
+  const read = async (from: number, to: number) => {
+    const part = await fetchApiResource(url, { ...range(from, to), signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    if (part.status !== 206) throw new Error(`a range of the loading track came back as ${part.status}`);
+    return part.arrayBuffer();
+  };
+  // A tag with a picture can be longer than the first bytes: then the first frames follow it.
+  const tagEnd = id3Length(new Uint8Array(first));
+  if (tagEnd + 4096 > first.byteLength && tagEnd + HEAD_BYTES < total) {
+    const all = new Uint8Array(tagEnd + HEAD_BYTES);
+    all.set(new Uint8Array(first));
+    all.set(new Uint8Array(await read(first.byteLength, all.length)), first.byteLength);
+    first = all.buffer;
+  }
+  const stream = MusicStream.openRanged(first, total, read);
+  if (stream) return stream;
+  return first.byteLength >= total ? decode(first) : whole();
+}
+
 /** A name is a file in public/art/<dir>; a game's loading track URL is fetched as it is. */
 export function load(dir: 'sfx', name: string): Promise<AudioBuffer | null>;
 export function load(dir: 'music', name: string): Promise<Sound | null>;
@@ -38,27 +82,23 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<Sound | null> 
   const key = url ? name : `${dir}/${name}`;
   let file = files.get(key);
   if (!file) {
-    file = (url ? fetchApiResource(name) : fetch(`/art/${key}.mp3`))
-      .then((r) => {
-        if (!r.ok || !r.headers.get('content-type')?.toLowerCase().startsWith('audio/')) {
-          throw new MissingAssetError();
+    const decode = async (b: ArrayBuffer): Promise<Sound> =>
+      (dir === 'music' ? MusicStream.open(b) : null) ?? (await ctx.decodeAudioData(b));
+    file = (
+      url && dir === 'music'
+        ? trackFromUrl(name, decode)
+        : (url ? fetchApiResource(name) : fetch(`/art/${key}.mp3`)).then(audioBytes).then(decode)
+    ).catch((e: unknown) => {
+      if (dir === 'music' && licensedMusic.has(name) && e instanceof MissingAssetError) {
+        if (!missingLicensedMusicLogged) {
+          console.info('sound: licensed music unavailable; using built-in fallback');
+          missingLicensedMusicLogged = true;
         }
-        return r.arrayBuffer();
-      })
-      .then(
-        async (b): Promise<Sound> => (dir === 'music' ? MusicStream.open(b) : null) ?? (await ctx.decodeAudioData(b)),
-      )
-      .catch((e: unknown) => {
-        if (dir === 'music' && licensedMusic.has(name) && e instanceof MissingAssetError) {
-          if (!missingLicensedMusicLogged) {
-            console.info('sound: licensed music unavailable; using built-in fallback');
-            missingLicensedMusicLogged = true;
-          }
-        } else {
-          console.warn('sound', key, e);
-        }
-        return null;
-      });
+      } else {
+        console.warn('sound', key, e);
+      }
+      return null;
+    });
     files.set(key, file);
   }
   return file;
@@ -120,14 +160,21 @@ async function playMusic(def: MusicDef | null, fade: number, request: number): P
   }
   let buf = await load('music', name);
   let loop: [number, number] | null = def.loop;
-  const usingFallback = !buf;
+  let usingFallback = !buf;
   if (!buf) {
     buf = await load('music', def.fallback);
     loop = null;
   }
-  const offset = loop && introDone.has(name) ? loop[0] : 0;
-  const voice =
-    buf instanceof MusicStream ? await buf.prepare(ctx, { offset, ...(loop ? { loop } : {}) }).catch(() => null) : null;
+  let offset = loop && introDone.has(name) ? loop[0] : 0;
+  const prepare = (b: Sound | null) =>
+    b instanceof MusicStream ? b.prepare(ctx, { offset, ...(loop ? { loop } : {}) }).catch(() => null) : null;
+  let voice = await prepare(buf);
+  // A track read as it plays can fail at its first piece (#4416): then the fallback plays rather than silence.
+  if (buf instanceof MusicStream && !voice && !usingFallback) {
+    [usingFallback, loop, offset] = [true, null, 0];
+    buf = await load('music', def.fallback);
+    voice = await prepare(buf);
+  }
   if (generation !== request || !buf || (buf instanceof MusicStream && !voice)) return;
   const previous = track;
   const me: Track = (track = { name, g: node(soundtrack, 0) });
