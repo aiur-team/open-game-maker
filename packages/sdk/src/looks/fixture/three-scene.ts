@@ -29,7 +29,7 @@ export function startThree(runtime: Runtime<unknown, unknown>, parent: HTMLEleme
   const places = new Map<string, number>();
   const box = new BoxGeometry(40, 40, 40);
   const place = (name: string, node: Mesh | Sprite) => {
-    const x = 35 + places.size * 64;
+    const x = 30 + places.size * 60;
     node.position.set(x, 80, 0);
     places.set(name, x);
     scene.add(node);
@@ -65,6 +65,20 @@ export function startThree(runtime: Runtime<unknown, unknown>, parent: HTMLEleme
 
   const copied = place('copied', (scene.children[0] as Mesh).clone());
   bindLook(runtime.looks, copied, { group: 'enemy' });
+
+  const red = new MeshBasicMaterial({ color: GREEN });
+  red.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      'outgoingLight = vec3(1, 0, 0);\n$&',
+    );
+  };
+  const white = new MeshBasicMaterial({ color: GREEN });
+  white.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = vec3(1);\n$&');
+  };
+  bindLook(runtime.looks, place('red patch', new Mesh(box, red)), { kind: 'hero' });
+  bindLook(runtime.looks, place('white patch', new Mesh(box, white)), { kind: 'hero' });
 
   const own = new ShaderMaterial({
     fragmentShader: 'void main() { gl_FragColor = vec4(0.0, 1.0, 0.0, 1.0); }',

@@ -33,6 +33,8 @@ const recoloured = new WeakMap<Material, Recoloured>();
 
 function recolour(material: Material, before: Recoloured['before']): Recoloured {
   const look = { value: new Vector4() };
+  /* The usual key is the text of the material's own hook, so that must be on it first. */
+  material.onBeforeCompile = before.onBeforeCompile;
   const cacheKey = before.customProgramCacheKey.call(material);
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
     before.onBeforeCompile.call(material, shader, renderer);

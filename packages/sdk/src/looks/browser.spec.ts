@@ -74,6 +74,9 @@ test('three: vertex colours and sprites are recoloured, a shader of the game is 
   const warnings: string[] = [];
   page.on('console', (message) => message.text().startsWith('bindLook') && warnings.push(message.text()));
   await open(page, 'three');
+  /* Effects the game patched into its materials stay its own, before and after a colour. */
+  await near(page, 'red patch', [255, 0, 0]);
+  await near(page, 'white patch', [255, 255, 255]);
   await setLooks(page, BLUE);
   await near(page, 'vertices', blue);
   await near(page, 'sprite', blue);
@@ -104,5 +107,7 @@ test('phaser: an animation and a soft edge keep the colour, and old copies are d
   expect(extra.origin).toBe(0.25);
   await setLooks(page, {});
   expect(await game(page, 'extra')).toMatchObject({ texture: 'figure' });
+  await setLooks(page, BLUE);
+  await near(page, 'scout', blue);
   expect(await game(page, 'drop')).toBe(0);
 });

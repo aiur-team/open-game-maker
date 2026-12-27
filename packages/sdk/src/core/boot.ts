@@ -9,7 +9,7 @@ import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 import { createArenaSession } from './arena-session.js';
 import { declaresEditorAction } from './editor-declarations.js';
 import { captureGameSave } from './capture-game-save.js';
-import { designAtControlPaths } from './control-paths.js';
+import { createDesignApply } from './design-apply.js';
 import { createNativeSaveOperations, savePrivacy, type SaveFlushOptions } from './native-save-operations.js';
 import { EventRing } from './events.js';
 import { installFaultRelay } from './faults.js';
@@ -19,7 +19,7 @@ import { shouldQueueLiveEdit } from './live-edit-queue.js';
 import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
 import { createLooks } from '../looks/index.js';
-import { looksKinds, takeLooks } from '../looks/design.js';
+import { looksKinds } from '../looks/design.js';
 import { loadEditorScene, sceneSupport } from './scene-load.js';
 import { createEditorPointing, editorSupport } from './editor-pointing.js';
 import { restoreGameSave } from './restore-game-save.js';
@@ -227,7 +227,6 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   runtimeState.host = host;
   sceneHost.current = host;
   const designState: { current?: D } = {};
-  let colourRev: number | undefined;
   const syncLocalInputHold = (runtime: RuntimeImpl<D, S>) => {
     const holdAllPlayers = arena.inputHeld || host.textEntryActive || runtime.clock.isEditHeld;
     runtime.setLocalInputHeld(reportInputHeld || holdAllPlayers, holdAllPlayers);
@@ -267,6 +266,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     onRestored: invalidateSaveThumbnail,
   });
   const pointing = createEditorPointing(send);
+  const applyDesign = createDesignApply(module, designState, arena, send);
   const liveEdit = createLiveEditSession({
     manifest: module.manifest,
     current: () => runtimeState.current,
@@ -653,43 +653,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return liveEdit.changeMode(active, envelope);
         case 'scene.apply':
           return liveEdit.applyScene(active, envelope);
-        case 'design.apply': {
-          const { stored, looks, only } = takeLooks(module.controls, envelope.payload);
-          const { doc, patches } = designAtControlPaths(module, stored);
-          const design = module.designSchema.safeParse(doc);
-          if (!design.success)
-            return void send('error', { code: 'apply_failed', message: design.error.message }, envelope.id);
-          /* A colour is no change to the game: it must not end a run. The editor sends it again, saved, without patches. */
-          const { rev } = envelope.payload;
-          const confirms = colourRev !== undefined && rev > colourRev && envelope.payload.patches.length === 0;
-          colourRev = only ? rev : undefined;
-          if ((only || confirms) && JSON.stringify(design.data) === JSON.stringify(designState.current)) {
-            active.looks.set(looks);
-            return void send('design.applied', { rev, result: 'live' }, envelope.id);
-          }
-          const before = active.instance.serialize();
-          const nextDesign = structuredClone(design.data);
-          try {
-            const result = active.instance.applyDesign(nextDesign, patches);
-            designState.current = structuredClone(design.data);
-            arena.recordDesign(patches);
-            active.looks.set(looks);
-            send('design.applied', { rev: envelope.payload.rev, result }, envelope.id);
-          } catch (error) {
-            try {
-              if ('current' in designState) active.instance.applyDesign(structuredClone(designState.current as D), []);
-            } catch {
-              // The original apply failure remains the useful host-facing error.
-            }
-            try {
-              active.instance.restore(before);
-            } catch {
-              // Preserve the original apply failure when game rollback also fails.
-            }
-            send('error', { code: 'apply_failed', message: String(error) }, envelope.id);
-          }
-          return;
-        }
+        case 'design.apply':
+          return applyDesign(active, envelope);
         case 'editor.action': {
           const declared = declaresEditorAction(module.manifest, envelope.payload.id);
           if (active.mode !== 'edit' || !declared || !active.instance.editorAction) {

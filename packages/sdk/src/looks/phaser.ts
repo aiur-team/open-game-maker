@@ -125,11 +125,12 @@ export function bindLookSprite(sprite: Phaser.GameObjects.Sprite, who: LookWho):
   let copy: Phaser.Textures.Texture | undefined;
   const show = (texture: Phaser.Textures.Texture) => sprite.setFrame(texture.get(sprite.frame.name), false, false);
   const reset = () => {
-    if (original && copy && sprite.texture === copy) show(original);
+    /* A sheet the game removed has no frames to go back to. */
+    if (original?.manager && copy && sprite.texture === copy) show(original);
     copy = undefined;
   };
   const draw = () => {
-    if (!sprite.visible || (copy && sprite.texture === copy)) return;
+    if (!sprite.visible || !sprite.texture.manager || (copy && sprite.texture === copy)) return;
     const { tint } = looks.of(who);
     if (!tint) return;
     original = sprite.texture;

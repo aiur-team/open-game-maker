@@ -75,8 +75,8 @@ export async function startPhaser(runtime: Runtime<unknown, unknown>, parent: HT
       else struck.clearTint();
     },
     drop: () => {
-      for (const sprite of sprites.values()) sprite.destroy();
       scene.textures.remove('figure');
+      for (const sprite of sprites.values()) sprite.destroy();
       return scene.textures.getTextureKeys().filter((key) => key.includes('|look:')).length;
     },
     extra: () => ({
