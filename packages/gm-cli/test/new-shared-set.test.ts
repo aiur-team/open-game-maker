@@ -137,7 +137,8 @@ it('creates nothing when the shared repository cannot serve the set', { timeout:
     );
 });
 
-it.each(['package.json', 'AGENTS.md', 'gm.lock.json'])('refuses a template whose %s leads elsewhere', async (name) => {
+const WRITTEN = ['package.json', 'tsconfig.json', 'AGENTS.md', 'gm.lock.json'];
+it.each(WRITTEN)('refuses a template whose %s leads elsewhere', async (name) => {
   const { cwd, pack } = makeSource();
   const outside = tempDir('gm-new-link-');
   write(outside, 'host-file', '{}\n');
@@ -149,4 +150,47 @@ it.each(['package.json', 'AGENTS.md', 'gm.lock.json'])('refuses a template whose
   expect(result.err[0]).toContain(`the template's ${name} is a link`);
   expect(readFileSync(join(outside, 'host-file'), 'utf8')).toBe('{}\n');
   expect(existsSync(join(cwd, 'games/linked'))).toBe(false);
+});
+
+it('writes nothing when games becomes a link elsewhere while the adapter builds', { timeout: 180_000 }, async () => {
+  const { h, cwd, create } = studio();
+  const outside = join(h.root, 'outside');
+  const games = join(cwd, 'games');
+  mkdirSync(outside);
+  /* The build stands in for any process that acts while it runs. */
+  const swap = `import { cpSync, renameSync, symlinkSync } from 'node:fs';
+cpSync('src', 'dist', { recursive: true });
+renameSync(${JSON.stringify(games)}, ${JSON.stringify(`${games}-before`)});
+symlinkSync(${JSON.stringify(outside)}, ${JSON.stringify(games)});
+`;
+  h.instance.push({ ...SKILL, 'packages/pack-example/build.mjs': swap });
+  const result = await create('moved', 'example', '--instance', 'studio/shared');
+  expect(readdirSync(outside)).toEqual([]);
+  expect(result.code).toBe(2);
+  expect(result.err[0]).toContain(`${games} changed while gm new ran`);
+  expect(readdirSync(`${games}-before`)).toEqual(['README.md']);
+  expect(existsSync(h.records)).toBe(false);
+});
+
+it('does not speak of a shared repository when no set is asked for', async () => {
+  const { cwd, pack } = makeSource();
+  const env = { GM_SKILLS_DIR: pack, OGM_SHARED_REPO: 'studio/shared' };
+  const result = await gm(['new', 'game-2d', 'plain', '--set', ''], { cwd, env });
+  expect(result).toMatchObject({ code: 0, err: [] });
+  expect(result.out).toEqual([expect.stringContaining('created ')]);
+});
+
+it.each([
+  ['notes.md', 'gone'],
+  ['src/notes.md', 'gone'],
+  ['src/loop', 'loop'],
+])('refuses a template whose %s is a broken link', async (name, target) => {
+  const { cwd, pack } = makeSource();
+  symlinkSync(target, join(cwd, 'templates/game-2d', name));
+  const result = await gm(['new', 'game-2d', 'broken'], { cwd, env: { GM_SKILLS_DIR: pack } });
+  expect(result).toMatchObject({
+    code: 2,
+    err: [`the template's ${name} is a broken link. Try: hold the file itself in the template`],
+  });
+  expect(readdirSync(join(cwd, 'games'))).toEqual(['README.md']);
 });

@@ -2,10 +2,10 @@ import {
   cpSync,
   existsSync,
   lstatSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmdirSync,
   rmSync,
@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 import { loadFamilies } from '@ogm/asset-cards';
 import { canonicalStyleFamily } from '@ogm/contracts';
@@ -42,7 +42,26 @@ function assertOwnFiles(gameDir: string): void {
       throw new UsageError(`the template's ${name} is a link`, 'hold the file itself in the template');
 }
 
+/** Copying a link that leads nowhere fails with a system error, and one that leads to itself can end the process. */
+function assertNoBrokenLinks(source: string): void {
+  for (const entry of readdirSync(source, { recursive: true, withFileTypes: true })) {
+    const path = join(entry.parentPath, entry.name);
+    if (entry.isSymbolicLink() && !existsSync(path))
+      throw new UsageError(
+        `the template's ${relative(source, path)} is a broken link`,
+        'hold the file itself in the template',
+      );
+  }
+}
+
+/** Building an adapter takes seconds, in which the folder found before it can be replaced by a link to elsewhere. */
+function assertSameFolder(gamesRoot: string): void {
+  if (!existsSync(gamesRoot) || realpathSync(gamesRoot) !== gamesRoot)
+    throw new UsageError(`${gamesRoot} changed while gm new ran`, 'check that it is a folder, then run gm new again');
+}
+
 function copyTemplate(source: string, destination: string): void {
+  assertNoBrokenLinks(source);
   for (const entry of readdirSync(source)) {
     cpSync(join(source, entry), join(destination, entry), { recursive: true });
   }
@@ -269,7 +288,7 @@ export const command: GmCommand = {
     const set = typeof flags.set === 'string' ? flags.set : undefined;
     const camera = typeof flags.pov === 'string' ? flags.pov : undefined;
     const pov = camera && camera !== 'undetermined' ? (PACK_CAMERA_POV.get(camera) ?? camera) : undefined;
-    const repository = set === undefined ? null : sharedRepository(ctx, flags.instance);
+    const repository = set ? sharedRepository(ctx, flags.instance) : null;
     validateStyle(family, set, repository !== null);
     const shared = set && repository ? await adapterOfInstance(ctx, repository, set) : null;
     if (!shared) validateStyle(family, set);
@@ -285,9 +304,9 @@ export const command: GmCommand = {
       );
     }
 
-    mkdirSync(dirname(destination), { recursive: true });
+    assertSameFolder(gamesRoot);
     let core: CoreScaffold;
-    const staging = mkdtempSync(join(dirname(destination), '.gm-new-stage-'));
+    const staging = mkdtempSync(join(gamesRoot, '.gm-new-stage-'));
     try {
       copyTemplate(source, staging);
       nameGamePackage(staging, requested);
