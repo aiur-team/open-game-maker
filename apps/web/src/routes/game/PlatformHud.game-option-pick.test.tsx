@@ -1,0 +1,97 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
+import { MemoryRouter } from 'react-router';
+
+import type { GameManifest } from '@ogm/contracts/browser';
+
+import { PlatformHud } from './PlatformHud';
+import { frameHarness, saveContext } from './PlatformHud.test-harness';
+
+/* The player's latest pick wins, on the Game options page or in the game (#4500). */
+const options: NonNullable<GameManifest['gameOptions']> = [
+  {
+    id: 'run-style',
+    label: 'Pieces',
+    kind: 'choice',
+    default: 'colour-pair',
+    choices: [
+      { value: 'tetromino', label: 'Blocks' },
+      { value: 'colour-pair', label: 'Blobs' },
+    ],
+  },
+  { id: 'hints', label: 'Hints', kind: 'toggle', default: true },
+];
+const stored = () => JSON.parse(localStorage.getItem('ogm.game-options.v2.game') ?? '{}') as Record<string, unknown>;
+
+function mount() {
+  const test = frameHarness();
+  const view = render(
+    <MemoryRouter>
+      <PlatformHud
+        build="draft"
+        frame={test.frame}
+        gameId="game"
+        open
+        paused={false}
+        saveContext={saveContext}
+        saves={false}
+        gameOptions={options}
+        onResume={() => {}}
+      />
+    </MemoryRouter>,
+  );
+  return { ...test, view };
+}
+const openOptions = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
+  fireEvent.click(screen.getByText('Game options'));
+};
+
+afterEach(() => {
+  cleanup();
+  document.body.replaceChildren();
+  localStorage.clear();
+});
+
+it('keeps a pick made in the game over an earlier one on the Game options page, and shows it there', async () => {
+  localStorage.clear();
+  const first = mount();
+  openOptions();
+  fireEvent.change(screen.getByLabelText('Pieces'), { target: { value: 'tetromino' } });
+  await waitFor(() => expect(stored()).toEqual({ 'run-style': 'tetromino' }));
+  act(() => first.event('gameOption', { id: 'run-style', value: 'colour-pair' }));
+  expect(stored()).toEqual({ 'run-style': 'colour-pair' });
+  first.view.unmount();
+
+  const next = mount();
+  expect(next.frame.setSettings).toHaveBeenLastCalledWith(
+    expect.objectContaining({ gameOptions: { 'run-style': 'colour-pair' } }),
+  );
+  openOptions();
+  expect(screen.getByLabelText('Pieces')).toHaveValue('colour-pair');
+});
+
+it('keeps a change on the page made after a pick in the game', async () => {
+  localStorage.clear();
+  const first = mount();
+  act(() => first.event('gameOption', { id: 'run-style', value: 'tetromino' }));
+  openOptions();
+  fireEvent.change(screen.getByLabelText('Pieces'), { target: { value: 'colour-pair' } });
+  await waitFor(() => expect(stored()).toEqual({ 'run-style': 'colour-pair' }));
+  first.view.unmount();
+  const next = mount();
+  expect(next.frame.setSettings).toHaveBeenLastCalledWith(
+    expect.objectContaining({ gameOptions: { 'run-style': 'colour-pair' } }),
+  );
+});
+
+it('ignores a reported pick the manifest does not declare or allow, and stores only what was set', () => {
+  localStorage.clear();
+  const test = mount();
+  act(() => test.event('gameOption', { id: 'run-style', value: 'triangles' }));
+  act(() => test.event('gameOption', { id: 'speed', value: 3 }));
+  act(() => test.event('gameOption', { id: 'hints', value: 'yes' }));
+  expect(stored()).toEqual({});
+  act(() => test.event('gameOption', { id: 'hints', value: false }));
+  expect(stored()).toEqual({ hints: false });
+});

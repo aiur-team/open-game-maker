@@ -12,6 +12,7 @@ import {
   replaySession,
   type ReplayRunnerResult,
 } from '@gm/host';
+import type { GameEventKind } from './hud/achievements';
 import type {
   ArenaUpdate,
   DesignDoc,
@@ -155,7 +156,7 @@ export type GameFrameController = FrameControls & {
   onSaveWrite(callback: (save: SaveData<unknown>) => void): () => void;
   /** Observe live writes without consuming the startup replay reserved for persistence. */
   observeSaveWrite?(callback: (save: SaveData<unknown>) => void): () => void;
-  onEvent(callback: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void): () => void;
+  onEvent(callback: (kind: GameEventKind, payload: unknown) => void): () => void;
   /**
    * `test.renderInfo`, or `undefined` when the game refused it (a published build answers `ok: false`) or did not answer
    * within `timeoutMs`. Read by the diagnostics overlay; nothing in the product path calls it.
@@ -224,7 +225,7 @@ export type MountGameFrameOptions = {
   create?(options: GameFrameOptions): FrameLike;
   onState?(state: GameFrameState): void;
   onSaveWrite?(payload: { saveSchemaVersion: number; data: unknown }): void;
-  onEvent?(kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown): void;
+  onEvent?(kind: GameEventKind, payload: unknown): void;
   /** A non-fatal failure inside the game frame; the game keeps running. */
   onFault?(fault: GameFault): void;
   /** Whether the embedding surface delegates Start to the frame. */

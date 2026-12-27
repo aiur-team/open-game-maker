@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 import type { GameManifest } from '@ogm/contracts/browser';
 
+import type { GameFrameController } from '../../features/editor/frame';
+
 type Options = NonNullable<GameManifest['gameOptions']>;
 type Values = Record<string, boolean | string | number>;
 
@@ -10,6 +12,19 @@ type Values = Record<string, boolean | string | number>;
  * the game's own saved pick on every load (#4491), so an unset option is left out and the game keeps its own value.
  */
 export const gameOptionsKey = (gameId: string) => `ogm.game-options.v2.${gameId}`;
+
+/** Whether a value is one this declared option can take. */
+function validGameOption(option: Options[number], value: unknown): value is boolean | string | number {
+  return option.kind === 'toggle'
+    ? typeof value === 'boolean'
+    : option.kind === 'choice'
+      ? typeof value === 'string' && option.choices.some((choice) => choice.value === value)
+      : typeof value === 'number' &&
+        Number.isFinite(value) &&
+        value >= option.min &&
+        value <= option.max &&
+        Math.abs((value - option.min) / option.step - Math.round((value - option.min) / option.step)) < 1e-9;
+}
 
 export function loadGameOptions(gameId: string, options: Options): Values {
   let stored: unknown;
@@ -26,17 +41,7 @@ export function loadGameOptions(gameId: string, options: Options): Values {
     options.flatMap((option) => {
       const value =
         typeof stored === 'object' && stored !== null ? (stored as Record<string, unknown>)[option.id] : undefined;
-      const valid =
-        option.kind === 'toggle'
-          ? typeof value === 'boolean'
-          : option.kind === 'choice'
-            ? typeof value === 'string' && option.choices.some((choice) => choice.value === value)
-            : typeof value === 'number' &&
-              Number.isFinite(value) &&
-              value >= option.min &&
-              value <= option.max &&
-              Math.abs((value - option.min) / option.step - Math.round((value - option.min) / option.step)) < 1e-9;
-      return valid && !(legacy && value === option.default) ? [[option.id, value as boolean | string | number]] : [];
+      return validGameOption(option, value) && !(legacy && value === option.default) ? [[option.id, value]] : [];
     }),
   );
 }
@@ -63,10 +68,24 @@ export function storeGamePreference(key: string, value: object | null): void {
 /**
  * The options the player set go to the game (`chosen`); the pages show them over the defaults (`shown`). `change`
  * takes a page's next values and `confirm` makes the shown values of these ids choices; both store and return them.
+ * A pick the game reports (`gameOption` event) replaces the stored one: the player's latest pick wins (#4500).
  */
-export function usePlayerGameOptions(gameId: string, options: Options | undefined) {
+export function usePlayerGameOptions(gameId: string, options: Options | undefined, frame: GameFrameController) {
   const [chosen, setChosen] = useState<Values>(() => loadGameOptions(gameId, options ?? []));
   useEffect(() => setChosen(loadGameOptions(gameId, options ?? [])), [gameId, options]);
+  useEffect(
+    () =>
+      frame.onEvent((kind, payload) => {
+        if (kind !== 'gameOption' || typeof payload !== 'object' || payload === null) return;
+        const { id, value } = payload as { id?: unknown; value?: unknown };
+        const option = options?.find((each) => each.id === id);
+        if (!option || !validGameOption(option, value)) return;
+        const next = { ...loadGameOptions(gameId, options ?? []), [option.id]: value };
+        storeGamePreference(gameOptionsKey(gameId), next);
+        setChosen(next);
+      }),
+    [frame, gameId, options],
+  );
   const shown = shownGameOptions(options ?? [], chosen);
   const keep = (next: Values) => {
     setChosen(next);
