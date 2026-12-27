@@ -2511,7 +2511,7 @@ export function GameScreen({
           asListed
           onPublished={(checking) => {
             setSaving(undefined);
-            if (checking) pushToast('Being checked. It goes live by itself unless you change more.');
+            if (checking) pushToast('Being checked. It goes live by itself unless the game changes first.');
           }}
           onClose={() => setSaving(undefined)}
         />

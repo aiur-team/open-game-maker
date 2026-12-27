@@ -21,7 +21,10 @@ const saveId = (buildId: string, rev: number, liveReleaseId: string | null) =>
   `save:${buildId}:${rev}:${liveReleaseId}`;
 const wordsKey = (id: string) => `game-${id}`;
 
-/** Refuses to publish a design that is not the one on screen: somebody changed it, or a newer build took its place. */
+/**
+ * Refuses to publish a design that is not the one on screen: somebody changed it, or a newer build took its place.
+ * Asked for the last time right before anything is written to the game's repository.
+ */
 export function requireShown(
   branch: { latestBuildId: string | null; headRev: number },
   buildId: string,

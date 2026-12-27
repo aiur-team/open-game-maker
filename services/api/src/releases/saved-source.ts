@@ -44,7 +44,7 @@ export function forgetUnreleasedSaves(deps: AppDeps, gameId: string): void {
   deps.sqlite
     .prepare(
       `UPDATE override_snapshots AS s SET fold_sha = (
-         SELECT source_sha FROM releases WHERE snapshot_id = s.id AND kind = 'publish' ORDER BY seq DESC LIMIT 1
+         SELECT source_sha FROM releases WHERE snapshot_id = s.id ORDER BY seq DESC LIMIT 1
        )
        WHERE game_id = ? AND fold_sha IS NOT NULL
          AND fold_sha NOT IN (SELECT source_sha FROM releases WHERE game_id = s.game_id AND source_sha IS NOT NULL)

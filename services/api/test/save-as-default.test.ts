@@ -361,6 +361,8 @@ it('finishes the version that was on screen when somebody changes the draft mean
   const execute = game.commit.getMockImplementation()!;
   game.commit.mockImplementationOnce(async (op) => {
     await game.set(6);
+    // This one makes the build wait for a check again.
+    await game.saveLater();
     return execute(op);
   });
 

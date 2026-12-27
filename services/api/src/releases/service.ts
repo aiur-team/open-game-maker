@@ -29,6 +29,7 @@ import {
   canAutomaticallyPublish,
   releaseFailed,
   releaseSnapshotFailed,
+  requireNoFailedCheck,
   requireReleaseCheck,
   skipSupersededCandidates,
 } from './release-check-store.js';
@@ -196,7 +197,6 @@ async function prepareSnapshot(
   rev?: number,
 ): Promise<SnapshotRow> {
   const { baseDoc, workingSet } = await releaseWorkingSet(deps, runtime, build);
-  // The last look before anything is written to the game's repository.
   const branch = requireGameBranch(deps, build.gameId, build.branchId);
   requireShown({ ...branch, headRev: workingSet.headRev }, build.id, rev);
   if (gated) requireReleaseCheck(deps, build.id, workingSet.headRev);
@@ -468,7 +468,7 @@ export async function publish(
     });
     if (!result.ok) throw new ReleaseError('gate_refused', 403, { verdict: result.verdict });
     // What the list showed is written by now, so an edit since then does not stop it.
-    if (gated && input.rev !== undefined) requireReleaseCheck(deps, build.id, snapshot.headRev);
+    if (gated) requireNoFailedCheck(deps, build.id, snapshot.headRev);
     return releaseResponse(
       appendRelease(deps, runtime, {
         gameId: input.gameId,
