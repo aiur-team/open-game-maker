@@ -1,5 +1,7 @@
 import { indexMp3, type Mp3Index } from './mp3.js';
 
+export { skipId3 as id3Length } from './mp3.js';
+
 /*
  * A long track, decoded a piece at a time ahead of the playhead. Decoded whole, a 340 s track takes 130 MB, up to four
  * times over on iPhone, where the app plays the game's sound from its own copy, and nothing is heard until all of it is
@@ -77,7 +79,7 @@ export class MusicStream {
    */
   static openRanged(head: ArrayBuffer, total: number, read: ReadRange): MusicStream | null {
     if (head.byteLength >= total) return MusicStream.open(head);
-    const index = indexMp3(head, total);
+    const index = indexMp3(head, true);
     return index && index.length / index.sampleRate >= MIN_SECONDS ? new MusicStream(head, index, total, read) : null;
   }
 
@@ -101,7 +103,7 @@ export class MusicStream {
           more.set(new Uint8Array(part), from);
           // Indexed as a part even when it is all: its length stays the one its tag named, and a long tag at its end is
           // no reason to lose it now that it plays.
-          const index = indexMp3(more.buffer, Number.POSITIVE_INFINITY);
+          const index = indexMp3(more.buffer, true);
           if (!index) throw new Error('audio stream: the rest of the file is not the MP3 its start was');
           this.bytes = more.buffer;
           this.index = index;

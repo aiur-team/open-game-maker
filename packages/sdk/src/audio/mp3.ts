@@ -47,18 +47,19 @@ function frameAt(bytes: Uint8Array, at: number): Frame | null {
 const ascii = (bytes: Uint8Array, at: number, length: number) =>
   String.fromCharCode(...bytes.subarray(at, at + length));
 
-function skipId3(bytes: Uint8Array): number {
-  if (ascii(bytes, 0, 3) !== 'ID3') return 0;
+/** Where an ID3v2 tag at the start ends (0 without one). */
+export function skipId3(bytes: Uint8Array): number {
+  if (bytes.length < 10 || ascii(bytes, 0, 3) !== 'ID3') return 0;
   const size = [6, 7, 8, 9].reduce((sum, at) => sum * 128 + (bytes[at]! & 0x7f), 0);
   return size + 10 + (bytes[5]! & 0x10 ? 10 : 0);
 }
 
 /**
- * Null for anything but a clean MP3 with one format from its first frame to its last: decode that whole. With `total`,
- * data is the first bytes of a file that long: its frames are indexed as far as they go, and its length is the one its
+ * Null for anything but a clean MP3 with one format from its first frame to its last: decode that whole. When `partial`,
+ * data is the first bytes of a longer file: its frames are indexed as far as they go, and its length is the one its
  * tag names (null without one).
  */
-export function indexMp3(data: ArrayBuffer, total = data.byteLength): Mp3Index | null {
+export function indexMp3(data: ArrayBuffer, partial = false): Mp3Index | null {
   const bytes = new Uint8Array(data);
   let at = skipId3(bytes);
   const first = frameAt(bytes, at);
@@ -91,7 +92,6 @@ export function indexMp3(data: ArrayBuffer, total = data.byteLength): Mp3Index |
     at += frame.bytes;
     offsets.push(at);
   }
-  const partial = total > bytes.length;
   // What follows the last frame is a tag of a few hundred bytes. More means that the index lost its way.
   if (offsets.length < 2 || (!partial && bytes.length - at > 4096 && ascii(bytes, at, 4) !== 'APET')) return null;
   if (partial && !named) return null;

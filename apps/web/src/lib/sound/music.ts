@@ -1,4 +1,4 @@
-import { MusicStream } from '@gm/sdk/audio-stream';
+import { id3Length, MusicStream } from '@gm/sdk/audio-stream';
 
 import { fetchApiResource } from '../api/origin';
 import { appLoaded } from '../title-start';
@@ -35,13 +35,6 @@ function audioBytes(r: Response): Promise<ArrayBuffer> {
   return r.arrayBuffer();
 }
 
-/** Where an ID3v2 tag at the start ends (0 without one). */
-function id3End(data: ArrayBuffer): number {
-  const b = new Uint8Array(data, 0, Math.min(10, data.byteLength));
-  if (b.length < 10 || b[0] !== 0x49 || b[1] !== 0x44 || b[2] !== 0x33) return 0;
-  return 10 + (b[5]! & 0x10 ? 10 : 0) + [6, 7, 8, 9].reduce((sum, at) => sum * 128 + (b[at]! & 0x7f), 0);
-}
-
 /** The tag and the first piece of a long track up to about 240 kbps, so it starts with no second read. */
 const HEAD_BYTES = 131_072;
 /** A read that hangs would hold every later piece: give up, and the next piece reads again. */
@@ -69,7 +62,7 @@ async function trackFromUrl(url: string, decode: (b: ArrayBuffer) => Promise<Sou
     return part.arrayBuffer();
   };
   // A tag with a picture can be longer than the first bytes: then the first frames follow it.
-  const tagEnd = id3End(first);
+  const tagEnd = id3Length(new Uint8Array(first));
   if (tagEnd + 4096 > first.byteLength && tagEnd + HEAD_BYTES < total) {
     const all = new Uint8Array(tagEnd + HEAD_BYTES);
     all.set(new Uint8Array(first));
