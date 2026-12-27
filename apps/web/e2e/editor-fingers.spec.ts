@@ -70,9 +70,9 @@ async function brute(page: Page) {
   await tool(page, 'Select').click();
   await tap(await cell(page, 5, 4));
   await expect(page.locator('.ev-canvas .selring')).toHaveCount(0);
-  /* The middle of its box, which stands on its ring. */
+  /* In its box, which stands on its ring, and clear of the chat button above it. */
   const spot = await cell(page, 3, 4);
-  return { tap, drag, layout, thing: { x: spot.x, y: spot.y - 30 } };
+  return { tap, drag, layout, thing: { x: spot.x, y: spot.y - 12 } };
 }
 
 test('in the arena a finger takes a near thing, and two fingers move the view in every tool', async ({ page }) => {

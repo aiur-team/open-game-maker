@@ -59,7 +59,12 @@ test('Select, Trash and Edit work on what is placed, and Undo takes each change 
      draws no box (#4432), and drags the one it selected there. */
   const mouse = project.name !== 'phone';
   if (mouse) await hand.drag(await at(4.6), await at(1, 2));
-  else await hand.tap(await at(2));
+  else {
+    /* The scout's Move handle lies over the brute until the scout is let go. */
+    await hand.tap(await at(4.6));
+    await expect(rings(page)).toHaveCount(0);
+    await hand.tap(await at(2));
+  }
   await expect.poll(selected).toEqual(mouse ? [brute, scout] : [brute]);
   await expect(rings(page)).toHaveCount(mouse ? 2 : 1);
   await hand.down(await at(2));
