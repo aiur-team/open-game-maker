@@ -18,7 +18,7 @@ const SAMPLES = 1152;
 const FRAME_BYTES = 384;
 
 /** Silent frames, each with its own number in its body, after an Info tag as LAME and ffmpeg write it. */
-function mp3(frames: number, { delay = 576, padding = 1000, id3 = true, tag = true } = {}): ArrayBuffer {
+function mp3(frames: number, { delay = 576, padding = 1000, id3 = true, tag = true, count = false } = {}): ArrayBuffer {
   const parts: Uint8Array[] = [];
   if (id3) parts.push(Uint8Array.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 20, ...new Array<number>(20).fill(0)]));
   const frame = () => {
@@ -29,9 +29,15 @@ function mp3(frames: number, { delay = 576, padding = 1000, id3 = true, tag = tr
   if (tag) {
     const info = frame();
     info.set(new TextEncoder().encode('Info'), 36);
-    info.set(new TextEncoder().encode('Lavc61'), 44);
+    // count: the tag names the number of frames (flag 1), as LAME and ffmpeg write it.
+    const lame = count ? 48 : 44;
+    if (count) {
+      info[43] = 1;
+      new DataView(info.buffer).setUint32(44, frames);
+    }
+    info.set(new TextEncoder().encode('Lavc61'), lame);
     const packed = (delay << 12) | padding;
-    info.set([packed >> 16, (packed >> 8) & 255, packed & 255], 44 + 21);
+    info.set([packed >> 16, (packed >> 8) & 255, packed & 255], lame + 21);
     parts.push(info);
   }
   for (let number = 0; number < frames; number += 1) {
@@ -198,6 +204,62 @@ describe('playing a stream', () => {
     await heard(context, 60);
     expect(context.sources).toHaveLength(pieces);
     for (const source of context.sources) expect(source.stops).toEqual([6.4]);
+  });
+});
+
+/* #4416: a long track fetched in ranges, only as far ahead as it is decoded. */
+describe('a stream read as it plays', () => {
+  function ranged(file: ArrayBuffer, head = 16_384) {
+    const reads: [number, number][] = [];
+    const read = async (from: number, to: number) => {
+      reads.push([from, to]);
+      return file.slice(from, to);
+    };
+    const fetched = () => head + reads.reduce((sum, [from, to]) => sum + to - from, 0);
+    return { stream: MusicStream.openRanged(file.slice(0, head), file.byteLength, read), reads, fetched };
+  }
+  const bytesOf = (value: number) => seconds(value) * FRAME_BYTES;
+
+  it('knows the whole length from the first bytes, and starts after reading little more', async () => {
+    const file = mp3(seconds(300), { count: true });
+    const { stream, fetched } = ranged(file);
+    expect(stream?.duration).toBeCloseTo((seconds(300) * SAMPLES - 576 - 1000) / RATE, 3);
+    const context = new Context();
+    await play(context, stream!);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetched()).toBeLessThan(bytesOf(30));
+  });
+
+  it('reads only as far ahead as it decodes, and plays every sample in order', async () => {
+    const file = mp3(seconds(300), { count: true });
+    const { stream, fetched } = ranged(file);
+    const context = new Context();
+    await play(context, stream!);
+    for (const until of [20, 40, 60]) {
+      await heard(context, until);
+      expect(fetched()).toBeLessThan(bytesOf(until + 30));
+    }
+    const { sound } = render(context);
+    let worst = 0;
+    for (let i = 1000; i < 55 * RATE; i += 1) worst = Math.max(worst, Math.abs(sound[i]! - (576 + 529 + i)));
+    expect(worst).toBeLessThan(1);
+  });
+
+  it('loops the whole track once it has all of it', async () => {
+    const file = mp3(seconds(40), { count: true });
+    const { stream } = ranged(file);
+    const context = new Context();
+    await play(context, stream!);
+    await heard(context, 70);
+    const { sound } = render(context);
+    const at = Math.round(stream!.duration * RATE) + 0.01 * RATE;
+    expect(Math.abs(sound[at]! - (576 + 529 + 0.01 * RATE))).toBeLessThan(1);
+  });
+
+  it('leaves a file whose tag names no frame count, or a short one, to a whole fetch', () => {
+    expect(ranged(mp3(seconds(300))).stream).toBeNull();
+    expect(ranged(mp3(seconds(20), { count: true })).stream).toBeNull();
+    expect(ranged(new TextEncoder().encode('OggS'.padEnd(90_000)).buffer).stream).toBeNull();
   });
 });
 

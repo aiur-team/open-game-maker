@@ -331,6 +331,40 @@ describe('loading music', () => {
     expect(ctx.sources.at(-1)!.loopStart).toBe(sound.MUSIC.title.loop[0]);
   });
 
+  /* #4416: the track plays while the game loads; fetched whole, it would take a slow line from the game. */
+  it('fetches a long loading track in ranges, only its start before it plays', async () => {
+    window.history.replaceState(null, '', '/g/cellar');
+    const frames = Math.ceil((300 * 48_000) / 1152);
+    const file = new Uint8Array((frames + 1) * 384);
+    for (let at = 0; at < file.length; at += 384) file.set([0xff, 0xfb, 0x94, 0x00], at); // 128 kbps, 48 kHz
+    file.set(new TextEncoder().encode('Info'), 36);
+    file[43] = 1; // the tag names the frame count
+    new DataView(file.buffer).setUint32(44, frames);
+    const ranges: string[] = [];
+    fetchMock.mockImplementation(async (url, init?: RequestInit) => {
+      const range = new Headers(init?.headers).get('range');
+      if (!url.startsWith('https://') || !range) return audioResponse();
+      ranges.push(range);
+      const [from, to] = range.slice(6).split('-').map(Number) as [number, number];
+      return new Response(file.slice(from, to + 1), {
+        status: 206,
+        headers: { 'content-type': 'audio/mpeg', 'content-range': `bytes ${from}-${to}/${file.length}` },
+      });
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { sound } = await loadSound();
+    sound.unlock();
+    sound.set('loading', 0, 'https://games.example.test/g/cellar/b1/media/cellar.mp3');
+    await flush();
+    await flush();
+    expect(ranges[0]).toBe('bytes=0-65535');
+    const fetched = ranges.reduce((sum, range) => {
+      const [from, to] = range.slice(6).split('-').map(Number) as [number, number];
+      return sum + to + 1 - from;
+    }, 0);
+    expect(fetched).toBeLessThan(file.length / 10);
+  });
+
   it("falls back to the title music when the game's track will not load", async () => {
     window.history.replaceState(null, '', '/g/cellar');
     fetchMock.mockImplementation(async (url) =>

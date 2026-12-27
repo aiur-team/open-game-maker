@@ -44,13 +44,24 @@ export function streamStartTime(context: BaseAudioContext): number {
   return context.currentTime + (mirrored ? MIRRORED_START_LEAD : START_LEAD);
 }
 
+/** Bytes `from` to `to` (exclusive) of the file. */
+export type ReadRange = (from: number, to: number) => Promise<ArrayBuffer>;
+
 export class MusicStream {
   readonly duration: number;
+  /** The file's bytes so far, from its start: all of it unless it is read as it plays. */
+  private bytes: ArrayBuffer;
+  private index: Mp3Index;
+  private reading: Promise<void> = Promise.resolve();
 
   private constructor(
-    private readonly bytes: ArrayBuffer,
-    private readonly index: Mp3Index,
+    bytes: ArrayBuffer,
+    index: Mp3Index,
+    private readonly total = bytes.byteLength,
+    private readonly read?: ReadRange,
   ) {
+    this.bytes = bytes;
+    this.index = index;
     this.duration = index.length / index.sampleRate;
   }
 
@@ -58,6 +69,40 @@ export class MusicStream {
   static open(bytes: ArrayBuffer): MusicStream | null {
     const index = indexMp3(bytes);
     return index && index.length / index.sampleRate >= MIN_SECONDS ? new MusicStream(bytes, index) : null;
+  }
+
+  /**
+   * A long track of `total` bytes from its first bytes (`head`), the rest read as the playhead nears it, so that the
+   * track takes no more of a slow line than it plays. Null as open() is, and for a file whose tag names no frame count.
+   */
+  static openRanged(head: ArrayBuffer, total: number, read: ReadRange): MusicStream | null {
+    if (head.byteLength >= total) return MusicStream.open(head);
+    const index = indexMp3(head, total);
+    return index && index.length / index.sampleRate >= MIN_SECONDS ? new MusicStream(head, index, total, read) : null;
+  }
+
+  /** Reads on until frame `last` has all of its bytes, one read at a time for every voice. */
+  private have(last: number): Promise<void> {
+    // A failed read fails its piece only: the next one tries again.
+    this.reading = this.reading
+      .catch(() => {})
+      .then(async () => {
+        while (this.read && this.index.offsets.length - 1 < last && this.bytes.byteLength < this.total) {
+          const { offsets } = this.index;
+          const known = offsets.length - 1;
+          const perFrame = (offsets[known]! - offsets[0]!) / known;
+          const from = this.bytes.byteLength;
+          const to = Math.min(this.total, Math.ceil(from + (last - known + LEAD_FRAMES) * perFrame));
+          const more = new Uint8Array(from + (to - from));
+          more.set(new Uint8Array(this.bytes));
+          more.set(new Uint8Array(await this.read(from, to)), from);
+          const index = indexMp3(more.buffer, this.total);
+          if (!index) throw new Error('audio stream: the rest of the file is not the MP3 its start was');
+          this.bytes = more.buffer;
+          this.index = index;
+        }
+      });
+    return this.reading;
   }
 
   /** Decode the first piece, so that the start can be timed. Rejects when the browser cannot decode it. */
@@ -69,16 +114,18 @@ export class MusicStream {
 
   /** Samples `from` to `to` of the track at the context's rate, in new arrays. */
   async decode(context: BaseAudioContext, from: number, to: number): Promise<Float32Array<ArrayBuffer>[]> {
-    const { sampleRate, samplesPerFrame, offsets, start } = this.index;
+    const { sampleRate, samplesPerFrame, start, frames } = this.index;
     const ratio = context.sampleRate / sampleRate;
-    const frames = offsets.length - 1;
     // Each piece is resampled on its own, from its first frame. Pieces share one sample grid only if they begin a whole
     // number of grid periods apart: 49 frames from 44.1 to 48 kHz. Off the grid a piece is a fraction of a sample out.
     const rate = context.sampleRate;
     const grid = Number.isInteger(rate) ? sampleRate / gcd(samplesPerFrame * rate, sampleRate) : 1;
     const lead = Math.floor((start + from / ratio) / samplesPerFrame) - LEAD_FRAMES;
     const first = Math.max(0, Math.floor(lead / grid) * grid);
-    const last = Math.min(frames, Math.ceil((start + to / ratio) / samplesPerFrame) + TAIL_FRAMES);
+    await this.have(Math.min(frames, Math.ceil((start + to / ratio) / samplesPerFrame) + TAIL_FRAMES));
+    // A tag may name more frames than the file has.
+    const { offsets } = this.index;
+    const last = Math.min(offsets.length - 1, Math.ceil((start + to / ratio) / samplesPerFrame) + TAIL_FRAMES);
     const decoded = await context.decodeAudioData(this.bytes.slice(offsets[first]!, offsets[last]!));
     // Counted from the start, every piece rounds alike. A decoder may drop the first frames, whose predecessors are
     // missing: then count from the end, as the two counts differ by whole frames rather than a rounding.

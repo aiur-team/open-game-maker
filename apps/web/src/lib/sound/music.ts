@@ -30,6 +30,39 @@ class MissingAssetError extends Error {}
 const licensedMusic = new Set([MUSIC.title.file, MUSIC.menu.file, ...EDITOR_MUSIC.map((track) => track.file)]);
 let missingLicensedMusicLogged = false;
 
+function audioBytes(r: Response): Promise<ArrayBuffer> {
+  if (!r.ok || !r.headers.get('content-type')?.toLowerCase().startsWith('audio/')) throw new MissingAssetError();
+  return r.arrayBuffer();
+}
+
+/** The tag and the first seconds of a long track; the stream reads the rest as it plays. */
+const HEAD_BYTES = 65_536;
+
+/**
+ * A game's loading track plays while the game itself loads: on a slow line a whole 5 MB track would hold back the
+ * game's own files. Fetched in ranges, it takes only what it plays (#4416). A server that ignores the range, or a
+ * track that can't be cut, gets the whole fetch as before.
+ */
+async function trackFromUrl(url: string, decode: (b: ArrayBuffer) => Promise<Sound>): Promise<Sound> {
+  const range = (from: number, to: number) => ({ headers: { Range: `bytes=${from}-${to - 1}` } });
+  const head = await fetchApiResource(url, range(0, HEAD_BYTES));
+  const total = Number(/\/(\d+)$/u.exec(head.headers.get('content-range') ?? '')?.[1]);
+  const first = await audioBytes(head);
+  if (head.status !== 206 || !total) return decode(first);
+  const read = async (from: number, to: number) => {
+    const part = await fetchApiResource(url, range(from, to));
+    if (part.status !== 206) throw new Error(`a range of the loading track came back as ${part.status}`);
+    return part.arrayBuffer();
+  };
+  const stream = MusicStream.openRanged(first, total, read);
+  if (stream) return stream;
+  if (first.byteLength >= total) return decode(first);
+  const whole = new Uint8Array(total);
+  whole.set(new Uint8Array(first));
+  whole.set(new Uint8Array(await read(first.byteLength, total)), first.byteLength);
+  return decode(whole.buffer);
+}
+
 /** A name is a file in public/art/<dir>; a game's loading track URL is fetched as it is. */
 export function load(dir: 'sfx', name: string): Promise<AudioBuffer | null>;
 export function load(dir: 'music', name: string): Promise<Sound | null>;
@@ -38,27 +71,21 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<Sound | null> 
   const key = url ? name : `${dir}/${name}`;
   let file = files.get(key);
   if (!file) {
-    file = (url ? fetchApiResource(name) : fetch(`/art/${key}.mp3`))
-      .then((r) => {
-        if (!r.ok || !r.headers.get('content-type')?.toLowerCase().startsWith('audio/')) {
-          throw new MissingAssetError();
+    const decode = async (b: ArrayBuffer): Promise<Sound> =>
+      (dir === 'music' ? MusicStream.open(b) : null) ?? (await ctx.decodeAudioData(b));
+    file = (
+      url && dir === 'music' ? trackFromUrl(name, decode) : fetch(`/art/${key}.mp3`).then(audioBytes).then(decode)
+    ).catch((e: unknown) => {
+      if (dir === 'music' && licensedMusic.has(name) && e instanceof MissingAssetError) {
+        if (!missingLicensedMusicLogged) {
+          console.info('sound: licensed music unavailable; using built-in fallback');
+          missingLicensedMusicLogged = true;
         }
-        return r.arrayBuffer();
-      })
-      .then(
-        async (b): Promise<Sound> => (dir === 'music' ? MusicStream.open(b) : null) ?? (await ctx.decodeAudioData(b)),
-      )
-      .catch((e: unknown) => {
-        if (dir === 'music' && licensedMusic.has(name) && e instanceof MissingAssetError) {
-          if (!missingLicensedMusicLogged) {
-            console.info('sound: licensed music unavailable; using built-in fallback');
-            missingLicensedMusicLogged = true;
-          }
-        } else {
-          console.warn('sound', key, e);
-        }
-        return null;
-      });
+      } else {
+        console.warn('sound', key, e);
+      }
+      return null;
+    });
     files.set(key, file);
   }
   return file;
