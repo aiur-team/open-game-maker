@@ -1069,7 +1069,7 @@ describe('StudioMenu', () => {
   });
 
   // #854 Ask and Notify: the instance owner reaches the Executor from the menu; a reply only raises the count (#878).
-  it.each(['/all', '/games', '/admin/ui', '/g/game-1?mode=edit', '/g/game-1/versions', '/g/game-1/assets/scope'])(
+  it.each(['/all', '/games', '/admin/ui', '/g/game-1/versions', '/g/game-1/assets/scope'])(
     'shows the pinned chat for the owner on %s',
     (path) => {
       state.session = { data: { user: { id: 'user-1' } } };
@@ -1080,10 +1080,10 @@ describe('StudioMenu', () => {
     },
   );
 
-  it('hides the pinned chat on a game, the Logo step, an open menu and an open thread', () => {
+  it('hides the pinned chat on a game, its editor, the Logo step, an open menu and an open thread', () => {
     state.session = { data: { user: { id: 'user-1' } } };
     state.threadAccess = true;
-    const views = [renderMenu('/g/game-1'), renderMenu('/new?step=logo')];
+    const views = ['/g/game-1', '/g/game-1?mode=edit', '/new?step=logo'].map(renderMenu);
     expect(screen.queryByRole('button', { name: 'Point at something' })).toBeNull();
     views.forEach((view) => view.unmount());
     const menu = renderMenu('/games');

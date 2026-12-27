@@ -1412,7 +1412,7 @@ div.ogm-choice-picture {
 }
 .ogm-glass-select > select {
   flex: 1;
-  height: var(--ogm-pill-md);
+  height: calc(var(--ogm-pill-md) - 2px); /* with its edge, as tall as every other field */
   padding: 0 40px 0 16px;
   border: 0;
   border-radius: inherit;

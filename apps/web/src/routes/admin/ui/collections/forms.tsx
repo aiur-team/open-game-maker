@@ -97,7 +97,7 @@ export const FORMS_COLLECTION: Collection = {
       rule: 'One-line text, with its label.',
       importLine: lib('GlassField', 'GlassInput'),
       exports: ['GlassField', 'GlassInput'],
-      material: 'glass',
+      material: 'flat',
       demo: () => (
         <GlassField id="ui-demo-name" label="Name">
           <GlassInput id="ui-demo-name" placeholder="Your name" />
@@ -124,7 +124,7 @@ export const FORMS_COLLECTION: Collection = {
       id: 'glass-input-flat',
       name: 'GlassInput (flat)',
       status: 'use',
-      rule: 'A borderless field with a dark fill for use inside a glass card.',
+      rule: 'A borderless field for use inside a glass card.',
       importLine: lib('GlassField', 'GlassInput'),
       exports: ['GlassField', 'GlassInput'],
       material: 'flat',
@@ -143,7 +143,7 @@ export const FORMS_COLLECTION: Collection = {
       rule: 'Several lines of text that are not a chat message (chat uses the aiur composer).',
       importLine: lib('GlassTextarea'),
       exports: ['GlassTextarea'],
-      material: 'glass',
+      material: 'flat',
       demo: () => <GlassTextarea aria-label="Notes" rows={3} placeholder="Notes" />,
     },
     {
@@ -163,7 +163,7 @@ export const FORMS_COLLECTION: Collection = {
       rule: 'A review note with its Re-review checkbox or dictate button in one rounded box.',
       importLine: lib('GlassNoteField'),
       exports: ['GlassNoteField'],
-      material: 'glass',
+      material: 'flat',
       demo: () => <NoteFieldDemo />,
     },
     {
@@ -173,7 +173,7 @@ export const FORMS_COLLECTION: Collection = {
       rule: 'More than four fixed choices. Account selects can show an avatar and an inline field error. Use appearance="scope" for game scope with an optional cover.',
       importLine: lib('GlassSelect'),
       exports: ['GlassSelect'],
-      material: 'glass',
+      material: 'flat',
       demo: () => (
         <div className="ui-demo-stack">
           <GlassField id="ui-demo-owner" label="Owner" error="Pick a maker or admin.">

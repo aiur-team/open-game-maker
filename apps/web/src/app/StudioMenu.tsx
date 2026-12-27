@@ -378,6 +378,11 @@ export function StudioMenu() {
     leaveWindow();
     setOpen(false);
   };
+  const ask = () => {
+    // The menu is gone before the chat opens: whatever it gives the focus back to would take it from the chat.
+    flushSync(close);
+    openThread();
+  };
   const gamePath = gameId === undefined ? undefined : `/g/${encodeURIComponent(gameId)}`;
   const toggleSheet = (next: Sheet) => setSheet((current) => (current === next ? undefined : next));
   const showBuilds = () => {
@@ -409,11 +414,7 @@ export function StudioMenu() {
         key="ask"
         className="menu-circle"
         aria-label={unreadReplies > 0 ? `Ask: ${unreadReplies} new` : 'Ask'}
-        onClick={() => {
-          trigger.current?.focus();
-          close();
-          openThread();
-        }}
+        onClick={ask}
       >
         <MenuRing />
         <Icon name="speak" />
@@ -691,12 +692,7 @@ export function StudioMenu() {
     signingOut,
     building: buildingJobs.length,
     catalogueState,
-    onAsk: threadAccess
-      ? () => {
-          close();
-          openThread();
-        }
-      : undefined,
+    onAsk: threadAccess ? ask : undefined,
     onSignOut: () => void handleSignOut(),
     close,
   };
@@ -868,14 +864,7 @@ export function StudioMenu() {
             if (creatorId && voice) setQuestions({ creatorId, session: voice });
             else if (creatorId) setDeck(taskDecisionDeck(creatorId, session?.session?.id, command, gameId));
           }}
-          onAsk={
-            threadAccess
-              ? () => {
-                  close();
-                  openThread();
-                }
-              : undefined
-          }
+          onAsk={threadAccess ? ask : undefined}
           onSignOut={() => void handleSignOut()}
         />
       ) : null}

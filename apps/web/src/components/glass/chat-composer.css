@@ -25,6 +25,14 @@
   --aiur-composer-glow-rim: var(--ogm-component-composer-glow-rim);
 }
 
+/* When the page behind a chat gets shorter, Android Chrome keeps the reader's place in it and pulls the part above the
+   keyboard along, which puts the message box under the keyboard. Not `hover: none`: some Samsung phones say they hover. */
+@media (pointer: coarse) {
+  html:has(.ogm-glass-composer:focus-within) {
+    overflow-anchor: none;
+  }
+}
+
 /* The board is dark. Under a light theme its dark fill would hide the icons on it, and its faint words would be too pale. */
 :root:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .ogm-glass-composer:not([data-ogm-theme='dark'] *) {
   --ogm-chat-card-fill-strong: var(--ogm-glass-card-fill-hi);
