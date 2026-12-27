@@ -1,8 +1,10 @@
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative } from 'node:path';
-import { z } from 'zod';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { isAbsolute, relative } from 'node:path';
 import { CommandError } from './command.js';
+import { readPreferences } from './preference-files.js';
 import { installedPreferencePaths } from './preference-paths.js';
+
+export { readPreferences };
 
 /** A normalized rule value makes conflicts explicit rather than guessing from prose. */
 export interface Preference {
@@ -16,6 +18,8 @@ export interface Preference {
   owner_ticket: number;
   check: { kind: 'review-only'; reason: string } | { kind: 'rule'; id: string };
   status: 'active' | 'superseded';
+  /** The instance and its games cannot answer this topic differently. */
+  fixed?: true;
   conflicts_with?: string[];
   compatible_with?: string[];
   supersedes?: string[];
@@ -125,46 +129,6 @@ export function validatePreferences(entries: Preference[]): { active: Preference
     }
   }
   return { active, errors };
-}
-
-const nonempty = z.string().trim().min(1);
-const preferenceSchema = z
-  .object({
-    id: nonempty,
-    date: z.iso.date(),
-    quote: z.string().refine((quote) => quote.trim().length > 0, 'quote must not be empty'),
-    source: z.url(),
-    scope: z.string().regex(/^(?:all|(?:game|role|lane):[a-z0-9]+(?:-[a-z0-9]+)*)$/),
-    topic: nonempty,
-    value: nonempty,
-    owner_ticket: z.number().int().positive(),
-    check: z.discriminatedUnion('kind', [
-      z.object({ kind: z.literal('review-only'), reason: nonempty }).strict(),
-      z.object({ kind: z.literal('rule'), id: nonempty }).strict(),
-    ]),
-    status: z.enum(['active', 'superseded']),
-    conflicts_with: z.array(nonempty).optional(),
-    compatible_with: z.array(nonempty).optional(),
-    supersedes: z.array(nonempty).optional(),
-    superseded_by: nonempty.optional(),
-  })
-  .strict();
-
-export function readPreferences(directory: string): Preference[] {
-  try {
-    return readdirSync(directory)
-      .filter((name) => name.endsWith('.json'))
-      .sort()
-      .map((name) => {
-        const path = join(directory, name);
-        if (!lstatSync(path).isFile()) throw new Error(`${name}: preference must be a regular file`);
-        const entry = preferenceSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-        if (`${entry.id}.json` !== name) throw new Error(`${name}: filename must match preference id`);
-        return entry;
-      });
-  } catch (error) {
-    throw new CommandError(`cannot read preferences: ${error instanceof Error ? error.message : String(error)}`);
-  }
 }
 
 export function renderPreferenceSection(entries: Preference[]): string {

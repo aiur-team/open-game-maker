@@ -35,8 +35,8 @@ import {
   checkPromptPreferenceSection,
   checkPreferenceSection,
   readPreferences,
-  validatePreferences,
 } from '../../preferences.js';
+import { layeredPreferences } from '../../preference-layers.js';
 import {
   bundledPreferences,
   fallbackSkill,
@@ -297,7 +297,7 @@ export const command: GmCommand = {
     let descriptionErrors: string[] = [];
     let playArea: Awaited<ReturnType<typeof checkPlayArea>> | undefined;
     const preferenceEntries = readPreferences(preferencesDirectory);
-    const preferenceProblems = validatePreferences(preferenceEntries).errors;
+    const preferenceProblems = layeredPreferences(ctx, preferenceEntries).errors;
     if (preferenceProblems.length === 0)
       preferenceProblems.push(
         ...checkPreferenceSection(preferenceEntries, preferenceSkill),

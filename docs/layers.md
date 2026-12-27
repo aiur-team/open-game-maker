@@ -1,5 +1,28 @@
 # Skill layers
 
+## Core, instance, game
+
+Skills and preferences load in three layers, in this order: core, then the instance's shared repository, then the game.
+
+| Layer | Skills | Preferences |
+|---|---|---|
+| Core | `skills/` | `preferences/` |
+| Instance | `skills/gm-<name>/` in the shared repository | `preferences/` there |
+| Game | `.claude/skills/<name>/` in the game's folder; no `gm-` name, the platform replaces those | `preferences/` in the game's folder |
+
+A later layer adds; it never replaces a skill. One name in two layers is an error that names both; a
+skill goes by the name of its folder. Where two skills
+disagree, follow the later layer: it is the more specific one. A preference with the same `id` in two layers is an error
+too. To answer a topic differently, a later layer records its own `id` with the same `topic`: its entry then takes the
+place of the earlier one where its scope covers it. No later layer can speak on the topic of an entry that is `fixed` or
+enforced by a check, and nothing said elsewhere weakens such an entry.
+
+`OGM_SHARED_DIR` names the host's checkout of the shared repository's main; keep it out of agents' write access, because
+agents follow what it says. `gm skills search`, `show` and `sync`, `gm prefs list` and `check`, `gm check` and the skill
+pack of in-app agents read it (the app reads it once; restart it after a change. When an instance skill cannot be loaded, its agents get core's alone
+and the log has `instance_skills_left_out`). Without it there is no instance layer, and
+`gm skills sync` leaves the instance skills a game already has.
+
 Vendored on-demand sets include AnyMachine (`skills/vendor/anymachine/`), for custom Blender props and rigged machines, and AnyKit (`skills/vendor/anykit/`), for fal Tripo/Meshy prop kits. fal runs only on the NUC host through the `skills/gm-sprite-forge/scripts/fal3d.py` ledger.
 
 ## System planning and related work
