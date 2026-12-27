@@ -2,13 +2,17 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { githubCheckoutRepository } from '@ogm/contracts/repository-binding';
 import { z } from 'zod';
-import { CommandError } from './command.js';
 
 const commit = z.string().regex(/^[a-f0-9]{40}$/u);
 const repository = z
   .string()
   .regex(/^[^/\s]+\/[^/\s]+$/u)
   .transform((name) => name.toLowerCase());
+
+/** The host's map is missing an entry or unusable. The message says what the operator has to do. */
+export class RepoMoveError extends Error {
+  override name = 'RepoMoveError';
+}
 
 /** One moved game: rewriting its history changed every commit id, while the database keeps the released ones. */
 export const RepoMoveSchema = z
@@ -17,39 +21,43 @@ export const RepoMoveSchema = z
     newRepo: repository,
     /** Released commit of the old repo → the last commit up to it that touched the game, as the new repo names it. */
     commits: z.record(commit, commit),
+    /** The new repo's commit that added the files the shared repo used to provide. No mapped commit has them. */
+    setup: commit,
   })
   .strict()
   .refine(({ oldRepo, newRepo }) => oldRepo !== newRepo);
 
+/** `file` names the map in messages; the commit service's reach the app, so it never holds the host's own path. */
 export type RepoMove = z.infer<typeof RepoMoveSchema> & { file: string };
 
 export const repoMovesDirectory = (home: string) => join(home, '.config', 'ogm', 'repo-moves');
 
-function readMove(file: string): RepoMove | null {
+function readMove(home: string, name: string): RepoMove | null {
+  const file = join(repoMovesDirectory('~'), name);
   let text: string;
   try {
-    text = readFileSync(file, 'utf8');
+    text = readFileSync(join(repoMovesDirectory(home), name), 'utf8');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw new CommandError(`Cannot read the release commit map ${file}: ${(error as Error).message}`);
+    throw new RepoMoveError(`Cannot read the release commit map ${file}: ${(error as NodeJS.ErrnoException).code}`);
   }
   try {
     return { ...RepoMoveSchema.parse(JSON.parse(text)), file };
   } catch {
-    throw new CommandError(
-      `The release commit map ${file} is broken. It needs oldRepo, newRepo and commits (old commit → new commit); write it again with \`gm games split\`.`,
+    throw new RepoMoveError(
+      `The release commit map ${file} is broken. It needs oldRepo, newRepo, setup and commits (old commit → new commit); write it again with \`gm games split\`.`,
     );
   }
 }
 
 /** The map to use for a game registered at `repo`; null when it never moved, or is registered at its old repo again. */
 export function readRepoMove(home: string, gameId: string, repo: { owner: string; name: string }): RepoMove | null {
-  if (!/^[A-Za-z0-9_-]+$/u.test(gameId)) throw new CommandError(`Invalid game id: ${gameId}`);
-  const move = readMove(join(repoMovesDirectory(home), `${gameId}.json`));
+  if (!/^[A-Za-z0-9_-]+$/u.test(gameId)) throw new RepoMoveError(`Invalid game id: ${gameId}`);
+  const move = readMove(home, `${gameId}.json`);
   const current = `${repo.owner}/${repo.name}`.toLowerCase();
   if (!move || current === move.oldRepo) return null;
   if (current !== move.newRepo)
-    throw new CommandError(
+    throw new RepoMoveError(
       `The release commit map ${move.file} is for ${move.newRepo}, but the game is registered at ${current}. If the repository was renamed, change newRepo in that file; otherwise correct the registration.`,
     );
   return move;
@@ -58,10 +66,9 @@ export function readRepoMove(home: string, gameId: string, repo: { owner: string
 /** The builder hook knows its checkout, not the game id. A moved game has its repository to itself, so that names it. */
 export function findRepoMove(home: string, origin: string): RepoMove | null {
   const current = githubCheckoutRepository(origin);
-  const directory = repoMovesDirectory(home);
   let files: string[];
   try {
-    files = readdirSync(directory).filter((name) => name.endsWith('.json'));
+    files = readdirSync(repoMovesDirectory(home)).filter((name) => name.endsWith('.json'));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
@@ -70,7 +77,7 @@ export function findRepoMove(home: string, origin: string): RepoMove | null {
   for (const name of files) {
     let move: RepoMove | null;
     try {
-      move = readMove(join(directory, name));
+      move = readMove(home, name);
     } catch (error) {
       broken.push((error as Error).message);
       continue;
@@ -83,5 +90,11 @@ export function findRepoMove(home: string, origin: string): RepoMove | null {
 }
 
 /** A stored commit as the game's current repository names it. */
-export const movedCommit = (move: RepoMove | null | undefined, sha: string | null) =>
-  (sha && move?.commits[sha]) || sha;
+export function movedCommit<T extends string | null>(move: RepoMove | null | undefined, sha: T): T | string {
+  return (sha && move?.commits[sha]) || sha;
+}
+
+export const missingEntry = (move: RepoMove, sha: string) =>
+  new RepoMoveError(
+    `This game moved from ${move.oldRepo} to ${move.newRepo}, and its released commit ${sha} is not in ${move.file}. If that release was made before the move, write the map again with \`gm games split\`, or add "${sha}" to its commits with the last commit of the new repository that the release contained. If it was made after the move, fetch the commit and check its release tag.`,
+  );

@@ -15,6 +15,7 @@ import { getChatRow, listCommands } from '../build-chat/store.js';
 import { authorizedGame } from '../games/authorize.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { listEditorPreviews } from '../previews/store.js';
+import { atStoredCommit, noSuchCommit } from '../releases/repository-commit.js';
 import { readGameLock, readSceneryFile, readScenerySource } from './source.js';
 import { scopePaletteItems } from './scope-palette.js';
 import { selectStageMedia } from './stage.js';
@@ -40,6 +41,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     buildId?: string,
   ) {
     const target = checkout(c);
+    const read = (ref?: string) => readScenerySource(target.checkout, target.path, includeUpdatedAt, ref);
     if (buildId) {
       const build = c
         .get('deps')
@@ -54,7 +56,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       const gitSha = build?.gitSha ?? preview?.sha;
       if (!gitSha) throw new HttpError(404, 'scenery_source_unavailable');
       try {
-        return await readScenerySource(target.checkout, target.path, false, gitSha);
+        return await atStoredCommit(c.get('deps'), target.game, gitSha, read);
       } catch {
         throw new HttpError(404, 'scenery_source_unavailable');
       }
@@ -76,13 +78,11 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
             .get();
     if (selected !== 'main' && !branch) throw new HttpError(404, 'scenery_source_unavailable');
     try {
-      return await readScenerySource(
-        target.checkout,
-        target.path,
-        includeUpdatedAt,
-        branch?.name === 'main' ? undefined : branch?.gitRef,
-        branch?.forkGitSha ?? undefined,
-      );
+      return await read(branch?.name === 'main' ? undefined : branch?.gitRef).catch((error: unknown) => {
+        if (branch?.forkGitSha && noSuchCommit(error))
+          return atStoredCommit(c.get('deps'), target.game, branch.forkGitSha, read);
+        throw error;
+      });
     } catch {
       throw new HttpError(404, 'scenery_source_unavailable');
     }

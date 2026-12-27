@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { checkLocalBoundary } from '@ogm/commit/local-boundary';
 import { renderMovedGame } from '@ogm/game-repo-template';
 import { CommandError, UsageError } from '../command.js';
-import { RepoMoveSchema } from '../release-commit-map.js';
+import { RepoMoveSchema } from '@ogm/game-repo-template/release-commit-map';
 import { buildNewLayout, buildOldLayout, pinCore, pinnedCore } from './build.js';
 import { compareBuilds, type BuildComparison } from './compare.js';
 import { historyFindings, outsideReferences, treeFiles, type Finding } from './findings.js';
@@ -169,9 +169,6 @@ async function splitInto(work: string, options: SplitOptions): Promise<SplitRepo
   const releases = releaseReport(source, commits, options.publishedSha);
   if (options.apply && releases.published === 'missing')
     throw new CommandError(`the current release was made from ${options.publishedSha}, which is not on main or tagged`);
-  const map = RepoMoveSchema.parse({ oldRepo: source.repo, newRepo: options.newRepo, commits });
-  mkdirSync(join(work, 'repo-moves'));
-  writeFileSync(join(work, 'repo-moves', `${options.gameId}.json`), `${JSON.stringify(map, null, 2)}\n`);
 
   say('looking for outside references, secrets and pack files');
   const before = treeFiles(git, 'HEAD');
@@ -185,6 +182,10 @@ async function splitInto(work: string, options: SplitOptions): Promise<SplitRepo
   const historyBytes = Number(git.text(['rev-list', '--objects', '--all', '--disk-usage']));
 
   const core = await setUp(source, git, options, work);
+  const setup = git.text(['rev-parse', 'HEAD']);
+  const map = RepoMoveSchema.parse({ oldRepo: source.repo, newRepo: options.newRepo, commits, setup });
+  mkdirSync(join(work, 'repo-moves'));
+  writeFileSync(join(work, 'repo-moves', `${options.gameId}.json`), `${JSON.stringify(map, null, 2)}\n`);
   const references = outsideReferences(git, 'HEAD', slug);
   const names = new Set(before.map(({ path }) => path));
   const report: SplitReport = {

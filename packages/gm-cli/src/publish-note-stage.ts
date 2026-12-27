@@ -1,7 +1,7 @@
 import { cpSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReleaseGit } from './publish-history.js';
-import type { RepoMove } from './release-commit-map.js';
+import type { RepoMove } from '@ogm/game-repo-template/release-commit-map';
 import { collectReleaseNotes, resolveReleaseSource } from './publish-release-notes.js';
 
 export function stageReleaseNotes(

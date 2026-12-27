@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { planChangelogBackfill } from '../../release-changelog-backfill.js';
-import { readRepoMove } from '../../release-commit-map.js';
+import { readRepoMove } from '@ogm/game-repo-template/release-commit-map';
 import { readEnvFile } from '../publish/index.js';
 
 const Candidate = z.object({

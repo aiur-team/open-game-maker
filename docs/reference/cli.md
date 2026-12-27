@@ -160,9 +160,13 @@ A dry run keeps only `<out>/<slug>-report.json`. `--apply` also keeps `<out>/<sl
 `<out>/<slug>/repo-moves/<game-id>.json`. Neither pushes, creates a repository or changes the host.
 The two builds run the game's own scripts with a release build's variables, but outside its sandbox.
 
-The second file is the release commit map: every old main-line and released commit with its new id. Install it as
-`~/.config/ogm/repo-moves/<game-id>.json` before the game's registration moves. `gm publish` then recognises the
-releases made before the move. It is ignored while the game is registered at its old repository.
+The second file is the release commit map: every old main-line and released commit with its new id, and the commit that
+set the repository up. Install it as `~/.config/ogm/repo-moves/<game-id>.json` before the game's registration moves.
+`gm publish`, the API and the commit service then recognise the releases made before the move: an editor save can become
+a release, and an older release can be restored or copied. Restoring one leaves `docs/`, `.github/`, `.aiur/`, `vendor/`
+and the files that the set-up commit added or changed (such as `package.json`) as they are, so source that needs a
+dependency removed since then has to be repaired before the next build. Finish open review promotions before the move:
+their approved commits are not translated. The map is ignored while the game is registered at its old repository.
 
 ## Publish a game
 
