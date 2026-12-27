@@ -20,7 +20,10 @@ export async function loadPackFacts(game: string, set: string, usage: string): P
   const name = `@gm/pack-${set}`;
   const manifest = /^[a-z0-9][a-z0-9-]*$/.test(set) ? installed(name, game) : undefined;
   if (!manifest || !existsSync(manifest))
-    throw new UsageError(`set "${set}" has no scene facts: ${name} is not installed in ${game}`, usage);
+    throw new UsageError(
+      `set "${set}" has no scene facts: ${name} is not installed in ${game}; add it or run pnpm install`,
+      usage,
+    );
   let adapter: Record<string, unknown>;
   try {
     const { exports } = JSON.parse(readFileSync(manifest, 'utf8')) as { exports: { '.': { import: string } } };

@@ -5,16 +5,17 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const PACK = String.raw`(?:@gm/pack-|(?:[^'"\x60\n]*/)?pack-adapters/)[^'"\x60\n]*`;
-const IMPORT = new RegExp(String.raw`\b(?:from|import|require|resolve|mock)\s*\(?\s*['"\x60](${PACK})['"\x60]`, 'gu');
+const CALL = String.raw`(?:import|require|(?:import\.meta|require)\.resolve|vi\.\w+)(?:<[^>\n]*>)?\s*\(\s*(?:/\*.*?\*/\s*)?`;
+const IMPORT = new RegExp(String.raw`(?:\b(?:from|import)\s*|\b${CALL})['"\x60](${PACK})['"\x60]`, 'gu');
 const SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
 
-/** The pack adapters one file of core needs: imports in code, dependencies and references in its settings. */
+/** The pack adapters one file of core needs: imports in code, dependencies, scripts and references in its settings. */
 export function packImports(path, text) {
   if (/(?:^|\/)package\.json$/u.test(path)) {
     const manifest = JSON.parse(text);
-    return SECTIONS.flatMap((section) => Object.keys(manifest[section] ?? {})).filter((name) =>
-      name.startsWith('@gm/pack-'),
-    );
+    const needs = SECTIONS.flatMap((section) => Object.entries(manifest[section] ?? {}).flat());
+    const commands = Object.values(manifest.scripts ?? {}).flatMap((script) => script.split(/\s+/u));
+    return [...needs, ...commands].flatMap((text) => text.match(/@gm\/pack-[a-z0-9-]+/u) ?? []);
   }
   if (/(?:^|\/)tsconfig[^/]*\.json$/u.test(path)) return text.match(/[^"\s]*pack-adapters\/[^"\s]*/gu) ?? [];
   if (!/\.[cm]?[jt]sx?$/u.test(path)) return [];

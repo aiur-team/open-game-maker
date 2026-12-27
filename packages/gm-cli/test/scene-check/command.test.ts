@@ -77,8 +77,9 @@ describe('gm verify scene', () => {
     const broken = await verify('broken-tiles');
     expect(broken.code).toBe(1);
     expect(broken.err.join('\n')).toContain('cannot load @gm/pack-broken-tiles');
-    // A set name is data of the game: it never leads the lookup outside node_modules/@gm.
-    expect((await verify('../../elsewhere')).code).toBe(2);
+    // A set name is data of the game: it names an adapter, never a folder inside or outside one.
+    installAdapter(dir, 'test-tiles/nested');
+    expect((await verify('test-tiles/nested')).code).toBe(2);
   });
 });
 
