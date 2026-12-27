@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -53,6 +53,32 @@ function fixture(standalone = false) {
     });
   return { root, repo, game, data, envDir, blobs, commit, check };
 }
+
+it('reads the commit service settings from commit.env when the host has no ogm-commit.env', async () => {
+  const f = fixture();
+  f.commit();
+  const [first, second] = ['ogm-commit.env', 'commit.env'].map((name) => join(f.envDir, name)) as [string, string];
+  const verdict = await f.check();
+  expect(verdict.code).toBe(1);
+  renameSync(first, second);
+  expect(await f.check()).toEqual(verdict);
+  writeFileSync(first, 'OGM_DATA_DIR=\n');
+  const unset = await f.check();
+  expect(unset.code).toBe(75);
+  expect(unset.err.join('\n')).toContain(`set OGM_DATA_DIR or OGM_BLOCKLIST_FILE in ${first}`);
+});
+
+it('says where a missing blocklist belongs and how to write it', async () => {
+  const f = fixture();
+  f.commit();
+  const file = join(f.data, 'blocklist.txt');
+  rmSync(file);
+  const result = await f.check();
+  expect(result.code).toBe(75);
+  expect(result.err).toEqual([
+    `blocklist unavailable: ${file} does not exist. Write it with \`OGM_BLOCKLIST_FILE=${file} gm packs blocklist\`, or set OGM_BLOCKLIST_FILE in ${join(f.envDir, 'ogm-commit.env')} to an existing list.`,
+  ]);
+});
 
 it('refuses a committed asset whose host blob is missing, with the publish staging message', async () => {
   const f = fixture();

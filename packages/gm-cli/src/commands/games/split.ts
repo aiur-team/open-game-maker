@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
+import { commitEnvFile } from '../../commit-env.js';
 import { printJson } from '../../context.js';
 import { renderSplitReport } from '../../game-split/report.js';
 import { splitGame, type SplitOptions } from '../../game-split/split.js';
@@ -30,7 +31,7 @@ async function registeredGame(slug: string, env: ReturnType<typeof hostEnv>, hom
 /** The list the commit service uses, as for `gm publish --check`. */
 function hostBlocklist(ctx: GmContext, home: string): string {
   const folder = ctx.env?.OGM_ENV_DIR || join(home, '.config', 'ogm', 'env');
-  const commit = readEnvFile(join(folder, 'ogm-commit.env'));
+  const commit = readEnvFile(commitEnvFile(folder));
   return commit.OGM_BLOCKLIST_FILE || join(commit.OGM_DATA_DIR || home, 'blocklist.txt');
 }
 
