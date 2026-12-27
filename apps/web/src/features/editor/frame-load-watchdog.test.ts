@@ -78,7 +78,8 @@ it('gives up on a load with no progress for 60 s, although the frame keeps sendi
 });
 
 it('gives up on a frame that never gets ready, 60 s after it opened', () => {
-  const { shown, chatter } = mount();
+  const { options, shown, chatter } = mount();
+  expect(options.readyTimeoutMs).toBe(LOAD_SILENCE_MS); // the bridge's own hello deadline, no earlier
   chatterFor(LOAD_SILENCE_MS - 2, chatter);
   vi.advanceTimersByTime(1);
   expect(shown().bridgeState).toBe('connecting');

@@ -746,7 +746,7 @@ describe('game frame adapter', () => {
       build: 'draft',
       mode: 'play',
       // A slow but live entry module (7-12 s over Funnel under load) must not hit "Try again" before hello.
-      readyTimeoutMs: 30_000,
+      readyTimeoutMs: 60_000,
     });
     frameOptions?.onReady?.(manifest, []);
     listeners.get('design.applied')?.({ rev: 4, result: 'live' } as never);

@@ -487,9 +487,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       role: () => 'owner',
       onPointerPauseRequest: options.onPauseRequest,
       onRawKey: pauseKeys?.onRawKey,
-      // The entry module took 7-12 s over Funnel for Dusk Helm (2026-11-24). This guards a frame that never answers its
-      // handshake; after it, the load watchdog and stall timers allow LOAD_SILENCE_MS without progress.
-      readyTimeoutMs: 30_000,
+      // The entry module took 7-12 s over Funnel for Dusk Helm (2026-11-24), and longer on a slow line: a frame that never
+      // says hello gets the same minute as a load that reports no progress.
+      readyTimeoutMs: LOAD_SILENCE_MS,
       onSystemButton: (button, input) => {
         if (disposed) return;
         if (button === 'pause') pauseKeys?.onStart(input);
