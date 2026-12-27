@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import { afterEach, expect, it, vi } from 'vitest';
@@ -170,6 +179,44 @@ symlinkSync(${JSON.stringify(outside)}, ${JSON.stringify(games)});
   expect(result.err[0]).toContain(`${games} changed while gm new ran`);
   expect(readdirSync(`${games}-before`)).toEqual(['README.md']);
   expect(existsSync(h.records)).toBe(false);
+});
+
+it('leaves nothing elsewhere when games becomes a link while the game is put together', async () => {
+  const { cwd, pack } = makeSource({ '@gm/sdk': 'workspace:*' });
+  const outside = tempDir('gm-new-outside-');
+  const games = join(cwd, 'games');
+  const release = join(cwd, 'vendor/core-packages.json');
+  const core = {
+    ...{ sha: '3cef9ec65caaf2dfa51649cc8befb9a916c8487b', registry: 'https://registry.npmjs.org' },
+    ...{ scope: '@open-game-maker', packages: { '@gm/sdk': '1.0.0' } },
+  };
+  /* The command waits at this pipe with the game half made, until the swap is done. */
+  mkdirSync(join(cwd, 'vendor'));
+  execFileSync('mkfifo', [release]);
+  const swap = setInterval(() => {
+    const staging = readdirSync(games).find((name) => name.startsWith('.gm-new-stage-'));
+    if (!staging) return;
+    clearInterval(swap);
+    renameSync(join(games, staging), join(outside, staging));
+    renameSync(games, `${games}-before`);
+    symlinkSync(outside, games);
+    writeFileSync(release, JSON.stringify({ v: 1, core }));
+  }, 1);
+  const result = await gm(['new', 'game-2d', 'moved'], { cwd, env: { GM_SKILLS_DIR: pack } });
+  clearInterval(swap);
+  expect(readdirSync(outside)).toEqual([]);
+  expect(result.code).toBe(2);
+  expect(result.err[0]).toContain(`${games} changed while gm new ran`);
+});
+
+it('does not look for broken links behind a link to a folder', async () => {
+  const { cwd, pack } = makeSource();
+  const beside = join(cwd, 'packages/beside');
+  mkdirSync(beside);
+  symlinkSync('gone', join(beside, 'broken'));
+  symlinkSync(beside, join(cwd, 'templates/game-2d/src/beside'));
+  const result = await gm(['new', 'game-2d', 'linked'], { cwd, env: { GM_SKILLS_DIR: pack } });
+  expect(result).toMatchObject({ code: 0, err: [] });
 });
 
 it('does not speak of a shared repository when no set is asked for', async () => {

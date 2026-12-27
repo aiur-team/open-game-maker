@@ -43,10 +43,11 @@ function assertOwnFiles(gameDir: string): void {
 }
 
 /** Copying a link that leads nowhere fails with a system error, and one that leads to itself can end the process. */
-function assertNoBrokenLinks(source: string): void {
-  for (const entry of readdirSync(source, { recursive: true, withFileTypes: true })) {
-    const path = join(entry.parentPath, entry.name);
-    if (entry.isSymbolicLink() && !existsSync(path))
+function assertNoBrokenLinks(source: string, folder = source): void {
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) assertNoBrokenLinks(source, path);
+    else if (entry.isSymbolicLink() && !existsSync(path))
       throw new UsageError(
         `the template's ${relative(source, path)} is a broken link`,
         'hold the file itself in the template',
@@ -56,12 +57,17 @@ function assertNoBrokenLinks(source: string): void {
 
 /** Building an adapter takes seconds, in which the folder found before it can be replaced by a link to elsewhere. */
 function assertSameFolder(gamesRoot: string): void {
-  if (!existsSync(gamesRoot) || realpathSync(gamesRoot) !== gamesRoot)
+  if (!lstatSync(gamesRoot, { throwIfNoEntry: false })?.isDirectory() || realpathSync(gamesRoot) !== gamesRoot)
     throw new UsageError(`${gamesRoot} changed while gm new ran`, 'check that it is a folder, then run gm new again');
 }
 
+function placeGame(gamesRoot: string, staging: string, destination: string): void {
+  assertSameFolder(gamesRoot);
+  if (existsSync(destination)) rmdirSync(destination);
+  renameSync(staging, destination);
+}
+
 function copyTemplate(source: string, destination: string): void {
-  assertNoBrokenLinks(source);
   for (const entry of readdirSync(source)) {
     cpSync(join(source, entry), join(destination, entry), { recursive: true });
   }
@@ -304,6 +310,7 @@ export const command: GmCommand = {
       );
     }
 
+    assertNoBrokenLinks(source);
     assertSameFolder(gamesRoot);
     let core: CoreScaffold;
     const staging = mkdtempSync(join(gamesRoot, '.gm-new-stage-'));
@@ -350,8 +357,7 @@ export const command: GmCommand = {
           2,
         )}\n`,
       );
-      if (existsSync(destination)) rmdirSync(destination);
-      renameSync(staging, destination);
+      placeGame(gamesRoot, staging, destination);
     } finally {
       if (existsSync(staging)) rmSync(staging, { recursive: true, force: true });
     }
