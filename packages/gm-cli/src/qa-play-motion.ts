@@ -10,6 +10,10 @@ import {
 
 /** A window that changes less than this share of the drawn area is a still picture: sprite noise, a flicker. */
 export const STILL_CHANGE = 0.01;
+/** More groups of change than this in one window is the whole scene flickering (see `patchesOf`). */
+const MAX_GROUPS = 8;
+/** A third of the thumbnail's cells: a patch longer than this either way is an edge, not a sprite. */
+const MAX_SPAN = 32;
 /** Change over more than this share of the drawn area is the whole scene changing, not one thing moving. */
 export const PATCH_MAX = 0.25;
 
@@ -67,43 +71,64 @@ export async function burst(shot: Shot, wait: Wait, count = 10, gapMs = 100): Pr
 
 type Patch = { centre: [number, number]; box: [number, number, number, number] };
 
-/** The changed cells as one patch, or none when too few or too many (more than `PATCH_MAX`) changed. */
-function patchOf({ cells, counted }: { cells: [number, number][]; counted: number }): Patch | undefined {
-  if (cells.length < 3 || cells.length > PATCH_MAX * counted) return undefined;
-  const [xs, ys] = [cells.map(([x]) => x), cells.map(([, y]) => y)];
+/**
+ * The changed cells grouped into patches of cells at most one cell apart (#4382). A sprite makes one patch, a
+ * flickering torch another; a fading light or a shaking camera makes dozens of specks and edges all over, so a window
+ * with more than `MAX_GROUPS` groups, or more than `PATCH_MAX` changed, has none. A patch has at least 3 cells and
+ * spans at most a third of the frame either way: longer is an edge, not a sprite.
+ */
+function patchesOf({ cells, counted }: { cells: [number, number][]; counted: number }): Patch[] {
+  if (cells.length > PATCH_MAX * counted) return [];
+  const left = new Set(cells.map(([x, y]) => `${x},${y}`));
+  const groups: [number, number][][] = [];
+  for (const [x, y] of cells) {
+    if (!left.delete(`${x},${y}`)) continue;
+    const group: [number, number][] = [[x, y]];
+    for (let index = 0; index < group.length; index += 1)
+      for (let dy = -2; dy <= 2; dy += 1)
+        for (let dx = -2; dx <= 2; dx += 1) {
+          const [nx, ny] = [group[index]![0] + dx, group[index]![1] + dy];
+          if (left.delete(`${nx},${ny}`)) group.push([nx, ny]);
+        }
+    groups.push(group);
+  }
+  if (groups.length > MAX_GROUPS) return [];
   const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
-  return { centre: [mean(xs), mean(ys)], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+  return groups.flatMap((group) => {
+    const [xs, ys] = [group.map(([x]) => x), group.map(([, y]) => y)];
+    const box: Patch['box'] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    const long = box[2] - box[0] >= MAX_SPAN || box[3] - box[1] >= MAX_SPAN;
+    return group.length < 3 || long ? [] : [{ centre: [mean(xs), mean(ys)], box }];
+  });
 }
 
 /** Two windows in a row both hold the sprite at the shot between them, so one moving thing's patches touch. */
 const touch = (a: Patch, b: Patch) =>
   a.box[0] <= b.box[2] + 1 && b.box[0] <= a.box[2] + 1 && a.box[1] <= b.box[3] + 1 && b.box[1] <= a.box[3] + 1;
+const step = (a: Patch, b: Patch) => [b.centre[0] - a.centre[0], b.centre[1] - a.centre[1]] as const;
 
 /**
  * How far, in thumbnail cells, a compact patch of change kept travelling one way over a burst of shots: a sprite
- * walking, however small (#4382). Each window between two shots gives a patch, unless nothing changed or the whole
- * scene did (a lightning flash, a fade). A step joins the patches of two windows in a row that touch, so unrelated
- * flickers far apart do not; two steps in a row that agree in direction count, so one shake of the camera does not.
- * `travel` is 0 when no two steps agree. `sweep` is the share of windows where more than `PATCH_MAX` changed: near 1
- * for a camera scrolling all along. `peak` is the most any window changed.
+ * walking, however small (#4382). Each window between two shots gives its patches (see `patchesOf`), none when the
+ * whole scene changed (a lightning flash, a fade). A patch is followed into the next window's patches that touch it,
+ * so unrelated flickers do not join, and a torch flickering in place steps nowhere. Two steps in a row that agree in
+ * direction count, so one shake of the camera does not; `travel` is 0 when no two steps agree. `sweep` is the share
+ * of windows where more than `PATCH_MAX` changed: near 1 for a camera scrolling all along. `peak` is the most any
+ * window changed.
  */
 export async function burstTravel(shots: readonly Buffer[], exclude: readonly FrameRect[], area: FrameRect) {
   const windows = await Promise.all(
     shots.slice(1).map((after, index) => changedCells(shots[index]!, after, exclude, area, true)),
   );
-  const patches = windows.map(patchOf);
-  const steps = patches.slice(1).map((patch, index) => {
-    const last = patches[index];
-    return patch && last && touch(last, patch)
-      ? [patch.centre[0] - last.centre[0], patch.centre[1] - last.centre[1]]
-      : undefined;
-  });
+  const patches = windows.map(patchesOf);
   let travel = 0;
-  for (let index = 1; index < steps.length; index += 1) {
-    const [a, b] = [steps[index - 1], steps[index]];
-    if (a && b && a[0]! * b[0]! + a[1]! * b[1]! > 0)
-      travel = Math.max(travel, Math.min(Math.hypot(a[0]!, a[1]!), Math.hypot(b[0]!, b[1]!)));
-  }
+  for (let index = 1; index + 1 < patches.length; index += 1)
+    for (const middle of patches[index]!)
+      for (const before of patches[index - 1]!.filter((patch) => touch(patch, middle)))
+        for (const after of patches[index + 1]!.filter((patch) => touch(middle, patch))) {
+          const [a, b] = [step(before, middle), step(middle, after)];
+          if (a[0] * b[0] + a[1] * b[1] > 0) travel = Math.max(travel, Math.min(Math.hypot(...a), Math.hypot(...b)));
+        }
   const shares = windows.map(({ cells, counted }) => (counted ? cells.length / counted : 0));
   const sweep = shares.length ? shares.filter((share) => share > PATCH_MAX).length / shares.length : 0;
   return { travel, sweep, peak: Math.max(0, ...shares) };

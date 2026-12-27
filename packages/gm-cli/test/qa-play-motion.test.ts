@@ -191,6 +191,37 @@ describe('qa play-check camera (#4382)', () => {
     expect(baseline.idlePeak).toBeGreaterThan(0.005);
   });
 
+  // RestoreBound's storm wash fades out over a few shots: dozens of specks cross the threshold all over the room.
+  it('gives no travel to specks all over the frame, even drifting one way', async () => {
+    const area = { left: 0, top: 0, width: SIZE, height: SIZE };
+    const specks = (shift: number) =>
+      sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: '#202020' } })
+        .composite(
+          Array.from({ length: 12 }, (_, index) => ({
+            input: { create: { width: 8, height: 8, channels: 3 as const, background: '#e0e0e0' } },
+            left: 8 + (index % 4) * 44 + shift,
+            top: 16 + Math.floor(index / 4) * 60,
+          })),
+        )
+        .png()
+        .toBuffer();
+    const shots = await Promise.all([0, 4, 8, 12, 16].map(specks));
+    expect((await burstTravel(shots, [], area)).travel).toBe(0);
+  });
+
+  it('gives no travel to a long edge sliding across, as a shaking wall makes', async () => {
+    const area = { left: 0, top: 0, width: SIZE, height: SIZE };
+    const edge = (left: number) =>
+      sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: '#202020' } })
+        .composite([
+          { input: { create: { width: 8, height: 160, channels: 3, background: '#e0e0e0' } }, left, top: 16 },
+        ])
+        .png()
+        .toBuffer();
+    const shots = await Promise.all([40, 44, 48, 52, 56].map(edge));
+    expect((await burstTravel(shots, [], area)).travel).toBe(0);
+  });
+
   it('gives no travel to lights far apart that come on one after another', async () => {
     const area = { left: 0, top: 0, width: SIZE, height: SIZE };
     const lights = (count: number) =>
