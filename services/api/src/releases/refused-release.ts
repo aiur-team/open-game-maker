@@ -2,6 +2,7 @@ import { schema } from '@ogm/db';
 import { and, eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { SAVE_PREFIX, saveId } from './checked-save.js';
 
 /**
  * Asks the health check to open a public game after a publish to main that released nothing, mostly because it was
@@ -41,4 +42,19 @@ export function updatePublishResult(
     if (build) checkAfterRefusal(deps, build.gameId, build.branchId);
   }
   return updated.changes > 0;
+}
+
+/** What was changed after a save was never meant for players, so a save that waits for its check ends there. */
+export function endMovedSaves<Branch extends { headRev: number }>(
+  deps: AppDeps,
+  branch: Branch,
+  buildId: string,
+): Branch {
+  deps.sqlite
+    .prepare(
+      `UPDATE publish_checks SET publish_result = 'skipped'
+       WHERE build_id = ? AND publish_result = 'pending' AND id LIKE '${SAVE_PREFIX}%' AND id <> ?`,
+    )
+    .run(buildId, saveId(buildId, branch.headRev));
+  return branch;
 }

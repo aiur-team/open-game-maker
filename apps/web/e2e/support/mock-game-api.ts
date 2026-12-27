@@ -25,6 +25,8 @@ type Logged = TransactionBody & { rev: number; inverseCommands?: EditorCommand[]
 const since = (log: Logged[], query: URLSearchParams) => log.filter(({ rev }) => rev > Number(query.get('after')));
 
 export const buildId = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+/** Players have a version, of an older build. */
+const released = { buildId, released: true, live: null };
 /* The Draft path starts from the fixture build's folded design, as the API's base doc does for a real build. */
 const buildDesign = new URL('../fixtures/bridge-game/design/design.json', import.meta.url);
 
@@ -79,7 +81,7 @@ export async function installGameApi(
       return json(route, { rev, buildId, doc });
     }
     if (path === '/games/game/branches/main/editor/baseline')
-      return json(route, { rev, doc: baseline, overrides: Object.keys(working.entries).sort() });
+      return json(route, { ...released, rev, doc: baseline, overrides: Object.keys(working.entries).sort() });
     if (path === '/games/game/branches/main/lease') {
       if (request.method() === 'POST') lease += 1;
       leaseTaken = false;

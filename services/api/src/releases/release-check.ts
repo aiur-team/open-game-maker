@@ -30,7 +30,7 @@ import {
   skipSupersededCandidates,
 } from './release-check-store.js';
 import { requireReleaseArtifact, uploadReleaseArtifact } from './artifact.js';
-import { updatePublishResult } from './refused-release.js';
+import { endMovedSaves, updatePublishResult } from './refused-release.js';
 import { publish, requireReleasePolicy, requireSamePaidReleasePolicy, type ReleaseRuntime } from './service.js';
 
 type BuildRef = { gameId: string; slug: string; buildId: string; gitSha: string };
@@ -336,7 +336,7 @@ export async function applyReleaseCheck(
     return { publishResult: 'failed', buildId };
   const check = candidateCheck(deps, buildId);
   if (check === 'failed' || check === 'skipped') return { publishResult: check, buildId };
-  const branch = requireGameBranch(deps, gameId, build.branchId);
+  const branch = endMovedSaves(deps, requireGameBranch(deps, gameId, build.branchId), buildId);
   const live = currentRelease(deps, gameId);
   const alreadyLive = live?.buildId === buildId && live.designRev === designRev;
   if (!alreadyLive && branch.latestBuildId !== buildId && skipSupersededCandidates(deps, build.branchId, buildId))

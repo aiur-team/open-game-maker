@@ -9,6 +9,8 @@ import { versionKeys } from '../versions/api';
 
 export type PublishPreview = {
   version: string;
+  /** The design revision that the list below is of. */
+  rev: number;
   changelog: { summary: string; items: ChangeNote[] };
   /** Songs picked in the editor, in bytes: new since the live release, all of them, and what one upload can hold. */
   music?: { added: number; total: number; limit: number; estimated: boolean };
@@ -58,6 +60,8 @@ export function usePublishPreview(gameId: string, buildId: string | undefined) {
     queryKey: releaseKeys.publishPreview(gameId, buildId ?? ''),
     queryFn: () => getPublishPreview(gameId, buildId!),
     enabled: gameId !== '' && buildId !== undefined,
+    /* A list from before the last edit or release would be published as if it were complete. */
+    gcTime: 0,
   });
 }
 
@@ -78,14 +82,16 @@ export function getPublishPreview(gameId: string, buildId: string): Promise<Publ
   return api(`/games/${segment(gameId)}/publish-preview?buildId=${segment(buildId)}`);
 }
 
+/** With `rev`, only that revision of the design is published; it may first wait for its release check. */
 export async function publishRelease(
   gameId: string,
   buildId: string,
   changelog: PublishPreview['changelog'],
-): Promise<Release> {
-  const release = await api<Release>(`/games/${segment(gameId)}/publish`, {
+  rev?: number,
+): Promise<Release | { state: 'checking' }> {
+  const release = await api<Release | { state: 'checking' }>(`/games/${segment(gameId)}/publish`, {
     method: 'POST',
-    json: { buildId, changelog },
+    json: { buildId, rev, changelog },
   });
   await refreshReleaseData(gameId);
   return release;
@@ -114,6 +120,7 @@ export async function refreshReleaseData(gameId: string): Promise<void> {
     queryClient.invalidateQueries({ queryKey: releaseKeys.published(gameId) }),
     queryClient.invalidateQueries({ queryKey: versionKeys.branches(gameId) }),
     queryClient.invalidateQueries({ queryKey: versionKeys.builds(gameId) }),
+    queryClient.invalidateQueries({ queryKey: ['editor-baseline', gameId] }),
   ]);
 }
 

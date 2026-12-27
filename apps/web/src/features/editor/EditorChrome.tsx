@@ -37,11 +37,12 @@ export type EditorChromeProps = {
   propertyDefaults?: DesignDoc;
   baselineReady?: boolean;
   overrideKeys?: string[];
+  liveKeys?: readonly string[];
   baselineError?: string;
   onPanelAction?(id: string): void;
   arena?: ArenaControls;
   onPanelRevert?(changes: readonly PanelChange[]): void;
-  onPanelSave?(changes: readonly PanelChange[]): void;
+  onPanelSave?(): void;
   panelState?: Readonly<Record<string, { visible: boolean; values?: Record<string, unknown> }>>;
   captureLook?(): Promise<string | undefined>;
   compareRoot?: HTMLElement | null;
@@ -67,7 +68,6 @@ export function EditorChrome({
   game,
   manifest,
   session,
-  agentEditDisabledReason,
   designRequestDisabledReason,
   placementDisabledReason,
   sceneryAssets,
@@ -77,6 +77,7 @@ export function EditorChrome({
   propertyDefaults,
   baselineReady = true,
   overrideKeys,
+  liveKeys,
   baselineError,
   onPanelAction,
   arena,
@@ -201,7 +202,7 @@ export function EditorChrome({
   );
   /* A game without panels of its own still has the bar with its tools and settings. */
   const panels =
-    manifest.editorPanels && defaults && onPanelAction && onPanelRevert && onPanelSave
+    manifest.editorPanels && defaults && onPanelAction && onPanelRevert
       ? {
           panels: manifest.editorPanels,
           shipped: defaults,
@@ -210,7 +211,7 @@ export function EditorChrome({
           onSave: onPanelSave,
           uiLibrary: uiLibraryGallery(game),
         }
-      : { panels: [], shipped: session.doc, onAction: noop, onRevert: noop, onSave: noop };
+      : { panels: [], shipped: session.doc, onAction: noop, onRevert: noop };
   return (
     <div className="editor-chrome">
       {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext ? (
@@ -242,7 +243,7 @@ export function EditorChrome({
             controls={allControls}
             doc={session.doc}
             propertyBaseline={propertyDefaults ?? panels.shipped}
-            overrideKeys={overrideKeys}
+            {...{ overrideKeys, liveKeys }}
             selectedIds={session.selection}
             readOnly={session.readOnly}
             saving={
@@ -252,7 +253,6 @@ export function EditorChrome({
               (!session.ephemeral && session.saved !== 'saved')
             }
             saveDisabled={session.ephemeral}
-            agentEditDisabledReason={agentEditDisabledReason}
             error={session.error ?? baselineError}
             onCommand={onCommand}
             onInstanceCount={onInstanceCount}

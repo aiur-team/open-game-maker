@@ -72,6 +72,12 @@ describe('release rules', () => {
       'tag must advance',
     );
     expect(releaseErrorMessage(new ApiError(409, { error: 'release_notes_stale' }))).toContain('Rebuild');
+    for (const code of ['design_superseded', 'build_superseded', 'commit_unavailable', 'release_check_required'])
+      expect(releaseErrorMessage(new ApiError(409, { error: code }))).toMatch(/^[A-Z][^{}_]+\.$/u);
+    const verdict = { allowed: false, reasons: [{ code: 'denylist', detail: 'game changed since the build' }] };
+    expect(releaseErrorMessage(new ApiError(403, { verdict }))).toBe(
+      'The game has changed since this version was built. Your changes go live with the next one.',
+    );
     expect(releaseErrorMessage(new ApiError(422, 'asset boss.glb is not publishable'))).toBe(
       'asset boss.glb is not publishable',
     );
