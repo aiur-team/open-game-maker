@@ -22,3 +22,7 @@ export function blendOfNeighbours(
   }
   return true;
 }
+
+/** Cell (x, y) of thumbnails `a` and `b` changed only as a nudge would: each shot's colour is a blend of the other's. */
+export const nudged = (a: Buffer, b: Buffer, x: number, y: number, size: number) =>
+  blendOfNeighbours(b, (y * size + x) * 3, a, x, y, size) && blendOfNeighbours(a, (y * size + x) * 3, b, x, y, size);

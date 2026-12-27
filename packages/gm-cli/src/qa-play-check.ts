@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 
-import { blendOfNeighbours } from './qa-play-blend.js';
+import { nudged } from './qa-play-blend.js';
 import { judgeScreens, type ScreenResult } from './qa-play-screens.js';
 import type { StateInputChange } from './qa-play-state.js';
 
@@ -430,9 +430,8 @@ export async function drawnArea(png: Buffer, exclude: readonly FrameRect[] = [])
 /**
  * The thumbnail cells (x, y) of the game's drawn area (see `drawnArea`, taken from `before`) whose colour moved by
  * more than a little between two shots, or of `area` when given, and how many cells were compared. Pixels inside
- * `exclude` (the host's stick, which moves with the input) are left out. With `ignoreNudges`, a cell whose colours
- * each lie within the other shot's neighbours is a camera nudge, not a change (#4382): the travel burst's 100 ms
- * windows use it; the share rules do not, since a slow sprite moves by less than a cell too.
+ * `exclude` (the host's stick) are left out. `ignoreNudges` (the travel burst, not the share rules: a slow sprite
+ * moves a cell too) skips a cell whose colours each lie within the other shot's neighbours: a camera nudge (#4382).
  */
 export async function changedCells(
   before: Buffer,
@@ -452,10 +451,7 @@ export async function changedCells(
       if (inside(exclude, fx, fy)) continue;
       counted += 1;
       const index = (y * THUMB + x) * 3;
-      const moved = colourDelta(a, index, b, index) > 48;
-      const nudge =
-        ignoreNudges && blendOfNeighbours(b, index, a, x, y, THUMB) && blendOfNeighbours(a, index, b, x, y, THUMB);
-      if (moved && !nudge) cells.push([x, y]);
+      if (colourDelta(a, index, b, index) > 48 && !(ignoreNudges && nudged(a, b, x, y, THUMB))) cells.push([x, y]);
     }
   return { cells, counted };
 }
