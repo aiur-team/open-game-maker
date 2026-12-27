@@ -21,7 +21,8 @@ type GameSummary = {
   live?: boolean;
   coverUrl?: string | null;
 };
-type JobsData = { jobs: MemberJob[]; games: GameSummary[] };
+/** `incomplete`: a game's list got no answer, so it is asked for again (#3890). */
+type JobsData = { jobs: MemberJob[]; games: GameSummary[]; incomplete?: boolean };
 const EMPTY_JOBS: MemberJob[] = [];
 const EMPTY_GAMES: GameSummary[] = [];
 
@@ -45,7 +46,8 @@ export function useMyJobs(enabled = true) {
     queryFn: ({ client, queryKey }) =>
       fetchMyJobs(creatorId!, session?.session?.id, client.getQueryData<JobsData>(queryKey)),
     refetchInterval: (query) =>
-      untilAnswered(query) || (query.state.data?.jobs.some((job) => !isTerminal(job.state)) ? 30_000 : false),
+      untilAnswered(query) ||
+      (query.state.data?.incomplete || query.state.data?.jobs.some((job) => !isTerminal(job.state)) ? 30_000 : false),
   });
 
   useEffect(() => subscribeNotification(refreshJobsForNotification), []);
@@ -130,6 +132,7 @@ export async function fetchMyJobs(creatorId: string, sessionId?: string, known?:
     jobs: [...pages.flatMap(({ jobs }) => jobs), ...kept]
       .filter((job) => job.creatorId === creatorId)
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
+    ...(unanswered.length > 0 && { incomplete: true }),
   };
 }
 
