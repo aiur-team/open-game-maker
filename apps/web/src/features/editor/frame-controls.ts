@@ -9,6 +9,9 @@ export type FrameControlSource = {
   overlay?: Pick<GameFrame['overlay'], 'focusPointer'> & Partial<Pick<GameFrame['overlay'], 'modality'>>;
   inputProfile?: GameFrame['inputProfile'];
   track?: GameFrame['track'];
+  drawsHeld?: GameFrame['drawsHeld'];
+  holdThing?: GameFrame['holdThing'];
+  releaseThing?: GameFrame['releaseThing'];
   on?: GameFrame['on'];
 };
 
@@ -20,6 +23,10 @@ export type FrameControls = {
   trackThings?(ids: readonly string[]): boolean;
   /** Where the tracked things that moved are now, as 0..1 of the picture. */
   onThings?(callback: (things: readonly ScreenThing[]) => void): () => void;
+  /** The running build draws what the creator holds over it. */
+  drawsHeld?(): boolean;
+  holdThing?: GameFrame['holdThing'];
+  releaseThing?: GameFrame['releaseThing'];
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
@@ -31,6 +38,9 @@ export function frameControls(frame: FrameControlSource): FrameControls {
     },
     trackThings: (ids) => frame.track?.(ids) ?? false,
     onThings: (callback) => frame.on?.('editor.screen', ({ things }) => callback(things)) ?? (() => {}),
+    drawsHeld: () => frame.drawsHeld?.() ?? false,
+    holdThing: (thing) => frame.holdThing?.(thing),
+    releaseThing: (hold, end) => frame.releaseThing?.(hold, end),
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }

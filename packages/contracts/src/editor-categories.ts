@@ -95,6 +95,12 @@ const controlSet = {
 /** `icon` is for the collapsed panel's strip and for cards without a picture; without one the category's is used. */
 const chip = { id, label, icon: icon.optional() };
 
+/**
+ * What a drop from a chip means in this game: a thing that stays at its spot always, one that starts there once, one
+ * that joins what may appear in such a room, or one for this test only. The game does what it says; no screen shows it.
+ */
+const dropSchema = z.enum(['always', 'once', 'room', 'test']);
+
 /** Cards to put on the category's canvas: the game's own items, then the approved assets the catalogue query finds. */
 const assetsSchema = z
   .looseObject({
@@ -113,6 +119,7 @@ const assetsSchema = z
       .optional(),
     /** Adds the brush, which paints the picked card. */
     brush: z.boolean().optional(),
+    drop: dropSchema.optional(),
     /** The properties of a thing placed from here. The host adds its position. */
     fields,
   })

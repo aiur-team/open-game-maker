@@ -22,6 +22,8 @@ import { SceneOpeningSchema } from './scene.js';
 import { sceneLoadedSchema, sceneRequestSchema, sceneResultSchema } from './scene-bridge.js';
 export { SCENE_LOADING_UNAVAILABLE } from './scene-bridge.js';
 import { screenReportSchema, screenTrackSchema } from './game-editor.js';
+import { cameraCommand, editorOperationResult } from './bridge-editor.js';
+import { heldAnswerSchema, heldMessageSchema } from './held.js';
 import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
   authorityModeSchema,
@@ -75,11 +77,6 @@ const save = z.looseObject({
 const testRestore = z.looseObject({ save, tick: z.number().int().nonnegative().optional() });
 const playMode = z.enum(['play', 'edit']);
 const testMs = z.looseObject({ ms: z.number().min(0) });
-const cameraCommand = z.looseObject({ mode: z.enum(['follow', 'free']), target: z.string().min(1).optional() });
-const editorOperationResult = z.discriminatedUnion('ok', [
-  z.looseObject({ ok: z.literal(true) }),
-  z.looseObject({ ok: z.literal(false), reason: z.string().max(200) }),
-]);
 
 /** What the seats of a match send each other: the game sends and receives the same messages. */
 const seatMessages = [
@@ -162,6 +159,7 @@ export const hostToGameSchema = z
       z.looseObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), prefab: z.string().min(1).optional() }),
     ),
     envelope('editor.validatePlacement', z.looseObject({ prefab: z.string(), pose: poseSchema })),
+    envelope('editor.hold', heldMessageSchema),
     envelope('editor.track', screenTrackSchema),
     /**
      * Presence, not design state: any role may send it. `follow` tracks `target` (an entity id; the game's
@@ -359,6 +357,7 @@ export const gameToHostSchema = z
         sceneTry: z.boolean().optional(),
         /** The build answers `editor.track`. */
         screenTracking: z.boolean().optional(),
+        heldDrawing: z.boolean().optional(),
       }),
     ),
     envelope('load.frame', z.looseObject({})),
@@ -414,6 +413,7 @@ export const gameToHostSchema = z
     envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
     envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
     envelope('editor.placement', editorOperationResult),
+    envelope('editor.held', heldAnswerSchema),
     envelope('editor.screen', screenReportSchema),
     /**
      * The running scene's HD-2D document (`Hd2dSceneConfig`) and the biome and weather it is shown in; `doc: null`

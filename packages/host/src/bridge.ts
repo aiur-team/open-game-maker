@@ -7,7 +7,7 @@ import {
   type HostToGame,
 } from '@ogm/contracts/bridge';
 import type { ReportStillOffset, SceneOpening } from '@ogm/contracts/browser';
-import type { TextEntryOptions } from '@ogm/contracts/game';
+import type { HeldAnswer, HeldMove, TextEntryOptions } from '@ogm/contracts/game';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import {
   BridgeError,
@@ -290,34 +290,34 @@ export class HostBridge {
   }
 
   async project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null> {
-    if (!this.readyPayload) throw new BridgeError('not_ready');
-    const parsed = hostToGameSchema.safeParse({
-      v: 1,
-      id: this.nextId(),
-      t: 'editor.project',
-      payload: { x, y, ...(prefab ? { prefab } : {}) },
-    });
-    if (!parsed.success) throw new TypeError('invalid editor.project payload');
-    const reply = await this.transport.request<Envelope<string, unknown>>(
-      parsed.data,
-      this.options.requestTimeoutMs ?? 10_000,
-    );
-    const result = gameToHostSchema.safeParse(reply);
-    if (!result.success || result.data.t !== 'editor.projected') throw new TypeError('invalid editor.projected reply');
-    return result.data.payload.position;
+    return (await this.ask('editor.project', prefab ? { x, y, prefab } : { x, y }, 'editor.projected')).position;
+  }
+
+  /** Hands a held thing to a game that draws them. Undefined where it does not: the caller shows its own. */
+  hold(thing: HeldMove): Promise<HeldAnswer> | undefined {
+    if (!this.readyPayload?.heldDrawing) return undefined;
+    /* Short: a game that stops answering must not keep the editor's own picture away. */
+    return this.ask('editor.hold', thing, 'editor.held', 1_000);
   }
 
   async pick(x: number, y: number) {
+    return (await this.ask('editor.pick', { x, y }, 'editor.picked')).targets;
+  }
+
+  /** One question of the editor's, and the game's answer to it. */
+  private async ask<A extends 'editor.projected' | 'editor.held' | 'editor.picked'>(
+    t: 'editor.project' | 'editor.hold' | 'editor.pick',
+    payload: object,
+    answer: A,
+    timeoutMs = this.options.requestTimeoutMs ?? 10_000,
+  ): Promise<GamePayload<A>> {
     if (!this.readyPayload) throw new BridgeError('not_ready');
-    const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: 'editor.pick', payload: { x, y } });
-    if (!parsed.success) throw new TypeError('invalid editor.pick payload');
-    const reply = await this.transport.request<Envelope<string, unknown>>(
-      parsed.data,
-      this.options.requestTimeoutMs ?? 10_000,
-    );
+    const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t, payload });
+    if (!parsed.success) throw new TypeError(`invalid ${t} payload`);
+    const reply = await this.transport.request<Envelope<string, unknown>>(parsed.data, timeoutMs);
     const result = gameToHostSchema.safeParse(reply);
-    if (!result.success || result.data.t !== 'editor.picked') throw new TypeError('invalid editor.picked reply');
-    return result.data.payload.targets;
+    if (!result.success || result.data.t !== answer) throw new TypeError(`invalid ${answer} reply`);
+    return result.data.payload as unknown as GamePayload<A>;
   }
 
   loadScene(opening: SceneOpening): Promise<string | undefined> {
