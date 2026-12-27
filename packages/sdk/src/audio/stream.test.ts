@@ -273,6 +273,26 @@ describe('a stream read as it plays', () => {
     expect(worst).toBeLessThan(1);
   });
 
+  it('tries a failing read again less and less often, and goes on once it works', async () => {
+    const file = mp3(seconds(300), { count: true });
+    let down = true;
+    const tries: number[] = [];
+    const context = new Context();
+    const stream = MusicStream.openRanged(file.slice(0, bytesOf(20)), file.byteLength, async (from, to) => {
+      tries.push(context.currentTime);
+      if (down) throw new Error('offline');
+      return file.slice(from, to);
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await play(context, stream!);
+    await heard(context, 40);
+    const gaps = tries.slice(1).map((at, i) => at - tries[i]!);
+    expect(gaps.slice(-3).every((gap) => gap >= 4)).toBe(true);
+    down = false;
+    await heard(context, 60);
+    expect(context.sources.length).toBeGreaterThan(1);
+  });
+
   it('leaves a file whose tag names no frame count, or a short one, to a whole fetch', () => {
     expect(ranged(mp3(seconds(300))).stream).toBeNull();
     expect(ranged(mp3(seconds(20), { count: true })).stream).toBeNull();

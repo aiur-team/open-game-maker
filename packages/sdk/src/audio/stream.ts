@@ -16,6 +16,8 @@ const PIECE_SECONDS = 12;
 /** Decode the next piece while at least this much is still to be heard. */
 const AHEAD_SECONDS = 12;
 const TICK_MS = 500;
+/** The longest wait before a failed piece is tried again. */
+const MAX_RETRY_MS = 8000;
 /** Frames decoded before a piece (bit reservoir, overlap and filter all settle) and after it. */
 const LEAD_FRAMES = 12;
 const TAIL_FRAMES = 2;
@@ -168,6 +170,7 @@ class Voice implements StreamVoice {
   private origin = 0;
   private scheduled = 0;
   private stopAt = Infinity;
+  private failures = 0;
 
   constructor(
     private readonly stream: MusicStream,
@@ -214,11 +217,14 @@ class Voice implements StreamVoice {
         const piece = await this.decode(PIECE_SECONDS).catch((error: unknown) => console.warn('audio stream', error));
         if (this.context.currentTime >= this.stopAt) return;
         if (piece) {
+          this.failures = 0;
           this.play(piece);
           continue;
         }
+        this.failures += 1;
       }
-      this.timer = setTimeout(() => void this.pump(), TICK_MS);
+      // A piece that fails (a read of a ranged track, #4416) is tried again less and less often.
+      this.timer = setTimeout(() => void this.pump(), Math.min(TICK_MS * 2 ** this.failures, MAX_RETRY_MS));
       return;
     }
   }

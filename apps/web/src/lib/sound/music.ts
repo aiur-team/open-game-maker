@@ -160,14 +160,21 @@ async function playMusic(def: MusicDef | null, fade: number, request: number): P
   }
   let buf = await load('music', name);
   let loop: [number, number] | null = def.loop;
-  const usingFallback = !buf;
+  let usingFallback = !buf;
   if (!buf) {
     buf = await load('music', def.fallback);
     loop = null;
   }
-  const offset = loop && introDone.has(name) ? loop[0] : 0;
-  const voice =
-    buf instanceof MusicStream ? await buf.prepare(ctx, { offset, ...(loop ? { loop } : {}) }).catch(() => null) : null;
+  let offset = loop && introDone.has(name) ? loop[0] : 0;
+  const prepare = (b: Sound | null) =>
+    b instanceof MusicStream ? b.prepare(ctx, { offset, ...(loop ? { loop } : {}) }).catch(() => null) : null;
+  let voice = await prepare(buf);
+  // A track read as it plays can fail at its first piece (#4416): then the fallback plays rather than silence.
+  if (buf instanceof MusicStream && !voice && !usingFallback) {
+    [usingFallback, loop, offset] = [true, null, 0];
+    buf = await load('music', def.fallback);
+    voice = await prepare(buf);
+  }
   if (generation !== request || !buf || (buf instanceof MusicStream && !voice)) return;
   const previous = track;
   const me: Track = (track = { name, g: node(soundtrack, 0) });

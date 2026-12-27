@@ -61,7 +61,9 @@ async function playLoading(url = TRACK) {
   sound.set('loading', 0, url);
   await flush();
   await flush();
-  return { ctx, asked: fetchMock.mock.calls.map(([, init]) => rangeOf(init)) };
+  // The requests for the game's track: the title music may follow it.
+  const track = fetchMock.mock.calls.filter(([asked]) => asked.startsWith('https://'));
+  return { ctx, asked: track.map(([, init]) => rangeOf(init)) };
 }
 
 beforeEach(() => {
@@ -89,6 +91,23 @@ describe('a loading track read as it plays', () => {
       return sum + to + 1 - from;
     }, 0);
     expect(fetched).toBeLessThan(file.length / 10);
+    // A sound effect named by its URL is still fetched whole, from that URL.
+    const { load } = await import('./music');
+    await load('sfx', 'https://app.example.test/forge/strike.mp3');
+    expect(fetchMock.mock.lastCall?.[0]).toBe('https://app.example.test/forge/strike.mp3');
+    expect(rangeOf(fetchMock.mock.lastCall?.[1])).toBeNull();
+  });
+
+  it('plays the title music when the first piece of the track cannot be prepared', async () => {
+    serveRanges(mp3File());
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { sound, ctx } = await loadSound();
+    ctx.decodeAudioData.mockRejectedValueOnce(new Error('the first piece cannot be read'));
+    sound.unlock();
+    sound.set('loading', 0, TRACK);
+    for (let i = 0; i < 4; i += 1) await flush();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/art/music/underground.mp3');
+    expect(ctx.sources.at(-1)!.start).toHaveBeenCalled();
   });
 
   it('reads past a long ID3 tag to the first frames', async () => {
@@ -115,12 +134,5 @@ describe('a loading track read as it plays', () => {
       expect(asked).toEqual(['bytes=0-131071', null]);
       expect(ctx.sources.at(-1)!.start).toHaveBeenCalled();
     }
-  });
-
-  it('still fetches a sound effect named by its URL whole, from that URL', async () => {
-    vi.resetModules();
-    const { load } = await import('./music');
-    await load('sfx', 'https://app.example.test/forge/strike.mp3');
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://app.example.test/forge/strike.mp3']);
   });
 });
