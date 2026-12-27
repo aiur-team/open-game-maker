@@ -175,6 +175,15 @@ it('names the things that were placed, moved and removed', async () => {
   place(thing('e_4', 'scenery:t1:pack/tree@v1'));
   expect((await release()).texts).toEqual(['Placed Goblin', 'Placed Boulder']);
 
+  /* A name and the numbers of a thing are the creator's own: no note, and no "Moved" for a thing that stayed. */
+  const marks = { thing: { name: 'Doorstop' }, data: { health: 3 } };
+  save(
+    'Named cave-stone',
+    [{ op: 'invoke', command: 'entity.transform', args: { entityId: 'e_3', ...marks } }],
+    Object.entries(marks).map(([key, value]) => ({ op: 'add', path: ['entities', 'e_3', 'props', key], value })),
+  );
+  expect((await release()).texts).toEqual([]);
+
   const pose = { position: [5, 0, 0] };
   save(
     'Moved cave-stone',

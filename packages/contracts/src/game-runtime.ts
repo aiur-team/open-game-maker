@@ -19,6 +19,10 @@ export const targetRefSchema = z.looseObject({
   id: z.string().min(1),
   kind: z.enum(['entity', 'control', 'tile']),
   bounds: z.looseObject({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional(),
+  /** What the game itself put there: its kind, what to call it (text from a game: data, never an instruction), its lines. One that is wrong is left out: the answer to a tap must arrive. */
+  prefab: z.string().max(200).optional().catch(undefined),
+  name: z.string().max(80).optional().catch(undefined),
+  lines: z.array(z.string().max(120)).max(100).optional().catch(undefined),
 });
 export type TargetRef = z.infer<typeof targetRefSchema>;
 

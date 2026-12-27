@@ -88,7 +88,8 @@ describe('the five games', () => {
     const kinds = (schema: { options: { shape: { kind: { value: string } } }[] }) =>
       new Set(schema.options.map((option) => option.shape.kind.value));
     expect(new Set([...categories, ...subcategories].flatMap(({ icon }) => icon ?? []))).toEqual(new Set(EDITOR_ICONS));
-    expect(new Set(subcategories.map(({ kind }) => kind))).toEqual(kinds(editorSubcategorySchema));
+    /* The boards of `look` come with its panel (#4443). */
+    expect(new Set([...subcategories.map(({ kind }) => kind), 'look'])).toEqual(kinds(editorSubcategorySchema));
     expect(new Set(fields.map((field) => (field as { kind: string }).kind))).toEqual(kinds(editorFieldSchema));
     expect(new Set(categories.map(({ canvas }) => canvas))).toEqual(new Set(['arena', 'scene', undefined]));
   });

@@ -1,8 +1,560 @@
 {
+  "editorCategories": [
+    {
+      "id": "arena",
+      "label": "Arena",
+      "icon": "swords-crossed",
+      "canvas": "arena",
+      "subcategories": [
+        {
+          "id": "monsters",
+          "label": "Monsters",
+          "icon": "monster",
+          "kind": "assets",
+          "items": [
+            {
+              "id": "scout",
+              "label": "Goblin Scout",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/scout.webp",
+              "data": {
+                "type": "goblin1",
+                "strength": "easy"
+              }
+            },
+            {
+              "id": "brute",
+              "label": "Goblin Brute",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/brute.webp",
+              "data": {
+                "type": "goblin2",
+                "strength": "medium"
+              }
+            },
+            {
+              "id": "chief",
+              "label": "Goblin Chief",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/chief.webp",
+              "data": {
+                "type": "goblin3",
+                "strength": "tough"
+              }
+            },
+            {
+              "id": "dagger",
+              "label": "Dagger goblin",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/dagger.webp",
+              "data": {
+                "type": "goblin1",
+                "strength": "easy",
+                "weapon": "dagger"
+              }
+            },
+            {
+              "id": "sword",
+              "label": "Sword goblin",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/sword.webp",
+              "data": {
+                "type": "goblin1",
+                "strength": "easy",
+                "weapon": "sword"
+              }
+            },
+            {
+              "id": "crossbow",
+              "label": "Crossbow goblin",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/crossbow.webp",
+              "data": {
+                "type": "goblin1",
+                "strength": "easy",
+                "weapon": "crossbow"
+              }
+            },
+            {
+              "id": "spear",
+              "label": "Spear goblin",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/spear.webp",
+              "data": {
+                "type": "goblin2",
+                "strength": "medium",
+                "weapon": "spear"
+              }
+            },
+            {
+              "id": "axe",
+              "label": "Axe goblin",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/axe.webp",
+              "data": {
+                "type": "goblin2",
+                "strength": "medium",
+                "weapon": "axe"
+              }
+            },
+            {
+              "id": "mace",
+              "label": "Mace goblin",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/mace.webp",
+              "data": {
+                "type": "goblin3",
+                "strength": "tough",
+                "weapon": "mace"
+              }
+            },
+            {
+              "id": "boss-warlord",
+              "label": "Warlord boss",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/boss-warlord.webp",
+              "data": {
+                "type": "goblin3",
+                "strength": "boss",
+                "boss": "warlord",
+                "level": 1
+              }
+            },
+            {
+              "id": "boss-brute",
+              "label": "Brute boss",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/boss-brute.webp",
+              "data": {
+                "type": "goblin3",
+                "strength": "boss",
+                "boss": "brute",
+                "level": 2
+              }
+            },
+            {
+              "id": "boss-reaver",
+              "label": "Reaver boss",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/boss-reaver.webp",
+              "data": {
+                "type": "goblin3",
+                "strength": "boss",
+                "boss": "reaver",
+                "level": 3
+              }
+            },
+            {
+              "id": "boss-marksman",
+              "label": "Marksman boss",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/boss-marksman.webp",
+              "data": {
+                "type": "goblin3",
+                "strength": "boss",
+                "boss": "marksman",
+                "level": 4
+              }
+            },
+            {
+              "id": "boss-blademaster",
+              "label": "Blademaster boss",
+              "asset": "t3:goblin-cellar/model/character-orc",
+              "thumbnail": "media/editor/boss-blademaster.webp",
+              "data": {
+                "type": "goblin3",
+                "strength": "boss",
+                "boss": "blademaster",
+                "level": 5
+              }
+            }
+          ],
+          "fields": [
+            {
+              "kind": "slider",
+              "min": 25,
+              "max": 400,
+              "step": 25,
+              "unit": "%",
+              "id": "health",
+              "label": "Health",
+              "default": 100
+            },
+            {
+              "kind": "slider",
+              "min": 50,
+              "max": 300,
+              "step": 50,
+              "unit": "%",
+              "id": "damage",
+              "label": "Damage",
+              "default": 100
+            },
+            {
+              "kind": "slider",
+              "min": 50,
+              "max": 200,
+              "step": 10,
+              "unit": "%",
+              "id": "speed",
+              "label": "Speed",
+              "default": 100
+            }
+          ]
+        }
+      ],
+      "settings": {
+        "controls": ["hero.attack"]
+      }
+    },
+    {
+      "id": "map",
+      "label": "Map",
+      "icon": "map-folded",
+      "canvas": "scene",
+      "subcategories": [
+        {
+          "id": "scenes",
+          "label": "Scenes",
+          "kind": "scenes",
+          "pool": {
+            "label": "Dungeon pool",
+            "note": "Floors 1–9"
+          },
+          "fields": [
+            {
+              "kind": "choice",
+              "options": [
+                {
+                  "value": "room",
+                  "label": "Room"
+                },
+                {
+                  "value": "dressing",
+                  "label": "Dressing"
+                },
+                {
+                  "value": "start",
+                  "label": "Start"
+                }
+              ],
+              "id": "type",
+              "label": "Type",
+              "default": "dressing"
+            },
+            {
+              "kind": "choice",
+              "options": [
+                {
+                  "value": "cave",
+                  "label": "Cave"
+                },
+                {
+                  "value": "crypt",
+                  "label": "Crypt"
+                },
+                {
+                  "value": "mine",
+                  "label": "Mine"
+                }
+              ],
+              "id": "theme",
+              "label": "Theme",
+              "default": "cave"
+            },
+            {
+              "kind": "range",
+              "min": 1,
+              "max": 9,
+              "step": 1,
+              "id": "floors",
+              "label": "Floors",
+              "default": [1, 9]
+            },
+            {
+              "kind": "slider",
+              "min": 0,
+              "max": 100,
+              "step": 5,
+              "unit": "%",
+              "id": "chance",
+              "label": "How often",
+              "default": 35
+            }
+          ]
+        },
+        {
+          "id": "floors-walls",
+          "label": "Floors & walls",
+          "kind": "assets",
+          "items": [
+            {
+              "id": "floor",
+              "label": "Floor",
+              "asset": "t3:goblin-cellar/model/floor"
+            },
+            {
+              "id": "wall",
+              "label": "Wall",
+              "asset": "t3:goblin-cellar/model/wall"
+            },
+            {
+              "id": "wall-opening",
+              "label": "Doorway",
+              "asset": "t3:goblin-cellar/model/wall-opening"
+            }
+          ],
+          "brush": true
+        },
+        {
+          "id": "set-dressing",
+          "label": "Set dressing",
+          "kind": "group",
+          "subcategories": [
+            {
+              "id": "cave",
+              "label": "Cave",
+              "kind": "assets",
+              "items": [
+                {
+                  "id": "cave-stone-large",
+                  "label": "Boulder",
+                  "asset": "t3:goblin-cellar/model/cave-stone-large"
+                },
+                {
+                  "id": "cave-stone-large-b",
+                  "label": "Boulder 2",
+                  "asset": "t3:goblin-cellar/model/cave-stone-large-b"
+                },
+                {
+                  "id": "cave-stone-tall",
+                  "label": "Standing stone",
+                  "asset": "t3:goblin-cellar/model/cave-stone-tall"
+                },
+                {
+                  "id": "cave-stone-small",
+                  "label": "Small stone",
+                  "asset": "t3:goblin-cellar/model/cave-stone-small"
+                },
+                {
+                  "id": "cave-stone-flat",
+                  "label": "Flat stone",
+                  "asset": "t3:goblin-cellar/model/cave-stone-flat"
+                },
+                {
+                  "id": "mushrooms-red",
+                  "label": "Red mushrooms",
+                  "asset": "t3:goblin-cellar/model/mushrooms-red"
+                },
+                {
+                  "id": "mushroom-tall",
+                  "label": "Tall mushroom",
+                  "asset": "t3:goblin-cellar/model/mushroom-tall"
+                }
+              ]
+            },
+            {
+              "id": "crypt",
+              "label": "Crypt",
+              "kind": "assets",
+              "items": [
+                {
+                  "id": "gravestone-cross",
+                  "label": "Gravestone",
+                  "asset": "t3:goblin-cellar/model/gravestone-cross"
+                },
+                {
+                  "id": "gravestone-decorative",
+                  "label": "Carved gravestone",
+                  "asset": "t3:goblin-cellar/model/gravestone-decorative"
+                },
+                {
+                  "id": "gravestone-round",
+                  "label": "Round stone",
+                  "asset": "t3:goblin-cellar/model/gravestone-round"
+                },
+                {
+                  "id": "iron-fence",
+                  "label": "Iron fence",
+                  "asset": "t3:goblin-cellar/model/iron-fence"
+                },
+                {
+                  "id": "iron-fence-column",
+                  "label": "Fence post",
+                  "asset": "t3:goblin-cellar/model/iron-fence-column"
+                },
+                {
+                  "id": "obelisk",
+                  "label": "Obelisk",
+                  "asset": "t3:goblin-cellar/model/obelisk"
+                },
+                {
+                  "id": "stone-wall-damaged",
+                  "label": "Broken wall",
+                  "asset": "t3:goblin-cellar/model/stone-wall-damaged"
+                }
+              ]
+            },
+            {
+              "id": "mine",
+              "label": "Mine",
+              "kind": "assets",
+              "items": [
+                {
+                  "id": "rail",
+                  "label": "Rails",
+                  "asset": "t3:goblin-cellar/model/rail"
+                },
+                {
+                  "id": "rail-damaged",
+                  "label": "Damaged rails",
+                  "asset": "t3:goblin-cellar/model/rail-damaged"
+                },
+                {
+                  "id": "rail-curve",
+                  "label": "Curved rails",
+                  "asset": "t3:goblin-cellar/model/rail-curve"
+                },
+                {
+                  "id": "rail-corner",
+                  "label": "Rail corner",
+                  "asset": "t3:goblin-cellar/model/rail-corner"
+                },
+                {
+                  "id": "ore-cart",
+                  "label": "Ore cart",
+                  "asset": "t3:goblin-cellar/model/ore-cart"
+                },
+                {
+                  "id": "cart",
+                  "label": "Cart",
+                  "asset": "t3:goblin-cellar/model/cart"
+                },
+                {
+                  "id": "ore-large",
+                  "label": "Ore",
+                  "asset": "t3:goblin-cellar/model/ore-large"
+                },
+                {
+                  "id": "poles",
+                  "label": "Timber poles",
+                  "asset": "t3:goblin-cellar/model/poles"
+                },
+                {
+                  "id": "poles-horizontal",
+                  "label": "Horizontal poles",
+                  "asset": "t3:goblin-cellar/model/poles-horizontal"
+                },
+                {
+                  "id": "timber-planks",
+                  "label": "Planks",
+                  "asset": "t3:goblin-cellar/model/timber-planks"
+                },
+                {
+                  "id": "timber-planks-half",
+                  "label": "Short planks",
+                  "asset": "t3:goblin-cellar/model/timber-planks-half"
+                },
+                {
+                  "id": "stairs-wood",
+                  "label": "Wooden stairs",
+                  "asset": "t3:goblin-cellar/model/stairs-wood"
+                },
+                {
+                  "id": "fence-fortified",
+                  "label": "Fortified fence",
+                  "asset": "t3:goblin-cellar/model/fence-fortified"
+                },
+                {
+                  "id": "timber-structure",
+                  "label": "Timber frame",
+                  "asset": "t3:goblin-cellar/model/timber-structure"
+                },
+                {
+                  "id": "crystal",
+                  "label": "Crystal",
+                  "asset": "t3:goblin-cellar/model/crystal"
+                },
+                {
+                  "id": "crystal-large",
+                  "label": "Large crystal",
+                  "asset": "t3:goblin-cellar/model/crystal-large"
+                },
+                {
+                  "id": "rock-c",
+                  "label": "Rock",
+                  "asset": "t3:goblin-cellar/model/rock-c"
+                },
+                {
+                  "id": "pickaxe-upgraded",
+                  "label": "Pickaxe",
+                  "asset": "t3:goblin-cellar/model/pickaxe-upgraded"
+                },
+                {
+                  "id": "axe-tool",
+                  "label": "Axe",
+                  "asset": "t3:goblin-cellar/model/axe-tool"
+                },
+                {
+                  "id": "shovel-dirt",
+                  "label": "Shovel",
+                  "asset": "t3:goblin-cellar/model/shovel-dirt"
+                }
+              ]
+            },
+            {
+              "id": "decor",
+              "label": "Decor",
+              "kind": "assets",
+              "items": [
+                {
+                  "id": "table",
+                  "label": "Table",
+                  "asset": "t3:goblin-cellar/model/table"
+                },
+                {
+                  "id": "chair",
+                  "label": "Chair",
+                  "asset": "t3:goblin-cellar/model/chair"
+                },
+                {
+                  "id": "pot",
+                  "label": "Pot",
+                  "asset": "t3:goblin-cellar/model/pot"
+                },
+                {
+                  "id": "rocks",
+                  "label": "Rocks",
+                  "asset": "t3:goblin-cellar/model/rocks"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "settings": {
+        "controls": ["scenes.chance"]
+      }
+    },
+    {
+      "id": "sound",
+      "label": "Sound",
+      "icon": "music-note",
+      "subcategories": [
+        {
+          "id": "music",
+          "label": "Music",
+          "kind": "controls",
+          "controls": ["scene.music"]
+        }
+      ]
+    }
+  ],
   "id": "goblin-cellar",
-  "sdk": "*",
+  "sdk": "0.0.0-core.884219c16f04",
   "title": "Goblin Cellar",
   "logo": "media/logo.png",
+  "uiLibrary": "ui-library/States.dc.html",
   "loading": {
     "portrait": "media/loading-portrait.png",
     "landscape": "media/loading-landscape.png"
@@ -17,48 +569,76 @@
       "healthPotion": "button",
       "firePotion": "button",
       "block": "button",
-      "potion": "button"
+      "potion": "button",
+      "aim": "stick"
     },
     "controls": {
       "gameplay": {
-        "layout": "stick",
+        "layout": "two-stick",
         "stick": "move",
+        "secondStick": "aim",
+        "secondStickMode": "floating",
+        "secondStickZone": {
+          "width": 0.5,
+          "height": 0.5
+        },
+        "secondStickTap": "attack",
         "buttons": [
-          {
-            "action": "attack",
-            "icon": "attack",
-            "label": "Attack",
-            "behavior": "tap"
-          },
           {
             "action": "block",
             "icon": "block",
             "label": "Block",
-            "behavior": "hold"
+            "behavior": "hold",
+            "position": "bottom-center",
+            "dragStick": "aim"
+          },
+          {
+            "action": "healthPotion",
+            "icon": "heart",
+            "label": "Health potion",
+            "behavior": "tap",
+            "position": "mid-left"
+          },
+          {
+            "action": "firePotion",
+            "icon": "flame",
+            "label": "Fire potion",
+            "behavior": "tap",
+            "position": "mid-right"
           }
         ]
       },
-      "gameplay-potion": {
-        "layout": "stick",
+      "gameplay-wide": {
+        "layout": "two-stick",
         "stick": "move",
+        "secondStick": "aim",
+        "secondStickMode": "floating",
+        "secondStickZone": {
+          "width": 0.5,
+          "height": 0.5
+        },
+        "secondStickTap": "attack",
         "buttons": [
-          {
-            "action": "attack",
-            "icon": "attack",
-            "label": "Attack",
-            "behavior": "tap"
-          },
           {
             "action": "block",
             "icon": "block",
             "label": "Block",
-            "behavior": "hold"
+            "behavior": "hold",
+            "dragStick": "aim"
           },
           {
-            "action": "potion",
-            "icon": "potion",
-            "label": "Potion",
-            "behavior": "tap"
+            "action": "healthPotion",
+            "icon": "heart",
+            "label": "Health potion",
+            "behavior": "tap",
+            "position": "mid-left"
+          },
+          {
+            "action": "firePotion",
+            "icon": "flame",
+            "label": "Fire potion",
+            "behavior": "tap",
+            "position": "mid-right"
           }
         ]
       },
@@ -79,8 +659,8 @@
       "attack": "attack",
       "use": "use",
       "confirm": "confirm",
-      "healthPotion": "potion",
-      "firePotion": "potion",
+      "healthPotion": "heart",
+      "firePotion": "flame",
       "block": "block",
       "potion": "potion"
     }
@@ -95,180 +675,132 @@
   },
   "view": "iso",
   "dimension": "3d",
-  "capabilities": [],
+  "capabilities": ["live-edit"],
   "palette": {
-    "categories": [
-      {
-        "id": "walls",
-        "label": "Walls",
-        "kind": "items"
-      },
-      {
-        "id": "monsters",
-        "label": "Monsters",
-        "kind": "items"
-      },
-      {
-        "id": "treasure",
-        "label": "Treasure",
-        "kind": "items"
-      },
-      {
-        "id": "decor",
-        "label": "Decor",
-        "kind": "items"
-      }
-    ],
-    "items": [
-      {
-        "prefab": "wall",
-        "label": "Wall",
-        "category": "walls"
-      },
-      {
-        "prefab": "floor",
-        "label": "Floor",
-        "category": "walls"
-      },
-      {
-        "prefab": "dig",
-        "label": "Dig a hole",
-        "category": "walls"
-      },
-      {
-        "prefab": "stairs",
-        "label": "Start stairs",
-        "category": "walls"
-      },
-      {
-        "prefab": "goblin1",
-        "label": "Goblin Scout",
-        "category": "monsters"
-      },
-      {
-        "prefab": "goblin2",
-        "label": "Goblin Brute",
-        "category": "monsters"
-      },
-      {
-        "prefab": "goblin3",
-        "label": "Goblin Chief",
-        "category": "monsters"
-      },
-      {
-        "prefab": "chest",
-        "label": "Chest",
-        "category": "treasure"
-      },
-      {
-        "prefab": "coin",
-        "label": "Coin",
-        "category": "treasure"
-      },
-      {
-        "prefab": "potion",
-        "label": "Potion",
-        "category": "treasure"
-      },
-      {
-        "prefab": "torch",
-        "label": "Torch",
-        "category": "decor"
-      },
-      {
-        "prefab": "barrel",
-        "label": "Barrel",
-        "category": "decor"
-      },
-      {
-        "prefab": "column",
-        "label": "Pillar",
-        "category": "decor"
-      },
-      {
-        "prefab": "banner",
-        "label": "Banner",
-        "category": "decor"
-      },
-      {
-        "prefab": "rocks",
-        "label": "Rocks",
-        "category": "decor"
-      },
-      {
-        "prefab": "table",
-        "label": "Table",
-        "category": "decor"
-      },
-      {
-        "prefab": "chair",
-        "label": "Chair",
-        "category": "decor"
-      },
-      {
-        "prefab": "pot",
-        "label": "Pot",
-        "category": "decor"
-      }
-    ]
+    "categories": [],
+    "items": []
   },
-  "tools": ["select", "place"],
+  "tools": [],
   "gizmos": {},
   "grid": {
     "size": 1,
     "units": "m"
   },
   "scenarios": [
+    "spin-attack",
+    "spin-release",
     "torch-sound",
     "collision/crowd",
     "pursuit/doorway",
     "movement/wall",
-    "floor-2/arrival",
-    "floor-3/arrival",
     "floor-2/door",
-    "floor-3/boss",
+    "cellar-door-open",
     "boss-fight",
     "ui/potions",
     "half-heart",
     "ui/victory",
     "ui/scoreboard",
     "score/finish",
-    "ui/defeat"
+    "duel-sword",
+    "duel-mace",
+    "cellar-pieces-2",
+    "kenney-sets",
+    "saw-trap",
+    "boss-1",
+    "boss-2",
+    "boss-3",
+    "boss-4",
+    "boss-5",
+    "theme-1",
+    "theme-2",
+    "theme-3",
+    "theme-4",
+    "theme-5",
+    "theme-6",
+    "theme-7",
+    "theme-8",
+    "theme-9",
+    "theme-10",
+    "outside-forest",
+    "outside-island",
+    "outside-desert",
+    "outside-swamp",
+    "outside-snow",
+    "outside-graveyard",
+    "walls-1",
+    "walls-2",
+    "walls-3",
+    "walls-4",
+    "walls-5"
   ],
   "saves": true,
+  "assetBudgets": {
+    "lazy": {
+      "ambience": {
+        "mobile": 2097152,
+        "desktop": 4194304
+      },
+      "music": {
+        "mobile": 12582912,
+        "desktop": 16777216
+      },
+      "walls": {
+        "mobile": 1048576,
+        "desktop": 1048576
+      }
+    }
+  },
   "overrides": {
     "aliases": {},
     "retired": []
+  },
+  "comeBack": {
+    "run": ["play", "floor", "visits", "elapsed", "scoreSubmitted", "seed", "floors", "outside"]
   },
   "playArea": {
     "directToPlay": true
   },
   "controls": [
     {
-      "id": "editor.floors",
-      "label": "Floors",
+      "id": "scenes.chance",
+      "label": "Your scenes",
       "scope": "global",
-      "path": "/globals/editor.floors",
-      "widget": {
-        "kind": "count",
-        "min": 1,
-        "max": 9,
-        "semantics": "param"
-      },
-      "default": 3
-    },
-    {
-      "id": "editor.floor",
-      "label": "Floor",
-      "scope": "global",
-      "path": "/globals/editor.floor",
+      "path": "/globals/scenes.chance",
       "widget": {
         "kind": "slider",
-        "min": 1,
-        "max": 9,
-        "step": 1
+        "min": 0,
+        "max": 100,
+        "step": 10
       },
-      "default": 1
+      "default": 100
+    },
+    {
+      "id": "hero.attack",
+      "label": "Attack animation",
+      "scope": "global",
+      "path": "/globals/hero.attack",
+      "widget": {
+        "kind": "asset",
+        "assetKind": "animation",
+        "rigId": "rig:653219af74d3"
+      },
+      "default": {
+        "id": "t1:kenney-mini-dungeon/character-human@2.0",
+        "clip": "attack-melee-right"
+      }
+    },
+    {
+      "id": "scene.music",
+      "label": "Music",
+      "scope": "global",
+      "path": "/globals/scene.music",
+      "widget": {
+        "kind": "asset",
+        "assetKind": "music"
+      },
+      "default": {
+        "id": "t1:sidetrax-64-ambient-music-02/cluster-b@v1"
+      }
     }
   ],
   "images": {
@@ -280,18 +812,6 @@
         "tablet-portrait": "media/loading-portrait.png",
         "tablet-landscape": "media/loading-landscape.png",
         "desktop": "media/loading-landscape.png"
-      }
-    }
-  },
-  "assetBudgets": {
-    "lazy": {
-      "ambience": {
-        "mobile": 2097152,
-        "desktop": 4194304
-      },
-      "music": {
-        "mobile": 12582912,
-        "desktop": 16777216
       }
     }
   }

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { EditorCommand } from '@ogm/contracts';
 
 import { canonical } from '../src/canonical.js';
+import { fold } from '../src/fold.js';
 import { InvalidLogError, reduce } from '../src/reduce.js';
 import { baseDoc, ids, setTx, transaction } from './helpers.js';
 
@@ -139,6 +140,41 @@ describe('reduce', () => {
       txs: [transaction(1, [{ op: 'invoke', command: 'entity.transform', args: { entityId: ids.entity, pose } }], [])],
     });
     expect(result.entityOps[ids.entity]).toMatchObject({ kind: 'create', props: { pose } });
+  });
+
+  /* An override that stays after Undo would hide what an agent changes in that thing later. */
+  it('names a thing of the build and leaves nothing behind when that is undone', () => {
+    const path = ['entities', ids.entity, 'props'];
+    const base = baseDoc();
+    const thing = { name: 'Gate' };
+    const data = { health: 12 };
+    const txs = [
+      transaction(
+        1,
+        [{ op: 'invoke', command: 'entity.transform', args: { entityId: ids.entity, thing, data } }],
+        [
+          { op: 'add', path: [...path, 'thing'], value: thing },
+          { op: 'add', path: [...path, 'data'], value: data },
+        ],
+      ),
+    ];
+    const input = { gameId: ids.game, branchId: ids.branch, buildId: ids.build, baseDoc: base, txs };
+    const named = fold(base, reduce(input)).doc.entities[ids.entity]!;
+    expect(named.props).toEqual({ ...base.entities[ids.entity]!.props, thing, data });
+    txs.push(
+      transaction(
+        2,
+        [],
+        [
+          { op: 'remove', path: [...path, 'data'] },
+          { op: 'remove', path: [...path, 'thing'] },
+        ],
+      ),
+    );
+    const undone = reduce(input);
+    expect(undone.entityOps).toEqual({});
+    expect(undone.entries).toEqual({});
+    expect(fold(base, undone).doc).toEqual(base);
   });
 
   it('restores a moved base scenery entity after undoing its deletion', () => {
