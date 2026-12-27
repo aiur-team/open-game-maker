@@ -90,6 +90,10 @@ should not reposition them themselves. Older hosts omit it.
 Games may declare `gameOptions` in their manifest, for example
 `[{ "id": "hints", "label": "Hints", "kind": "toggle", "default": true }]`. The host presents these options and sends their values
 in `settings.gameOptions`. Options can also be `choice` (with labelled `choices`) or `number` (with `min`, `max`, and `step`); subscribe to settings and apply them in the game. Options are stored per game on the device.
+When the player changes one of these options inside the game, report it with
+`host.events.emit('gameOption', { id, value })` so the host stores it and shows it on its Game options page; the player's
+latest pick wins wherever it was made. Hosts that take it advertise the `events.gameOption` capability. Send it only for
+the player's own change, never at boot or when applying `settings.gameOptions`.
 Both `musicVolume` and `gameOptions` are optional for compatibility with older hosts.
 The emitted JSON Schema checks option structure; cross-field checks for unique IDs, valid defaults, and number steps
 are enforced by the Zod manifest validator used by the SDK and host.

@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import type { SaveData } from '@ogm/contracts/browser';
 
 import type { GameFrameController } from '../../features/editor/frame';
+import type { GameEventKind } from '../../features/editor/hud/achievements';
 
 /** A game frame whose callbacks the HUD tests can fire. */
 type FrameSave = SaveData<unknown> & { reason?: string };
@@ -10,12 +11,13 @@ type FrameSave = SaveData<unknown> & { reason?: string };
 export function frameHarness() {
   let saveWrite: ((payload: FrameSave) => void) | undefined;
   let observeSaveWrite: ((payload: FrameSave) => void) | undefined;
-  let event: ((kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void) | undefined;
+  /* Every subscriber hears an event, as the real frame does. */
+  const events = new Set<(kind: GameEventKind, payload: unknown) => void>();
   let saveLoadError: ((message: string) => void) | undefined;
   const frame = {
-    onEvent: vi.fn((callback) => {
-      event = callback;
-      return vi.fn();
+    onEvent: vi.fn((callback: (kind: GameEventKind, payload: unknown) => void) => {
+      events.add(callback);
+      return () => events.delete(callback);
     }),
     onSaveLoadError: vi.fn((callback) => {
       saveLoadError = callback;
@@ -37,7 +39,7 @@ export function frameHarness() {
     setSettings: vi.fn(),
   } as unknown as GameFrameController;
   return {
-    event: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => event?.(kind, payload),
+    event: (kind: GameEventKind, payload: unknown) => events.forEach((callback) => callback(kind, payload)),
     frame,
     saveLoadError: (message: string) => saveLoadError?.(message),
     saveWrite: (payload: FrameSave) => {

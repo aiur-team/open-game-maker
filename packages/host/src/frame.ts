@@ -84,7 +84,7 @@ export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]:
     ...scenes: [sceneLoading?: boolean, sceneTry?: boolean]
   ) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
-  onEvent?: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void;
+  onEvent?: (kind: 'achievement' | 'analytics' | 'checkpoint' | 'gameOption', payload: unknown) => void;
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;
