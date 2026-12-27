@@ -21,6 +21,8 @@ type Options = {
   accessPending: boolean;
   accessFailed: boolean;
   mode: 'edit' | 'play';
+  /** The game plays inside the editor, where `mode` stays `edit`. */
+  editorPlaying: boolean;
   gameAudioStarted: boolean;
   loadingMusicUrl: string | null;
 };
@@ -49,10 +51,13 @@ export function useLoadingAudio({
   accessPending,
   accessFailed,
   mode,
+  editorPlaying,
   gameAudioStarted,
   loadingMusicUrl,
 }: Options): void {
   const muted = useMuted();
+  /* Until the game that plays in the editor shows, the editor's music goes on. */
+  const editing = mode === 'edit' && !(editorPlaying && gameShown);
   useEffect(() => {
     if (
       holdingList ||
@@ -67,7 +72,7 @@ export function useLoadingAudio({
   useEffect(() => {
     if (holdingList) return;
     if (wantsEdit && (accessPending || accessFailed)) return;
-    if (mode === 'edit') {
+    if (editing) {
       setMusic('editor', LOADING_MUSIC_FADE_S);
       return;
     }
@@ -86,7 +91,7 @@ export function useLoadingAudio({
     wantsEdit,
     accessPending,
     accessFailed,
-    mode,
+    editing,
     frameState.bridgeState,
     gameAudioStarted,
     gameShown,
@@ -96,8 +101,8 @@ export function useLoadingAudio({
   useEffect(() => () => setMusic('off'), []);
   useEffect(() => {
     if (mode !== 'edit' || !frameController) return;
-    // Keep game effects audible while the editor soundtrack owns the music bus.
-    frameController.setEditorMusicMuted?.(true, loadSettings());
+    // Keep game effects audible while the editor soundtrack owns the music bus. A frame mounts muted in the editor.
+    frameController.setEditorMusicMuted?.(editing, loadSettings());
     return () => frameController.setEditorMusicMuted?.(false, loadSettings());
-  }, [frameController, mode]);
+  }, [editing, frameController, mode]);
 }
