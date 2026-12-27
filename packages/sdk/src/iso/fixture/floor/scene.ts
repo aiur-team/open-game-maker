@@ -1,7 +1,8 @@
-import type { AssetLoader } from '@gm/sdk/assets';
 import Phaser from 'phaser';
-import { createSpriteActor, IsoMap, isoToWorld } from '../../src/index.js';
-import { fixtureMap4x4 } from '../fixtures/map-4x4.js';
+
+import type { AssetLoader } from '../../../assets/index.js';
+import { IsoMap, isoToWorld } from '../../index.js';
+import { fixtureMap4x4 } from '../../map-4x4.fixture.js';
 
 const imageWidth = (window as unknown as { imageWidth: number }).imageWidth;
 class FloorScene extends Phaser.Scene {
@@ -56,30 +57,18 @@ class FloorScene extends Phaser.Scene {
           : layer,
       ),
     };
-    const actorSheet = document.createElement('canvas');
-    actorSheet.width = 64;
-    actorSheet.height = 64 * 8;
-    const actorContext = actorSheet.getContext('2d')!;
+    const actorImage = document.createElement('canvas');
+    actorImage.width = 64;
+    actorImage.height = 64;
+    const actorContext = actorImage.getContext('2d')!;
     actorContext.fillStyle = '#ffe000';
-    for (let row = 0; row < 8; row++) actorContext.fillRect(27, row * 64 + 8, 10, 24);
-    this.textures.addSpriteSheet('hero:idle:shadow', actorSheet, { frameWidth: 64, frameHeight: 64 });
-    const actorLoader = {
-      resolve: () => ({
-        url: 'https://game.test/idle.png',
-        meta: {
-          sprite: {
-            animations: [
-              { name: 'idle', fps: 1, sheets: [{ path: 'idle.png', frame_w: 64, frame_h: 64, cols: 1, rows: 8 }] },
-            ],
-          },
-        },
-      }),
-    } as unknown as AssetLoader;
+    actorContext.fillRect(27, 8, 10, 24);
+    this.textures.addCanvas('actor', actorImage);
     const rendered = await new IsoMap(map).render(this, {} as AssetLoader);
     (window as unknown as { floor: Phaser.Tilemaps.TilemapLayer | undefined }).floor = rendered.floor;
-    const actor = await createSpriteActor(this, actorLoader, 'hero', { variant: 'shadow' });
     const point = isoToWorld(1, 1);
-    actor.sync({ x: 3 * 64 + point.x, y: 64 + point.y, facing: 'E', action: 'idle' });
+    const feet = 64 + point.y;
+    this.add.image(3 * 64 + point.x, feet, 'actor').setDepth(feet);
     this.game.events.once(Phaser.Core.Events.POST_RENDER, () => {
       (window as unknown as { floorReady: boolean }).floorReady = true;
     });

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
-import { fileURLToPath } from 'node:url';
+import { env } from 'node:process';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isoToWorld } from '../src/index.js';
-import { realGroundTile } from './fixtures/ground-path.js';
+import { isoToWorld } from './index.js';
 
 // Decode the 8-bit RGBA PNGs used by these fixtures, including all PNG row filters.
 function readAlpha(path: string) {
@@ -79,11 +79,9 @@ function expectJoined(path: string) {
   }
 }
 
-const fixture = fileURLToPath(new URL('./fixtures/ground-diamond.png', import.meta.url));
-const real = realGroundTile();
+const fixture = join(import.meta.dirname, 'fixture/ground-diamond.png');
+const real = env.ISO_GROUND_TILE;
 describe('ground tile alpha coverage', () => {
   it('joins a 2x2 floor using the committed diamond fixture', () => expectJoined(fixture));
-  it.skipIf(!real)('joins a 2x2 floor using a library tile (skipped when assets-local is absent)', () =>
-    expectJoined(real),
-  );
+  it.skipIf(!real)('joins a 2x2 floor using the tile named in ISO_GROUND_TILE', () => expectJoined(real!));
 });

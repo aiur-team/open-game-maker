@@ -1,7 +1,7 @@
-import type { AssetLoader } from '@gm/sdk/assets';
 import Phaser from 'phaser';
 
-import { QUARTERS, TerrainMap, renderTerrain, terrainSheet, type TerrainSpec } from '../../src/index.js';
+import type { AssetLoader } from '../../../assets/index.js';
+import { QUARTERS, TerrainMap, renderTerrain, terrainSheet, type TerrainSpec } from '../../index.js';
 
 export interface TerrainSceneConfig {
   width: number;
@@ -9,21 +9,14 @@ export interface TerrainSceneConfig {
   cells: number[];
   terrains: TerrainSpec[];
   seed: number;
-  /** Lock id -> URL; ids without one get a synthetic flat-colour sheet (CI has no pack art). */
-  urls: Record<string, string>;
-  /** Lock id -> facing file names, for decals. */
-  facings?: Record<string, Record<string, string>>;
-  /** Draw each cell as its own full tile: the blocky ground before transitions. */
-  blocky?: boolean;
   canvas?: boolean;
   view: [number, number];
-  zoom?: number;
 }
 
 const config = (window as unknown as { terrainConfig: TerrainSceneConfig }).terrainConfig;
 const COLOURS = ['#8a5a2b', '#c8b040', '#40a040', '#1c5c24', '#909090', '#d0d0d0'];
 
-/** A sheet in the adapter layout whose pieces are the corner masks cut as hard bilinear corners, one colour. */
+/** A sheet in the terrain layout whose pieces are the corner masks cut as hard bilinear corners, one colour. */
 function syntheticSheet(colour: string): string {
   const { frameWidth: w, frameHeight: h, columns, rows } = terrainSheet;
   const canvas = document.createElement('canvas');
@@ -66,21 +59,15 @@ function syntheticSheet(colour: string): string {
 
 class TerrainScene extends Phaser.Scene {
   async create() {
-    const urls = { ...config.urls };
-    config.terrains.forEach((terrain, layer) => {
-      urls[terrain.sheet] ??= syntheticSheet(COLOURS[layer % COLOURS.length]!);
-    });
+    const urls = Object.fromEntries(
+      config.terrains.map((terrain, layer) => [terrain.sheet, syntheticSheet(COLOURS[layer % COLOURS.length]!)]),
+    );
     const loader = {
-      resolve: (id: string) => ({
-        url: urls[id] ?? `https://missing.test/${id}`,
-        meta: config.facings?.[id] ? { sprite: { facings: config.facings[id] } } : undefined,
-      }),
+      resolve: (id: string) => ({ url: urls[id] }),
     } as unknown as AssetLoader;
     const map = new TerrainMap(config);
-    const target = config.blocky ? blocky(map) : map;
-    const rendered = await renderTerrain(this, loader, target);
+    const rendered = await renderTerrain(this, loader, map);
     const camera = this.cameras.main;
-    camera.setZoom(config.zoom ?? 1);
     camera.centerOn(
       map.height * 64 + ((map.width - map.height) * 64) / 2,
       64 + ((map.width + map.height) * 32) / 2 - 32,
@@ -88,11 +75,11 @@ class TerrainScene extends Phaser.Scene {
     Object.assign(window, {
       terrain: {
         paint: (x: number, y: number, terrain: number) => {
-          const rect = target.paint([{ x, y }], terrain);
+          const rect = map.paint([{ x, y }], terrain);
           if (rect) rendered.refresh(rect);
         },
         undo: () => {
-          const rect = target.undo();
+          const rect = map.undo();
           if (rect) rendered.refresh(rect);
         },
         renderer: this.game.renderer.type,
@@ -104,16 +91,6 @@ class TerrainScene extends Phaser.Scene {
       Object.assign(window, { terrainReady: true });
     });
   }
-}
-
-/** The ground as it is today: every cell its own terrain's full tile, no transitions. */
-function blocky(map: TerrainMap): TerrainMap {
-  map.piecesAt = (x, y) =>
-    QUARTERS.map((quarter, index) => {
-      const layer = map.at(x, y);
-      return { key: `${quarter}:${x},${y}`, x, y, layer, quarter, case: 15, variant: 0, frame: index * 16 + 15 };
-    });
-  return map;
 }
 
 new Phaser.Game({

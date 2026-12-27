@@ -1,8 +1,8 @@
-import type { AssetLoader } from '@gm/sdk/assets';
 import Phaser from 'phaser';
 
-import { IsoMap, type TileFacing } from '../../src/index.js';
-import { fixtureMap4x4 } from '../fixtures/map-4x4.js';
+import type { AssetLoader } from '../../../assets/index.js';
+import { IsoMap, type TileFacing } from '../../index.js';
+import { fixtureMap4x4 } from '../../map-4x4.fixture.js';
 
 const COLORS: Record<TileFacing, [number, number, number]> = {
   E: [225, 74, 72],

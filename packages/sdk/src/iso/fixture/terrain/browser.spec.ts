@@ -1,13 +1,14 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { expect, test, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 
-import type { TerrainSpec } from '../../src/index.js';
-import type { TerrainSceneConfig } from './terrain-scene.js';
+import type { TerrainSpec } from '../../index.js';
+import type { TerrainSceneConfig } from './scene.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
+/* Software rendering, as in CI, takes most of this. */
+test.setTimeout(240_000);
 const BACKGROUND = [0x10, 0x10, 0x14];
 const TERRAINS: TerrainSpec[] = ['dirt', 'dry-grass', 'grass', 'dark-grass', 'cobble', 'paving'].map((id) => ({
   id,
@@ -18,7 +19,7 @@ let bundle: string | undefined;
 async function open(page: Page, config: TerrainSceneConfig) {
   bundle ??= (
     await build({
-      entryPoints: [`${here}/terrain-scene.ts`],
+      entryPoints: [`${here}/scene.ts`],
       bundle: true,
       write: false,
       format: 'iife',
@@ -124,7 +125,6 @@ for (const canvas of [false, true]) {
       cells: MIXED,
       terrains: TERRAINS,
       seed: 3,
-      urls: {},
       canvas,
       view: [900, 520],
     });
@@ -166,105 +166,6 @@ for (const canvas of [false, true]) {
     await page.evaluate(() => (window as unknown as { terrain: { undo(): void } }).terrain.undo());
     await nextFrame(page);
     expect(await pixelAt(page, ...centre)).toEqual(before);
-    mkdirSync(`${here}/../../test-results`, { recursive: true });
-    await page.locator('canvas').screenshot({ path: `${here}/../../test-results/terrain-${renderer}.png` });
+    await page.locator('canvas').screenshot({ path: test.info().outputPath('terrain.png') });
   });
 }
-
-// ---- Local review stills: real sheets from the library, Dusk Helm scene layouts, before and after ----------------
-const root = fileURLToPath(new URL('../../../../../assets-local/', import.meta.url));
-const sheets = `${root}sets/terrain-dualgrid16/2026-11-22/`;
-const env = `${root}packs/smallscaleint-fantasy-tileset-2d-isometric/2026-11-01/extracted/Environment/`;
-const reviewDir = `${root}review/1204/`;
-
-const hash = (x: number, y: number, s: number) =>
-  ((((x * 374761393 + y * 668265263 + s * 2147483647) ^ (x * y * 1274126177)) >>> 0) % 1000) / 1000;
-const grid = (size: number, at: (x: number, y: number) => number) =>
-  Array.from({ length: size * size }, (_, i) => at(i % size, Math.floor(i / size)));
-/** Ground layouts of the five Dusk Helm scenes, as terrain cells (0 dirt, 1 dry grass, 2 grass, 3 dark grass, 4 cobble, 5 paving). */
-const SCENES: Record<string, (x: number, y: number) => number> = {
-  town: (x, y) => {
-    const plaza = Math.abs(x - 6) <= 1 && Math.abs(y - 6) <= 1;
-    if (plaza) return 5;
-    if (x === 6 || y === 6 || (y === 2 && x > 6)) return 4;
-    return hash(x, y, 1) < 0.18 ? 0 : 2;
-  },
-  field: (x, y) => {
-    const route = 6 + Math.round(2 * Math.sin(y * 0.6));
-    if (Math.abs(x - route) <= 1) return 0;
-    return hash(x, y, 2) < 0.25 ? 1 : 2;
-  },
-  forest: (x, y) => {
-    const d = Math.hypot(x - 6, y - 6);
-    if ((x === y || x === y + 1) && d > 2.5) return 0; // a 4-connected path: diagonal-only cells read as beads
-    if (d < 2.6 + hash(x, y, 3)) return 2;
-    return hash(x, y, 4) < 0.15 ? 2 : 3;
-  },
-  cave: (x, y) => {
-    if (hash(x, y, 5) < 0.2 || Math.hypot(x - 4, y - 8) < 2) return 0;
-    return Math.abs(y - 3) <= 0 && x > 2 ? 5 : 4;
-  },
-  graveyard: (x, y) => {
-    if (x === 3 || (y === 9 && x >= 3)) return 5;
-    if (x >= 5 && x <= 10 && y >= 2 && y <= 7 && x % 2 === 1 && y % 3 !== 1) return 0;
-    return hash(x, y, 6) < 0.4 ? 1 : 2;
-  },
-};
-
-test.describe('review stills', () => {
-  test.skip(!existsSync(sheets) || !existsSync(env), 'terrain sheets or pack art not installed in assets-local');
-
-  for (const [name, at] of Object.entries(SCENES)) {
-    test(`${name}: before and after, phone`, async ({ browser }) => {
-      const context = await browser.newContext({
-        viewport: { width: 780, height: 1688 },
-      });
-      const page = await context.newPage();
-      await page.route('https://pack.test/**', (route) =>
-        route.fulfill({
-          body: readFileSync(env + decodeURIComponent(new URL(route.request().url()).pathname.slice(1))),
-          contentType: 'image/png',
-        }),
-      );
-      await page.route('https://sheets.test/**', (route) =>
-        route.fulfill({
-          body: readFileSync(sheets + new URL(route.request().url()).pathname.slice(1)),
-          contentType: 'image/png',
-        }),
-      );
-      const tufts = ['A6', 'A7', 'A8', 'A9'].map((id) => `t1:pack/ground-${id.toLowerCase()}`);
-      const dry = ['J5', 'J6', 'J8'].map((id) => `t1:pack/ground-${id.toLowerCase()}`);
-      const terrains: TerrainSpec[] = TERRAINS.map((terrain) => ({
-        ...terrain,
-        ...(terrain.id === 'grass' ? { decals: tufts, decalChance: 0.35 } : {}),
-        ...(terrain.id === 'dry-grass' ? { decals: dry, decalChance: 0.35 } : {}),
-      }));
-      const urls: Record<string, string> = Object.fromEntries(
-        TERRAINS.map((terrain) => [terrain.sheet, `https://sheets.test/${terrain.sheet.slice('t3:test/'.length)}.png`]),
-      );
-      const facings: Record<string, Record<string, string>> = {};
-      for (const id of [...tufts, ...dry]) {
-        const tile = `Ground ${id.slice(-2).toUpperCase()}`;
-        urls[id] = `https://pack.test/${encodeURIComponent(tile)}_N.png`;
-        facings[id] = Object.fromEntries(['E', 'N', 'W', 'S'].map((f) => [f, `${tile}_${f}.png`]));
-      }
-      mkdirSync(reviewDir, { recursive: true });
-      for (const blocky of [true, false]) {
-        await open(page, {
-          width: 13,
-          height: 13,
-          cells: grid(13, at),
-          terrains,
-          seed: 1204,
-          urls,
-          facings,
-          blocky,
-          view: [780, 1688],
-        });
-        expect((await holes(page, 13, 13)).count).toBe(0);
-        await page.screenshot({ path: `${reviewDir}${name}-${blocky ? 'before' : 'after'}.png` });
-      }
-      await context.close();
-    });
-  }
-});

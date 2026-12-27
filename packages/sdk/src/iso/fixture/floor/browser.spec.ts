@@ -2,17 +2,18 @@ import { expect, test } from '@playwright/test';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { realGroundTile } from '../fixtures/ground-path.js';
+import { env } from 'node:process';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
+/* Software rendering, as in CI, takes most of this. */
+test.setTimeout(90_000);
 test.beforeEach(({ page }) => {
   page.on('pageerror', (error) => console.error(error));
 });
 for (const width of [128, 256]) {
   test(`a ${width}px ground image meets adjacent cells and supports an actor`, async ({ page }) => {
     const bundle = await build({
-      entryPoints: [`${here}/floor-scene.ts`],
+      entryPoints: [`${here}/scene.ts`],
       bundle: true,
       write: false,
       format: 'iife',
@@ -41,7 +42,7 @@ for (const width of [128, 256]) {
     expect(pixels.at(-3)![1]).toBeGreaterThan(185); // top cell survives camera culling
     expect(pixels.at(-2)![1]).toBeGreaterThan(100);
     expect(pixels.at(-1)![0]).toBeGreaterThan(200);
-    await page.locator('canvas').screenshot({ path: `${here}/../../test-results/floor-${width}.png` });
+    await page.locator('canvas').screenshot({ path: test.info().outputPath('floor.png') });
     await page.evaluate(async () => {
       const floor = (
         window as unknown as { floor: { setScale(value: number): void; setPosition(x: number, y: number): void } }
@@ -62,17 +63,16 @@ for (const width of [128, 256]) {
   });
 }
 
-const fixture = resolve(here, '../fixtures/ground-diamond.png');
-const realTile = realGroundTile();
+const fixture = `${here}/../ground-diamond.png`;
 for (const [label, path] of [
   ['fixture', fixture],
-  ['real library tile', realTile],
+  ['tile named in ISO_GROUND_TILE', env.ISO_GROUND_TILE],
 ] as const) {
   test(`ground edges meet using the ${label}`, async ({ page }) => {
-    if (label === 'real library tile') test.skip(!path, 'Ground image unavailable in assets-local');
+    test.skip(!path, 'ISO_GROUND_TILE names no tile');
     const image = readFileSync(path!).toString('base64');
     const bundle = await build({
-      entryPoints: [`${here}/floor-scene.ts`],
+      entryPoints: [`${here}/scene.ts`],
       bundle: true,
       write: false,
       format: 'iife',
@@ -102,7 +102,7 @@ for (const [label, path] of [
 for (const width of [128, 256]) {
   test(`Canvas renders a ${width}px image at the cell centre`, async ({ page }) => {
     const bundle = await build({
-      entryPoints: [`${here}/floor-scene.ts`],
+      entryPoints: [`${here}/scene.ts`],
       bundle: true,
       write: false,
       format: 'iife',
@@ -134,7 +134,7 @@ for (const width of [128, 256]) {
 
 test('mixed image widths meet on the same floor', async ({ page }) => {
   const bundle = await build({
-    entryPoints: [`${here}/floor-scene.ts`],
+    entryPoints: [`${here}/scene.ts`],
     bundle: true,
     write: false,
     format: 'iife',
