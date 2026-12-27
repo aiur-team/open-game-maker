@@ -2,6 +2,7 @@ import { profileSchema } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { exportPortable } from '../../portable-export/bundle.js';
+import { refuseSharedLinks } from '../../shared-links.js';
 
 const usage = 'gm export --profile <profile> [--out <bundle-directory>] [--build-id <id>] [--save <gba-sram>]';
 
@@ -20,6 +21,7 @@ export const command: GmCommand = {
     if (args.length) throw new UsageError('Portable export takes no positional arguments', usage);
     const profile = profileSchema.safeParse(flags.profile);
     if (!profile.success) throw new UsageError('Select a supported profile with --profile', usage);
+    refuseSharedLinks(ctx.cwd);
     const value = (flag: string) => (typeof flags[flag] === 'string' ? flags[flag] : undefined);
     try {
       const result = await exportPortable(ctx, {

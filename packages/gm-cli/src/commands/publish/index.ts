@@ -56,7 +56,7 @@ import {
 } from '../../publish-cache.js';
 import { publishAssetManifests } from '../../publish-inventory.js';
 import { checkPublishScripts, checkPublishSource, checkPublishTestConfiguration } from '../../publish-source-check.js';
-import { publishSparsePaths } from '../../publish-worktree.js';
+import { assertPublishCheckout, publishSparsePaths } from '../../publish-worktree.js';
 import {
   committedOverlayDirectory,
   publishCaptureGuard,
@@ -206,7 +206,7 @@ export const command: GmCommand = {
     }
     const checkout = typeof flags.checkout === 'string' ? flags.checkout : facts.checkout;
     if (!checkout) throw new UsageError('no checkout', 'pass --checkout <path> or register the game with a daemon');
-    if (!existsSync(checkout)) throw new UsageError(`checkout not found: ${checkout}`, 'pass --checkout <path>');
+    assertPublishCheckout(checkout);
     // The build never sees the token; a fetch that wants credentials fails instead of prompting.
     const childEnv = publishChildEnv(ctx.env);
     const sandbox = { profile: '', workspace: '', launcher: '', path: '' };
