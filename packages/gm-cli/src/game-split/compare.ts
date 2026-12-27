@@ -3,8 +3,8 @@ import { join, posix, relative, sep } from 'node:path';
 
 export type BuildDifference = { path: string; reason: string };
 
-/* Vite puts a hash of a chunk's content in its name, and so in every file that loads it. */
-const HASHED = /-[A-Za-z0-9_-]{8}(?=\.[a-z0-9]+(?:\.map)?$)/u;
+/* Vite puts a hash of a chunk's content in its name, and so in every file that loads it. A lower-case word is not a hash. */
+const HASHED = /-(?=[a-z_-]*[A-Z0-9])[A-Za-z0-9_-]{8}(?=\.[a-z0-9]+(?:\.map)?$)/u;
 const STAMP = /\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z\b/gu;
 
 function buildFiles(root: string): Map<string, Buffer> {
@@ -16,6 +16,9 @@ function buildFiles(root: string): Map<string, Buffer> {
     }),
   );
 }
+
+/** Bytes that are not UTF-8 would all decode to the same character. */
+const isBinary = (content: Buffer) => content.includes(0) || !Buffer.from(content.toString('utf8')).equals(content);
 
 function firstDifference(before: string, after: string): string {
   let at = 0;
@@ -65,7 +68,7 @@ export function compareBuilds(before: string, after: string): BuildComparison {
     }
     const [a, b] = [old.get(path)!, now.get(counterpart)!];
     if (a.equals(b)) continue;
-    if (a.includes(0) || b.includes(0)) {
+    if (isBinary(a) || isBinary(b)) {
       differences.push({ path, reason: `binary content differs (${a.length} and ${b.length} bytes)` });
       continue;
     }

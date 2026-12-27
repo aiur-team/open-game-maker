@@ -158,6 +158,7 @@ gate's findings.
 
 A dry run keeps only `<out>/<slug>-report.json`. `--apply` also keeps `<out>/<slug>/repo` and
 `<out>/<slug>/repo-moves/<game-id>.json`. Neither pushes, creates a repository or changes the host.
+The two builds run the game's own scripts with a release build's variables, but outside its sandbox.
 
 The second file is the release commit map: every old main-line and released commit with its new id. Install it as
 `~/.config/ogm/repo-moves/<game-id>.json` before the game's registration moves. `gm publish` then recognises the

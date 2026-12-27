@@ -5,6 +5,7 @@ import { buildCorePinRecord } from '@ogm/game-repo-template/core-pin-build';
 import { writeCorePinRecord } from '@ogm/game-repo-template/core-pin-record';
 import { CommandError } from '../command.js';
 import { publishBuildArgs } from '../publish-build-args.js';
+import { publishSandboxEnv } from '../publish-sandbox.js';
 import { publishSparsePaths } from '../publish-worktree.js';
 import { splitGit, type SplitGit } from './git.js';
 import type { SplitSource } from './source.js';
@@ -58,9 +59,13 @@ export async function pinCore(options: {
   return sha;
 }
 
+/** The game's own scripts get the variables a release build gets, so none of the caller's credentials. */
+const pnpm = (args: string[], cwd: string, env: NodeJS.ProcessEnv) =>
+  run('pnpm', args, cwd, publishSandboxEnv(env, join(cwd, 'node_modules')));
+
 function build(folder: string, standalone: boolean, env: NodeJS.ProcessEnv): string {
   const { scripts } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as Manifest;
-  run('pnpm', publishBuildArgs(scripts?.build ?? '', standalone, false), folder, env);
+  pnpm(publishBuildArgs(scripts?.build ?? '', standalone, false), folder, env);
   return join(folder, 'dist');
 }
 
@@ -74,10 +79,10 @@ export function buildOldLayout(source: SplitSource, slug: string, directory: str
   const sparse = publishSparsePaths(`games/${slug}`, slug, git.text(['show', `${main}:package.json`]), folders);
   if (!sparse) throw new CommandError('the shared repository is not a Game Maker instance repository');
   git.bytes(['worktree', 'add', '--quiet', '--detach', '--no-checkout', directory, main]);
-  const inside = (args: string[]) => run('git', args, directory, env);
-  inside(['sparse-checkout', 'set', '--cone', '--', ...sparse]);
-  inside(['reset', '--quiet', '--hard', main]);
-  run('pnpm', INSTALL, directory, env);
+  const worktree = splitGit(directory, env);
+  worktree.bytes(['sparse-checkout', 'set', '--cone', '--', ...sparse]);
+  worktree.bytes(['reset', '--quiet', '--hard', main]);
+  pnpm(INSTALL, directory, env);
   return build(join(directory, 'games', slug), false, env);
 }
 
@@ -86,7 +91,7 @@ export function buildOldLayout(source: SplitSource, slug: string, directory: str
  * repository of its own refuses those, although the shared repository allows them.
  */
 export function buildNewLayout(git: SplitGit, directory: string, env: NodeJS.ProcessEnv) {
-  run('pnpm', INSTALL, directory, env);
+  pnpm(INSTALL, directory, env);
   const dist = build(directory, true, env);
   const allowed = ['node_modules', 'dist', 'generated', 'public/a', 'public/assets'];
   const paths = ['--', '.', ...allowed.map((path) => `:(exclude)${path}/**`)];

@@ -8,7 +8,7 @@ import { RepoMoveSchema } from '../release-commit-map.js';
 import { buildNewLayout, buildOldLayout, pinCore, pinnedCore } from './build.js';
 import { compareBuilds, type BuildComparison } from './compare.js';
 import { historyFindings, outsideReferences, treeFiles, type Finding } from './findings.js';
-import type { SplitGit } from './git.js';
+import { splitGit, type SplitGit } from './git.js';
 import { rewriteHistory } from './history.js';
 import { cloneSource, createRepository, releaseCommitMap, type SplitSource } from './source.js';
 
@@ -113,7 +113,7 @@ export async function setUp(source: SplitSource, git: SplitGit, options: SplitOp
 
 /** What the release gate says about the new repository; many files with one problem become one line. */
 async function gateFindings(options: SplitOptions, game: string, records: string) {
-  const { verdict } = await checkLocalBoundary({
+  const { verdict, blocklistUnavailable, libraryUnavailable } = await checkLocalBoundary({
     checkout: game,
     ref: 'HEAD',
     gamePath: '',
@@ -131,7 +131,11 @@ async function gateFindings(options: SplitOptions, game: string, records: string
     const entry = grouped.get(key) ?? { code, detail, paths: 0 };
     grouped.set(key, { ...entry, paths: entry.paths + 1 });
   }
-  return [...grouped.values()];
+  const missing = { 'the blocklist': blocklistUnavailable, 'the asset library': libraryUnavailable };
+  const skipped = Object.entries(missing).flatMap(([what, unavailable]) =>
+    unavailable ? [{ code: 'not checked', detail: `${what} is not available on this host`, paths: 0 }] : [],
+  );
+  return [...skipped, ...grouped.values()];
 }
 
 function sizes(git: SplitGit) {
@@ -162,12 +166,14 @@ async function splitInto(work: string, options: SplitOptions): Promise<SplitRepo
   const game = join(work, 'repo');
   const git = createRepository(source, history.commits, game, env);
   const commits = releaseCommitMap(source, history.commits);
+  const releases = releaseReport(source, commits, options.publishedSha);
+  if (options.apply && releases.published === 'missing')
+    throw new CommandError(`the current release was made from ${options.publishedSha}, which is not on main or tagged`);
   const map = RepoMoveSchema.parse({ oldRepo: source.repo, newRepo: options.newRepo, commits });
   mkdirSync(join(work, 'repo-moves'));
   writeFileSync(join(work, 'repo-moves', `${options.gameId}.json`), `${JSON.stringify(map, null, 2)}\n`);
 
   say('looking for outside references, secrets and pack files');
-  const references = outsideReferences(git, 'HEAD', slug);
   const before = treeFiles(git, 'HEAD');
   const old = [`games/${slug}`, `docs/${slug}`].flatMap((folder) =>
     source.git.ok(['cat-file', '-e', `${source.main}:${folder}`])
@@ -179,6 +185,7 @@ async function splitInto(work: string, options: SplitOptions): Promise<SplitRepo
   const historyBytes = Number(git.text(['rev-list', '--objects', '--all', '--disk-usage']));
 
   const core = await setUp(source, git, options, work);
+  const references = outsideReferences(git, 'HEAD', slug);
   const names = new Set(before.map(({ path }) => path));
   const report: SplitReport = {
     ...{ slug, oldRepo: source.repo, newRepo: options.newRepo, oldMain: source.main, core },
@@ -186,7 +193,7 @@ async function splitInto(work: string, options: SplitOptions): Promise<SplitRepo
     paths: sizes(git),
     historyBytes,
     commits: { read: history.read, written: history.written },
-    releases: releaseReport(source, commits, options.publishedSha),
+    releases,
     added: treeFiles(git, 'HEAD').flatMap(({ path }) => (names.has(path) || path.startsWith('vendor/') ? [] : [path])),
     dropped: { files: old.length - before.length, bytes: total(old) - total(before) },
     ...references,
@@ -218,9 +225,7 @@ export async function splitGame(options: SplitOptions): Promise<{ report: SplitR
   try {
     const report = await splitInto(work, options);
     if (!options.apply) return { report, directory: null };
-    if (report.releases.published === 'missing')
-      throw new CommandError('the current release is not in the release commit map; nothing was kept');
-    execFileSync('git', ['-C', join(work, 'repo'), 'clean', '--quiet', '-xdff']);
+    splitGit(join(work, 'repo'), options.env).bytes(['clean', '--quiet', '-xdff']);
     mkdirSync(kept);
     for (const name of ['repo', 'repo-moves']) renameSync(join(work, name), join(kept, name));
     return { report, directory: kept };

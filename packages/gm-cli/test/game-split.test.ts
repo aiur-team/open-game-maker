@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -6,7 +6,7 @@ import type { GmContext } from '../src/command.js';
 import { command } from '../src/commands/games/split.js';
 import { pinnedCore } from '../src/game-split/build.js';
 import { compareBuilds } from '../src/game-split/compare.js';
-import { historyFindings } from '../src/game-split/findings.js';
+import { historyFindings, outsideReferences } from '../src/game-split/findings.js';
 import { rewriteHistory } from '../src/game-split/history.js';
 import { cloneSource, createRepository, releaseCommitMap } from '../src/game-split/source.js';
 import { setUp, type SplitOptions } from '../src/game-split/split.js';
@@ -91,11 +91,44 @@ describe('the history of a game moved to its own repository', () => {
     expect(collectReleaseNotes({ git: release, base, head, repoPath: '' })).toEqual([]);
   });
 
+  it('names every way out of the folder: imports, scripts, settings and links', () => {
+    const { shared, env } = moved();
+    symlinkSync('../../scripts', join(shared.dir, 'games/lantern/shared'));
+    symlinkSync('src', join(shared.dir, 'games/lantern/source'));
+    shared.commit('Reach out', {
+      'games/lantern/package.json': '{ "scripts": { "a": "node ../../scripts/a.mjs", "b": "node ./b.mjs" } }',
+      'games/lantern/src/deep/near.ts': "import '../main.js';\nopen('games/lantern/src/main.ts');\n",
+    });
+    const source = cloneSource(shared.dir, 'lantern', join(temp(), 'source.git'), env);
+    const { commits } = rewriteHistory(source.git, 'lantern', [source.main]);
+    expect(outsideReferences(source.git, commits.get(source.main)!, 'lantern')).toEqual({
+      outside: [
+        { path: 'package.json:1', detail: '../../scripts/a.mjs' },
+        { path: 'shared', detail: 'a link to ../../scripts' },
+        { path: 'tests/host.test.ts:1', detail: '../../../scripts/host.mjs' },
+        { path: 'tsconfig.json:1', detail: '../../tsconfig.base.json' },
+      ],
+      oldPaths: [{ path: 'src/deep/near.ts:2', detail: 'games/lantern/src/main.ts' }],
+    });
+  });
+
+  it('works in its own clone even when the caller’s GIT_DIR names another repository', () => {
+    const shared = sharedRepository();
+    const other = sharedRepository();
+    const before = other.run('for-each-ref');
+    const env = { ...splitEnvironment(shared.dir), GIT_DIR: join(other.dir, '.git'), GIT_WORK_TREE: other.dir };
+    const source = cloneSource(shared.dir, 'lantern', join(temp(), 'source.git'), env);
+    const { commits } = rewriteHistory(source.git, 'lantern', [source.main]);
+    createRepository(source, commits, join(temp(), 'repo'), env);
+    expect(other.run('for-each-ref')).toBe(before);
+    expect(other.run('status', '--porcelain')).toBe('');
+  });
+
   it('finds credentials and library files anywhere in the new history', async () => {
     const { git, shared } = moved();
     const secret = `ghp_${'a1'.repeat(12)}`;
     shared.commit('Leak', { 'games/lantern/src/key.ts': `export const key = '${secret}';\n` });
-    shared.commit('Remove the leak', { 'games/lantern/src/key.ts': 'export const key = 1;\n' });
+    shared.commit(`Remove ${secret}`, { 'games/lantern/src/key.ts': 'export const key = 1;\n' });
     const source = cloneSource(shared.dir, 'lantern', join(temp(), 'source.git'), splitEnvironment(shared.dir));
     const { commits } = rewriteHistory(source.git, 'lantern', [source.main]);
     const leaked = createRepository(source, commits, join(temp(), 'repo'), splitEnvironment(shared.dir));
@@ -104,7 +137,7 @@ describe('the history of a game moved to its own repository', () => {
     writeFileSync(join(library, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
     writeFileSync(join(library, 'packs', 'castle', 'knight.png'), git.bytes(['show', 'HEAD:art/hero.png']));
     const found = await historyFindings(leaked, library);
-    expect(found.secrets).toMatchObject([{ path: 'src/key.ts' }]);
+    expect(found.secrets).toMatchObject([{ detail: 'a credential in the commit message' }, { path: 'src/key.ts' }]);
     expect(JSON.stringify(found)).not.toContain(secret);
     expect(found.packFiles).toMatchObject([{ path: 'art/hero.png' }]);
     expect((await historyFindings(git, library)).secrets).toEqual([]);
@@ -195,6 +228,21 @@ describe('the build comparison', () => {
       { path: 'text.txt', reason: 'text differs: "games/lantern" became "lantern"' },
     ]);
   });
+});
+
+it('does not take a word for a chunk hash, or bytes that are not text for equal', () => {
+  const build = (name: string, bytes: number[]) => {
+    const dir = temp();
+    writeFileSync(join(dir, name), 'hero');
+    writeFileSync(join(dir, 'level.bin'), Buffer.from(bytes));
+    return dir;
+  };
+  const { stampsOnly, differences } = compareBuilds(
+    build('hero-standing.png', [0xff, 0x81]),
+    build('hero-portrait.png', [0xfe, 0x82]),
+  );
+  expect(stampsOnly).toEqual([]);
+  expect(differences.map(({ path }) => path).sort()).toEqual(['hero-portrait.png', 'hero-standing.png', 'level.bin']);
 });
 
 it('needs exactly one pinned core commit', () => {

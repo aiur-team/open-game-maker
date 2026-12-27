@@ -53,7 +53,7 @@ function treeRewriter(git: SplitGit, slug: string) {
     const shared = docs ? write(strip(docs, `docs/${slug}`)) : null;
     if (!shared) return write(root);
     const own = root.find(({ name }) => name === 'docs');
-    const inside = own ? list(own.sha) : [];
+    const inside = own?.type === 'tree' ? list(own.sha) : [];
     if (inside.some(({ name }) => name === slug))
       throw new CommandError(`games/${slug}/docs/${slug} and docs/${slug} would both become docs/${slug}`);
     const merged = write([...inside, { mode: '040000', type: 'tree', sha: shared, name: slug }])!;
@@ -104,7 +104,8 @@ export type RewrittenHistory = {
 /**
  * Rewrites the history of `heads` to one game. A commit that left the game as it was maps to its parent's result, so
  * a release made from another game's commit still finds its place. On the main line, `heads[0]`'s first parents, a merge
- * of a pull request that touched the game stays a merge: release notes read pull request titles there.
+ * of a pull request that touched the game stays a merge: release notes read pull request titles there. Only the merge
+ * that brought the game into the main line is gone, because nothing of the game came before it.
  */
 export function rewriteHistory(git: SplitGit, slug: string, heads: readonly string[]): RewrittenHistory {
   const order = git
