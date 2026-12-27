@@ -2,7 +2,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const session = vi.hoisted(() => ({ data: undefined as unknown, error: null as unknown, refetch: vi.fn() }));
+const session = vi.hoisted(() => ({
+  data: undefined as unknown,
+  error: null as unknown,
+  isPending: false,
+  refetch: vi.fn(),
+}));
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => session }));
 const setSound = vi.hoisted(() => vi.fn());
@@ -60,6 +65,7 @@ afterEach(() => {
   cleanup();
   session.data = undefined;
   session.error = null;
+  session.isPending = false;
   session.refetch.mockReset();
   sound.status = 'tap';
 });
@@ -131,6 +137,13 @@ describe('title screen', () => {
     screen.getByRole('button', { name: 'Play' }).click();
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/all$/));
     expect(session.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('takes Play to the games screen while it is still open who is signed in', async () => {
+    session.isPending = true;
+    renderTitle();
+    screen.getByRole('button', { name: 'Play' }).click();
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/all$/));
   });
 
   // Browsers keep audio off until a tap: the title asks for one, and only while the audio is waiting for it. The ask

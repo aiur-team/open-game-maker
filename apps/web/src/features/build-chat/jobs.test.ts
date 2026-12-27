@@ -45,6 +45,7 @@ describe('build chat jobs', () => {
         { id: 'g_bad', title: 'Bad game', ownerId: job.creatorId },
       ],
       jobs: [job],
+      incomplete: true,
     });
   });
 
