@@ -121,7 +121,7 @@ describe('creator analytics frame timing', () => {
       });
 
     const response = await post([
-      frames('s-1', { reloadedMidMatch: 1 }),
+      frames('s-1', { reloadedMidMatch: 1, loadRestarts: 1 }),
       frames('s-2', { worstMs: 40, buckets: [10, 0, 0, 0, 0, 0] }),
       frames('s-3', { email: 'player@example.test' }),
       frames('s-4', { deviceKind: 'Kevin’s iPad' }),
@@ -129,16 +129,17 @@ describe('creator analytics frame timing', () => {
       frames('s-6', {}, { scope: 'free text' }),
       { ...playEvent('s-7'), name: 'frame_stats' },
       frames('s-8', { reloadedMidMatch: 'yes' }),
+      frames('s-9', { loadRestarts: 0 }),
     ]);
     expect(response.status).toBe(202);
     expect(await response.json()).toEqual({
       accepted: 2,
-      rejected: 6,
-      reasons: [2, 3, 4, 5, 6, 7].map((index) => ({ index, reason: 'frame_stats' })),
+      rejected: 7,
+      reasons: [2, 3, 4, 5, 6, 7, 8].map((index) => ({ index, reason: 'frame_stats' })),
     });
     const stored = deps.db.select().from(schema.creatorFrameStats).all();
     expect(stored.map(({ propsJson }) => Object.keys(JSON.parse(propsJson)).sort())).toEqual([
-      ['buckets', 'buildId', 'deviceKind', 'dpr', 'height', 'reloadedMidMatch', 'width', 'worstMs'],
+      ['buckets', 'buildId', 'deviceKind', 'dpr', 'height', 'loadRestarts', 'reloadedMidMatch', 'width', 'worstMs'],
       ['buckets', 'buildId', 'deviceKind', 'dpr', 'height', 'width', 'worstMs'],
     ]);
 
@@ -157,6 +158,7 @@ describe('creator analytics frame timing', () => {
           sessions: 2,
           buckets: [110, 5, 2, 1, 0, 1],
           reloads: 1,
+          loadRestarts: 1,
           worstMs: 180,
         },
       ],

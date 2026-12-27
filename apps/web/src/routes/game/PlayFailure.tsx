@@ -14,8 +14,11 @@ const REASONS: Record<string, string | undefined> = {
   'ready-timeout': 'The game took too long to start.',
   'first-frame-stalled': 'The game took too long to start.',
   'load-stalled': 'The game took too long to start.',
+  'load-no-progress': 'The game took too long to start.',
   apply_failed: undefined,
 };
+/** Stalls the game screen reloads once by itself, keeping the loading picture, before it shows them. */
+export const RELOADED_ONCE = new Set(['ready-timeout', 'first-frame-stalled', 'load-stalled', 'load-no-progress']);
 /** Trying again would end the same way. */
 const FINAL = new Set(['runtime-unsupported', 'runtime-out-of-memory']);
 

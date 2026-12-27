@@ -2637,7 +2637,7 @@ describe('GameScreen', () => {
     );
   });
 
-  it.each(['ready-timeout', 'first-frame-stalled'])(
+  it.each(['ready-timeout', 'first-frame-stalled', 'load-no-progress'])(
     'reloads a frame after %s once before showing Try again',
     async (code) => {
       // On a busy host the entry module can outlast the ready timeout once; Kevin saw Try again before the title.

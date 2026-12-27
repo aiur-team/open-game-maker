@@ -197,7 +197,7 @@ export const command: GmCommand = {
     }
     api = api.replace(/\/+$/, '');
     const say = (line: string) => (ctx.json ? undefined : ctx.out(line));
-    const facts = await readFacts(api, token, slug, request);
+    const facts = await readFacts(api, token, slug, request, home);
     const standalone = facts.repoPath === ROOT_GAME_PATH;
     if (flags['dry-run'] === true) {
       if (ctx.json) printJson(ctx, facts);
