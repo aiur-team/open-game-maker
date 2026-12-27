@@ -43,7 +43,7 @@ export function editorChat(gameId: string, branchId: string): EditorChat {
 
 const offers = create<Record<string, Offer | undefined>>()(() => ({}));
 /** The chats that send a context. The others show nothing that would stay behind. */
-const senders = create<Record<string, boolean | undefined>>()(() => ({}));
+const senders = create<Record<string, number | undefined>>()(() => ({}));
 const removals = create<Record<string, Removed | undefined>>()(() => ({}));
 const none: readonly ContextChip[] = [];
 const isOff = (removed: Removed | undefined, { part, state }: ContextChip) => removed?.[part] === state;
@@ -58,8 +58,9 @@ export function offerContext(key: string, offer: Offer): () => void {
 
 /** This chat sends the context, until the returned function is called. */
 export function sendsContext(key: string): () => void {
-  senders.setState({ [key]: true });
-  return () => senders.setState({ [key]: undefined });
+  const count = (by: number) => senders.setState((state) => ({ [key]: (state[key] ?? 0) + by }));
+  count(1);
+  return () => count(-1);
 }
 
 export function useContextChips(key: string): readonly ContextChip[] {

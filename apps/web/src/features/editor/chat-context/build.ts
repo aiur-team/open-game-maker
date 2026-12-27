@@ -211,6 +211,7 @@ function recentSteps({ shell, sceneSteps }: ContextSource, now: number): EditorC
     ...sceneSteps.map(({ at, how, id }) => ({ at, parts: [{ did: how === 'normal' ? 'edit' : how, id } as Step] })),
   ]
     .filter(({ at }) => now - at < RECENT_MS)
+    .reverse()
     .sort((left, right) => right.at - left.at);
   const recent: EditorContextStep[] = [];
   for (const { at, parts } of steps)

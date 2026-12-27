@@ -6,14 +6,12 @@ export function frameCapabilities(options: MountGameFrameOptions): string[] {
   return [
     ...SCENE_CAPABILITIES,
     'events.achievement',
+    /* How its fights end, for the editor's chat. One frame serves Play and Edit, so it is offered in both. */
+    'events.analytics',
     ...(options.roomRequests && options.onRoomMessage ? ['multiplayer'] : []),
     ...(options.hostBack ? ['host.back'] : []),
     ...(options.onPauseRequest ? ['host.pause', 'host.menuResume'] : []),
-    /*
-     * The play HUD answers run options. Without it this is the editor or a preview, and the game may say how its fights
-     * end, for the chat beside it. Attempts of players are not collected.
-     */
-    ...(options.runOptions ? ['host.runOptions'] : ['events.analytics']),
+    ...(options.runOptions ? ['host.runOptions'] : []),
     /*
      * The player pressed Restart. A game that knows this begins a new run and takes only what outlives a run (best
      * scores, settings) from the startup save. Any other game opens that save as usual.
