@@ -3,6 +3,7 @@ import type { DesignDoc, GameManifest } from '@ogm/contracts/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mountGameFrame, type GameFrameState, type MountGameFrameOptions } from './frame';
+import { FIRST_FRAME_SILENCE_MS, LOAD_SILENCE_MS } from './load-watchdog';
 
 const manifest = { id: 'game', inputs: { actions: {} } } as unknown as GameManifest;
 const progress = { phase: 'boot' as const, loaded: 3, total: 100, cachedBytes: 0 };
@@ -54,8 +55,8 @@ function mount(extra: Partial<MountGameFrameOptions> = {}) {
 
 describe('a game that is still running', () => {
   it.each([
-    ['load-stalled', 20_000],
-    ['first-frame-stalled', 60_000],
+    ['load-stalled', LOAD_SILENCE_MS],
+    ['first-frame-stalled', FIRST_FRAME_SILENCE_MS],
   ] as const)('takes back %s when the lobby answers its room', (code, limit) => {
     const { options, shown, talkToRoom } = mount();
     options.onReady?.(manifest, []);
@@ -74,7 +75,7 @@ describe('a game that is still running', () => {
   it('takes back a stall when files arrive again after a break in the connection', () => {
     const { options, shown } = mount();
     options.onLoad?.({ t: 'load.progress', payload: progress });
-    vi.advanceTimersByTime(20_000);
+    vi.advanceTimersByTime(LOAD_SILENCE_MS);
     expect(shown().errorCode).toBe('load-stalled');
     options.onAssetProgress?.(0);
     expect(shown().bridgeState).toBe('ready');
@@ -83,26 +84,21 @@ describe('a game that is still running', () => {
   it('gives a game that was ready too late its design', () => {
     const { options, send, shown } = mount();
     options.onLoad?.({ t: 'load.progress', payload: progress });
-    vi.advanceTimersByTime(20_000);
+    vi.advanceTimersByTime(LOAD_SILENCE_MS);
     expect(shown().errorCode).toBe('load-stalled');
     options.onReady?.(manifest, []);
     expect(send).toHaveBeenCalledWith('design.apply', expect.anything());
     expect(shown()).toMatchObject({ bridgeState: 'ready', manifest });
   });
 
-  it('starts a game whose save came back too late', async () => {
-    let giveSave!: () => void;
-    const { options, send, shown } = mount({
-      startupRestore: () => new Promise((resolve) => (giveSave = () => resolve({ saveSchemaVersion: 1, data: {} }))),
-    });
+  it('starts a game without a save slower than its 55 s deadline, before any stall limit', async () => {
+    const { options, send, shown } = mount({ startupRestore: () => new Promise(() => {}) });
     options.onLoad?.({ t: 'load.progress', payload: progress });
     options.onReady?.({ ...manifest, asyncSaves: true }, [], true);
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(shown().errorCode).toBe('load-stalled');
-    giveSave();
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(LOAD_SILENCE_MS - 1);
     expect(send).toHaveBeenCalledWith('lifecycle.resume', {});
-    expect(shown()).toMatchObject({ bridgeState: 'ready', manifest });
+    expect(shown()).toMatchObject({ bridgeState: 'ready', manifest, startupSaveError: true });
+    expect(shown().errorCode).toBeUndefined();
   });
 
   it('shows a game that has drawn itself, although its loading never ended', () => {
@@ -124,7 +120,7 @@ describe('a game that is really dead', () => {
     const { options, shown } = mount();
     options.onReady?.(manifest, []);
     for (const event of events()) options.onLoad?.(event);
-    vi.advanceTimersByTime(60_000);
+    vi.advanceTimersByTime(FIRST_FRAME_SILENCE_MS);
     expect(shown()).toMatchObject({ bridgeState: 'error', errorCode: code });
     vi.advanceTimersByTime(MINUTES);
     expect(shown()).toMatchObject({ bridgeState: 'error', errorCode: code });

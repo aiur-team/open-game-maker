@@ -1,7 +1,7 @@
 import { startupTimer } from './frame-startup-timer';
 import { frameRenderInfo } from './frame-render-info';
 import { seekFrameReplay } from './frame-replay-seek';
-import { loadWatchdog } from './load-watchdog';
+import { FIRST_FRAME_SILENCE_MS, LOAD_SILENCE_MS, loadWatchdog } from './load-watchdog';
 import {
   createGameFrame,
   parseReplay,
@@ -295,7 +295,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       publish();
       return true;
     },
-    () => (current.firstFrame ? undefined : current.load?.done ? 60_000 : 20_000),
+    () => (current.firstFrame ? undefined : current.load?.done ? FIRST_FRAME_SILENCE_MS : LOAD_SILENCE_MS),
   );
   let expectsFirstFrame = false;
   let lastLoadProgress: GameLoadProgress | undefined;
@@ -393,7 +393,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       const load = current.load ?? { phase: 'ready' as const, loaded: 0, total: 0 };
       current = { ...current, load: { ...load, done: true } };
       // Shader compilation can continue after asset loading; production has taken over 24 seconds to draw.
-      armFirstFrameTimer(60_000);
+      armFirstFrameTimer(FIRST_FRAME_SILENCE_MS);
       publish();
       options.onLoadDone?.(event.payload);
       return;
@@ -402,7 +402,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     loadObserved = true;
     firstFrameTimer.clear();
     lastLoadProgress = event.payload;
-    loadStallTimer.arm(stallLoad, 20_000);
+    loadStallTimer.arm(stallLoad, LOAD_SILENCE_MS);
     const { phase, loaded, total } = event.payload;
     current = { ...current, load: { phase, loaded, total, done: false } };
     publish();
@@ -448,7 +448,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       ...scenes,
       load: loadObserved ? current.load : { phase: 'ready', loaded: 0, total: 0, done: true },
     };
-    armFirstFrameTimer(current.load?.done ? 60_000 : 20_000); // no load reported counts as done
+    armFirstFrameTimer(current.load?.done ? FIRST_FRAME_SILENCE_MS : LOAD_SILENCE_MS); // no load reported counts as done
     emitRoomMessage('ready', { protocol: SDK_PROTOCOL, manifest, marks });
     loadWatch.progress(); // after the older timers, so they keep their say at the same moment
     publish();
@@ -487,8 +487,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       role: () => 'owner',
       onPointerPauseRequest: options.onPauseRequest,
       onRawKey: pauseKeys?.onRawKey,
-      // The entry module took 7-12 s over Funnel for Dusk Helm (2026-11-24). The load watchdog gives up on a frame that
-      // reports no progress after 20 s; this stays as the bridge's backstop for one that never answers.
+      // The entry module took 7-12 s over Funnel for Dusk Helm (2026-11-24). This guards a frame that never answers its
+      // handshake; after it, the load watchdog and stall timers allow LOAD_SILENCE_MS without progress.
       readyTimeoutMs: 30_000,
       onSystemButton: (button, input) => {
         if (disposed) return;
