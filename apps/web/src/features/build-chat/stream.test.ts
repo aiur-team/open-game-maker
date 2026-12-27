@@ -16,12 +16,32 @@ function message(id: string, text: string): StreamedChatMessage {
 describe('chat stream state', () => {
   afterEach(() => vi.useRealTimers());
 
-  // Ids are random, so sorting by them would put a reply above its question.
-  it('keeps the order rows arrived in and replaces a resent message where it stands', () => {
+  const at = (sequence: number, row: StreamedChatMessage) => ({ ...row, sequence });
+  const rows = (...incoming: StreamedChatMessage[]) => incoming.reduce(reduceMessages, [] as StreamedChatMessage[]);
+  const ids = (...incoming: StreamedChatMessage[]) => rows(...incoming).map(({ id }) => id);
+
+  // Ids are random, and the answer to a send can overtake the stream, so only the stream's number orders rows.
+  it('orders rows by their number and keeps a row without one at the end until it gets one', () => {
+    const sent = { ...message('m_b', 'question'), actor: 'creator' as const };
+    const line = at(1, message('m_c', 'said before the question'));
+    expect(ids(sent, line)).toEqual(['m_c', 'm_b']);
+    expect(ids(sent, line, at(2, sent), at(3, message('m_a', 'reply')))).toEqual(['m_c', 'm_b', 'm_a']);
+    expect(ids(at(2, sent), line)).toEqual(['m_c', 'm_b']);
+  });
+
+  it('keeps one row, with its first number, for a message that is sent again', () => {
     const question = message('m_b', 'question');
-    const reply = message('m_a', 'reply');
-    const resent = { ...question, text: 'question, as stored' };
-    expect([question, reply, resent].reduce(reduceMessages, [] as StreamedChatMessage[])).toEqual([resent, reply]);
+    const reply = at(2, message('m_a', 'reply'));
+    const stored = { ...question, text: 'question, as stored' };
+    expect(rows(at(1, question), reply, at(3, stored))).toEqual([at(1, stored), reply]);
+    expect(rows(at(1, question), reply, stored)).toEqual([at(1, stored), reply]);
+  });
+
+  it('places a command that was numbered anew by its time', () => {
+    const line = (sequence: number, id: string, minute: number) =>
+      at(sequence, { ...message(id, id), at: `2026-11-01T09:0${minute}:00Z` });
+    const answered = { ...line(9, 'card', 1), command: {} as NonNullable<StreamedChatMessage['command']> };
+    expect(ids(line(1, 'first', 0), line(2, 'later', 2), answered)).toEqual(['first', 'card', 'later']);
   });
 
   it('reconciles an opening message even after slow admission', () => {
@@ -79,6 +99,16 @@ describe('chat stream state', () => {
     expect(makeEventSource).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(1);
     expect(makeEventSource).toHaveBeenNthCalledWith(3, chatStreamUrl('j_1', 3));
+    stop();
+  });
+
+  it('gives each row its own stream number', () => {
+    const received = vi.fn();
+    let source!: FakeEventSource;
+    const stop = subscribeChat('j_1', 0, received, (url) => (source = new FakeEventSource(url)) as never);
+    source.message(message('m_a', 'later'), '7');
+    source.message(message('m_b', 'earlier'), '5');
+    expect(received.mock.calls.map((call) => call[0].sequence)).toEqual([7, 5]);
     stop();
   });
 

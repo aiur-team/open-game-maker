@@ -83,6 +83,7 @@ describe('useScopeSession', () => {
           actor: 'agent',
           kind: 'command',
           command,
+          sequence: 2,
         },
         true,
       );
@@ -94,6 +95,7 @@ describe('useScopeSession', () => {
           actor: 'creator',
           kind: 'text',
           text: 'Let us fight goblins after dark.',
+          sequence: 1,
         },
         true,
       );
@@ -112,6 +114,28 @@ describe('useScopeSession', () => {
         },
       ]),
     );
+  });
+
+  it('keeps a message still waiting for the server at the end, whatever its clock says', async () => {
+    const transport = fakeTransport();
+    const row = { job_id: 'j_1', actor: 'agent', kind: 'text' } as const;
+    vi.mocked(transport.subscribe).mockImplementation((_jobId, onMessage) => {
+      onMessage({ ...row, id: 'greeting', at: '2026-11-02T06:59:00.000Z', text: 'Hello.', sequence: 1 }, true);
+      return vi.fn();
+    });
+    const { result } = renderHook(() => useScopeSession('new-draft', choices, transport));
+    await waitFor(() => expect(result.current.turns).toHaveLength(1));
+    act(() =>
+      result.current.addMessage({
+        ...row,
+        id: 'optimistic-1',
+        at: '2026-11-02T06:00:00.000Z',
+        actor: 'creator',
+        text: 'A slow clock.',
+        optimistic: true,
+      }),
+    );
+    expect(result.current.turns.map(({ text }) => text)).toEqual(['Hello.', 'A slow clock.']);
   });
 
   it('keeps consecutive assistant replies with the same timestamp in stream order', async () => {
