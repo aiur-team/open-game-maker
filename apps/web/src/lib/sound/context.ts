@@ -29,7 +29,7 @@ let volume = Number(readStored(VOLUME_KEY) ?? 1);
 if (!Number.isFinite(volume)) volume = 1;
 
 // Fades everything out before a hide suspends the context and back in after the show resumes it (#4375).
-const output = node(ctx.destination, 1);
+export const output = node(ctx.destination, 1);
 export const master = node(output, muted ? 0 : volume);
 const mix = readMix();
 export const musicBus = node(master, 0.5 * mix.music);
@@ -170,7 +170,12 @@ const hide = () => {
 const show = () => {
   if (document.hidden) return;
   clearTimeout(hiding);
-  ramp(output, 1, SHOW_FADE_S);
+  // From silence when suspended: a pagehide suspends at once, with the audio clock stopped before the fade-out ran.
+  if (ctx.state !== 'running') {
+    output.gain.cancelScheduledValues(ctx.currentTime);
+    output.gain.setValueAtTime(0, ctx.currentTime);
+  }
+  output.gain.setTargetAtTime(1, ctx.currentTime, SHOW_FADE_S / 4);
   ctx.resume().then(notify, () => {});
 };
 document.addEventListener('visibilitychange', () => (document.hidden ? hide() : show()));

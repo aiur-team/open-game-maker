@@ -99,6 +99,7 @@ describe('sound while the page is hidden', () => {
     document.dispatchEvent(new Event('visibilitychange'));
   };
   // The last gain before the speakers: everything the app plays (its music, effects and a game's mirrored sound).
+  afterEach(() => vi.useRealTimers());
   const output = (ctx: FakeAudioContext) =>
     ctx.gains.find((g) => g.connect.mock.calls.some(([to]) => to === ctx.destination))!;
 
@@ -115,8 +116,9 @@ describe('sound while the page is hidden', () => {
     const [down] = out.gain.setTargetAtTime.mock.calls.at(-1)!;
     expect(down).toBe(0);
     expect(out.gain.setTargetAtTime.mock.calls.at(-1)![2]).toBeLessThanOrEqual(0.02);
+    await vi.advanceTimersByTimeAsync(60);
     expect(ctx.suspend).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(40);
     expect(ctx.suspend).toHaveBeenCalledOnce();
     expect(ctx.state).toBe('suspended');
 
@@ -128,7 +130,21 @@ describe('sound while the page is hidden', () => {
     const [up, , tau] = out.gain.setTargetAtTime.mock.calls.at(-1)!;
     expect(up).toBe(1);
     expect(tau).toBeGreaterThanOrEqual(0.05);
-    vi.useRealTimers();
+    // It comes back from silence, not from the level the hide froze.
+    expect(out.gain.setValueAtTime).toHaveBeenLastCalledWith(0, ctx.currentTime);
+  });
+
+  it("plays a game's sound through the same fade, past the app's volume", async () => {
+    const { ctx } = await loadSound();
+    const { appAudioOutput } = await import('../../features/editor/app-audio-output');
+    const { master } = await import('./context');
+
+    const { destination } = appAudioOutput(document.createElement('div'), null, undefined);
+
+    expect(destination).toBe(output(ctx));
+    expect(destination).not.toBe(master);
+    // The app's own sound reaches the same fade through its volume.
+    expect(master.connect).toHaveBeenCalledWith(destination);
   });
 
   it('does not suspend when the page shows again before the fade-out ends', async () => {
@@ -143,7 +159,6 @@ describe('sound while the page is hidden', () => {
 
     expect(ctx.suspend).not.toHaveBeenCalled();
     expect(ctx.state).toBe('running');
-    vi.useRealTimers();
   });
 });
 
