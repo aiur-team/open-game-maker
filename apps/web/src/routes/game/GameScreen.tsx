@@ -1364,8 +1364,7 @@ export function GameScreen({
     isolatedFrame,
     freezeSaveScope,
   ]);
-  /* Loading music (#1668): the game's own loading track, or the title music, plays while the game loads. Where the app
-     plays the game's sound (iPhone, iPad) it crossfades into its first sound; else it fades out once the game shows. */
+  /* The app's music plays while the game loads (#1668) and in Edit, and gives way to a game that plays. */
   const firstFrame = frameState.firstFrame && (!playtestHead || selectedSceneStatus === 'loaded');
   const gameShown = frameState.load?.done === true && firstFrame === true;
   useGameHandoff({
@@ -1380,6 +1379,7 @@ export function GameScreen({
     accessPending,
     accessFailed,
     mode,
+    editorPlaying: previewPlaying,
     gameAudioStarted: audioStartedAttempt === frameAttempt || pageAlone,
     loadingMusicUrl: (game.data ?? listedGame)?.loadingMusicUrl ?? null,
   });
