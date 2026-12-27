@@ -9,6 +9,8 @@ export interface Mp3Index {
   start: number;
   /** Samples of music per channel. */
   length: number;
+  /** Audio frames in the whole file, also when only its first bytes were indexed. */
+  frames: number;
 }
 
 const RATES = [44_100, 48_000, 32_000];
@@ -45,14 +47,19 @@ function frameAt(bytes: Uint8Array, at: number): Frame | null {
 const ascii = (bytes: Uint8Array, at: number, length: number) =>
   String.fromCharCode(...bytes.subarray(at, at + length));
 
-function skipId3(bytes: Uint8Array): number {
-  if (ascii(bytes, 0, 3) !== 'ID3') return 0;
+/** Where an ID3v2 tag at the start ends (0 without one). */
+export function skipId3(bytes: Uint8Array): number {
+  if (bytes.length < 10 || ascii(bytes, 0, 3) !== 'ID3') return 0;
   const size = [6, 7, 8, 9].reduce((sum, at) => sum * 128 + (bytes[at]! & 0x7f), 0);
   return size + 10 + (bytes[5]! & 0x10 ? 10 : 0);
 }
 
-/** Null for anything but a clean MP3 with one format from its first frame to its last: decode that whole. */
-export function indexMp3(data: ArrayBuffer): Mp3Index | null {
+/**
+ * Null for anything but a clean MP3 with one format from its first frame to its last: decode that whole. When `partial`,
+ * data is the first bytes of a longer file: its frames are indexed as far as they go, and its length is the one its
+ * tag names (null without one).
+ */
+export function indexMp3(data: ArrayBuffer, partial = false): Mp3Index | null {
   const bytes = new Uint8Array(data);
   let at = skipId3(bytes);
   const first = frameAt(bytes, at);
@@ -64,8 +71,10 @@ export function indexMp3(data: ArrayBuffer): Mp3Index | null {
   const tag = at + 4 + (mpeg1 ? (channels === 1 ? 17 : 32) : channels === 1 ? 9 : 17);
   let delay = 0;
   let padding = 0;
+  let named = 0;
   if (['Xing', 'Info'].includes(ascii(bytes, tag, 4))) {
     const flags = bytes[tag + 7]!;
+    if (flags & 1) named = new DataView(data).getUint32(tag + 8);
     const lame = tag + 8 + (flags & 1 ? 4 : 0) + (flags & 2 ? 4 : 0) + (flags & 4 ? 100 : 0) + (flags & 8 ? 4 : 0);
     if (/^La[mv]/iu.test(ascii(bytes, lame, 3))) {
       const packed = (bytes[lame + 21]! << 16) | (bytes[lame + 22]! << 8) | bytes[lame + 23]!;
@@ -84,9 +93,11 @@ export function indexMp3(data: ArrayBuffer): Mp3Index | null {
     offsets.push(at);
   }
   // What follows the last frame is a tag of a few hundred bytes. More means that the index lost its way.
-  if (offsets.length < 2 || (bytes.length - at > 4096 && ascii(bytes, at, 4) !== 'APET')) return null;
+  if (offsets.length < 2 || (!partial && bytes.length - at > 4096 && ascii(bytes, at, 4) !== 'APET')) return null;
+  if (partial && !named) return null;
+  const frames = partial ? named : offsets.length - 1;
   const start = delay ? delay + DECODER_DELAY : 0;
-  const length = (offsets.length - 1) * samplesPerFrame - (delay ? delay + padding : 0);
+  const length = frames * samplesPerFrame - (delay ? delay + padding : 0);
   if (length <= 0) return null;
-  return { sampleRate, channels, samplesPerFrame, offsets: Uint32Array.from(offsets), start, length };
+  return { sampleRate, channels, samplesPerFrame, offsets: Uint32Array.from(offsets), start, length, frames };
 }

@@ -1,5 +1,7 @@
 import { indexMp3, type Mp3Index } from './mp3.js';
 
+export { skipId3 as id3Length } from './mp3.js';
+
 /*
  * A long track, decoded a piece at a time ahead of the playhead. Decoded whole, a 340 s track takes 130 MB, up to four
  * times over on iPhone, where the app plays the game's sound from its own copy, and nothing is heard until all of it is
@@ -14,6 +16,8 @@ const PIECE_SECONDS = 12;
 /** Decode the next piece while at least this much is still to be heard. */
 const AHEAD_SECONDS = 12;
 const TICK_MS = 500;
+/** The longest wait before a failed piece is tried again. */
+const MAX_RETRY_MS = 8000;
 /** Frames decoded before a piece (bit reservoir, overlap and filter all settle) and after it. */
 const LEAD_FRAMES = 12;
 const TAIL_FRAMES = 2;
@@ -44,13 +48,24 @@ export function streamStartTime(context: BaseAudioContext): number {
   return context.currentTime + (mirrored ? MIRRORED_START_LEAD : START_LEAD);
 }
 
+/** Bytes `from` to `to` (exclusive) of the file. */
+export type ReadRange = (from: number, to: number) => Promise<ArrayBuffer>;
+
 export class MusicStream {
   readonly duration: number;
+  /** The file's bytes so far, from its start: all of it unless it is read as it plays. */
+  private bytes: ArrayBuffer;
+  private index: Mp3Index;
+  private reading: Promise<void> = Promise.resolve();
 
   private constructor(
-    private readonly bytes: ArrayBuffer,
-    private readonly index: Mp3Index,
+    bytes: ArrayBuffer,
+    index: Mp3Index,
+    private readonly total = bytes.byteLength,
+    private readonly read?: ReadRange,
   ) {
+    this.bytes = bytes;
+    this.index = index;
     this.duration = index.length / index.sampleRate;
   }
 
@@ -58,6 +73,45 @@ export class MusicStream {
   static open(bytes: ArrayBuffer): MusicStream | null {
     const index = indexMp3(bytes);
     return index && index.length / index.sampleRate >= MIN_SECONDS ? new MusicStream(bytes, index) : null;
+  }
+
+  /**
+   * A long track of `total` bytes from its first bytes (`head`), the rest read as the playhead nears it, so that the
+   * track takes no more of a slow line than it plays. Null as open() is, and for a file whose tag names no frame count.
+   */
+  static openRanged(head: ArrayBuffer, total: number, read: ReadRange): MusicStream | null {
+    if (head.byteLength >= total) return MusicStream.open(head);
+    const index = indexMp3(head, true);
+    return index && index.length / index.sampleRate >= MIN_SECONDS ? new MusicStream(head, index, total, read) : null;
+  }
+
+  /** Reads on until frame `last` has all of its bytes, one read at a time for every voice. */
+  private have(last: number): Promise<void> {
+    // A failed read fails its piece only: the next one tries again.
+    this.reading = this.reading
+      .catch(() => {})
+      .then(async () => {
+        while (this.read && this.index.offsets.length - 1 < last && this.bytes.byteLength < this.total) {
+          const { offsets } = this.index;
+          const known = offsets.length - 1;
+          const perFrame = (offsets[known]! - offsets[0]!) / known;
+          const from = this.bytes.byteLength;
+          const to = Math.min(this.total, Math.ceil(from + (last - known + LEAD_FRAMES) * perFrame));
+          const part = await this.read(from, to);
+          if (part.byteLength !== to - from)
+            throw new Error(`audio stream: asked for ${to - from} bytes, got ${part.byteLength}`);
+          const more = new Uint8Array(to);
+          more.set(new Uint8Array(this.bytes));
+          more.set(new Uint8Array(part), from);
+          // Indexed as a part even when it is all: its length stays the one its tag named, and a long tag at its end is
+          // no reason to lose it now that it plays.
+          const index = indexMp3(more.buffer, true);
+          if (!index) throw new Error('audio stream: the rest of the file is not the MP3 its start was');
+          this.bytes = more.buffer;
+          this.index = index;
+        }
+      });
+    return this.reading;
   }
 
   /** Decode the first piece, so that the start can be timed. Rejects when the browser cannot decode it. */
@@ -69,16 +123,18 @@ export class MusicStream {
 
   /** Samples `from` to `to` of the track at the context's rate, in new arrays. */
   async decode(context: BaseAudioContext, from: number, to: number): Promise<Float32Array<ArrayBuffer>[]> {
-    const { sampleRate, samplesPerFrame, offsets, start } = this.index;
+    const { sampleRate, samplesPerFrame, start, frames } = this.index;
     const ratio = context.sampleRate / sampleRate;
-    const frames = offsets.length - 1;
     // Each piece is resampled on its own, from its first frame. Pieces share one sample grid only if they begin a whole
     // number of grid periods apart: 49 frames from 44.1 to 48 kHz. Off the grid a piece is a fraction of a sample out.
     const rate = context.sampleRate;
     const grid = Number.isInteger(rate) ? sampleRate / gcd(samplesPerFrame * rate, sampleRate) : 1;
     const lead = Math.floor((start + from / ratio) / samplesPerFrame) - LEAD_FRAMES;
     const first = Math.max(0, Math.floor(lead / grid) * grid);
-    const last = Math.min(frames, Math.ceil((start + to / ratio) / samplesPerFrame) + TAIL_FRAMES);
+    await this.have(Math.min(frames, Math.ceil((start + to / ratio) / samplesPerFrame) + TAIL_FRAMES));
+    // A tag may name more frames than the file has.
+    const { offsets } = this.index;
+    const last = Math.min(offsets.length - 1, Math.ceil((start + to / ratio) / samplesPerFrame) + TAIL_FRAMES);
     const decoded = await context.decodeAudioData(this.bytes.slice(offsets[first]!, offsets[last]!));
     // Counted from the start, every piece rounds alike. A decoder may drop the first frames, whose predecessors are
     // missing: then count from the end, as the two counts differ by whole frames rather than a rounding.
@@ -114,6 +170,7 @@ class Voice implements StreamVoice {
   private origin = 0;
   private scheduled = 0;
   private stopAt = Infinity;
+  private failures = 0;
 
   constructor(
     private readonly stream: MusicStream,
@@ -160,11 +217,14 @@ class Voice implements StreamVoice {
         const piece = await this.decode(PIECE_SECONDS).catch((error: unknown) => console.warn('audio stream', error));
         if (this.context.currentTime >= this.stopAt) return;
         if (piece) {
+          this.failures = 0;
           this.play(piece);
           continue;
         }
+        this.failures += 1;
       }
-      this.timer = setTimeout(() => void this.pump(), TICK_MS);
+      // A piece that fails (a read of a ranged track, #4416) is tried again less and less often.
+      this.timer = setTimeout(() => void this.pump(), Math.min(TICK_MS * 2 ** this.failures, MAX_RETRY_MS));
       return;
     }
   }
