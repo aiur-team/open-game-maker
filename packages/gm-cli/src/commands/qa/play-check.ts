@@ -743,7 +743,8 @@ async function runViewport(
           input === 'key' ? `hold ${key} 800 ms` : input === 'tap' ? 'tap gameplay' : `${dpad ? 'd-pad' : input} right`,
         );
         const inputChange = (observation.inputChange = await changedShare(idle, moved, exclude, area));
-        const inputTravel = (observation.inputTravel = await burstTravel(walk, exclude, area));
+        const { travel: inputTravel, sweep } = await burstTravel(walk, exclude, area);
+        [observation.inputTravel, observation.scrolled] = [inputTravel, sweep >= 0.5 && baseline.idleSweep < 0.5];
         observation.stateChange = afterState ? stateInputChange(idleStates, afterState) : null;
         progress(
           `${input}: idle ${idleChange.toFixed(3)} (peak ${idlePeak.toFixed(3)}, travel ${idleTravel.toFixed(1)}${baseline.still ? '' : ', never still'}), input ${inputChange.toFixed(3)} (travel ${inputTravel.toFixed(1)}), state ${JSON.stringify(observation.stateChange ?? null)}`,

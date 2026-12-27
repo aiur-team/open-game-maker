@@ -73,8 +73,9 @@ async function play(before: Buffer[], idleFrame: () => Promise<Buffer>, walk: Bu
     restless: !baseline.still,
     idleTravel: baseline.idleTravel,
     inputChange: await changedShare(baseline.idle, walk[0]!, [], baseline.area),
-    inputTravel: await burstTravel(walk, [], baseline.area),
   };
+  const { travel, sweep } = await burstTravel(walk, [], baseline.area);
+  [measured.inputTravel, measured.scrolled] = [travel, sweep >= 0.5 && baseline.idleSweep < 0.5];
   return { baseline, measured, judged: verdict(measured) };
 }
 
@@ -115,6 +116,26 @@ describe('qa play-check movement (#4382)', () => {
     ]);
   });
 
+  // A camera that follows the player scrolls the whole view while the stick is held: that is movement, not a flash.
+  it('passes a camera scrolling the whole view with the stick', async () => {
+    const colours = ['#3a2a20', '#d8c8a0', '#5a8a3a', '#a03030'];
+    const view = (offset: number) =>
+      sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: '#000000' } })
+        .composite(
+          Array.from({ length: 16 }, (_, column) => ({
+            input: { create: { width: 16, height: SIZE, channels: 3 as const, background: colours[column % 4]! } },
+            left: column * 16 - offset,
+            top: 0,
+          })).filter(({ left }) => left >= 0 && left + 16 <= SIZE),
+        )
+        .png()
+        .toBuffer();
+    const scrolling = await Promise.all(Array.from({ length: 6 }, (_, step) => view(16 + 16 * step)));
+    const { measured, judged } = await play([], () => view(0), scrolling);
+    expect(measured.inputChange).toBeGreaterThanOrEqual(0.95);
+    expect(judged.failures).toEqual([]);
+  });
+
   it('passes a hero of about 1% of the frame next to a flickering torch', async () => {
     const { measured, judged } = await play([], flickering(), await walking());
     expect(judged.failures).toEqual([]);
@@ -139,7 +160,9 @@ describe('qa play-check movement (#4382)', () => {
     expect(baseline.idleTravel).toBeGreaterThan(0);
     expect(judged.failures).toHaveLength(1);
   });
+});
 
+describe('qa play-check picture noise (#4382)', () => {
   // RestoreBound's camera settles by a pixel or less now and then while idle: every edge in the room changes a little.
   it('does not count the whole room nudged by a pixel or less', async () => {
     const stripes = await sharp({ create: { width: SIZE * 4, height: SIZE * 4, channels: 3, background: '#000000' } })

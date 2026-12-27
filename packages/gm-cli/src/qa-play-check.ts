@@ -55,6 +55,8 @@ export type PlayObservation = {
   /** Thumbnail cells a compact patch of change travelled between the input's two windows, and in the last idle ones. */
   inputTravel?: number;
   idleTravel?: number;
+  /** The whole picture kept changing through the input's shots but not the idle ones: a camera following the player. */
+  scrolled?: boolean;
   /** The frame was still changing by `SETTLED_CHANGE` or more when the input was tried: no movement verdict. */
   unsettled?: boolean;
   /** The game's own state across the input, against its idle samples (#2143); null when the game reports none. */
@@ -298,7 +300,7 @@ export function judgePlay(
     const travel = observation.inputTravel ? `, patch moved ${observation.inputTravel.toFixed(1)} cells` : '';
     const measured = `idle ${share(observation.idleChange)}${peak}${restless}, input ${share(observation.inputChange)}${travel}${stateLine}`;
     const maxIdleChange = Math.max(observation.idleChange, observation.idlePeak ?? 0);
-    const flash = observation.inputChange >= EVERYWHERE;
+    const flash = observation.inputChange >= EVERYWHERE && !observation.scrolled;
     // A sprite that walks while idle (another character) would travel without the input too.
     const travelled = (observation.inputTravel ?? 0) >= MIN_TRAVEL && (observation.idleTravel ?? 0) < MIN_TRAVEL;
     const smallMoveOverIdle =

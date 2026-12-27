@@ -40,9 +40,9 @@ async function stillPicture(
   return { last, still: stillFor >= stillMs };
 }
 
-/** `count` shots `gapMs` apart, for `burstTravel`. */
+/** `count` shots, each `gapMs` after the last, for `burstTravel`. */
 export async function burst(shot: Shot, wait: Wait, count = 10, gapMs = 100): Promise<Buffer[]> {
-  const shots = [await shot()];
+  const shots: Buffer[] = [];
   while (shots.length < count) {
     await wait(gapMs);
     shots.push(await shot());
@@ -54,7 +54,8 @@ export async function burst(shot: Shot, wait: Wait, count = 10, gapMs = 100): Pr
  * How far, in thumbnail cells, a compact patch of change kept travelling one way over a burst of shots: a sprite
  * walking, however small (#4382). Each window between two shots with such a patch gives its centre; a window with
  * none (nothing changed, or the whole scene did: a lightning flash, a fade) is skipped. Two steps of the centre in a
- * row that agree in direction count, so one shake of the camera does not. 0 when no two steps agree.
+ * row that agree in direction count, so one shake of the camera does not; `travel` is 0 when no two steps agree.
+ * `sweep` is the share of windows where more than `PATCH_MAX` changed: near 1 for a camera scrolling all along.
  */
 export async function burstTravel(shots: readonly Buffer[], exclude: readonly FrameRect[], area: FrameRect) {
   const windows = await Promise.all(
@@ -73,7 +74,8 @@ export async function burstTravel(shots: readonly Buffer[], exclude: readonly Fr
     const [[ax, ay], [bx, by]] = [steps[index - 1]!, steps[index]!];
     if (ax! * bx! + ay! * by! > 0) travel = Math.max(travel, Math.min(Math.hypot(ax!, ay!), Math.hypot(bx!, by!)));
   }
-  return travel;
+  const swept = windows.filter(({ cells, counted }) => cells.length > PATCH_MAX * counted).length;
+  return { travel, sweep: windows.length ? swept / windows.length : 0 };
 }
 
 /**
@@ -81,9 +83,9 @@ export async function burstTravel(shots: readonly Buffer[], exclude: readonly Fr
  * change is under `SETTLED_CHANGE`, so a loading screen that gives way to the game during the wait is not taken for
  * the game idling (#2036). After `tries` pairs it returns the last one with `settled: false`. A settled frame is then
  * watched for `peakWindows` more waits: `idlePeak` is the most any window changed, so a periodic change (a piece
- * dropping, an animation) one window missed is still counted (#2131). A last `burst` gives `idleTravel`, how far a
- * patch travelled with no input (another character walking). `idle` is its last shot and `idleChange` the window
- * before it.
+ * dropping, an animation) one window missed is still counted (#2131). A last `burst` gives `idleTravel` and
+ * `idleSweep` (see `burstTravel`) with no input: another character walking, a scene that scrolls by itself. `idle` is
+ * its last shot, the one just before the input; `idleChange` is the last `waitMs` window.
  */
 export async function settledBaseline(
   shot: Shot,
@@ -97,6 +99,7 @@ export async function settledBaseline(
   idleChange: number;
   idlePeak: number;
   idleTravel: number;
+  idleSweep: number;
   settled: boolean;
   still: boolean;
 }> {
@@ -121,9 +124,19 @@ export async function settledBaseline(
       idlePeak = Math.max(idlePeak, lastChange);
       last = next;
     }
-    const shots = settled ? await burst(shot, wait) : [last];
-    const idleTravel = await burstTravel([last, ...shots], exclude, area);
+    const shots = await burst(shot, wait);
+    const { travel: idleTravel, sweep: idleSweep } = await burstTravel([last, ...shots], exclude, area);
     const still = start?.still ?? true;
-    return { before, idle: shots.at(-1)!, area, idleChange: lastChange, idlePeak, idleTravel, settled, still };
+    return {
+      before,
+      idle: shots.at(-1)!,
+      area,
+      idleChange: lastChange,
+      idlePeak,
+      idleTravel,
+      idleSweep,
+      settled,
+      still,
+    };
   }
 }

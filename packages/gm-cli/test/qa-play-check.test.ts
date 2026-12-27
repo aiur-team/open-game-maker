@@ -505,7 +505,7 @@ describe('qa play-check frames', () => {
         [],
         { tries: 3, stillMs: 0 },
       );
-      expect(index).toBe(4);
+      expect(index).toBe(14); // 4 for the baseline, 10 for the idle burst
       expect(baseline.settled).toBe(false);
       const verdict = judgePlay(
         played({ idleChange: baseline.idleChange, inputChange: baseline.idleChange, unsettled: !baseline.settled }),
