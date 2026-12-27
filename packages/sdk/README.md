@@ -14,6 +14,13 @@ When `host.capabilities.has('host.runOptions')`, call `await host.runOptions?.({
 on Play, after the chosen values reach `host.settings.onChange`, and false when the player backs out. Hold the run until
 it resolves. Without the capability it resolves false at once: show the game's own options screen instead.
 
+## Isometric maps
+
+`@gm/sdk/iso` holds the isometric grid (128x64 diamonds, pieces drawn in four facings): `IsoMap` for Tiled maps,
+`TerrainMap` for ground transitions, `assemblyMap` with `boundary` and `buildingLayout` for runs and buildings, and scene
+documents (`isoSceneAdapter`, `isoMapToScene`, `sceneToIsoMap`, `sceneDrawList`). It names no pack: a pack adapter adds
+its measured facts and passes its own id as `packAdapter`.
+
 ## Editor asset slots
 
 Games may declare a control with `widget: { kind: 'asset', assetKind: 'animation' | 'music' | 'sfx' }`.

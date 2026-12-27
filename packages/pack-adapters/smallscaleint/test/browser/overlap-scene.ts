@@ -1,8 +1,7 @@
 import type { AssetLoader } from '@gm/sdk/assets';
 import Phaser from 'phaser';
 
-import { assemblyMap } from '../../src/assembly-map.js';
-import { IsoMap } from '../../src/map.js';
+import { assemblyMap, IsoMap } from '../../src/index.js';
 
 class Fixture extends Phaser.Scene {
   create() {

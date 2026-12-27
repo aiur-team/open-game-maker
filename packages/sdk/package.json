@@ -64,6 +64,10 @@
       "types": "./dist/input/index.d.ts",
       "import": "./dist/input/index.js"
     },
+    "./iso": {
+      "types": "./dist/iso/index.d.ts",
+      "import": "./dist/iso/index.js"
+    },
     "./mini": {
       "types": "./dist/mini/index.d.ts",
       "import": "./dist/mini/index.js"

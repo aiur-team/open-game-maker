@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 
-import { assemblyMap } from '../src/assembly-map.js';
+import { assemblyMap } from '@gm/sdk/iso';
 import { stoneShell } from '../src/assembly-shell.js';
-import { IsoMap } from '../src/map.js';
+import { IsoMap } from '@gm/sdk/iso';
 
 it('preserves stone shell edges and a traversable inspected doorway', () => {
   const cells = Array.from({ length: 6 }, (_, i) => ({ x: i % 3, y: Math.floor(i / 3) }));

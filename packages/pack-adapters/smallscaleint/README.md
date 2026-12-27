@@ -1,7 +1,8 @@
 # @gm/pack-smallscaleint
 
 Adapter for the SmallScaleInt isometric 2D set (Phaser). It reads layout from the asset manifest's `meta.sprite`
-through `@gm/sdk/assets`, never from pack files, and ships no asset bytes.
+through `@gm/sdk/assets`, never from pack files, and ships no asset bytes. The grid itself (maps, terrain, scene
+documents, assembly) is `@gm/sdk/iso`; this package re-exports it with its own measured facts and pack id.
 
 ## Binds
 
