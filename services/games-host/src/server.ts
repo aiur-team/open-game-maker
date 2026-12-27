@@ -163,10 +163,12 @@ export function createApp(options: GamesHostOptions): Hono {
         );
     }
     /* /a/ too: an opaque-origin draft frame fetches shared-blob URLs it builds at runtime (Goblin Cellar's manifest). */
-    if (/^\/a\//u.test(url.pathname)) context.res.headers.set('Access-Control-Allow-Origin', '*');
-    // A game's loading track: the app fetches and plays it on its own AudioContext while the game loads (#1668).
-    if (/^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(url.pathname))
+    // A game's loading track: the app fetches and plays it on its own AudioContext while the game loads (#1668), in parts
+    // whose place it reads from Content-Range (#4416).
+    if (/^\/a\/|^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(url.pathname)) {
       context.res.headers.set('Access-Control-Allow-Origin', '*');
+      context.res.headers.set('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges');
+    }
     if (/^\/(?:p|d|l)\/|^\/diag\/audio\/sandboxed\.html$/u.test(url.pathname)) {
       context.res.headers.set('Access-Control-Allow-Origin', '*');
       const policy = context.res.headers.get('Content-Security-Policy');

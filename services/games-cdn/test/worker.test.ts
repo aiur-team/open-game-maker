@@ -46,6 +46,7 @@ const bucket: Bucket = {
     const asked = /^bytes=(\d*)-(\d*)$/u.exec(options?.range?.get('range') ?? '');
     const offset = !asked ? 0 : asked[1] ? Number(asked[1]) : bytes.length - Number(asked[2]);
     const end = asked?.[1] && asked[2] ? Math.min(Number(asked[2]), bytes.length - 1) : bytes.length - 1;
+    if (offset > end) throw new Error('InvalidRange'); // R2 refuses a part past the end
     return {
       body: new Blob([bytes.subarray(offset, end + 1)]).stream(),
       size: bytes.length,
@@ -155,16 +156,25 @@ describe('games Worker (#3324)', () => {
     ]);
     expect([part.headers.get('content-length'), part.headers.get('accept-ranges')]).toEqual(['4', 'bytes']);
     expect(part.headers.get('content-type')).toBe('audio/mpeg');
+    // The app reads it from another origin, and needs the whole length from the first part.
+    expect(part.headers.get('access-control-expose-headers')).toContain('Content-Range');
     expect(await (await ask('bytes=-5')).text()).toBe('track');
     const full = await ask();
     expect([full.status, full.headers.get('content-length'), await full.text()]).toEqual([200, '22', whole]);
+    // A part past the end gets the whole file, and HEAD only the whole length.
+    const past = await ask('bytes=99-');
+    expect([past.status, past.headers.get('content-range'), await past.text()]).toEqual([200, null, whole]);
+    const head = await handle(new Request(path, { method: 'HEAD', headers: { range: 'bytes=0-1' } }), env, NOW);
+    expect([head.status, head.headers.get('content-length'), head.headers.get('content-range')]).toEqual([
+      200,
+      '22',
+      null,
+    ]);
     // The entry and the file list are never cut.
-    const entry = await handle(
-      new Request(`${ORIGIN}/g/g_private/b1/index.html?t=${token('g_private')}`, { headers: { range: 'bytes=0-1' } }),
-      env,
-      NOW,
-    );
-    expect(entry.status).toBe(200);
+    for (const name of ['index.html', 'files.json']) {
+      const url = `${ORIGIN}/g/g_private/b1/${name}?t=${token('g_private')}`;
+      expect((await handle(new Request(url, { headers: { range: 'bytes=0-1' } }), env, NOW)).status).toBe(200);
+    }
   });
 });
 

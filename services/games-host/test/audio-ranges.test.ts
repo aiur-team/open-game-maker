@@ -45,6 +45,8 @@ describe('games-host audio in parts', () => {
     expect(part.status).toBe(206);
     expect(part.headers.get('content-range')).toBe(`bytes 0-6/${whole.length}`);
     expect(part.headers.get('accept-ranges')).toBe('bytes');
+    // The app reads it from another origin, and needs the whole length from the first part.
+    expect(part.headers.get('access-control-expose-headers')).toContain('Content-Range');
     expect(await part.text()).toBe(whole.slice(0, 7));
     const rest = await host.request(path, { headers: { Range: 'bytes=7-' } });
     expect(await rest.text()).toBe(whole.slice(7));

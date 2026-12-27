@@ -123,6 +123,8 @@ const fileHeaders = (cacheControl: string): Record<string, string> => ({
   'X-Content-Type-Options': 'nosniff',
 });
 
+const EXPOSED = 'Content-Range, Content-Length, Accept-Ranges';
+
 /** Sets the length of what `object` holds, and its place in the file when the request asked for a part. */
 function setPart(headers: Headers, object: BucketObject, asked: boolean): 200 | 206 {
   const offset = object.range?.offset ?? object.size - (object.range?.suffix ?? object.size);
@@ -141,8 +143,11 @@ async function serve(
   headers: Record<string, string>,
   request?: Request,
 ): Promise<Response> {
-  const asked = !head && !!request?.headers.has('range');
-  const object = await bucket.get(key, asked ? { range: request!.headers } : undefined);
+  let asked = !head && !!request?.headers.has('range');
+  // A part that R2 cannot cut, such as one past the end, gets the whole file: a server may always ignore Range.
+  const part = asked ? await bucket.get(key, { range: request!.headers }).catch(() => undefined) : undefined;
+  if (part === undefined) asked = false;
+  const object = part === undefined ? await bucket.get(key) : part;
   if (!object) return refusal(404);
   const response = new Headers(headers);
   if (!response.has('Content-Type'))
@@ -150,14 +155,16 @@ async function serve(
   // By default Cloudflare puts scripts of its own into pages, and one changed byte fails the app's hash check.
   if (response.get('Content-Type')!.startsWith('text/html'))
     response.set('Cache-Control', `${headers['Cache-Control']}, no-transform`);
-  if (request) response.set('Accept-Ranges', 'bytes');
+  if (request) {
+    response.set('Accept-Ranges', 'bytes');
+    response.set('Access-Control-Expose-Headers', EXPOSED);
+  }
   const status = setPart(response, object, asked);
   if (head) await object.body.cancel();
   return new Response(head ? null : object.body, { status, headers: response });
 }
 
 const CARD_CACHE = 'private, max-age=31536000, immutable';
-const EXPOSED = 'Content-Range, Content-Length, Accept-Ranges';
 
 /** Browsers keep a part of a file, such as the start of a trailer, only when the answer has an `ETag`. */
 const cardHeaders = (key: string, object: BucketObject): Record<string, string> => ({
