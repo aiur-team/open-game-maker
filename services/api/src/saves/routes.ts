@@ -316,15 +316,27 @@ saves.put('/:slotId', async (c) => {
       }
       if (head) {
         let previous: ImportedSave | undefined;
+        let replacesUnreadable = false;
         if (isImportedGzip(head.payload)) {
           try {
             previous = await unpackImportedSave(await decodeImportedGzip(head.payload));
           } catch {
-            throw new HttpError(422, 'invalid_save');
+            /*
+             * Start over (#4310): the player's explicit choice names the head they saw. It is the only upload that
+             * may replace an unreadable head, and never one of another branch or of a newer save schema.
+             */
+            replacesUnreadable =
+              !!imported &&
+              reason.data !== 'migration' &&
+              migratedFromRevision === head.revision &&
+              nonnegativeHeader(c, 'if-match') === head.revision &&
+              head.branchId === branchId &&
+              head.saveSchemaVersion <= saveSchemaVersion;
+            if (!replacesUnreadable) throw new HttpError(422, 'invalid_save');
           }
         }
         const incompatible =
-          Boolean(previous) !== Boolean(imported) ||
+          (!replacesUnreadable && Boolean(previous) !== Boolean(imported)) ||
           (!!previous &&
             !!imported &&
             (head.branchId !== branchId ||

@@ -1,6 +1,13 @@
 import { apiUrl } from '../../lib/api/origin';
 import { Outbox, SaveClient } from '@gm/sdk/saves';
-import { isSaveBytes, type SaveData, type SaveListQuery, type SaveSlot } from '@ogm/contracts/browser';
+import {
+  isSaveBytes,
+  sameImportedSaveCompatibility,
+  unpackImportedSave,
+  type SaveData,
+  type SaveListQuery,
+  type SaveSlot,
+} from '@ogm/contracts/browser';
 
 import {
   getOptionalSaves,
@@ -67,6 +74,8 @@ export class PlayerSaves {
   private stopWatchingUse?: () => void;
   private manifest?: SaveManifest;
   private keepsCopies = false;
+  /** Start over from an older imported format: the first new save replaces this revision as a migration. */
+  private replaces?: number;
   private releaseId?: string;
   private readonly cloudHeads = new Map<SaveSlotId, number>();
   private readonly prepared = new Map<SaveSlotId, { save: SaveData<unknown>; revision?: number; local: boolean }>();
@@ -186,6 +195,12 @@ export class PlayerSaves {
     const client = await this.client();
     await client.keepRevision('auto', revision ?? prepared?.revision ?? this.cloudHeads.get('auto'));
     if (prepared?.local) await client.keepRecoveryCopy('auto', prepared.save);
+    /* The server refuses another format over a head it can read, and the fresh game writes the current one. */
+    const current = this.manifest?.importedSave;
+    if (current && prepared && !prepared.local && isSaveBytes(prepared.save.data)) {
+      const { compatibility } = await unpackImportedSave(prepared.save.data);
+      if (!sameImportedSaveCompatibility(compatibility, current)) this.replaces = prepared.revision;
+    }
     this.keepsCopies ||= prepared?.local === true;
   }
 
@@ -347,7 +362,9 @@ export class PlayerSaves {
         await localCheckpoint;
         return { state: 'saved_local' };
       }
-      const reason = saveReason(save);
+      const replaces = slotId === 'auto' ? this.replaces : undefined;
+      const reason = replaces === undefined ? saveReason(save) : 'migration';
+      const migratedFromRevision = replaces ?? context.migratedFromRevision;
       const result = await (
         await this.client()
       ).put(
@@ -360,11 +377,11 @@ export class PlayerSaves {
           releaseId: context.releaseId ?? this.releaseId,
           ...(reason === 'hidden' ? { hidden: true } : {}),
           ...(isSaveBytes(save.data) ? { expectedCompatibility: this.manifest!.importedSave } : {}),
-          ...(reason === 'migration' && context.migratedFromRevision !== undefined
-            ? { migratedFromRevision: context.migratedFromRevision }
-            : {}),
+          ...(reason === 'migration' && migratedFromRevision !== undefined ? { migratedFromRevision } : {}),
         },
       );
+      /* Only the first: every later save is of the current format, and a named source is never pruned. */
+      if (replaces !== undefined) this.replaces = undefined;
       // `read_only` is not a failure: the save is queued on this device while another device holds the lease.
       if (
         !acceptDurableLocal &&

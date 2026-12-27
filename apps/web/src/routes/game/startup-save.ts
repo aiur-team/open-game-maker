@@ -142,7 +142,6 @@ export function saveOptions(
   releaseAway?: () => void,
   startOver = false,
 ) {
-  let imported = false;
   return {
     startupRestore: async (manifest: GameManifest) => {
       // OGM's coming-back rule (core 3985): a game that names its run never opens paused from the host's away note;
@@ -150,7 +149,6 @@ export function saveOptions(
       if (away && comeBackOf(manifest) && document.visibilityState !== 'hidden') releaseAway?.();
       if (!manifest.saves || room.current !== undefined) return undefined;
       playerSaves?.forManifest(manifest);
-      imported = manifest.importedSave !== undefined;
       if (startOver) return undefined;
       const local = await playerSaves?.local('auto');
       if (away?.save && !manifest.importedSave) {
@@ -203,9 +201,7 @@ export function saveOptions(
     onStartupRestoreError: (error: unknown) => {
       const unreadable = unreadableSave(error);
       // A network fault is not an unreadable save: the save may be fine, so it says what it always said.
-      // ponytail: an imported game's server check refuses a new save over an unreadable bundle, so it keeps the old words.
-      if (unreadable && playerSaves && remountGame && !imported)
-        askAboutUnreadable(playerSaves, remountGame, unreadable.revision);
+      if (unreadable && playerSaves && remountGame) askAboutUnreadable(playerSaves, remountGame, unreadable.revision);
       else pushToast('Could not restore save; saving is off');
       // The game's own words may quote the save: report only why.
       onRestoreError?.(unreadable ?? error);

@@ -152,9 +152,17 @@ it('keeps the old words where it cannot offer a choice', async () => {
   options.onStartupRestoreError(new UnreadableSave('decode-failed'));
   expect(notifyState().toasts.map(({ text }) => text)).toEqual(['Could not restore save; saving is off']);
   for (const toast of notifyState().toasts) dismissToast(toast.id);
-  // An imported game cannot save over an unreadable bundle on the server, so it is not offered Start over.
-  giveBack = lendRemount(remount);
-  await options.startupRestore({ ...manifest, importedSave: {} } as GameManifest).catch(() => undefined);
-  options.onStartupRestoreError(new UnreadableSave('decode-failed'));
-  expect(notice()).toBeUndefined();
+});
+
+it('offers an imported game the same notice and both choices (#4310)', async () => {
+  const { options, playerSaves, start } = setup();
+  const imported = { ...manifest, importedSave: {} } as GameManifest;
+  await options.startupRestore(imported).catch(() => undefined);
+  options.onStartupRestoreError(new UnreadableSave('decode-failed', 7));
+  expect(notice()!.choices!.map(({ label }) => label)).toEqual(['Try again', 'Start over']);
+  expect(notifyState().toasts).toHaveLength(1);
+  choose('Start over');
+  expect(playerSaves.keepUnreadable).toHaveBeenCalledExactlyOnceWith(7);
+  await vi.waitFor(() => expect(remount).toHaveBeenCalledOnce());
+  await expect(start().startupRestore!(imported)).resolves.toBeUndefined();
 });
