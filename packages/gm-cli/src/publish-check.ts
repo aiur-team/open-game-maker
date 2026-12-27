@@ -17,6 +17,7 @@ import { commitEnvFile, missingBlocklist, missingPolicy } from './commit-env.js'
 import { printJson } from './context.js';
 import { workspaceRoot } from './outbox.js';
 import { checkCommittedSource, PublishHostUnavailable } from './publish-committed-source.js';
+import { refuseSharedLinks } from './shared-links.js';
 
 class PolicyUnavailable extends Error {}
 
@@ -214,7 +215,13 @@ function policyFileGrants(home: string, { standaloneGame, listed, instanceAudien
     : undefined;
 }
 
+/** Refuses a checkout that holds a local build of a shared package before it looks at what is committed. */
 export async function checkPublish(ctx: GmContext, slug: string, flags: Record<string, unknown>): Promise<number> {
+  refuseSharedLinks(typeof flags.checkout === 'string' ? flags.checkout : ctx.cwd);
+  return checkCommitted(ctx, slug, flags);
+}
+
+async function checkCommitted(ctx: GmContext, slug: string, flags: Record<string, unknown>): Promise<number> {
   if (flags.api || flags.keep || flags['dry-run'])
     throw new UsageError('--check cannot be combined with --api, --keep or --dry-run', 'gm help publish');
   const visibility = flags['repo-visibility'];

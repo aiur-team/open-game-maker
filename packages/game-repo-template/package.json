@@ -41,6 +41,10 @@
       "types": "./dist/instance-skills.d.ts",
       "default": "./dist/instance-skills.js"
     },
+    "./local-package": {
+      "types": "./dist/local-package.d.ts",
+      "default": "./dist/local-package.js"
+    },
     "./release-commit-map": {
       "types": "./dist/release-commit-map.d.ts",
       "default": "./dist/release-commit-map.js"

@@ -209,6 +209,23 @@ A package holds code only: a build that would pack anything but JavaScript, type
 Its `dependencies` are exact npm versions; `@gm/sdk` and other shared packages are `peerDependencies`, which the game
 must declare itself.
 
+### Try a local change
+
+```text
+gm shared link <@gm/name> --from <checkout>
+gm shared unlink
+```
+
+Run in the game's folder. `link` builds the package in a local checkout of its repository (the instance's or core) and
+puts the result where the installed copy is, so the game and every package beside it use one copy with the game's own
+engine. Run it again after each change. It writes only to `node_modules`, which git must ignore, and notes the link in
+the checkout's git folder, so no commit can hold it.
+
+Until `unlink`, `gm check`, `gm publish` (also `--check`) and `gm export` exit 2 in the whole checkout, for its other
+games too, and a worker's workspace uploads no build. A new install does not end that. `unlink` puts the pinned packages
+back and removes every game's `dist/`, which may hold the linked code. Previews such as `gm live-build` do show it, also
+those made before `unlink`. A change that needs another dependency has to be merged and pinned.
+
 ## Publish a game
 
 ```text

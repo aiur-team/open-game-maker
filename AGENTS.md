@@ -44,6 +44,19 @@ start from `skills/gm-core/SKILL.md`; the in-app agents' entry skills are `gm-ne
 Working a ticket: report your percent as [progress.md](skills/gm-core/references/progress.md) says.
 Before building anything: 1) check our skills (`gm skills search <words>`); 2) then check `skills/gm-core/references/external-resources.md` for a tool that fits; record in the workpad what you checked.
 
+## Where a new thing goes
+
+Decide this yourself, before writing it; it is never a question for the user. Take the first line that fits:
+
+1. A fact about an asset pack (sizes, clip names, licence), or a wish or setting for all games of one instance: the
+   instance's shared repository, at once.
+2. Anything written for one game (rules, story, levels, characters, tuning, or a helper that only this game uses so far):
+   that game. A helper moves to core when a second game needs it.
+3. The product itself, or a tool any installer can run, even with no asset packs: core.
+
+Split a mixed file. Pack files, keys and download links go in no repository. The folders, how to add something and how to
+try it first: [layers](docs/layers.md#core-instance-game).
+
 ## New package
 
 A package has `package.json` scripts `build: tsc -b`, `typecheck: tsc -p tsconfig.json --noEmit`, `test: vitest run`,
@@ -93,7 +106,7 @@ first, so run the same check before opening or marking ready (it calls `gh api`,
 exists, pass the ticket number as `--pr`; it only excludes that PR from the overlap scan. After editing the body,
 re-run the `PR body check` job.
 Adapter PRs add `## Promote`, naming any proposed L3→L2 or L2→L1 move with its rule-of-two evidence, or `None`.
-For `packages/pack-adapters/*`, check: themeless exports, required tunables, no gameplay/UI/content, synthetic fixtures, verified conventions, binds/leaves README, and both scaffolds green.
+A new pack adapter goes in the instance's shared repository, not here. For the copies left in `packages/pack-adapters/*`, check: themeless exports, required tunables, no gameplay/UI/content, synthetic fixtures, verified conventions, binds/leaves README, and both scaffolds green.
 
 ## Never commit
 
@@ -102,4 +115,4 @@ frozen. Agents leave Netlify publishing to the release host. See the [nightly pu
 
 Creator preferences are recorded in `preferences/`; use `gm prefs list` for applicable active entries and `gm prefs check` to find conflicts.
 
-When Kevin states a new preference, record his exact words and date in the registry with an automated check or a reason it requires review. Resolve a clear replacement with reciprocal supersession links; raise a creator decision for ambiguous conflicts with both quotes and dates, recommending the newest.
+When Kevin states a new preference, record his exact words and date in the `preferences/` of its layer (one game, all games of the instance, or how the product works) with an automated check or a reason it requires review. Resolve a clear replacement with reciprocal supersession links; raise a creator decision for ambiguous conflicts with both quotes and dates, recommending the newest.

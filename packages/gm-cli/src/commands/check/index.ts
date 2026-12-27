@@ -6,7 +6,7 @@ import type { GateResult, RunL0Options } from '@ogm/gm-verify';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { command as assetsCommand } from './assets.js';
-import { checkGameLocation } from '../../check-game-location.js';
+import { checkGameLocation, pinnedGameLocation } from '../../check-game-location.js';
 export { checkGameLocation } from '../../check-game-location.js';
 import { command as lookCommand } from '../look/check.js';
 import { gameDir, gameMetadataDir, rethrowAmbiguousGame, workspaceRoot } from '../../outbox.js';
@@ -277,7 +277,7 @@ export const command: GmCommand = {
     const lane = flags.lane as string | undefined;
     if (lane !== undefined && !['creative', 'clone'].includes(lane))
       throw new UsageError(`invalid ticket lane "${lane}"`, 'use --lane creative|clone');
-    const { checkDir, game, standalone } = checkGameLocation(ctx.cwd);
+    const { checkDir, game, standalone } = pinnedGameLocation(ctx.cwd);
     const verify = await import('@ogm/gm-verify');
     const gate = await withApprovedState(ctx, game, verify.runL0(checkDir), flags.base as string | undefined);
 
