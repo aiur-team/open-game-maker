@@ -72,11 +72,17 @@ export class MusicStream {
     const { sampleRate, samplesPerFrame, offsets, start } = this.index;
     const ratio = context.sampleRate / sampleRate;
     const frames = offsets.length - 1;
-    const first = Math.max(0, Math.floor((start + from / ratio) / samplesPerFrame) - LEAD_FRAMES);
+    // Each piece is resampled on its own, from its first frame. Pieces share one sample grid only if they begin a whole
+    // number of grid periods apart: 49 frames from 44.1 to 48 kHz. Off the grid a piece is a fraction of a sample out.
+    const grid = sampleRate / gcd(samplesPerFrame * context.sampleRate, sampleRate);
+    const lead = Math.floor((start + from / ratio) / samplesPerFrame) - LEAD_FRAMES;
+    const first = Math.max(0, Math.floor(lead / grid) * grid);
     const last = Math.min(frames, Math.ceil((start + to / ratio) / samplesPerFrame) + TAIL_FRAMES);
     const decoded = await context.decodeAudioData(this.bytes.slice(offsets[first]!, offsets[last]!));
-    // Count from the end: a decoder may drop the first frames, whose predecessors are missing.
-    const skip = Math.round(decoded.length - (last * samplesPerFrame - start) * ratio + from);
+    // A decoder may drop the first frames, whose predecessors are missing. Counted from the start, every piece rounds alike.
+    const frame = samplesPerFrame * ratio;
+    const dropped = Math.max(0, Math.round(((last - first) * frame - decoded.length) / frame));
+    const skip = Math.round((start - (first + dropped) * samplesPerFrame) * ratio + from);
     return Array.from({ length: decoded.numberOfChannels }, (_, channel) => {
       const samples = new Float32Array(to - from);
       const begin = Math.max(0, skip);
@@ -201,4 +207,8 @@ class Voice implements StreamVoice {
 function fade(samples: Float32Array, fadeIn: number, fadeOut: number): void {
   for (let i = 0; i < fadeIn && i < samples.length; i += 1) samples[i]! *= i / fadeIn;
   for (let i = 0; i < fadeOut && i < samples.length; i += 1) samples[samples.length - fadeOut + i]! *= 1 - i / fadeOut;
+}
+
+function gcd(a: number, b: number): number {
+  return b ? gcd(b, a % b) : a;
 }
