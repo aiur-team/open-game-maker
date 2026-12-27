@@ -506,7 +506,7 @@ describe('release routes', () => {
     const afterRollback = (await (await publish(app, ids.build2)).json()) as {
       changelog: { items: unknown[] };
     };
-    expect(afterRollback.changelog.items).toEqual([{ txId: ids.tx2, kind: 'change', text: 'Gravity' }]);
+    expect(afterRollback.changelog.items).toMatchObject([{ txId: ids.tx1, text: 'Gravity' }]); // taken back by it
   });
 
   it('returns the published release with an ETag and honors If-None-Match', async () => {

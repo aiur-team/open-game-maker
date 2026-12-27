@@ -6,7 +6,8 @@ import './glass-dev-panel.css';
 
 type DevPanelActionsProps = {
   onRevert(): void;
-  onSave(): void;
+  /** Left out, there is no save button. */
+  onSave?(): void;
   revertDisabled?: boolean;
   saveDisabled?: boolean;
   saveDisabledReason?: string;
@@ -28,22 +29,24 @@ export function GlassDevPanelActions({
       <GlassButton tone="ghost" size="sm" onClick={onRevert} disabled={revertDisabled}>
         {revertLabel}
       </GlassButton>
-      <GlassButton
-        tone="go"
-        size="sm"
-        onClick={onSave}
-        disabled={saveDisabled || Boolean(saveDisabledReason)}
-        title={saveDisabledReason}
-      >
-        {saveLabel}
-      </GlassButton>
+      {onSave ? (
+        <GlassButton
+          tone="go"
+          size="sm"
+          onClick={onSave}
+          disabled={saveDisabled || Boolean(saveDisabledReason)}
+          title={saveDisabledReason}
+        >
+          {saveLabel}
+        </GlassButton>
+      ) : null}
     </footer>
   );
 }
 
-/** A panel without onSave/onRevert (such as the read-only UI library) has no action footer. */
-type DevPanelProps = Omit<DevPanelActionsProps, 'revertDisabled' | 'onRevert' | 'onSave'> &
-  Partial<Pick<DevPanelActionsProps, 'onRevert' | 'onSave'>> & {
+/** A panel without onRevert (such as the read-only UI library) has no action footer. */
+type DevPanelProps = Omit<DevPanelActionsProps, 'revertDisabled' | 'onRevert'> &
+  Partial<Pick<DevPanelActionsProps, 'onRevert'>> & {
     title: string;
     changed: number;
     children: ReactNode | ((expanded: boolean) => ReactNode);
@@ -104,7 +107,7 @@ export function GlassDevPanel({
           {error && <p role="alert">{error}</p>}
           {typeof children === 'function' ? children(expanded) : children}
         </div>
-        {onRevert && onSave ? (
+        {onRevert ? (
           <GlassDevPanelActions
             {...actions}
             onRevert={onRevert}

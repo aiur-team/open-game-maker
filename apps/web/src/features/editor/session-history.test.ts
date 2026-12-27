@@ -138,12 +138,15 @@ describe('a change that was refused after it was made', () => {
   });
 
   it('is all of them when the game starts over', async () => {
-    const { place, refuse, undo, line } = arenaBeside();
+    const { store, place, refuse, undo, line } = arenaBeside();
     await place('brute');
     await place('sentinel');
     await undo();
+    expect(store.getState().steps?.map(({ how }) => how)).toEqual(['normal', 'normal', 'undo']);
     await refuse([]);
     expect(line()).toEqual({ canUndo: false, canRedo: false });
+    /* The chat must not hear of things that are not there. */
+    expect(store.getState().steps).toEqual([]);
   });
 });
 

@@ -89,6 +89,7 @@ function open(game: string, { chip = 'Music', ...props }: EditorProps & { chip?:
     slots: { sound: Sound },
     defaults,
     onPanelRevert: vi.fn(),
+    onPanelSave: vi.fn(),
     onCommand: (command) => {
       const { doc, submit } = store.getState();
       void submit(createIntent(doc, [command], 'Change sound'));

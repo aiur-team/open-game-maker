@@ -10,6 +10,7 @@ import type { KeptEdits, LeftEdits } from './kept-edits';
 import { previewInstanceReset } from './preview-instance-reset';
 import { takeBackRefused } from './refused-edits';
 import { inverseIntent, isLocal, rewound, withCreated, type HistoryEntry, type LocalChange } from './session-history';
+import { lines, withoutLost, withStep, type EditSteps, type HistoryMode } from './session-steps';
 import { intentSfx, type EditorSfx } from './sfx';
 import { answerOf, isUnanswered, postAsset, samePatches, soon, UnsentEdits, type UnsentEdit } from './unsent-edits';
 import type { DesignSnapshot, InstanceResetRequest, LeaseResult, TransactionBody, TransactionPostResult } from './api';
@@ -18,7 +19,7 @@ import { coalesceIntents, toTransactionBody, type EditorIntent } from './transac
 /** While `retrying`, the server gives no answer. The edits on the screen wait and are sent when it is back. */
 export type SavedState = 'saved' | 'saving' | 'retrying' | 'not-saved' | 'read-only';
 
-export type EditorSessionState = {
+export type EditorSessionState = EditSteps & {
   doc: DesignDoc;
   headRev: number;
   buildId: string;
@@ -79,8 +80,6 @@ export type EditorSessionOptions = {
   sound?(action: EditorSfx): void;
   sleep?(milliseconds: number): Promise<void>;
 };
-
-type HistoryMode = { kind: 'normal' } | { kind: 'undo'; entry: HistoryEntry } | { kind: 'redo'; entry: HistoryEntry };
 
 const REFUSED = 'Could not apply this change. Please try again.';
 const ASSET_NOT_SAVED = 'Could not save this asset. Reload and try again.';
@@ -221,7 +220,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     rewind: (state) =>
       enqueue(async () => {
         ({ undo: history, redo: redoHistory } = rewound(state, history, redoHistory));
-        set({ canUndo: history.length > 0, canRedo: redoHistory.length > 0 });
+        set(withoutLost(get(), history, redoHistory));
       }),
     receive: (transaction) => {
       const state = get();
@@ -289,7 +288,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       const none = edits.some((edit) => edit.undoes);
       history = none ? [] : history.filter(stays);
       redoHistory = none ? [] : redoHistory.filter(stays);
-      store.setState({ canUndo: history.length > 0, canRedo: redoHistory.length > 0, error: REFUSED });
+      store.setState({ ...withoutLost(store.getState(), history, redoHistory), error: REFUSED });
       pushToast(REFUSED);
     },
     endEditing: becomeReadOnly,
@@ -561,7 +560,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       redoHistory = redoHistory.slice(0, -1);
       history = [...history, step];
     }
-    store.setState({ canUndo: history.length > 0, canRedo: redoHistory.length > 0 });
+    store.setState({ ...lines(history, redoHistory), ...withStep(store.getState(), mode, step) });
     return mode.kind === 'undo' || isLocal(step) ? undefined : step;
   }
 
@@ -572,7 +571,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     pending = undefined;
     unsent.drop(isLost, true);
     const error = holder ? `Editing moved to ${holder}` : 'The edit lease was lost';
-    const readOnly = { saved: 'read-only', readOnly: true, error } as const;
+    const readOnly = { saved: 'read-only', readOnly: true, steps: [], error } satisfies Partial<EditorSessionState>;
     store.setState(readOnly);
     const snapshot = await unsent.newest();
     if (!isActive()) return;

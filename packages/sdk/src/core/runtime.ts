@@ -7,6 +7,7 @@ import type { SdkHostApi, SendEnvelope } from './host-api.js';
 import { createLiveLoop, type LiveLoop } from './live-loop.js';
 import { SeededRng, type Rng } from './rng.js';
 import { zeroRenderInfo } from './runtime-render-info.js';
+import { createLooks, type LooksStore, type RuntimeLooks } from '../looks/index.js';
 import type { LoadSender } from '../assets/cache.js';
 import type { RuntimeHooks } from '../test/hooks.js';
 import { InputMerger, type InputMergerOptions } from '../input/merger.js';
@@ -37,6 +38,7 @@ export interface Runtime<D, S> {
   readonly build: BuildKind;
   readonly mode: GameMode;
   readonly localPlayerIndex: number;
+  readonly looks: RuntimeLooks;
   readonly send: RuntimeSender;
   /** Called once per drawn frame; `alpha` (0 to 1) is how far the clock is into the next fixed step. */
   onFrame(callback: FrameListener): () => void;
@@ -107,6 +109,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     private readonly closeBridge: () => void,
     clock = new FixedClock(),
     rng = new SeededRng(),
+    readonly looks: LooksStore = createLooks(),
   ) {
     this.clock = clock;
     this.rng = rng;

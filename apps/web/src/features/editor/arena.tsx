@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { BRIDGE_MAX_BYTES, type ArenaPlacement, type GameManifest } from '@ogm/contracts/browser';
+import type { ArenaPlacement, GameManifest } from '@ogm/contracts/browser';
 import { FocusZone, useFocusable } from '../../lib/input';
 import { setPlayMode } from '../../lib/input/gamepad';
 import { pushToast } from '../../lib/notify/slice';
+import { tooLongForBridge } from './arena-layout';
 import { usePadReset } from './arena-pad-reset';
 import { normalizeFramePoint, stepCursor } from './canvas';
 import { EDITOR_FOCUS_ZONES } from './focus';
@@ -31,6 +32,8 @@ export type ArenaControls = {
   active: boolean;
   selected?: string;
   layout: ArenaPlacement[];
+  /** What Play plays: the layout, or the tested card in its place. */
+  played(): ArenaPlacement[];
   playing: boolean;
   pending: number;
   available: boolean;
@@ -60,13 +63,6 @@ export type ArenaControls = {
   /** Place the picked card, as one change to the layout: its new id, or nothing where the game has no spot for it. */
   place(point: { x: number; y: number }): Promise<string | undefined>;
 };
-
-/** The bridge serializes the whole envelope; reserve both maximum identifier lengths. */
-function tooLongForBridge(layout: ArenaPlacement[]) {
-  const id = 'x'.repeat(64);
-  const payload = { phase: 'reset', layout, operationId: id };
-  return JSON.stringify({ v: 1, id, t: 'editor.arena', payload }).length > BRIDGE_MAX_BYTES;
-}
 
 const newThing = (
   { id, asset, data }: Enemy & { asset?: string },
@@ -460,7 +456,7 @@ export function useArena(
   const controls: ArenaControls = {
     active,
     selected: selected?.id,
-    layout,
+    ...{ layout, played },
     playing,
     pending: pending + (closePending ? 1 : 0),
     available: available && !closePending,

@@ -10,7 +10,6 @@ import {
   requestsIsolatedGameShell,
   WASM_THREADS_PARAM,
   type CreateJobRequest,
-  type EditorCommand,
   type Entity,
   type ReapplyReport,
   type SceneHead,
@@ -20,7 +19,7 @@ import type { ReplayRecord } from '@gm/host';
 import type { OgmHost } from '../../app/testHook';
 import { useGameMenu, useGameMenuControls } from '../../app/GameMenu';
 import { useAskForChange } from './ask-for-change';
-import { editorAssetDraftKey, stageChatAssets } from '../../features/build-chat/asset-draft';
+import { editorChat } from '../../features/build-chat/context-draft';
 import { AGENT_EDITS_REQUIRE_MAIN, editJobRequest } from '../../features/build-chat/edit';
 import { gameJobsQueryKey, myJobsQueryKey } from '../../features/build-chat/jobs';
 import {
@@ -42,7 +41,8 @@ import { GameEditor, usesEditorShell, type EditorBar } from '../../features/edit
 import { HintStrip } from '../../features/editor/HintStrip';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
 import { ReplayControls } from '../../features/editor/ReplayViewer';
-import { defaultSaveInstruction } from '../../features/editor/default-save';
+import { defaultsOf } from '../../features/editor/defaults-of';
+import { revertPanel } from '../../features/editor/panel-revert';
 import { parseAchievementUpdate, type GameEventKind } from '../../features/editor/hud/achievements';
 import { persistAchievement } from '../../features/editor/hud/achievements-api';
 import { loadGameSettings } from '../../features/settings/useGameSettings';
@@ -145,6 +145,7 @@ import { restartSnapshot, useStableLaunchSnapshot } from './launch-snapshot';
 import { getRunningReleaseId } from './published-release';
 import { useReadyBuild } from './use-ready-build';
 import { UpdateIndicator } from './UpdateIndicator';
+import { PublishDialog } from './releases/PublishDialog';
 import { GameExtras, gameExtraElements, frameRoomFacts, type GameExtraProps } from './extras';
 import './game.css';
 import './game-prototype.css';
@@ -1363,8 +1364,7 @@ export function GameScreen({
     isolatedFrame,
     freezeSaveScope,
   ]);
-  /* Loading music (#1668): the game's own loading track, or the title music, plays while the game loads. Where the app
-     plays the game's sound (iPhone, iPad) it crossfades into its first sound; else it fades out once the game shows. */
+  /* The app's music plays while the game loads (#1668) and in Edit, and gives way to a game that plays. */
   const firstFrame = frameState.firstFrame && (!playtestHead || selectedSceneStatus === 'loaded');
   const gameShown = frameState.load?.done === true && firstFrame === true;
   useGameHandoff({
@@ -1379,6 +1379,7 @@ export function GameScreen({
     accessPending,
     accessFailed,
     mode,
+    editorPlaying: previewPlaying,
     gameAudioStarted: audioStartedAttempt === frameAttempt || pageAlone,
     loadingMusicUrl: (game.data ?? listedGame)?.loadingMusicUrl ?? null,
   });
@@ -1470,6 +1471,10 @@ export function GameScreen({
   const baselineReady =
     !!sessionView &&
     (sessionView.ephemeral || sessionView.readOnly || propertyBaseline.data?.rev === sessionView.headRev);
+
+  const editorBaseline = sessionView?.ephemeral ? undefined : propertyBaseline.data;
+  const saved = defaultsOf(editorBaseline, shippedDesign.data?.doc);
+  const [saving, setSaving] = useState<{ gameId: string; buildId: string }>();
 
   const testState: GameTestState = {
     bridgeState: frameState.bridgeState,
@@ -2321,7 +2326,7 @@ export function GameScreen({
         sessionStore={sessionStore}
         gameId={gameId}
         game={game.data}
-        onAttachAssets={(items) => stageChatAssets(editorAssetDraftKey(gameId, jobBranch), items)}
+        {...editorChat(gameId, jobBranch)}
         manifest={editorManifest}
         editorSearch={searchParams.toString()}
         suspendEditorPortals={!isGameRoute}
@@ -2331,9 +2336,10 @@ export function GameScreen({
         agentEditDisabledReason={agentEditDisabledReason}
         designRequestDisabledReason={designRequestDisabledReason}
         placementDisabledReason={placementDisabledReason}
-        defaults={activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc}
-        propertyDefaults={sessionView.ephemeral ? sessionView.previewBaseline : propertyBaseline.data?.doc}
-        overrideKeys={applicableOverrideKeys(sessionView.ephemeral, baselineReady, propertyBaseline.data?.overrides)}
+        defaults={activePreview ? previewDesign.data?.doc : saved.defaults}
+        propertyDefaults={sessionView.ephemeral ? sessionView.previewBaseline : saved.propertyDefaults}
+        overrideKeys={applicableOverrideKeys(sessionView.ephemeral, baselineReady, saved.overrides)}
+        liveKeys={saved.liveKeys}
         baselineReady={baselineReady}
         baselineError={
           shippedDesign.isLoadingError || (!sessionView.ephemeral && !sessionView.readOnly && propertyBaseline.isError)
@@ -2349,37 +2355,14 @@ export function GameScreen({
         panelState={frameState.editorPanels}
         captureLook={captureLook}
         compareRoot={stageElement}
-        onPanelRevert={(changes) => {
-          const state = sessionStore.getState();
-          const commands = changes.flatMap(({ resets }) => resets);
-          const structural = changes.flatMap(({ structural }) => (structural ? [structural] : []));
-          const uniqueGroups = structural.filter(
-            (group, index) => structural.findIndex((other) => other.prefab === group.prefab) === index,
-          );
-          if (uniqueGroups.length > 0) {
-            const resets = commands.filter(
-              (command): command is Extract<EditorCommand, { op: 'reset' }> => command.op === 'reset',
-            );
-            void state.resetInstances({ groups: uniqueGroups, resets });
-            return;
-          }
-          if (commands.length)
-            void state.submit(
-              createIntent(state.doc, commands, 'Reverted tuning', {
-                baseValues: Object.assign({}, ...changes.map(({ baseValues }) => baseValues)),
-              }),
-            );
-        }}
-        onPanelSave={(changes) => {
-          try {
-            const instruction = defaultSaveInstruction(changes, sessionStore.getState().headRev);
-            submitEditRequest(
-              editJobRequest({ gameId, branchId: jobBranch }, instruction, 'now', `edit:${crypto.randomUUID()}`),
-            );
-          } catch (error) {
-            pushToast(error instanceof Error ? error.message : 'Could not save these changes.');
-          }
-        }}
+        onPanelRevert={(changes) =>
+          void revertPanel(sessionStore.getState(), changes, saved.liveKeys && saved.defaults)
+        }
+        onPanelSave={
+          editorBaseline?.released && jobBranch === 'main'
+            ? () => setSaving({ gameId, buildId: editorBaseline.buildId })
+            : undefined
+        }
         onSelection={(ids) => frameRef.current?.select(ids)}
         onRequestLight={requestDesignChange && !designRequestDisabledReason ? requestLight : undefined}
         onCommand={(command) => {
@@ -2518,6 +2501,19 @@ export function GameScreen({
         <LoadingMenu
           {...{ ...playMenu, ...loadingMenu, gameId, room: room.snapshot, paused: hudShown && menuPauses }}
           admin={requireAdmin(me.data ?? null) === 'ok'}
+        />
+      ) : null}
+      {saving?.gameId === gameId ? (
+        <PublishDialog
+          gameId={gameId}
+          buildId={saving.buildId}
+          publicRepo={game.data?.repoVisibility === 'public'}
+          asListed
+          onPublished={(checking) => {
+            setSaving(undefined);
+            if (checking) pushToast('Being checked. It goes live by itself unless the game changes first.');
+          }}
+          onClose={() => setSaving(undefined)}
         />
       ) : null}
       {canEdit && pendingBuild ? (

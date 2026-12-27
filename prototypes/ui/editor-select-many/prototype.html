@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · Select several</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+/* Select pressed twice: the plus says each tap adds or takes away. */
+.ev .orb.adding{background:var(--gloss),var(--ink);color:var(--dark)}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script>
+/* ?state=several|folded|locked|red|wave. The marks at a thing: its ring, and one word or sign under it. */
+const marks = {
+  several: [{ ring: true }, { ring: true }, {}],
+  folded: [{ ring: true }, { ring: true }, {}],
+  locked: [{ ring: 'locked', badge: icon('lock', 14, 2.4) }, {}, {}],
+  red: [{ ring: 'red', fade: true, handles: true }, {}, {}],
+  wave: [{ ring: true, handles: true }, { badge: 2 }, { badge: 3 }],
+}[state] ?? [{ ring: true }, { ring: true }, {}];
+/* The red one stands on the cliff, or in the water, where the game takes nothing. */
+const at = wide
+  ? [state === 'red' ? [120, 560, 120] : [300, 330, 130], [520, 440, 110], [590, 250, 100]]
+  : [state === 'red' ? [256, 236, 90] : [212, 186, 90], [120, 300, 78], [262, 330, 74]];
+const kinds = ['goblin-brute.png', 'goblin-scout.png', 'goblin-chief.png'];
+const several = ['several', 'folded'].includes(state);
+const count = several
+  ? `<div class="hd"><button class="title" aria-label="2 things"><span>2 things</span></button>${round('down', wide ? 'Close' : 'Collapse the panel')}</div>` +
+    `<div class="scr"><div class="set">${pair(button('Group'))}<div class="thirds">${['Copy', 'Lock', 'Delete'].map((label, i) => `<button class="btn ghost sm">${icon(['duplicate', 'lock', 'trash'][i], 16)}${label}</button>`).join('')}</div></div></div>`
+  : '';
+const cards = panelHead({ open: 'Monsters' }) + `<div class="cards"><div class="tiles ${wide ? 'grid3' : 'tray'}">${goblinCards()}</div></div>`;
+const inside = several ? (wide ? cards + `<div class="sect">${count}</div>` : count) : cards;
+screen({ tools: state !== 'folded', hand: { several }, over: marks.map((one, i) => placed({ img: kinds[i], at: at[i], ...one })).join(''), section: panel(inside) });
+</script>
+</body>
+</html>

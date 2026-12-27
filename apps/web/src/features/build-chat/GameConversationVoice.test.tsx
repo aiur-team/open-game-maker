@@ -7,10 +7,10 @@ import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { ApiError, type ApiInit } from '../../lib/api/client';
-import { PanelNavigationContext } from '../editor/panel-navigation';
 import { agentsStartText } from '../energy/LimitReached';
 import { editorAssetDraftKey, readChatAssets, resetChatAssetDrafts, stageChatAssets } from './asset-draft';
 import { BuildChatDock } from './BuildChatDock';
+import { offerContext } from './context-draft';
 import { GameConversation } from './GameConversation';
 import { chatWorkQueryKey } from './chat-work';
 import { useDock } from './dock';
@@ -131,7 +131,7 @@ function prepareReply(
     if (path === '/voice/token') return { token: 'token', url: 'wss://example.test/ws/voice', expires_at: at };
     if (path === threadPath && init?.method === 'POST')
       return reply(init.json as { requestId: string; message: string });
-    if (path.startsWith(`${threadPath}&after=`)) return { messages: [], nextAfter: 0 };
+    if (path.startsWith(`${threadPath}&after=`)) return { messages: [], nextAfter: 0, takes: ['context'] };
     if (path === '/jobs/j_1') return { ...buildChatJob(), id: 'j_1', state: 'admitted' };
     throw new Error(`Unexpected request ${path}`);
   });
@@ -192,23 +192,19 @@ it('opens Talk live and speaks the exact saved private reply while ignoring repe
 describe('what is attached and open in the editor', () => {
   const draftKey = editorAssetDraftKey('g_1', 'main');
   const attach = () => act(() => stageChatAssets(draftKey, [{ id: 'map/crypt/gravestone', name: 'Gravestone' }]));
-  const view = { scene: 'scene-1' };
+  const context = { v: 1, rev: 1, build: 'b_1', mode: 'edit', scene: 'scene-1' } as const;
+  let close = () => {};
+  afterEach(() => close());
   function openChat(answer: Parameters<typeof prepareReply>[0]) {
     prepareReply(answer);
-    const editor = { chat() {}, closeChat() {}, map() {}, closeMap() {}, chatOpen: true, inView: { current: view } };
-    render(
-      renderChat(
-        <PanelNavigationContext value={editor}>
-          <GameConversation {...owner} />
-        </PanelNavigationContext>,
-      ),
-    );
+    close = offerContext(draftKey, { chips: [], read: () => context });
+    render(renderChat(<GameConversation {...owner} />));
   }
   const sent = () =>
     fake.api.mock.calls.flatMap(([path, init]) =>
       path === `${messagePath}?branch=main` && init?.method === 'POST' ? [init.json] : [],
     );
-  const words = (text: string) => ({ requestId: expect.any(String), message: text, view });
+  const words = (text: string) => ({ requestId: expect.any(String), message: text, context });
   const withThing = (text: string) => words(`Asset IDs: ["map/crypt/gravestone"]\n\n${text}`);
 
   it('goes with the words a call starts with, or with the next ones that are spoken, once', async () => {

@@ -27,6 +27,8 @@ export const gameConversationTurns = sqliteTable(
     answerClaim: text('answer_claim'),
     // The chat-started job this turn asked to stop ("stop", "never mind"); the client stops it through the job controls.
     stopJobId: text('stop_job_id'),
+    // What the editor had open, selected and changed when the message was sent (EditorContext); null outside the editor.
+    contextJson: text('context_json'),
   },
   (table) => [
     uniqueIndex('game_conversation_request').on(table.gameId, table.userId, table.scope, table.requestId),
