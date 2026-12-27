@@ -133,13 +133,28 @@ test('the message bar is the only one, at the bottom, for someone who also has t
   await known;
   await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
   const bar = page.locator('#edit-chat aiur-composer');
-  for (const size of [portrait, landscape, desktop]) {
+  /* The room under the box is the boards' own: V2CellarArena, V2CellarArenaLandscape and V2CellarArenaDesktop. */
+  for (const [size, room] of [
+    [portrait, 14],
+    [landscape, 10],
+    [desktop, 16],
+  ] as const) {
     await page.setViewportSize(size);
     await expect.poll(() => page.locator('.game-stage').boundingBox()).toEqual({ x: 0, y: 0, ...size });
-    await expect
-      .poll(() => bar.evaluate((node) => innerHeight - node.getBoundingClientRect().bottom))
-      .toBeLessThanOrEqual(24);
+    await expect.poll(() => bar.evaluate((node) => innerHeight - node.getBoundingClientRect().bottom)).toBe(room);
   }
+  /* The Executor chat itself stays within reach, in the editor's menu. It takes the keyboard, so Escape closes it, and
+     gives it back. */
+  const menuButton = page.getByRole('button', { name: 'Menu', exact: true });
+  await menuButton.click();
+  const menu = page.locator('.mf-panel:visible');
+  await menu.getByRole('button', { name: 'More' }).click();
+  await menu.getByRole('button', { name: 'Ask', exact: true }).click();
+  const thread = page.locator('.executor-thread');
+  await expect(thread.getByRole('textbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(thread).toHaveCount(0);
+  await expect(menuButton).toBeFocused();
 });
 
 test('a message bar that is off says why in full on a phone (#3791)', async ({ page }) => {
