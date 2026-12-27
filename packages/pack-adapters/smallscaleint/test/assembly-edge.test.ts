@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { edgeRun } from '../src/assembly-edge.js';
-import { assemblyMap } from '@gm/sdk/iso';
-import { IsoMap } from '@gm/sdk/iso';
+import { assemblyMap, IsoMap } from '@gm/sdk/iso';
 import { fenceB1Edges, wallC1Edges, wallF1Edges } from '../src/structural-bounds.js';
 
 it('uses each measured kind’s facing at shared exterior edges and preserves corners', () => {

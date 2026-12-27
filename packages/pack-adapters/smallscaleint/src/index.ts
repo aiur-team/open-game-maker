@@ -15,13 +15,27 @@ export {
   type TileFacing,
   layerForCategory,
   type Layer,
-} from '@gm/sdk/iso';
-export {
   paletteFrom,
   validatePlacement,
   type PaletteCategory,
   type PalettePrefab,
   type PlacementKind,
+  CASES,
+  CORNER,
+  FULL_CASE,
+  QUARTERS,
+  TerrainMap,
+  VARIANTS,
+  renderTerrain,
+  terrainHash,
+  terrainSheet,
+  type CellRect,
+  type Quarter,
+  type RenderedTerrain,
+  type TerrainDecal,
+  type TerrainMapOptions,
+  type TerrainPiece,
+  type TerrainSpec,
 } from '@gm/sdk/iso';
 export {
   fenceB1Edges,
@@ -52,22 +66,4 @@ export {
   type ScatterRules,
   type SteppingStyle,
 } from './assemblers.js';
-export {
-  CASES,
-  CORNER,
-  FULL_CASE,
-  QUARTERS,
-  TerrainMap,
-  VARIANTS,
-  renderTerrain,
-  terrainHash,
-  terrainSheet,
-  type CellRect,
-  type Quarter,
-  type RenderedTerrain,
-  type TerrainDecal,
-  type TerrainMapOptions,
-  type TerrainPiece,
-  type TerrainSpec,
-} from '@gm/sdk/iso';
 export * from './scene.js';

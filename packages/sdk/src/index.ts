@@ -6,7 +6,6 @@ export * as feel from './feel/index.js';
 export * as fx from './fx/index.js';
 export * as hd2d from './hd2d/index.js';
 export * as input from './input/index.js';
-export * as iso from './iso/index.js';
 export * as nav from './nav/index.js';
 export * as net from './net/index.js';
 export * as ownedData from './owned-data/index.js';
