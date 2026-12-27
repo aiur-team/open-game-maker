@@ -7,6 +7,15 @@ import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import { decodeReply } from '../worker-builds/ticket-reply';
 import { QuotedReply } from '../worker-builds/TicketConversationMessages';
+import { usePanelNavigation } from '../editor/panel-navigation';
+import {
+  claimChatAssets,
+  editorAssetDraftKey,
+  readChatAssets,
+  removeChatAssets,
+  restoreChatAssets,
+  withChatAssetIds,
+} from './asset-draft';
 import { ChatHead } from './ChatHead';
 import {
   preflightFailureLine,
@@ -24,6 +33,7 @@ import { Conversation } from './Conversation';
 import { restoreComposerDraft } from './composer-attachments';
 import { attachmentType } from './attachments';
 import { useChatConfirmation } from './useChatConfirmation';
+import { firstSendRefused, refusedAssets } from './game-conversation-refusals';
 import { awaitingWork, useGameConversation, type ShownAttachment } from './useGameConversation';
 
 type GameConversationProps = {
@@ -108,10 +118,23 @@ export function GameConversation({
   // A spoken or retried message shows even to somebody who had scrolled up; Conversation sees to typed ones.
   const [sends, setSends] = useState(0);
   const showLatest = () => setSends((count) => count + 1);
-  const sendVoice = (message: string, requestId: string) => {
+  /* What the creator attaches anywhere in the editor waits under this key. A task's chat and a player's take none. */
+  const assetDraftKey = branchId && !taskJobId ? editorAssetDraftKey(gameId, branchId) : undefined;
+  useEffect(() => claimChatAssets(viewerId), [viewerId]);
+  const { inView } = usePanelNavigation();
+  const attached = () => (assetDraftKey ? readChatAssets(assetDraftKey) : []);
+  const sendVoice = async (words: string, requestId: string) => {
     onSent?.();
     showLatest();
-    return send(message, requestId);
+    const assets = attached();
+    if (assetDraftKey) removeChatAssets(assetDraftKey, assets);
+    try {
+      await send(withChatAssetIds(words, assets), requestId, inView?.current);
+    } catch (error) {
+      // The message's row keeps them for a retry, and a refused message has no row.
+      if (assetDraftKey && (firstSendRefused(error) || refusedAssets(error))) restoreChatAssets(assetDraftKey, assets);
+      throw error;
+    }
   };
   const openGameVoice: OpenGameVoice = (sessionId, callbacks) =>
     startGameConversationVoice(sessionId, { send: sendVoice, observe }, callbacks, queries);
@@ -148,21 +171,29 @@ export function GameConversation({
     const element = draftRef.current;
     if (!element || (!text.trim() && !files.length)) return;
     const requestId = crypto.randomUUID();
+    // They leave the box as the message does, so that no other send takes them too.
+    const assets = attached();
+    const restoreAssets = () => {
+      if (assetDraftKey) restoreChatAssets(assetDraftKey, assets);
+    };
     onSent?.();
     try {
       await withConfirmation(
         () => {
           element.clear();
-          return sendDraft(text, requestId, files);
+          if (assetDraftKey) removeChatAssets(assetDraftKey, assets);
+          return sendDraft(text, requestId, files, inView?.current);
         },
         () => {
           // The refused optimistic echo has gone away. Show the original draft while this send waits for confirmation.
           if (element === draftRef.current) restoreComposerDraft(element, originalText, attachments);
+          restoreAssets();
         },
       );
     } catch (error) {
       // A refused send leaves no retryable turn. Restore the draft once the composer unlocks.
       sendingDraft.current = { element, text: originalText, attachments };
+      restoreAssets();
       throw error;
     }
   };
@@ -181,7 +212,9 @@ export function GameConversation({
         dictationTarget,
         voiceTarget,
         openGameVoice,
+        assetDraftKey,
         maxLength: 16_000,
+        taggedMessageLimit: 16_000,
         draftRef,
         sendDisabled: accessDenied,
         submitDraft,

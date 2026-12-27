@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
 import { editorSubcategories, type EditorCategory } from '@ogm/contracts/browser';
 
@@ -21,6 +22,18 @@ export function useAttach() {
     onAttachAssets(assets);
     openChat?.();
   };
+}
+
+/** Lets a message sent beside the editor say which map scene and panel are open. Only by id: names are private. */
+export function useSceneInChat(onMap: boolean) {
+  const { scene, category, subcategory } = useEditorShell();
+  const { inView } = usePanelNavigation();
+  const panel = category && [category.id, subcategory?.id].filter(Boolean).join('/');
+  useEffect(() => {
+    if (!inView || !onMap || !scene) return;
+    inView.current = { scene, panel };
+    return () => void (inView.current = undefined);
+  }, [inView, onMap, scene, panel]);
 }
 
 /** The game's own thing that is the one looked for, and where it is declared first. */

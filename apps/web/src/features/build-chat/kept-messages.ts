@@ -1,7 +1,11 @@
+import type { InView } from '../editor/panel-navigation';
 import { UNSAVED_EDITS } from '../../lib/unsaved-edits';
 
-/** A message the server has not confirmed: enough to show it again with its Retry. */
-export type KeptMessage = { requestId: string; message: string; sentAt: string };
+/**
+ * A message the server has not confirmed: enough to show it again with its Retry. The ids of what was attached are lines
+ * of the message itself, so they are kept with it; `view` is what was open, by id.
+ */
+export type KeptMessage = { requestId: string; message: string; sentAt: string; view?: InView };
 
 /**
  * Keeps unconfirmed messages of one conversation on this device, for this account only, so that a reload does not lose
@@ -29,9 +33,9 @@ export function keptMessages(viewerId: string, conversation: string) {
     try {
       const waiting = new Set(unconfirmed.map(({ requestId }) => requestId));
       for (const id of written) if (!waiting.has(id)) localStorage.removeItem(prefix + id);
-      for (const { requestId, message, sentAt } of unconfirmed) {
+      for (const { requestId, message, sentAt, view } of unconfirmed) {
         if (written.has(requestId)) continue;
-        localStorage.setItem(prefix + requestId, JSON.stringify({ requestId, message, sentAt }));
+        localStorage.setItem(prefix + requestId, JSON.stringify({ requestId, message, sentAt, view }));
         written.add(requestId);
       }
     } catch {

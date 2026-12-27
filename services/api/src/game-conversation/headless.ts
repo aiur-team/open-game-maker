@@ -86,6 +86,7 @@ export function buildPrompt(input: Input, facts: GameFacts): string {
     ? [
         input.view.scene ? `scene "${input.view.scene}"` : null,
         input.view.category ? `the ${input.view.category} panel` : null,
+        input.view.panel ? `the panel "${input.view.panel}"` : null,
       ].filter(Boolean)
     : [];
   return [
@@ -107,6 +108,12 @@ export function buildPrompt(input: Input, facts: GameFacts): string {
         ]
       : []),
     ...(view.length ? ['', `The creator is looking at ${view.join(' in ')}.`] : []),
+    ...(/^Asset IDs: /mu.test(input.message)
+      ? [
+          '',
+          'The "Asset IDs" are what the person attached: "this one" means them. A proposal names them and the scene.',
+        ]
+      : []),
     ...(input.images?.length
       ? [
           '',
@@ -133,7 +140,8 @@ export function buildPrompt(input: Input, facts: GameFacts): string {
 // The signed-in CLI puts its login's email and machine details in the model's context; none of it may reach a chat.
 export const redact = (text: string) =>
   text
-    .replace(/[\w.%+-]+@[\w-]+(?:\.[\w-]+)+/gu, '[hidden]')
+    // A domain ends in letters; an asset's id can end in a version, such as `@5.0`.
+    .replace(/[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z][\w-]*/giu, '[hidden]')
     .replace(/(?:\/home|\/Users|\/root|\/tmp)\/[^\s"'\\]*/gu, '[hidden]');
 
 // Lowercase letters and digits only, with spelled-out "at" and "dot" dropped: "K e v i n at mail dot com" squashes the

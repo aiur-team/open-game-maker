@@ -11,6 +11,7 @@ import { readBoundedBody } from '../app/read-body.js';
 import { displayName } from '../build-chat/attachments.js';
 import { carryChatImages } from '../build-chat/routes.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
+import { requireUsableAssets } from './attached-assets.js';
 import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { AdmissionRefused, admit } from '../jobs/admission.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
@@ -277,7 +278,8 @@ export default new Hono<ApiBindings>()
     const origin = resourceOrigin(deps.config, c.req.raw);
     // Upsert by turn id; its original seq remains the display order.
     const messages = changes.map(({ turn }) => present(deps, turn, origin));
-    return c.json({ messages, nextAfter: changes.at(-1)?.cursor ?? after, answering });
+    // `takes` says which newer fields a send may carry: an older server refuses the whole message with one.
+    return c.json({ messages, nextAfter: changes.at(-1)?.cursor ?? after, answering, takes: ['panel'] });
   })
   .post(uploadsPath, async (c) => {
     const { branch, job } = parseQuery(c, sendQuery);
@@ -310,6 +312,7 @@ export default new Hono<ApiBindings>()
     const { requestId, message, view, attachments = [] } = await parseBody(c, messageBody);
     const noLimit = hasNoLimit(deps, principal);
     requireRate(deps, noLimit ? 'burst' : 'messages', principal.userId);
+    requireUsableAssets(deps.db, message, { gameId: thread.gameId, userId: principal.userId });
     const origin = resourceOrigin(deps.config, c.req.raw);
     // The turn and its images are stored together: a refused image stores no turn. Nor does a new message at a limit:
     // the chat gives it back to its sender.

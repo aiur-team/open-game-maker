@@ -5,7 +5,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { cancelSpeech, enqueueSpeech } from '../voice-preferences/speech-queue';
 import { chatWorkQueryKey, settledConversationReply } from './chat-work';
 import { chatLimitLine } from './composer-errors';
-import { firstSendRefused, type GameConversationTurn } from './useGameConversation';
+import { firstSendRefused } from './game-conversation-refusals';
+import type { GameConversationTurn } from './useGameConversation';
 
 export type GameVoiceCallbacks = {
   onReply(id: string, text: string): void;

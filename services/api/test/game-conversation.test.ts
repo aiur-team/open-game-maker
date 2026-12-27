@@ -137,7 +137,7 @@ it('retries a failed reply with the same turn receipt and protects the history f
   expect(await (await readNew()).json()).toMatchObject({ messages: [], answering: [id] });
   const stranger = await app.request(path, { headers: asUser(guest) });
   expect(stranger.status).toBe(200);
-  expect(await stranger.json()).toEqual({ messages: [], nextAfter: 0, answering: [] });
+  expect(await stranger.json()).toEqual({ messages: [], nextAfter: 0, answering: [], takes: ['panel'] });
   fail(new Error('daemon unavailable'));
   expect((await pending).status).toBe(502);
   // A failed answer did not change the row, but an incremental read still reports that it is no longer in flight.

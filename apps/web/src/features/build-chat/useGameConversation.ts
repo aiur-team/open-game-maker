@@ -4,8 +4,16 @@ import { createStore, useStore, type StoreApi } from 'zustand';
 
 import { api, ApiError } from '../../lib/api/client';
 import { awakeInterval } from '../../lib/awake';
+import type { InView } from '../editor/panel-navigation';
 import { attachmentType } from './attachments';
 import { chatLimitLine } from './composer-errors';
+import {
+  firstSendRefused,
+  lostGameConversationAccess,
+  refusedAssets,
+  refusedUpload,
+  refusedWith,
+} from './game-conversation-refusals';
 import { keptMessages } from './kept-messages';
 import { cancelJob, isTerminal } from './jobs';
 import { needsChatConfirmation } from './useChatConfirmation';
@@ -35,7 +43,13 @@ export type GameConversationTurn = {
   uploading?: boolean;
 };
 
-type HistoryPage = { messages: GameConversationTurn[]; nextAfter: number; answering?: string[] };
+type HistoryPage = {
+  messages: GameConversationTurn[];
+  nextAfter: number;
+  answering?: string[];
+  /** What a send may carry beyond what every server takes. An older one refuses a whole message with a new field. */
+  takes?: string[];
+};
 type ThreadScope = { gameId: string; branchId?: string; taskJobId?: string; viewerId: string };
 type ThreadState = {
   turns: GameConversationTurn[];
@@ -45,6 +59,7 @@ type ThreadState = {
   accessDenied: boolean;
   /** The server refused this viewer because someone else owns the game. */
   ownerOnly?: boolean;
+  takesPanel?: boolean;
 };
 type PendingSends = Map<string, { message: string; promise: Promise<void> }>;
 const POLL_MS = 30_000;
@@ -110,13 +125,6 @@ function withDelivery(
   return turn.delivery === delivery && turn.starting === starting ? turn : { ...turn, delivery, starting };
 }
 
-export function lostGameConversationAccess(error: unknown): boolean {
-  return error instanceof ApiError && [401, 403, 404, 409].includes(error.status);
-}
-
-const refusedWith = (error: unknown, code: string): boolean =>
-  error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === code;
-
 function historyReader(
   store: StoreApi<ThreadState>,
   path: (after: number) => string,
@@ -150,7 +158,7 @@ function historyReader(
           };
         });
         if (caughtUp) {
-          store.setState({ loading: false, historyError: false });
+          store.setState({ loading: false, historyError: false, takesPanel: page.takes?.includes('panel') });
           return answering;
         }
         after = page.nextAfter;
@@ -198,10 +206,6 @@ async function stopIfRunning(jobId: string, viewerId: string) {
     },
   );
   if (job && !isTerminal(job.state)) await cancelJob(jobId, { reauthenticate: false, expectedUserId: viewerId });
-}
-
-function refusedUpload(error: unknown): boolean {
-  return error instanceof ApiError && [400, 413, 415, 422].includes(error.status);
 }
 
 type DraftImage = { file: File; preview: ShownAttachment; uploaded?: ChatAttachment };
@@ -270,10 +274,6 @@ function draftImages(store: StoreApi<ThreadState>, upload: (file: File, type: st
   return { prepare, drafts, uploadAll, release, dispose };
 }
 
-export function firstSendRefused(error: unknown): boolean {
-  return lostGameConversationAccess(error) && !refusedWith(error, 'conversation_turn_in_progress');
-}
-
 /** How a new message came in. A Retry has its row already. */
 type FirstSend = 'typed' | 'spoken' | undefined;
 type DeliveryContext = {
@@ -282,6 +282,8 @@ type DeliveryContext = {
   reload: ReturnType<typeof historyReader>;
   paths: ReturnType<typeof threadPaths>;
   viewerId: string;
+  /** What was open when each message was written, which a retry says again. */
+  views: Map<string, InView>;
 };
 
 function acceptTurn({ store, pending }: DeliveryContext, turn: GameConversationTurn) {
@@ -295,8 +297,10 @@ async function deliverTurn(
   draft: DraftImage[] | undefined,
   firstSend: FirstSend,
 ) {
-  const { store, pending, reload, paths, viewerId } = context;
+  const { store, pending, reload, paths, viewerId, views } = context;
   const { requestId, message } = turn;
+  const seen = views.get(requestId);
+  const view = seen && { scene: seen.scene, ...(store.getState().takesPanel ? { panel: seen.panel } : {}) };
   let uploading = Boolean(draft);
   let answering: ReadonlySet<string> | undefined;
   try {
@@ -316,7 +320,7 @@ async function deliverTurn(
       await api<GameConversationTurn>(paths.send, {
         method: 'POST',
         expectedUserId: viewerId,
-        json: { requestId, message, ...(attachmentIds.length ? { attachments: attachmentIds } : {}) },
+        json: { requestId, message, view, ...(attachmentIds.length ? { attachments: attachmentIds } : {}) },
         // Longer than the server's own turn budget (60 s) plus starting the work.
         signal: AbortSignal.timeout(90_000),
       }),
@@ -327,7 +331,11 @@ async function deliverTurn(
       for (const image of draft ?? []) image.uploaded = undefined;
     // At a limit, typed words go back into the box. Spoken ones have only their row.
     const limit = chatLimitLine(error);
-    const refused = firstSendRefused(error) || (uploading && refusedUpload(error)) || (limit && firstSend === 'typed');
+    const refused =
+      firstSendRefused(error) ||
+      refusedAssets(error) ||
+      (uploading && refusedUpload(error)) ||
+      (limit && firstSend === 'typed');
     // The app's proxy stops waiting before a slow answer ends, so the history says whether the message was lost.
     if (!refused && !limit && !uploading) answering = await reload();
     const current = store.getState().turns.find((row) => row.requestId === requestId);
@@ -354,7 +362,7 @@ async function deliverTurn(
 }
 
 function conversationDelivery(context: DeliveryContext) {
-  const { store, pending, paths, viewerId } = context;
+  const { store, pending, paths, viewerId, views } = context;
   const upload = (file: File, type: string): Promise<ChatAttachment> =>
     api<ChatAttachment>(paths.upload, {
       method: 'POST',
@@ -375,7 +383,7 @@ function conversationDelivery(context: DeliveryContext) {
     return promise;
   }
 
-  function send(message: string, requestId: string): Promise<void> {
+  function send(message: string, requestId: string, view?: InView): Promise<void> {
     const { turns, accessDenied } = store.getState();
     if (accessDenied) return Promise.reject(new ApiError(403, { error: 'forbidden' }));
     const current = turns.find((turn) => turn.requestId === requestId);
@@ -384,14 +392,16 @@ function conversationDelivery(context: DeliveryContext) {
       return Promise.reject(new ApiError(409, { error: 'conversation_request_conflict' }));
     if (current?.reply && !awaitingWork(current)) return Promise.resolve();
     if (existing) return existing.promise;
+    if (!current && view) views.set(requestId, view);
     return startDelivery(current ?? optimisticTurn(requestId, message, []), current ? undefined : 'spoken');
   }
 
-  async function sendDraft(message: string, requestId: string, files: readonly File[]) {
+  async function sendDraft(message: string, requestId: string, files: readonly File[], view?: InView) {
     if (store.getState().accessDenied) throw new ApiError(403, { error: 'forbidden' });
     if (store.getState().turns.some((turn) => turn.requestId === requestId))
       throw new ApiError(409, { error: 'conversation_request_conflict' });
     const attachments = files.length ? images.prepare(requestId, files) : [];
+    if (view) views.set(requestId, view);
     try {
       await startDelivery(optimisticTurn(requestId, message, attachments), 'typed');
     } catch (error) {
@@ -408,8 +418,10 @@ function gameThread({ gameId, branchId, taskJobId, viewerId }: ThreadScope) {
   // Stops asked for in this thread, by job: "stop" goes through the job's own stop path once.
   const stops = new Set<string>();
   const kept = keptMessages(viewerId, JSON.stringify([gameId, branchId, taskJobId]));
+  const waiting = kept.read();
+  const views = new Map(waiting.flatMap(({ requestId, view }) => (view ? [[requestId, view] as const] : [])));
   const store = createStore<ThreadState>()(() => ({
-    turns: kept.read().map(({ requestId, message, sentAt }): GameConversationTurn => ({
+    turns: waiting.map(({ requestId, message, sentAt }): GameConversationTurn => ({
       ...optimisticTurn(requestId, message, []),
       sentAt,
       delivery: 'failed',
@@ -423,7 +435,8 @@ function gameThread({ gameId, branchId, taskJobId, viewerId }: ThreadScope) {
   // Images cannot be kept, so a message with some is not: without them it would say something else.
   store.subscribe(({ turns, accessDenied }) => {
     if (accessDenied) return;
-    kept.keep(turns.filter((turn) => turn.seq === OPTIMISTIC_SEQ && !turn.attachments.length));
+    const unconfirmed = turns.filter((turn) => turn.seq === OPTIMISTIC_SEQ && !turn.attachments.length);
+    kept.keep(unconfirmed.map((turn) => ({ ...turn, view: views.get(turn.requestId) })));
   });
 
   // A stop cancels only work still running: an old stop in the history whose job finished, or that this sign-in can't
@@ -440,7 +453,7 @@ function gameThread({ gameId, branchId, taskJobId, viewerId }: ThreadScope) {
     }
   });
 
-  return { store, reload, ...conversationDelivery({ store, pending, reload, paths, viewerId }) };
+  return { store, reload, ...conversationDelivery({ store, pending, reload, paths, viewerId, views }) };
 }
 
 export function useGameConversation({
