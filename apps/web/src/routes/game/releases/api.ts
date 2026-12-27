@@ -11,6 +11,8 @@ export type PublishPreview = {
   version: string;
   /** The design revision that the list below is of. */
   rev: number;
+  /** The version players had when it was listed. */
+  liveReleaseId: string | null;
   changelog: { summary: string; items: ChangeNote[] };
   /** Songs picked in the editor, in bytes: new since the live release, all of them, and what one upload can hold. */
   music?: { added: number; total: number; limit: number; estimated: boolean };
@@ -82,16 +84,16 @@ export function getPublishPreview(gameId: string, buildId: string): Promise<Publ
   return api(`/games/${segment(gameId)}/publish-preview?buildId=${segment(buildId)}`);
 }
 
-/** With `rev`, only that revision of the design is published; it may first wait for its release check. */
+/** With `listed`, only what that list shows is published; it may first wait for its release check. */
 export async function publishRelease(
   gameId: string,
   buildId: string,
   changelog: PublishPreview['changelog'],
-  rev?: number,
+  listed?: Pick<PublishPreview, 'rev' | 'liveReleaseId'>,
 ): Promise<Release | { state: 'checking' }> {
   const release = await api<Release | { state: 'checking' }>(`/games/${segment(gameId)}/publish`, {
     method: 'POST',
-    json: { buildId, rev, changelog },
+    json: { buildId, rev: listed?.rev, liveReleaseId: listed?.liveReleaseId, changelog },
   });
   await refreshReleaseData(gameId);
   return release;

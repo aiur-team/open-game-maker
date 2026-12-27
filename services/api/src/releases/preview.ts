@@ -214,12 +214,12 @@ export async function publishPreview(
   runtime: ReleaseRuntime,
   input: { gameId: string; buildId: string },
 ) {
-  const { build } = requireMainBuild(deps, input.gameId, input.buildId);
+  const { build, game } = requireMainBuild(deps, input.gameId, input.buildId);
   if (!build.releaseNotesJson) throw new ReleaseError('release_notes_missing', 409);
   // Read before the list, so that a change which comes in between is refused instead of released unseen.
   const { headRev: rev } = requireGameBranch(deps, input.gameId, build.branchId);
   const { version, prepared } = await preparePublish(deps, runtime, input.gameId, input.buildId);
-  return { version, rev, changelog: prepared.changelog };
+  return { version, rev, liveReleaseId: game.publishedReleaseId, changelog: prepared.changelog };
 }
 
 export function requireRollbackTarget(deps: AppDeps, gameId: string, releaseId: string) {

@@ -173,6 +173,8 @@ const publishBody = z
     buildId: z.string().min(1),
     /** The design revision whose changes were shown: any other one is refused. */
     rev: z.number().int().nonnegative().optional(),
+    /** The version these changes were listed against, null before the first: refused when another one is live. */
+    liveReleaseId: z.string().min(1).nullable().optional(),
     changelog: changelog.optional(),
   })
   .strict();
@@ -252,15 +254,18 @@ const routes = new Hono<ApiBindings>()
   })
   .post('/api/v1/games/:gameId/publish', async (c) => {
     const principal = requirePublisher(c, c.req.param('gameId'));
-    const { buildId, rev, changelog } = await parseBody(c, publishBody);
+    const { buildId, rev, liveReleaseId, changelog } = await parseBody(c, publishBody);
     const deps = c.get('deps');
     const gameId = c.req.param('gameId');
     return releaseAction(c, async () => {
       try {
-        return await publish(deps, runtime(c), { gameId, buildId, actor: principal.userId, changelog, rev });
+        const input = { gameId, buildId, actor: principal.userId, changelog, rev, expectedReleaseId: liveReleaseId };
+        return await publish(deps, runtime(c), input);
       } catch (error) {
         const checkFirst = error instanceof ReleaseError && error.code === 'release_check_required';
-        if (rev === undefined || !checkFirst || !publishWhenChecked(deps, gameId, buildId, rev)) throw error;
+        if (rev === undefined || !checkFirst) throw error;
+        const save = { gameId, buildId, rev, liveReleaseId, changelog, actor: principal.userId };
+        if (!publishWhenChecked(deps, save)) throw error;
         return CHECKING;
       }
     });

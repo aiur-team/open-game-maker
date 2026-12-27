@@ -70,6 +70,7 @@ function openSettings({
     defaults: { schemaVersion: 1, globals: {}, entities } as never,
     frame,
     onCommand,
+    onPanelSave: vi.fn(),
     ...props,
   });
   if (category.settings) fireEvent.click(screen.getByRole('button', { name: 'Settings' }));

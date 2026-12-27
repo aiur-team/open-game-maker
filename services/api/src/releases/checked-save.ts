@@ -1,12 +1,25 @@
 import { schema } from '@ogm/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { ReleaseError } from './errors.js';
-import { canAutomaticallyPublish } from './release-check-store.js';
+import type { Changelog } from './preview.js';
+import { canAutomaticallyPublish, releaseCheckActor } from './release-check-store.js';
 
-export const SAVE_PREFIX = 'save:';
-export const saveId = (buildId: string, rev: number) => `${SAVE_PREFIX}${buildId}:${rev}`;
+/** A publish that waits for its release check. The words are the person's own, if they changed the list. */
+type Save = {
+  gameId: string;
+  buildId: string;
+  rev: number;
+  liveReleaseId?: string | null;
+  actor: string;
+  changelog?: Changelog;
+};
+
+/** The row of a waiting save in `publish_checks`: which design it is of, and which version it takes the place of. */
+const saveId = (buildId: string, rev: number, liveReleaseId: string | null) =>
+  `save:${buildId}:${rev}:${liveReleaseId}`;
+const wordsKey = (id: string) => `game-${id}`;
 
 /** Refuses to publish a design that is not the one on screen: somebody changed it, or a newer build took its place. */
 export function requireShown(
@@ -20,7 +33,8 @@ export function requireShown(
 }
 
 /** Asks the release check to publish exactly this revision once it passes. False when a passed check would not do that. */
-export function publishWhenChecked(deps: AppDeps, gameId: string, buildId: string, rev: number): boolean {
+export function publishWhenChecked(deps: AppDeps, save: Save): boolean {
+  const { gameId, buildId, rev, actor, changelog } = save;
   return deps.sqlite
     .transaction(() => {
       const build = deps.db.select().from(schema.builds).where(eq(schema.builds.id, buildId)).get();
@@ -29,10 +43,13 @@ export function publishWhenChecked(deps: AppDeps, gameId: string, buildId: strin
         build && deps.db.select().from(schema.branches).where(eq(schema.branches.id, build.branchId)).get();
       if (!build || !branch || !game || game.delistedAt !== null || !canAutomaticallyPublish(deps, game)) return false;
       requireShown(branch, buildId, rev);
+      if (save.liveReleaseId !== undefined && save.liveReleaseId !== game.publishedReleaseId)
+        throw new ReleaseError('pointer_moved', 409);
+      const id = saveId(buildId, rev, game.publishedReleaseId);
       deps.db
         .insert(schema.publishChecks)
         .values({
-          id: saveId(buildId, rev),
+          id,
           gameId,
           gitSha: build.gitSha,
           buildId,
@@ -45,7 +62,52 @@ export function publishWhenChecked(deps: AppDeps, gameId: string, buildId: strin
         })
         .onConflictDoUpdate({ target: schema.publishChecks.id, set: { publishResult: 'pending' } })
         .run();
+      deps.sqlite
+        .prepare(
+          'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+        )
+        .run(wordsKey(id), JSON.stringify({ actor, changelog }));
       return true;
     })
     .immediate();
+}
+
+/**
+ * Ends the waiting saves that are not of the newest design or were made against another live version. What was changed
+ * after a save was never meant for players, and a rollback is not to be undone by an earlier save.
+ */
+export function endMovedSaves<Branch extends { gameId: string; headRev: number }>(
+  deps: AppDeps,
+  branch: Branch,
+  buildId: string,
+): Branch {
+  deps.sqlite
+    .prepare(
+      `UPDATE publish_checks SET publish_result = 'skipped'
+       WHERE build_id = ? AND publish_result = 'pending' AND id LIKE 'save:%' AND id <> ?`,
+    )
+    .run(buildId, saveId(buildId, branch.headRev, liveRelease(deps, branch.gameId)));
+  return branch;
+}
+
+/** Who publishes a build that passed its check, and with which words: those of the save that waited, if there is one. */
+export function checkedBy(deps: AppDeps, gameId: string, buildId: string, rev: number) {
+  const id = saveId(buildId, rev, liveRelease(deps, gameId));
+  const waiting = deps.db
+    .select({ id: schema.publishChecks.id })
+    .from(schema.publishChecks)
+    .where(and(eq(schema.publishChecks.id, id), eq(schema.publishChecks.publishResult, 'pending')))
+    .get();
+  const words = deps.sqlite.prepare<[string], string>('SELECT value FROM app_meta WHERE key = ?').pluck();
+  const saved = waiting && words.get(wordsKey(id));
+  return saved ? (JSON.parse(saved) as Pick<Save, 'actor' | 'changelog'>) : { actor: releaseCheckActor };
+}
+
+function liveRelease(deps: AppDeps, gameId: string): string | null {
+  const game = deps.db
+    .select({ id: schema.games.publishedReleaseId })
+    .from(schema.games)
+    .where(eq(schema.games.id, gameId))
+    .get();
+  return game?.id ?? null;
 }

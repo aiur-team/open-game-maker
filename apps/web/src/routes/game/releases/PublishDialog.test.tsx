@@ -93,10 +93,20 @@ describe('PublishDialog', () => {
 describe('Save as default in the PublishDialog', () => {
   it('publishes what its list shows, and shows a new list when somebody changed the game meanwhile', async () => {
     const lists = [
-      { version: '3.0.1', rev: 7, changelog: { summary: 'Hearts', items: [{ kind: 'change', text: 'Hearts' }] } },
-      { version: '3.0.1', rev: 8, changelog: { summary: 'Speed', items: [{ kind: 'change', text: 'Speed' }] } },
+      {
+        version: '3.0.1',
+        rev: 7,
+        liveReleaseId: 'rel_1',
+        changelog: { summary: 'Hearts', items: [{ kind: 'change', text: 'Hearts' }] },
+      },
+      {
+        version: '3.0.1',
+        rev: 8,
+        liveReleaseId: 'rel_2',
+        changelog: { summary: 'Speed', items: [{ kind: 'change', text: 'Speed' }] },
+      },
     ];
-    const sent: { rev?: number; changelog: { summary: string } }[] = [];
+    const sent: { rev?: number; liveReleaseId?: string; changelog: { summary: string } }[] = [];
     vi.stubGlobal(
       'fetch',
       vi.fn((input: string | URL | Request, init?: RequestInit) => {
@@ -124,9 +134,9 @@ describe('Save as default in the PublishDialog', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Publish 3.0.1' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Publish 3.0.1' }));
     await waitFor(() => expect(published).toHaveBeenCalledWith(true));
-    expect(sent.map(({ rev, changelog }) => [rev, changelog.summary])).toEqual([
-      [7, 'Hearts'],
-      [8, 'Speed'],
+    expect(sent.map(({ rev, liveReleaseId, changelog }) => [rev, liveReleaseId, changelog.summary])).toEqual([
+      [7, 'rel_1', 'Hearts'],
+      [8, 'rel_2', 'Speed'],
     ]);
   });
 });

@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
 import { heldRound, latestPlayCheck, phonePass } from '../review-rounds/play-checks.js';
+import { checkedBy, endMovedSaves } from './checked-save.js';
 import { ReleaseError } from './errors.js';
 import { requireGameBranch, requireMainBuild } from './preview.js';
 import { withPublishLock } from './publish-lock.js';
@@ -22,7 +23,6 @@ import {
   recordReleasePass,
   recordPromotionRefusal,
   releaseCheck,
-  releaseCheckActor,
   releaseCheckEnabled,
   releaseCheckPrefix,
   releaseFailed,
@@ -30,7 +30,7 @@ import {
   skipSupersededCandidates,
 } from './release-check-store.js';
 import { requireReleaseArtifact, uploadReleaseArtifact } from './artifact.js';
-import { endMovedSaves, updatePublishResult } from './refused-release.js';
+import { updatePublishResult } from './refused-release.js';
 import { publish, requireReleasePolicy, requireSamePaidReleasePolicy, type ReleaseRuntime } from './service.js';
 
 type BuildRef = { gameId: string; slug: string; buildId: string; gitSha: string };
@@ -97,7 +97,7 @@ export function releaseCheckInventory(deps: AppDeps, rejectedBuildId: string | n
            EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id AND m.value = 'failed')
            OR EXISTS (SELECT 1 FROM publish_checks p JOIN app_meta m ON m.key = ? || b.id
                       WHERE p.game_id = g.id AND p.build_id = b.id AND p.publish_result = 'failed'
-                        AND m.value = 'passed')
+                        AND m.value = 'passed' AND p.id NOT LIKE 'save:%')
            OR EXISTS (SELECT 1 FROM publish_checks p JOIN branches br ON br.id = b.branch_id
                       JOIN app_meta m ON m.key = ? || b.id || ':' || br.head_rev
                       WHERE p.game_id = g.id AND p.build_id = b.id AND p.publish_result = 'failed')
@@ -364,7 +364,7 @@ export async function applyReleaseCheck(
     const released = await publish(deps, runtime, {
       gameId,
       buildId,
-      actor: releaseCheckActor,
+      ...checkedBy(deps, gameId, buildId, designRev),
       mode: 'automatic',
       expectedReleaseId: live?.id ?? null,
     });

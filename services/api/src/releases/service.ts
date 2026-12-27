@@ -1,6 +1,6 @@
 import { requireShown } from './checked-save.js';
 import { releaseResponse } from './release-response.js';
-import { savedAs, savedSource } from './saved-source.js';
+import { forgetUnreleasedSaves, savedAs, savedSource } from './saved-source.js';
 export { listReleases, published } from './release-response.js';
 import type { Build, ChangeNote, Release } from '@ogm/contracts';
 import { schema } from '@ogm/db';
@@ -413,7 +413,6 @@ export async function publish(
     buildId: string;
     actor: string;
     changelog?: Changelog;
-    /** The design revision whose changes were shown. Nothing is published when it is no longer the newest. */
     rev?: number;
     requireListed?: boolean;
     mode?: PublishMode;
@@ -468,6 +467,8 @@ export async function publish(
       ...releaseGateFlags(deps, game, build),
     });
     if (!result.ok) throw new ReleaseError('gate_refused', 403, { verdict: result.verdict });
+    // What the list showed is written by now, so an edit since then does not stop it.
+    if (gated && input.rev !== undefined) requireReleaseCheck(deps, build.id, snapshot.headRev);
     return releaseResponse(
       appendRelease(deps, runtime, {
         gameId: input.gameId,
@@ -485,7 +486,7 @@ export async function publish(
         policy: game,
         ...(input.mode ? { mode: input.mode } : {}),
         ...(paidApisAtValidation !== undefined ? { paidApisAtValidation } : {}),
-        ...(gated || input.mode === 'backfill' ? { designRev: snapshot.headRev } : {}),
+        ...((gated && input.rev === undefined) || input.mode === 'backfill' ? { designRev: snapshot.headRev } : {}),
         ...(input.activeJobId ? { activeJobId: input.activeJobId } : {}),
       }),
     );
@@ -518,6 +519,7 @@ export async function rollback(
     const grants = buildGrantFlag(deps, build);
     const restored = await runtime.commit.execute({ kind: 'restore_game', gameId: game.id, sha: foldSha, ...grants });
     if (!restored.ok) throw new ReleaseError('gate_refused', 403, { verdict: restored.verdict });
+    forgetUnreleasedSaves(deps, game.id);
     requireCurrentReleasePolicy(deps, game.id, expected, game);
     const version = reserveReleaseVersion(deps, input.gameId, saves !== null && saves > 0 ? 'major' : 'patch');
     const result = await runtime.commit.execute({

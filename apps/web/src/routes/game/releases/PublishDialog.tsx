@@ -44,7 +44,7 @@ export function PublishDialog({
     setWriteError(undefined);
     try {
       const changelog = changelogFromText(text, listed.changelog);
-      const release = await publishRelease(gameId, buildId, changelog, asListed ? listed.rev : undefined);
+      const release = await publishRelease(gameId, buildId, changelog, asListed ? listed : undefined);
       onPublished('state' in release);
     } catch (error) {
       const message = releaseErrorMessage(error);

@@ -1,212 +1,37 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import type { CommitOp, ControlDecl, DesignDoc, GameManifest, Release } from '@ogm/contracts';
+import type { Release } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { eq } from 'drizzle-orm';
 import { afterEach, expect, it, vi } from 'vitest';
 
-// The editor's own session, comparison and reset, run against this app.
-import {
-  acquireLease,
-  getDesignSnapshot,
-  getEditorBaseline,
-  postTransaction,
-} from '../../../apps/web/src/features/editor/api.js';
-import { defaultsOf } from '../../../apps/web/src/features/editor/defaults-of.js';
-import { panelChanges } from '../../../apps/web/src/features/editor/panel-changes.js';
-import { revertPanel } from '../../../apps/web/src/features/editor/panel-revert.js';
-import { createEditorSession } from '../../../apps/web/src/features/editor/session.js';
+import { getDesignSnapshot } from '../../../apps/web/src/features/editor/api.js';
 import {
   createEntityIntent,
-  createIntent,
   deleteEntityIntent,
   placedEntity,
 } from '../../../apps/web/src/features/editor/transactions.js';
-import { testTempDir } from '../../../scripts/test/temp-directories.js';
-import type { OperationContext } from '../../commit/src/ops/context.js';
-import { executeOperation } from '../../commit/src/ops/registry.js';
-import { gitRepository } from '../../commit/test/git-github.js';
-import { getDesignRuntime } from '../src/design/routes.js';
-import { asUser, installUsers, INTERNAL_TOKEN, makeApp } from './helpers.js';
-import { ids, insertBuild, setup } from './release-fixtures.js';
-import { browserFetch } from './saves-web-client.fixture.js';
+import { CommitUnavailable } from '../src/releases/commit-client.js';
+import { recordReleasePass } from '../src/releases/release-check-store.js';
+import { releaseRuntimeFor } from '../src/releases/routes.js';
+import { asUser } from './helpers.js';
+import { ids } from './release-fixtures.js';
+import {
+  checked,
+  errorOf,
+  FIRST_BAT,
+  heartsOf,
+  helper,
+  manifest,
+  player,
+  stranger,
+  studio,
+} from './save-as-default-fixture.js';
 
+// Its sounds need a browser.
 vi.mock('../../../apps/web/src/lib/sound', () => ({ cue: () => undefined }));
-
 vi.setConfig({ testTimeout: 60_000 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-
-const hearts: ControlDecl = {
-  id: 'hero.hearts',
-  label: 'Hearts',
-  scope: 'global',
-  path: '/globals/hero.hearts',
-  widget: { kind: 'slider', min: 0, max: 20 },
-  default: 3,
-};
-const bats: ControlDecl = {
-  id: 'bat.count',
-  label: 'Bats',
-  scope: 'prefab',
-  path: '/props/bat.count',
-  widget: { kind: 'count', min: 0, max: 9, semantics: 'instances', prefab: 'bat' },
-  default: 0,
-};
-const manifest = {
-  controls: [hearts, bats],
-  view: 'topdown',
-  palette: { categories: [], items: [{ prefab: 'bat', label: 'Bat', category: 'enemies' }] },
-} as unknown as GameManifest;
-const FIRST_BAT = 'e_01BX5ZZKBKACTAV9WEVGEMMVR1';
-const base: DesignDoc = {
-  schemaVersion: 1,
-  globals: { 'hero.hearts': 3 },
-  entities: { [FIRST_BAT]: { id: FIRST_BAT, prefab: 'bat', level: 'topdown', origin: 'build', props: {} } },
-};
-const [player, helper, stranger] = ['u-player', 'u-helper', 'u-stranger'];
-
-/** The game's real repository, written by the commit service's own operations. */
-function repository() {
-  const directory = testTempDir('ogm-save-as-default-');
-  const repo = gitRepository(directory);
-  const write = (message: string, files: Record<string, string>) => {
-    for (const [path, content] of Object.entries(files)) {
-      mkdirSync(join(directory, path, '..'), { recursive: true });
-      writeFileSync(join(directory, path), content);
-    }
-    repo.git(['add', '--all']);
-    repo.git(['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', message]);
-    return repo.git(['rev-parse', 'HEAD']);
-  };
-  repo.git(['init', '-q', '-b', 'main']);
-  const gitSha = write('Build', {
-    'games/castle-game/game.js': 'one',
-    'games/castle-game/design/design.json': JSON.stringify(base),
-  });
-  const context = {
-    app: {
-      forOwner: async () => ({ accountType: 'User', request: repo.request }),
-      identity: async () => ({ name: 'Bot', email: 'bot@example.invalid' }),
-    },
-    gate: { evaluate: async () => ({ allowed: true, reasons: [] }) },
-    repos: {
-      resolve: async () => ({
-        ...{ owner: 'studio', name: 'games', visibility: 'private', path: 'games/castle-game', slug: 'castle-game' },
-      }),
-    },
-  } as unknown as OperationContext;
-  const commit = (op: CommitOp) => executeOperation(op as Parameters<typeof executeOperation>[0], context);
-  return { repo, write, gitSha, commit };
-}
-
-/** A released game open in the editor. */
-async function studio() {
-  const { deps, source, commit } = setup();
-  const { repo, write, gitSha, commit: execute } = repository();
-  commit.mockImplementation(execute);
-  deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
-  insertBuild(deps, source);
-  deps.db.update(schema.builds).set({ gitSha }).run();
-  deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
-  source.set(ids.game, ids.build, base, manifest);
-  const user = { kind: 'user', platformRole: 'none' } as const;
-  installUsers(deps, [
-    { ...user, userId: player, email: 'player@example.test', capability: 'player' },
-    { ...user, userId: helper, email: 'helper@example.test', capability: 'creator' },
-    { ...user, userId: stranger, email: 'stranger@example.test', capability: 'creator' },
-  ]);
-  const { app } = await makeApp(deps);
-  getDesignRuntime(deps).source = source;
-  vi.stubGlobal('fetch', browserFetch(app, ids.user));
-  const lease = await acquireLease(ids.game, 'main', 'browser');
-  if (!lease.ok) throw new Error('no lease');
-  const session = createEditorSession({
-    sessionId: 'browser',
-    leaseToken: lease.lease.token,
-    snapshot: await getDesignSnapshot(ids.game, 'main'),
-    api: {
-      postTransaction: (body, signal) => postTransaction(ids.game, 'main', body, signal),
-      getSnapshot: (signal) => getDesignSnapshot(ids.game, 'main', signal),
-    },
-  });
-  const url = `/api/v1/games/${ids.game}`;
-  const ask = (path: string, body: object, as: string = ids.user) =>
-    app.request(url + path, {
-      method: 'POST',
-      headers: { ...asUser(as), 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-  const rev = () => session.getState().headRev;
-  const state = async () => {
-    const { doc } = session.getState();
-    const baseline = await getEditorBaseline(ids.game, 'main');
-    const saved = defaultsOf(baseline, base);
-    const { changed } = panelChanges({
-      controls: manifest.controls!,
-      doc,
-      shipped: saved.defaults!,
-      propertyBaseline: saved.propertyDefaults,
-      overrideKeys: saved.overrides,
-      liveKeys: saved.liveKeys,
-      selectedIds: [],
-    });
-    return { baseline, saved, changed };
-  };
-  const studio = {
-    ...{ deps, app, commit, repo, write, session, ask, rev },
-    draft: () => session.getState().doc,
-    set: (value: number) =>
-      session
-        .getState()
-        .submit(
-          createIntent(
-            session.getState().doc,
-            [{ op: 'set', control: 'hero.hearts', targets: 'global', value }],
-            'Hearts',
-          ),
-        ),
-    /** What the panel marks as changed, by control. */
-    changed: async () => (await state()).changed.map(({ context }) => context.control.id),
-    baseline: async () => (await state()).baseline,
-    async reset() {
-      const { changed, saved } = await state();
-      await revertPanel(session.getState(), changed, saved.liveKeys && saved.defaults);
-      expect(session.getState().saved).toBe('saved');
-      expect(session.getState().error).toBeUndefined();
-    },
-    /** The press on Save as default: publishes exactly what its list shows. */
-    async save() {
-      const preview = await app.request(`${url}/publish-preview?buildId=${ids.build}`, { headers: asUser(ids.user) });
-      expect(preview.status).toBe(200);
-      const list = (await preview.json()) as { rev: number; changelog: Release['changelog'] };
-      const response = await ask('/publish', { buildId: ids.build, rev: list.rev, changelog: list.changelog });
-      expect(response.status, await response.clone().text()).toBe(201);
-      return { release: (await response.json()) as Release, listed: list.changelog.items.map(({ text }) => text) };
-    },
-    async rollback({ id }: Release) {
-      const response = await ask('/rollback', { releaseId: id });
-      expect(response.status, await response.clone().text()).toBe(201);
-    },
-    /** What a player gets, asking as the play page does. */
-    async played() {
-      const response = await app.request(`${url}/branches/main/design`, { headers: asUser(player) });
-      expect(response.status).toBe(200);
-      return ((await response.json()) as { doc: DesignDoc }).doc;
-    },
-    /** The game's own design file, on main of its repository. */
-    file: () => JSON.parse(repo.git(['show', 'main:games/castle-game/design/design.json'])) as DesignDoc,
-    main: () => repo.git(['rev-parse', 'main']),
-    releases: () => deps.db.select().from(schema.releases).all(),
-  };
-  return studio;
-}
-
-const heartsOf = ({ globals }: DesignDoc) => globals['hero.hearts'];
-const errorOf = async (response: Response) => ((await response.json()) as { error?: string }).error;
 
 it('gives players a changed value on the same build, and writes it into the game', async () => {
   const game = await studio();
@@ -301,7 +126,6 @@ it('publishes nothing when the design changes while the publish waits for its tu
   await game.save();
   await game.set(5);
   // The rights check runs before the publish takes its turn.
-  const { releaseRuntimeFor } = await import('../src/releases/routes.js');
   vi.mocked(releaseRuntimeFor(game.deps).checkRights).mockImplementationOnce(async () => {
     await game.set(6);
     return [];
@@ -340,6 +164,69 @@ it('makes one version of two presses', async () => {
 
   expect(statuses.sort()).toEqual([201, 409]);
   expect(game.releases()).toHaveLength(2);
+});
+
+it('makes one version when the answer got lost and the person presses again', async () => {
+  const game = await studio();
+  await game.save();
+  await game.set(5);
+  const listed = await game.list();
+  expect((await game.ask('/publish', listed)).status).toBe(201);
+
+  const again = await game.ask('/publish', listed);
+
+  expect(again.status).toBe(409);
+  expect(await errorOf(again)).toBe('pointer_moved');
+  expect(game.releases()).toHaveLength(2);
+});
+
+it('does not undo a rollback that came after the list', async () => {
+  const game = await studio();
+  const { release: three } = await game.save();
+  await game.set(5);
+  await game.save();
+  await game.session
+    .getState()
+    .submit(createEntityIntent(game.draft(), placedEntity(manifest, 'bat', { position: [1, 0, 0] }), 'Placed bat'));
+  // It says nothing of the hearts, which players have at this moment.
+  const listed = await game.list();
+  expect(listed.changelog.items.map(({ text }) => text)).toEqual(['Placed Bat']);
+  await game.rollback(three);
+  game.commit.mockClear();
+
+  const response = await game.ask('/publish', listed);
+
+  expect(response.status).toBe(409);
+  expect(await errorOf(response)).toBe('pointer_moved');
+  expect(game.commit).not.toHaveBeenCalled();
+  expect(heartsOf(await game.played())).toBe(3);
+  expect((await game.list()).changelog.items.map(({ text }) => text)).toEqual(['Hearts', 'Placed Bat']);
+});
+
+it.each([
+  ['the same change', undefined, 5],
+  ['another one', 8, 8],
+])('saves %s after a publish that broke off and a rollback', async (_what, change, expected) => {
+  const game = await studio();
+  const { release: three } = await game.save();
+  await game.set(5);
+  const listed = await game.list();
+  const execute = game.commit.getMockImplementation()!;
+  game.commit.mockImplementation(async (op) => {
+    if (op.kind === 'release') throw new CommitUnavailable();
+    return execute(op);
+  });
+  expect((await game.ask('/publish', listed)).status).toBe(502);
+  game.commit.mockImplementation(execute);
+  expect([heartsOf(await game.played()), heartsOf(game.file())]).toEqual([3, 5]);
+  await game.rollback(three);
+
+  if (change) await game.set(change);
+  await game.save();
+  expect([heartsOf(await game.played()), heartsOf(game.file())]).toEqual([expected, expected]);
+  await game.set(9);
+  await game.save();
+  expect(heartsOf(game.file())).toBe(9);
 });
 
 it('lets a person with edit access save, and nobody without', async () => {
@@ -435,39 +322,52 @@ it('has no version to compare with before the first publish', async () => {
   expect(heartsOf(game.draft())).toBe(3);
 });
 
-async function checked() {
-  const game = await studio();
-  await game.save();
-  game.deps.config.artifactReleaseGate = true;
-  game.deps.config.gameReleaseCheck = true;
-  const verdict = async (designRev: number, result = 'passed') => {
-    const response = await game.app.request(`/internal/operator/games/castle-game/builds/${ids.build}/release-check`, {
-      method: 'POST',
-      headers: { 'x-ogm-internal': INTERNAL_TOKEN, 'content-type': 'application/json' },
-      body: JSON.stringify({ result, designRev }),
-    });
-    expect(response.status, await response.clone().text()).toBe(200);
-    return ((await response.json()) as { publishResult: string }).publishResult;
-  };
-  const saveLater = async () => {
-    const response = await game.ask('/publish', { buildId: ids.build, rev: game.rev() });
-    expect(response.status, await response.clone().text()).toBe(202);
-    expect(await response.json()).toEqual({ state: 'checking' });
-  };
-  return { ...game, verdict, saveLater };
-}
-
 it('makes the version by itself once the release check has passed', async () => {
   const game = await checked();
   await game.set(5);
   await game.saveLater();
-  await game.saveLater();
+  await game.saveLater('Tougher hero');
   expect(heartsOf(await game.played())).toBe(3);
 
   expect(await game.verdict(game.rev())).toBe('published');
 
   expect(game.releases()).toHaveLength(2);
+  expect(game.releases()[1]).toMatchObject({ publishedBy: ids.user });
+  expect(JSON.parse(game.releases()[1]!.changelogJson)).toMatchObject({ summary: 'Tougher hero' });
   expect([heartsOf(await game.played()), heartsOf(game.file())]).toEqual([5, 5]);
+});
+
+it('does not undo a rollback with a save that was waiting for its check', async () => {
+  const game = await checked();
+  await game.set(5);
+  await game.saveLater();
+  await game.verdict(game.rev());
+  await game.set(6);
+  await game.saveLater();
+  await game.rollback(game.releases()[0]! as unknown as Release);
+
+  expect(await game.verdict(game.rev())).toBe('skipped');
+
+  expect(heartsOf(await game.played())).toBe(3);
+});
+
+it('finishes the version that was on screen when somebody changes the draft meanwhile', async () => {
+  const game = await checked();
+  await game.set(5);
+  await game.saveLater();
+  // The person presses again once the check has passed, before the check's own publish came.
+  recordReleasePass(game.deps, ids.build, game.rev());
+  const listed = await game.list();
+  const execute = game.commit.getMockImplementation()!;
+  game.commit.mockImplementationOnce(async (op) => {
+    await game.set(6);
+    return execute(op);
+  });
+
+  // By now the game's files have the value, so a refusal would leave them ahead of what players have.
+  expect((await game.ask('/publish', listed)).status).toBe(201);
+
+  expect([heartsOf(await game.played()), heartsOf(game.file()), heartsOf(game.draft())]).toEqual([5, 5, 6]);
 });
 
 it('does not give players what was changed after the save, while that waited for its check', async () => {
