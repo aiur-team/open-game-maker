@@ -142,6 +142,28 @@ per arm (model, labelled tools, time, tokens, USD, trade-off) and the total-spen
 has no record, a record misses a required field, or real spend passed the budget. `--card` writes the review card with
 each arm's `card` outputs labelled by its metrics row; `--json` prints the records and the spend.
 
+## Move a game to a repository of its own
+
+```text
+gm games split <slug> --repo <owner/name> [--apply] [--skip-build] [--source <checkout>] [--core <checkout>] [--out <dir>]
+```
+
+`gm games split` prepares a repository for a game that lives in `games/<slug>/` of a shared repository. It works in a
+fresh clone and only reads the checkout. The game's folder becomes the root, `docs/<slug>/` stays, and both keep their
+history without `review/` folders and media under `docs/`. It pins the same core commit, adds the standalone files the
+game lacks, builds the old and the new layout, and reports the differences together with what needs work before the
+move: imports from outside the folder, files the build leaves outside `dist/` and `generated/` (a release from a root
+repository refuses them), open pull requests, credentials and library files anywhere in the history, and the release
+gate's findings.
+
+A dry run keeps only `<out>/<slug>-report.json`. `--apply` also keeps `<out>/<slug>/repo` and
+`<out>/<slug>/repo-moves/<game-id>.json`. Neither pushes, creates a repository or changes the host.
+The two builds run the game's own scripts with a release build's variables, but outside its sandbox.
+
+The second file is the release commit map: every old main-line and released commit with its new id. Install it as
+`~/.config/ogm/repo-moves/<game-id>.json` before the game's registration moves. `gm publish` then recognises the
+releases made before the move. It is ignored while the game is registered at its old repository.
+
 ## Publish a game
 
 ```text
