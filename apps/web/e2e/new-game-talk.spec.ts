@@ -45,6 +45,13 @@ test('Talk has one message box, at the bottom, for someone who also has the Exec
   await known;
   await expect(page.getByText('Three small islands will make a good first version.')).toBeVisible();
   await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
-  const box = (await page.locator('aiur-composer').boundingBox())!;
-  expect(page.viewportSize()!.height - box.y - box.height).toBeLessThanOrEqual(24);
+  const box = page.locator('aiur-composer');
+  // The board leaves 24px under its last row. A low screen has half of that.
+  for (const [size, room] of [
+    [page.viewportSize()!, 24],
+    [{ width: 844, height: 390 }, 12],
+  ] as const) {
+    await page.setViewportSize(size);
+    await expect.poll(() => box.evaluate((node) => innerHeight - node.getBoundingClientRect().bottom)).toBe(room);
+  }
 });
