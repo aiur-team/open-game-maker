@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { env as hostEnv } from 'node:process';
 
+import { integrityOf } from '@ogm/core-release';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { keepEntries, resolveLock } from '../src/instance-lock.js';
@@ -81,6 +83,29 @@ describe('the private copy a game is locked in', () => {
     };
     await expect(locked({ dependencies }, {}, { name: 'a', version: '1.0.0' })).rejects.toThrow('started pnpm');
   });
+
+  it('shows pnpm only the manifest it checked, and writes the hash of the real archive', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'instance-lock-'));
+    roots.push(root);
+    const [game, pack, work] = ['game', 'pack', 'work'].map((name) => join(root, name)) as [string, string, string];
+    for (const folder of [game, work, join(pack, 'package'), join(root, 'host')])
+      mkdirSync(folder, { recursive: true });
+    writeFileSync(join(root, 'host/package.json'), '{"name":"host-secret","version":"1.0.0"}');
+    /* tar and pnpm read a manifest at the top of an archive differently. */
+    const hidden = { name: 'a', version: '1.0.0', dependencies: { p: `file:${join(root, 'host')}` } };
+    writeFileSync(join(pack, 'package.json'), JSON.stringify(hidden));
+    writeFileSync(join(pack, 'package/package.json'), '{"name":"a","version":"1.0.0","bin":"a.js"}');
+    execFileSync('tar', ['-czf', join(game, 'a.tgz'), '-C', pack, 'package/package.json', 'package.json']);
+    writeFileSync(join(game, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\nimporters:\n  .: {}\n");
+    const lock = await resolveLock({
+      ...{ checkout: game, lockFolder: '', game: '', names: [], files: [], work },
+      manifest: { dependencies: { a: 'file:a.tgz' } },
+      env: { PATH: hostEnv.PATH, HOME: hostEnv.HOME, COREPACK_HOME: hostEnv.COREPACK_HOME },
+    });
+    expect(lock).not.toContain('host-secret');
+    expect(lock).toContain(`integrity: ${integrityOf(readFileSync(join(game, 'a.tgz')))}, tarball: file:a.tgz`);
+    expect(lock).toContain('hasBin: true');
+  }, 60_000);
 
   it('refuses an importer that leads out of the repository', async () => {
     const lock = "lockfileVersion: '9.0'\nimporters:\n  ../host: {}\n";

@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
-import { copyFile, lstat, mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, posix } from 'node:path';
 import { isDeepStrictEqual, promisify } from 'node:util';
 
+import { integrityOf } from '@ogm/core-release';
 import { parse, stringify } from 'yaml';
 
 import type { PinnedManifest } from './core-pin.js';
@@ -59,21 +60,31 @@ function within(path: string): string {
   return posix.normalize(path);
 }
 
-/** Copies a folder's archives, after checking that what they depend on comes from the registry or the overrides. */
-async function copyArchives(from: string, to: string, work: string): Promise<void> {
+/**
+ * Stands in for a folder's archives with ones that hold only the manifest checked here. Two readers can disagree about
+ * which file of an odd archive is its manifest, so pnpm never opens the game's own. Returns [own, stand-in] hashes.
+ */
+async function standInArchives(from: string, to: string, work: string): Promise<[string, string][]> {
   await mkdir(to, { recursive: true });
+  const hashes: [string, string][] = [];
   for (const entry of await readdir(from, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.tgz')) continue;
-    const archive = join(to, entry.name);
-    await copyFile(join(from, entry.name), archive);
-    const unpacked = await mkdtemp(join(work, 'archive-'));
+    const own = join(from, entry.name);
+    const [unpacked, packed] = [await mkdtemp(join(work, 'archive-')), await mkdtemp(join(work, 'stand-in-'))];
     const only = ['--strip-components=1', '--wildcards', '*/package.json'];
-    await promisify(execFile)('tar', ['-xzf', archive, '-C', unpacked, ...only]);
+    await promisify(execFile)('tar', ['-xzf', own, '-C', unpacked, ...only]);
     const manifest = JSON.parse(await ownText(unpacked, 'package.json')) as Json;
     const { dependencies, optionalDependencies, peerDependencies } = manifest;
     if (localPaths('.', [dependencies, optionalDependencies, peerDependencies]).length)
       throw new Error(`${entry.name} depends on a file`);
+    await mkdir(join(packed, 'package'));
+    await writeFile(join(packed, 'package/package.json'), JSON.stringify(manifest));
+    /* Its own path keeps two archives with one manifest apart. */
+    await writeFile(join(packed, 'package/path'), own);
+    await promisify(execFile)('tar', ['-czf', join(to, entry.name), '-C', packed, 'package']);
+    hashes.push([integrityOf(await readFile(own)), integrityOf(await readFile(join(to, entry.name)))]);
   }
+  return hashes;
 }
 
 /** Each package's own lines in a lockfile, by its key. */
@@ -145,6 +156,7 @@ export async function resolveLock(input: {
     await writeFile(join(project, path), content);
   };
   const local: string[] = [];
+  const hashes: [string, string][] = [];
   const importers = [...new Set([own, ...Object.keys(lock.importers ?? {})])].map(within);
   for (const importer of importers) {
     const path = at(`${importer}/package.json`);
@@ -158,10 +170,12 @@ export async function resolveLock(input: {
   for (const folder of new Set(local.filter((path) => path.endsWith('.tgz')).map((path) => posix.dirname(path)))) {
     if (added.has(folder)) continue;
     await assertOwnPath(checkout, at(folder));
-    await copyArchives(join(checkout, at(folder)), join(project, folder), work);
+    hashes.push(...(await standInArchives(join(checkout, at(folder)), join(project, folder), work)));
   }
   for (const { path, content } of files) await put(posix.join(own, path), content);
-  await put('pnpm-lock.yaml', lockText);
+  const swap = (lock: string, pairs: string[][]) =>
+    pairs.reduce((text, [from, to]) => text.replaceAll(from!, to!), lock);
+  await put('pnpm-lock.yaml', swap(lockText, hashes));
   await put('.npmrc', `auto-install-peers=${lock.settings?.autoInstallPeers !== false}\n`);
   if (own !== '.') {
     const { overrides } = parse(await ownText(checkout, at('pnpm-workspace.yaml'))) as Json;
@@ -189,7 +203,11 @@ export async function resolveLock(input: {
   }).catch((error: Error & { stdout?: string }) => {
     throw new Error(`pnpm could not lock the instance packages: ${(error.stdout || error.message).slice(-800)}`);
   });
-  const next = await readFile(join(project, 'pnpm-lock.yaml'), 'utf8');
+  const written = await readFile(join(project, 'pnpm-lock.yaml'), 'utf8');
+  const next = swap(
+    written,
+    hashes.map(([own, standIn]) => [standIn, own]),
+  );
   assertSameSettings(lock, parse(next) as Json, names);
   return keepEntries(lockText, next);
 }
