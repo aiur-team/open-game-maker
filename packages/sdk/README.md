@@ -33,6 +33,37 @@ The game must declare the same shape in its design schema and apply it when the 
 Selected assets must be available to the game build: adding a card to the allowlist does not include its media. An
 animation slot may declare `rigId` to filter cards by their target rig.
 
+## Colours of figures
+
+A game that lists its kinds of figures once lets the creator recolour one kind or a whole group ("all enemies blue") as
+an ordinary saved value: seen at once, undone in one press, in the published game after the next publish.
+
+```ts
+{ id: 'look.things', label: 'Colours', scope: 'global', path: '/globals/look.things', default: {},
+  widget: { kind: 'looks', kinds: [
+    { id: 'scout', label: 'Scout', group: 'enemy' },
+    { id: 'skeleton', label: 'Skeleton', group: 'enemy', assets: ['t3:game/foe-idle'] } ] } }
+```
+
+Groups are `enemy`, `player`, `friend`, `pickup` and `scenery`. The value is `{ "group:enemy": { "tint": "#2f6bff" } }`;
+`kind:scout` wins over its group, and `setLook` (`@ogm/contracts/looks`) makes the next value. The SDK takes the value
+out of the design before the game's schema reads it, so the game has nothing to add there, and a colour alone never
+calls `applyDesign`. Each figure needs one line where it is made:
+
+- three.js, `@gm/sdk/looks/three`: `bindLook(runtime.looks, root, { kind: 'scout', group: 'enemy' }, { skip: ['club'] })`.
+  `skip` names parts that keep their colours. The figure gets its own materials, so bind before keeping references to
+  them, or pass `own: true` where the game has cloned them already. Call the result when the figure goes. Show hits with
+  `emissive`. A `ShaderMaterial` keeps its colour.
+- Phaser, `@gm/sdk/looks/phaser`: `bindLookSprite(sprite, { kind: 'scout' })`. Sprites from the pack helpers
+  (`createSpriteActor`, `createSpriteActor4`) need no line: list their asset ids in `assets`. The sprite's own tint stays
+  free. A fill tint shows a hit on any colour; a multiplied one turns grey on its opposite, such as amber on blue.
+  `sprite.texture.key` names the recoloured copy while a colour is on, and copies go when colours change: give an
+  afterimage the sheet's own key. `createPhaserGame` hands the looks to the scenes; a game that makes its own
+  `Phaser.Game` sets `gm.looks` in its registry to `runtime.looks`.
+
+The colour replaces hue and keeps light and dark, so a green goblin turns a clean blue. The API must know the control
+before a game that declares it is published: it refuses every edit of a build with a control it does not know.
+
 ## UI sprite measurements
 
 In draft builds, canvas and WebGL UI renderers can report visible sprites to the shell's distortion gate with

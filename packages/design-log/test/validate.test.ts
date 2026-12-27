@@ -34,6 +34,29 @@ describe('validateValue', () => {
     expect(validateValue(music, { id: '../music' })).toEqual({ ok: false, reason: 'type' });
     expect(validateValue(music, { id: 't3:game/music' })).toEqual({ ok: true });
   });
+  it('takes only colours for known groups and well-formed kinds', () => {
+    const looks: ControlDecl = {
+      ...toggle,
+      widget: { kind: 'looks', kinds: [{ id: 'scout', label: 'Scout', group: 'enemy' }] },
+    };
+    const tint = '#2f6bff';
+    expect(validateValue(looks, {})).toEqual({ ok: true });
+    expect(validateValue(looks, { 'group:enemy': { tint }, 'kind:scout': { tint } })).toEqual({ ok: true });
+    /* The build may have dropped the kind: refusing it would lose every other colour with it. */
+    expect(validateValue(looks, { 'kind:ogre': { tint } })).toEqual({ ok: true });
+    const many = Object.fromEntries(Array.from({ length: 61 }, (_, at) => [`kind:k${at}`, { tint }]));
+    for (const value of [
+      null,
+      { 'group:boss': { tint } },
+      { scout: { tint } },
+      { 'kind:No Spaces': { tint } },
+      { [`kind:${'k'.repeat(65)}`]: { tint } },
+      { 'group:enemy': { tint: 'blue' } },
+      { 'group:enemy': { tint, size: 2 } },
+      many,
+    ])
+      expect(validateValue(looks, value)).toEqual({ ok: false, reason: 'type' });
+  });
   it('takes a list of different picks for a pool, and none when the pool is empty', () => {
     const pool: ControlDecl = { ...toggle, widget: { kind: 'asset', assetKind: 'music', list: true } };
     const track = { id: 't1:music/track@1' };
