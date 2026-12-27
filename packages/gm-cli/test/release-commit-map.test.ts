@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { GmContext } from '../src/command.js';
+import { isExpected, type GmContext } from '../src/command.js';
 import { command as backfillCommand } from '../src/commands/release/changelog-backfill.js';
 import { readFacts } from '../src/publish-facts.js';
 import { stageReleaseNotes } from '../src/publish-note-stage.js';
@@ -208,6 +208,15 @@ describe('the entry points of a moved game', () => {
 });
 
 describe('the release commit map file', () => {
+  it('ends a command with its message, not a stack', () => {
+    try {
+      readRepoMove(writeMap({}, '{'), 'game_1', { owner, name });
+    } catch (error) {
+      expect(isExpected(error)).toBe(true);
+    }
+    expect.assertions(1);
+  });
+
   it('is optional and is ignored while the game is registered at its old repository', () => {
     expect(readRepoMove(temp(), 'game_1', { owner, name })).toBeNull();
     expect(readRepoMove(writeMap({}), 'game_1', { owner: 'Studio', name: 'games' })).toBeNull();

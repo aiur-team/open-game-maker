@@ -77,4 +77,13 @@ export class CommandError extends Error {
     this.name = 'CommandError';
   }
 }
+
+/**
+ * A failure whose message is the whole answer; anything else is a fault and keeps its stack. The release commit map's
+ * error goes by name, so that starting `gm` does not load its schema.
+ */
+export const isExpected = (error: unknown): error is Error =>
+  error instanceof UsageError ||
+  error instanceof CommandError ||
+  (error instanceof Error && error.name === 'RepoMoveError');
 export { qaAppOrigin, qaAppOriginOrEmpty } from './qa-origin.js';
