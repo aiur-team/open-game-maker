@@ -118,6 +118,26 @@ it('deletes and brings back, and changes an entry in place', async () => {
   expect((await call('PATCH', `/saved/preset/${id}`, { deleted: true })).status).toBe(404);
 });
 
+it('keeps the newest hundred deleted entries, and none of them costs a saved one', async () => {
+  const { deps, call, save, list } = await editor();
+  await save('Kept');
+  const deleted: string[] = [];
+  for (let i = 0; i <= 100; i += 1) {
+    const { id } = (await save(`Fight ${i}`)).body;
+    await call('PATCH', `/saved/fight/${id}`, { deleted: true });
+    /* One millisecond can hold several of these. */
+    const deletedAt = new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString();
+    if (i < 100) deps.db.update(schema.editorSaved).set({ deletedAt }).where(eq(schema.editorSaved.id, id)).run();
+    deleted.push(id);
+  }
+  expect(deps.db.select().from(schema.editorSaved).all()).toHaveLength(101);
+  expect((await list()).map(({ label }) => label)).toEqual(['Kept']);
+  const back = (id: string) => call('PATCH', `/saved/fight/${id}`, { deleted: false });
+  expect((await back(deleted[0]!)).status).toBe(404);
+  expect((await back(deleted[1]!)).status).toBe(200);
+  expect((await back(deleted[100]!)).status).toBe(200);
+});
+
 it('answers a body of the wrong shape with 400', async () => {
   const { call, save } = await editor();
   const { id } = (await save()).body;

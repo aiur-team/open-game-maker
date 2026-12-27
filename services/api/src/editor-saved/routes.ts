@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { and, count, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
@@ -15,7 +15,7 @@ import { authorizedGame } from '../games/authorize.js';
 
 const { editorSaved } = schema;
 
-/** How many entries of one kind a game keeps; deleted ones don't count. */
+/** How many entries of one kind a game keeps, and as many of its deleted ones, the newest. */
 const MAX_PER_KIND = 100;
 
 const within = (bytes: number) => (body: unknown) => Buffer.byteLength(JSON.stringify(body)) <= bytes;
@@ -59,6 +59,23 @@ const live = (gameId: string, kind: Kind) =>
 function requireRoom(db: Pick<ApiBindings['Variables']['deps']['db'], 'select'>, gameId: string, kind: Kind): void {
   const [used] = db.select({ entries: count() }).from(editorSaved).where(live(gameId, kind)).all();
   if (used!.entries >= MAX_PER_KIND) throw new HttpError(409, 'saved_limit_reached');
+}
+
+/** Forgets the oldest deleted entries, so that saving and deleting again and again can't fill the database. */
+function trimDeleted(db: Pick<ApiBindings['Variables']['deps']['db'], 'select' | 'delete'>, newest: Row): void {
+  const ofKind = and(eq(editorSaved.gameId, newest.gameId), eq(editorSaved.kind, newest.kind));
+  const old = db
+    .select({ id: editorSaved.id })
+    .from(editorSaved)
+    .where(and(ofKind, isNotNull(editorSaved.deletedAt), ne(editorSaved.id, newest.id)))
+    .orderBy(desc(editorSaved.deletedAt))
+    .all()
+    .slice(MAX_PER_KIND - 1)
+    .map(({ id }) => id);
+  if (old.length)
+    db.delete(editorSaved)
+      .where(and(ofKind, inArray(editorSaved.id, old)))
+      .run();
 }
 
 export const prefix = '/api/v1';
@@ -121,6 +138,7 @@ export default new Hono<ApiBindings>()
           deletedAt: deleted ? now : null,
         };
         tx.update(editorSaved).set(next).where(key).run();
+        if (deleted) trimDeleted(tx, next);
         return next;
       },
       { behavior: 'immediate' },
