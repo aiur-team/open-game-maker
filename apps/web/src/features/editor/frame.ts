@@ -620,7 +620,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       onTextEntryChange: handleTextEntryChange,
       onSaveWrite: options.onSaveWrite,
       onEvent: options.onEvent,
-      onFault: options.onFault,
+      onFault: pauses.faultsTo(options.onFault, () => disposed),
       onFatal: closeSceneWork,
       onError: (failure) => {
         /* The game declined an optional command and keeps running. */
