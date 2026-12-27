@@ -9,7 +9,7 @@ import { renderSplitReport } from '../../game-split/report.js';
 import { splitGame, type SplitOptions } from '../../game-split/split.js';
 import { readFacts } from '../../publish-facts.js';
 import { publishChildEnv } from '../../publish-sandbox.js';
-import { hostEnv, request } from '../publish/index.js';
+import { hostEnv, readEnvFile, request } from '../publish/index.js';
 
 type Game = Pick<SplitOptions, 'gameId' | 'publishedSha' | 'privateInstance'> & { checkout: string };
 
@@ -25,6 +25,13 @@ async function registeredGame(slug: string, env: ReturnType<typeof hostEnv>, hom
     privateInstance: facts.listed && facts.instanceAudience === 'private',
     checkout: facts.checkout,
   };
+}
+
+/** The list the commit service uses, as for `gm publish --check`. */
+function hostBlocklist(ctx: GmContext, home: string): string {
+  const folder = ctx.env?.OGM_ENV_DIR || join(home, '.config', 'ogm', 'env');
+  const commit = readEnvFile(join(folder, 'ogm-commit.env'));
+  return commit.OGM_BLOCKLIST_FILE || join(commit.OGM_DATA_DIR || home, 'blocklist.txt');
 }
 
 async function split(ctx: GmContext, args: string[], flags: Record<string, unknown>): Promise<number> {
@@ -52,7 +59,7 @@ async function split(ctx: GmContext, args: string[], flags: Record<string, unkno
     ...{ publishedSha: game.publishedSha, privateInstance: game.privateInstance },
     source: resolve(ctx.cwd, source),
     core: resolve(ctx.cwd, text('core') ?? fileURLToPath(new URL('../../../../../', import.meta.url))),
-    blocklistFile: ctx.blocklistFile ?? join(home, '.config', 'ogm', 'blocklist.txt'),
+    blocklistFile: ctx.blocklistFile ?? hostBlocklist(ctx, home),
     build: flags['skip-build'] !== true,
     apply: flags.apply === true,
     env: {
