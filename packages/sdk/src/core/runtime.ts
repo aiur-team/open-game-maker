@@ -1,5 +1,6 @@
 import type { ActionFrame, ActionValue, GameInstance, GameToHost, GmTestHooks, HostApi } from '@ogm/contracts';
 
+import { hideHudWhileEditing, markMode } from './hud-away.js';
 import { FixedClock, type Clock, type StepListener } from './clock.js';
 import { EventRing } from './events.js';
 import type { SdkHostApi, SendEnvelope } from './host-api.js';
@@ -110,6 +111,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.clock = clock;
     this.rng = rng;
     this.currentMode = mode;
+    this.cleanupCallbacks.add(hideHudWhileEditing(mode));
     this.cleanupCallbacks.add(
       host.settings.onChange((settings) => {
         if (JSON.stringify(this.keyboardBindings) === JSON.stringify(settings.keyboardBindings)) return;
@@ -148,6 +150,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
 
   setMode(mode: GameMode): void {
     this.currentMode = mode;
+    markMode(mode);
   }
 
   onFrame(callback: FrameListener): () => void {

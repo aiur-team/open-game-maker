@@ -95,10 +95,11 @@
   inset: 0;
 }
 
-/* A running game keeps its HUD below the bar (its top padding, 50px row and an 8px gap): the host adds this to safe.top. */
-.edit-workspace:has(> .ogm-board.ev[data-playing]) .game-frame {
+/* The game keeps its HUD below the bar (its top padding, 50px row and an 8px gap): the host adds this to safe.top, in Edit
+   as in Play, so nothing moves between them. A framed game already stands below the bar. */
+.edit-workspace:has(> .ogm-board.ev:not([data-framed])) .game-frame {
   --game-cover-top: 72px;
 }
-.edit-workspace:has(> .ogm-board.ev[data-playing][data-size='landscape']) .game-frame {
+.edit-workspace:has(> .ogm-board.ev[data-size='landscape']:not([data-framed])) .game-frame {
   --game-cover-top: 66px;
 }
