@@ -285,11 +285,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let textEntryOpen = false;
   const loadStallTimer = startupTimer(() => textEntryOpen);
   const firstFrameTimer = startupTimer(() => textEntryOpen);
-  // No load progress while shown and online, whatever else the frame says. A stall guessed from silence goes first;
-  // should other traffic take it back, this looks again a window later.
   const loadWatch = loadWatchdog(
     () => {
       if (disposed || current.bridgeState === 'error') return disposed || !current.errorCode?.endsWith('-stalled');
+      if (textEntryOpen || cancelStartupRestore) return false;
       loadStallTimer.clear();
       firstFrameTimer.clear();
       current = { ...current, bridgeState: 'error', error: 'load-no-progress', errorCode: 'load-no-progress' };
@@ -339,6 +338,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     if (disposed || textEntryOpen === open) return;
     textEntryOpen = open;
     signOfLife();
+    loadWatch.progress(); // a closed prompt gets a full window again
   };
   const armFirstFrameTimer = (timeoutMs: number) => {
     firstFrameTimer.clear();
@@ -487,9 +487,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       role: () => 'owner',
       onPointerPauseRequest: options.onPauseRequest,
       onRawKey: pauseKeys?.onRawKey,
-      // The handshake waits for the game's entry module to download and run. Over Funnel from a busy host that took
-      // 7-12 s for Dusk Helm (2026-11-24) and 10 s showed "Try again" before the title; slow loads after the handshake
-      // have their own 20 s stall timer, so this only guards a frame that never answers.
+      // The entry module took 7-12 s over Funnel for Dusk Helm (2026-11-24). The load watchdog gives up on a frame that
+      // reports no progress after 20 s; this stays as the bridge's backstop for one that never answers.
       readyTimeoutMs: 30_000,
       onSystemButton: (button, input) => {
         if (disposed) return;
@@ -671,6 +670,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       },
     });
   } catch (error) {
+    loadWatch.stop();
     pauseKeys?.stop();
     entryAudio?.disconnect();
     window.removeEventListener('message', observeOrigin);

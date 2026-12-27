@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
@@ -57,11 +58,10 @@ test('a load that stops is reloaded once by itself, and the frame summary counts
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   // A real build and branch, so the screen sends frame summaries.
-  await page.route('**/api/v1/games/game/branches/main/design', async (route) => {
-    const response = await route.fetch();
-    const body = { ...(await response.json()), buildId, branchId: 'b_01K8Z6Y7X8P9Q0R1S2T3V4W5X7' };
-    return route.fulfill({ response, json: body });
-  });
+  const doc = JSON.parse(readFileSync(new URL('./fixtures/bridge-game/design/design.json', import.meta.url), 'utf8'));
+  await page.route('**/api/v1/games/game/branches/main/design', (route) =>
+    route.fulfill({ json: { rev: 4, buildId, branchId: 'b_01K8Z6Y7X8P9Q0R1S2T3V4W5X7', doc } }),
+  );
   await page.route('**/api/v1/me', (route) =>
     route.fulfill({
       headers: { 'x-ogm-user-id': 'u1', 'x-ogm-capability': 'creator', 'x-ogm-platform-role': 'none' },

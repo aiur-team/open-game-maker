@@ -25,5 +25,6 @@ request.onload = () => {
     cachedFiles: 0,
     persisted: false,
   });
+  window.dispatchEvent(new Event('gm-frame-ready'));
 };
 request.send();

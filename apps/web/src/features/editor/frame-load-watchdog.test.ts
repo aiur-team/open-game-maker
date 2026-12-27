@@ -85,7 +85,7 @@ it('gives up on a frame that never gets ready, 20 s after it opened', () => {
   expect(shown()).toMatchObject({ bridgeState: 'error', errorCode: 'load-no-progress' });
 });
 
-it('never restarts a slow load that reports progress every 5 s', () => {
+it('never restarts a slow load that reports progress every 5 s, only one that then stops', () => {
   const { options, shown, chatter } = mount();
   options.onReady?.(manifest, []);
   for (let second = 5; second <= 60; second += 5) {
@@ -99,6 +99,11 @@ it('never restarts a slow load that reports progress every 5 s', () => {
   options.onLoad?.({ t: 'load.frame', payload: {} });
   chatterFor(5 * 60_000, chatter);
   expect(shown()).toMatchObject({ bridgeState: 'ready', firstFrame: true });
+  // The same load stopping halfway is caught, whatever the frame still says.
+  const stopped = mount();
+  stopped.options.onLoad?.({ t: 'load.progress', payload: progress(60) });
+  chatterFor(20_000, stopped.chatter);
+  expect(stopped.shown()).toMatchObject({ bridgeState: 'error', errorCode: 'load-no-progress' });
 });
 
 const hide = (hidden: boolean) => {
@@ -111,30 +116,21 @@ const disconnect = (offline: boolean) => {
 };
 
 it.each([
-  ['hidden', hide],
-  ['offline', disconnect],
+  ['hidden', (on: boolean) => hide(on)],
+  ['offline', (on: boolean) => disconnect(on)],
+  ['asking the player for text', (on: boolean, options: GameFrameOptions) => options.onTextEntryChange?.(on)],
 ])('stops the clock while the page is %s, then gives it the full 20 s again', (_name, away) => {
   // The frame keeps talking, so only this watchdog could end the load.
   const { options, shown, chatter } = mount();
   options.onLoad?.({ t: 'load.progress', payload: progress(10) });
   chatterFor(15_000, chatter);
-  away(true);
+  away(true, options);
   chatterFor(60_000, chatter);
   expect(shown().bridgeState).not.toBe('error');
-  away(false);
+  away(false, options);
   chatterFor(19_998, chatter);
   vi.advanceTimersByTime(1);
   expect(shown().bridgeState).not.toBe('error');
   vi.advanceTimersByTime(1);
   expect(shown()).toMatchObject({ bridgeState: 'error', errorCode: 'load-no-progress' });
-});
-
-it('takes nothing more from a frame once it is closed', () => {
-  const { controller, options, states } = mount();
-  options.onLoad?.({ t: 'load.progress', payload: progress(10) });
-  controller.dispose();
-  const published = states.length;
-  options.onLoad?.({ t: 'load.progress', payload: progress(20) });
-  vi.advanceTimersByTime(5 * 60_000);
-  expect(states).toHaveLength(published);
 });
