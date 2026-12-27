@@ -437,9 +437,6 @@ importers:
       '@gm/host':
         specifier: workspace:*
         version: link:../host
-      '@gm/pack-smallscaleint':
-        specifier: workspace:*
-        version: link:../pack-adapters/smallscaleint
       '@gm/sdk':
         specifier: workspace:*
         version: link:../sdk
