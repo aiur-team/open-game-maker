@@ -55,15 +55,18 @@ test('Select, Trash and Edit work on what is placed, and Undo takes each change 
   await undo.click();
   await expect.poll(layout).toEqual(BOTH);
 
-  /* A box around both, from empty ground, and one drag onto Trash deletes them as one step. */
-  await hand.drag(await at(4.6), await at(1, 2));
-  await expect.poll(selected).toEqual([brute, scout]);
-  await expect(rings(page)).toHaveCount(2);
+  /* The mouse draws a box around both, from empty ground, and one drag onto Trash deletes them as one step. A finger
+     draws no box (#4432), and drags the one it selected there. */
+  const mouse = project.name !== 'phone';
+  if (mouse) await hand.drag(await at(4.6), await at(1, 2));
+  else await hand.tap(await at(2));
+  await expect.poll(selected).toEqual(mouse ? [brute, scout] : [brute]);
+  await expect(rings(page)).toHaveCount(mouse ? 2 : 1);
   await hand.down(await at(2));
   await hand.move(await middle(tool(page, 'Trash')));
   await expect(tool(page, 'Trash')).toHaveAttribute('aria-pressed', 'true');
   await hand.up();
-  await expect.poll(layout).toEqual([]);
+  await expect.poll(layout).toEqual(mouse ? [] : [BOTH[1]]);
   await undo.click();
   await expect.poll(layout).toEqual(BOTH);
 

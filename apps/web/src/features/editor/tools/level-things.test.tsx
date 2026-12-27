@@ -52,6 +52,7 @@ it('shows a move in the game while it goes on, and saves it once', async () => {
 
 it('puts the game back when a move is given up', async () => {
   const editor = await level();
+  act(() => editor.session().setSelection(['one']));
   const finger = pointer(editor.surface());
   finger.down(...on(0.25, 0.25));
   finger.move(180, 414);
@@ -153,6 +154,7 @@ it('goes on with a move the game could not be shown, and saves it', async () => 
   editor.game.applyDesign.mockImplementationOnce(() => {
     throw new Error('Design update was not sent');
   });
+  act(() => editor.session().setSelection(['one']));
   const finger = pointer(editor.surface());
   finger.down(...on(0.2, 0.25));
   finger.move(...on(0.2, 0.4));
@@ -176,6 +178,7 @@ it('drags on over spots the game refuses, and takes back a drop on one', async (
     kept = next;
     show(rev, next, patches);
   });
+  act(() => editor.session().setSelection(['one']));
   const finger = pointer(editor.surface());
   finger.down(...on(0.2, 0.25));
   finger.move(...on(0.2, 0.75));
