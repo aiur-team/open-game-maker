@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { writePinRecord } from '@ogm/game-repo-template/host-pin-record';
@@ -104,11 +104,11 @@ async function openPull(
   const names = Object.keys(game.pin.packages);
   const branch = updateBranch(game.slug, built);
   checkOut(git, branch);
-  const work = join(options.scratch, `lock-${game.slug}`);
-  mkdirSync(work);
+  const work = mkdtempSync(join(options.scratch, 'lock-'));
   await writeInstancePin({ checkout: directory, game: game.folder, built, names, work, env: options.env });
   writePinRecord(INSTANCE_PIN, options.records, instancePinRecord(built, names));
-  git.bytes(['add', '--all', '--sparse', '--', game.folder || '.', 'pnpm-lock.yaml']);
+  const own = game.folder ? [game.folder, 'pnpm-lock.yaml'] : ['.'];
+  git.bytes(['add', '--all', '--sparse', '--', ...own]);
   const title = `${game.slug}: shared packages at ${short(built.sha)}`;
   git.bytes(['-c', 'core.hooksPath=/dev/null', 'commit', '--quiet', '--no-gpg-sign', '-m', title]);
   git.bytes(['-c', 'core.hooksPath=/dev/null', 'push', '--quiet', '--force', 'origin', `HEAD:refs/heads/${branch}`]);

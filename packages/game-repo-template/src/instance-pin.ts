@@ -54,7 +54,7 @@ export async function writeInstancePin(input: {
   const files = instancePinFiles(built, names);
   for (const path of [INSTANCE_PIN.path, INSTANCE_PIN.folder]) await assertOwnPath(checkout, at(path));
   /* Nothing in the checkout changes until the lockfile is known. */
-  const lock = await resolveLock({ checkout, lockFolder, game, manifest: next, files, work, env });
+  const lock = await resolveLock({ checkout, lockFolder, game, manifest: next, names, files, work, env });
   await rm(join(checkout, at(INSTANCE_PIN.folder)), { recursive: true, force: true });
   for (const { path, content } of files) {
     await mkdir(dirname(join(checkout, at(path))), { recursive: true });

@@ -125,6 +125,11 @@ const shared = {
   'games/harbor/package.json': manifest('harbor'),
   'games/harbor/gm.manifest.json': '{}\n',
 };
+const overlay = {
+  'ogm/gm.manifest.json': '{}\n',
+  'ogm/package.json': manifest('grove'),
+  'ogm/pnpm-lock.yaml': lock('.'),
+};
 const single = { 'pnpm-lock.yaml': lock('.'), 'package.json': manifest('meadow'), 'gm.manifest.json': '{}\n' };
 
 /** Vendors packages in a checkout with the command itself and commits the result to its main. */
@@ -295,9 +300,11 @@ describe('gm games instance-update', () => {
     const h = host();
     const games = h.repository('studio/games', shared);
     const meadow = h.repository('studio/meadow', single);
+    const grove = h.repository('studio/grove', overlay);
     await adopt(h, games, 'games/lantern', `${EXAMPLE},${OTHER}`);
     await adopt(h, games, 'games/harbor', OTHER);
     await adopt(h, meadow, '.', EXAMPLE);
+    await adopt(h, grove, '.', EXAMPLE);
     const update = async (...args: string[]) => {
       const result = await h.run('instance-update', '--games', 'studio/games,studio/meadow', '--json', ...args);
       expect(result.err).toEqual([]);
@@ -305,7 +312,7 @@ describe('gm games instance-update', () => {
       return Object.fromEntries(updates.map(({ folder, status }) => [folder || 'meadow', status]));
     };
     const branches = (repo: { bare: string }) => git(repo.bare, 'branch', '--format=%(refname:short)').split('\n');
-    return { ...h, games, meadow, update, branches };
+    return { ...h, games, meadow, grove, update, branches };
   }
 
   it('opens one pull request for each game whose package changed', { timeout: 300_000 }, async () => {

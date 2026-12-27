@@ -1,6 +1,11 @@
-import { expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 
-import { keepEntries } from '../src/instance-lock.js';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { keepEntries, resolveLock } from '../src/instance-lock.js';
 
 const lock = (...entries: string[]) =>
   `lockfileVersion: '9.0'\n\npackages:\n\n${entries.join('\n')}\nsnapshots:\n\n  left@1.0.0: {}\n`;
@@ -16,4 +21,69 @@ it('changes nothing about a package that stays, so no other game is affected', (
 it('takes the new entry when the package itself changed', () => {
   const other = '  left@1.0.0:\n    resolution: {integrity: sha512-b}\n';
   expect(keepEntries(lock(left()), lock(other))).toBe(lock(other));
+  const peers = left('    peerDependencies:\n      right: 1.0.0\n');
+  expect(keepEntries(lock(left()), lock(peers))).toBe(lock(peers));
+});
+
+describe('the private copy a game is locked in', () => {
+  const roots: string[] = [];
+  afterEach(() => {
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+
+  /** Locks a game with a `pnpm` that only counts its calls, so a refusal is known to come first. */
+  async function locked(manifest: object, files: Record<string, string> = {}, archive?: object) {
+    const root = mkdtempSync(join(tmpdir(), 'instance-lock-'));
+    roots.push(root);
+    const at = (path: string) => join(root, path);
+    const put = (path: string, content: string) => {
+      mkdirSync(dirname(at(path)), { recursive: true });
+      writeFileSync(at(path), content);
+    };
+    put('bin/pnpm', '#!/bin/sh\necho started pnpm\nexit 1\n');
+    execFileSync('chmod', ['+x', at('bin/pnpm')]);
+    put('host/package.json', '{"name":"host-secret","version":"1.0.0"}');
+    put('game/pnpm-lock.yaml', "lockfileVersion: '9.0'\nimporters:\n  .: {}\n");
+    for (const [path, content] of Object.entries(files)) put(`game/${path}`, content);
+    if (archive) {
+      put('pack/package/package.json', JSON.stringify(archive));
+      execFileSync('tar', ['-czf', at('game/a.tgz'), '-C', at('pack'), 'package']);
+    }
+    mkdirSync(at('work'));
+    const env = { PATH: `${at('bin')}:/usr/bin:/bin`, HOME: at('home') };
+    const game = { checkout: at('game'), lockFolder: '', game: '', names: [], files: [] };
+    return resolveLock({ ...game, manifest: manifest as never, work: at('work'), env });
+  }
+
+  it.each([
+    'file:../host',
+    'file:..\\..\\host',
+    'file:/etc',
+    'link:~/host',
+    'q/../../../host/h.tgz',
+    '../host',
+    '..',
+    'http://127.0.0.1:9/p.tgz',
+    'git+ssh://example.invalid/p.git',
+    'studio/p',
+  ])('refuses the dependency %s before pnpm starts', async (value) => {
+    const refused = /is not an npm version or a file inside the repository|is outside the folder of the lockfile/u;
+    await expect(locked({ dependencies: { p: value } })).rejects.toThrow(refused);
+    await expect(locked({ pnpm: { overrides: { p: value } } })).rejects.toThrow(refused);
+    const archive = { name: 'a', version: '1.0.0', dependencies: { p: value } };
+    await expect(locked({ dependencies: { a: 'file:a.tgz' } }, {}, archive)).rejects.toThrow(refused);
+  });
+
+  it('lets versions, aliases and archives of the game through', async () => {
+    const dependencies = {
+      ...{ a: 'file:a.tgz', b: '^1.0.0 || >=2.0.0-0 <3', c: 'npm:@scope/c@~1.2.3', d: 'latest', e: '*' },
+      f: 'workspace:*',
+    };
+    await expect(locked({ dependencies }, {}, { name: 'a', version: '1.0.0' })).rejects.toThrow('started pnpm');
+  });
+
+  it('refuses an importer that leads out of the repository', async () => {
+    const lock = "lockfileVersion: '9.0'\nimporters:\n  ../host: {}\n";
+    await expect(locked({}, { 'pnpm-lock.yaml': lock })).rejects.toThrow('is outside the folder of the lockfile');
+  });
 });

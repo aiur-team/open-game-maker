@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
-import { copyFile, lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, posix } from 'node:path';
-import { promisify } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 
 import { parse, stringify } from 'yaml';
 
@@ -10,9 +10,11 @@ import type { PinnedManifest } from './core-pin.js';
 type Json = Record<string, unknown>;
 type File = { path: string; content: string | Uint8Array };
 
-const RESOLVED = 'name version dependencies devDependencies optionalDependencies peerDependencies peerDependenciesMeta';
-/** Lockfile fields that come from settings the private copy leaves out. */
-const UNSUPPORTED = ['catalogs', 'packageExtensionsChecksum', 'patchedDependencies', 'pnpmfileChecksum'];
+const RESOLVED =
+  'name version dependencies devDependencies optionalDependencies dependenciesMeta peerDependencies peerDependenciesMeta';
+/** Every kind of dependency a game may name. pnpm reads more: folders of the host, any address, git. */
+const REGISTRY = /^(?:(?:npm:(?:@[\w.-]+\/)?[\w.-]+(?:@|$)|workspace:)?(?!\.)[\w .<>=~^*|+-]*)$/u;
+const LOCAL = /^(?:file|link):(?!\/)([\w@.+/-]+)$/u;
 
 /** Refuses a path that leaves the checkout, directly or through a link that the game committed. */
 export async function assertOwnPath(root: string, path: string): Promise<void> {
@@ -37,15 +39,16 @@ export async function ownText(root: string, path: string): Promise<string> {
 const resolved = (manifest: Json): Json =>
   Object.fromEntries(RESOLVED.split(' ').flatMap((field) => (field in manifest ? [[field, manifest[field]]] : [])));
 
-/** The local paths a manifest or an override list names, from the lockfile's folder. pnpm would read any of them. */
+/** The local paths a manifest or an override list names, from the lockfile's folder. */
 function localPaths(folder: string, sections: readonly unknown[]): string[] {
   const values = sections.flatMap((section) => (typeof section === 'object' ? Object.values(section ?? {}) : []));
   return values.flatMap((value) => {
+    /* peerDependenciesMeta and dependenciesMeta hold settings. */
     if (typeof value !== 'string') return [];
-    const path = /^(?:file|link|portal):(.*)$/u.exec(value)?.[1] ?? /^(?:\.{1,2}|~)?\/.*$/u.exec(value)?.[0];
-    if (path === undefined) return [];
-    if (/^[/~]/u.test(path)) throw new Error(`${value} is outside the checkout`);
-    return [within(posix.join(folder, path))];
+    const path = LOCAL.exec(value)?.[1];
+    if (path !== undefined) return [within(posix.join(folder, path))];
+    if (REGISTRY.test(value)) return [];
+    throw new Error(`${value} is not an npm version or a file inside the repository`);
   });
 }
 
@@ -56,10 +59,21 @@ function within(path: string): string {
   return posix.normalize(path);
 }
 
-async function copyArchives(from: string, to: string): Promise<void> {
+/** Copies a folder's archives, after checking that what they depend on comes from the registry or the overrides. */
+async function copyArchives(from: string, to: string, work: string): Promise<void> {
   await mkdir(to, { recursive: true });
-  for (const entry of await readdir(from, { withFileTypes: true }))
-    if (entry.isFile() && entry.name.endsWith('.tgz')) await copyFile(join(from, entry.name), join(to, entry.name));
+  for (const entry of await readdir(from, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.tgz')) continue;
+    const archive = join(to, entry.name);
+    await copyFile(join(from, entry.name), archive);
+    const unpacked = await mkdtemp(join(work, 'archive-'));
+    const only = ['--strip-components=1', '--wildcards', '*/package.json'];
+    await promisify(execFile)('tar', ['-xzf', archive, '-C', unpacked, ...only]);
+    const manifest = JSON.parse(await ownText(unpacked, 'package.json')) as Json;
+    const { dependencies, optionalDependencies, peerDependencies } = manifest;
+    if (localPaths('.', [dependencies, optionalDependencies, peerDependencies]).length)
+      throw new Error(`${entry.name} depends on a file`);
+  }
 }
 
 /** Each package's own lines in a lockfile, by its key. */
@@ -69,18 +83,37 @@ function packageEntries(lock: string): Map<string, string> {
 }
 
 /**
- * pnpm may refresh what it says about a package that did not change, such as a deprecation notice. That would touch
- * packages of other games, so such an entry keeps its old lines.
+ * pnpm may refresh the deprecation notice of a package that did not change. That would touch packages of other games,
+ * so such an entry keeps its old lines.
  */
 export function keepEntries(before: string, after: string): string {
-  const resolution = (entry: string) => /^ {4}resolution:.*$/mu.exec(entry)?.[0];
+  const facts = (entry: string) => entry.replace(/^ {4}deprecated:.*\n(?: {6}.*\n)*/mu, '');
   const next = packageEntries(after);
   let lock = after;
   for (const [key, entry] of packageEntries(before)) {
     const now = next.get(key);
-    if (now && now !== entry && resolution(now) === resolution(entry)) lock = lock.replace(now, () => entry);
+    if (now && now !== entry && facts(now) === facts(entry)) lock = lock.replace(now, () => entry);
   }
   return lock;
+}
+
+const RESOLUTIONS = new Set(['importers', 'packages', 'snapshots']);
+
+/** Fails when the private copy missed a setting: only the overrides of the packages that moved may be gone. */
+function assertSameSettings(before: Json, after: Json, moved: readonly string[]): void {
+  const settings = (lock: Json): Json => ({
+    ...Object.fromEntries(Object.entries(lock).filter(([field]) => !RESOLUTIONS.has(field))),
+    overrides: Object.fromEntries(
+      Object.entries((lock.overrides ?? {}) as Json).filter(([name]) => !moved.includes(name)),
+    ),
+  });
+  const [old, now] = [settings(before), settings(after)];
+  for (const field of new Set([...Object.keys(old), ...Object.keys(now)])) {
+    /* A lockfile without settings has pnpm's defaults, which pnpm then writes out. */
+    if (field === 'settings' && old[field] === undefined) continue;
+    if (!isDeepStrictEqual(old[field], now[field]))
+      throw new Error(`the lockfile's ${field} would change; this command does not carry that setting over`);
+  }
 }
 
 /**
@@ -94,18 +127,18 @@ export async function resolveLock(input: {
   lockFolder: string;
   game: string;
   manifest: PinnedManifest;
+  /** The packages that move to `files`. */
+  names: readonly string[];
   files: readonly File[];
   /** An empty private folder. */
   work: string;
   env: Readonly<Record<string, string | undefined>>;
 }): Promise<string> {
-  const { checkout, lockFolder, game, manifest, files, work, env } = input;
+  const { checkout, lockFolder, game, manifest, names, files, work, env } = input;
   const at = (path: string) => posix.join(lockFolder, path);
   const own = posix.relative(lockFolder, game) || '.';
   const lockText = await ownText(checkout, at('pnpm-lock.yaml'));
   const lock = parse(lockText, { maxAliasCount: 0 }) as Json & { importers?: Json; settings?: Json };
-  const unsupported = UNSUPPORTED.find((field) => lock[field] !== undefined);
-  if (unsupported) throw new Error(`pnpm-lock.yaml uses ${unsupported}, which this command does not carry over`);
   const project = join(work, 'project');
   const put = async (path: string, content: string | Uint8Array) => {
     await mkdir(dirname(join(project, path)), { recursive: true });
@@ -125,7 +158,7 @@ export async function resolveLock(input: {
   for (const folder of new Set(local.filter((path) => path.endsWith('.tgz')).map((path) => posix.dirname(path)))) {
     if (added.has(folder)) continue;
     await assertOwnPath(checkout, at(folder));
-    await copyArchives(join(checkout, at(folder)), join(project, folder));
+    await copyArchives(join(checkout, at(folder)), join(project, folder), work);
   }
   for (const { path, content } of files) await put(posix.join(own, path), content);
   await put('pnpm-lock.yaml', lockText);
@@ -156,5 +189,7 @@ export async function resolveLock(input: {
   }).catch((error: Error & { stdout?: string }) => {
     throw new Error(`pnpm could not lock the instance packages: ${(error.stdout || error.message).slice(-800)}`);
   });
-  return keepEntries(lockText, await readFile(join(project, 'pnpm-lock.yaml'), 'utf8'));
+  const next = await readFile(join(project, 'pnpm-lock.yaml'), 'utf8');
+  assertSameSettings(lock, parse(next) as Json, names);
+  return keepEntries(lockText, next);
 }

@@ -130,7 +130,7 @@ export function isCorePackageName(name: string): boolean {
   return name.startsWith('@gm/') || name.startsWith('@ogm/');
 }
 
-/** Names an instance's own shared packages may take. Core keeps the engine's, so nothing can stand in for it. */
+/** Names an instance's own shared packages may take. Core keeps the engine's names. */
 export function isInstancePackageName(name: string): boolean {
   return /^@gm\/[a-z0-9][a-z0-9-]*$/.test(name) && name !== '@gm/sdk' && name !== '@gm/host';
 }
