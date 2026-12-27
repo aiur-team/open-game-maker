@@ -15,7 +15,7 @@ asset-reference-only ignore rules, and CI that typechecks, tests, and builds the
 ## Add a game
 
 ```text
-gm new <game-2d|game-3d|game-multiplayer> <slug> [--family <id>] [--set <id>] [--pov <id>]
+gm new <game-2d|game-3d|game-multiplayer> <slug> [--family <id>] [--set <id> [--instance <owner/name>]] [--pov <id>]
 ```
 
 `gm new --pov` accepts pack camera names (`isometric`, `top-down`, `third-person`, `first-person`) and writes the matching SDK point-of-view ID to the game lock. A generic `3d` tag defaults to `follow`; `undetermined` leaves the point of view unset.
@@ -30,6 +30,13 @@ refreshes the instance `pnpm-lock.yaml`, so commit the result because CI install
 reads. A set id (for example `limezu-modern`) is refused with its family named; sets stay nested under their family.
 `--set` must name a set in that registry and, when `--family` is present, belong to the chosen family. It records the
 set in `gm.lock.json` and pins the exact `@gm/pack-<set>` version.
+
+When the operator names the instance's [shared repository](#shared-packages-of-an-instance), with `--instance` or
+`OGM_SHARED_REPO`, `gm new --set` asks it first. An adapter there wins over core's of the same name: the command builds
+it from that repository's main, vendors it in the game and records it on this host, as `gm games instance-pin --add`
+does. A set that only the instance knows needs no entry in the registry, but needs its skill in the shared repository
+(`skills/gm-set-<set>/SKILL.md`). A set the shared repository does not have comes from core. Nothing in the games
+repository can choose the shared repository. Without one, nothing changes.
 
 ## Import an external game
 
