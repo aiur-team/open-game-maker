@@ -99,10 +99,5 @@ documents, assembly) is `@gm/sdk/iso`; this package re-exports it with its own m
 ## Verified
 
 `pnpm --filter @gm/pack-smallscaleint test` draws numbered synthetic 128 px and 64 px sheets, checks every action,
-direction and frame lands on its cell, exercises a generated 4×4 map, and checks the shared edges of a 2×2 floor
-using a committed diamond and, when available, a library tile. Playwright renders the floor and an actor through
-Phaser WebGL and checks Canvas rendering and the four facing textures.
-Terrain: six seeded maps check every quarter has an opaque bottom piece and a sheet frame, quarters around a vertex
-share one corner tile, edges vary, collision stays per cell, and brush strokes undo exactly. Playwright draws a
-six-terrain map in WebGL and Canvas with no uncovered pixel and repaints a cell live, then undoes it; with the library
-installed it also writes before/after phone stills of five scene layouts to the local review folder.
+direction and frame lands on its cell, and assembles fences, shells, roofs and buildings from the measured edges. The
+grid, floor, terrain and scene documents are tested where they live, in `packages/sdk/src/iso`.

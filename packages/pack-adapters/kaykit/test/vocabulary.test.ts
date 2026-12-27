@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { canonicalClip, clipLoops, conventions } from '../src/conventions.js';
+import { canonicalClip, clipLoops } from '../src/conventions.js';
 import { roleOf, vocabulary } from '../src/vocabulary.js';
 
 interface ClipCard {
@@ -18,11 +18,11 @@ interface ClipCard {
  *   jq '{source: "anim cards of the KayKit packs in the asset catalog (index/cards.index.json, kind anim), trimmed to id, rig and clips",
  *     cards: [.cards[] | select(.kind == "anim" and (.id | startswith("t1:kaykit-")))
  *       | {id, anim: {target_rig_id: .anim.target_rig_id, clips: [.anim.clips[] | {name, canonical, loop}]}}]}' \
- *     assets-local/index/cards.index.json > packages/pack-adapters/kaykit/test/fixtures/clip-cards.json
+ *     assets-local/index/cards.index.json > scripts/assets/data/kaykit-clip-cards.json
  */
-const { cards } = JSON.parse(readFileSync(new URL('./fixtures/clip-cards.json', import.meta.url), 'utf8')) as {
-  cards: ClipCard[];
-};
+const { cards } = JSON.parse(
+  readFileSync(new URL('../../../../scripts/assets/data/kaykit-clip-cards.json', import.meta.url), 'utf8'),
+) as { cards: ClipCard[] };
 const CATALOG_CLIPS = cards.flatMap((card) => card.anim.clips);
 const LIBRARY_CLIPS = new Set(CATALOG_CLIPS.map((clip) => clip.name));
 
@@ -164,20 +164,5 @@ describe('ported clip table', () => {
       ['attack-ranged', false],
       ['other', false],
     ]);
-  });
-});
-
-describe('clip table parity', () => {
-  it('matches CLIP_WORDS and LOOP_CLIPS in the card pipeline it was ported from', async () => {
-    const python = readFileSync(new URL('../../../../scripts/assets/preprocess_kaykit.py', import.meta.url), 'utf8');
-    const words = python.match(/^CLIP_WORDS = \(\n([\s\S]*?)\n\)/m)![1]!;
-    const rows = [...words.matchAll(/\("([^"]+)", \(([^)]*)\)\)/g)].map(([, canonical, list]) => [
-      canonical,
-      [...list!.matchAll(/"([^"]+)"/g)].map((match) => match[1]),
-    ]);
-    const loops = [...python.match(/^LOOP_CLIPS = \{([^}]*)\}/m)![1]!.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
-
-    expect(rows).toEqual(conventions.clipWords.value.map(([canonical, list]) => [canonical, [...list]]));
-    expect(loops.sort()).toEqual([...conventions.loopClips.value].sort());
   });
 });

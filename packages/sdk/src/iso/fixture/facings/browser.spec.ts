@@ -1,4 +1,3 @@
-import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { expect, test } from '@playwright/test';
@@ -39,6 +38,5 @@ test('a 4x4 isometric fixture renders all four facings on the GPU', async ({ pag
     return info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'unknown';
   });
   test.info().annotations.push({ type: 'gpu', description: gpu });
-  mkdirSync(`${here}/../../test-results`, { recursive: true });
-  await page.locator('canvas').screenshot({ path: `${here}/../../test-results/isometric-4x4.png` });
+  await page.locator('canvas').screenshot({ path: test.info().outputPath('facings.png') });
 });

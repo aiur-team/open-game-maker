@@ -25,7 +25,7 @@ export function packImports(path, text) {
 function main() {
   const { stdout, status } = spawnSync(
     'git',
-    ['ls-files', '-z', '--', 'apps', 'packages', 'services', 'skills', ':!packages/pack-adapters', ':(exclude,glob)**/test/fixtures/**'],
+    ['ls-files', '-z', '--', 'apps', 'packages', 'services', 'skills', 'scripts', ':!packages/pack-adapters', ':(exclude,glob)**/test/fixtures/**'],
     { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   if (status !== 0) throw new Error('git ls-files failed');

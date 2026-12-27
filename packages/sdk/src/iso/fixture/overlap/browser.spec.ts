@@ -6,7 +6,7 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 
 test('renders overlapping walls independently and positions an elevated roof', async ({ page }) => {
   const bundle = await build({
-    entryPoints: [`${here}/overlap-scene.ts`],
+    entryPoints: [`${here}/scene.ts`],
     bundle: true,
     write: false,
     format: 'iife',
