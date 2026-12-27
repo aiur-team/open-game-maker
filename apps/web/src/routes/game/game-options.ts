@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { GameManifest } from '@ogm/contracts/browser';
 
@@ -73,14 +73,18 @@ export function storeGamePreference(key: string, value: object | null): void {
 export function usePlayerGameOptions(gameId: string, options: Options | undefined, frame: GameFrameController) {
   const [chosen, setChosen] = useState<Values>(() => loadGameOptions(gameId, options ?? []));
   useEffect(() => setChosen(loadGameOptions(gameId, options ?? [])), [gameId, options]);
+  const latest = useRef(chosen);
+  latest.current = chosen;
   useEffect(
     () =>
       frame.onEvent((kind, payload) => {
         if (kind !== 'gameOption' || typeof payload !== 'object' || payload === null) return;
         const { id, value } = payload as { id?: unknown; value?: unknown };
         const option = options?.find((each) => each.id === id);
-        if (!option || !validGameOption(option, value)) return;
-        const next = { ...loadGameOptions(gameId, options ?? []), [option.id]: value };
+        /* A pick already held is not sent back: a game that reports what the host just sent stops there. */
+        if (!option || !validGameOption(option, value) || latest.current[option.id] === value) return;
+        const next = { ...latest.current, [option.id]: value };
+        latest.current = next;
         storeGamePreference(gameOptionsKey(gameId), next);
         setChosen(next);
       }),

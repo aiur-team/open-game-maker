@@ -220,7 +220,8 @@ export interface HostApi {
   /**
    * Tell the host about the run. `gameOption` reports that the player changed a shared game option inside the game
    * (payload `{ id, value }`, a manifest `gameOptions` id and a value it allows): the host stores it as the player's
-   * latest pick and shows it on its Game options page. Hosts that take it advertise `events.gameOption`.
+   * latest pick and shows it on its Game options page. Hosts that take it advertise `events.gameOption`. Send it only for
+   * the player's own change, never at boot or when applying `settings.gameOptions` from the host.
    */
   events: { emit(kind: 'achievement' | 'analytics' | 'checkpoint' | 'gameOption', payload: unknown): void };
   haptics: { pulse(pattern: 'light' | 'medium' | 'heavy' | number[]): void };

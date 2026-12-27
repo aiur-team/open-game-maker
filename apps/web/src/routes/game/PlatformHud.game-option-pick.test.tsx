@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 
 import type { GameManifest } from '@ogm/contracts/browser';
@@ -94,4 +94,15 @@ it('ignores a reported pick the manifest does not declare or allow, and stores o
   expect(stored()).toEqual({});
   act(() => test.event('gameOption', { id: 'hints', value: false }));
   expect(stored()).toEqual({ hints: false });
+});
+
+it('does not send back or store again a pick it already holds', () => {
+  localStorage.clear();
+  const test = mount();
+  act(() => test.event('gameOption', { id: 'run-style', value: 'tetromino' }));
+  const sent = vi.mocked(test.frame.setSettings).mock.calls.length;
+  localStorage.removeItem('ogm.game-options.v2.game');
+  act(() => test.event('gameOption', { id: 'run-style', value: 'tetromino' }));
+  expect(vi.mocked(test.frame.setSettings).mock.calls.length).toBe(sent);
+  expect(localStorage.getItem('ogm.game-options.v2.game')).toBeNull();
 });
