@@ -14,7 +14,7 @@ import { WarmGames } from '../games/WarmGames';
 import './title.css';
 
 export function TitleScreen({ townSrc }: { townSrc?: string }) {
-  const { data: session, error, refetch } = useSession();
+  const { data: session, error, isPending, refetch } = useSession();
   const navigate = useNavigate();
   const enteringGames = useRef(false);
   const sound = useSyncExternalStore(onChange, status);
@@ -58,7 +58,8 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
             // Without an answer the games screen decides, because it waits for one (#3887).
             const unanswered = sessionUnanswered({ data: session, error });
             if (unanswered) void refetch();
-            navigate(session || unanswered ? '/all' : `/signin?next=${encodeURIComponent('/all')}`);
+            /* The same while the question is still open. */
+            navigate(session || unanswered || isPending ? '/all' : `/signin?next=${encodeURIComponent('/all')}`);
           }}
         >
           <GlassPlayIcon />

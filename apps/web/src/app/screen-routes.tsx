@@ -7,7 +7,7 @@ import { GlassPane } from '../components/glass/Glass';
 import { isInvitePath } from '../features/room/invite-reference';
 import { useSession } from '../lib/api/session';
 import { useCapability } from '../lib/api/capability';
-import { AccountGap, SessionGate, useGap } from './AccountGap';
+import { AccountGap, SessionGate, useGap, useSilence } from './AccountGap';
 import { RouteCrash, ScreenErrorBoundary } from './ScreenErrorBoundary';
 import { GameMenuProvider } from './GameMenu';
 import type { ScreenRoute } from './screen';
@@ -90,13 +90,33 @@ function RequireNameIfSignedIn({ children, loading = null }: { children: ReactNo
   /* A re-check reads as pending again for a signed-out visitor, so only the first answer is waited for. */
   const [answered, setAnswered] = useState(false);
   if (!isPending && !answered) setAnswered(true);
-  if (isPending && !answered) return loading;
-  return session ? <RequireName loading={loading}>{children}</RequireName> : children;
+  /* The title needs no answer, so a silent server holds it back for a few seconds at most (#3890). */
+  const slow = useSilence(Boolean(loading));
+  const [unheard, setUnheard] = useState(false);
+  const waiting = isPending && !answered;
+  if (slow && waiting && !unheard) setUnheard(true);
+  if (waiting && !slow) return loading;
+  if (!session && !unheard) return children;
+  /* A title that showed without an answer keeps this wrapper, so it is not built anew when the answer comes. */
+  return (
+    <RequireName signedIn={Boolean(session)} loading={slow ? children : loading}>
+      {children}
+    </RequireName>
+  );
 }
 
-function RequireName({ children, loading = null }: { children: ReactNode; loading?: ReactNode }) {
+function RequireName({
+  children,
+  loading = null,
+  signedIn = true,
+}: {
+  children: ReactNode;
+  loading?: ReactNode;
+  signedIn?: boolean;
+}) {
   const account = useCapability();
-  const gap = useGap(!account.data && account.isError, account.isPending);
+  const gap = useGap(signedIn && !account.data && account.isError, account.isPending);
+  if (!signedIn) return children;
   if (gap) return <AccountGap ask={account.refetch} />;
   if (account.isPending) return loading;
   if (account.data?.nameSetupRequired)
