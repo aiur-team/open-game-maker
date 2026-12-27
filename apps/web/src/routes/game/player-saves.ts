@@ -1,13 +1,6 @@
 import { apiUrl } from '../../lib/api/origin';
 import { Outbox, SaveClient } from '@gm/sdk/saves';
-import {
-  isSaveBytes,
-  sameImportedSaveCompatibility,
-  unpackImportedSave,
-  type SaveData,
-  type SaveListQuery,
-  type SaveSlot,
-} from '@ogm/contracts/browser';
+import { isSaveBytes, type SaveData, type SaveListQuery, type SaveSlot } from '@ogm/contracts/browser';
 
 import {
   getOptionalSaves,
@@ -28,8 +21,10 @@ import {
   boundedRead,
   IMPORTED_SAVE_READ_TIMEOUT_MS,
   listImportedSaveSlots,
+  olderFormatRevision,
   readCloudRevision,
   readImportedCloudRevision,
+  saveOrder,
   type SaveManifest,
 } from './save-read';
 import { inUse, leasedFetch, onDeviceUse, SAVE_ELSEWHERE } from './save-lease';
@@ -37,18 +32,10 @@ import { PlayerSaveRecovery, type SaveRecoveryApi } from './save-recovery';
 
 export { assertImportedSaveCompatible, assertRecoverableSave } from './save-read';
 
-type SaveOrder = { stream: string; sequence: number };
 export type SaveWriteOrdering = Pick<
   PlayerSaves,
   'writeGeneration' | 'waitForCheckpoint' | 'isSuperseded' | 'registerFrame' | 'writeForFrame'
 >;
-
-function saveOrder(save: SaveData<unknown>): SaveOrder | undefined {
-  const order = (save as SaveData<unknown> & { _ogmOrder?: SaveOrder })._ogmOrder;
-  return order && typeof order.stream === 'string' && Number.isSafeInteger(order.sequence) && order.sequence > 0
-    ? order
-    : undefined;
-}
 
 /** Said at every start and failed upload until the player chooses. */
 export const SAVE_CONFLICT = 'Device and cloud saves differ. Choose one: Menu > More > Saves';
@@ -74,7 +61,7 @@ export class PlayerSaves {
   private stopWatchingUse?: () => void;
   private manifest?: SaveManifest;
   private keepsCopies = false;
-  /** Start over from an older imported format: the first new save replaces this revision as a migration. */
+  /** Start over from an older imported format: the revision the next save replaces, as a migration. */
   private replaces?: number;
   private releaseId?: string;
   private readonly cloudHeads = new Map<SaveSlotId, number>();
@@ -195,12 +182,7 @@ export class PlayerSaves {
     const client = await this.client();
     await client.keepRevision('auto', revision ?? prepared?.revision ?? this.cloudHeads.get('auto'));
     if (prepared?.local) await client.keepRecoveryCopy('auto', prepared.save);
-    /* The server refuses another format over a head it can read, and the fresh game writes the current one. */
-    const current = this.manifest?.importedSave;
-    if (current && prepared && !prepared.local && isSaveBytes(prepared.save.data)) {
-      const { compatibility } = await unpackImportedSave(prepared.save.data);
-      if (!sameImportedSaveCompatibility(compatibility, current)) this.replaces = prepared.revision;
-    }
+    this.replaces = await olderFormatRevision(prepared, this.manifest?.importedSave);
     this.keepsCopies ||= prepared?.local === true;
   }
 
@@ -364,7 +346,7 @@ export class PlayerSaves {
       }
       const replaces = slotId === 'auto' ? this.replaces : undefined;
       const reason = replaces === undefined ? saveReason(save) : 'migration';
-      const migratedFromRevision = replaces ?? context.migratedFromRevision;
+      const source = replaces ?? context.migratedFromRevision;
       const result = await (
         await this.client()
       ).put(
@@ -377,10 +359,9 @@ export class PlayerSaves {
           releaseId: context.releaseId ?? this.releaseId,
           ...(reason === 'hidden' ? { hidden: true } : {}),
           ...(isSaveBytes(save.data) ? { expectedCompatibility: this.manifest!.importedSave } : {}),
-          ...(reason === 'migration' && migratedFromRevision !== undefined ? { migratedFromRevision } : {}),
+          ...(reason === 'migration' && source !== undefined ? { migratedFromRevision: source } : {}),
         },
       );
-      /* Only the first: every later save is of the current format, and a named source is never pruned. */
       if (replaces !== undefined) this.replaces = undefined;
       // `read_only` is not a failure: the save is queued on this device while another device holds the lease.
       if (

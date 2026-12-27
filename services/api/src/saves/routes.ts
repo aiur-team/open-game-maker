@@ -23,6 +23,7 @@ import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js'
 import { LeaseHeld, LeaseMismatch, acquirePlayLease, assertPlayLease, heartbeatPlayLease } from './lease.js';
 import { decodeImportedGzip, encodeImportedGzip, isImportedGzip } from './imported-gzip.js';
 import { acquireImportedSavePermit } from './imported-permits.js';
+import { readImportedHead } from './imported-head.js';
 import { readSaveBody } from './read-save-body.js';
 import { deriveSaveStatus } from './status.js';
 import {
@@ -315,26 +316,14 @@ saves.put('/:slotId', async (c) => {
         if (!(error instanceof SaveNotFound)) throw error;
       }
       if (head) {
-        let previous: ImportedSave | undefined;
-        let replacesUnreadable = false;
-        if (isImportedGzip(head.payload)) {
-          try {
-            previous = await unpackImportedSave(await decodeImportedGzip(head.payload));
-          } catch {
-            /*
-             * Start over (#4310): the player's explicit choice names the head they saw. It is the only upload that
-             * may replace an unreadable head, and never one of another branch or of a newer save schema.
-             */
-            replacesUnreadable =
-              !!imported &&
-              reason.data !== 'migration' &&
-              migratedFromRevision === head.revision &&
-              nonnegativeHeader(c, 'if-match') === head.revision &&
-              head.branchId === branchId &&
-              head.saveSchemaVersion <= saveSchemaVersion;
-            if (!replacesUnreadable) throw new HttpError(422, 'invalid_save');
-          }
-        }
+        const { previous, replacesUnreadable } = await readImportedHead(head, {
+          imported: !!imported,
+          reason: reason.data,
+          branchId,
+          saveSchemaVersion,
+          migratedFromRevision,
+          ifMatch: c.req.header('if-match'),
+        });
         const incompatible =
           (!replacesUnreadable && Boolean(previous) !== Boolean(imported)) ||
           (!!previous &&
