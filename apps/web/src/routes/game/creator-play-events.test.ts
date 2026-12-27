@@ -226,3 +226,25 @@ describe('useCreatorPlayEvents system reloads', () => {
     expect(reloads(fetch)).toEqual([0]);
   });
 });
+
+describe('useCreatorPlayEvents load restarts', () => {
+  it('reports an automatic reload of a stalled load in one summary only, across the new frame', () => {
+    localStorage.clear();
+    const { fetch, input, rerender } = setup();
+    const summaries = () =>
+      fetch.mock.calls
+        .flatMap(([, options]) => JSON.parse(String(options.body)).events as PlayEvent[])
+        .filter(({ name }) => name === 'frame_stats')
+        .map(({ props }) => props as { loadRestarts?: number });
+    act(() => vi.advanceTimersByTime(1_000));
+    // The reload replaces the frame, so a new session begins; the screen now counts one restart.
+    const frame = { onEvent: vi.fn(() => vi.fn()), onPaused: vi.fn(() => vi.fn()) };
+    rerender({ ...input, frame, loadRestarts: 1 });
+    act(() => vi.advanceTimersByTime(15_000 * 8));
+    act(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })));
+    const sent = summaries();
+    expect(sent.length).toBeGreaterThan(1);
+    expect(sent.map(({ loadRestarts }) => loadRestarts).filter((count) => count !== undefined)).toEqual([1]);
+    expect(FrameStatsSchema.parse(sent.find(({ loadRestarts }) => loadRestarts)!)).toMatchObject({ loadRestarts: 1 });
+  });
+});

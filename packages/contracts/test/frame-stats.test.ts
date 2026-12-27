@@ -11,6 +11,7 @@ const summary = {
   deviceKind: 'ipad',
   buildId: 'build_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   reloadedMidMatch: 1,
+  loadRestarts: 1,
 };
 
 describe('FrameStatsSchema', () => {
@@ -21,6 +22,7 @@ describe('FrameStatsSchema', () => {
       'deviceKind',
       'dpr',
       'height',
+      'loadRestarts',
       'reloadedMidMatch',
       'width',
       'worstMs',
@@ -35,6 +37,13 @@ describe('FrameStatsSchema', () => {
     expect(FrameStatsSchema.safeParse({ ...summary, reloadedMidMatch: 11 }).success).toBe(false);
     expect(FrameStatsSchema.safeParse({ ...summary, reloadedMidMatch: 0.5 }).success).toBe(false);
     expect(FrameStatsSchema.safeParse({ ...summary, reloadedMidMatch: true }).success).toBe(false);
+  });
+
+  it('takes the load restart count as 1 to 10 only, left out when none', () => {
+    for (const loadRestarts of [0, 11, 0.5, '1']) {
+      expect(FrameStatsSchema.safeParse({ ...summary, loadRestarts }).success).toBe(false);
+    }
+    expect(FrameStatsSchema.safeParse({ ...summary, loadRestarts: 10 }).success).toBe(true);
   });
 
   it('refuses unknown keys, free text and the wrong bucket count', () => {

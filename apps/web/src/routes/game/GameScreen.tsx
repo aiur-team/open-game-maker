@@ -125,7 +125,7 @@ import { useGamePreferenceActions } from './game-preferences';
 import { useFreshStartAfterEditor, useLastEdit } from './after-editor';
 import { useAwayPause, useEarlyAwayHold } from './away-pause';
 import { PlatformHud } from './PlatformHud';
-import { PlayFailure } from './PlayFailure';
+import { PlayFailure, RELOADED_ONCE } from './PlayFailure';
 import { frameSaveScope, playSaveScope, useSaveBranchScope } from './save-branch';
 import { usePlayOnly } from './play-only';
 import { usePlayerSaves } from './use-player-saves';
@@ -586,8 +586,7 @@ export function GameScreen({
   }, [gameId, branch, frameSnapshot, linkedSnapshot, activePreview?.buildId, frameAttempt]);
   /* Retry once if the entry module, assets, or first-frame observer stalled on a busy host. */
   const [autoRetried, setAutoRetried] = useState(false);
-  const autoRetrying =
-    ['ready-timeout', 'first-frame-stalled', 'load-stalled'].includes(frameState.errorCode ?? '') && !autoRetried;
+  const autoRetrying = RELOADED_ONCE.has(frameState.errorCode ?? '') && !autoRetried;
   useEffect(() => {
     if (!autoRetrying) return;
     setAutoRetried(true);
@@ -1935,6 +1934,7 @@ export function GameScreen({
     build,
     buildId: runningBuildId,
     principalScope: verified ? JSON.stringify([session?.user?.id, session?.session?.id]) : undefined,
+    loadRestarts: Number(autoRetried),
   });
   /* The game confirmed the snapshot's payload: the review Play gate reads this from the app window. */
   const snapshotRestored =
