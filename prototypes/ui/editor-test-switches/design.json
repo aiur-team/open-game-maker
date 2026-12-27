@@ -1,0 +1,88 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "one",
+      "shows": "A game with one switch",
+      "at": "?state=one",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "two",
+      "shows": "A game with two",
+      "at": "?state=two",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "three",
+      "shows": "A game with all three, all off",
+      "at": "?state=three",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "end",
+      "shows": "The gear's last rows: Clear all beside Reset layout",
+      "at": "?state=three&end",
+      "sizes": [
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "on",
+      "shows": "Can't die is on",
+      "at": "?state=on",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "long",
+      "shows": "A long German name",
+      "at": "?state=three&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: only this test",
+  "ticket": 4430,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4430"
+  },
+  "date": "2026-12-27",
+  "version": "ecb4950d27ab"
+}
