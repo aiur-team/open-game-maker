@@ -3,6 +3,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writ
 import { dirname, join } from 'node:path';
 import { checkLocalBoundary } from '@ogm/commit/local-boundary';
 import { renderMovedGame } from '@ogm/game-repo-template';
+import { pinDirectory } from '@ogm/game-repo-template/host-pin-record';
+import { INSTANCE_PIN } from '@ogm/game-repo-template/instance-pin-record';
 import { CommandError, UsageError } from '../command.js';
 import { RepoMoveSchema } from '@ogm/game-repo-template/release-commit-map';
 import { buildNewLayout, buildOldLayout, pinCore, pinnedCore } from './build.js';
@@ -123,6 +125,8 @@ async function gateFindings(options: SplitOptions, game: string, records: string
     gitSettings: { path: options.env.PATH, home: options.env.HOME },
     assetsRoot: options.assetsRoot,
     corePins: records,
+    /* The host recorded these when the game took the packages; a split changes none of them. */
+    ...(options.env.HOME ? { instancePins: pinDirectory(INSTANCE_PIN, options.env.HOME) } : {}),
     privateInstance: options.privateInstance,
   });
   const grouped = new Map<string, { code: string; detail: string; paths: number }>();

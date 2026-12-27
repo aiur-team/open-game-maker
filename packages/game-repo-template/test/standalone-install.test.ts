@@ -147,6 +147,22 @@ it.skipIf(uncommitted)(
     expect(existsSync(join(game, stale))).toBe(false);
     expect(pin.files.filter((file) => !existsSync(join(game, file.path)))).toEqual([]);
     await verifyStandaloneVendoredLock(game, pin.sha);
+
+    // The instance's own packages share core's scope, and a core bump leaves them where they are.
+    const example = 'vendor/instance/0123456789ab/gm-pack-example.tgz';
+    const source = join(work, 'example/package');
+    mkdirSync(source, { recursive: true });
+    mkdirSync(dirname(join(game, example)), { recursive: true });
+    writeFileSync(join(source, 'package.json'), '{"name":"@gm/pack-example","version":"0.0.0-instance.0123456789ab"}');
+    run('tar', ['-czf', join(game, example), '-C', dirname(source), 'package']);
+    const manifest = JSON.parse(read('package.json')) as { dependencies: Record<string, string> };
+    manifest.dependencies['@gm/pack-example'] = `file:${example}`;
+    writeFileSync(join(game, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    run('pnpm', ['install', '--lockfile-only', '--ignore-workspace']);
+    const pinned = tracked.map(read);
+    run('bash', ['scripts/bump-core.sh', pin.sha]);
+    expect(tracked.map(read)).toEqual(pinned);
+    await verifyStandaloneVendoredLock(game, pin.sha);
     await checkOverlay(pin);
   },
   1_800_000,

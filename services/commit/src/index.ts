@@ -3,6 +3,8 @@ import { homedir } from 'node:os';
 import { serve } from '@hono/node-server';
 import { GameRepoTemplateSource } from '@ogm/game-repo-template';
 import { corePinDirectory } from '@ogm/game-repo-template/core-pin-record';
+import { pinDirectory } from '@ogm/game-repo-template/host-pin-record';
+import { INSTANCE_PIN } from '@ogm/game-repo-template/instance-pin-record';
 import { readRepoMove } from '@ogm/game-repo-template/release-commit-map';
 
 import { JsonlAuditWriter } from './audit.js';
@@ -49,6 +51,7 @@ async function main(): Promise<void> {
   const evidence = {
     assetsRoot: config.assetsRoot,
     corePins: corePinDirectory(homedir()),
+    instancePins: pinDirectory(INSTANCE_PIN, homedir()),
     grantsHome: homedir(),
   };
   const checker = new BoundaryChecker({ app: github, api, blocklist, ...evidence });
