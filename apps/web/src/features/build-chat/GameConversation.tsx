@@ -7,16 +7,9 @@ import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import { decodeReply } from '../worker-builds/ticket-reply';
 import { QuotedReply } from '../worker-builds/TicketConversationMessages';
-import { usePanelNavigation } from '../editor/panel-navigation';
-import {
-  claimChatAssets,
-  editorAssetDraftKey,
-  readChatAssets,
-  removeChatAssets,
-  restoreChatAssets,
-  withChatAssetIds,
-} from './asset-draft';
+import { claimChatAssets, editorAssetDraftKey, withChatAssetIds } from './asset-draft';
 import { ChatHead } from './ChatHead';
+import { sendsContext, takeDraft } from './context-draft';
 import {
   preflightFailureLine,
   refusalLine,
@@ -91,7 +84,8 @@ export function GameConversation({
   const confirmation = useChatConfirmation(viewerId, JSON.stringify([gameId, branchId, taskJobId]));
   const { confirming, withConfirmation } = confirmation;
   const thread = useGameConversation({ gameId, branchId, taskJobId, viewerId, active });
-  const { turns, loading, historyError, accessDenied, ownerOnly, reload, send, sendDraft, observe } = thread;
+  const { turns, loading, historyError, accessDenied, ownerOnly, takesContext, reload, send, sendDraft, observe } =
+    thread;
   // The whole chat is the owner's: nothing to type here. A box that just got a refused message back stays usable.
   const closed = ownerOnly && accessDenied;
   useEffect(() => {
@@ -121,18 +115,19 @@ export function GameConversation({
   /* What the creator attaches anywhere in the editor waits under this key. A task's chat and a player's take none. */
   const assetDraftKey = branchId && !taskJobId ? editorAssetDraftKey(gameId, branchId) : undefined;
   useEffect(() => claimChatAssets(viewerId), [viewerId]);
-  const { inView } = usePanelNavigation();
-  const attached = () => (assetDraftKey ? readChatAssets(assetDraftKey) : []);
+  /* What is open and selected there goes with the message, and its chips are where that is taken off. */
+  const contextKey = takesContext ? assetDraftKey : undefined;
+  useEffect(() => (contextKey === undefined ? undefined : sendsContext(contextKey)), [contextKey]);
   const sendVoice = async (words: string, requestId: string) => {
     onSent?.();
     showLatest();
-    const assets = attached();
-    if (assetDraftKey) removeChatAssets(assetDraftKey, assets);
+    const { assets, context, goes, putBack } = takeDraft(assetDraftKey, contextKey);
+    goes();
     try {
-      await send(withChatAssetIds(words, assets), requestId, inView?.current);
+      await send(withChatAssetIds(words, assets), requestId, context);
     } catch (error) {
       // The message's row keeps them for a retry, and a refused message has no row.
-      if (assetDraftKey && (firstSendRefused(error) || refusedAssets(error))) restoreChatAssets(assetDraftKey, assets);
+      if (firstSendRefused(error) || refusedAssets(error)) putBack();
       throw error;
     }
   };
@@ -171,29 +166,25 @@ export function GameConversation({
     const element = draftRef.current;
     if (!element || (!text.trim() && !files.length)) return;
     const requestId = crypto.randomUUID();
-    // They leave the box as the message does, so that no other send takes them too.
-    const assets = attached();
-    const restoreAssets = () => {
-      if (assetDraftKey) restoreChatAssets(assetDraftKey, assets);
-    };
+    const { context, goes, putBack } = takeDraft(assetDraftKey, contextKey);
     onSent?.();
     try {
       await withConfirmation(
         () => {
           element.clear();
-          if (assetDraftKey) removeChatAssets(assetDraftKey, assets);
-          return sendDraft(text, requestId, files, inView?.current);
+          goes();
+          return sendDraft(text, requestId, files, context);
         },
         () => {
           // The refused optimistic echo has gone away. Show the original draft while this send waits for confirmation.
           if (element === draftRef.current) restoreComposerDraft(element, originalText, attachments);
-          restoreAssets();
+          putBack();
         },
       );
     } catch (error) {
       // A refused send leaves no retryable turn. Restore the draft once the composer unlocks.
       sendingDraft.current = { element, text: originalText, attachments };
-      restoreAssets();
+      putBack();
       throw error;
     }
   };

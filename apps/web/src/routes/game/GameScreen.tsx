@@ -19,7 +19,7 @@ import type { ReplayRecord } from '@gm/host';
 import type { OgmHost } from '../../app/testHook';
 import { useGameMenu, useGameMenuControls } from '../../app/GameMenu';
 import { useAskForChange } from './ask-for-change';
-import { editorAssetDraftKey, stageChatAssets } from '../../features/build-chat/asset-draft';
+import { editorChat } from '../../features/build-chat/context-draft';
 import { AGENT_EDITS_REQUIRE_MAIN, editJobRequest } from '../../features/build-chat/edit';
 import { gameJobsQueryKey, myJobsQueryKey } from '../../features/build-chat/jobs';
 import {
@@ -2327,7 +2327,7 @@ export function GameScreen({
         sessionStore={sessionStore}
         gameId={gameId}
         game={game.data}
-        onAttachAssets={(items) => stageChatAssets(editorAssetDraftKey(gameId, jobBranch), items)}
+        {...editorChat(gameId, jobBranch)}
         manifest={editorManifest}
         editorSearch={searchParams.toString()}
         suspendEditorPortals={!isGameRoute}
