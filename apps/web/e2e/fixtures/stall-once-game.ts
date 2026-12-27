@@ -13,7 +13,9 @@ const chatter = setInterval(() => runtime.send('net.ready', { ready: false }), 2
 const request = new XMLHttpRequest();
 request.open('GET', './data.bin');
 request.responseType = 'arraybuffer';
+// The host gives up on a file idle for 30 s; this game then stays stuck, as one that ignores a failed file would.
 request.onload = () => {
+  if (request.status !== 200) return;
   clearInterval(chatter);
   const { byteLength } = request.response as ArrayBuffer;
   runtime.send('load.progress', { phase: 'ready', loaded: 10, total: 10, cachedBytes: 0 });
