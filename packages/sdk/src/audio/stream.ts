@@ -93,10 +93,15 @@ export class MusicStream {
           const perFrame = (offsets[known]! - offsets[0]!) / known;
           const from = this.bytes.byteLength;
           const to = Math.min(this.total, Math.ceil(from + (last - known + LEAD_FRAMES) * perFrame));
-          const more = new Uint8Array(from + (to - from));
+          const part = await this.read(from, to);
+          if (part.byteLength !== to - from)
+            throw new Error(`audio stream: asked for ${to - from} bytes, got ${part.byteLength}`);
+          const more = new Uint8Array(to);
           more.set(new Uint8Array(this.bytes));
-          more.set(new Uint8Array(await this.read(from, to)), from);
-          const index = indexMp3(more.buffer, this.total);
+          more.set(new Uint8Array(part), from);
+          // Indexed as a part even when it is all: its length stays the one its tag named, and a long tag at its end is
+          // no reason to lose it now that it plays.
+          const index = indexMp3(more.buffer, Number.POSITIVE_INFINITY);
           if (!index) throw new Error('audio stream: the rest of the file is not the MP3 its start was');
           this.bytes = more.buffer;
           this.index = index;

@@ -256,6 +256,23 @@ describe('a stream read as it plays', () => {
     expect(Math.abs(sound[at]! - (576 + 529 + 0.01 * RATE))).toBeLessThan(1);
   });
 
+  it('tries a short read again instead of playing a gap', async () => {
+    const file = mp3(seconds(300), { count: true });
+    let cut = 1;
+    const stream = MusicStream.openRanged(file.slice(0, 16_384), file.byteLength, async (from, to) =>
+      file.slice(from, cut-- > 0 ? to - 1000 : to),
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const context = new Context();
+    await play(context, stream!).catch(() => {});
+    await play(context, stream!);
+    await heard(context, 30);
+    const { sound } = render(context);
+    let worst = 0;
+    for (let i = 1000; i < 25 * RATE; i += 1) worst = Math.max(worst, Math.abs(sound[i]! - (576 + 529 + i)));
+    expect(worst).toBeLessThan(1);
+  });
+
   it('leaves a file whose tag names no frame count, or a short one, to a whole fetch', () => {
     expect(ranged(mp3(seconds(300))).stream).toBeNull();
     expect(ranged(mp3(seconds(20), { count: true })).stream).toBeNull();

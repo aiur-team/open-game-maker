@@ -35,6 +35,13 @@ function audioBytes(r: Response): Promise<ArrayBuffer> {
   return r.arrayBuffer();
 }
 
+/** Where an ID3v2 tag at the start ends (0 without one). */
+function id3End(data: ArrayBuffer): number {
+  const b = new Uint8Array(data, 0, Math.min(10, data.byteLength));
+  if (b.length < 10 || b[0] !== 0x49 || b[1] !== 0x44 || b[2] !== 0x33) return 0;
+  return 10 + (b[5]! & 0x10 ? 10 : 0) + [6, 7, 8, 9].reduce((sum, at) => sum * 128 + (b[at]! & 0x7f), 0);
+}
+
 /** The tag and the first seconds of a long track; the stream reads the rest as it plays. */
 const HEAD_BYTES = 65_536;
 
@@ -47,13 +54,22 @@ async function trackFromUrl(url: string, decode: (b: ArrayBuffer) => Promise<Sou
   const range = (from: number, to: number) => ({ headers: { Range: `bytes=${from}-${to - 1}` } });
   const head = await fetchApiResource(url, range(0, HEAD_BYTES));
   const total = Number(/\/(\d+)$/u.exec(head.headers.get('content-range') ?? '')?.[1]);
-  const first = await audioBytes(head);
-  if (head.status !== 206 || !total) return decode(first);
+  let first = await audioBytes(head);
+  if (head.status !== 206) return decode(first);
+  if (!total) return decode(await audioBytes(await fetchApiResource(url)));
   const read = async (from: number, to: number) => {
     const part = await fetchApiResource(url, range(from, to));
     if (part.status !== 206) throw new Error(`a range of the loading track came back as ${part.status}`);
     return part.arrayBuffer();
   };
+  // A tag with a picture can be longer than the first bytes: then the first frames follow it.
+  const tagEnd = id3End(first);
+  if (tagEnd + 4096 > first.byteLength && tagEnd + HEAD_BYTES < total) {
+    const all = new Uint8Array(tagEnd + HEAD_BYTES);
+    all.set(new Uint8Array(first));
+    all.set(new Uint8Array(await read(first.byteLength, all.length)), first.byteLength);
+    first = all.buffer;
+  }
   const stream = MusicStream.openRanged(first, total, read);
   if (stream) return stream;
   if (first.byteLength >= total) return decode(first);
@@ -74,7 +90,9 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<Sound | null> 
     const decode = async (b: ArrayBuffer): Promise<Sound> =>
       (dir === 'music' ? MusicStream.open(b) : null) ?? (await ctx.decodeAudioData(b));
     file = (
-      url && dir === 'music' ? trackFromUrl(name, decode) : fetch(`/art/${key}.mp3`).then(audioBytes).then(decode)
+      url && dir === 'music'
+        ? trackFromUrl(name, decode)
+        : (url ? fetchApiResource(name) : fetch(`/art/${key}.mp3`)).then(audioBytes).then(decode)
     ).catch((e: unknown) => {
       if (dir === 'music' && licensedMusic.has(name) && e instanceof MissingAssetError) {
         if (!missingLicensedMusicLogged) {

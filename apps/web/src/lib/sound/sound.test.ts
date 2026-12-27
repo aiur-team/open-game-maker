@@ -365,6 +365,13 @@ describe('loading music', () => {
     expect(fetched).toBeLessThan(file.length / 10);
   });
 
+  it('still fetches a sound effect named by its URL whole, from that URL', async () => {
+    vi.resetModules();
+    const { load } = await import('./music');
+    await load('sfx', 'https://app.example.test/forge/strike.mp3');
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://app.example.test/forge/strike.mp3']);
+  });
+
   it("falls back to the title music when the game's track will not load", async () => {
     window.history.replaceState(null, '', '/g/cellar');
     fetchMock.mockImplementation(async (url) =>
