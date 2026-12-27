@@ -32,6 +32,7 @@ export {
   type Role,
   type SkillsConfig,
 } from './roles.js';
+export { SkillLayerError } from './instance-skills.js';
 export { skillPack, skillPackVersion, type SkillPack } from './skills.js';
 export {
   CAPABILITIES_PATH,

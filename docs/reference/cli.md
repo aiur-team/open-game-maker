@@ -566,7 +566,7 @@ loading art, or `images` slots pass without image checks.
 to its image-generation record and source image (`<composite>.provenance.json`; re-running replaces it). `gm review post`
 refuses a still whose sidecar no longer matches its files and carries verified provenance with the still.
 
-`gm prefs list` lists active creator preferences, including all-game rules when a scope is supplied. `gm prefs check` validates the registry, reports unresolved conflicts with their quotes and dates, and detects stale installed preferences. `gm prefs refresh` updates the linked preference reference and supports older inline sections while preserving local context. If installed preferences are missing from a linked reference or differ from the registry, update the CLI and skill pack first. Run `gm prefs sync` after registry edits to regenerate the [gm-core preference reference](../../skills/gm-core/references/creator-preferences.md) and the bundled copies.
+`gm prefs list` lists active creator preferences, including all-game rules when a scope is supplied: core's, then those of the instance (`OGM_SHARED_DIR`) and of the game you are in ([order and clashes](../layers.md#core-instance-game)). `gm prefs check` validates the registry, reports unresolved conflicts with their quotes and dates, and detects stale installed preferences. `gm prefs refresh` updates the linked preference reference and supports older inline sections while preserving local context. If installed preferences are missing from a linked reference or differ from the registry, update the CLI and skill pack first. Run `gm prefs sync` after registry edits to regenerate the [gm-core preference reference](../../skills/gm-core/references/creator-preferences.md) and the bundled copies.
 
 `gm decisions check` validates `docs/<slug>/decisions.json` and fails when its grouped `decisions.md` render is stale;
 `gm decisions render` refreshes it. `gm decisions next --ticket <n> --body <ticket-body.md>` prints the ticket's open
@@ -812,7 +812,9 @@ gm skills route <ask text…>
 ```
 
 `sync` installs the platform's shared `gm-*` runtime skills, the one `gm-set-<set>` skill recorded in `gm.lock.json`,
-and the vendored engine references under `.claude/skills/`. With no recorded set, it installs no set skill.
+and the vendored engine references under `.claude/skills/`. With no recorded set, it installs no set skill. With
+`OGM_SHARED_DIR` it adds the skills of the instance's shared repository, by the same rules; without it, those installed
+earlier stay ([order and clashes](../layers.md#core-instance-game)).
 Workspace-only package metadata, TypeScript config, and skill tests stay in the platform repository. Relative links
 in `.codex/skills/` and `.agents/skills/` make the same skills discoverable to each worker; filesystems without symlink
 support receive copies and record `"linkMode": "copy"` in `skills.lock`.
@@ -820,10 +822,10 @@ support receive copies and record `"linkMode": "copy"` in `skills.lock`.
 The command preserves an installed file whose hash no longer matches the previous lock. Use `--check` to report any
 missing, outdated, or locally edited file without writing; it exits 1 when drift exists. `--force` refreshes locally
 edited pack files but still preserves files the pack did not install. `list` prints the discovery names currently
-recorded in the lock.
+recorded in the lock, core's before the instance's, then the game's own.
 
 `search` and `show` are the on-demand catalog: they read the game repo's installed `.claude/skills/` (the platform
-pack when there is none). `search` lists skills whose name or description holds any of the words, most hits first (a hit in
+pack when there is none), then the instance's skills and the game's own. `search` lists skills whose name or description holds any of the words, most hits first (a hit in
 the name counts twice), and exits 1 when none match. `show` prints a skill's `SKILL.md`, preceded by the `role:*` labels that make it mandatory.
 Discovery never replaces the skills a ticket's labels inline.
 

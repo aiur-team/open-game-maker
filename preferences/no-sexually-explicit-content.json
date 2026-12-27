@@ -11,5 +11,6 @@
     "kind": "review-only",
     "reason": "Guidance in every agent's instructions (packages/contracts/src/content-rule.ts), never a filter. Violence, horror and romance are ordinary game material and are not affected."
   },
-  "status": "active"
+  "status": "active",
+  "fixed": true
 }

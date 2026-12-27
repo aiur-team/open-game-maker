@@ -2,13 +2,13 @@ import { existsSync } from 'node:fs';
 import { EXIT, type GmCommand } from '../../command.js';
 import { gameMetadataDir, overlayFolder, rethrowAmbiguousGame, workspaceRoot } from '../../outbox.js';
 import { findPlayAreaGame } from '../../play-area-config.js';
+import { layeredPreferences } from '../../preference-layers.js';
 import {
   checkInstalledPreferenceSections,
   checkPreferenceBundle,
   checkPromptPreferenceSection,
   checkPreferenceSection,
   readPreferences,
-  validatePreferences,
 } from '../../preferences.js';
 import {
   bundledPreferences,
@@ -34,7 +34,7 @@ export const command: GmCommand = {
       // Outside a repository, there is no enclosing game workspace.
     }
     const requireSkill = findPlayAreaGame(overlayFolder(ctx.cwd) ?? ctx.cwd, game) !== undefined;
-    const result = validatePreferences(entries);
+    const result = layeredPreferences(ctx, entries);
     if (result.errors.length === 0)
       result.errors.push(
         ...checkPreferenceSection(entries, preferenceSkill),

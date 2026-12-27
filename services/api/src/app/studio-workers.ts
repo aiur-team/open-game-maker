@@ -1,5 +1,4 @@
 import { createIntake, startFeedConsumers } from '@ogm/builder';
-import { skillPack } from '@ogm/game-repo-template';
 
 import { startAnalyticsRetention } from '../analytics/retention.js';
 import { createApplyUsage, startUsageReconciler } from '../budget/aiur-usage.js';
@@ -16,6 +15,7 @@ import { readEnergySnapshot } from '../energy/source.js';
 import { sendResourceThresholdMail } from '../energy/threshold-mail.js';
 import { executorNotifyTick } from '../executor-thread/notify-loop.js';
 import { startDraftCleanup } from '../game-drafts/cleanup.js';
+import { workerSkillPack } from '../internal/worker-skills.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { createPlannerTerminals } from '../jobs/planner-terminals.js';
 import { applyAiurEvent, applyIssueSnapshot, applyProgress, reconcileFiledTickets } from '../jobs/projection.js';
@@ -88,7 +88,7 @@ function studioIntake(studio: Studio, seams: ReturnType<typeof createWorkDispatc
   return createIntake({
     db,
     ...seams,
-    skillPack: skillPack(),
+    skillPack: workerSkillPack(),
     plannerTicketLimit: env.OGM_NEW_GAME_PLAN_TICKET_LIMIT,
     coreRepo: env.OGM_CORE_BUMP_CORE_REPO || undefined,
     failJob: (jobId) => markJobTerminal(lifecycleDeps, jobId, 'failed'),

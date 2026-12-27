@@ -37,6 +37,10 @@
       "types": "./dist/instance-pin-record.d.ts",
       "default": "./dist/instance-pin-record.js"
     },
+    "./instance-skills": {
+      "types": "./dist/instance-skills.d.ts",
+      "default": "./dist/instance-skills.js"
+    },
     "./release-commit-map": {
       "types": "./dist/release-commit-map.d.ts",
       "default": "./dist/release-commit-map.js"

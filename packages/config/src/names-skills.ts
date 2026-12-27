@@ -9,5 +9,11 @@ export const OGM_SKILL_ENV_NAMES: readonly EnvName[] = [
     kind: 'string',
     doc: "owner/name of the instance's shared repository; gm new takes set adapters from it before core",
   },
+  {
+    name: 'OGM_SHARED_DIR',
+    unit: 'shared',
+    kind: 'path',
+    doc: "gm + api: checkout of the main of the instance's shared repository; its skills and preferences follow core's",
+  },
   { name: 'OGM_EVAL_CORPUS', unit: 'gm', kind: 'path', doc: 'optional local reference-game corpus for skill evals' },
 ];

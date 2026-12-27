@@ -23,6 +23,9 @@ function lstatExists(path: string): boolean {
 
 const COPY_MARKER = '.gm-pack-copy';
 
+/** Whether the skill sync made this folder as a copy of an installed skill. */
+export const hasCopyMarker = (folder: string): boolean => lstatExists(join(folder, COPY_MARKER));
+
 export function isManagedCopy(destination: string, target: string): boolean {
   const marker = join(destination, COPY_MARKER);
   return lstatExists(marker) && lstatSync(marker).isFile() && readFileSync(marker, 'utf8') === `${target}\n`;
