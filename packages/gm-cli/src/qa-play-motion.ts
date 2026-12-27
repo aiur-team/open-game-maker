@@ -40,6 +40,20 @@ async function stillPicture(
   return { last, still: stillFor >= stillMs };
 }
 
+/**
+ * The input's measures over `walk`, the shots taken while it is held: how much its first shot changed from `idle`,
+ * how far a patch travelled, and whether the whole view kept scrolling where the idle burst did not (#4382).
+ */
+export async function measureInput(
+  baseline: { idle: Buffer; area: FrameRect; idleSweep: number },
+  walk: readonly Buffer[],
+  exclude: readonly FrameRect[],
+) {
+  const inputChange = await changedShare(baseline.idle, walk[0]!, exclude, baseline.area);
+  const { travel: inputTravel, sweep } = await burstTravel(walk, exclude, baseline.area);
+  return { inputChange, inputTravel, scrolled: sweep >= 0.5 && baseline.idleSweep < 0.5 };
+}
+
 /** `count` shots, each `gapMs` after the last, for `burstTravel`. */
 export async function burst(shot: Shot, wait: Wait, count = 10, gapMs = 100): Promise<Buffer[]> {
   const shots: Buffer[] = [];

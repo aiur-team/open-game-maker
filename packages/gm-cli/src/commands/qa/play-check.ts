@@ -7,7 +7,6 @@ import { printJson } from '../../context.js';
 import { parseReplay, type ReplayRunnerResult } from '@gm/host';
 import {
   bootDeadlineFailure,
-  changedShare,
   expectsHostStick,
   firstTapPath,
   frameStddev,
@@ -26,7 +25,7 @@ import {
   tapErrorTail,
 } from '../../qa-play-check.js';
 import { ownControls } from '../../qa-play-controls.js';
-import { burst, burstTravel, settledBaseline } from '../../qa-play-motion.js';
+import { burst, measureInput, settledBaseline } from '../../qa-play-motion.js';
 import { captureEarlierSave, firstSteps, viewportLine, type ViewportState } from '../../qa-play-return.js';
 import { stateInputChange, type StateSample } from '../../qa-play-state.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
@@ -684,7 +683,7 @@ async function runViewport(
         for (const end = Date.now() + IDLE_STATE_MS; Date.now() < end; await page.waitForTimeout(500))
           await keepState();
         const baseline = await settledBaseline(shot, (ms) => page.waitForTimeout(ms), exclude);
-        const { before, idle, area, idleChange, idlePeak, idleTravel } = baseline;
+        const { before, idleChange, idlePeak, idleTravel } = baseline;
         writeFileSync(join(out, 'ingame.png'), before);
         observation.frameStddev = await frameStddev(before);
         Object.assign(observation, { idleChange, idlePeak, idleTravel, unsettled: !baseline.settled });
@@ -742,9 +741,7 @@ async function runViewport(
         observation.steps!.push(
           input === 'key' ? `hold ${key} 800 ms` : input === 'tap' ? 'tap gameplay' : `${dpad ? 'd-pad' : input} right`,
         );
-        const inputChange = (observation.inputChange = await changedShare(idle, moved, exclude, area));
-        const { travel: inputTravel, sweep } = await burstTravel(walk, exclude, area);
-        [observation.inputTravel, observation.scrolled] = [inputTravel, sweep >= 0.5 && baseline.idleSweep < 0.5];
+        const { inputChange, inputTravel } = Object.assign(observation, await measureInput(baseline, walk, exclude));
         observation.stateChange = afterState ? stateInputChange(idleStates, afterState) : null;
         progress(
           `${input}: idle ${idleChange.toFixed(3)} (peak ${idlePeak.toFixed(3)}, travel ${idleTravel.toFixed(1)}${baseline.still ? '' : ', never still'}), input ${inputChange.toFixed(3)} (travel ${inputTravel.toFixed(1)}), state ${JSON.stringify(observation.stateChange ?? null)}`,

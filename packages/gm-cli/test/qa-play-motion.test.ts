@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
 import { changedShare, judgePlay, type PlayObservation } from '../src/qa-play-check.js';
-import { burstTravel, settledBaseline } from '../src/qa-play-motion.js';
+import { burstTravel, measureInput, settledBaseline } from '../src/qa-play-motion.js';
 
 /* A small room (RestoreBound's bedroom): a striped floor, a flickering torch and a hero about 1% of the frame. */
 const SIZE = 192;
@@ -72,10 +72,8 @@ async function play(before: Buffer[], idleFrame: () => Promise<Buffer>, walk: Bu
     unsettled: !baseline.settled,
     restless: !baseline.still,
     idleTravel: baseline.idleTravel,
-    inputChange: await changedShare(baseline.idle, walk[0]!, [], baseline.area),
+    ...(await measureInput(baseline, walk, [])),
   };
-  const { travel, sweep } = await burstTravel(walk, [], baseline.area);
-  [measured.inputTravel, measured.scrolled] = [travel, sweep >= 0.5 && baseline.idleSweep < 0.5];
   return { baseline, measured, judged: verdict(measured) };
 }
 
@@ -116,26 +114,6 @@ describe('qa play-check movement (#4382)', () => {
     ]);
   });
 
-  // A camera that follows the player scrolls the whole view while the stick is held: that is movement, not a flash.
-  it('passes a camera scrolling the whole view with the stick', async () => {
-    const colours = ['#3a2a20', '#d8c8a0', '#5a8a3a', '#a03030'];
-    const view = (offset: number) =>
-      sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: '#000000' } })
-        .composite(
-          Array.from({ length: 16 }, (_, column) => ({
-            input: { create: { width: 16, height: SIZE, channels: 3 as const, background: colours[column % 4]! } },
-            left: column * 16 - offset,
-            top: 0,
-          })).filter(({ left }) => left >= 0 && left + 16 <= SIZE),
-        )
-        .png()
-        .toBuffer();
-    const scrolling = await Promise.all(Array.from({ length: 6 }, (_, step) => view(16 + 16 * step)));
-    const { measured, judged } = await play([], () => view(0), scrolling);
-    expect(measured.inputChange).toBeGreaterThanOrEqual(0.95);
-    expect(judged.failures).toEqual([]);
-  });
-
   it('passes a hero of about 1% of the frame next to a flickering torch', async () => {
     const { measured, judged } = await play([], flickering(), await walking());
     expect(judged.failures).toEqual([]);
@@ -157,8 +135,51 @@ describe('qa play-check movement (#4382)', () => {
     let step = 0;
     const walker = () => room(20 + 12 * (step++ % 10), false);
     const { baseline, judged } = await play([], walker, await walking());
-    expect(baseline.idleTravel).toBeGreaterThan(0);
-    expect(judged.failures).toHaveLength(1);
+    expect(baseline.idleTravel).toBeGreaterThanOrEqual(1.5);
+    expect(judged.failures).toEqual([expect.stringMatching(/^one stick did not change the frame/)]);
+  });
+});
+
+/** Wide colour columns scrolled left by `offset` px: the view of a camera that follows the player. */
+const view = (offset: number) =>
+  sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: '#000000' } })
+    .composite(
+      Array.from({ length: 16 }, (_, column) => ({
+        input: {
+          create: { width: 16, height: SIZE, channels: 3 as const, background: COLUMNS[column % 4]! },
+        },
+        left: column * 16 - offset,
+        top: 0,
+      })).filter(({ left }) => left >= 0 && left + 16 <= SIZE),
+    )
+    .png()
+    .toBuffer();
+const COLUMNS = ['#3a2a20', '#d8c8a0', '#5a8a3a', '#a03030'];
+
+describe('qa play-check camera (#4382)', () => {
+  // A camera that follows the player scrolls the whole view while the stick is held: that is movement, not a flash.
+  it('passes a camera scrolling the whole view with the stick', async () => {
+    const scrolling = await Promise.all(Array.from({ length: 6 }, (_, step) => view(16 + 16 * step)));
+    const { measured, judged } = await play([], () => view(0), scrolling);
+    expect(measured.inputChange).toBeGreaterThanOrEqual(0.95);
+    expect(judged.failures).toEqual([]);
+  });
+
+  it('does not credit the stick with a view that scrolls by itself', async () => {
+    let step = 0;
+    const drifting = () => view(16 * (step++ % 4));
+    const scrolling = await Promise.all(Array.from({ length: 6 }, (_, index) => view(16 * ((index + 1) % 4))));
+    const { measured, judged } = await play([], drifting, scrolling);
+    expect(measured.scrolled).toBe(false);
+    expect([...judged.failures, judged.unverifiedInput].filter(Boolean)).not.toEqual([]);
+  });
+
+  it('gives no travel to a sprite that jumps once or shakes back and forth', async () => {
+    const area = { left: 0, top: 0, width: SIZE, height: SIZE };
+    const jump = await Promise.all([40, 40, 76, 76, 76, 76].map((x) => room(x, false)));
+    const shake = await Promise.all([40, 52, 40, 52, 40, 52].map((x) => room(x, false)));
+    expect((await burstTravel(jump, [], area)).travel).toBe(0);
+    expect((await burstTravel(shake, [], area)).travel).toBe(0);
   });
 });
 
