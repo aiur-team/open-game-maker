@@ -15,6 +15,7 @@ import {
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
+import { hasOwnerRights } from '../../../routes/admin/guard';
 import { PublishDialog } from '../../../routes/game/releases/PublishDialog';
 import { useReleases } from '../../../routes/game/releases/api';
 import { RollbackDialog } from '../../../routes/game/releases/RollbackDialog';
@@ -122,14 +123,14 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
                   {option.label}
                 </>
               ),
-              /* Only the owner may change who is listed; an admin may still show or hide the Soon card. */
-              disabled: option.value !== 'soon' && game.data!.ownerId !== userId,
+              /* Whoever lacks the owner's rights may still show or hide the Soon card. */
+              disabled: option.value !== 'soon' && !hasOwnerRights(game.data!, userId),
             }))}
             onValueChange={(value) => {
               const option = VISIBILITY.find((item) => item.value === value)!;
               if (visibility !== option.value) setVisibility.mutate(option.change);
-              /* A non-owner's only way back out of Soon is pressing it again. */
-              else if (option.value === 'soon' && game.data!.ownerId !== userId)
+              /* Their only way back out of Soon is pressing it again. */
+              else if (option.value === 'soon' && !hasOwnerRights(game.data!, userId))
                 setVisibility.mutate({ releaseState: 'released', preserveVisibility: true });
             }}
           />

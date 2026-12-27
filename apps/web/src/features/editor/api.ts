@@ -56,9 +56,8 @@ export async function requestSceneGrant(
   }
 }
 
-export type GameMetadata = {
+export type GameMetadata = import('../../routes/admin/guard').OwnedGame & {
   id: string;
-  ownerId: string;
   canEdit?: boolean;
   canManageRelease?: boolean;
   releaseState?: 'released' | 'coming_soon';

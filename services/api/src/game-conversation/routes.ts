@@ -11,6 +11,7 @@ import { readBoundedBody } from '../app/read-body.js';
 import { displayName } from '../build-chat/attachments.js';
 import { carryChatImages } from '../build-chat/routes.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
+import { hasOwnerRights } from '../games/review-admin.js';
 import { requireUsableAssets } from './attached-assets.js';
 import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { AdmissionRefused, admit } from '../jobs/admission.js';
@@ -101,8 +102,8 @@ function threadFor(c: Context<ApiBindings>, branch: string | undefined, jobId: s
   } else {
     if (!isCurrentGameEditor(deps, game, principal)) throw new HttpError(403, 'forbidden');
     if (jobId !== undefined) {
-      // A task thread has the finished task's history in its model context, for the owner only.
-      if (game.ownerId !== principal.userId) throw new HttpError(403, 'conversation_owner_only');
+      // A task thread has the finished task's history in its model context, for the owner and administrators only.
+      if (!hasOwnerRights(deps, game, principal)) throw new HttpError(403, 'conversation_owner_only');
       const selected = conversationTask(deps, game.id, branch, jobId);
       task = selected.job;
       scope = { kind: 'edit', branch: selected.branch };
@@ -118,10 +119,10 @@ function threadFor(c: Context<ApiBindings>, branch: string | undefined, jobId: s
   return { deps, principal, game, scope, thread, adapter, task };
 }
 
-// Only the game's owner gets an agent reply in its editor or play chat (Kevin 12-18 MVP decision): admins and members
-// with an edit or play grant can still read their own thread, but never start a model call.
-function requireOwner({ game, principal }: ReturnType<typeof threadFor>) {
-  if (game.ownerId !== principal.userId) throw new HttpError(403, 'conversation_owner_only');
+// Only the game's owner and administrators get an agent reply in its editor or play chat: members with an edit or play
+// grant can still read their own thread, but never start a model call. Each person has their own thread and pays for it.
+function requireOwner({ deps, game, principal }: ReturnType<typeof threadFor>) {
+  if (!hasOwnerRights(deps, game, principal)) throw new HttpError(403, 'conversation_owner_only');
 }
 
 // A sent message in the editor can start work, so it takes the same fresh creator sign-in as the job routes.
@@ -131,7 +132,7 @@ function requireFreshCreator(c: Context<ApiBindings>, { principal, scope }: Retu
   if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
 }
 
-// Thumbnails load from the blob route, which lets only the uploader, while they own the game, read them.
+// Thumbnails load from the blob route, which lets only the uploader, while they have the owner's rights, read them.
 const present = (deps: AppDeps, turn: Turn, origin: string) =>
   presentTurn(
     turn,
@@ -162,7 +163,7 @@ async function startWork(c: Context<ApiBindings>, ctx: ReturnType<typeof threadF
     turn.admissionError ||
     scope.kind !== 'edit' ||
     scope.branch !== 'main' ||
-    game.ownerId !== principal.userId
+    !hasOwnerRights(deps, game, principal)
   )
     return turn;
   if (!allowJobCreate(deps, principal.userId)) {
@@ -229,7 +230,7 @@ async function fileOwnerEdit(ctx: ReturnType<typeof threadFor>, turn: Turn) {
     turn.jobId ||
     scope.kind !== 'edit' ||
     scope.branch !== 'main' ||
-    game.ownerId !== principal.userId
+    !hasOwnerRights(deps, game, principal)
   )
     return turn;
   const proposal = WorkProposal.parse(JSON.parse(turn.proposalJson));
