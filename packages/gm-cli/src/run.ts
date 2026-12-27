@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { loadEnv } from '@ogm/config';
+import { RepoMoveError } from '@ogm/game-repo-template/release-commit-map';
 
 import { CommandError, EXIT, UsageError, type GmContext } from './command.js';
 import { findAssetsRoot } from './context.js';
@@ -135,7 +136,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     };
     return await command.run(ctx, args, flags);
   } catch (error) {
-    if (error instanceof UsageError || error instanceof CommandError) {
+    if (error instanceof UsageError || error instanceof CommandError || error instanceof RepoMoveError) {
       err(error.message);
       return error instanceof UsageError ? EXIT.usage : EXIT.failed;
     }

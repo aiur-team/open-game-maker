@@ -1,3 +1,5 @@
+import { RepoMoveError } from '@ogm/game-repo-template/release-commit-map';
+
 import { GitHubRateLimitError } from '../github-request.js';
 import { refused } from '../result.js';
 import type { CommitOp, CommitResult } from '../types.js';
@@ -41,6 +43,8 @@ export async function executeOperation(op: CommitOp, context: OperationContext):
     if (error instanceof GitHubRateLimitError) {
       return refused('denylist', 'github rate limited');
     }
+    /* Nothing was written yet; the host's map has to be corrected before this can work. */
+    if (error instanceof RepoMoveError) return refused('path', error.message);
     throw error;
   }
 }

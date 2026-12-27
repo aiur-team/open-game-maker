@@ -8,7 +8,7 @@ import { command as backfillCommand } from '../src/commands/release/changelog-ba
 import { readFacts } from '../src/publish-facts.js';
 import { stageReleaseNotes } from '../src/publish-note-stage.js';
 import { resolveReleaseSource } from '../src/publish-release-notes.js';
-import { findRepoMove, readRepoMove, repoMovesDirectory } from '../src/release-commit-map.js';
+import { findRepoMove, readRepoMove, repoMovesDirectory } from '@ogm/game-repo-template/release-commit-map';
 import { planChangelogBackfill } from '../src/release-changelog-backfill.js';
 
 const OLD = 'studio/games';
@@ -41,7 +41,7 @@ function writeMap(commits: Record<string, string>, text?: string) {
   mkdirSync(repoMovesDirectory(home), { recursive: true });
   writeFileSync(
     join(repoMovesDirectory(home), 'game_1.json'),
-    text ?? JSON.stringify({ oldRepo: OLD, newRepo: NEW, commits }),
+    text ?? JSON.stringify({ oldRepo: OLD, newRepo: NEW, commits, setup: 'e'.repeat(40) }),
   );
   return home;
 }
@@ -91,7 +91,7 @@ describe('a game that moved to its own repository', () => {
     const move = readRepoMove(home, 'game_1', { owner, name });
     for (const tag of ['lantern/v1.0.1', 'lantern/v9.0.0']) {
       expect(() => resolveReleaseSource(game.git, 'rel_2', game.second, tag, move)).toThrow(
-        `its released commit ${game.second} is not in ${join(repoMovesDirectory(home), 'game_1.json')}. `,
+        `its released commit ${game.second} is not in ~/.config/ogm/repo-moves/game_1.json. `,
       );
     }
   });
@@ -218,9 +218,10 @@ describe('the release commit map file', () => {
     for (const text of [
       '{"oldRepo":',
       '[]',
-      JSON.stringify({ oldRepo: OLD, newRepo: NEW }),
-      JSON.stringify({ oldRepo: OLD, newRepo: NEW, commits: { abc: 'def' } }),
-      JSON.stringify({ oldRepo: OLD, newRepo: OLD, commits: {} }),
+      JSON.stringify({ oldRepo: OLD, newRepo: NEW, setup: 'e'.repeat(40) }),
+      JSON.stringify({ oldRepo: OLD, newRepo: NEW, commits: {} }),
+      JSON.stringify({ oldRepo: OLD, newRepo: NEW, commits: { abc: 'def' }, setup: 'e'.repeat(40) }),
+      JSON.stringify({ oldRepo: OLD, newRepo: OLD, commits: {}, setup: 'e'.repeat(40) }),
     ])
       expect(() => read(text), text).toThrow(/game_1\.json is broken/u);
     expect(() => readRepoMove(writeMap({}), 'game_1', { owner, name: 'other' })).toThrow('is for studio/lantern');

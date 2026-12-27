@@ -1,5 +1,5 @@
 import { CommandError, UsageError } from './command.js';
-import { movedCommit, readRepoMove, type RepoMove } from './release-commit-map.js';
+import { movedCommit, readRepoMove, type RepoMove } from '@ogm/game-repo-template/release-commit-map';
 
 type Request = (url: string, init: RequestInit) => Promise<{ status: number; body: string }>;
 

@@ -15,6 +15,7 @@ import { getChatRow, listCommands } from '../build-chat/store.js';
 import { authorizedGame } from '../games/authorize.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { listEditorPreviews } from '../previews/store.js';
+import { atStoredCommit } from '../releases/repository-commit.js';
 import { readGameLock, readSceneryFile, readScenerySource } from './source.js';
 import { scopePaletteItems } from './scope-palette.js';
 import { selectStageMedia } from './stage.js';
@@ -54,7 +55,9 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       const gitSha = build?.gitSha ?? preview?.sha;
       if (!gitSha) throw new HttpError(404, 'scenery_source_unavailable');
       try {
-        return await readScenerySource(target.checkout, target.path, false, gitSha);
+        return await atStoredCommit(c.get('deps'), target.game, gitSha, (sha) =>
+          readScenerySource(target.checkout, target.path, false, sha),
+        );
       } catch {
         throw new HttpError(404, 'scenery_source_unavailable');
       }
@@ -76,13 +79,9 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
             .get();
     if (selected !== 'main' && !branch) throw new HttpError(404, 'scenery_source_unavailable');
     try {
-      return await readScenerySource(
-        target.checkout,
-        target.path,
-        includeUpdatedAt,
-        branch?.name === 'main' ? undefined : branch?.gitRef,
-        branch?.forkGitSha ?? undefined,
-      );
+      const ref = branch?.name === 'main' ? undefined : branch?.gitRef;
+      const read = (fork?: string) => readScenerySource(target.checkout, target.path, includeUpdatedAt, ref, fork);
+      return await (branch?.forkGitSha ? atStoredCommit(c.get('deps'), target.game, branch.forkGitSha, read) : read());
     } catch {
       throw new HttpError(404, 'scenery_source_unavailable');
     }

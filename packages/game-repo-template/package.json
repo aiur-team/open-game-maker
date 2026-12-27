@@ -20,6 +20,10 @@
     "./core-pin-record": {
       "types": "./dist/core-pin-record.d.ts",
       "default": "./dist/core-pin-record.js"
+    },
+    "./release-commit-map": {
+      "types": "./dist/release-commit-map.d.ts",
+      "default": "./dist/release-commit-map.js"
     }
   },
   "files": [
@@ -38,7 +42,8 @@
     "@ogm/asset-cards": "workspace:*",
     "@ogm/contracts": "workspace:*",
     "@ogm/core-release": "workspace:*",
-    "yaml": "2.9.1"
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "liquidjs": "10.30.1"

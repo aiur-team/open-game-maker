@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { serve } from '@hono/node-server';
 import { GameRepoTemplateSource } from '@ogm/game-repo-template';
 import { corePinDirectory } from '@ogm/game-repo-template/core-pin-record';
+import { readRepoMove } from '@ogm/game-repo-template/release-commit-map';
 
 import { JsonlAuditWriter } from './audit.js';
 import { createGitHubApp } from './auth/app.js';
@@ -66,6 +67,7 @@ async function main(): Promise<void> {
     operations: {
       app: github,
       gate: new RealBoundaryGate({ app: github, api, blocklist, ...evidence }),
+      repoMove: (gameId, repository) => readRepoMove(homedir(), gameId, repository),
       templates: withGameTemplates(new GameRepoTemplateSource(), new DefaultTemplateSource()),
       builderBotLogin: config.builderBotLogin,
       platformIssueRepo: config.platformIssueRepo,

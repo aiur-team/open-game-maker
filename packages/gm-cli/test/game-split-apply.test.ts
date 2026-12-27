@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -54,6 +55,9 @@ it('keeps the finished repository and its map, and never overwrites an earlier r
   expect(map).toMatchObject({ oldRepo: 'studio/games', newRepo: 'studio/lantern' });
   expect(map.commits[input.publishedSha!]).toMatch(/^[0-9a-f]{40}$/u);
   const repo = join(directory!, 'repo');
+  const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
+  expect(git('rev-parse', 'main')).toBe(map.setup);
+  expect(git('rev-parse', 'main^')).toBe(map.commits[input.publishedSha!]);
   expect(existsSync(join(repo, 'pinned.json'))).toBe(true);
   expect(existsSync(join(repo, 'dist'))).toBe(false);
   await expect(splitGame(input)).rejects.toThrow('exists');

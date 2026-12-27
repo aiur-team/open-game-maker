@@ -68,7 +68,7 @@ describe('the history of a game moved to its own repository', () => {
 
   it('lets publish find each earlier release by its stored commit and tag', () => {
     const { git, shared, commits } = moved();
-    const move = { oldRepo: SHARED, newRepo: 'studio/lantern', commits, file: 'map.json' };
+    const move = { oldRepo: SHARED, newRepo: 'studio/lantern', commits, setup: 'e'.repeat(40), file: 'map.json' };
     const release = (args: string[]) => ({ ok: git.ok(args), out: git.ok(args) ? git.text(args) : '', err: '' });
     const head = git.text(['rev-parse', 'HEAD']);
     const base = resolveReleaseSource(release, 'rel_2', shared.elsewhere, 'lantern/v1.0.1', move);

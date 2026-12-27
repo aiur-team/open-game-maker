@@ -1,17 +1,12 @@
 import { createHash } from 'node:crypto';
+import { missingEntry, movedCommit, type RepoMove } from '@ogm/game-repo-template/release-commit-map';
 import { CommandError } from './command.js';
-import { movedCommit, type RepoMove } from './release-commit-map.js';
 
 export type ReleaseGit = (args: string[]) => { ok: boolean; out: string; err: string };
 
 export function releasePaths(repoPath: string): string[] {
   return repoPath ? [repoPath, 'packages', 'vendor', 'pnpm-lock.yaml'] : ['.'];
 }
-
-const missingEntry = (move: RepoMove, sha: string) =>
-  new CommandError(
-    `This game moved from ${move.oldRepo} to ${move.newRepo}, and its released commit ${sha} is not in ${move.file}. If that release was made before the move, write the map again with \`gm games split\`, or add "${sha}" to its commits with the last commit of the new repository that the release contained. If it was made after the move, fetch the commit and check its release tag.`,
-  );
 
 function taggedCommit(git: ReleaseGit, tag: string): string | null {
   if (!/^[A-Za-z0-9._/-]+$/u.test(tag) || tag.includes('..')) return null;

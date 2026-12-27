@@ -1,6 +1,6 @@
 import type { ChangeNote } from '@ogm/contracts';
 import { collectReleaseNotes, resolveReleaseSource } from './publish-release-notes.js';
-import type { RepoMove } from './release-commit-map.js';
+import type { RepoMove } from '@ogm/game-repo-template/release-commit-map';
 
 type Git = (args: string[]) => { ok: boolean; out: string; err: string };
 export type ReleaseCandidate = {
