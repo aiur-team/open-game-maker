@@ -1,0 +1,120 @@
+import type Phaser from 'phaser';
+
+import type { LookWho, RuntimeLooks } from './index.js';
+
+/** Where `createPhaserGame` leaves the looks for every scene. */
+export const LOOKS_REGISTRY_KEY = 'gm.looks';
+
+const MAX_COPIES = 8;
+const AMOUNT = 0.9;
+
+type Copy = { source: Phaser.Textures.Texture; texture: Phaser.Textures.Texture; tint: string };
+/** The recoloured sheets of each game, least recently used first. */
+const copiesOf = new WeakMap<Phaser.Textures.TextureManager, Map<string, Copy>>();
+
+function recoloured(image: CanvasImageSource, width: number, height: number, tint: string): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d')!;
+  /* A blend over a see-through pixel mixes in the blend's own colour, so soft edges are made nearly solid first. */
+  for (let pass = 0; pass < 4; pass += 1) context.drawImage(image, 0, 0);
+  const fill = (operation: GlobalCompositeOperation, colour: string) => {
+    context.globalCompositeOperation = operation;
+    context.fillStyle = colour;
+    context.fillRect(0, 0, width, height);
+  };
+  fill('color', '#000000');
+  fill('overlay', tint);
+  context.globalCompositeOperation = 'source-over';
+  context.globalAlpha = 1 - AMOUNT;
+  context.drawImage(image, 0, 0);
+  context.globalAlpha = 1;
+  context.globalCompositeOperation = 'destination-in';
+  context.drawImage(image, 0, 0);
+  return canvas;
+}
+
+/** A copy of a sheet in another colour, with the same frames. The browser draws it once per colour. */
+function lookTexture(
+  source: Phaser.Textures.Texture,
+  tint: string,
+  inUse: (tint: string) => boolean,
+): Phaser.Textures.Texture {
+  const { manager } = source;
+  const copies = copiesOf.get(manager) ?? new Map<string, Copy>();
+  copiesOf.set(manager, copies);
+  const key = `${source.key}|look:${tint}`;
+  let copy = copies.get(key);
+  if (copy && copy.source !== source) {
+    /* The game loaded the sheet again under the same name. */
+    manager.remove(key);
+    copy = undefined;
+  }
+  copies.delete(key);
+  if (!copy) {
+    const images = source.source.map(({ image, width, height }) =>
+      recoloured(image as CanvasImageSource, width, height, tint),
+    );
+    const texture = manager.create(key, images as never)!;
+    source.source.forEach(({ scaleMode }, index) => texture.source[index]!.setFilter(scaleMode));
+    for (const [name, frame] of Object.entries(source.frames as Record<string, Phaser.Textures.Frame>)) {
+      const twin = frame.clone();
+      twin.texture = texture;
+      twin.source = texture.source[frame.sourceIndex]!;
+      twin.customPivot = frame.customPivot;
+      twin.pivotX = frame.pivotX;
+      twin.pivotY = frame.pivotY;
+      (texture.frames as Record<string, Phaser.Textures.Frame>)[name] = twin;
+    }
+    texture.frameTotal = source.frameTotal;
+    texture.firstFrame = source.firstFrame;
+    copy = { source, texture, tint };
+  }
+  copies.set(key, copy);
+  for (const [oldKey, old] of copies) {
+    if (copies.size <= MAX_COPIES) break;
+    if (inUse(old.tint)) continue;
+    copies.delete(oldKey);
+    manager.remove(oldKey);
+  }
+  return copy.texture;
+}
+
+/**
+ * Draws a sprite in the colour the creator chose for its kind, group or pack asset, and follows every change. It swaps
+ * the sheet just before drawing, so `setTexture`, frames and animations work as before and the sprite's own tint stays
+ * free for hit flashes. It lets go when the sprite is destroyed, or when the result is called.
+ */
+export function bindLookSprite(sprite: Phaser.GameObjects.Sprite, who: LookWho): () => void {
+  const { scene } = sprite;
+  /* A game's tests hand the pack helpers a scene with only what they draw with. */
+  const looks = scene?.registry?.get(LOOKS_REGISTRY_KEY) as RuntimeLooks | undefined;
+  if (!looks) return () => undefined;
+  let original: Phaser.Textures.Texture | undefined;
+  let copy: Phaser.Textures.Texture | undefined;
+  const show = (texture: Phaser.Textures.Texture) => sprite.setFrame(texture.get(sprite.frame.name), false, false);
+  const inUse = (tint: string) => looks.tints().has(tint);
+  const reset = () => {
+    if (original && sprite.texture === copy) show(original);
+    copy = undefined;
+  };
+  const draw = () => {
+    if (!sprite.visible || (copy && sprite.texture === copy)) return;
+    const { tint } = looks.of(who);
+    if (!tint) return;
+    original = sprite.texture;
+    copy = lookTexture(original, tint, inUse);
+    show(copy);
+  };
+  const stop = looks.onChange(reset);
+  const release = () => {
+    stop();
+    scene.events.off('prerender', draw);
+    sprite.off('destroy', release);
+    if (sprite.scene) reset();
+  };
+  scene.events.on('prerender', draw);
+  sprite.once('destroy', release);
+  return release;
+}

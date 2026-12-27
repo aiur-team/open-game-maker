@@ -18,6 +18,8 @@ import { createLiveEditSession } from './live-edit.js';
 import { shouldQueueLiveEdit } from './live-edit-queue.js';
 import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
+import { createLooks } from '../looks/index.js';
+import { looksKinds, takeLooks } from '../looks/design.js';
 import { loadEditorScene, sceneSupport } from './scene-load.js';
 import { createEditorPointing, editorSupport } from './editor-pointing.js';
 import { restoreGameSave } from './restore-game-save.js';
@@ -290,6 +292,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       () => bridge.close(),
       undefined,
       rng,
+      createLooks(looksKinds(module.controls)),
     );
     if (replayMode) runtime.clock.pause();
     runtime.attachSender(send);
@@ -650,16 +653,23 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'scene.apply':
           return liveEdit.applyScene(active, envelope);
         case 'design.apply': {
-          const { doc, patches } = designAtControlPaths(module, envelope.payload);
+          const { stored, looks, only } = takeLooks(module.controls, envelope.payload);
+          const { doc, patches } = designAtControlPaths(module, stored);
           const design = module.designSchema.safeParse(doc);
           if (!design.success)
             return void send('error', { code: 'apply_failed', message: design.error.message }, envelope.id);
+          /* A colour is no change to the game: it must not end a run. */
+          if (only && JSON.stringify(design.data) === JSON.stringify(designState.current)) {
+            active.looks.set(looks);
+            return void send('design.applied', { rev: envelope.payload.rev, result: 'live' }, envelope.id);
+          }
           const before = active.instance.serialize();
           const nextDesign = structuredClone(design.data);
           try {
             const result = active.instance.applyDesign(nextDesign, patches);
             designState.current = structuredClone(design.data);
             arena.recordDesign(patches);
+            active.looks.set(looks);
             send('design.applied', { rev: envelope.payload.rev, result }, envelope.id);
           } catch (error) {
             try {
