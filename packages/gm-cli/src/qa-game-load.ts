@@ -26,7 +26,35 @@ export const findGame = (page: Page, game: string) =>
       label: `^${title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(?:[:,]|$)`,
     }));
 
-/** Open a game (its release, or one build) and wait until its authenticated frame is ready and the network is idle. */
+/** A game file: artifact bytes on the app origin, or a build's file or shared hashed asset on the games origin. */
+export const isAssetRequest = (url: string) =>
+  /^\/api\/v1\/artifacts\/|^\/g\/[^/]+\/[^/]+\/|^\/a\/[0-9a-f]{64}\./u.test(new URL(url).pathname);
+
+/**
+ * Resolves once no game file request has started or ended for `quietMs`; rejects after `timeoutMs`. Not networkidle:
+ * games that stream music or keep a request open never reach it.
+ */
+export function waitForAssetQuiet(page: Page, quietMs = 1_000, timeoutMs = 30_000): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let quiet = setTimeout(() => finish(), quietMs);
+    const deadline = setTimeout(() => finish(new Error('game files did not settle')), timeoutMs);
+    const touch = (request: PageRequest) => {
+      if (!isAssetRequest(request.url())) return;
+      clearTimeout(quiet);
+      quiet = setTimeout(() => finish(), quietMs);
+    };
+    const finish = (error?: Error) => {
+      clearTimeout(quiet);
+      clearTimeout(deadline);
+      page.off('request', touch).off('requestfinished', touch).off('requestfailed', touch);
+      if (error) reject(error);
+      else resolve();
+    };
+    page.on('request', touch).on('requestfinished', touch).on('requestfailed', touch);
+  });
+}
+
+/** Open a game (its release, or one build) and wait until its authenticated frame is ready and its files settle. */
 export async function openGame(page: Page, origin: string, gameId: string, buildId?: string): Promise<void> {
   const opening = new URL(`/g/${encodeURIComponent(gameId)}`, origin);
   opening.searchParams.set('test', '1');
@@ -41,7 +69,7 @@ export async function openGame(page: Page, origin: string, gameId: string, build
       null,
       { timeout: 60_000 },
     );
-    await page.waitForLoadState('networkidle', { timeout: 30_000 });
+    await waitForAssetQuiet(page);
   } catch {
     throw new Error(`authenticated frame or network measurement unavailable for ${buildId ?? 'the release'}`);
   }
