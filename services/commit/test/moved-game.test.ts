@@ -157,6 +157,16 @@ it('finds its own save again when the first answer was lost', async () => {
   expect(main(game.own)).toBe(saved);
 });
 
+it('saves when only the repository around the game changed after the build', async () => {
+  const game = moved();
+  const next = game.own.commit('Write down a decision', {
+    'docs/lantern/decisions.json': '[]',
+    '.github/ci.yml': 'ci',
+  });
+  const saved = sha(await game.run(save(game.v2, 9)));
+  expect(game.own.git(['rev-parse', `${saved}^`])).toBe(next);
+});
+
 it('refuses a save when the game itself changed after the build', async () => {
   const game = moved();
   const next = game.own.commit('Add rain', { 'game.js': 'three' });
@@ -164,8 +174,13 @@ it('refuses a save when the game itself changed after the build', async () => {
   expect(main(game.own)).toBe(next);
 });
 
-it('restores an old release with its exact files and keeps what makes the new repository work', async () => {
+it('restores an old release with its exact files and leaves the repository around the game alone', async () => {
   const game = moved();
+  const head = game.own.commit('Add rain', {
+    'rain.js': 'new',
+    'docs/lantern/decisions.json': '[]',
+    '.github/ci.yml': 'ci',
+  });
   const restored = sha(
     await game.run({ kind: 'restore_game', gameId: 'g_lantern', sha: game.v1, hostFileGrants: true }),
   );
@@ -177,8 +192,10 @@ it('restores an old release with its exact files and keeps what makes the new re
     'pnpm-lock.yaml': 'lock',
     'vendor/core.json': 'core 1',
     'vendor/core/2/core.tgz': 'core 2',
+    'docs/lantern/decisions.json': '[]',
+    '.github/ci.yml': 'ci',
   });
-  expect(game.own.git(['rev-parse', `${restored}^`])).toBe(game.head);
+  expect(game.own.git(['rev-parse', `${restored}^`])).toBe(head);
   expect(game.gated).toMatchObject([{ kind: 'restore_game', sha: restored, hostFileGrants: true }]);
 });
 
@@ -237,6 +254,10 @@ it('stops when a released commit is missing from the map and says what to do', a
     expect(detail).toContain('write the map again with `gm games split`');
   }
   expect(main(game.own)).toBe(game.head);
+  /* Whoever copies a game may not know its repositories, so the message stays in the service's audit log. */
+  const copy = { kind: 'create_game', gameId: 'g_copy', slug: 'copy', templateRef: 'default' } as const;
+  const from = { gameId: 'g_lantern', sha: game.v1 };
+  await expect(game.run({ ...copy, visibility: 'private', from })).rejects.toThrow('is not in ~/.config');
 });
 
 it('never opens the old repository: an entry that names one of its commits is refused', async () => {

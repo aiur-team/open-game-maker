@@ -92,15 +92,10 @@ export async function readScenerySource(
   gamePath: string,
   includeUpdatedAt = true,
   ref?: string,
-  fallbackRef?: string,
 ): Promise<{ root: string; lock: AssetsLock; scene: Scenery; updatedAt?: string; commit?: string }> {
   if (ref) {
     const root = await gitGameRoot(checkout, gamePath);
-    const commit = await branchObject(root, ref).catch((error: unknown) => {
-      const stderr = (error as { stderr?: Buffer | string }).stderr;
-      if (!fallbackRef || !stderr || !String(stderr).includes('Needed a single revision')) throw error;
-      return branchObject(root, fallbackRef);
-    });
+    const commit = await branchObject(root, ref);
     const lock = AssetsLockSchema.parse(
       JSON.parse((await branchFile(root, commit, 'assets.lock.json')).toString('utf8')),
     );

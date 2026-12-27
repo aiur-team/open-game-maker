@@ -99,7 +99,7 @@ async function movedGame() {
       JSON.stringify({ oldRepo, newRepo, commits, setup: head }),
     );
   };
-  return { deps, branch, branchId, assets, map, released };
+  return { deps, branch, branchId, assets, map, released, git };
 }
 
 it('reads a build and a version from before the move at their commits in the new repository', async () => {
@@ -121,6 +121,14 @@ it('logs what to do when the commit is missing from the map', async () => {
     gameId: GAME,
     message: expect.stringContaining(`${OLD} is not in ~/.config/ogm/repo-moves/${GAME}.json`),
   });
+});
+
+it('shows a version whose branch exists, whatever the map says', async () => {
+  const { branchId, assets, map, git } = await movedGame();
+  map({}, 'studio/games', 'studio/elsewhere');
+  expect(await assets(`branch=${branchId}`)).toBe(404);
+  git('update-ref', `refs/heads/branch/${branchId}`, 'HEAD');
+  expect(await assets(`branch=${branchId}`)).toEqual(['t3:fixture/today']);
 });
 
 it('ignores the map of a game that is registered at its old repository', async () => {

@@ -8,7 +8,8 @@ import { readGameFolder } from './game-folder.js';
 /**
  * A commit the API stored, as the game's current repository names it. `keeps` is set only for a commit from before the
  * game moved to its own repository. That commit has the game's files, but not the ones that make the new repository
- * work (its core, lockfile, checks), so a change that starts from it must leave those as `main` has them.
+ * work (its core, lockfile, checks). `keeps` names those and the project's notes: a change that starts from the old
+ * commit leaves them as `main` has them, as it left everything outside the game's folder in the shared repository.
  */
 export type StoredCommit = { sha: string; keeps?: (path: string) => boolean };
 
@@ -60,7 +61,10 @@ export async function storedCommit(
   return { sha: mapped, keeps: await setupPaths(request, repository, parent.sha, move.setup) };
 }
 
-/** What the set-up commit changed, and all of vendor/, where later core updates add files. */
+/** Folders of the repository, not of the game: checks, the core and the project's notes, which the shared one kept too. */
+const REPOSITORY_FOLDERS = ['.aiur/', '.github/', 'docs/', 'vendor/'];
+
+/** The repository's own folders, and what the set-up commit changed. */
 async function setupPaths(request: GitHubRequest, repository: GameRepository, before: string, setup: string) {
   const [old, now] = await Promise.all(
     [before, setup].map(async (sha) => {
@@ -70,5 +74,5 @@ async function setupPaths(request: GitHubRequest, repository: GameRepository, be
     }),
   );
   const changed = new Set([...old!.keys(), ...now!.keys()].filter((path) => old!.get(path) !== now!.get(path)));
-  return (path: string) => path.startsWith('vendor/') || changed.has(path);
+  return (path: string) => REPOSITORY_FOLDERS.some((folder) => path.startsWith(folder)) || changed.has(path);
 }

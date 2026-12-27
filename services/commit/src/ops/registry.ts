@@ -43,8 +43,11 @@ export async function executeOperation(op: CommitOp, context: OperationContext):
     if (error instanceof GitHubRateLimitError) {
       return refused('denylist', 'github rate limited');
     }
-    /* Nothing was written yet; the host's map has to be corrected before this can work. */
-    if (error instanceof RepoMoveError) return refused('path', error.message);
+    /*
+     * Nothing was written yet; the host's map has to be corrected before this can work. Someone who copies a game may
+     * not know its repositories, so for a copy only the audit log gets the message.
+     */
+    if (error instanceof RepoMoveError && op.kind !== 'create_game') return refused('path', error.message);
     throw error;
   }
 }

@@ -164,8 +164,6 @@ describe('no-build scenery source', () => {
     git('commit', '-qm', 'side asset');
     git('branch', 'side');
     const branch = await readScenerySource(root, 'games/fixture', false, 'refs/heads/side');
-    const inherited = await readScenerySource(root, 'games/fixture', false, 'refs/heads/not-created', branch.commit);
-    expect(inherited.lock).toEqual(branch.lock);
     writeFileSync(lockPath, originalLock);
     writeFileSync(join(game, 'models', 'tree model.glb'), 'locked model');
     const result = await readSceneryFile({
