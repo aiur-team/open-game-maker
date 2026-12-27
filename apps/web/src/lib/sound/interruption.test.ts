@@ -93,16 +93,16 @@ describe('sound after an interruption', () => {
   });
 });
 
-describe('sound while the page is hidden', () => {
-  const setHidden = (hidden: boolean) => {
-    vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
-    document.dispatchEvent(new Event('visibilitychange'));
-  };
-  // The last gain before the speakers: everything the app plays (its music, effects and a game's mirrored sound).
-  afterEach(() => vi.useRealTimers());
-  const output = (ctx: FakeAudioContext) =>
-    ctx.gains.find((g) => g.connect.mock.calls.some(([to]) => to === ctx.destination))!;
+const setHidden = (hidden: boolean) => {
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+// The last gain before the speakers: everything the app plays (its music, effects and a game's mirrored sound).
+const output = (ctx: FakeAudioContext) =>
+  ctx.gains.find((g) => g.connect.mock.calls.some(([to]) => to === ctx.destination))!;
 
+describe('sound while the page is hidden', () => {
+  afterEach(() => vi.useRealTimers());
   it('fades out within 100 ms when the page hides and fades back in, without a restart, when it shows', async () => {
     vi.useFakeTimers();
     const { ctx } = await loadSound();
@@ -118,6 +118,7 @@ describe('sound while the page is hidden', () => {
     expect(out.gain.setTargetAtTime.mock.calls.at(-1)![2]).toBeLessThanOrEqual(0.02);
     await vi.advanceTimersByTimeAsync(60);
     expect(ctx.suspend).not.toHaveBeenCalled();
+    ctx.currentTime += 0.1;
     await vi.advanceTimersByTimeAsync(40);
     expect(ctx.suspend).toHaveBeenCalledOnce();
     expect(ctx.state).toBe('suspended');
@@ -159,6 +160,46 @@ describe('sound while the page is hidden', () => {
 
     expect(ctx.suspend).not.toHaveBeenCalled();
     expect(ctx.state).toBe('running');
+  });
+});
+
+describe('the suspend of a hidden page', () => {
+  afterEach(() => vi.useRealTimers());
+
+  // #4406: on a loaded machine a timer fires before the audio thread has rendered the fade.
+  it('suspends only once the audio clock has passed the end of the fade', async () => {
+    vi.useFakeTimers();
+    const { ctx } = await loadSound();
+    window.dispatchEvent(new Event('pointerup'));
+    await vi.advanceTimersByTimeAsync(0);
+    const out = output(ctx);
+
+    setHidden(true);
+    const tau = out.gain.setTargetAtTime.mock.calls.at(-1)![2] as number;
+    ctx.currentTime = 0.04;
+    await vi.advanceTimersByTimeAsync(300);
+    expect(ctx.suspend).not.toHaveBeenCalled();
+    // 45 dB down after 5.2 time constants.
+    ctx.currentTime = 5.1 * tau;
+    await vi.advanceTimersByTimeAsync(20);
+    expect(ctx.suspend).not.toHaveBeenCalled();
+    ctx.currentTime = 0.095;
+    await vi.advanceTimersByTimeAsync(20);
+    expect(ctx.suspend).toHaveBeenCalledOnce();
+  });
+
+  it('suspends all the same when the audio clock is stuck', async () => {
+    vi.useFakeTimers();
+    const { ctx } = await loadSound();
+    window.dispatchEvent(new Event('pointerup'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    setHidden(true);
+    await vi.advanceTimersByTimeAsync(450);
+    expect(ctx.suspend).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(70);
+
+    expect(ctx.suspend).toHaveBeenCalledOnce();
   });
 });
 
