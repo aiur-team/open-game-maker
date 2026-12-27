@@ -6,6 +6,7 @@ import type { EnvKind } from './kinds.js';
 import { OGM_ASSET_ENV_NAMES } from './names-assets.js';
 import { OGM_QA_ENV_NAMES } from './names-qa.js';
 import { OGM_PUBLISH_ENV_NAMES } from './names-publish.js';
+import { OGM_SKILL_ENV_NAMES } from './names-skills.js';
 import { OGM_WEB_ORIGIN_ENV_NAMES } from './names-web-origins.js';
 export const OGM_ENV_UNITS = [
   'api',
@@ -268,10 +269,9 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
   ...OGM_AUTH_ENV_NAMES,
   ...OGM_ASSET_ENV_NAMES,
   { name: 'OGM_STATE_DIR', unit: 'intake', kind: 'path', doc: '~/.local/state/ogm (intake status root)' },
-  { name: 'GM_SKILLS_DIR', unit: 'gm', kind: 'path', doc: 'platform skill-pack root used by gm skills sync' },
+  ...OGM_SKILL_ENV_NAMES,
   { name: 'GM_EVENTS_FILE', unit: 'gm', kind: 'path', doc: 'JSONL file gm appends activity events to' },
   { name: 'GM_JOB', unit: 'gm', kind: 'string', doc: 'job id gm stamps on activity events' },
-  { name: 'OGM_EVAL_CORPUS', unit: 'gm', kind: 'path', doc: 'optional local reference-game corpus for skill evals' },
   { name: 'AIUR_HOOK_TICKET_IDENTIFIER', unit: 'gm', kind: 'int', doc: 'Aiur issue number stamped on gm activity' },
   { name: 'AIUR_TICKET_BRANCH', unit: 'gm', kind: 'string', doc: 'Aiur run branch stamped on gm activity' },
   { name: 'OGM_INTERNAL_URL', unit: 'gm', kind: 'url', doc: 'loopback API URL a game daemon puts blobs to' },

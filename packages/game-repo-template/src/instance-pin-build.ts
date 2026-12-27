@@ -33,6 +33,11 @@ export type BuiltInstancePackage = InstancePinPackage & {
 export type BuiltInstance = { sha: string; packages: Map<string, BuiltInstancePackage> };
 export type PinnedFile = { path: string; content: string | Uint8Array };
 
+/** The instance's main offers no such package; the caller may know another source for it. */
+export class NoInstancePackage extends Error {
+  override name = 'NoInstancePackage';
+}
+
 export type InstanceBuild = {
   /** Clone address of the instance's repository. The host names it, never a game. */
   repository: string;
@@ -106,7 +111,8 @@ export async function buildInstance(input: InstanceBuild): Promise<BuiltInstance
   const packages: BuiltInstance['packages'] = new Map();
   for (const name of names) {
     const pkg = workspace.packages.get(name);
-    if (!pkg || !isInstancePackageName(name)) throw new Error(`${name} is not a package of instance ${short}`);
+    if (!pkg || !isInstancePackageName(name))
+      throw new NoInstancePackage(`${name} is not a package of instance ${short}`);
     assertInstallable(name, pkg.manifest);
     await must('pnpm', ['--filter', name, 'run', 'build']);
     const staged = await stagePackage({
