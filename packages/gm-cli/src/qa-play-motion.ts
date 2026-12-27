@@ -41,7 +41,7 @@ async function stillPicture(
 }
 
 /** `count` shots `gapMs` apart, for `burstTravel`. */
-export async function burst(shot: Shot, wait: Wait, count = 6, gapMs = 120): Promise<Buffer[]> {
+export async function burst(shot: Shot, wait: Wait, count = 10, gapMs = 100): Promise<Buffer[]> {
   const shots = [await shot()];
   while (shots.length < count) {
     await wait(gapMs);

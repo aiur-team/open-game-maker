@@ -731,7 +731,7 @@ async function runViewport(
         }
         // Hold the input as long as the idle wait lasted; then a burst, still holding, shows a small hero walk (#4382).
         await page.waitForTimeout(input === 'key' ? 800 : 670);
-        const walk = [await shot(), ...(await burst(shot, (ms) => page.waitForTimeout(ms), 5))];
+        const walk = [await shot(), ...(await burst(shot, (ms) => page.waitForTimeout(ms), 9))];
         const moved = walk[0]!;
         const afterState = await gameState();
         if (input === 'key') await page.keyboard.up(key!);
