@@ -5,6 +5,9 @@
 
 - `one-message-box-before-now.webp`: New Game's chat before | now, then the editor before | now, on a phone, for someone
   who also has the Executor chat. Its bar stood under the page's own message box.
+- `above-the-keyboard.webp`: Chrome on an Android 16 emulator with its on-screen keyboard open: the Executor chat after
+  the page behind it got shorter, without the fix (its box is behind the keyboard) | with it | the editor | New Game's
+  chat.
 - `picker-board-before-now.webp`: the Effort box in Settings on a phone, from top to bottom: the board
   (`docs/design/ux-canvas/project/SettingsModels2158*.dc.html`), before, now.
 - `executor-computer-before-now.webp`: the Executor chat at 1440x900, before | now. No board shows it at this size. Its
