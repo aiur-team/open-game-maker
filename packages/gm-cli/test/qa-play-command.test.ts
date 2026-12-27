@@ -792,7 +792,7 @@ describe('qa play-check published build', () => {
         ]);
         // The input's two shots come after play.png, the wait for a still picture and the idle baseline.
         const shotAt = (n: number) =>
-          unsettledInput ? [before, flipped][n % 2]! : n >= 10 && n <= 11 && !unverifiedInput ? moved : before;
+          unsettledInput ? [before, flipped][n % 2]! : n >= 16 && n <= 21 && !unverifiedInput ? moved : before;
         let contextCount = 0;
         const absentBoundingBox = vi.fn(async () => {
           throw new Error('Playwright waits for an absent locator');

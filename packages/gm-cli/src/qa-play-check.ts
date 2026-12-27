@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 
+import { blendOfNeighbours } from './qa-play-blend.js';
 import { judgeScreens, type ScreenResult } from './qa-play-screens.js';
 import type { StateInputChange } from './qa-play-state.js';
 
@@ -446,7 +447,9 @@ export async function changedCells(
       if (inside(exclude, fx, fy)) continue;
       counted += 1;
       const index = (y * THUMB + x) * 3;
-      if (colourDelta(a, index, b, index) > 48) cells.push([x, y]);
+      const moved = colourDelta(a, index, b, index) > 48;
+      if (moved && !(blendOfNeighbours(b, index, a, x, y, THUMB) && blendOfNeighbours(a, index, b, x, y, THUMB)))
+        cells.push([x, y]);
     }
   return { cells, counted };
 }

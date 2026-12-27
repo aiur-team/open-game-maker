@@ -40,24 +40,40 @@ async function stillPicture(
   return { last, still: stillFor >= stillMs };
 }
 
+/** `count` shots `gapMs` apart, for `burstTravel`. */
+export async function burst(shot: Shot, wait: Wait, count = 6, gapMs = 120): Promise<Buffer[]> {
+  const shots = [await shot()];
+  while (shots.length < count) {
+    await wait(gapMs);
+    shots.push(await shot());
+  }
+  return shots;
+}
+
 /**
- * How far, in thumbnail cells, the centre of a compact patch of change moved from the window `a`→`b` to `b`→`c`: a
- * sprite walking. 0 when either window has no such patch (nothing changed, or the whole scene did: a fade, a flash).
+ * How far, in thumbnail cells, a compact patch of change kept travelling one way over a burst of shots: a sprite
+ * walking, however small (#4382). Each window between two shots with such a patch gives its centre; a window with
+ * none (nothing changed, or the whole scene did: a lightning flash, a fade) is skipped. Two steps of the centre in a
+ * row that agree in direction count, so one shake of the camera does not. 0 when no two steps agree.
  */
-export async function patchTravel(
-  a: Buffer,
-  b: Buffer,
-  c: Buffer,
-  exclude: readonly FrameRect[],
-  area: FrameRect,
-): Promise<number> {
-  const windows = await Promise.all([changedCells(a, b, exclude, area), changedCells(b, c, exclude, area)]);
-  const [p, q] = windows.map(({ cells, counted }) =>
-    cells.length >= 3 && cells.length <= PATCH_MAX * counted
-      ? cells.reduce(([x, y], [cx, cy]) => [x + cx / cells.length, y + cy / cells.length], [0, 0])
-      : undefined,
+export async function burstTravel(shots: readonly Buffer[], exclude: readonly FrameRect[], area: FrameRect) {
+  const windows = await Promise.all(
+    shots.slice(1).map((after, index) => changedCells(shots[index]!, after, exclude, area)),
   );
-  return p && q ? Math.hypot(q[0]! - p[0]!, q[1]! - p[1]!) : 0;
+  const centres = windows.flatMap(({ cells, counted }) =>
+    cells.length >= 3 && cells.length <= PATCH_MAX * counted
+      ? [cells.reduce(([x, y], [cx, cy]) => [x + cx / cells.length, y + cy / cells.length], [0, 0])]
+      : [],
+  );
+  const steps = centres
+    .slice(1)
+    .map((centre, index) => [centre[0]! - centres[index]![0]!, centre[1]! - centres[index]![1]!]);
+  let travel = 0;
+  for (let index = 1; index < steps.length; index += 1) {
+    const [[ax, ay], [bx, by]] = [steps[index - 1]!, steps[index]!];
+    if (ax! * bx! + ay! * by! > 0) travel = Math.max(travel, Math.min(Math.hypot(ax!, ay!), Math.hypot(bx!, by!)));
+  }
+  return travel;
 }
 
 /**
@@ -65,9 +81,9 @@ export async function patchTravel(
  * change is under `SETTLED_CHANGE`, so a loading screen that gives way to the game during the wait is not taken for
  * the game idling (#2036). After `tries` pairs it returns the last one with `settled: false`. A settled frame is then
  * watched for `peakWindows` more waits: `idlePeak` is the most any window changed, so a periodic change (a piece
- * dropping, an animation) one window missed is still counted (#2131), and `idleTravel` is how far a patch of change
- * travelled on its own over the last windows. `idle` is the last shot and `idleChange` its window, the one just before
- * the input.
+ * dropping, an animation) one window missed is still counted (#2131). A last `burst` gives `idleTravel`, how far a
+ * patch travelled with no input (another character walking). `idle` is its last shot and `idleChange` the window
+ * before it.
  */
 export async function settledBaseline(
   shot: Shot,
@@ -97,16 +113,16 @@ export async function settledBaseline(
       before = idle;
       continue;
     }
-    const shots = [idle];
-    let [lastChange, idlePeak] = [idleChange, idleChange];
+    let [last, lastChange, idlePeak] = [idle, idleChange, idleChange];
     for (let window = 0; settled && window < peakWindows; window += 1) {
       await wait(waitMs);
-      shots.push(await shot());
-      lastChange = await changedShare(shots.at(-2)!, shots.at(-1)!, exclude, area);
+      const next = await shot();
+      lastChange = await changedShare(last, next, exclude, area);
       idlePeak = Math.max(idlePeak, lastChange);
+      last = next;
     }
-    const [a, b, c] = shots.slice(-3);
-    const idleTravel = a && b && c ? await patchTravel(a, b, c, exclude, area) : 0;
+    const shots = settled ? await burst(shot, wait) : [last];
+    const idleTravel = await burstTravel([last, ...shots], exclude, area);
     const still = start?.still ?? true;
     return { before, idle: shots.at(-1)!, area, idleChange: lastChange, idlePeak, idleTravel, settled, still };
   }

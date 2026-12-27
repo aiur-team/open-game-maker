@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
 import { changedShare, judgePlay, type PlayObservation } from '../src/qa-play-check.js';
-import { patchTravel, settledBaseline } from '../src/qa-play-motion.js';
+import { burstTravel, settledBaseline } from '../src/qa-play-motion.js';
 
 /* A small room (RestoreBound's bedroom): a striped floor, a flickering torch and a hero about 1% of the frame. */
 const SIZE = 192;
@@ -57,8 +57,8 @@ const verdict = (observation: Partial<PlayObservation>) =>
     ...observation,
   });
 
-/** Runs the baseline over `before`, then measures the two input shots as the command does. */
-async function play(before: Buffer[], idleFrame: () => Promise<Buffer>, mid: Buffer, moved: Buffer, stillMs = 1_000) {
+/** Runs the baseline over `before`, then measures the shots taken while the stick is held as the command does. */
+async function play(before: Buffer[], idleFrame: () => Promise<Buffer>, walk: Buffer[], stillMs = 1_000) {
   let shots = 0;
   const baseline = await settledBaseline(
     async () => (shots++ < before.length ? before[shots - 1]! : idleFrame()),
@@ -72,44 +72,34 @@ async function play(before: Buffer[], idleFrame: () => Promise<Buffer>, mid: Buf
     unsettled: !baseline.settled,
     restless: !baseline.still,
     idleTravel: baseline.idleTravel,
-    inputChange: await changedShare(baseline.idle, moved, [], baseline.area),
-    inputTravel: await patchTravel(baseline.idle, mid, moved, [], baseline.area),
+    inputChange: await changedShare(baseline.idle, walk[0]!, [], baseline.area),
+    inputTravel: await burstTravel(walk, [], baseline.area),
   };
   return { baseline, measured, judged: verdict(measured) };
 }
 
+/** The hero walking right from x = 40, 12 px a shot, next to the flickering torch. */
+const walking = (frames = 6) =>
+  Promise.all(Array.from({ length: frames }, (_, step) => room(52 + 12 * step, step % 2 === 0)));
+const flickering = () => {
+  let flicker = 0;
+  return () => room(40, flicker++ % 2 === 0);
+};
+
 describe('qa play-check movement (#4382)', () => {
   it('waits out a fade-in, then passes a small hero walking', async () => {
-    let flicker = 0;
-    const { baseline, judged } = await play(
-      await fadeIn(),
-      () => room(40, flicker++ % 2 === 0),
-      await room(60, false),
-      await room(80, true),
-    );
+    const { baseline, judged } = await play(await fadeIn(), flickering(), await walking());
     expect(baseline.still).toBe(true);
     expect(baseline.idleChange).toBeLessThan(0.02);
     expect(judged.failures).toEqual([]);
     // Without the wait the fade is measured as idle and the walk cannot beat it: the RestoreBound failure.
-    flicker = 0;
-    const early = await play(
-      await fadeIn(),
-      () => room(40, flicker++ % 2 === 0),
-      await room(60, false),
-      await room(80, true),
-      0,
-    );
+    const early = await play(await fadeIn(), flickering(), await walking(), 0);
     expect(early.baseline.idleChange).toBeGreaterThan(0.25);
   });
 
   it('fails a fade-in whose stick then does nothing', async () => {
-    let flicker = 0;
-    const { judged } = await play(
-      await fadeIn(),
-      () => room(40, flicker++ % 2 === 0),
-      await room(40, false),
-      await room(40, true),
-    );
+    const idle = flickering();
+    const { judged } = await play(await fadeIn(), flickering(), await Promise.all(Array.from({ length: 6 }, idle)));
     expect(judged.failures).toEqual([
       expect.stringMatching(/^one stick did not change the frame \(idle 1%, input 1%/u),
     ]);
@@ -119,17 +109,14 @@ describe('qa play-check movement (#4382)', () => {
     const white = await sharp({ create: { width: SIZE, height: SIZE, channels: 3, background: '#ffffff' } })
       .png()
       .toBuffer();
-    const { judged } = await play([], () => room(40, false), white, white);
+    const { judged } = await play([], () => room(40, false), Array<Buffer>(6).fill(white));
     expect(judged.failures).toEqual([
       'one stick changed the whole frame at once, not a moving part of it (idle 0%, input 99%)',
     ]);
   });
 
   it('passes a hero of about 1% of the frame next to a flickering torch', async () => {
-    let flicker = 0;
-    const idle = () => room(40, flicker++ % 2 === 0);
-    const [mid, moved] = await Promise.all([room(52, true), room(64, false)]);
-    const { measured, judged } = await play([], idle, mid, moved);
+    const { measured, judged } = await play([], flickering(), await walking());
     expect(judged.failures).toEqual([]);
     // The hero's step alone is too small for the share rules over the torch's own flicker: only its travel passes.
     expect(verdict({ ...measured, inputTravel: 0 }).failures).toEqual([
@@ -137,22 +124,56 @@ describe('qa play-check movement (#4382)', () => {
     ]);
   });
 
+  // RestoreBound's storm washes the whole room purple every second or two, while the hero walks.
+  it('still sees the hero walk through a lightning flash', async () => {
+    const walk = await walking();
+    walk[2] = await room(76, true, 1.6);
+    const { judged } = await play([], flickering(), walk);
+    expect(judged.failures).toEqual([]);
+  });
+
   it('does not credit the stick with a sprite that walks by itself while idle', async () => {
     let step = 0;
     const walker = () => room(20 + 12 * (step++ % 10), false);
-    const { baseline, judged } = await play([], walker, await room(52, false), await room(64, false));
+    const { baseline, judged } = await play([], walker, await walking());
     expect(baseline.idleTravel).toBeGreaterThan(0);
     expect(judged.failures).toHaveLength(1);
   });
 
+  // RestoreBound's camera settles by a pixel or less now and then while idle: every edge in the room changes a little.
+  it('does not count the whole room nudged by a pixel or less', async () => {
+    const stripes = await sharp({ create: { width: SIZE * 4, height: SIZE * 4, channels: 3, background: '#000000' } })
+      .composite(
+        Array.from({ length: 12 }, (_, row) => ({
+          input: {
+            create: { width: SIZE * 4, height: 64, channels: 3 as const, background: row % 2 ? '#202020' : '#e0e0e0' },
+          },
+          left: 0,
+          top: row * 64,
+        })),
+      )
+      .png()
+      .toBuffer();
+    const nudged = async (px: number) =>
+      sharp(
+        await sharp(stripes)
+          .extend({ top: px, background: '#000000' })
+          .extract({ left: 0, top: 0, width: SIZE * 4, height: SIZE * 4 })
+          .toBuffer(),
+      )
+        .resize(SIZE, SIZE)
+        .png()
+        .toBuffer();
+    const still = await nudged(0);
+    // Half a pixel and a pixel and a half; only the black row the shift pulls in at the top edge is left.
+    expect(await changedShare(still, await nudged(2))).toBeLessThan(0.015);
+    expect(await changedShare(still, await nudged(6))).toBeLessThan(0.015);
+  });
+
   it('reports a picture that never stands still', async () => {
     let flicker = 0;
-    const { baseline, judged } = await play(
-      [],
-      () => room(40 + (flicker++ % 2) * 40, false),
-      await room(40, false),
-      await room(40, false),
-    );
+    const jumpy = () => room(40 + (flicker++ % 2) * 40, false);
+    const { baseline, judged } = await play([], jumpy, Array<Buffer>(6).fill(await room(40, false)));
     expect(baseline.still).toBe(false);
     expect(judged.failures[0]).toContain('never still');
   });

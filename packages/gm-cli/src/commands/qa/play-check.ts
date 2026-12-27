@@ -26,7 +26,7 @@ import {
   tapErrorTail,
 } from '../../qa-play-check.js';
 import { ownControls } from '../../qa-play-controls.js';
-import { patchTravel, settledBaseline } from '../../qa-play-motion.js';
+import { burst, burstTravel, settledBaseline } from '../../qa-play-motion.js';
 import { captureEarlierSave, firstSteps, viewportLine, type ViewportState } from '../../qa-play-return.js';
 import { stateInputChange, type StateSample } from '../../qa-play-state.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
@@ -729,9 +729,10 @@ async function runViewport(
             await page.waitForTimeout(16);
           }
         }
-        // Hold the input as long as the idle wait lasted; a shot halfway shows a small hero walking (#4382).
-        const half = async () => (await page.waitForTimeout(input === 'key' ? 400 : 335), shot());
-        const [mid, moved] = [await half(), await half()];
+        // Hold the input as long as the idle wait lasted; then a burst, still holding, shows a small hero walk (#4382).
+        await page.waitForTimeout(input === 'key' ? 800 : 670);
+        const walk = [await shot(), ...(await burst(shot, (ms) => page.waitForTimeout(ms), 5))];
+        const moved = walk[0]!;
         const afterState = await gameState();
         if (input === 'key') await page.keyboard.up(key!);
         else if (touchTarget) await touchTarget.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch' });
@@ -742,7 +743,7 @@ async function runViewport(
           input === 'key' ? `hold ${key} 800 ms` : input === 'tap' ? 'tap gameplay' : `${dpad ? 'd-pad' : input} right`,
         );
         const inputChange = (observation.inputChange = await changedShare(idle, moved, exclude, area));
-        const inputTravel = (observation.inputTravel = await patchTravel(idle, mid, moved, exclude, area));
+        const inputTravel = (observation.inputTravel = await burstTravel(walk, exclude, area));
         observation.stateChange = afterState ? stateInputChange(idleStates, afterState) : null;
         progress(
           `${input}: idle ${idleChange.toFixed(3)} (peak ${idlePeak.toFixed(3)}, travel ${idleTravel.toFixed(1)}${baseline.still ? '' : ', never still'}), input ${inputChange.toFixed(3)} (travel ${inputTravel.toFixed(1)}), state ${JSON.stringify(observation.stateChange ?? null)}`,
