@@ -8,7 +8,7 @@ import type { TerrainSceneConfig } from './scene.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 /* Software rendering, as in CI, takes most of this. */
-test.setTimeout(90_000);
+test.setTimeout(240_000);
 const BACKGROUND = [0x10, 0x10, 0x14];
 const TERRAINS: TerrainSpec[] = ['dirt', 'dry-grass', 'grass', 'dark-grass', 'cobble', 'paving'].map((id) => ({
   id,

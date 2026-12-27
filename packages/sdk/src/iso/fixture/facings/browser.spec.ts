@@ -4,6 +4,8 @@ import { expect, test } from '@playwright/test';
 import { build } from 'esbuild';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
+/* Software rendering, as in CI, takes most of this. */
+test.setTimeout(90_000);
 
 test('a 4x4 isometric fixture renders all four facings on the GPU', async ({ page }) => {
   const bundle = await build({

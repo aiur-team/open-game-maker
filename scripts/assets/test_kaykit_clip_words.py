@@ -1,5 +1,5 @@
-"""Every KayKit clip in the catalog keeps the word and loop its card has. A pack adapter that classifies the same clips
-checks itself against the same list, so the two agree without reading each other."""
+"""The KayKit clip words of the card pipeline. A pack adapter that classifies the same clips compares its own table with
+the same two files, so the two agree without reading each other."""
 import json
 import sys
 import unittest
@@ -11,6 +11,11 @@ import preprocess_kaykit as kaykit  # noqa: E402
 
 
 class ClipWords(unittest.TestCase):
+    def test_holds_the_shared_table(self):
+        shared = json.loads((HERE / "data" / "kaykit-clip-words.json").read_text())
+        self.assertEqual(shared["words"], [[clip, list(words)] for clip, words in kaykit.CLIP_WORDS])
+        self.assertEqual(shared["loops"], sorted(kaykit.LOOP_CLIPS))
+
     def test_classes_every_catalog_clip_the_way_its_card_does(self):
         cards = json.loads((HERE / "data" / "kaykit-clip-cards.json").read_text())["cards"]
         recorded = [clip for card in cards for clip in card["anim"]["clips"]]

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { canonicalClip, clipLoops } from '../src/conventions.js';
+import { canonicalClip, clipLoops, conventions } from '../src/conventions.js';
 import { roleOf, vocabulary } from '../src/vocabulary.js';
 
 interface ClipCard {
@@ -165,4 +165,11 @@ describe('ported clip table', () => {
       ['other', false],
     ]);
   });
+});
+
+it('holds the clip table the card pipeline holds', () => {
+  const file = new URL('../../../../scripts/assets/data/kaykit-clip-words.json', import.meta.url);
+  const shared = JSON.parse(readFileSync(file, 'utf8')) as { words: [string, string[]][]; loops: string[] };
+  expect(conventions.clipWords.value).toEqual(shared.words);
+  expect([...conventions.loopClips.value].sort()).toEqual(shared.loops);
 });

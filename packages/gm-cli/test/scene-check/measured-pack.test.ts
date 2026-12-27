@@ -10,7 +10,7 @@ import { screenBox } from '../../src/scene-check/overlap.js';
 import { readTiledScene } from '../../src/scene-check/read.js';
 import { connectedRuns, unmeasured } from '../../src/scene-check/runs.js';
 
-/* Real measurements: their alpha bounds differ in every facing, which the made-up pack's do not. */
+/* Real measurements: a fence's alpha bounds differ in every facing, which the made-up pack's do not. */
 const measured = JSON.parse(
   readFileSync(new URL('../fixtures/scene-check/measured-pack.json', import.meta.url), 'utf8'),
 ) as {
@@ -35,6 +35,14 @@ it('finds a fence with a measured gate closed, and places its scaled posts by th
   expect(unmeasured(new Grid(scene)).filter(({ id }) => id === 'facts/scaled-post')).toEqual([]);
   for (const [index, side] of [-151.6, 144.4, -109.2, 235.6].entries())
     expect(screenBox(scene, posts[0]!)![index]).toBeCloseTo(side);
+  const widths = (['E', 'N', 'S', 'W'] as const).map((facing) => {
+    const box = screenBox(
+      scene,
+      scene.pieces.find((piece) => piece.role === 'fence' && piece.facing === facing)!,
+    )!;
+    return box[2] - box[0];
+  });
+  expect(widths).toEqual([82, 81, 80, 82]);
 });
 
 it('knows every edge of a measured house, its doorway included', () => {
