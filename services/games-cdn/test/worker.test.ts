@@ -282,6 +282,8 @@ describe('games Worker, pictures of a card (#3723)', () => {
     const first = await ask(pass());
     expect([first.headers.get('x-ogm-edge'), await first.text()]).toEqual([null, 'a cover']);
     await Promise.all(work);
+    // As an entry kept before #4416, without the exposed length.
+    for (const answer of kept.values()) answer.headers.delete('access-control-expose-headers');
     reads.length = 0;
     const second = await ask(pass(file, NOW + 9000));
     expect([second.headers.get('x-ogm-edge'), await second.text()]).toEqual(['hit', 'a cover']);

@@ -83,6 +83,50 @@ describe('a loading track read as it plays', () => {
     }
   });
 
+  it('reads past a long ID3 tag to the first frames, and fetches a track it cannot cut whole', async () => {
+    for (const [tagBytes, count] of [
+      [200_000, true],
+      [0, false],
+    ] as const) {
+      const frames = Math.ceil((300 * 48_000) / 1152);
+      const tag = new Uint8Array(tagBytes ? tagBytes + 10 : 0);
+      if (tagBytes) {
+        tag.set([0x49, 0x44, 0x33, 4, 0]);
+        tag.set(
+          [6, 7, 8, 9].map((_, i) => (tagBytes >> (7 * (3 - i))) & 0x7f),
+          6,
+        );
+      }
+      const file = new Uint8Array(tag.length + (frames + 1) * 384);
+      file.set(tag);
+      for (let at = tag.length; at < file.length; at += 384) file.set([0xff, 0xfb, 0x94, 0x00], at);
+      file.set(new TextEncoder().encode('Info'), tag.length + 36);
+      if (count) {
+        file[tag.length + 43] = 1;
+        new DataView(file.buffer).setUint32(tag.length + 44, frames);
+      }
+      fetchMock.mockReset();
+      fetchMock.mockImplementation(async (_url, init) => {
+        const range = rangeOf(init);
+        if (!range) return audioResponse();
+        const [from, to] = range.slice(6).split('-').map(Number) as [number, number];
+        return new Response(file.slice(from, to + 1), {
+          status: 206,
+          headers: { 'content-type': 'audio/mpeg', 'content-range': `bytes ${from}-${to}/${file.length}` },
+        });
+      });
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { sound } = await loadSound();
+      sound.unlock();
+      sound.set('loading', 0, 'https://games.example.test/g/cellar/b1/media/cellar.mp3');
+      await flush();
+      await flush();
+      const asked = fetchMock.mock.calls.map(([, init]) => rangeOf(init));
+      if (count) expect(asked.slice(0, 2)).toEqual(['bytes=0-131071', `bytes=131072-${tag.length + 131_071}`]);
+      else expect(asked).toEqual(['bytes=0-131071', null]);
+    }
+  });
+
   it('still fetches a sound effect named by its URL whole, from that URL', async () => {
     vi.resetModules();
     const { load } = await import('./music');
