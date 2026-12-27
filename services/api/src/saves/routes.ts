@@ -23,6 +23,7 @@ import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js'
 import { LeaseHeld, LeaseMismatch, acquirePlayLease, assertPlayLease, heartbeatPlayLease } from './lease.js';
 import { decodeImportedGzip, encodeImportedGzip, isImportedGzip } from './imported-gzip.js';
 import { acquireImportedSavePermit } from './imported-permits.js';
+import { readImportedHead } from './imported-head.js';
 import { readSaveBody } from './read-save-body.js';
 import { deriveSaveStatus } from './status.js';
 import {
@@ -315,16 +316,16 @@ saves.put('/:slotId', async (c) => {
         if (!(error instanceof SaveNotFound)) throw error;
       }
       if (head) {
-        let previous: ImportedSave | undefined;
-        if (isImportedGzip(head.payload)) {
-          try {
-            previous = await unpackImportedSave(await decodeImportedGzip(head.payload));
-          } catch {
-            throw new HttpError(422, 'invalid_save');
-          }
-        }
+        const { previous, replacesUnreadable } = await readImportedHead(head, {
+          imported: !!imported,
+          reason: reason.data,
+          branchId,
+          saveSchemaVersion,
+          migratedFromRevision,
+          ifMatch: c.req.header('if-match'),
+        });
         const incompatible =
-          Boolean(previous) !== Boolean(imported) ||
+          (!replacesUnreadable && Boolean(previous) !== Boolean(imported)) ||
           (!!previous &&
             !!imported &&
             (head.branchId !== branchId ||
