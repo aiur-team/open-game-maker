@@ -11,7 +11,7 @@ const database = `ogm-heartbeat-test-${crypto.randomUUID()}`;
 afterEach(() => vi.useRealTimers());
 
 // An unread body leaves the request open in Chromium, so a page playing a game never reached network idle.
-it('reads the body of every heartbeat answer', async () => {
+it('reads the body of every lease and heartbeat answer', async () => {
   const answers: Response[] = [];
   const answer = (response: Response) => (answers.push(response), response);
   const fetch = vi
@@ -19,7 +19,8 @@ it('reads the body of every heartbeat answer', async () => {
     .mockImplementation(async () => answer(Response.json({ expiresAt: 'later' })))
     .mockImplementationOnce(async () => answer(Response.json({ expiresAt: 'later' })))
     .mockImplementationOnce(async () => answer(Response.json({ expiresAt: 'later' })))
-    .mockImplementationOnce(async () => answer(Response.json({ heldBy: 'other' }, { status: 423 })));
+    .mockImplementationOnce(async () => answer(Response.json({ heldBy: 'other' }, { status: 423 })))
+    .mockImplementationOnce(async () => answer(Response.json({ heldBy: 'other' }, { status: 409 })));
   const outbox = await Outbox.open(database);
   const client = new SaveClient({
     baseUrl: 'https://app.test/api/v1',
@@ -43,6 +44,9 @@ it('reads the body of every heartbeat answer', async () => {
     );
     expect(beats.map((response) => response.status)).toEqual([200, 423]);
     expect(beats.every((response) => response.bodyUsed)).toBe(true);
+    // The refused heartbeat asks for the lease again, and that refusal is read as well.
+    expect(answers[3]?.status).toBe(409);
+    expect(answers.every((response) => response.bodyUsed)).toBe(true);
   } finally {
     client.dispose();
     await Outbox.deleteDatabase(database);

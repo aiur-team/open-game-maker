@@ -433,7 +433,10 @@ export class SaveClient<S> extends SaveClientSync<S> {
       });
       return {
         response,
-        result: response.ok ? ((await response.json()) as { expiresAt: string; previousHolder?: string }) : undefined,
+        // A refusal is read too: an unread body leaves the request open in Chromium.
+        result: response.ok
+          ? ((await response.json()) as { expiresAt: string; previousHolder?: string })
+          : void (await response.arrayBuffer()),
       };
     });
     if (!response.ok) throw new Error(`play lease failed with ${response.status}`);
