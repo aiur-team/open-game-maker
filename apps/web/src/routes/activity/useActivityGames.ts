@@ -5,7 +5,7 @@ import { useMyJobs } from '../../features/build-chat/jobs';
 import { useAdminReviewGames } from '../../features/worker-builds/useAdminReviewGames';
 import type { WorkerBuild } from '../../features/worker-builds/BuildTracker';
 import { useSession } from '../../lib/api/session';
-import { hasOwnerRights } from '../../lib/owner-rights';
+import { hasOwnerRights } from '../admin/guard';
 import { useAdminMe } from '../admin/api';
 import { untilAnswered, useCheckStands } from '../admin/last-answer';
 import { gameRounds } from '../../features/worker-builds/ticket-rounds';

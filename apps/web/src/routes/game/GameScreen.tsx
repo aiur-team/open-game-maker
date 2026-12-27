@@ -83,7 +83,6 @@ import { useBugControls } from './use-bug-controls';
 import { bugLog } from '../../features/game-menu/bug-log';
 import { fileBug as fileBugRequest } from '../../features/game-menu/file-bug';
 import { useSession } from '../../lib/api/session';
-import { hasOwnerRights } from '../../lib/owner-rights';
 import { energyRefusalText } from '../../features/energy/api';
 import type { SnapPrefs } from '../../features/editor/SnapPrefs';
 import {
@@ -107,7 +106,7 @@ import { useRoomAddress } from '../../features/room/useRoomAddress';
 import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { useJoinGrant } from '../join/grant-store';
-import { requireAdmin } from '../admin/guard';
+import { hasOwnerRights, requireAdmin } from '../admin/guard';
 import { LoadingMenu, playMenuAccess, type PlayMenuProps } from './LoadingMenu';
 import { GameLoading, LoadingLine } from './GameLoading';
 import { LoadingLayer } from './LoadingLayer';

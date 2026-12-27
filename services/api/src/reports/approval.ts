@@ -228,8 +228,7 @@ export async function answerReportApproval(
       outcome = await routeRepair(
         deps,
         { report: approved, signature: signatureRow(deps.db, report.signature)! },
-        game,
-        userId,
+        { id: game.id, requesterId: userId },
       );
     } catch (error) {
       reopen();

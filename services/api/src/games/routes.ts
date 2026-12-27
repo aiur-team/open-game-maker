@@ -337,10 +337,7 @@ const routes = new Hono<ApiBindings>()
     return directCardJson(c, cardBuilds[0]?.buildId, {
       ...gameResponse(game, c.get('deps').db),
       creatorName: gameCreatorName(c.get('deps').db, game),
-      canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
-        ownerId: game.ownerId,
-        gameAccess,
-      }).ok,
+      canEdit: authorize(actorFromPrincipal(principal), 'game.edit', { ownerId: game.ownerId, gameAccess }).ok,
       canManageAccess: principal.capability === 'creator' && hasOwnerRights(c.get('deps'), game, principal),
       canManageRelease:
         principal.capability === 'creator' &&

@@ -48,10 +48,9 @@ import {
 } from '../features/executor-thread/thread';
 import { readUpdates } from '../lib/notify/slice';
 import { useSession } from '../lib/api/session';
-import { hasOwnerRights } from '../lib/owner-rights';
 import { getVolume, onChange, setMuted, setVolume, status } from '../lib/sound';
 import { useAdminMe } from '../routes/admin/api';
-import { requireAdmin } from '../routes/admin/guard';
+import { hasOwnerRights, requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
 import { useGameMenu, useMenuOnArrival } from './GameMenu';

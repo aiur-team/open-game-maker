@@ -84,13 +84,9 @@ export function createReviewSync(deps: {
     await syncCommandVerdicts(deps.db, verdictReads(), () => new Date(now()).toISOString(), deps.log);
     if (deps.sqlite) {
       const allowed = await reminderPermissions();
-      for (const notification of queueReviewReminders(
-        deps.db,
-        deps.sqlite,
-        now(),
-        (gameId, ticket) => !deps.mayRemind || allowed.has(JSON.stringify([gameId, ticket])),
-        deps.instanceOwnerId,
-      )) {
+      const permitted = (gameId: string, ticket: string) =>
+        !deps.mayRemind || allowed.has(JSON.stringify([gameId, ticket]));
+      for (const notification of queueReviewReminders(deps.db, deps.sqlite, now(), permitted, deps.instanceOwnerId)) {
         void deps.publishReminder?.(notification).catch((error: unknown) => {
           deps.log({ event: 'review_reminder_stream_error', error: (error as Error).name });
         });

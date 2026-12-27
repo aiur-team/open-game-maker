@@ -246,10 +246,8 @@ export async function listGameCommandPage(
     ...shownOneByOne(deps, numberedReviewableCommands(deps, game.id, resolved)),
     ...(principal.kind === 'user' ? reportApprovalCommands(deps, game, principal.userId, origin) : []),
   ];
-  const missingMediaCommands =
-    principal.kind === 'user' && hasOwnerRights(deps, game, principal)
-      ? missingMediaReviewCommands(game, resolved)
-      : [];
+  const actsAsOwner = principal.kind === 'user' && hasOwnerRights(deps, game, principal);
+  const missingMediaCommands = actsAsOwner ? missingMediaReviewCommands(game, resolved) : [];
   return { commands, missing_media_commands: missingMediaCommands };
 }
 

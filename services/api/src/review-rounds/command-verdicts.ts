@@ -8,7 +8,7 @@ import { answerRound, getRound } from './store.js';
 import { latestTaskRound } from './task-links.js';
 import { recordOlderFeedback } from './older-feedback.js';
 import { mayResolveRound, releaseFinishedRoundOwner } from './command-ownership.js';
-import { verdictOptionNotes } from './verdict-notes.js';
+import { operatorId, verdictOptionNotes } from './verdict-notes.js';
 import { discoverTaskCommands } from './discover-task-commands.js';
 import { recordRoundCommandVerdict } from './round-delivery-state.js';
 export function verdictOf(
@@ -17,17 +17,8 @@ export function verdictOf(
 ): { verdict: 'approved' | 'needs_work' | 'kill'; notes: string | null; reReview?: boolean } | null {
   const answer = decision.active_answer ?? decision.answer;
   if (!answer) return null;
-  const actor = answer.actor;
-  if (
-    !actor ||
-    typeof actor !== 'object' ||
-    !('kind' in actor) ||
-    actor.kind !== 'operator' ||
-    !('id' in actor) ||
-    typeof actor.id !== 'string' ||
-    !mayDecide(actor.id)
-  )
-    return null;
+  const actor = operatorId(answer.actor);
+  if (actor === undefined || !mayDecide(actor)) return null;
   let option = answer.selected_option_id ?? answer.option_id ?? answer.option;
   let response: unknown = answer.custom_response;
   if (typeof response === 'string') {

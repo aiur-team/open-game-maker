@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { hasOwnerRights } from './owner-rights';
+import { hasOwnerRights } from './guard';
 
 it('takes the API’s word on who acts as owner, and falls back to the owner alone', () => {
   expect(hasOwnerRights({ ownerId: 'owner', canManageAccess: true }, 'admin')).toBe(true);

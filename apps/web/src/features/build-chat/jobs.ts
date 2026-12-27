@@ -4,12 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import type { MemberBudgetStatus, MemberJob } from '@ogm/contracts';
 
 import { queryClient } from '../../app/query';
-import { hasOwnerRights } from '../../lib/owner-rights';
 import { api, ApiError, type ApiInit } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { isTransientAdminError } from '../../routes/admin/AdminError';
 import { useAdminMe } from '../../routes/admin/api';
+import { hasOwnerRights } from '../../routes/admin/guard';
 import { untilAnswered } from '../../routes/admin/last-answer';
 import { subscribeNotification } from '../../lib/notify';
 import { readList } from '../../lib/api/read-list';

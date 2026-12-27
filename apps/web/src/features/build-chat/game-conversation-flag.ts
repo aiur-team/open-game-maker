@@ -1,4 +1,4 @@
-import { hasOwnerRights, type OwnedGame } from '../../lib/owner-rights';
+import { hasOwnerRights, type OwnedGame } from '../../routes/admin/guard';
 
 export function privateGameConversationEnabled(): boolean {
   return import.meta.env.VITE_PRIVATE_GAME_CONVERSATION === '1';
