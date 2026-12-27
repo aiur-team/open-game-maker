@@ -444,14 +444,20 @@ export class SaveClient<S> extends SaveClientSync<S> {
   }
   private async heartbeat(): Promise<void> {
     if (this.disposed || this.suspended) return;
-    const response = await this.withDeadline((signal) =>
-      this.cloud.fetcher(`${this.cloud.options.baseUrl}${savesPath(this.cloud.options.gameId)}/lease/heartbeat`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-save-user': this.cloud.options.userId },
-        body: JSON.stringify({ deviceId: this.cloud.options.deviceId, tabId: this.cloud.options.tabId }),
-        signal,
-      }),
-    );
+    const response = await this.withDeadline(async (signal) => {
+      const response = await this.cloud.fetcher(
+        `${this.cloud.options.baseUrl}${savesPath(this.cloud.options.gameId)}/lease/heartbeat`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-save-user': this.cloud.options.userId },
+          body: JSON.stringify({ deviceId: this.cloud.options.deviceId, tabId: this.cloud.options.tabId }),
+          signal,
+        },
+      );
+      // Unread, the body keeps the request open in Chromium, and the page never reaches network idle.
+      await response.arrayBuffer();
+      return response;
+    });
     if (!this.disposed && !this.suspended && !response.ok) await this.lease(false);
   }
 
