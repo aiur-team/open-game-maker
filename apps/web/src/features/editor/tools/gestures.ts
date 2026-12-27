@@ -5,6 +5,13 @@ import type { CanvasThings } from './placed-things';
 /** How near its middle a finger takes a thing that is not selected. */
 export const REACH_PX = 44;
 
+/* For the iPad comparison only (#4432): drop this commit before the merge. */
+function compared(): string | null {
+  const loaded = performance.getEntriesByType('navigation')[0]?.name;
+  const now = new URLSearchParams(window.location.search).get('finger');
+  return now ?? (loaded ? new URL(loaded).searchParams.get('finger') : null);
+}
+
 /** Where a finger came down: what is drawn under it, and whether this is the arena. */
 type Down = {
   at: PagePoint;
@@ -36,6 +43,9 @@ export function fingerTakes(things: CanvasThings, down: Down): string | undefine
   const moves = (id: string | undefined) => id !== undefined && things.thing(id)?.moves === true;
   const selected = found !== undefined && things.selection.includes(found) ? found : selectedAt(things, down);
   if (moves(selected)) return selected;
+  const variant = compared();
+  if (variant === 'view') return undefined;
   const near = arena && stage ? thingNear(stage, at, size, REACH_PX) : undefined;
-  return moves(near) ? near : undefined;
+  if (moves(near)) return near;
+  return variant === 'thing' && moves(found) ? found : undefined;
 }
