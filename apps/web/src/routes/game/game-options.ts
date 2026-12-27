@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 import type { GameManifest } from '@ogm/contracts/browser';
 
 type Options = NonNullable<GameManifest['gameOptions']>;
@@ -56,4 +58,25 @@ export function storeGamePreference(key: string, value: object | null): void {
   } catch {
     /* Storage is optional. */
   }
+}
+
+/**
+ * The options the player set go to the game (`chosen`); the pages show them over the defaults (`shown`). `change`
+ * takes a page's next values and `confirm` makes the shown values of these ids choices; both store and return them.
+ */
+export function usePlayerGameOptions(gameId: string, options: Options | undefined) {
+  const [chosen, setChosen] = useState<Values>(() => loadGameOptions(gameId, options ?? []));
+  useEffect(() => setChosen(loadGameOptions(gameId, options ?? [])), [gameId, options]);
+  const shown = shownGameOptions(options ?? [], chosen);
+  const keep = (next: Values) => {
+    setChosen(next);
+    storeGamePreference(gameOptionsKey(gameId), next);
+    return next;
+  };
+  return {
+    chosen,
+    shown,
+    change: (values: Values) => keep(chooseGameOptions(chosen, shown, values)),
+    confirm: (ids: readonly string[]) => keep({ ...chosen, ...Object.fromEntries(ids.map((id) => [id, shown[id]!])) }),
+  };
 }
