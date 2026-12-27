@@ -37,6 +37,8 @@ function readTar(tar: Buffer): Entry[] {
     const header = tar.subarray(at, at + BLOCK);
     if (header.every((byte) => byte === 0)) break;
     const size = Number.parseInt(text(header, 124, 12).trim() || '0', 8);
+    if (!Number.isSafeInteger(size) || at + BLOCK + size > tar.length)
+      throw new ReleaseError('the packed archive is truncated');
     const data = tar.subarray(at + BLOCK, at + BLOCK + size);
     at += BLOCK + Math.ceil(size / BLOCK) * BLOCK;
     const type = text(header, 156, 1);
@@ -61,37 +63,49 @@ function octal(block: Buffer, value: number, start: number, length: number): voi
   block.write(`${value.toString(8).padStart(length - 1, '0')}\0`, start, length, 'ascii');
 }
 
-/** A plain ustar header with every field but path, mode and size fixed. */
-function header({ path, executable, data }: Entry): Buffer {
-  let name = path;
-  let prefix = '';
-  if (Buffer.byteLength(path) > 100) {
-    const cut = [...path.matchAll(/\//gu)]
-      .map((match) => match.index)
-      .find(
-        (index) => Buffer.byteLength(path.slice(0, index)) <= 155 && Buffer.byteLength(path.slice(index + 1)) <= 100,
-      );
-    if (cut === undefined) throw new ReleaseError(`${path} is too long for a ustar archive`);
-    [prefix, name] = [path.slice(0, cut), path.slice(cut + 1)];
-  }
-  const block = Buffer.alloc(BLOCK);
-  block.write(name, 0, 100);
-  octal(block, executable ? 0o755 : 0o644, 100, 8);
-  octal(block, 0, 108, 8);
-  octal(block, 0, 116, 8);
-  octal(block, data.length, 124, 12);
-  octal(block, MTIME, 136, 12);
-  block.write(' '.repeat(8), 148, 'ascii');
-  block.write('0', 156, 'ascii');
-  block.write('ustar\u000000', 257, 'ascii');
-  block.write(prefix, 345, 155);
+/** One ustar header block with every field but name, prefix, type, mode and size fixed. */
+function block(name: string, prefix: string, type: string, mode: number, size: number): Buffer {
+  const header = Buffer.alloc(BLOCK);
+  header.write(name, 0, 100);
+  octal(header, mode, 100, 8);
+  octal(header, 0, 108, 8);
+  octal(header, 0, 116, 8);
+  octal(header, size, 124, 12);
+  octal(header, MTIME, 136, 12);
+  header.write(' '.repeat(8), 148, 'ascii');
+  header.write(type, 156, 'ascii');
+  header.write('ustar\u000000', 257, 'ascii');
+  header.write(prefix, 345, 155);
   octal(
-    block,
-    block.reduce((sum, byte) => sum + byte, 0),
+    header,
+    header.reduce((sum, byte) => sum + byte, 0),
     148,
     7,
   );
-  return block;
+  return header;
+}
+
+const padding = (size: number) => Buffer.alloc((BLOCK - (size % BLOCK)) % BLOCK);
+
+/** The entry's header: plain ustar when the path fits the name and prefix fields, else a pax path record first. */
+function header({ path, executable, data }: Entry): Buffer {
+  const mode = executable ? 0o755 : 0o644;
+  if (Buffer.byteLength(path) <= 100) return block(path, '', '0', mode, data.length);
+  const cut = [...path.matchAll(/\//gu)]
+    .map((match) => match.index)
+    .find((index) => Buffer.byteLength(path.slice(0, index)) <= 155 && Buffer.byteLength(path.slice(index + 1)) <= 100);
+  if (cut !== undefined) return block(path.slice(cut + 1), path.slice(0, cut), '0', mode, data.length);
+  // A pax record is "<length> path=<path>\n", where the length counts its own digits.
+  const body = ` path=${path}\n`;
+  let size = Buffer.byteLength(body);
+  while (String(size).length + Buffer.byteLength(body) !== size) size = String(size).length + Buffer.byteLength(body);
+  const record = Buffer.from(`${size}${body}`);
+  return Buffer.concat([
+    block('PaxHeader', '', 'x', 0o644, record.length),
+    record,
+    padding(record.length),
+    block('PaxHeader/long-path', '', '0', mode, data.length),
+  ]);
 }
 
 /**
@@ -103,10 +117,6 @@ export function deterministicTarball(gz: Uint8Array): Uint8Array {
   const entries = readTar(gunzipSync(gz)).sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
   const duplicate = entries.find((entry, index) => index > 0 && entry.path === entries[index - 1]?.path);
   if (duplicate) throw new ReleaseError(`the packed archive holds ${duplicate.path} twice`);
-  const parts = entries.flatMap((entry) => [
-    header(entry),
-    entry.data,
-    Buffer.alloc((BLOCK - (entry.data.length % BLOCK)) % BLOCK),
-  ]);
+  const parts = entries.flatMap((entry) => [header(entry), entry.data, padding(entry.data.length)]);
   return gzipSync(Buffer.concat([...parts, Buffer.alloc(BLOCK * 2)]), { level: 9, mtime: 0 });
 }
