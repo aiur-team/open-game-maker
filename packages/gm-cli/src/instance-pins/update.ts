@@ -8,8 +8,6 @@ import { INSTANCE_PIN, readInstancePin } from '@ogm/game-repo-template/instance-
 
 import { CommandError } from '../command.js';
 import { splitGit, type SplitGit } from '../game-split/git.js';
-import { publishSandboxEnv } from '../publish-sandbox.js';
-import { workingLayout } from './layout.js';
 import { cloneAddress } from './repository.js';
 
 export type InstanceUpdate = {
@@ -18,7 +16,7 @@ export type InstanceUpdate = {
   folder: string;
   from: string;
   changed: string[];
-  status: 'current' | 'held' | 'pull-open' | 'would-open' | 'opened' | 'failed';
+  status: 'current' | 'held' | 'pull-open' | 'declined' | 'would-open' | 'opened' | 'failed';
   detail?: string;
 };
 
@@ -36,7 +34,9 @@ export type UpdateOptions = {
   github: (args: string[]) => string;
 };
 
-type Game = { folder: string; slug: string; pin: ReturnType<typeof readInstancePin> };
+type Pin = ReturnType<typeof readInstancePin>;
+type Game = { folder: string; slug: string; pin: Pin };
+type Pull = { headRefName: string; url: string };
 const HEAD = 'refs/remotes/origin/HEAD';
 const short = (sha: string) => sha.slice(0, 12);
 
@@ -56,13 +56,11 @@ function cloneGames(options: UpdateOptions, repository: string, directory: strin
   return splitGit(directory, options.env);
 }
 
-function pinnedGames(git: SplitGit, repository: string): Game[] {
+function pinnedGames(git: SplitGit, repository: string): { folder: string; slug: string; path: string }[] {
   const text = git.text(['ls-tree', '-r', '--name-only', HEAD]);
-  return text.split('\n').flatMap((path): Game[] => {
+  return text.split('\n').flatMap((path) => {
     const match = /^(?:ogm\/|(games\/([a-z0-9-]+))\/)?vendor\/instance\.json$/u.exec(path);
-    if (!match) return [];
-    const pin = readInstancePin(git.text(['show', `${HEAD}:${path}`]));
-    return [{ folder: match[1] ?? '', slug: match[2] ?? repository.split('/')[1]!, pin }];
+    return match ? [{ folder: match[1] ?? '', slug: match[2] ?? repository.split('/')[1]!, path }] : [];
   });
 }
 
@@ -80,7 +78,11 @@ function checkOut(git: SplitGit, branch: string): void {
   const files = ['/*', '!/*/', 'package.json', 'gm.manifest.json', '/ogm/*', '!/ogm/*/', 'vendor/instance.json'];
   git.bytes(['sparse-checkout', 'set', '--no-cone', '--', ...files, '/packages/', ...new Set(archives)]);
   git.bytes(['-c', 'core.hooksPath=/dev/null', 'checkout', '--quiet', '--force', '-B', branch, HEAD]);
+  /* What a failed update of another game left behind. */
+  git.bytes(['clean', '--quiet', '-ffdx']);
 }
+
+const updateBranch = (slug: string, { sha }: BuiltInstance) => `instance-update/${slug}/${short(sha)}`;
 
 function body(game: Game, built: BuiltInstance, changed: string[], instance: string): string {
   const range = `${short(game.pin.sha)}...${short(built.sha)}`;
@@ -100,20 +102,23 @@ async function openPull(
   changed: string[],
 ) {
   const names = Object.keys(game.pin.packages);
-  const branch = `instance-update/${game.slug}/${short(built.sha)}`;
+  const branch = updateBranch(game.slug, built);
   checkOut(git, branch);
-  const { folder, lockRoot } = workingLayout(directory, game.folder);
-  await writeInstancePin({
-    ...{ game: folder, lockRoot, built, names },
-    env: publishSandboxEnv(options.env, options.scratch),
-  });
+  const work = join(options.scratch, `lock-${game.slug}`);
+  mkdirSync(work);
+  await writeInstancePin({ checkout: directory, game: game.folder, built, names, work, env: options.env });
   writePinRecord(INSTANCE_PIN, options.records, instancePinRecord(built, names));
-  git.bytes(['add', '--all', '--sparse']);
+  git.bytes(['add', '--all', '--sparse', '--', game.folder || '.', 'pnpm-lock.yaml']);
   const title = `${game.slug}: shared packages at ${short(built.sha)}`;
   git.bytes(['-c', 'core.hooksPath=/dev/null', 'commit', '--quiet', '--no-gpg-sign', '-m', title]);
-  git.bytes(['-c', 'core.hooksPath=/dev/null', 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`]);
+  git.bytes(['-c', 'core.hooksPath=/dev/null', 'push', '--quiet', '--force', 'origin', `HEAD:refs/heads/${branch}`]);
   const text = body(game, built, changed, options.instance);
   return options.github(['pr', 'create', '--repo', repository, '--head', branch, '--title', title, '--body', text]);
+}
+
+function pulls(options: UpdateOptions, repository: string, ...filter: string[]): Pull[] {
+  const list = ['pr', 'list', '--repo', repository, '--limit', '1000', '--json', 'headRefName,url', ...filter];
+  return JSON.parse(options.github(list)) as Pull[];
 }
 
 /** One pull request for each game that uses a changed package; a game never waits for another game's update. */
@@ -126,31 +131,37 @@ export async function updateInstancePins(options: UpdateOptions): Promise<{ sha:
   for (const [index, name] of options.repositories.entries()) {
     const directory = join(options.scratch, `games-${index}`);
     const git = cloneGames(options, name, directory);
-    const pulls = JSON.parse(
-      options.github(['pr', 'list', '--repo', name, '--state', 'open', '--limit', '1000', '--json', 'headRefName,url']),
-    ) as { headRefName: string; url: string }[];
-    for (const game of pinnedGames(git, name)) {
-      const { sha: from, packages } = game.pin;
-      const changed = Object.keys(packages).filter(
-        (key) => built.packages.get(key)?.content !== packages[key]!.content,
-      );
-      const open = pulls.find(({ headRefName }) => headRefName.startsWith(`instance-update/${game.slug}/`));
-      const report = (status: InstanceUpdate['status'], detail?: string) =>
-        updates.push({ repository: name, folder: game.folder, from, changed, status, ...(detail ? { detail } : {}) });
-      const gone = changed.filter((key) => !built.packages.has(key));
-      if (options.held.has(game.slug)) report('held');
-      else if (changed.length === 0) report('current');
-      else if (gone.length) report('failed', `${gone.join(', ')} is no longer in ${options.instance}`);
-      else if (open) report('pull-open', open.url);
-      else if (!options.apply) report('would-open');
-      else
-        try {
-          report('opened', (await openPull(options, name, git, directory, game, built, changed)).trim());
-        } catch (error) {
-          /* The next game's update must not wait for this one. */
-          if (!(error instanceof Error)) throw error;
-          report('failed', error.message);
+    const open = pulls(options, name, '--state', 'open');
+    for (const { folder, slug, path } of pinnedGames(git, name)) {
+      const update: InstanceUpdate = { repository: name, folder, from: '', changed: [], status: 'current' };
+      updates.push(update);
+      try {
+        const pin = readInstancePin(git.text(['show', `${HEAD}:${path}`]));
+        const { sha: from, packages } = pin;
+        const changed = Object.keys(packages).filter(
+          (key) => built.packages.get(key)?.content !== packages[key]!.content,
+        );
+        Object.assign(update, { from, changed });
+        const gone = changed.filter((key) => !built.packages.has(key));
+        const waiting = open.find(({ headRefName }) => headRefName.startsWith(`instance-update/${slug}/`));
+        if (options.held.has(slug)) update.status = 'held';
+        else if (changed.length === 0) continue;
+        else if (gone.length) throw new Error(`${gone.join(', ')} is no longer in ${options.instance}`);
+        else if (waiting) Object.assign(update, { status: 'pull-open', detail: waiting.url });
+        else {
+          const [closed] = pulls(options, name, '--state', 'closed', '--head', updateBranch(slug, built));
+          if (closed) Object.assign(update, { status: 'declined', detail: closed.url });
+          else if (!options.apply) update.status = 'would-open';
+          else {
+            const url = await openPull(options, name, git, directory, { folder, slug, pin }, built, changed);
+            Object.assign(update, { status: 'opened', detail: url.trim() });
+          }
         }
+      } catch (error) {
+        /* The next game's update must not wait for this one. */
+        if (!(error instanceof Error)) throw error;
+        Object.assign(update, { status: 'failed', detail: error.message });
+      }
     }
   }
   if (updates.length === 0) throw new CommandError('no game in these repositories pins an instance package');

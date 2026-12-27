@@ -49,8 +49,8 @@ export type BoundaryInput = {
   pinFiles?: BoundaryFile[];
   /** SHA-256 by path of the vendored files that equal this host's own build of a main commit. */
   verifiedPinFiles?: ReadonlyMap<string, string>;
-  /** The verified archives' SHA-512 integrity, by the path a lockfile entry names them with. */
-  pinnedArchives?: ReadonlyMap<string, string>;
+  /** The verified archives by the path a lockfile entry names them with, and the package the pin file says each one is. */
+  pinnedArchives?: ReadonlyMap<string, { integrity: string; name: string | undefined }>;
   pinProblems?: BoundaryReason[];
   /** Source rights independently resolved from the host library catalogue. */
   verifiedSources?: ReadonlyMap<string, DerivativeSource>;

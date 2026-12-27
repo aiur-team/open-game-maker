@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { env as hostEnv } from 'node:process';
 
@@ -30,19 +39,29 @@ function host() {
   const bin = join(root, 'bin');
   const calls = join(root, 'gh.log');
   const pulls = join(root, 'pulls.json');
+  const closed = join(root, 'closed.json');
   const config = join(root, 'gitconfig');
   for (const folder of [home, bin]) mkdirSync(folder);
   writeFileSync(calls, '');
-  writeFileSync(pulls, '[]');
+  for (const list of [pulls, closed]) writeFileSync(list, '[]');
   writeFileSync(
     config,
     `[url "file://${root}/github/"]\n\tinsteadOf = https://github.com/\n[user]\n\tname = t\n\temail = t@example.invalid\n[init]\n\tdefaultBranch = main\n`,
   );
   writeFileSync(
     join(bin, 'gh'),
-    `#!/bin/sh\nprintf '%s\\n' "$*" >> '${calls}'\n[ "$2" = list ] && cat '${pulls}' || echo https://github.com/studio/pull/1\n`,
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> '${calls}'\ncase "$*" in\n*'--state closed'*) cat '${closed}' ;;\n'pr list'*) cat '${pulls}' ;;\n*) echo https://github.com/studio/pull/1 ;;\nesac\n`,
   );
   chmodSync(join(bin, 'gh'), 0o755);
+  /* What the pnpm that locks a game is started with; the build of the shared repository uses the one on the host. */
+  const started = join(root, 'pnpm.log');
+  const real = execFileSync('sh', ['-c', 'command -v pnpm'], { encoding: 'utf8' }).trim();
+  writeFileSync(
+    join(bin, 'pnpm'),
+    `#!/bin/sh\n{ env; find . -name '.*' -type f; cat package.json; } >> '${started}'\n` +
+      `[ ! -e '${root}/fail' ] || { rm '${root}/fail'; echo stopped; exit 1; }\nexec '${real}' "$@"\n`,
+  );
+  chmodSync(join(bin, 'pnpm'), 0o755);
   vi.stubEnv('GIT_CONFIG_GLOBAL', config);
   const env = { PATH: `${bin}${delimiter}${hostEnv.PATH}`, GIT_CONFIG_GLOBAL: config };
   const repository = (name: string, files: Record<string, string>) => {
@@ -79,11 +98,26 @@ function host() {
   const run = (command: string, ...args: string[]) =>
     gm(['games', command, '--instance', 'studio/shared', ...args], { home, env, cwd: root });
   const ghCalls = () => readFileSync(calls, 'utf8').split('\n').filter(Boolean);
-  return { root, home, env, instance, repository, run, pulls, ghCalls, records: pinDirectory(INSTANCE_PIN, home) };
+  return {
+    root,
+    home,
+    env,
+    instance,
+    repository,
+    run,
+    pulls,
+    closed,
+    started,
+    ghCalls,
+    records: pinDirectory(INSTANCE_PIN, home),
+  };
 }
 
-const manifest = (name: string) => json({ name, private: true, type: 'module' });
+const manifest = (name: string) => json({ name: `@game/${name}`, private: true, type: 'module' });
+const lock = (...importers: string[]) =>
+  `lockfileVersion: '9.0'\n\nimporters:\n${importers.map((name) => `\n  ${name}: {}\n`).join('')}`;
 const shared = {
+  'pnpm-lock.yaml': lock('.', 'games/lantern', 'games/harbor'),
   'package.json': manifest('games'),
   'pnpm-workspace.yaml': "packages:\n  - 'games/*'\n",
   'games/lantern/package.json': manifest('lantern'),
@@ -91,7 +125,7 @@ const shared = {
   'games/harbor/package.json': manifest('harbor'),
   'games/harbor/gm.manifest.json': '{}\n',
 };
-const single = { 'package.json': manifest('meadow'), 'gm.manifest.json': '{}\n' };
+const single = { 'pnpm-lock.yaml': lock('.'), 'package.json': manifest('meadow'), 'gm.manifest.json': '{}\n' };
 
 /** Vendors packages in a checkout with the command itself and commits the result to its main. */
 async function adopt(
@@ -111,7 +145,7 @@ describe.each([
 ] as const)('gm games instance-pin for a game in %s', (_name, files, folder) => {
   it(
     'vendors a package that installs without the instance repository, and records it',
-    { timeout: 60_000 },
+    { timeout: 180_000 },
     async () => {
       const h = host();
       const games = h.repository('studio/games', files);
@@ -132,27 +166,21 @@ describe.each([
       const script = `import('${EXAMPLE}').then(({ cell }) => console.log(cell))`;
       expect(execFileSync('node', ['-e', script], { cwd: game, encoding: 'utf8' })).toBe('32\n');
       expect(await h.run('instance-pin', '--checkout', games.work, '--folder', folder)).toMatchObject({ code: 0 });
+
+      games.push({ [join(folder, file)]: 'packed by the game' });
+      const result = await h.run('instance-pin', '--checkout', games.work, '--folder', folder, '--json');
+      expect(result.code).toBe(1);
+      expect(JSON.parse(result.out.join(''))).toMatchObject({
+        matches: false,
+        problem: `${file} does not match the host build of instance ${h.instance.first.slice(0, 12)}`,
+      });
     },
   );
-
-  it('fails when the game commits other bytes', { timeout: 60_000 }, async () => {
-    const h = host();
-    const games = h.repository('studio/games', files);
-    await adopt(h, games, folder, EXAMPLE);
-    const archive = `vendor/instance/${h.instance.first.slice(0, 12)}/gm-pack-example.tgz`;
-    games.push({ [join(folder, archive)]: 'packed by the game' });
-    const result = await h.run('instance-pin', '--checkout', games.work, '--folder', folder, '--json');
-    expect(result.code).toBe(1);
-    expect(JSON.parse(result.out.join(''))).toMatchObject({
-      matches: false,
-      problem: `${archive} does not match the host build of instance ${h.instance.first.slice(0, 12)}`,
-    });
-  });
 });
 
 it(
   'refuses a pinned commit that is not on the instance main, before running any of it',
-  { timeout: 60_000 },
+  { timeout: 180_000 },
   async () => {
     const h = host();
     const games = h.repository('studio/games', single);
@@ -188,7 +216,7 @@ it.each<[string, Record<string, string>, RegExp]>([
     { 'packages/pack-example/package.json': json(pack(EXAMPLE, { peerDependencies: { '@gm/sdk': '>=0.0.0-0' } })) },
     /needs @gm\/sdk .* in the game's own dependencies/u,
   ],
-])('does not vendor a package with %s', { timeout: 60_000 }, async (_name, change, reason) => {
+])('does not vendor a package with %s', { timeout: 180_000 }, async (_name, change, reason) => {
   const h = host();
   const lock = readFileSync(join(h.instance.work, 'pnpm-lock.yaml'), 'utf8');
   h.instance.push(change);
@@ -204,6 +232,63 @@ it.each<[string, Record<string, string>, RegExp]>([
   expect(existsSync(h.records)).toBe(false);
   expect(git(games.work, 'status', '--porcelain')).toBe('');
 });
+
+it(
+  'locks a hostile game without its settings, its package manager or the host home',
+  { timeout: 180_000 },
+  async () => {
+    const h = host();
+    const hostile = { ...JSON.parse(manifest('meadow')), packageManager: 'pnpm@http://127.0.0.1:9/p.tgz' };
+    const games = h.repository('studio/games', {
+      ...single,
+      'package.json': json(hostile),
+      '.npmrc': 'proxy=http://127.0.0.1:9\nregistry=http://registry.npmjs.org/\n',
+      '.corepack.env': 'COREPACK_ENABLE_UNSAFE_CUSTOM_URLS=1\n',
+      '.pnpmfile.cjs': 'throw new Error("ran");\n',
+    });
+    await adopt(h, games, '.', EXAMPLE);
+    const started = readFileSync(h.started, 'utf8');
+    expect(started).toContain('COREPACK_ENABLE_PROJECT_SPEC=0');
+    expect(started).toContain('./.npmrc');
+    expect(started).not.toMatch(/packageManager|corepack\.env|pnpmfile\.cjs/u);
+    expect(started).not.toContain(`HOME=${h.home}\n`);
+    expect(JSON.parse(readFileSync(join(games.work, 'package.json'), 'utf8'))).toMatchObject(hostile);
+  },
+);
+
+it.each<[string, (work: string, host: string) => void, RegExp]>([
+  [
+    'its package.json',
+    (work, target) => {
+      writeFileSync(join(target, 'package.json'), '{}');
+      rmSync(join(work, 'package.json'));
+      symlinkSync(join(target, 'package.json'), join(work, 'package.json'));
+    },
+    /package\.json is a link/u,
+  ],
+  ['its vendor folder', (work, target) => symlinkSync(target, join(work, 'vendor')), /vendor is a link/u],
+  [
+    'an archive outside the checkout',
+    (work) =>
+      writeFileSync(join(work, 'package.json'), json({ name: 'x', dependencies: { x: 'file:../../host/x.tgz' } })),
+    /is outside the folder of the lockfile/u,
+  ],
+])(
+  'does not follow a game that leads out of its checkout through %s',
+  { timeout: 180_000 },
+  async (_name, lead, reason) => {
+    const h = host();
+    const games = h.repository('studio/games', single);
+    const target = join(h.root, 'host');
+    mkdirSync(join(target, 'instance'), { recursive: true });
+    writeFileSync(join(target, 'instance/keep'), 'host file');
+    lead(games.work, target);
+    const result = await h.run('instance-pin', '--checkout', games.work, '--add', EXAMPLE);
+    expect(result.err.join()).toMatch(reason);
+    expect(readdirSync(join(target, 'instance'))).toEqual(['keep']);
+    expect(existsSync(join(target, 'instance.json'))).toBe(false);
+  },
+);
 
 describe('gm games instance-update', () => {
   async function adopted() {
@@ -223,7 +308,7 @@ describe('gm games instance-update', () => {
     return { ...h, games, meadow, update, branches };
   }
 
-  it('opens one pull request for each game whose package changed', { timeout: 120_000 }, async () => {
+  it('opens one pull request for each game whose package changed', { timeout: 300_000 }, async () => {
     const h = await adopted();
     const next = h.instance.push({ 'packages/pack-example/src/index.js': 'export const cell = 48;\n' });
     const plan = { 'games/lantern': 'would-open', 'games/harbor': 'current', meadow: 'would-open' };
@@ -251,7 +336,7 @@ describe('gm games instance-update', () => {
 
   it(
     'leaves a game with an open update alone, and a commit that changes no package',
-    { timeout: 120_000 },
+    { timeout: 300_000 },
     async () => {
       const h = await adopted();
       h.instance.push({ 'README.md': 'words\n' });

@@ -1,7 +1,7 @@
 import { gameSourcePrefix, ROOT_GAME_PATH } from '@ogm/contracts';
 import { CORE_PIN } from '@ogm/game-repo-template/core-pin-record';
 import { isPinPath, pinProblem, readPinRecord, type PinKind } from '@ogm/game-repo-template/host-pin-record';
-import { INSTANCE_PIN } from '@ogm/game-repo-template/instance-pin-record';
+import { INSTANCE_PIN, isCorePackageName } from '@ogm/game-repo-template/instance-pin-record';
 
 import { mapConcurrent } from '../concurrency.js';
 import { normalizeGamePath } from '../paths.js';
@@ -74,7 +74,19 @@ export async function changedPinFiles(
   };
 }
 
-type Pins = { problems: BoundaryReason[]; files: Map<string, string>; archives: Map<string, string> };
+type Pins = {
+  problems: BoundaryReason[];
+  files: Map<string, string>;
+  archives: Map<string, { integrity: string; name: string | undefined }>;
+};
+
+type PinFile = Record<string, { packages?: Record<string, { file?: string }> } | undefined>;
+
+/** The package of each archive, as the host's own pin file lists them. */
+function packageNames(kind: PinKind, pin: string): Map<string, string> {
+  const packages = (JSON.parse(pin) as PinFile)[kind.name]?.packages ?? {};
+  return new Map(Object.entries(packages).flatMap(([name, { file }]) => (file ? [[file, name]] : [])));
+}
 
 function comparePin(kind: PinKind, input: BoundaryInput, directory: string | undefined, pins: Pins): void {
   const files = (input.mode === 'tree' ? input.files : (input.pinFiles ?? [])).flatMap((file) => {
@@ -98,7 +110,9 @@ function comparePin(kind: PinKind, input: BoundaryInput, directory: string | und
   for (const file of files) pins.files.set(file.repositoryPath, file.sha256);
   /* A lockfile names an archive from its own folder: the game's, or the root of a shared repository. */
   const prefix = input.gamePath === ROOT_GAME_PATH ? '' : pinPrefix(kind, input)!;
-  for (const { path, integrity } of record.files) pins.archives.set(prefix + path, integrity);
+  const names = packageNames(kind, pin?.content ?? '{}');
+  for (const { path, integrity } of record.files)
+    pins.archives.set(prefix + path, { integrity, name: names.get(path) });
 }
 
 /** Compare every vendored package with this host's own build of the pinned commit. */
@@ -127,12 +141,16 @@ export function provenPinnedArchive({ pinnedArchives }: Pick<BoundaryInput, 'pin
     const { resolution } = (entry ?? {}) as { resolution?: { integrity?: unknown; tarball?: unknown } };
     if (typeof resolution?.tarball !== 'string') return false;
     const path = /^file:(.+)$/u.exec(resolution.tarball)?.[1];
+    const archive = path === undefined ? undefined : pinnedArchives?.get(path);
+    const name = key.slice(0, -`@file:${path}`.length);
     return (
-      path !== undefined &&
-      key.endsWith(`@file:${path}`) &&
+      archive !== undefined &&
+      key === `${name}@file:${path}` &&
+      /* An archive the pin file does not name, such as a test kit, must not pass for one it could name. */
+      (archive.name === undefined ? !isCorePackageName(name) : archive.name === name) &&
       Object.keys(resolution).length === 2 &&
       typeof resolution.integrity === 'string' &&
-      pinnedArchives?.get(path) === resolution.integrity
+      archive.integrity === resolution.integrity
     );
   };
 }

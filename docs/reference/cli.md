@@ -186,10 +186,13 @@ gm games instance-update --instance <owner/name> --games <owner/name,...> [--hol
   `vendor/instance.json` and `vendor/instance/<sha12>/*.tgz` beside the game's `package.json`, and updates
   `package.json` and the lockfile. Name every shared package the game uses: the set replaces the one before. Commit the
   result. A package that core also offers keeps its name, so the game's source does not change.
+  The lockfile is resolved in a private copy without the game's settings, hooks and package manager, so a game that
+  nobody has checked cannot run code on the host.
 - `instance-pin` without `--add` records this host's own build of the commit a game already pins, and exits 1 when the
   committed files differ.
 - `instance-update` lists the games whose vendored code differs from the main of the shared repository. With `--apply`
-  it opens one pull request for each. A game that already has an open update, or is named in `--hold`, is left alone.
+  it opens one pull request for each. A game that already has an open update, closed this one, or is named in
+  `--hold` is left alone.
 
 Both write `~/.config/ogm/instance-pins/<sha256-of-vendor/instance.json>.json`. The pull request check,
 `gm publish --check` and the release gate accept vendored instance packages only when every path, file mode and byte

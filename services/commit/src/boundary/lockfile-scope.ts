@@ -55,7 +55,7 @@ export function scopedLockfile(
   headText: string,
   gamePath: string,
   manifestText: string,
-  pinnedArchives?: ReadonlyMap<string, string>,
+  pinnedArchives?: ReadonlyMap<string, unknown>,
 ): boolean {
   try {
     if (baseText.length > 2_000_000 || headText.length > 2_000_000) return false;

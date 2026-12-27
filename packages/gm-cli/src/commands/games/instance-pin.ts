@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 
@@ -10,8 +11,6 @@ import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '
 import { committedPin, inScratch, recordPin } from '../../committed-pin.js';
 import { printJson } from '../../context.js';
 import { cloneAddress, repositoryName } from '../../instance-pins/repository.js';
-import { publishSandboxEnv } from '../../publish-sandbox.js';
-import { workingLayout } from '../../instance-pins/layout.js';
 
 const NAME = 'games instance-pin';
 const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
@@ -33,12 +32,12 @@ async function write(
   flags: { sha?: string; names: string[] },
 ) {
   const home = ctx.home ?? homedir();
-  const { folder, lockRoot } = workingLayout(checkout, game);
   const record = await inScratch(ctx, INSTANCE_PIN, async (scratch) => {
     const { names, ...at } = flags;
     const built = await buildInstance({ repository, packages: names, scratch, ...at });
-    const env = publishSandboxEnv({ ...ctx.env, HOME: home }, scratch);
-    await writeInstancePin({ game: folder, lockRoot, built, names, env });
+    const work = join(scratch, 'lock');
+    mkdirSync(work);
+    await writeInstancePin({ checkout, game, built, names, work, env: { ...ctx.env, HOME: home } });
     const pin = instancePinRecord(built, names);
     writePinRecord(INSTANCE_PIN, pinDirectory(INSTANCE_PIN, home), pin);
     return pin;
@@ -47,8 +46,7 @@ async function write(
   });
   const { sha } = record.record;
   if (ctx.json) printJson(ctx, { instance: sha, record: record.key, packages: flags.names });
-  else
-    ctx.out(`wrote and recorded instance ${sha} in ${join(folder, INSTANCE_PIN.folder)}; commit it with the lockfile`);
+  else ctx.out(`wrote and recorded instance ${sha} in ${join(checkout, game)}; commit it with the lockfile`);
   return EXIT.ok;
 }
 

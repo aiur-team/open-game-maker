@@ -1,12 +1,12 @@
-import { execFile } from 'node:child_process';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { promisify } from 'node:util';
+import { existsSync } from 'node:fs';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { dirname, join, posix } from 'node:path';
 
 import type { PinnedManifest } from './core-pin.js';
 import { CORE_PIN } from './core-pin-record.js';
 import { instancePinFiles, type BuiltInstance } from './instance-pin-build.js';
 import { INSTANCE_PIN } from './instance-pin-record.js';
+import { assertOwnPath, ownText, resolveLock } from './instance-lock.js';
 
 const SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies'] as const;
 type Sections = Partial<Record<(typeof SECTIONS)[number], Record<string, string>>>;
@@ -35,30 +35,31 @@ export function pinInstanceManifest(
 
 /** Replaces a game's vendored instance packages, its manifest entries and the lockfile that covers them. */
 export async function writeInstancePin(input: {
-  /** The folder that holds the game's package.json. */
+  /** The repository's checkout, and the game's folder in it: games/<slug>, or empty when it owns the repository. */
+  checkout: string;
   game: string;
-  /** The folder that holds pnpm-lock.yaml: the same one, or the root of a shared repository. */
-  lockRoot: string;
   built: BuiltInstance;
   names: readonly string[];
-  /** All pnpm gets: the game's own .npmrc can send any variable it is given to a registry it names. */
-  env: Record<string, string>;
+  /** An empty private folder. */
+  work: string;
+  env: Readonly<Record<string, string | undefined>>;
 }): Promise<void> {
-  const { game, lockRoot, built, names, env } = input;
-  const manifestFile = join(game, 'package.json');
-  const manifest = JSON.parse(await readFile(manifestFile, 'utf8')) as PinnedManifest;
+  const { checkout, built, names, work, env } = input;
+  const overlay = !input.game && existsSync(join(checkout, 'ogm', 'gm.manifest.json'));
+  const game = overlay ? 'ogm' : input.game;
+  const lockFolder = overlay ? 'ogm' : '';
+  const at = (path: string) => posix.join(game, path);
+  const manifest = JSON.parse(await ownText(checkout, at('package.json'))) as PinnedManifest;
   const next = pinInstanceManifest(manifest, built, names);
-  await rm(join(game, INSTANCE_PIN.folder), { recursive: true, force: true });
-  for (const { path, content } of instancePinFiles(built, names)) {
-    await mkdir(dirname(join(game, path)), { recursive: true });
-    await writeFile(join(game, path), content);
+  const files = instancePinFiles(built, names);
+  for (const path of [INSTANCE_PIN.path, INSTANCE_PIN.folder]) await assertOwnPath(checkout, at(path));
+  /* Nothing in the checkout changes until the lockfile is known. */
+  const lock = await resolveLock({ checkout, lockFolder, game, manifest: next, files, work, env });
+  await rm(join(checkout, at(INSTANCE_PIN.folder)), { recursive: true, force: true });
+  for (const { path, content } of files) {
+    await mkdir(dirname(join(checkout, at(path))), { recursive: true });
+    await writeFile(join(checkout, at(path)), content);
   }
-  await writeFile(manifestFile, `${JSON.stringify(next, null, 2)}\n`);
-  const args = ['install', '--lockfile-only', '--ignore-scripts', '--ignore-pnpmfile', '--prefer-offline'];
-  if (game === lockRoot) args.push('--ignore-workspace');
-  await promisify(execFile)('pnpm', args, { cwd: lockRoot, env: { ...env, CI: 'true' } }).catch(
-    (error: Error & { stdout?: string }) => {
-      throw new Error(`pnpm could not lock the instance packages: ${(error.stdout || error.message).slice(-800)}`);
-    },
-  );
+  await writeFile(join(checkout, at('package.json')), `${JSON.stringify(next, null, 2)}\n`);
+  await writeFile(join(checkout, lockFolder, 'pnpm-lock.yaml'), lock);
 }

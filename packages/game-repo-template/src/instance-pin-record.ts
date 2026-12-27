@@ -1,5 +1,6 @@
 import { isInstancePackageName } from '@ogm/core-release';
 
+export { isCorePackageName } from '@ogm/core-release';
 import type { PinKind } from './host-pin-record.js';
 
 /** The instance's own shared packages that a game vendors, relative to the folder that holds its package.json. */
@@ -31,7 +32,9 @@ export function readInstancePin(text: string): InstancePinFile['instance'] {
     typeof packages !== 'object' ||
     packages === null ||
     Object.keys(packages).length === 0 ||
-    !Object.keys(packages).every(isInstancePackageName)
+    !Object.entries(packages).every(
+      ([name, entry]) => isInstancePackageName(name) && typeof entry?.content === 'string',
+    )
   )
     throw new Error(`${INSTANCE_PIN.path} is not an instance pin`);
   return { sha, packages };

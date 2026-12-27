@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -7,7 +7,7 @@ import { corePinRecord, writeCorePinRecord } from '@ogm/game-repo-template/core-
 import { hostPinRecord, writePinRecord } from '@ogm/game-repo-template/host-pin-record';
 import { INSTANCE_PIN } from '@ogm/game-repo-template/instance-pin-record';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { stringify } from 'yaml';
+import { parse, stringify } from 'yaml';
 
 import { BoundaryChecker } from '../../src/boundary/checker.js';
 import { checkLocalBoundary } from '../../src/boundary/local.js';
@@ -50,7 +50,12 @@ const archive = (path: string, content: Buffer) => ({
   resolution: { integrity: integrityOf(content), tarball: `file:${path}` },
 });
 const coreFiles = [
-  { path: 'vendor/core.json', content: JSON.stringify({ v: 1, core: { sha: CORE, packages: {} } }) },
+  {
+    path: 'vendor/core.json',
+    content: JSON.stringify({
+      ...{ v: 1, core: { sha: CORE, packages: { '@gm/sdk': { file: CORE_SDK }, [NAME]: { file: CORE_COPY } } } },
+    }),
+  },
   { path: CORE_SDK, content: bytes('sdk') },
   { path: CORE_COPY, content: bytes('the copy core still has') },
 ];
@@ -310,4 +315,26 @@ it('reads an instance package only in its own folder, never as core', async () =
   expect((await game.release()).reasons.map(({ detail }) => detail).join()).toMatch(
     /does not match the host build of core/u,
   );
+});
+
+it.each(['shared', 'root'] as const)('ties an archive to the package it holds (%s layout)', async (layout) => {
+  const game = fixture(layout);
+  game.record(example);
+  const before = game.install();
+  game.install(example);
+  const lock = readFileSync(join(game.checkout, 'pnpm-lock.yaml'), 'utf8');
+  const manifest = join(game.checkout, game.prefix, 'package.json');
+  /* The recorded archive under the engine's name, in the manifest and in the lockfile. */
+  const { dependencies } = JSON.parse(readFileSync(manifest, 'utf8')) as { dependencies: Record<string, string> };
+  const engine = { dependencies: { '@gm/sdk': dependencies[NAME] } };
+  game.write(`${game.prefix}package.json`, JSON.stringify(engine));
+  const file = `file:${game.prefix}${example.path}`;
+  const parsed = parse(lock) as { importers: Record<string, unknown>; packages: Record<string, unknown> };
+  parsed.importers[game.gamePath || '.'] = {
+    dependencies: { '@gm/sdk': { specifier: dependencies[NAME], version: file } },
+  };
+  parsed.packages = { [`@gm/sdk@${file}`]: parsed.packages[`${NAME}@${file}`] };
+  game.write('pnpm-lock.yaml', stringify({ ...parsed, snapshots: { [`@gm/sdk@${file}`]: {} } }));
+  game.commit();
+  expect(await game.pull(before)).toMatchObject([{ conclusion: 'failure' }]);
 });
