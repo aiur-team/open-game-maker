@@ -1,4 +1,4 @@
-export { DIRECTIONS, conventions, layerForCategory, type Direction, type Fact, type Layer } from './conventions.js';
+export { DIRECTIONS, conventions, type Direction, type Fact } from './conventions.js';
 export { LOOP_ROLES, isRole, loops, roleOf, vocabulary, type Role } from './vocabulary.js';
 export { createSpriteActor, facing8, type SpriteActor, type SpriteActorState, type Variant } from './sprite-actor.js';
 export {
@@ -13,14 +13,30 @@ export {
   type RenderedIsoSprite,
   type TiledIsoMap,
   type TileFacing,
-} from './map.js';
-export {
+  layerForCategory,
+  type Layer,
   paletteFrom,
   validatePlacement,
   type PaletteCategory,
   type PalettePrefab,
   type PlacementKind,
-} from './palette.js';
+  CASES,
+  CORNER,
+  FULL_CASE,
+  QUARTERS,
+  TerrainMap,
+  VARIANTS,
+  renderTerrain,
+  terrainHash,
+  terrainSheet,
+  type CellRect,
+  type Quarter,
+  type RenderedTerrain,
+  type TerrainDecal,
+  type TerrainMapOptions,
+  type TerrainPiece,
+  type TerrainSpec,
+} from '@gm/sdk/iso';
 export {
   fenceB1Edges,
   wallF1Edges,
@@ -50,38 +66,4 @@ export {
   type ScatterRules,
   type SteppingStyle,
 } from './assemblers.js';
-export {
-  CASES,
-  CORNER,
-  FULL_CASE,
-  QUARTERS,
-  TerrainMap,
-  VARIANTS,
-  renderTerrain,
-  terrainHash,
-  terrainSheet,
-  type CellRect,
-  type Quarter,
-  type RenderedTerrain,
-  type TerrainDecal,
-  type TerrainMapOptions,
-  type TerrainPiece,
-  type TerrainSpec,
-} from './terrain.js';
-export {
-  isoMapToScene,
-  sceneToIsoMap,
-  SMALLSCALEINT_SCENE_ADAPTER,
-  SPAWN_ASSET,
-  SPAWNS_LAYER,
-} from './scene-convert.js';
-export { SCENE_LAYERS, smallScaleIntSceneAdapter, type SmallScaleIntSceneAdapter } from './scene-adapter.js';
-export {
-  cellAt,
-  cellCenter,
-  gridAt,
-  sceneDrawList,
-  sceneExtent,
-  SCENE_IMAGE_ANCHOR_Y,
-  type SceneDrawPiece,
-} from './scene-draw.js';
+export * from './scene.js';

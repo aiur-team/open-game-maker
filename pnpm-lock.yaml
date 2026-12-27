@@ -66,9 +66,6 @@ importers:
       '@gm/host':
         specifier: workspace:*
         version: link:../../packages/host
-      '@gm/pack-smallscaleint':
-        specifier: workspace:*
-        version: link:../../packages/pack-adapters/smallscaleint
       '@gm/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -1286,9 +1283,9 @@ importers:
 
   skills/gm-map-inspiration:
     devDependencies:
-      '@gm/pack-smallscaleint':
+      '@gm/sdk':
         specifier: workspace:*
-        version: link:../../packages/pack-adapters/smallscaleint
+        version: link:../../packages/sdk
       '@ogm/gm-cli':
         specifier: workspace:*
         version: link:../../packages/gm-cli

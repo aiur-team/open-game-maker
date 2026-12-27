@@ -3259,37 +3259,6 @@
       "function describe('TopdownMap')": 112
     }
   },
-  "packages/pack-adapters/smallscaleint/src/assembly-map.ts": {
-    "lines": 138,
-    "spans": {
-      "function assemblyMap": 113
-    }
-  },
-  "packages/pack-adapters/smallscaleint/src/map.ts": {
-    "lines": 451,
-    "spans": {
-      "function IsoMap > (anonymous)": 114,
-      "function IsoMap > render": 106
-    }
-  },
-  "packages/pack-adapters/smallscaleint/test/fake-iso-scene.ts": {
-    "lines": 179,
-    "spans": {
-      "function fakeIsoScene": 136
-    }
-  },
-  "packages/pack-adapters/smallscaleint/test/map.test.ts": {
-    "lines": 177,
-    "spans": {
-      "function describe('IsoMap')": 155
-    }
-  },
-  "packages/pack-adapters/smallscaleint/test/scene-convert.test.ts": {
-    "lines": 262,
-    "spans": {
-      "function describe('isoMapToScene / sceneToIsoMap')": 166
-    }
-  },
   "packages/policy/test/precedence.test.ts": {
     "lines": 115,
     "spans": {
