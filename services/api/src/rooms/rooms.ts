@@ -11,6 +11,7 @@ import { currentPublishedBuild } from '../artifacts/published.js';
 import { createInvitation } from '../invites/invites.js';
 import { hashOf } from '../invites/tokens.js';
 import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
+import { isHiddenFrom } from '../games/review-admin.js';
 import { requireDeviceMatch, type RoomPrincipal } from './device.js';
 import { grantResponse, type RoomGrantResponse } from './grant.js';
 import { createRelayRoom, invalidateRelayRoomUser, relayRoomOptions, revokeRelayRoom } from './client.js';
@@ -253,9 +254,7 @@ export async function joinRoom(
   }
 
   deps.db.transaction((tx) => {
-    if (game.ownerId !== principal.userId && getGameAccess(tx, game.id, principal.userId) === 'hide') {
-      throw new HttpError(403, 'game_hidden');
-    }
+    if (isHiddenFrom(tx, game, principal.userId)) throw new HttpError(403, 'game_hidden');
     const fresh = tx.select().from(schema.invitations).where(eq(schema.invitations.id, invitation.id)).get();
     if (!fresh || fresh.revokedAt || Date.parse(fresh.expiresAt) <= nowMs) throw new HttpError(410, 'invite_gone');
     if (fresh.email && fresh.acceptedAt && fresh.acceptedBy !== principal.userId)
@@ -311,7 +310,7 @@ export async function freshRoomGrant(
     requireRoomOwner(room, principal);
     return grantResponse(deps, room, principal, 'owner', nowMs);
   }
-  if (getGameAccess(deps.db, room.gameId, principal.userId) === 'hide') throw new HttpError(403, 'game_hidden');
+  if (isHiddenFrom(deps.db, game, principal.userId)) throw new HttpError(403, 'game_hidden');
   const member = deps.db
     .select()
     .from(schema.roomMembers)

@@ -1,0 +1,157 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "lit",
+      "shows": "Presets, Normal lit: every value it names is the current one",
+      "at": "?state=lit",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "none-lit",
+      "shows": "No preset lit: an own mix",
+      "at": "?state=none-lit",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "many",
+      "shows": "Own presets, the row scrolled, + and the pencil in place",
+      "at": "?state=many",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "name",
+      "shows": "+ pressed: a name for the current values",
+      "at": "?state=name",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "minus",
+      "shows": "The pencil on: an own preset can be deleted, the game's cannot; the second was just deleted and can come back",
+      "at": "?state=minus",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "basic",
+      "shows": "Filter on Basic, group headings, \"Next floor\" under a name",
+      "at": "?state=basic",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "all",
+      "shows": "Filter on All",
+      "at": "?state=all",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "changed",
+      "shows": "Filter on Changed; Compare not pressed",
+      "at": "?state=changed",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "changed-end",
+      "shows": "The same list at its end, with Compare",
+      "at": "?state=changed&end",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "held",
+      "shows": "Compare held: the saved values, in blue. Health counts from the next floor, so it stays",
+      "at": "?state=held&end",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "when",
+      "shows": "One value from the next floor, one with a restart",
+      "at": "?state=when",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "long",
+      "shows": "Long German names",
+      "at": "?state=when&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: presets, filter and compare",
+  "ticket": 4430,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4430"
+  },
+  "date": "2026-12-27",
+  "version": "45ebf651ae12"
+}

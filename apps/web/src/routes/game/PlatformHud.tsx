@@ -22,7 +22,7 @@ export type { PlatformSaveApi } from './usePlatformSaves';
 import { getCredits } from './credits';
 import { loadBindings } from './control-bindings';
 import { GameControlsSheet } from './GameControlsSheet';
-import { loadGameOptions, storeGamePreference } from './game-options';
+import { storeGamePreference, usePlayerGameOptions } from './game-options';
 import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
 import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
 import { AccessibilityPage, GameOptionsPage, RunOptionsPage } from '../../features/game-menu/family/SettingsPages';
@@ -135,9 +135,8 @@ export function PlatformHud({
   const [page, setPage] = useState<Page>('pause');
   const [log, setLog] = useState('');
   const [reportErrorCount, setReportErrorCount] = useState(0);
-  const [optionValues, setOptionValues] = useState<Record<string, boolean | string | number>>(() =>
-    loadGameOptions(gameId, gameOptions ?? []),
-  );
+  /* Only the options the player set reach the game: a default never does (#4491). */
+  const playerOptions = usePlayerGameOptions(gameId, gameOptions, frame);
   const [bindings, setBindings] = useState<Record<string, string>>(() =>
     loadBindings(gameId, controlBindings, actions, controlReservedKeys),
   );
@@ -186,20 +185,19 @@ export function PlatformHud({
   }, [build, frame, toast]);
 
   useEffect(() => {
-    setOptionValues(loadGameOptions(gameId, gameOptions ?? []));
-  }, [gameId, gameOptions]);
-
-  useEffect(() => {
     setBindings(loadBindings(gameId, controlBindings, actions, controlReservedKeys));
   }, [gameId, controlBindings, actions, controlReservedKeys]);
 
-  useEffect(() => {
+  const sendSettings = (chosen: Record<string, boolean | string | number>) =>
     frame.setSettings({
       ...settings,
-      ...(gameOptions?.length ? { gameOptions: optionValues } : {}),
+      ...(gameOptions?.length ? { gameOptions: chosen } : {}),
       ...(controlBindings ? { keyboardBindings: bindings } : {}),
     });
-  }, [frame, settings, gameOptions, optionValues, controlBindings, bindings]);
+  useEffect(
+    () => sendSettings(playerOptions.chosen),
+    [frame, settings, gameOptions, playerOptions.chosen, controlBindings, bindings],
+  );
 
   useLayoutEffect(() => {
     if (visible && firstPage) setPage(firstPage);
@@ -305,16 +303,7 @@ export function PlatformHud({
   if (page === 'more') body = <PlayMore<Page> onPage={setPage} {...{ pages, playerOnly, onMoreHost }} />;
   else if (page === 'a11y') body = <AccessibilityPage settings={settings} onChange={update} />;
   else if (page === 'options')
-    body = (
-      <GameOptionsPage
-        options={gameOptions ?? []}
-        values={optionValues}
-        onChange={(values) => {
-          setOptionValues(values);
-          storeGamePreference(`ogm.game-options.${gameId}`, values);
-        }}
-      />
-    );
+    body = <GameOptionsPage options={gameOptions ?? []} values={playerOptions.shown} onChange={playerOptions.change} />;
   else if (page === 'credits')
     body = (
       <>
@@ -339,13 +328,14 @@ export function PlatformHud({
           >
             <RunOptionsPage
               options={runOptionList}
-              values={optionValues}
+              values={playerOptions.shown}
               playRef={playRef}
-              onChange={(values) => {
-                setOptionValues(values);
-                storeGamePreference(`ogm.game-options.${gameId}`, values);
+              onChange={playerOptions.change}
+              onPlay={() => {
+                /* Play confirms what the sheet showed, and the game hears it before the run starts. */
+                sendSettings(playerOptions.confirm(runOptionList.map(({ id }) => id)));
+                onRunOptionsClose?.(true);
               }}
-              onPlay={() => onRunOptionsClose?.(true)}
             />
           </MenuPanel>
         </div>

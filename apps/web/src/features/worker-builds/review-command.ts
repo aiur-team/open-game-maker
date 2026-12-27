@@ -22,12 +22,13 @@ export function isRoundVerdictCommand(command: Pick<GameCommand, 'options' | 're
     ids.every((id) => ['approved', 'needs_work', 'kill'].includes(id))
   );
 }
+
+/** The administrator's review games they may only look at: none, unless their account lost its maker rights. */
 export function readOnlyGameIds(
-  games: readonly { id: string; ownerId: string }[],
-  userId: string | undefined,
+  games: readonly { id: string }[],
   capability: 'creator' | 'player' | undefined,
 ): string[] {
-  return games.filter((game) => game.ownerId !== userId || capability === 'player').map((game) => game.id);
+  return capability === 'player' ? games.map((game) => game.id) : [];
 }
 export function withoutGameCommands<T extends { decision_id: string }>(
   core: readonly T[],

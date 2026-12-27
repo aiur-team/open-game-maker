@@ -39,7 +39,7 @@ export async function openShell(
     route.fulfill({ json: { rev: 4, buildId, doc } }),
   );
   await page.route('**/api/v1/games/game/branches/main/editor/baseline', (route) =>
-    route.fulfill({ json: { rev: api.headRev, doc, overrides: [] } }),
+    route.fulfill({ json: { rev: api.headRev, buildId, doc, overrides: [], released: true, live: null } }),
   );
   const { categories, controls } = outlines[game];
   const manifest = JSON.stringify({ ...fixture, editorCategories: categories, controls, ...extra });

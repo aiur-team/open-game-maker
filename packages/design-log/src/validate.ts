@@ -1,5 +1,6 @@
 import type { ControlDecl, DesignDoc, EditorCommand, Patch } from '@ogm/contracts';
 import { lockAssetIdSchema } from '@ogm/contracts/assets';
+import { looksSchema } from '@ogm/contracts/looks';
 
 import { canonical } from './canonical.js';
 
@@ -61,6 +62,9 @@ export function validateValue(control: ControlDecl, value: unknown): ValueValida
       return isPick(value, widget.assetKind) || (value === null && widget.assetKind !== 'animation')
         ? { ok: true }
         : { ok: false, reason: 'type' };
+    case 'looks':
+      // A kind this build does not have is kept: a later build may have it again.
+      return looksSchema.safeParse(value).success ? { ok: true } : { ok: false, reason: 'type' };
     default:
       return { ok: true };
   }

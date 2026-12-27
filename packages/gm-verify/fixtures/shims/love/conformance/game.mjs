@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
+import { z } from 'zod';
+
 import { bootLoveGame } from '../../../../../sdk/src/shim-emscripten/love/runtime.js';
 import { createCounterGame } from '../../../../../sdk/src/test/fixtures/counter-game.js';
 import { controlEngineClock, observeGameAudio, observeLoveModule, observePrivateInput } from './probe.mjs';
@@ -138,4 +140,24 @@ runtime = await bootLoveGame({
   build: 'test',
   hostOrigin: new URLSearchParams(location.search).get('appOrigin'),
   manifest: { ...createCounterGame().module.manifest, inputs: { actions: {} }, saves: true },
+  /* An editor without `serialize` stands beside the game's file saves for the whole suite. */
+  design: {
+    schema: z
+      .object({
+        schemaVersion: z.literal(1).default(1),
+        globals: z.object({ player: z.object({ speed: z.number().default(5) }).prefault({}) }).prefault({}),
+        entities: z.record(z.string(), z.never()).default({}),
+      })
+      .prefault({}),
+    controls: [
+      {
+        id: 'player.speed',
+        label: 'Speed',
+        scope: 'global',
+        path: '/globals/player/speed',
+        widget: { kind: 'slider', min: 1, max: 10, step: 1 },
+        default: 5,
+      },
+    ],
+  },
 });

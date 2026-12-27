@@ -1162,7 +1162,7 @@ describe('StudioMenu', () => {
     state.session = { data: { user: { id: 'user-1' } } };
     state.admin = { data: { platformRole: 'admin', capability: 'creator' } };
     state.adminReviewGames = { games: [{ id: FOREIGN, ownerId: 'other', title: 'Other', slug: 'other' }] };
-    state.reviews = [roundFixture(FOREIGN, 'Linked review')];
+    state.reviews = [roundFixture(FOREIGN, 'Linked review', 'r', '3', [{ kind: 'image', ref: 'still' }])];
     state.decisions = [decision('linked', foreignReview('Linked review'))];
     renderMenu('/all?menu=reviews&review=r');
 

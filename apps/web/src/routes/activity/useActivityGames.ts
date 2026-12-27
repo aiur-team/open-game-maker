@@ -5,6 +5,7 @@ import { useMyJobs } from '../../features/build-chat/jobs';
 import { useAdminReviewGames } from '../../features/worker-builds/useAdminReviewGames';
 import type { WorkerBuild } from '../../features/worker-builds/BuildTracker';
 import { useSession } from '../../lib/api/session';
+import { hasOwnerRights } from '../admin/guard';
 import { useAdminMe } from '../admin/api';
 import { untilAnswered, useCheckStands } from '../admin/last-answer';
 import { gameRounds } from '../../features/worker-builds/ticket-rounds';
@@ -23,7 +24,7 @@ export function useActivityGames() {
   const jobs = useMyJobs(Boolean(creatorId));
   // A refresh without an answer leaves the list, and the chat opened from it, as they were (#3825).
   const known = useCheckStands(JSON.stringify([creatorId, session?.session?.id]), jobs, !jobs.isError);
-  const own = known ? jobs.games.filter((game) => game.ownerId === creatorId) : [];
+  const own = known ? jobs.games.filter((game) => hasOwnerRights(game, creatorId)) : [];
   const visible: { id: string; title?: string; slug?: string | null; coverUrl?: string | null }[] = creatorId
     ? admin
       ? (allGames.data?.games ?? own)

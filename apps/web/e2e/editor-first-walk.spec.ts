@@ -59,20 +59,36 @@ test('a scene’s row says what is on its canvas, also before it is saved', asyn
   await expect(row).toContainText('Draft: no doorway');
 });
 
-test('the top bar leaves the hearts of a running game free', async ({ page }) => {
-  await openSceneEditor(page, []);
-  const hearts = gameFrame(page)!.locator('#hearts');
-  const top = () => hearts.evaluate((element) => element.getBoundingClientRect().top);
-  /* While it is edited the game keeps the whole page. */
-  await expect.poll(top).toBe(14);
-  await button(page, 'Play').click();
-  const bar = async () => {
-    const boxes = await page
-      .locator('.ev .ctop .r > *')
-      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().bottom));
-    return Math.max(...boxes);
-  };
-  await expect.poll(async () => (await top()) - (await bar())).toBeGreaterThanOrEqual(0);
-  await button(page, 'Edit').click();
-  await expect.poll(top).toBe(14);
-});
+for (const turned of [false, true])
+  for (const marked of [true, false])
+    test(`${marked ? 'a marked HUD is away in Edit' : 'a HUD with no mark stays'}, and nothing moves at Play${turned ? ', turned' : ''}`, async ({
+      page,
+    }) => {
+      const { width, height } = page.viewportSize()!;
+      if (turned) await page.setViewportSize({ width: height, height: width });
+      await openSceneEditor(page, []);
+      const hearts = gameFrame(page)!.locator('#hearts');
+      /* As every game published before `data-gm-hud` is. */
+      if (!marked) await hearts.evaluate((element) => element.removeAttribute('data-gm-hud'));
+      const top = () => hearts.evaluate((element) => element.getBoundingClientRect().top);
+      const frame = () => page.locator('.game-frame').boundingBox();
+      const bar = async () => {
+        const boxes = await page
+          .locator('.ev .ctop .r > *')
+          .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().bottom));
+        return Math.max(...boxes);
+      };
+      const shown = () => expect(hearts).toBeVisible({ visible: !marked });
+      /* Below the top bar already: the host said so before Play. */
+      await expect.poll(top).toBeGreaterThanOrEqual(66);
+      await shown();
+      const edited = { top: await top(), frame: await frame() };
+      await button(page, 'Play').click();
+      await expect(hearts).toBeVisible();
+      await expect.poll(async () => (await top()) - (await bar())).toBeGreaterThanOrEqual(0);
+      await expect.poll(top).toBe(edited.top);
+      expect(await frame()).toEqual(edited.frame);
+      await button(page, 'Edit').click();
+      await shown();
+      await expect.poll(top).toBe(edited.top);
+    });

@@ -154,6 +154,10 @@ ctx.addEventListener('statechange', () => {
 // nothing plays in a background tab; a bare suspend or resume stops or starts the wave mid-cycle and clicks
 const HIDE_FADE_S = 0.06;
 const SHOW_FADE_S = 0.3;
+// The fade is exponential: this long after its start it is 52 dB down.
+const HIDE_END_S = HIDE_FADE_S * 1.5;
+// A clock that stands still must not keep a hidden page's context running.
+const HIDE_LIMIT_MS = 500;
 let hiding: ReturnType<typeof setTimeout> | undefined;
 const suspend = () => {
   clearTimeout(hiding);
@@ -164,8 +168,15 @@ const suspend = () => {
 const hide = () => {
   stale = true;
   ramp(output, 0, HIDE_FADE_S);
+  const end = ctx.currentTime + HIDE_END_S;
+  const limit = Date.now() + HIDE_LIMIT_MS;
+  // A timer alone can fire before a loaded machine has rendered the fade, so ask the audio clock (#4406).
+  const wait = () => {
+    if (ctx.currentTime < end && Date.now() < limit) hiding = setTimeout(wait, 10);
+    else suspend();
+  };
   clearTimeout(hiding);
-  hiding = setTimeout(suspend, HIDE_FADE_S * 1000 + 20);
+  hiding = setTimeout(wait, HIDE_END_S * 1000);
 };
 const show = () => {
   if (document.hidden) return;

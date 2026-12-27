@@ -4,6 +4,7 @@ import { Notification as NotificationSchema, type Notification } from '@ogm/cont
 import type { AppDeps } from '../app/types.js';
 import { listGameCommandRefs } from '../commands/list.js';
 import type { GameRow } from '../games/games.js';
+import { reviewRecipients } from '../games/review-admin.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { insertNotification } from '../notify/store.js';
 import { isQaGame } from '../qa/state.js';
@@ -133,6 +134,10 @@ function readyCandidates(
   const rounds = deps.db.select().from(schema.reviewRounds).where(isNull(schema.reviewRounds.verdict)).all();
   for (const game of games) {
     if (!game.ownerId) continue;
+    const recipients = reviewRecipients(deps.db, game, deps.config.instanceOwnerId);
+    const add = (item: Omit<Candidate, 'userId'>) => {
+      for (const userId of recipients) candidates.push({ userId, ...item });
+    };
     const latestTickets = new Map<string, string | undefined>();
     let publishedLoaded = false;
     let latestPublishedId: string | undefined;
@@ -155,22 +160,15 @@ function readyCandidates(
         latestId = latestTickets.get(round.ticket);
       }
       if (latestId === round.id) {
-        const candidate = {
-          userId: game.ownerId,
-          key: `round:${game.id}:${round.id}`,
-          ticketKey: `${game.id}:${round.ticket}`,
-        };
-        candidates.push(candidate);
+        add({ key: `round:${game.id}:${round.id}`, ticketKey: `${game.id}:${round.ticket}` });
       }
     }
     for (const command of commandsByGame.get(game.id) ?? []) {
-      const candidate = {
-        userId: game.ownerId,
+      if (requireTicket && !command.ticket) continue;
+      add({
         key: `command:${game.id}:${command.decision_id}:${command.version}`,
         ticketKey: `${game.id}:${command.ticket ?? `command:${command.decision_id}`}`,
-      };
-      if (requireTicket && !command.ticket) continue;
-      candidates.push(candidate);
+      });
     }
   }
   return candidates;

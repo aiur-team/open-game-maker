@@ -28,7 +28,7 @@ export function SettingsList({
   const list = useEditorControls(controls);
   const rows = list.contexts.filter(({ control }) => hasInput(control));
   const pairs = actions.flatMap((_, index) => (index % 2 ? [] : [actions.slice(index, index + 2)]));
-  const { onRevert, onSave, revertDisabled, saveDisabled, saveDisabledReason } = list.actions;
+  const { onRevert, onSave, revertDisabled, saveDisabled } = list.actions;
   return (
     <div className="set" onKeyDown={keepInputKeys}>
       {frame?.state().errorCode === 'apply_failed' ? (
@@ -69,14 +69,11 @@ export function SettingsList({
           <PanelButton tone="ghost" disabled={revertDisabled} onClick={onRevert}>
             Revert
           </PanelButton>
-          <PanelButton
-            tone="go"
-            disabled={saveDisabled || Boolean(saveDisabledReason)}
-            title={saveDisabledReason}
-            onClick={onSave}
-          >
-            Save as default
-          </PanelButton>
+          {onSave ? (
+            <PanelButton tone="go" disabled={saveDisabled} onClick={onSave}>
+              Save as default
+            </PanelButton>
+          ) : null}
         </ButtonRow>
       ) : null}
     </div>

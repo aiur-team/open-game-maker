@@ -1,11 +1,13 @@
 import type { ActionFrame, ActionValue, GameInstance, GameToHost, GmTestHooks, HostApi } from '@ogm/contracts';
 
+import { hideHudWhileEditing, markMode } from './hud-away.js';
 import { FixedClock, type Clock, type StepListener } from './clock.js';
 import { EventRing } from './events.js';
 import type { SdkHostApi, SendEnvelope } from './host-api.js';
 import { createLiveLoop, type LiveLoop } from './live-loop.js';
 import { SeededRng, type Rng } from './rng.js';
-import { zeroRenderInfo } from './runtime-render-info.js';
+import { zeroNetDiagnostics, zeroRenderInfo } from './runtime-render-info.js';
+import { createLooks, type LooksStore, type RuntimeLooks } from '../looks/index.js';
 import type { LoadSender } from '../assets/cache.js';
 import type { RuntimeHooks } from '../test/hooks.js';
 import { InputMerger, type InputMergerOptions } from '../input/merger.js';
@@ -36,6 +38,7 @@ export interface Runtime<D, S> {
   readonly build: BuildKind;
   readonly mode: GameMode;
   readonly localPlayerIndex: number;
+  readonly looks: RuntimeLooks;
   readonly send: RuntimeSender;
   /** Called once per drawn frame; `alpha` (0 to 1) is how far the clock is into the next fixed step. */
   onFrame(callback: FrameListener): () => void;
@@ -106,10 +109,12 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     private readonly closeBridge: () => void,
     clock = new FixedClock(),
     rng = new SeededRng(),
+    readonly looks: LooksStore = createLooks(),
   ) {
     this.clock = clock;
     this.rng = rng;
     this.currentMode = mode;
+    this.cleanupCallbacks.add(hideHudWhileEditing(mode));
     this.cleanupCallbacks.add(
       host.settings.onChange((settings) => {
         if (JSON.stringify(this.keyboardBindings) === JSON.stringify(settings.keyboardBindings)) return;
@@ -148,6 +153,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
 
   setMode(mode: GameMode): void {
     this.currentMode = mode;
+    markMode(mode);
   }
 
   onFrame(callback: FrameListener): () => void {
@@ -466,32 +472,4 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     attempt(this.closeBridge);
     if (failed) throw firstFailure;
   }
-}
-
-function zeroNetDiagnostics(): NetDiagnostics {
-  return {
-    mode: 'host',
-    epoch: '',
-    tick: 0,
-    lateStartTicks: 0,
-    inputDelayTicks: 0,
-    inputGaps: 0,
-    lateInputs: 0,
-    localResponseMs: 0,
-    remoteUpdateMs: 0,
-    clockOffsetMs: 0,
-    clockResyncs: 0,
-    desyncs: 0,
-    recoveries: 0,
-    hardResyncs: 0,
-    desynced: false,
-    dropped: 0,
-    eventGaps: 0,
-    outOfOrderSnapshots: 0,
-    stalls: 0,
-    oversized: 0,
-    eventDelayMs: 0,
-    eventDelayP95Ms: 0,
-    droppedBytes: 0,
-  };
 }

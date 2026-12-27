@@ -11,7 +11,11 @@ export type BucketObject = {
   httpMetadata?: { contentType?: string };
   text(): Promise<string>;
 };
-export type Bucket = { get(key: string, options?: { range?: Headers }): Promise<BucketObject | null> };
+export type Part = { offset: number; length: number };
+export type Bucket = {
+  get(key: string, options?: { range?: Headers | Part }): Promise<BucketObject | null>;
+  head(key: string): Promise<{ size: number } | null>;
+};
 /** Cloudflare's cache at the edge the request came to, and how to go on after the answer. */
 export type Edge = { cache: Pick<Cache, 'match' | 'put'>; waitUntil(work: Promise<unknown>): void };
 export type Env = { BUCKET: Bucket; PLAY_TOKEN_SECRET: string; APP_ORIGINS: string };
@@ -123,22 +127,62 @@ const fileHeaders = (cacheControl: string): Record<string, string> => ({
   'X-Content-Type-Options': 'nosniff',
 });
 
-async function serve(bucket: Bucket, key: string, head: boolean, headers: Record<string, string>): Promise<Response> {
-  const object = await bucket.get(key);
-  if (!object) return refusal(404);
+const EXPOSED = 'Content-Range, Content-Length, Accept-Ranges';
+
+/** Sets the length of what `object` holds, and its place in the file when the request asked for a part. */
+function setPart(headers: Headers, object: BucketObject, asked: boolean): 200 | 206 {
+  const offset = object.range?.offset ?? object.size - (object.range?.suffix ?? object.size);
+  const length = object.range?.length ?? object.size - offset;
+  headers.set('Content-Length', String(length));
+  if (!asked || !object.range) return 200;
+  headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`);
+  return 206;
+}
+
+/** The one part of a file of `size` bytes that `range` asks for, `outside` for a part past its end, or null for none. */
+function askedPart(range: string | null, size: number): Part | 'outside' | null {
+  const match = range ? /^bytes=(\d*)-(\d*)$/u.exec(range) : null;
+  if (!match || (!match[1] && !match[2])) return null;
+  const offset = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  return offset > end ? 'outside' : { offset, length: end - offset + 1 };
+}
+
+/** `request`, when given, may ask for a part: a build's files are read in parts, its loading track as it plays (#4416). */
+async function serve(
+  bucket: Bucket,
+  key: string,
+  head: boolean,
+  headers: Record<string, string>,
+  request?: Request,
+): Promise<Response> {
+  const range = (!head && request?.headers.get('range')) || null;
+  // The part is checked against the length here, as games-host does, so that R2 only ever gets one it can cut.
+  const stored = range ? await bucket.head(key) : null;
+  if (range && !stored) return refusal(404);
+  const part = stored ? askedPart(range, stored.size) : null;
   const response = new Headers(headers);
+  if (request) {
+    response.set('Accept-Ranges', 'bytes');
+    response.set('Access-Control-Expose-Headers', EXPOSED);
+  }
+  if (part === 'outside') {
+    response.set('Content-Range', `bytes */${stored!.size}`);
+    return new Response(null, { status: 416, headers: response });
+  }
+  const object = await bucket.get(key, part ? { range: part } : undefined);
+  if (!object) return refusal(404);
   if (!response.has('Content-Type'))
     response.set('Content-Type', object.httpMetadata?.contentType ?? 'application/octet-stream');
   // By default Cloudflare puts scripts of its own into pages, and one changed byte fails the app's hash check.
   if (response.get('Content-Type')!.startsWith('text/html'))
     response.set('Cache-Control', `${headers['Cache-Control']}, no-transform`);
-  response.set('Content-Length', String(object.size));
+  const status = setPart(response, object, part !== null);
   if (head) await object.body.cancel();
-  return new Response(head ? null : object.body, { status: 200, headers: response });
+  return new Response(head ? null : object.body, { status, headers: response });
 }
 
 const CARD_CACHE = 'private, max-age=31536000, immutable';
-const EXPOSED = 'Content-Range, Content-Length, Accept-Ranges';
 
 /** Browsers keep a part of a file, such as the start of a trailer, only when the answer has an `ETag`. */
 const cardHeaders = (key: string, object: BucketObject): Record<string, string> => ({
@@ -188,13 +232,10 @@ async function serveCard(request: Request, env: Env, key: string, now: number, e
     ...cardHeaders(key, object),
     'Cache-Control': CARD_CACHE,
   });
-  const offset = object.range?.offset ?? object.size - (object.range?.suffix ?? object.size);
-  const length = object.range?.length ?? object.size - offset;
-  headers.set('Content-Length', String(length));
-  if (asked && object.range) headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`);
+  const status = setPart(headers, object, asked);
   const head = request.method === 'HEAD';
   if (head) await object.body.cancel();
-  return new Response(head ? null : object.body, { status: asked && object.range ? 206 : 200, headers });
+  return new Response(head ? null : object.body, { status, headers });
 }
 
 /**
@@ -229,7 +270,7 @@ export async function handle(
     return serve(env.BUCKET, ref.files, head, fileHeaders('no-store'));
   }
   if (!(await loadKeys(env.BUCKET, ref.files)).has(name)) return refusal(404);
-  return serve(env.BUCKET, name, head, fileHeaders('private, max-age=31536000, immutable'));
+  return serve(env.BUCKET, name, head, fileHeaders('private, max-age=31536000, immutable'), request);
 }
 
 export default {

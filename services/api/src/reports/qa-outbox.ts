@@ -2,7 +2,9 @@ import { schema } from '@ogm/db';
 import type { IssueWriter } from '@ogm/contracts';
 import { and, asc, eq, isNull, like, lte, or, sql } from 'drizzle-orm';
 
+import { accountRoleForUser } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
+import { userHasOwnerRights } from '../games/review-admin.js';
 import { commitIssueWriter } from './issue-writer.js';
 import { notifyQaIssue } from './qa-delivery.js';
 
@@ -65,22 +67,16 @@ export async function deliverQaReport(
     .get();
   const game = report ? deps.db.select().from(schema.games).where(eq(schema.games.id, report.gameId)).get() : undefined;
   // The reporter must be a maker or admin on the allow list (core#2272).
-  const account = report
-    ? deps.db
-        .select({ role: schema.allowedUsers.role })
-        .from(schema.user)
-        .innerJoin(schema.allowedUsers, sql`lower(${schema.user.email}) = ${schema.allowedUsers.email}`)
-        .where(eq(schema.user.id, report.reporterId))
-        .get()
-    : undefined;
+  const role = report ? accountRoleForUser(deps.db, report.reporterId) : null;
   if (
     !report ||
     !authorization ||
     authorization.value !== report.reporterId ||
     report.reporterId !== deps.config.instanceOwnerId ||
-    game?.ownerId !== report.reporterId ||
-    account === undefined ||
-    account.role === 'player'
+    !game ||
+    !userHasOwnerRights(deps.db, game, report.reporterId) ||
+    role === null ||
+    role === 'player'
   ) {
     deps.db
       .update(schema.platformIssueQueue)
