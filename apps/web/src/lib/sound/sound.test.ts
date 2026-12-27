@@ -321,6 +321,19 @@ describe('loading music', () => {
     expect(ctx.sources.at(-1)!.start).toHaveBeenCalled();
   });
 
+  it("asks for the start of the game's track only, and plays a whole answer without a second fetch", async () => {
+    const { sound, ctx } = await loadSound();
+    sound.unlock();
+    await flush();
+    fetchMock.mockClear();
+    const path = '/api/v1/artifacts/media/d/cellar/b1/media/loading.mp3';
+
+    sound.set('loading', 0, path);
+
+    await vi.waitFor(() => expect(ctx.sources.some((s) => s.loop)).toBe(true));
+    expect(fetchMock.mock.calls).toEqual([[path, expect.objectContaining({ headers: { Range: 'bytes=0-98303' } })]]);
+  });
+
   it('plays the title music, loop points and all, for a game without its own track', async () => {
     window.history.replaceState(null, '', '/g/blobs');
     const { sound, ctx } = await loadSound();

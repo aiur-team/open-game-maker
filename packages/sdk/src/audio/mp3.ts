@@ -17,7 +17,7 @@ const KBPS_2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
 /** Every decoder's own delay, by the convention the Info tag is written for. */
 const DECODER_DELAY = 529;
 
-interface Frame {
+export interface Frame {
   mpeg1: boolean;
   sampleRate: number;
   channels: number;
@@ -51,42 +51,79 @@ function skipId3(bytes: Uint8Array): number {
   return size + 10 + (bytes[5]! & 0x10 ? 10 : 0);
 }
 
-/** Null for anything but a clean MP3 with one format from its first frame to its last: decode that whole. */
-export function indexMp3(data: ArrayBuffer): Mp3Index | null {
-  const bytes = new Uint8Array(data);
-  let at = skipId3(bytes);
+/** What the first frame and its tag say, before the other frames are read. */
+export interface Mp3Head {
+  first: Frame;
+  samplesPerFrame: number;
+  /** Byte offset of the first audio frame. */
+  audio: number;
+  delay: number;
+  padding: number;
+  /** Audio frames and bytes from the tag on, as the tag counts them: 0 when it does not say. */
+  frames: number;
+  size: number;
+}
+
+export function mp3Head(bytes: Uint8Array): Mp3Head | null {
+  const at = skipId3(bytes);
   const first = frameAt(bytes, at);
   if (!first) return null;
-  const { mpeg1, sampleRate, channels } = first;
-  const samplesPerFrame = mpeg1 ? 1152 : 576;
+  const { mpeg1, channels } = first;
+  const head = { first, samplesPerFrame: mpeg1 ? 1152 : 576, audio: at, delay: 0, padding: 0, frames: 0, size: 0 };
 
   // The first frame can be a silent one that carries the tag with the encoder's delay and padding.
   const tag = at + 4 + (mpeg1 ? (channels === 1 ? 17 : 32) : channels === 1 ? 9 : 17);
-  let delay = 0;
-  let padding = 0;
   if (['Xing', 'Info'].includes(ascii(bytes, tag, 4))) {
     const flags = bytes[tag + 7]!;
+    const count = (from: number) => new DataView(bytes.buffer, bytes.byteOffset + from, 4).getUint32(0);
+    if (flags & 1 && tag + 12 <= bytes.length) head.frames = count(tag + 8);
+    const sizeAt = tag + 8 + (flags & 1 ? 4 : 0);
+    if (flags & 2 && sizeAt + 4 <= bytes.length) head.size = at + count(sizeAt);
     const lame = tag + 8 + (flags & 1 ? 4 : 0) + (flags & 2 ? 4 : 0) + (flags & 4 ? 100 : 0) + (flags & 8 ? 4 : 0);
     if (/^La[mv]/iu.test(ascii(bytes, lame, 3))) {
       const packed = (bytes[lame + 21]! << 16) | (bytes[lame + 22]! << 8) | bytes[lame + 23]!;
-      delay = packed >> 12;
-      padding = packed & 0xfff;
+      head.delay = packed >> 12;
+      head.padding = packed & 0xfff;
     }
-    at += first.bytes;
+    head.audio += first.bytes;
   }
+  return head;
+}
 
+/** Where `frames` whole frames of audio put the music. */
+export function mp3Music({ samplesPerFrame, delay, padding }: Mp3Head, frames: number) {
+  return {
+    start: delay ? delay + DECODER_DELAY : 0,
+    length: frames * samplesPerFrame - (delay ? delay + padding : 0),
+  };
+}
+
+/** The frame at `at` when all of it is there. Null when it is not, and false when its format differs from the first. */
+export function wholeFrameAt(bytes: Uint8Array, at: number, { sampleRate, channels }: Frame): Frame | null | false {
+  const frame = frameAt(bytes, at);
+  if (!frame || at + frame.bytes > bytes.length) return null;
+  return frame.sampleRate === sampleRate && frame.channels === channels && frame;
+}
+
+/** Null for anything but a clean MP3 with one format from its first frame to its last: decode that whole. */
+export function indexMp3(data: ArrayBuffer): Mp3Index | null {
+  const bytes = new Uint8Array(data);
+  const head = mp3Head(bytes);
+  if (!head) return null;
+  const { first, samplesPerFrame } = head;
+  const { sampleRate, channels } = first;
+  let at = head.audio;
   const offsets: number[] = [at];
   while (at < bytes.length) {
-    const frame = frameAt(bytes, at);
-    if (!frame || at + frame.bytes > bytes.length) break;
-    if (frame.sampleRate !== sampleRate || frame.channels !== channels) return null;
+    const frame = wholeFrameAt(bytes, at, first);
+    if (frame === false) return null;
+    if (!frame) break;
     at += frame.bytes;
     offsets.push(at);
   }
   // What follows the last frame is a tag of a few hundred bytes. More means that the index lost its way.
   if (offsets.length < 2 || (bytes.length - at > 4096 && ascii(bytes, at, 4) !== 'APET')) return null;
-  const start = delay ? delay + DECODER_DELAY : 0;
-  const length = (offsets.length - 1) * samplesPerFrame - (delay ? delay + padding : 0);
-  if (length <= 0) return null;
-  return { sampleRate, channels, samplesPerFrame, offsets: Uint32Array.from(offsets), start, length };
+  const music = mp3Music(head, offsets.length - 1);
+  if (music.length <= 0) return null;
+  return { sampleRate, channels, samplesPerFrame, offsets: Uint32Array.from(offsets), ...music };
 }

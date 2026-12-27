@@ -44,20 +44,38 @@ export function streamStartTime(context: BaseAudioContext): number {
   return context.currentTime + (mirrored ? MIRRORED_START_LEAD : START_LEAD);
 }
 
+/** The bytes of a track: all of them, or a file that is still being fetched (ranged.ts). */
+export interface Mp3Bytes {
+  /** `offsets` has a place for every frame of the track, filled as far as `ready` has read. */
+  readonly index: Mp3Index;
+  readonly bytes: Uint8Array;
+  /**
+   * Resolves once the frames before `frame` are in `bytes`. A file that turns out not to be one to cut resolves with the
+   * whole of it, decoded.
+   */
+  ready?(frame: number, context: BaseAudioContext, signal?: AbortSignal): Promise<AudioBuffer | undefined>;
+}
+
 export class MusicStream {
   readonly duration: number;
 
-  private constructor(
-    private readonly bytes: ArrayBuffer,
-    private readonly index: Mp3Index,
-  ) {
-    this.duration = index.length / index.sampleRate;
+  private constructor(private readonly source: Mp3Bytes) {
+    this.duration = source.index.length / source.index.sampleRate;
   }
 
   /** Null when the track is short or is not an MP3 that can be cut: decode it whole. */
   static open(bytes: ArrayBuffer): MusicStream | null {
     const index = indexMp3(bytes);
-    return index && index.length / index.sampleRate >= MIN_SECONDS ? new MusicStream(bytes, index) : null;
+    return index && MusicStream.streams(index) ? new MusicStream({ index, bytes: new Uint8Array(bytes) }) : null;
+  }
+
+  /** Whether a track is long enough to be worth streaming. */
+  static streams({ length, sampleRate }: Pick<Mp3Index, 'length' | 'sampleRate'>): boolean {
+    return length / sampleRate >= MIN_SECONDS;
+  }
+
+  static from(source: Mp3Bytes): MusicStream {
+    return new MusicStream(source);
   }
 
   /** Decode the first piece, so that the start can be timed. Rejects when the browser cannot decode it. */
@@ -68,8 +86,13 @@ export class MusicStream {
   }
 
   /** Samples `from` to `to` of the track at the context's rate, in new arrays. */
-  async decode(context: BaseAudioContext, from: number, to: number): Promise<Float32Array<ArrayBuffer>[]> {
-    const { sampleRate, samplesPerFrame, offsets, start } = this.index;
+  async decode(
+    context: BaseAudioContext,
+    from: number,
+    to: number,
+    signal?: AbortSignal,
+  ): Promise<Float32Array<ArrayBuffer>[]> {
+    const { sampleRate, samplesPerFrame, offsets, start } = this.source.index;
     const ratio = context.sampleRate / sampleRate;
     const frames = offsets.length - 1;
     // Each piece is resampled on its own, from its first frame. Pieces share one sample grid only if they begin a whole
@@ -79,19 +102,25 @@ export class MusicStream {
     const lead = Math.floor((start + from / ratio) / samplesPerFrame) - LEAD_FRAMES;
     const first = Math.max(0, Math.floor(lead / grid) * grid);
     const last = Math.min(frames, Math.ceil((start + to / ratio) / samplesPerFrame) + TAIL_FRAMES);
-    const decoded = await context.decodeAudioData(this.bytes.slice(offsets[first]!, offsets[last]!));
+    const whole = await this.source.ready?.(last, context, signal);
+    if (whole) return cut(whole, from, to - from);
+    const decoded = await context.decodeAudioData(this.source.bytes.slice(offsets[first]!, offsets[last]!).buffer);
     // Counted from the start, every piece rounds alike. A decoder may drop the first frames, whose predecessors are
     // missing: then count from the end, as the two counts differ by whole frames rather than a rounding.
     const fromStart = Math.round((start - first * samplesPerFrame) * ratio + from);
     const fromEnd = Math.round(decoded.length - (last * samplesPerFrame - start) * ratio + from);
-    const skip = Math.abs(fromStart - fromEnd) <= 1 ? fromStart : fromEnd;
-    return Array.from({ length: decoded.numberOfChannels }, (_, channel) => {
-      const samples = new Float32Array(to - from);
-      const begin = Math.max(0, skip);
-      samples.set(decoded.getChannelData(channel).subarray(begin, skip + to - from), begin - skip);
-      return samples;
-    });
+    return cut(decoded, Math.abs(fromStart - fromEnd) <= 1 ? fromStart : fromEnd, to - from);
   }
+}
+
+/** `length` samples of every channel from `skip` on, silent where the buffer has none. */
+function cut(decoded: AudioBuffer, skip: number, length: number): Float32Array<ArrayBuffer>[] {
+  return Array.from({ length: decoded.numberOfChannels }, (_, channel) => {
+    const samples = new Float32Array(length);
+    const begin = Math.max(0, skip);
+    samples.set(decoded.getChannelData(channel).subarray(begin, skip + length), begin - skip);
+    return samples;
+  });
 }
 
 interface Piece {
@@ -114,6 +143,8 @@ class Voice implements StreamVoice {
   private origin = 0;
   private scheduled = 0;
   private stopAt = Infinity;
+  /** Aborted by a stop: what is being fetched for this voice is not wanted any more. */
+  private readonly abort = new AbortController();
 
   constructor(
     private readonly stream: MusicStream,
@@ -143,7 +174,10 @@ class Voice implements StreamVoice {
   stop(at = 0): void {
     this.stopAt = Math.min(this.stopAt, at);
     for (const source of this.sources) source.stop(at);
-    if (at <= this.context.currentTime) clearTimeout(this.timer);
+    if (at <= this.context.currentTime) {
+      clearTimeout(this.timer);
+      this.abort.abort();
+    }
   }
 
   private onGrid(time: number): number {
@@ -157,7 +191,9 @@ class Voice implements StreamVoice {
   private async pump(): Promise<void> {
     while (this.end < this.stopAt && this.context.currentTime < this.stopAt) {
       if (this.end - this.context.currentTime <= AHEAD_SECONDS) {
-        const piece = await this.decode(PIECE_SECONDS).catch((error: unknown) => console.warn('audio stream', error));
+        const piece = await this.decode(PIECE_SECONDS).catch((error: unknown) => {
+          if (!this.abort.signal.aborted) console.warn('audio stream', error);
+        });
         if (this.context.currentTime >= this.stopAt) return;
         if (piece) {
           this.play(piece);
@@ -178,7 +214,7 @@ class Voice implements StreamVoice {
     const seam = Math.round(SEAM_SECONDS * this.rate);
     const edge = Math.round(EDGE_SECONDS * this.rate);
     const over = to < loopEnd ? seam : 0;
-    const channels = await this.stream.decode(this.context, from, to + over);
+    const channels = await this.stream.decode(this.context, from, to + over, this.abort.signal);
     for (const samples of channels) fade(samples, this.continues ? seam : edge, over || edge);
     const buffer = this.context.createBuffer(channels.length, to + over - from, this.rate);
     channels.forEach((samples, channel) => buffer.copyToChannel(samples, channel));

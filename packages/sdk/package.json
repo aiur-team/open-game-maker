@@ -40,6 +40,10 @@
       "types": "./dist/audio/stream.d.ts",
       "import": "./dist/audio/stream.js"
     },
+    "./audio-ranged": {
+      "types": "./dist/audio/ranged.d.ts",
+      "import": "./dist/audio/ranged.js"
+    },
     "./camera": {
       "types": "./dist/camera/index.d.ts",
       "import": "./dist/camera/index.js"

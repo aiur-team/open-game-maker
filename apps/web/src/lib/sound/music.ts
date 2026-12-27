@@ -1,3 +1,4 @@
+import { openRanged } from '@gm/sdk/audio-ranged';
 import { MusicStream } from '@gm/sdk/audio-stream';
 
 import { fetchApiResource } from '../api/origin';
@@ -38,16 +39,21 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<Sound | null> 
   const key = url ? name : `${dir}/${name}`;
   let file = files.get(key);
   if (!file) {
-    file = (url ? fetchApiResource(name) : fetch(`/art/${key}.mp3`))
-      .then((r) => {
-        if (!r.ok || !r.headers.get('content-type')?.toLowerCase().startsWith('audio/')) {
-          throw new MissingAssetError();
-        }
-        return r.arrayBuffer();
+    const get = async (init?: RequestInit) => {
+      const r = await (url ? fetchApiResource(name, init) : fetch(`/art/${key}.mp3`));
+      if (r.status !== 416 && (!r.ok || !r.headers.get('content-type')?.toLowerCase().startsWith('audio/'))) {
+        throw new MissingAssetError();
+      }
+      return r;
+    };
+    // A game's loading track plays while the game downloads, so a long one is fetched as it plays (#4416). The app's
+    // own tracks stay whole, for the service worker to keep.
+    file = (url && dir === 'music' ? openRanged(get) : Promise.resolve(null))
+      .then(async (opened): Promise<Sound> => {
+        if (opened instanceof MusicStream) return opened;
+        const b = opened ?? (await (await get()).arrayBuffer());
+        return (dir === 'music' ? MusicStream.open(b) : null) ?? (await ctx.decodeAudioData(b));
       })
-      .then(
-        async (b): Promise<Sound> => (dir === 'music' ? MusicStream.open(b) : null) ?? (await ctx.decodeAudioData(b)),
-      )
       .catch((e: unknown) => {
         if (dir === 'music' && licensedMusic.has(name) && e instanceof MissingAssetError) {
           if (!missingLicensedMusicLogged) {
@@ -120,14 +126,25 @@ async function playMusic(def: MusicDef | null, fade: number, request: number): P
   }
   let buf = await load('music', name);
   let loop: [number, number] | null = def.loop;
-  const usingFallback = !buf;
+  let usingFallback = !buf;
   if (!buf) {
     buf = await load('music', def.fallback);
     loop = null;
   }
   const offset = loop && introDone.has(name) ? loop[0] : 0;
-  const voice =
-    buf instanceof MusicStream ? await buf.prepare(ctx, { offset, ...(loop ? { loop } : {}) }).catch(() => null) : null;
+  const prepare = (sound: Sound | null) =>
+    sound instanceof MusicStream
+      ? sound.prepare(ctx, { offset, ...(loop ? { loop } : {}) }).catch(() => null)
+      : Promise.resolve(null);
+  let voice = await prepare(buf);
+  // A track still being fetched can fail here: play the fallback, and load the track again at the next ask.
+  if (!voice && buf instanceof MusicStream && !usingFallback) {
+    files.delete(name);
+    buf = await load('music', def.fallback);
+    loop = null;
+    usingFallback = true;
+    voice = await prepare(buf);
+  }
   if (generation !== request || !buf || (buf instanceof MusicStream && !voice)) return;
   const previous = track;
   const me: Track = (track = { name, g: node(soundtrack, 0) });
