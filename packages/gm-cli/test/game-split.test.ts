@@ -90,7 +90,9 @@ describe('the history of a game moved to its own repository', () => {
     const release = (args: string[]) => ({ ok: git.ok(args), out: git.ok(args) ? git.text(args) : '', err: '' });
     expect(collectReleaseNotes({ git: release, base, head, repoPath: '' })).toEqual([]);
   });
+});
 
+describe('what a move has to deal with first', () => {
   it('names every way out of the folder: imports, scripts, settings and links', () => {
     const { shared, env } = moved();
     symlinkSync('../../scripts', join(shared.dir, 'games/lantern/shared'));
