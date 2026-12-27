@@ -123,8 +123,26 @@ const fileHeaders = (cacheControl: string): Record<string, string> => ({
   'X-Content-Type-Options': 'nosniff',
 });
 
-async function serve(bucket: Bucket, key: string, head: boolean, headers: Record<string, string>): Promise<Response> {
-  const object = await bucket.get(key);
+/** Sets the length of what `object` holds, and its place in the file when the request asked for a part. */
+function setPart(headers: Headers, object: BucketObject, asked: boolean): 200 | 206 {
+  const offset = object.range?.offset ?? object.size - (object.range?.suffix ?? object.size);
+  const length = object.range?.length ?? object.size - offset;
+  headers.set('Content-Length', String(length));
+  if (!asked || !object.range) return 200;
+  headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`);
+  return 206;
+}
+
+/** `request`, when given, may ask for a part: a build's files are read in parts, its loading track as it plays (#4416). */
+async function serve(
+  bucket: Bucket,
+  key: string,
+  head: boolean,
+  headers: Record<string, string>,
+  request?: Request,
+): Promise<Response> {
+  const asked = !head && !!request?.headers.has('range');
+  const object = await bucket.get(key, asked ? { range: request!.headers } : undefined);
   if (!object) return refusal(404);
   const response = new Headers(headers);
   if (!response.has('Content-Type'))
@@ -132,9 +150,10 @@ async function serve(bucket: Bucket, key: string, head: boolean, headers: Record
   // By default Cloudflare puts scripts of its own into pages, and one changed byte fails the app's hash check.
   if (response.get('Content-Type')!.startsWith('text/html'))
     response.set('Cache-Control', `${headers['Cache-Control']}, no-transform`);
-  response.set('Content-Length', String(object.size));
+  if (request) response.set('Accept-Ranges', 'bytes');
+  const status = setPart(response, object, asked);
   if (head) await object.body.cancel();
-  return new Response(head ? null : object.body, { status: 200, headers: response });
+  return new Response(head ? null : object.body, { status, headers: response });
 }
 
 const CARD_CACHE = 'private, max-age=31536000, immutable';
@@ -188,13 +207,10 @@ async function serveCard(request: Request, env: Env, key: string, now: number, e
     ...cardHeaders(key, object),
     'Cache-Control': CARD_CACHE,
   });
-  const offset = object.range?.offset ?? object.size - (object.range?.suffix ?? object.size);
-  const length = object.range?.length ?? object.size - offset;
-  headers.set('Content-Length', String(length));
-  if (asked && object.range) headers.set('Content-Range', `bytes ${offset}-${offset + length - 1}/${object.size}`);
+  const status = setPart(headers, object, asked);
   const head = request.method === 'HEAD';
   if (head) await object.body.cancel();
-  return new Response(head ? null : object.body, { status: asked && object.range ? 206 : 200, headers });
+  return new Response(head ? null : object.body, { status, headers });
 }
 
 /**
@@ -229,7 +245,7 @@ export async function handle(
     return serve(env.BUCKET, ref.files, head, fileHeaders('no-store'));
   }
   if (!(await loadKeys(env.BUCKET, ref.files)).has(name)) return refusal(404);
-  return serve(env.BUCKET, name, head, fileHeaders('private, max-age=31536000, immutable'));
+  return serve(env.BUCKET, name, head, fileHeaders('private, max-age=31536000, immutable'), request);
 }
 
 export default {

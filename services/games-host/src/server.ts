@@ -631,7 +631,8 @@ async function serveFile(
     'Content-Type': mimeForPath(file),
     ...extraHeaders,
   });
-  if (mimeForPath(file) === 'video/mp4') {
+  // Safari plays a trailer only in parts, and the app reads a loading track in parts as it plays (#4416).
+  if (/^(?:video|audio)\//u.test(mimeForPath(file))) {
     headers.set('Accept-Ranges', 'bytes');
     const range = context.req.method === 'GET' ? context.req.header('Range') : undefined;
     const ifRange = context.req.header('If-Range');

@@ -35,16 +35,22 @@ let env: Env;
 /** Every object the Worker read. */
 const reads: string[] = [];
 
-/** An R2 binding over the directory store. */
+const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', mp3: 'audio/mpeg' };
+
+/** An R2 binding over the directory store, which answers a `bytes=` range with that part, as R2 does. */
 const bucket: Bucket = {
-  async get(key) {
+  async get(key, options) {
     reads.push(key);
     const bytes = await readFile(join(root, key)).catch(() => null);
     if (!bytes) return null;
+    const asked = /^bytes=(\d*)-(\d*)$/u.exec(options?.range?.get('range') ?? '');
+    const offset = !asked ? 0 : asked[1] ? Number(asked[1]) : bytes.length - Number(asked[2]);
+    const end = asked?.[1] && asked[2] ? Math.min(Number(asked[2]), bytes.length - 1) : bytes.length - 1;
     return {
-      body: new Blob([bytes]).stream(),
+      body: new Blob([bytes.subarray(offset, end + 1)]).stream(),
       size: bytes.length,
-      httpMetadata: { contentType: key.endsWith('.html') ? 'text/html; charset=utf-8' : 'image/png' },
+      ...(asked ? { range: { offset, length: end - offset + 1 } } : {}),
+      httpMetadata: { contentType: TYPES[key.split('.').pop()!] ?? 'image/png' },
       text: async () => bytes.toString('utf8'),
     };
   },
@@ -53,7 +59,7 @@ const bucket: Bucket = {
 /** Publishes a build whose files hold `text`, with a page of its own, and returns the names of its objects. */
 async function publishBuild(gameId: string, buildId: string, text: string, runtimeSource = RUNTIME) {
   const build = await mkdtemp(join(tmpdir(), 'games-cdn-build-'));
-  const files = { 'index.html': `<script>${text}</script>`, 'hero.png': text };
+  const files = { 'index.html': `<script>${text}</script>`, 'hero.png': text, 'media/track.mp3': `${text} track` };
   const entries = Object.entries(files).map(([path, body]) => ({
     url: path,
     sourcePath: path,
@@ -61,12 +67,18 @@ async function publishBuild(gameId: string, buildId: string, text: string, runti
     bytes: body.length,
   }));
   await mkdir(join(build, 'assets'));
+  await mkdir(join(build, 'media'));
   for (const [path, body] of Object.entries(files)) await writeFile(join(build, path), body);
   await writeFile(join(build, 'assets', 'cache-plan.json'), JSON.stringify({ version: 1, entries }));
   const { manifest } = await publishBuildObjects(store, build);
   const frameFiles = () => [];
   const ref = await publishFrameObjects(store, build, { gameId, buildId, manifest, runtimeSource, frameFiles });
-  return { ...ref, page: `${sha(files['index.html'])}.html`, hero: `${sha(text)}.png` };
+  return {
+    ...ref,
+    page: `${sha(files['index.html'])}.html`,
+    hero: `${sha(text)}.png`,
+    track: `${sha(files['media/track.mp3'])}.mp3`,
+  };
 }
 
 const get = (path: string, t?: string, method = 'GET', now = NOW) =>
@@ -129,6 +141,30 @@ describe('games Worker (#3324)', () => {
     await publishBuild('g_again', 'b1', 'x', 'var OGMFrameRuntime = 2;');
     expect(await page(NOW + 59)).toBe(before);
     expect(await page(NOW + 60)).toBe(frameObjects('var OGMFrameRuntime = 2;').entry.bytes.toString());
+  });
+
+  it('serves a build its audio in parts, and whole after a part (#4416)', async () => {
+    const path = `${ORIGIN}/g/g_private/b1/${secret.track}?t=${token('g_private')}`;
+    const ask = (range?: string) => handle(new Request(path, range ? { headers: { range } } : undefined), env, NOW);
+    const whole = 'private hero art track';
+    const part = await ask('bytes=8-11');
+    expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([
+      206,
+      `bytes 8-11/${whole.length}`,
+      'hero',
+    ]);
+    expect([part.headers.get('content-length'), part.headers.get('accept-ranges')]).toEqual(['4', 'bytes']);
+    expect(part.headers.get('content-type')).toBe('audio/mpeg');
+    expect(await (await ask('bytes=-5')).text()).toBe('track');
+    const full = await ask();
+    expect([full.status, full.headers.get('content-length'), await full.text()]).toEqual([200, '22', whole]);
+    // The entry and the file list are never cut.
+    const entry = await handle(
+      new Request(`${ORIGIN}/g/g_private/b1/index.html?t=${token('g_private')}`, { headers: { range: 'bytes=0-1' } }),
+      env,
+      NOW,
+    );
+    expect(entry.status).toBe(200);
   });
 });
 
@@ -293,6 +329,31 @@ describe('games Worker, pictures of a card (#3723)', () => {
     expect((await ask(pass(file, NOW - 1))).status).toBe(403);
     // The address that the edge keeps it under is no way in.
     for (const address of kept.keys()) expect((await handle(new Request(address), env, NOW, edge)).status).toBe(404);
+  });
+
+  it('keeps the whole file at the edge after a request for a part (#4416)', async () => {
+    const kept = new Map<string, Response>();
+    const work: Promise<unknown>[] = [];
+    const edge: Edge = {
+      cache: {
+        match: async (request) => kept.get((request as Request).url)?.clone(),
+        put: async (address, answer) => void kept.set(address as string, answer),
+      },
+      waitUntil: (task) => void work.push(task),
+    };
+    const ask = (range?: string) =>
+      handle(
+        new Request(`${ORIGIN}/card/${file}?t=${pass()}`, range ? { headers: { range } } : undefined),
+        env,
+        NOW,
+        edge,
+      );
+    const part = await ask('bytes=2-4');
+    expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([206, 'bytes 2-4/7', 'cov']);
+    await Promise.all(work);
+    expect([...kept.values()].map((answer) => answer.status)).toEqual([200]);
+    const full = await ask();
+    expect([full.status, full.headers.get('x-ogm-edge'), await full.text()]).toEqual([200, 'hit', 'a cover']);
   });
 
   it.each([
