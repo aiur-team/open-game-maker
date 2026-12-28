@@ -327,6 +327,64 @@ it('closes the ticket of a job that was being filed when Stop was pressed', asyn
   expect(job().state).toBe('cancelled');
 });
 
+// Filing can break after it began: the ticket is on GitHub, its job still says it is not filed.
+describe('stop after filing broke half way', () => {
+  function halfFiled(kind: 'feature' | 'new_game' = 'feature', tickets?: number[]) {
+    const made = setup('filed', tickets);
+    made.deps.registry.workRunner = made.runner;
+    made.deps.db.update(schema.jobs).set({ kind, state: 'admitted', aiurRepo: null, aiurIssueNumber: null }).run();
+    return made;
+  }
+
+  it.each(['feature', 'new_game'] as const)('closes every recorded ticket of a %s job', async (kind) => {
+    const { deps, runner, job } = halfFiled(kind, [142, 143]);
+    deps.db.update(schema.jobTickets).set({ capSetAt: at }).run();
+    expect((await post(app(deps), 'cancel')).status).toBe(200);
+    expect(runner.cancel.mock.calls.map(([ref]) => ref.issue)).toEqual([142, 143]);
+    expect(job()).toMatchObject({ state: 'cancelled', releasedAt: expect.any(String) });
+  });
+
+  it('ends the job when its ticket was already closed on GitHub', async () => {
+    const { deps, runner, job } = halfFiled();
+    deps.db.update(schema.jobTickets).set({ capSetAt: at }).run();
+    runner.cancel.mockImplementationOnce(async (ref: WorkRef, _reason: string, key: string) => ({
+      ...receiptFor(ref, key),
+      applied: false,
+    }));
+    expect((await post(app(deps), 'cancel')).status).toBe(200);
+    expect(job().state).toBe('cancelled');
+  });
+
+  it('closes a New Game planner that was made but never recorded, with its recorded request', async () => {
+    const { deps, runner, job } = halfFiled('new_game');
+    deps.db.update(schema.jobTickets).set({ key: 'new-game' }).run();
+    const findByMarkers = vi.fn(async (_repo: string, _job: string, key: string) =>
+      key === 'new-game-plan' ? { number: 143 } : null,
+    );
+    deps.registry.issueStateWriter = { findByMarkers, setStateLabel: vi.fn() };
+    expect((await post(app(deps), 'cancel')).status).toBe(200);
+    expect(runner.cancel.mock.calls.map(([ref]) => ref.issue)).toEqual([142, 143]);
+    expect(job().state).toBe('cancelled');
+  });
+
+  // GitHub made the ticket, but its answer got lost: only the marker in the ticket's text names the job.
+  it('closes a ticket that was made but never recorded, and keeps the job while GitHub cannot say', async () => {
+    const { deps, runner, job } = halfFiled();
+    deps.db.delete(schema.jobTickets).run();
+    const findByMarkers = vi.fn().mockRejectedValueOnce(new Error('github down')).mockResolvedValue({ number: 142 });
+    deps.registry.issueStateWriter = { findByMarkers, setStateLabel: vi.fn() };
+    const instance = app(deps);
+
+    expect((await post(instance, 'cancel')).status).toBe(503);
+    expect(job()).toMatchObject({ state: 'admitted', releasedAt: null });
+
+    expect((await post(instance, 'cancel')).status).toBe(200);
+    expect(findByMarkers).toHaveBeenLastCalledWith('owner/games', 'j_1', 't0');
+    expect(runner.cancel.mock.calls.map(([ref]) => ref)).toEqual([{ repo: 'owner/games', issue: 142 }]);
+    expect(job().state).toBe('cancelled');
+  });
+});
+
 it('settles the test-game planner when the plan completes without publishing a build', async () => {
   const { deps, set, poll, job } = setup('filed', [142, 143]);
   deps.db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
