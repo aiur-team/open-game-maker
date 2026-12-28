@@ -1,3 +1,4 @@
+import { arenaDeclares } from '@ogm/contracts/browser';
 import type { EditorLine, PlacementResult } from '@ogm/contracts/game';
 
 import type { HostBridge, ReadyPayload } from './bridge.js';
@@ -8,7 +9,7 @@ import type { HostBridge, ReadyPayload } from './bridge.js';
  */
 export function supportsOf(ready: ReadyPayload): ReadonlySet<string> {
   if (ready.editor) return new Set(ready.editor);
-  const { capabilities, editorPanels = [], editorCategories = [] } = ready.manifest;
+  const { capabilities } = ready.manifest;
   const old: Record<string, unknown> = {
     live: capabilities.includes('live-edit'),
     project: capabilities.includes('editor.project'),
@@ -18,7 +19,8 @@ export function supportsOf(ready: ReadyPayload): ReadonlySet<string> {
     'scene.try': ready.sceneTry,
     /* These were never announced: such a build answers a tap with nothing and refuses the others with a message. */
     pick: true,
-    arena: editorPanels.some(({ id }) => id === 'arena') || editorCategories.some(({ canvas }) => canvas === 'arena'),
+    /* Also a category that only tests cards, without a canvas. */
+    arena: arenaDeclares(ready.manifest) !== undefined,
     action: true,
   };
   return new Set(Object.keys(old).filter((name) => old[name]));

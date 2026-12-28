@@ -17,7 +17,8 @@ gm qa inputs <built game dir>                      # all of them, 5 to 15 minute
 gm qa inputs <built game dir> --only mouse,keyboard   # while fixing; never a pass
 ```
 
-Exit 0 is a pass, 1 a fault in the game, 75 a host that could not play it. `--out` holds a picture of the title, the
+Exit 0 is a pass, 1 a fault in the game, 75 a host that could not play it, or was too busy to start (load above 1.5 per
+core). `--out` holds a picture of the title, the
 started game, and the moment it failed.
 
 ## Say how the game starts
@@ -33,8 +34,7 @@ fails.
   button drawn on a canvas `hit:<name>`. `@x,y` (fractions of the canvas) only fits a picture that never changes its
   layout. `type:<name>` types where the game asks for text, `host:done` takes it. An on-screen control does not count:
   the game's own button has to answer.
-- `then`: the rest of the way into play, if there is one, such as a difficulty to choose. Every case has to arrive in play:
-  on the screen where the game asks for its `gameplay` controls (or a `gameplay-…` variant), never on a menu. It may use on-screen controls (`host:<action>`).
+- `then`: the rest of the way into play, if there is one, such as a difficulty to choose. Every case has to arrive in play: on a screen whose control set is neither the title's nor named like a menu (`menu`, `options`, `charselect`, …).
 - `keys` and `pad`: the same way in key codes and in button names (`south`, `down`, `start`, …). Left out, every step is
   Enter or `south`.
 
@@ -50,9 +50,15 @@ A screen in `screens` whose path has a `type:` step is opened too.
 
 ## An action without an on-screen button
 
-Every action in `inputs.actions` needs a stick or a button in some control set. One that only saves a player time names
-the on-screen action that does the same: `"shortcuts": { "slot1": "inventory" }`. The report repeats these pairs, because
-only a person can judge them.
+Every action in `inputs.actions` needs a stick or a button in some control set, unless it is only a second way to
+something a finger can reach anyway. Do not add a button for such a key; say what does the same:
+
+```json
+"shortcuts": { "slot1": "inventory", "newGame": "tap" }
+```
+
+`inventory` is an action with an on-screen control; `tap` is something on the game's own picture. The report repeats
+these pairs, because only a person can judge them.
 
 ## A game without a title
 

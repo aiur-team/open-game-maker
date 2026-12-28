@@ -2,10 +2,22 @@
  * The pure half of `gm qa inputs` (#4531): the ways of playing every release has to pass, what a manifest says about
  * them, and the verdict. The API signs what the runner found, so a change of the ways is a new version.
  */
+import { availableParallelism, loadavg } from 'node:os';
+
 import { gameInputSchema, gameStartSchema } from '@ogm/contracts/game';
 import { HOST_BUTTONS, type HostButton } from '@ogm/contracts/input';
 
 export const INPUT_CHECK_VERSION = 1;
+
+/** Above this load per core a check tells more about the host than about the game, and slows what else runs there. */
+const BUSY_PER_CORE = 1.5;
+/** Why no check should start on this host now, or undefined. */
+export function hostTooBusy(load = loadavg()[0] ?? 0, cores = availableParallelism()): string | undefined {
+  const limit = BUSY_PER_CORE * cores;
+  return load > limit
+    ? `the host is busy: load ${load.toFixed(0)}, a check starts below ${limit.toFixed(0)}`
+    : undefined;
+}
 export const INPUT_CHECK_RESULT = 'inputs.json';
 
 export type InputWay = 'touch' | 'mouse' | 'keyboard' | 'controller';
@@ -57,6 +69,8 @@ export type InputPlan = {
   text: string[][];
 };
 
+/** In `inputs.shortcuts`: the same thing is on the game's own picture, to be tapped. */
+const TAP = 'tap';
 const steps = (path: string) => path.split('>').map((step) => step.trim());
 const DIRECTIONS = ['up', 'down', 'left', 'right'];
 
@@ -100,11 +114,12 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
     problems.push('inputs.controls draws no on-screen control');
   const covered = onScreen(controls);
   plan.shortcuts = Object.entries(shortcuts).filter(([action]) => actions[action]);
-  const stands = (action: string) => covered.has(action) || covered.has(shortcuts[action] ?? '');
+  const stands = (action: string) =>
+    covered.has(action) || shortcuts[action] === TAP || covered.has(shortcuts[action] ?? '');
   const missing = Object.keys(actions).filter((action) => !stands(action));
   if (missing.length)
     problems.push(
-      `no on-screen control for ${missing.join(', ')}: add each to a control set, or name the on-screen action that does the same in inputs.shortcuts`,
+      `no on-screen control for ${missing.join(', ')}: add each to a control set, or say in inputs.shortcuts what does the same: another action, or "tap" for something on the picture`,
     );
   if (!Object.keys(actions).length) problems.push('inputs.actions names nothing that a player does');
 
@@ -157,6 +172,15 @@ export function blindSteps(plan: InputPlan, way: 'keyboard' | 'controller'): str
   const done = way === 'keyboard' ? 'Enter' : 'start';
   return (plan.tap ?? []).map((step) => (isText(step) ? step : step === 'host:done' ? done : confirm));
 }
+
+const MENU_SET = /menu|title|select|option|setting|pause|result|info|nam(?:e|ing)|dialog|difficulty|^none$/iu;
+
+/**
+ * Whether a screen with this control set is play. A new game often asks for a difficulty or a name first, with the
+ * title's own controls or with a set named for it, and moving a highlight there is not playing.
+ */
+export const isPlay = (set: string, title: string): boolean =>
+  /gameplay/iu.test(set) || (set !== title && !MENU_SET.test(set));
 
 /** Average brightness per cell of the picture (see `reach.ts`). */
 type Grid = readonly number[];

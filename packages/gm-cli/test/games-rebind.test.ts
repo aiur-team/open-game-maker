@@ -36,7 +36,8 @@ it('saves a read-only preview and applies only after verifying saved target deta
       if (!init?.body) return Response.json(from);
       const { apply, expectedTarget, ...plan } = JSON.parse(String(init.body));
       if (apply) expect(expectedTarget).toEqual({ daemonKey: 'new', daemon: to });
-      return Response.json({ slug: 'fixture', plan, daemonKey: 'new', daemon: to, applied: apply });
+      const access = apply ? {} : { repoAccess: 'denied' };
+      return Response.json({ slug: 'fixture', plan, daemonKey: 'new', daemon: to, applied: apply, ...access });
     });
     vi.stubGlobal('fetch', fetch);
     const out = vi.fn();
@@ -64,6 +65,8 @@ it('saves a read-only preview and applies only after verifying saved target deta
         apply: false,
       }),
     ).resolves.toBe(0);
+    // Said by the preview, before the game moves (#4549).
+    expect(ctx.err).toHaveBeenCalledWith(expect.stringContaining('cannot read the issues of example/new'));
     expect(fetch.mock.calls.map(([, options]) => options?.method)).toEqual(['GET', 'POST']);
     expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toMatchObject({
       gameId: 'g_fixture',

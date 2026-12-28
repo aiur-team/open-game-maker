@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   blindSteps,
+  hostTooBusy,
   INPUT_CASE_IDS,
   inputVerdict,
+  isPlay,
   leftTitle,
   planInputCheck,
   pressCounts,
@@ -74,6 +76,12 @@ describe('what a manifest has to say', () => {
     expect([plan.problems, plan.shortcuts]).toEqual([[], [['jump', 'confirm']]]);
   });
 
+  /* A key for something that is also on the picture needs no button: the creator wants few of them. */
+  it('takes a tap on the picture for a second way', () => {
+    const inputs = { ...good.inputs, actions: { ...good.inputs.actions, newGame: 'button' } };
+    expect(planInputCheck({ ...good, inputs: { ...inputs, shortcuts: { newGame: 'tap' } } }).problems).toEqual([]);
+  });
+
   /* Otherwise a game hides the button a finger lacks by calling it a shortcut. */
   it('takes a shortcut only for an action that has an on-screen control', () => {
     const inputs = { ...good.inputs, actions: { ...good.inputs.actions, jump: 'button', hit: 'button' } };
@@ -99,6 +107,24 @@ describe('what a manifest has to say', () => {
     expect(blindSteps(plan, 'keyboard')).toEqual(['Enter', 'type:Ann', 'Enter']);
     expect(blindSteps(plan, 'controller')).toEqual(['down', 'south']);
   });
+});
+
+it('starts no check on a host that is busy, and says so', () => {
+  expect(hostTooBusy(17, 12)).toBeUndefined();
+  expect(hostTooBusy(47, 12)).toBe('the host is busy: load 47, a check starts below 18');
+});
+
+it('knows play by its control set', () => {
+  /* A puzzle game has one set for a phone and others for a keyboard and a controller. */
+  for (const set of ['gameplay', 'gameplay-hold', 'legacy-gameplay', 'gamepad', 'walk'])
+    expect([set, isPlay(set, 'menu')]).toEqual([set, true]);
+  /* "Choose your difficulty" after New Game, with the title's own controls. */
+  expect(isPlay('menu', 'menu')).toBe(false);
+  expect(isPlay('list', 'list')).toBe(false);
+  for (const set of ['menu', 'charselect', 'options', 'none'])
+    expect([set, isPlay(set, 'title')]).toEqual([set, false]);
+  /* A game that never picks a set. */
+  expect(isPlay('gameplay', 'gameplay')).toBe(true);
 });
 
 it('counts a press only when it changes more than waiting does', () => {

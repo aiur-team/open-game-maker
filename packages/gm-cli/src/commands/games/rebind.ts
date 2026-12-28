@@ -14,6 +14,7 @@ import { parse } from 'yaml';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { hostEnv, request } from '../publish/index.js';
+import { repoUnreadable } from './register.js';
 
 const GAME_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
@@ -171,6 +172,8 @@ export const command: GmCommand = {
     );
     if (!result.success || result.data.slug !== slug || result.data.applied !== applying)
       throw new CommandError('invalid repository rebind receipt');
+    const { repo } = result.data.plan.target;
+    if (result.data.repoAccess) ctx.err(repoUnreadable(`${repo.owner}/${repo.name}`));
     if (ctx.json) printJson(ctx, result.data);
     else {
       const { expected, target } = result.data.plan;

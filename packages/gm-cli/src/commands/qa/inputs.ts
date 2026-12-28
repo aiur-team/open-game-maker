@@ -27,11 +27,17 @@ export const command: GmCommand = {
     for (const name of ['index.html', 'manifest.json', 'design/design.json'])
       if (!existsSync(resolve(dist, name)))
         throw new UsageError(`${args[0]} has no ${name}`, 'build the game, then gm qa inputs <game>/dist');
-    const { acquireSlot, INPUT_CASES, INPUT_CHECK_RESULT, inputVerdict } = await import('@ogm/gm-verify');
+    const { acquireSlot, hostTooBusy, INPUT_CASES, INPUT_CHECK_RESULT, inputVerdict } = await import('@ogm/gm-verify');
     const only = (flags.only as string | undefined)?.split(',').map((id) => id.trim());
     const unknown = only?.filter((id) => !INPUT_CASES.some((item) => item.id === id));
     if (unknown?.length)
       throw new UsageError(`--only: no such way: ${unknown.join(', ')}`, INPUT_CASES.map(({ id }) => id).join(','));
+
+    const busy = hostTooBusy();
+    if (busy) {
+      ctx.err(`not started: ${busy}`);
+      return EXIT.host;
+    }
 
     const out = resolve(ctx.cwd, flags.out as string);
     rejectSymlinkDirectories(out);
