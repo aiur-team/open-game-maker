@@ -81,15 +81,23 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<Sound | null> 
   const url = /^https?:\/\//u.test(name) || name.startsWith('/api/v1/artifacts/media/');
   const key = url ? name : `${dir}/${name}`;
   let file = files.get(key);
+  const appMusic = dir === 'music' && !url;
+  if (!file && appMusic && held > 0) return Promise.resolve(null);
   if (!file) {
+    const download = appMusic ? new AbortController() : undefined;
+    if (download) downloads.set(key, download);
     const decode = async (b: ArrayBuffer): Promise<Sound> =>
       (dir === 'music' ? MusicStream.open(b) : null) ?? (await ctx.decodeAudioData(b));
     file = (
       url && dir === 'music'
         ? trackFromUrl(name, decode)
-        : (url ? fetchApiResource(name) : fetch(`/art/${key}.mp3`)).then(audioBytes).then(decode)
+        : (url ? fetchApiResource(name) : fetch(`/art/${key}.mp3`, download && { signal: download.signal }))
+            .then(audioBytes)
+            .then(decode)
     ).catch((e: unknown) => {
-      if (dir === 'music' && licensedMusic.has(name) && e instanceof MissingAssetError) {
+      if (download?.signal.aborted) {
+        /* A game opened: `holdAppMusic` fetches it again once the game shows. */
+      } else if (dir === 'music' && licensedMusic.has(name) && e instanceof MissingAssetError) {
         if (!missingLicensedMusicLogged) {
           console.info('sound: licensed music unavailable; using built-in fallback');
           missingLicensedMusicLogged = true;
@@ -99,9 +107,40 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<Sound | null> 
       }
       return null;
     });
+    if (download) void file.finally(() => downloads.get(key) === download && downloads.delete(key));
     files.set(key, file);
   }
   return file;
+}
+
+/*
+ * While a game loads, the app's own music takes none of its bandwidth (#4516): on a slow line a 4 MB title track held a
+ * heavy game's first frame back by half a minute. A download in flight is cut, none begins, and music that has already
+ * arrived still plays. The game's own loading track is not the app's, and goes on.
+ */
+let held = 0;
+const downloads = new Map<string, AbortController>();
+const cut = new Set<string>();
+
+/** Hold the app's music downloads while a game loads. The returned release, at the game's first frame, lets them go. */
+export function holdAppMusic(): () => void {
+  held += 1;
+  for (const [key, download] of downloads) {
+    download.abort();
+    files.delete(key);
+    cut.add(key);
+  }
+  downloads.clear();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    held -= 1;
+    if (held > 0) return;
+    for (const key of cut) void load('music', key.slice('music/'.length));
+    cut.clear();
+    set(want, 0.8, loadingTrack);
+  };
 }
 
 // On the title screen both tracks are fetched early, so the first tap plays straight away: the title's own once the app

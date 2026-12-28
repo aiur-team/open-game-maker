@@ -4,7 +4,7 @@ import type { PlayerSettings } from '@ogm/contracts/browser';
 import { hostOwnsGameAudio, type GameFrameController, type GameFrameState } from '../../features/editor/frame';
 import { useCarriedMusic } from '../../features/editor/carried-music';
 import { loadSettings } from '../../features/editor/hud/settings';
-import { set as setMusic } from '../../lib/sound';
+import { holdAppMusic, set as setMusic } from '../../lib/sound';
 
 const LOADING_MUSIC_FADE_S = 1.2;
 /* Where the app plays the game's sound, a game that makes none on its first screen still lets the loading music go. */
@@ -60,6 +60,8 @@ export function useLoadingAudio({
   /* Until the game that plays in the editor shows, the editor's music goes on. */
   const editing = mode === 'edit' && !(editorPlaying && gameShown);
   const carried = useCarriedMusic();
+  /* A loading game has the line to itself: the app's own music downloads wait for its first frame (#4516). */
+  useEffect(() => (editing || gameShown ? undefined : holdAppMusic()), [editing, gameShown]);
   useEffect(() => {
     if (
       holdingList ||
