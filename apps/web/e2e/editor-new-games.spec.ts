@@ -159,6 +159,17 @@ for (const name of ['game-2d', 'game-3d'])
     await button('Play settings').tap();
     await expect(page.getByRole('slider', { name: 'Jump height', exact: true })).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Enemies still' })).toBeVisible();
+
+    if (name !== 'game-3d') return;
+    await button('Fold the play settings').tap();
+    await mode(page, 'Edit').tap();
+    await category(page, 'Level').tap();
+    await choose(page, 'Edit');
+    await expectForFinger(button('Play from here'));
+    await button('Play from here').tap();
+    await hand.tap(await stage(page, 0.62, 0.42));
+    await expect(button('Pause')).toBeVisible();
+    await expectPlayControlsFree(page);
   });
 
 test('a new game-multiplayer opens with play and chat', async ({ page }) => {
