@@ -4,6 +4,7 @@ import type { EditorLine, GameManifest } from '@ogm/contracts/game';
 import { declaresEditorAction, readEditor } from './editor-declarations.js';
 import { createEditorMoments } from './editor-moment.js';
 import type { SendEnvelope } from './host-api.js';
+import { neutralActions } from './neutral-actions.js';
 import type { GameMode, RuntimeImpl } from './runtime.js';
 import { createTestValues } from './test-values.js';
 
@@ -61,9 +62,13 @@ export function createEditorTools<D, S>(options: {
   }
 
   function setTime(active: RuntimeImpl<D, S>, rate: number, step?: number): void {
+    const stops = rate === 0 && active.clock.rate !== 0;
+    if (stops) active.discardPendingInput();
     active.clock.setRate(rate);
+    /* What is let go while it stands still is never heard. */
+    if (stops) active.releaseLocalActions(neutralActions(manifest));
     if (ownLoop) active.instance.setTime?.(rate, step);
-    else if (step) active.clock.stepHeld(step);
+    else if (step) active.stepHeld(step);
   }
 
   return {

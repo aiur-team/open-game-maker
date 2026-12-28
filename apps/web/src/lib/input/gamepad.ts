@@ -33,6 +33,7 @@ const subscribers = new Set<(f: GamepadSnapshot) => void>();
 const pads = new Map<number, PadState>();
 const startOwners = new Set<() => boolean>();
 let playMode = false;
+const freezes = new Set<symbol>();
 
 export function onFrame(cb: (f: GamepadSnapshot) => void): () => void {
   subscribers.add(cb);
@@ -41,6 +42,13 @@ export function onFrame(cb: (f: GamepadSnapshot) => void): () => void {
 
 export function setPlayMode(on: boolean): void {
   playMode = on;
+}
+
+/** The game hears no controller while it stands still, so until the answer is called the controller is the app's. */
+export function freezePlayMode(): () => void {
+  const freeze = Symbol('freeze');
+  freezes.add(freeze);
+  return () => void freezes.delete(freeze);
 }
 
 export function menuHandledStart(deviceIndex: number): boolean {
@@ -129,7 +137,8 @@ function poll(t: number, seedHeld = false): void {
       state.keyTargets.delete(index);
     }
     if (snapshot.captured || !pressed[START_BUTTON]) state.menuHandledStart = false;
-    if (!playMode) {
+    const gameHears = playMode && freezes.size === 0;
+    if (!gameHears) {
       const confirm = resolveConfirm(profileFor(pad.id ?? ''));
       for (const [i, down] of pressed.entries()) {
         const buttonKey =
@@ -159,7 +168,7 @@ function poll(t: number, seedHeld = false): void {
         } else if (ZONE_BUTTONS[i]) window.dispatchEvent(new CustomEvent(ZONE_EVENT, { detail: ZONE_BUTTONS[i] }));
       }
     }
-    if (playMode) state.held = {};
+    if (gameHears) state.held = {};
     else directions(snapshot, pressed, state, t, () => keyboardAction || padCaptured());
     state.buttons = pressed;
   }

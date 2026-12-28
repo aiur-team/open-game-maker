@@ -58,7 +58,7 @@ for (const [held, viewport] of [
     await expect(panel, 'folded until it is opened').toHaveCount(0);
     await button(page, 'Play settings').click();
     await expect(panel.getByRole('slider')).toHaveCount(1);
-    await expect(panel.getByRole('button')).toHaveText(['', 'Spawn', 'Clear all']);
+    await expect(panel.getByRole('button')).toHaveText(['', '', '¼', '½', '1', 'Spawn', 'Clear all']);
     const { run } = await arenaGame(page);
     const track = panel.getByRole('slider', { name: 'Hearts' });
     const at = await middle(track);
@@ -107,3 +107,50 @@ test('a game that names nothing for play looks as before', async ({ page }) => {
   await expect(mode(page, 'Play')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(page, 'Play settings')).toHaveCount(0);
 });
+
+for (const [held, viewport] of [
+  ['as the device is held', undefined],
+  ['on a phone held sideways', { width: 844, height: 390 }],
+] as const)
+  test(`a fight stands still, makes one step and goes on slowly, ${held}`, async ({ page }, { project }) => {
+    if (viewport) await page.setViewportSize(viewport);
+    await openArena(page, manifest);
+    const hand = await creator(page, project.name === 'phone');
+    await card(page, 'Goblin Scout').click();
+    await hand.tap(await cell(page, 2, 4));
+    await mode(page, 'Play').click();
+    const at = async () => (await arenaGame(page)).arena![0]!.position[0];
+    await expect.poll(at).toBeGreaterThan(2);
+
+    await hand.tap(await middle(button(page, 'Pause')));
+    await expect(button(page, 'Go on')).toBeVisible();
+    const still = async () => {
+      let last = NaN;
+      await expect.poll(async () => last === (last = await at())).toBe(true);
+      await page.waitForTimeout(500);
+      expect(await at(), 'nothing moves').toBe(last);
+      return last;
+    };
+    const stopped = await still();
+    /* The keys are the editor's while nothing hears them. */
+    const { keys } = await arenaGame(page);
+    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Play settings')).toBeFocused();
+    expect((await arenaGame(page)).keys).toEqual(keys);
+    await page.keyboard.press('Enter');
+
+    await hand.tap(await middle(button(page, 'One step')));
+    await expect.poll(at).toBeCloseTo(stopped + 0.02, 5);
+    await still();
+    await hand.tap(await middle(button(page, 'Quarter speed')));
+    await still();
+    await hand.tap(await middle(button(page, 'Go on')));
+    await expect.poll(at).toBeGreaterThan(stopped + 0.02);
+    const { rate } = await arenaGame(page);
+    expect(rate).toBe(0.25);
+
+    await mode(page, 'Edit').click();
+    await expect.poll(async () => (await arenaGame(page)).rate).toBe(1);
+    await mode(page, 'Play').click();
+    await expect(button(page, 'Full speed')).toHaveAttribute('aria-pressed', 'true');
+  });

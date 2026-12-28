@@ -13,6 +13,7 @@ import { loadAuthorized } from './authorize.js';
 import { active, messageBody } from './controls.js';
 import { findJobRow, isWorkBacked, type JobRow } from './repo.js';
 import { markTerminal } from './spend-cap.js';
+import { isTerminal } from './state.js';
 import { cancelBeforeFiling } from './unfiled-cancellation.js';
 
 const CANCEL_REASON = 'The creator stopped this request from the app.';
@@ -38,10 +39,14 @@ const lifecycle = (deps: AppDeps) => ({
   },
 });
 
-/** Stops a filed job: closes its live tickets, then ends the job. */
-function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<Job> {
+/**
+ * Stops a filed job: closes its live tickets, then ends the job. Nothing for a job that is not filed: one that is being
+ * filed is waited for, or its ticket would stay open with nobody to close it.
+ */
+function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<Job | undefined> {
   return withJobDispatchLock(jobId, async () => {
     const current = findJobRow(deps.db, jobId);
+    if (['queued', 'admitted'].includes(current.state) || !isWorkBacked(deps.db, current)) return undefined;
     if (!filedAndLive(deps, current)) throw new HttpError(409, 'job_not_active');
     let closedFirst = false;
     for (const ref of liveTickets(deps, current)) {
@@ -81,7 +86,12 @@ function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<J
  */
 export function stopFor(deps: AppDeps, row: JobRow): (() => Promise<Job>) | undefined {
   const runner = deps.registry.workRunner;
-  if (runner && filedAndLive(deps, row)) return () => cancelWork(deps, runner, row.id);
+  if (runner && filedAndLive(deps, row))
+    return async () => {
+      const job = await cancelWork(deps, runner, row.id);
+      if (!job) throw new HttpError(409, 'job_not_active');
+      return job;
+    };
   if (row.aiurIssueNumber !== null || !['queued', 'admitted'].includes(row.state)) return undefined;
   // One of a plan's tickets may already be open on GitHub without its job saying so; only the cancel route closes that.
   if (row.idempotencyKey?.startsWith('planner:')) return undefined;
@@ -102,8 +112,8 @@ export function createWorkRoutes(): Hono<ApiBindings> {
       const runner = deps.registry.workRunner;
       if (!runner) return next();
       const { row } = loadAuthorized(c, 'job.cancel');
-      if (!filedAndLive(deps, row)) return next();
-      const job = await cancelWork(deps, runner, row.id);
+      const job = isTerminal(row.state) ? undefined : await cancelWork(deps, runner, row.id);
+      if (!job) return next();
       return c.json(jobView(budgetAudience(c), { ...job, stage: 'cancelled', stageText: JOB_STAGE_WORDS.cancelled }));
     })
     .post('/:id/message', async (c, next) => {
