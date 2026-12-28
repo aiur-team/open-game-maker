@@ -6,7 +6,7 @@ export type PlayersVersion = {
   version?: string;
   /** `held`: somebody went back from it on the players' server. `here`: this game's versions stay on this server. */
   state: 'live' | 'saving' | 'retrying' | 'held' | 'here';
-  reason?: 'unreachable' | 'files' | 'refused';
+  reason?: 'unreachable' | 'files' | 'refused' | 'unknown_version';
 };
 
 type Status = { tone: 'done' | 'work' | 'wait'; label: string };
@@ -29,10 +29,12 @@ const PROBLEMS: Record<NonNullable<PlayersVersion['reason']>, string> = {
   unreachable: 'The players’ server doesn’t answer. Trying again.',
   files: 'Some files didn’t arrive. Trying again.',
   refused: 'The players’ server refused it. Trying again.',
+  unknown_version: 'Players have a version that is unknown here.',
 };
 
 /** Why players do not have the newest release yet. */
 export function playersProblem(players: PlayersVersion | undefined): string | undefined {
-  if (players?.state === 'held') return 'Players were put back to an earlier version.';
-  return players?.state === 'retrying' ? PROBLEMS[players.reason ?? 'refused'] : undefined;
+  if (players?.state === 'retrying') return PROBLEMS[players.reason ?? 'refused'];
+  if (players?.state !== 'held') return undefined;
+  return players.reason ? PROBLEMS[players.reason] : 'Players were put back to an earlier version.';
 }

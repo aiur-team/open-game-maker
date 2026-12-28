@@ -11,6 +11,7 @@ import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import { readChain, stableId } from '../design/store.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
+import { goesToProduction } from '../promotions/players.js';
 import type { CommitClient } from './commit-client.js';
 import { ReleaseError } from './errors.js';
 import {
@@ -32,7 +33,7 @@ import {
   requireReleaseCheck,
   skipSupersededCandidates,
 } from './release-check-store.js';
-import { requireReleaseArtifact, uploadReleaseArtifact } from './artifact.js';
+import { hasCachePlan, requireReleaseArtifact, uploadReleaseArtifact } from './artifact.js';
 import {
   releaseGateFlags,
   releasePolicyFields,
@@ -507,6 +508,8 @@ export async function rollback(
   if (build.status !== 'tested') throw new ReleaseError('not_tested', 409);
   /* Asked before main is written: without its files the version could not go live after that. */
   await requireReleaseArtifact(deps, build);
+  /* A build from before cache plans can't be sent to the server that players use. */
+  if (goesToProduction(deps, game.id) && !hasCachePlan(deps, build)) throw new ReleaseError('build_too_old', 409);
   /* Paid APIs may have been turned off, and the repo may have gone public, since the restored release was checked. */
   await requireReleasePolicy(deps, runtime, build, game).then(() => uploadReleaseArtifact(deps, build, true));
   const foldSha = snapshot.foldSha;

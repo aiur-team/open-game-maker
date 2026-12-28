@@ -33,6 +33,9 @@ export async function requireReleaseArtifact(
   }
 }
 
+export const hasCachePlan = (deps: AppDeps, { gameId, id }: { gameId: string; id: string }): boolean =>
+  existsSync(join(buildDir(deps.config.gamesRoot, gameId, id), 'assets', 'cache-plan.json'));
+
 /**
  * Put a version's files on the CDN before it becomes the live one (#3324). A new build is uploaded when it is made; an
  * older one that a maker, or a failed check, goes back to may never have been. The bytes come from this host, their
@@ -45,7 +48,7 @@ export async function uploadReleaseArtifact<T extends { gameId: string; id: stri
 ): Promise<T> {
   const directory = buildDir(deps.config.gamesRoot, build.gameId, build.id);
   // A build from before cache plans has no list of its files to upload; frames get it from the games host.
-  if (!existsSync(join(directory, 'assets', 'cache-plan.json'))) return build;
+  if (!hasCachePlan(deps, build)) return build;
   try {
     await uploadOrServeLocally(deps, directory, build.gameId, build.id, goingBack);
   } catch (error) {

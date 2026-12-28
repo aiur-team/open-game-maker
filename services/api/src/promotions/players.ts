@@ -10,7 +10,7 @@ import { FsBaseDocSource, type BaseDocSource } from '../design/base-doc.js';
 import { releaseCheck, releaseFailed } from '../releases/release-check-store.js';
 import { listReleases } from '../releases/release-response.js';
 import { readBundle } from './bundle.js';
-import { sendGameListing } from './listing.js';
+import { forgetSentListing, sendGameListing } from './listing.js';
 import { verifiedManifest } from './manifest.js';
 
 /*
@@ -20,7 +20,7 @@ import { verifiedManifest } from './manifest.js';
  * failure leaves players on the version before.
  */
 
-type Reason = 'unreachable' | 'files' | 'refused';
+type Reason = 'unreachable' | 'files' | 'refused' | 'unknown_version';
 /** Where the studio's live version of a game stands with players. `version` is the one they have, if that is known. */
 export type PlayersVersion = {
   version?: string;
@@ -76,6 +76,10 @@ function releaseForPlayers(deps: AppDeps, gameId: string) {
   return row.release;
 }
 
+/** Whether players get this game's versions from another server than this one. */
+export const goesToProduction = (deps: AppDeps, gameId: string): boolean =>
+  production(deps) !== undefined && mayUseCdn(deps.db, gameId, 'build');
+
 export function playersVersion(deps: AppDeps, gameId: string): PlayersVersion | undefined {
   if (!production(deps)) return undefined;
   const release = releaseForPlayers(deps, gameId);
@@ -117,11 +121,21 @@ async function upload(deps: AppDeps, gameId: string, buildId: string): Promise<s
   return sha;
 }
 
-/**
- * One look at one game. `asked`: an operator wants the studio's version there, also after production was put back to an
- * earlier one by hand.
- */
-async function bring(deps: AppDeps, source: BaseDocSource, state: Progress, gameId: string, asked: boolean) {
+/** Tells the operator once about a release, also after a restart. */
+async function report(deps: AppDeps, gameId: string, releaseId: string, text: string): Promise<void> {
+  const reported = { key: `promotion-reported:${gameId}`, value: releaseId };
+  const { appMeta } = schema;
+  if (deps.db.select().from(appMeta).where(eq(appMeta.key, reported.key)).get()?.value === releaseId) return;
+  deps.db
+    .insert(appMeta)
+    .values(reported)
+    .onConflictDoUpdate({ target: appMeta.key, set: { value: releaseId } })
+    .run();
+  await noteAttention(deps, `promotion: release ${releaseId} of ${gameId} ${text}`);
+}
+
+/** One look at one game. */
+async function bring(deps: AppDeps, source: BaseDocSource, state: Progress, gameId: string) {
   const release = releaseForPlayers(deps, gameId);
   if (!release || release.id !== state.releaseId) return;
   const history = await served(deps, gameId);
@@ -131,50 +145,61 @@ async function bring(deps: AppDeps, source: BaseDocSource, state: Progress, game
     state.status = { state: 'live', version };
     return;
   }
+  // Players have another version, so whatever goes wrong from here on, this one is not live.
+  if (state.status.state === 'live') state.status = { ...state.status, state: 'saving' };
   const here = listReleases(deps, gameId);
   const there = here.find((row) => row.version === version);
   // Players have a version that this studio never made: its database is a copy or an older one.
   const foreign = version !== undefined && !there;
   // The studio's version was there, and somebody went back from it with `gm promote`.
   const wentBack = there && there.seq < release.seq && history.some((row) => row.version === release.version);
-  if ((foreign || wentBack) && !asked) {
+  if (foreign || wentBack) {
     if (state.status.state !== 'held')
       deps.log({ event: 'promotion_held', gameId, version: release.version, serves: version });
-    state.status = { state: 'held', version };
+    state.status = { state: 'held', version, ...(foreign ? { reason: 'unknown_version' } : {}) };
+    if (foreign)
+      await report(deps, gameId, release.id, `is held: players have ${version}, which this studio does not know`);
     return;
   }
 
   const { buildId } = release;
+  // Another version went live, or the game went private, while this one was being prepared.
+  const moved = () => releaseForPlayers(deps, gameId)?.id !== release.id;
   const send = async (manifestSha: string) => {
     const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get()!;
     const bundle = await readBundle(deps, source, game, release.version);
-    // Another version went live, or the game went private, while this one was being prepared.
-    if (releaseForPlayers(deps, gameId)?.id !== release.id) return false;
+    if (moved()) return false;
     const { changelog } = here.find((row) => row.id === release.id)!;
     const notes = [changelog.summary, ...changelog.items.map(({ text }) => `- ${text}`)].filter(Boolean).join('\n');
     const body = {
       ...{ gameId, version: release.version, manifestSha, bundle, notes: notes.slice(0, 4000) },
       idempotencyKey: `${gameId}:${release.version}:${manifestSha}`,
     };
-    await ask(deps, '/internal/promotions', { method: 'POST', body: JSON.stringify(body) });
+    try {
+      await ask(deps, '/internal/promotions', { method: 'POST', body: JSON.stringify(body) });
+    } finally {
+      // The bundle carries the game's settings along, and an answer that is lost may still have been a yes. A change made
+      // meanwhile, such as going private, has to be sent after it.
+      forgetSentListing(deps);
+    }
     return true;
   };
+  const uploadAndSend = async () => !moved() && send(await upload(deps, gameId, buildId));
   const manifestSha = verifiedManifest(deps.config.gamesRoot, gameId, buildId);
-  const sent = await send(manifestSha ?? (await upload(deps, gameId, buildId))).catch(async (error: unknown) => {
+  const sent = await (manifestSha ? send(manifestSha) : uploadAndSend()).catch(async (error: unknown) => {
     // The store failed when the version was released, or cleaned the files up since.
     if (!(error instanceof NotPromoted) || error.reason !== 'files' || !manifestSha) throw error;
-    return send(await upload(deps, gameId, buildId));
+    return uploadAndSend();
   });
   if (!sent) return;
   deps.log({ event: 'version_promoted', gameId, version: release.version });
   state.status = { state: 'live', version: release.version };
-  // The bundle carried the game's settings along: send the newest ones after it, or a change made meanwhile is lost.
   await sendGameListing(deps).catch(() => undefined);
 }
 
-async function run(deps: AppDeps, source: BaseDocSource, state: Progress, gameId: string, asked: boolean) {
+async function run(deps: AppDeps, source: BaseDocSource, state: Progress, gameId: string) {
   try {
-    await bring(deps, source, state, gameId, asked);
+    await bring(deps, source, state, gameId);
     state.failures = 0;
     state.nextAt = Date.now() + RECHECK_MS;
   } catch (error) {
@@ -185,15 +210,12 @@ async function run(deps: AppDeps, source: BaseDocSource, state: Progress, gameId
     if (state.status.state !== 'live') state.status = { ...state.status, state: 'retrying', reason };
     state.nextAt = Date.now() + Math.min(RETRY_MS * 2 ** (state.failures - 1), LONGEST_RETRY_MS);
     deps.log({ event: 'promotion_failed', gameId, releaseId: state.releaseId, reason, detail });
-    if (state.failures === REPORT_AFTER && state.status.state !== 'live')
-      await noteAttention(
-        deps,
-        `promotion: release ${state.releaseId} of ${gameId} has not reached players (${detail}); trying again`,
-      );
+    if (state.failures >= REPORT_AFTER && state.status.state !== 'live')
+      await report(deps, gameId, state.releaseId, `has not reached players (${detail}); trying again`);
   }
 }
 
-function start(deps: AppDeps, source: BaseDocSource, gameId: string, asked = false): Promise<void> {
+function start(deps: AppDeps, source: BaseDocSource, gameId: string, now = false): Promise<void> {
   const release = releaseForPlayers(deps, gameId);
   if (!release) return Promise.resolve();
   const games = progress.get(deps) ?? new Map<string, Progress>();
@@ -202,13 +224,13 @@ function start(deps: AppDeps, source: BaseDocSource, gameId: string, asked = fal
   // One at a time: production must never get an older version after a newer one.
   if (before?.running) return before.running;
   const moved = before?.releaseId !== release.id;
-  if (!asked && !moved && before!.nextAt > Date.now()) return Promise.resolve();
+  if (!now && !moved && before!.nextAt > Date.now()) return Promise.resolve();
   const { version } = before?.status ?? {};
   const state: Progress = moved
     ? { releaseId: release.id, status: { state: 'saving', ...(version ? { version } : {}) }, nextAt: 0, failures: 0 }
     : before!;
   games.set(gameId, state);
-  state.running = run(deps, source, state, gameId, asked).finally(() => {
+  state.running = run(deps, source, state, gameId).finally(() => {
     state.running = undefined;
   });
   return state.running;
@@ -218,7 +240,7 @@ function start(deps: AppDeps, source: BaseDocSource, gameId: string, asked = fal
 export async function promoteNow(deps: AppDeps, gameId: string): Promise<PlayersVersion | undefined> {
   if (!production(deps)) return undefined;
   const source = new FsBaseDocSource(deps.config.gamesRoot);
-  // What is running already may be about the version before, or may leave a version that was put back by hand.
+  // What is running already may be about the version before.
   await progress.get(deps)?.get(gameId)?.running;
   await start(deps, source, gameId, true);
   return playersVersion(deps, gameId);

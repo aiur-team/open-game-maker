@@ -19,6 +19,8 @@ type Players = { state: string; version?: string; reason?: string };
 
 const NOT_LIVE: Record<string, string> = {
   here: 'the versions of this game do not go to prod (private, coming soon, a test game, or no release that passed)',
+  held: 'prod was put back to an earlier version by hand; bring this one back with --version',
+  unknown_version: 'prod serves a version that this studio does not know; send this one with --version',
   unreachable: 'prod does not answer',
   files: 'its files are not on the CDN',
 };

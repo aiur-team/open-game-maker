@@ -77,6 +77,7 @@ export function releaseErrorMessage(error: unknown, fallback = 'Release failed')
       release_check_required: 'Being checked. Publish it again once the check has passed.',
       release_check_failed: 'This version failed its check, so it can’t go live.',
       artifact_missing: 'The files of this version are gone, so it can’t go live again.',
+      build_too_old: 'This version is too old to go live again.',
       commit_unavailable: LATER,
       rights_check_unavailable: LATER,
     };
