@@ -7,6 +7,7 @@ import {
   type OfferedStep,
   type Settable,
 } from '@ogm/contracts/browser';
+import { linkedChanges } from '@ogm/design-log/browser';
 
 import { controlContext } from '../control-context';
 
@@ -14,7 +15,7 @@ import { controlContext } from '../control-context';
 export type TurnChange = { change: readonly OfferedStep[]; changed?: readonly ChangedValue[] | null };
 
 /** One setting in the line under a reply. `from` is left out where only the new value matters. */
-export type LinePart = { label: string; from?: string; to: string; colour?: string };
+export type LinePart = { label: string; from?: string; to: string; colour?: string; tied?: true };
 export type ChangeLine =
   /** The game has it. `undo` while no later change stands in its way. */
   | { is: 'changed' | 'later'; parts: LinePart[] }
@@ -38,6 +39,10 @@ export const valuesNow = (controls: readonly ControlDecl[], doc: DesignDoc, ids:
     return control && valueOf(control, doc);
   });
 
+/** These values with every setting that the game declares to move along with them. */
+export const movedAlong = (controls: readonly ControlDecl[], doc: DesignDoc, values: readonly ChangedValue[]) =>
+  linkedChanges(controls, (id) => doc.globals[id], Object.fromEntries(values.map(({ control, to }) => [control, to])));
+
 /** What the change would do to this design. Nothing when a setting is gone or no longer takes the step. */
 export function planChange(
   change: readonly OfferedStep[],
@@ -50,7 +55,17 @@ export function planChange(
     const to = control && nextValue(control.widget, from, step);
     return from === undefined || to === undefined ? [] : [{ control: step.control, from, to }];
   });
-  return plan.length === change.length && plan.length ? plan : undefined;
+  if (plan.length !== change.length || !plan.length) return undefined;
+  const linked = movedAlong(controls, doc, plan);
+  const isAsked = (id: string) => plan.some(({ control }) => control === id);
+  return [
+    // A setting stops where the last one it pushes has no room left.
+    ...plan.map((value) => ({ ...value, to: linked[value.control] as Settable })),
+    ...Object.entries(linked).flatMap(([id, to]): ChangedValue[] => {
+      const control = isAsked(id) ? undefined : find(controls, id);
+      return control ? [{ control: id, from: valueOf(control, doc) as Settable, to: to as Settable, tied: true }] : [];
+    }),
+  ];
 }
 
 /** Whether nobody has moved these settings since the message was sent. */
@@ -88,12 +103,12 @@ function partsOf(
   change: readonly OfferedStep[],
   controls: readonly ControlDecl[],
 ): LinePart[] {
-  return values.map(({ control: id, from, to }) => {
+  return values.map(({ control: id, from, to, tied }) => {
     const control = find(controls, id);
     const label = control?.label ?? change.find((step) => step.control === id)?.label ?? id;
-    if (typeof to !== 'number') return { label, to: said(control, to), colour: isColour(control, to) };
+    if (typeof to !== 'number') return { label, to: said(control, to), colour: isColour(control, to), tied };
     const unit = control?.widget.kind === 'slider' && control.widget.unit ? ` ${control.widget.unit}` : '';
-    return { label, from: said(control, from), to: `${said(control, to)}${unit}` };
+    return { label, from: said(control, from), to: `${said(control, to)}${unit}`, tied };
   });
 }
 const isColour = (control: ControlDecl | undefined, value: Settable) =>

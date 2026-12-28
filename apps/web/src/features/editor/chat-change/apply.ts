@@ -5,7 +5,7 @@ import type { EditorSessionState } from '../session';
 import { isLocal } from '../session-history';
 import type { EditStep } from '../session-steps';
 import { createIntent, type EditorIntent } from '../transactions';
-import { isUnmoved, planChange, valuesNow } from './decide';
+import { isUnmoved, movedAlong, planChange, valuesNow } from './decide';
 
 /** The open editor, as the chat uses it: the person's own session, with their checks, their lease and their Undo. */
 export type ChangeEditor = { controls: readonly ControlDecl[]; sessionStore: StoreApi<EditorSessionState> };
@@ -13,6 +13,9 @@ export type ChangeEditor = { controls: readonly ControlDecl[]; sessionStore: Sto
 const set = ({ control, to }: { control: string; to: unknown }): EditorCommand => ({
   ...{ op: 'set', control, targets: 'global', value: to },
 });
+/** With what moves along: also a list that a count makes longer, which no line shows. */
+const setAll = (controls: readonly ControlDecl[], doc: DesignDoc, values: readonly ChangedValue[]) =>
+  Object.entries(movedAlong(controls, doc, values)).map(([control, to]) => set({ control, to }));
 const holds = ({ controls, sessionStore }: ChangeEditor, values: readonly ChangedValue[], end: 'from' | 'to') => {
   const now = valuesNow(controls, sessionStore.getState().doc, values);
   return values.every((value, index) => now[index] === value[end]);
@@ -32,7 +35,8 @@ export async function applyChange(
   const make = (doc: DesignDoc): EditorIntent | undefined => {
     if (!pressed && !isUnmoved(change, controls, doc)) return undefined;
     plan = planChange(change, controls, doc);
-    const commands = plan?.filter(({ from, to }) => from !== to).map(set) ?? [];
+    const moved = plan?.filter(({ from, to }) => from !== to) ?? [];
+    const commands = moved.length ? setAll(controls, doc, moved) : [];
     return commands.length ? createIntent(doc, commands, `Changed ${labels(editor, plan!)}`) : undefined;
   };
   await sessionStore.getState().edit?.(make);
@@ -51,11 +55,11 @@ function stepOf(controls: readonly ControlDecl[], steps: readonly EditStep[], va
       !isLocal(entry) &&
       entry.beforeDoc !== undefined &&
       valuesNow(controls, entry.beforeDoc, moved).every((value, index) => value === moved[index]!.from) &&
-      entry.commands.length === moved.length &&
-      moved.every(({ control, to }, index) => {
-        const command = entry.commands[index]!;
-        return command.op === 'set' && command.control === control && command.value === to;
-      }),
+      moved.every(({ control, to }) =>
+        entry.commands.some(
+          (command) => command.op === 'set' && command.control === control && command.value === to,
+        ),
+      ),
   );
 }
 

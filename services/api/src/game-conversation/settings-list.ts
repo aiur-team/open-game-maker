@@ -77,12 +77,20 @@ export function settingsLines(settings: readonly ChatSetting[]): string[] {
   );
 }
 
+/** The model fills in what it leaves out, now and then: `"times": null`, `"add": false`. */
+const withoutBlanks = (step: unknown): unknown =>
+  typeof step === 'object' && step !== null
+    ? Object.fromEntries(
+        Object.entries(step).filter(([key, value]) => value !== null && !(value === false && key !== 'to')),
+      )
+    : step;
+
 /**
  * The steps of the model's answer, when each of them is one the listed settings can take. Otherwise none, also where only
  * one of them is wrong: half of a wish would look like all of it.
  */
 export function fitChange(settings: readonly ChatSetting[], wanted: unknown): OfferedStep[] {
-  const { data = [] } = ChatChange.safeParse(wanted);
+  const { data = [] } = ChatChange.safeParse(Array.isArray(wanted) ? wanted.map(withoutBlanks) : wanted);
   const steps = data.flatMap((step) => {
     const setting = settings.find(({ control }) => control.id === step.control);
     if (!setting || nextValue(setting.control.widget, setting.now, step) === undefined) return [];

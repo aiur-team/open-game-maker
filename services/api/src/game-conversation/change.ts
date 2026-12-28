@@ -1,4 +1,4 @@
-import { ChangedValue, type EditorContext, type OfferedStep } from '@ogm/contracts';
+import { ChangedValue, MAX_CHANGED, type EditorContext, type OfferedStep } from '@ogm/contracts';
 import { z } from 'zod';
 
 import type { AppDeps } from '../app/types.js';
@@ -9,16 +9,20 @@ import type { Turn } from './store.js';
 
 /** What the page did with a turn's change, or the creator's press on "Make it a task". */
 export const changeReport = z.union([
-  z.strictObject({ changed: z.array(ChangedValue).min(1).max(5) }),
+  z.strictObject({ changed: z.array(ChangedValue).min(1).max(MAX_CHANGED) }),
   z.strictObject({ task: z.literal(true) }),
 ]);
 
 const offered = ({ changeJson }: Turn) => JSON.parse(changeJson ?? '[]') as OfferedStep[];
 
-/** Whether a page reports on the settings this turn changes, and on nothing else. */
+/** Whether a page reports on the settings this turn changes, and on nothing else but what they moved along. */
 export function reportsOn(turn: Turn, changed: readonly ChangedValue[]): boolean {
   const steps = offered(turn);
-  return steps.length === changed.length && steps.every(({ control }, index) => changed[index]!.control === control);
+  return (
+    steps.length > 0 &&
+    steps.every(({ control }, index) => changed[index]?.control === control) &&
+    changed.slice(steps.length).every(({ tied }) => tied)
+  );
 }
 
 /** The settings this message may change. A design that cannot be read leaves the chat as it was: all is work. */
