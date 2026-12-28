@@ -1,6 +1,6 @@
 import type { GameManifest, HostApi } from '@ogm/contracts';
 
-import { bootExternalGame, type ExternalGameOptions } from '../../external/boot.js';
+import { bootExternalGame, type ExternalGameAdapter, type ExternalGameOptions } from '../../external/boot.js';
 import { connectExternalPointer, createDomPointerSink } from '../../external/pointer.js';
 import { createDomTouchSink } from '../../external/touch.js';
 import { fitFrame } from '../../shim-core/web/fit.js';
@@ -9,6 +9,7 @@ import { emscriptenAdapter, createEmscriptenGameAdapter } from '../index.js';
 import type { EmscriptenPrebuiltConfigV1 } from '../config.js';
 import { bootEmscripten } from '../runtime.js';
 import { lovePointerMarker } from './config.js';
+import { createLoveEditor, type LoveDesign } from './design.js';
 import { trackLoveControls } from './controls.js';
 import { isPress } from '../prebuilt-keys.js';
 import { listenLoveRequests, type LoveTextInput } from './messages.js';
@@ -22,6 +23,23 @@ function hostArea({ fit, minLogical }: GameManifest['presentation']) {
     false,
     fit === 'fixed' ? { width: minLogical.w, height: minLogical.h } : frame,
   );
+}
+
+/** The host's pointer and, for a set that takes them, its touches. */
+function connectPointer(
+  runtime: Parameters<typeof connectExternalPointer>[0],
+  canvas: HTMLCanvasElement,
+  presentation: GameManifest['presentation'],
+  controls: Parameters<typeof connectExternalPointer>[1]['controls'],
+  hasTouch: boolean,
+) {
+  const area = () => hostArea(presentation);
+  return connectExternalPointer(runtime, {
+    controls,
+    disableNativeReaders: () => () => {},
+    receive: createDomPointerSink(canvas, 'mouse', area),
+    ...(hasTouch ? { receiveTouch: createDomTouchSink(canvas, area) } : {}),
+  });
 }
 
 /** What the game's own requests reach while it runs, and whether it is taking text. */
@@ -48,12 +66,14 @@ function listenRequests(
 }
 
 /** Boot a staged LÖVE game with the shared external lifecycle and pointer transport. */
-export async function bootLoveGame(options: {
+export async function bootLoveGame<D = never>(options: {
   config: EmscriptenPrebuiltConfigV1;
   manifest: GameManifest;
   build: ExternalGameOptions['build'];
   hostOrigin?: string;
   textInput?: LoveTextInput;
+  /** The controls and editor buttons that reach the game through `love.ogm`. */
+  design?: LoveDesign<D>;
 }) {
   const { config } = options;
   const canvas = document.getElementById(config.canvasId);
@@ -68,6 +88,7 @@ export async function bootLoveGame(options: {
   const link: LoveHostLink = { typing: false };
   let entryHost: (() => HostApi['textEntry']) | undefined;
   let usesPad = false;
+  const design = options.design && createLoveEditor(manifest, options.design);
   const adapter = createEmscriptenGameAdapter(config, manifest, (raw, host, bootOptions) =>
     bootEmscripten(raw, host, {
       ...bootOptions,
@@ -75,8 +96,11 @@ export async function bootLoveGame(options: {
       onTextInputActive: loveControls.setTextInputActive,
       hostTextEntry: () => entryHost?.(),
       usesPad: () => usesPad,
+      ...(design ? { onModuleReady: design.ready } : {}),
     }),
   );
+  const hosted = adapter as ExternalGameAdapter<D>;
+  if (design) hosted.editor = design.editor;
   adapter.input.types = (event) => link.typing && typedKey(event) !== undefined;
   const start = adapter.start;
   const dispose = adapter.dispose;
@@ -117,7 +141,7 @@ export async function bootLoveGame(options: {
   try {
     runtime = await bootExternalGame({
       manifest,
-      adapter,
+      adapter: hosted,
       build: options.build,
       ...(options.hostOrigin ? { hostOrigin: options.hostOrigin } : {}),
     });
@@ -127,15 +151,8 @@ export async function bootLoveGame(options: {
       for (const { actions, source } of frames)
         if (Object.values(actions).some(isPress)) usesPad = source === 'gamepad';
     });
-    if (hasPointer || hasTouch) {
-      const area = () => hostArea(manifest.presentation);
-      stopPointer = connectExternalPointer(runtime, {
-        controls: loveControls.pointer,
-        disableNativeReaders: () => () => {},
-        receive: createDomPointerSink(canvas, 'mouse', area),
-        ...(hasTouch ? { receiveTouch: createDomTouchSink(canvas, area) } : {}),
-      });
-    }
+    if (hasPointer || hasTouch)
+      stopPointer = connectPointer(runtime, canvas, manifest.presentation, loveControls.pointer, hasTouch);
     return runtime;
   } catch (error) {
     try {

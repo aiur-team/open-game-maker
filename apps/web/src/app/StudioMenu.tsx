@@ -50,7 +50,7 @@ import { readUpdates } from '../lib/notify/slice';
 import { useSession } from '../lib/api/session';
 import { getVolume, onChange, setMuted, setVolume, status } from '../lib/sound';
 import { useAdminMe } from '../routes/admin/api';
-import { requireAdmin } from '../routes/admin/guard';
+import { hasOwnerRights, requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
 import { useGameMenu, useMenuOnArrival } from './GameMenu';
@@ -171,7 +171,7 @@ export function StudioMenu() {
     );
     return () => setGlobalOpen(false);
   }, [isGameView, controls, location.search, open, setGlobalOpen]);
-  const ownedGames = actionPrincipal ? builds.games.filter((item) => item.ownerId === creatorId) : [];
+  const ownedGames = actionPrincipal ? builds.games.filter((item) => hasOwnerRights(item, creatorId)) : [];
   // In a game, builds, reviews and Commands are that game's only; the core's and other games' stay on the library.
   const trackedGames = gameId === undefined ? ownedGames : ownedGames.filter((item) => item.id === gameId);
   const {
@@ -182,7 +182,7 @@ export function StudioMenu() {
   } = useWorkers(trackedGames, undefined, reviewPrincipal);
   const workers = reviewPrincipal ? workerRows : [];
   const feeds = reviewPrincipal ? workerFeeds : [];
-  const readOnlyReviewGames = readOnlyGameIds(adminReviewGames.data?.games ?? [], creatorId, admin.data?.capability);
+  const readOnlyReviewGames = readOnlyGameIds(adminReviewGames.data?.games ?? [], admin.data?.capability);
   const reviewGames =
     admin.data?.capability === 'player' && !adminReviewGames.data ? [] : (adminReviewGames.data?.games ?? trackedGames);
   const taskFeed = useTasks(commandPrincipal, session?.session?.id);

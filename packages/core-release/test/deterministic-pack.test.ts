@@ -138,4 +138,14 @@ describe('packTarball', () => {
     const run = packWith(root, ['--format=pax'], ['package/link.json', 'package/package.json'], 6);
     await expect(packTarball({ dir: root, outDir: join(root, 'out'), run })).rejects.toThrow(/non-file entry/);
   });
+
+  it('refuses a staging directory inside a pnpm workspace, where pnpm adds the root LICENSE', async () => {
+    const root = await fixture(0o755, 0o644);
+    const run = packWith(root, ['--format=pax'], ['package/package.json'], 6);
+    await writeFile(join(root, 'pnpm-workspace.yaml'), 'packages: []\n');
+    const dir = join(root, 'package');
+    await expect(packTarball({ dir, outDir: join(root, 'out'), run })).rejects.toThrow(/inside the pnpm workspace/);
+    await rm(join(root, 'pnpm-workspace.yaml'));
+    await expect(packTarball({ dir, outDir: join(root, 'out'), run })).resolves.toMatch(/\.tgz$/);
+  });
 });

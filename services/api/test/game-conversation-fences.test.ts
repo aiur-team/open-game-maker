@@ -34,11 +34,11 @@ async function setup(answer: (...args: never[]) => unknown) {
     { kind: 'user', userId: editor, platformRole: 'none', capability: 'creator', email: 'editor@example.test' },
   ]);
   const { app } = await makeApp(deps);
-  const send = (requestId: string, message: string, view?: unknown, signal?: AbortSignal) =>
+  const send = (requestId: string, message: string, context?: unknown, signal?: AbortSignal) =>
     app.request(editPath, {
       method: 'POST',
       headers: { ...asUser(editor), 'content-type': 'application/json' },
-      body: JSON.stringify({ requestId, message, ...(view ? { view } : {}) }),
+      body: JSON.stringify({ requestId, message, ...(context ? { context } : {}) }),
       ...(signal ? { signal } : {}),
     });
   const read = (after = 0) => app.request(`${editPath}&after=${after}`, { headers: asUser(editor) });
@@ -51,15 +51,16 @@ async function setup(answer: (...args: never[]) => unknown) {
   return { deps, send, read, upload };
 }
 
-it('hands the adapter the thread so far and the editor view, with a deadline', async () => {
+it('hands the adapter the thread so far and the editor context, with a deadline', async () => {
   const answer = vi.fn().mockResolvedValueOnce({ reply: 'Hello!' }).mockResolvedValueOnce({ reply: 'Sure.' });
   const { send } = await setup(answer);
   expect((await send('one', 'hi')).status).toBe(200);
-  expect((await send('two', 'what is new?', { scene: 'Title', category: 'art' })).status).toBe(200);
+  const context = { v: 1, rev: 1, build: 'b_1', mode: 'edit', scene: 'title' };
+  expect((await send('two', 'what is new?', context)).status).toBe(200);
   expect(answer.mock.calls[0]![0]).toMatchObject({ recent: [] });
   expect(answer.mock.calls[1]![0]).toMatchObject({
     recent: [{ message: 'hi', reply: 'Hello!' }],
-    view: { scene: 'Title', category: 'art' },
+    context,
   });
   expect(answer.mock.calls[1]![0].signal).toBeInstanceOf(AbortSignal);
 });

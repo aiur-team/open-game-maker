@@ -9,8 +9,14 @@ export const VERDICT_OPTIONS = [
   { id: 'needs_work', label: 'Needs work' },
 ];
 
-export function roundFixture(gameId: string, question: string, id = 'r', ticket = '3'): WorkerReview {
-  return { kind: 'round', gameId, round: { id, ticket, question, media: [] } };
+export function roundFixture(
+  gameId: string,
+  question: string,
+  id = 'r',
+  ticket = '3',
+  media: object[] = [],
+): WorkerReview {
+  return { kind: 'round', gameId, round: { id, ticket, question, media } } as WorkerReview;
 }
 
 export function foreignReview(question: string) {

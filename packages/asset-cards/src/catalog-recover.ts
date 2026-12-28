@@ -9,7 +9,7 @@ import { clipMedia } from './catalog-clip-media.js';
 import { sourceMedia } from './catalog-source-media.js';
 import { catalogMediaRefs, isPreviewKey, type CatalogMediaRole } from './catalog-media.js';
 import { rememberRecoveredTaxonomy } from './catalog-taxonomy.js';
-import { isRecoveryTool, recoveredProvenance } from './catalog-recover-fields.js';
+import { isRecoveryTool, recoveredAudio, recoveredProvenance } from './catalog-recover-fields.js';
 import { smallscaleintCardContent } from './smallscaleint-content.js';
 import { taxonomyCardContext, taxonomyCardView } from './taxonomy-card.js';
 import { addCatalogCounts, registerRecoveredSearch, type CatalogAsset, type CatalogIndex } from './catalog.js';
@@ -135,7 +135,7 @@ const cardSchema = z.object({
     .optional()
     .catch(undefined),
   rig: z.object({ rig_id: z.string().optional() }).optional().catch(undefined),
-  audio: z.object({ duration_s: z.number().nonnegative() }).optional().catch(undefined),
+  audio: recoveredAudio.optional().catch(undefined),
   image: z.object({ pixel_art: z.boolean().optional() }).optional().catch(undefined),
   sprite: z
     .object({
@@ -329,7 +329,7 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
         ...(card.rig?.rig_id ? { rigId: card.rig.rig_id } : {}),
         ...(card.anim?.target_rig_id ? { targetRigId: card.anim.target_rig_id } : {}),
         ...(card.anim?.rig?.skin_mesh?.toLowerCase() === 'mannequin' ? { mannequin: true } : {}),
-        ...(card.audio?.duration_s === undefined ? {} : { durationSeconds: card.audio.duration_s }),
+        ...card.audio,
         ...(sourceResources.resources.length ? { sourceResources: sourceResources.resources } : {}),
         ...(card.sprite?.sheet
           ? { sprite: { sheet: card.sprite.sheet, animations: card.sprite.animations ?? [] } }

@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { registerTestApi } from '../../app/testHook';
 import { GlassButton, GlassOrb } from '../../components/glass';
 import { useAdminMe } from '../admin/api';
-import { requireAdmin } from '../admin/guard';
+import { hasOwnerRights, requireAdmin } from '../admin/guard';
 import { useSession } from '../../lib/api/session';
 import { ApiError } from '../../lib/api/client';
 import { set as setMusic } from '../../lib/sound';
@@ -438,7 +438,7 @@ export function GamesScreen({
                         sharedCover={!(landscape && game.id === selected?.id)}
                         eager={index < FIRST_SCREEN}
                         canModerate={Boolean(moderation) && !game.id.startsWith('showcase:')}
-                        owned={game.ownerId === userId}
+                        owned={hasOwnerRights(game, userId)}
                         selected={false}
                         tabIndex={nav.tabIndexFor(index)}
                         onFocus={() => nav.focusAt(index)}
@@ -467,7 +467,7 @@ export function GamesScreen({
                               : undefined
                           }
                           editLoading={editLoading}
-                          canManage={canManage && (selected.ownerId === userId || Boolean(moderation))}
+                          canManage={canManage && (hasOwnerRights(selected, userId) || Boolean(moderation))}
                           initialCogOpen={spotlightState?.restoreCog === selected.id}
                           canViewForks={canUsePlayerTools}
                           allowDownload={canUsePlayerTools}

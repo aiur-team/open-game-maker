@@ -12,7 +12,7 @@ const releaseId = 'release_01K8Z6Y7X8P9Q0R1S2T3V4W5XA';
 const buildId = 'build_01K8Z6Y7X8P9Q0R1S2T3V4W5XB';
 const wireEvent = AnalyticsEventSchema.omit({ gameId: true, pseudoUserId: true });
 
-function setup(principalScope: string | undefined = 'player-session') {
+function setup(principalScope: string | undefined = 'player-session', storesAttempts = true) {
   vi.useFakeTimers();
   const fetch = vi.fn<(url: string, options: RequestInit) => Promise<Response>>();
   fetch.mockImplementation(async () => Response.json({ accepted: 1, rejected: 0, reasons: [] }));
@@ -29,6 +29,7 @@ function setup(principalScope: string | undefined = 'player-session') {
     build: 'published',
     buildId,
     principalScope,
+    storesAttempts,
   };
   const view = renderHook((props) => useCreatorPlayEvents(props), { initialProps: input });
   const emit = (kind: Parameters<Parameters<GameFrameController['onEvent']>[0]>[0], payload: unknown) =>
@@ -43,6 +44,17 @@ afterEach(() => {
 });
 
 describe('useCreatorPlayEvents', () => {
+  // The editor's chat reads how fights end from the same frame. That must not start a record of what players do.
+  it('stores nothing that a game says of a player’s attempts, unless that is on', () => {
+    const { emit, fetch, unmount } = setup(undefined, false);
+    emit('analytics', { name: 'attempt_start', scope: 'arena' });
+    emit('analytics', { name: 'attempt_end', scope: 'arena', outcome: 'fail', marker: 'chief' });
+    emit('checkpoint', {});
+    unmount();
+    const { events } = JSON.parse(String(fetch.mock.lastCall?.[1].body)) as { events: PlayEvent[] };
+    expect(events.map(({ name }) => name)).toEqual(['session_start', 'marker', 'session_end']);
+  });
+
   it('batches valid analytics and checkpoints with host identity on the interval', () => {
     const { emit, fetch } = setup();
     emit('analytics', { name: 'attempt_start', scope: 'caves', sessionId: 'game-forgery', releaseId: 'old' });

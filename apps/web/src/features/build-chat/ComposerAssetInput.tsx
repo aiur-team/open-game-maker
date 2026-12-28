@@ -5,6 +5,7 @@ import { GlassAssetChip, GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { readChatAssets, removeChatAssets, stageChatAssets, useChatAssets } from './asset-draft';
 import { ComposerAssetDrawer, type ComposerAssetGame } from './ComposerAssetDrawer';
+import { removeContextPart, useContextChips } from './context-draft';
 import { useKeptMessage } from './message-draft';
 
 const slotStyles = `
@@ -33,6 +34,8 @@ export function ComposerAssetInput({
   game?: ComposerAssetGame;
 }) {
   const assets = useChatAssets(draftKey);
+  /* A selected thing that is attached too shows once. */
+  const chips = useContextChips(draftKey).filter(({ asset }) => !assets.some(({ id }) => id === asset));
   useKeptMessage(composer);
   useFittedHeight(composer);
   const [open, setOpen] = useState(false);
@@ -120,6 +123,7 @@ export function ComposerAssetInput({
   };
 
   const showTags = assets.length > 0 && !draftOnly;
+  const showContext = chips.length > 0 && !draftOnly;
   return (
     <>
       {createElement(
@@ -131,18 +135,34 @@ export function ComposerAssetInput({
           'data-send-disabled': sendDisabled ? '' : undefined,
           onKeyDownCapture: sendTagsOnEnter,
         },
-        showTags && (
-          <div className="composer-asset-tags" slot="asset-tags" aria-label="Tagged assets">
-            {assets.map((asset) => (
-              <GlassAssetChip
-                key={asset.id}
-                label={asset.name}
-                image={asset.image}
-                review={asset.review ?? undefined}
-                note={asset.note}
-                onRemove={() => removeChatAssets(draftKey, [asset])}
-              />
-            ))}
+        (showTags || showContext) && (
+          <div className="composer-asset-tags" slot="asset-tags">
+            {showContext && (
+              <div role="group" aria-label="From the editor">
+                {chips.map(({ part, label, image }) => (
+                  <GlassAssetChip
+                    key={part}
+                    label={label}
+                    image={image}
+                    onRemove={() => removeContextPart(draftKey, part)}
+                  />
+                ))}
+              </div>
+            )}
+            {showTags && (
+              <div role="group" aria-label="Tagged assets">
+                {assets.map((asset) => (
+                  <GlassAssetChip
+                    key={asset.id}
+                    label={asset.name}
+                    image={asset.image}
+                    review={asset.review ?? undefined}
+                    note={asset.note}
+                    onRemove={() => removeChatAssets(draftKey, [asset])}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         ),
         showTags && (

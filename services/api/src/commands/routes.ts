@@ -306,7 +306,7 @@ export default new Hono<ApiBindings>()
     const pendingAdvanceId = pendingAdvance ? queueAdvance(deps, pendingAdvance) : undefined;
     const { userId } = requirePrincipal(c, ['user']);
     const { assignment, delivery, deliveryId } = deps.db.transaction((tx) => {
-      const assignment = assignCommandAnswer(tx, round, decision, game.ownerId, userId, answerOption, fields?.response);
+      const assignment = assignCommandAnswer(tx, round, decision, game, userId, answerOption, fields?.response);
       const delivery: ReviewDelivery | undefined =
         !advance && repo && (review || assignment)
           ? {

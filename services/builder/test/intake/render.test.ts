@@ -48,6 +48,25 @@ describe('renderIssue', () => {
     expect(first.body).not.toContain('@');
   });
 
+  // An arena's layout is nowhere else, so the worker has only this. The labels may one day be private.
+  it('says what the creator had open, by its ids alone', () => {
+    const issue = (context?: object) =>
+      renderIssue({
+        ...{ jobId: 'j_1', complexity: 2, ticket: plan.tickets[0]!, blockedBy: [], shippedSkills: [] },
+        plan: { ...plan, ...context },
+      }).body;
+    const body = issue({
+      context: {
+        ...{ v: 1, rev: 412, build: 'b_1', mode: 'edit', panel: 'arena/monsters' },
+        play: { canvas: 'arena', runs: 3, won: 0, lost: 3, lostTo: { chief: 2, brute: 1 } },
+        names: { chief: 'Goblin Chief' },
+      },
+    });
+    expect(body).toMatch(/## Acceptance[^#]+## What the creator had open[^#]+revision 412[^#]+"chief": 2/u);
+    expect(body).not.toMatch(/names|Goblin Chief/u);
+    expect(issue()).not.toContain('had open');
+  });
+
   it('rejects email-shaped content before it reaches GitHub', () => {
     expect(() =>
       renderIssue({

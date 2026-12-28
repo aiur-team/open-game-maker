@@ -90,6 +90,10 @@ should not reposition them themselves. Older hosts omit it.
 Games may declare `gameOptions` in their manifest, for example
 `[{ "id": "hints", "label": "Hints", "kind": "toggle", "default": true }]`. The host presents these options and sends their values
 in `settings.gameOptions`. Options can also be `choice` (with labelled `choices`) or `number` (with `min`, `max`, and `step`); subscribe to settings and apply them in the game. Options are stored per game on the device.
+When the player changes one of these options inside the game, report it with
+`host.events.emit('gameOption', { id, value })` so the host stores it and shows it on its Game options page; the player's
+latest pick wins wherever it was made. Hosts that take it advertise the `events.gameOption` capability. Send it only for
+the player's own change, never at boot or when applying `settings.gameOptions`.
 Both `musicVolume` and `gameOptions` are optional for compatibility with older hosts.
 The emitted JSON Schema checks option structure; cross-field checks for unique IDs, valid defaults, and number steps
 are enforced by the Zod manifest validator used by the SDK and host.
@@ -296,6 +300,39 @@ same 16,777,216-character envelope limit as a scene load. Existing `design.apply
 Hooks must finish within eight seconds; preload assets before a transition or scene update.
 The host bridge coalesces pending snapshots and waits for the latest confirmed scene before returning to Play.
 
+## LÖVE games
+
+A game on the LÖVE preset gets its editor values and buttons in Lua. Pass them to `bootLoveGame`:
+
+```ts
+bootLoveGame({ config, manifest, build, design: { schema: designSchema, controls } });
+```
+
+`schema` gives the design its defaults. Only `global` controls are sent. Buttons are the manifest's `editorPanels`
+actions. The game reads both in a port file, so its own files stay as the author wrote them:
+
+```lua
+if love.ogm then
+  love.ogm.onDesign(function(design, changed)
+    Rules.ROUNDS = design['rules.rounds']
+    love.ogm.set(Player.new, 'SPEED', design['player.speed'])
+  end)
+  love.ogm.onAction(function(id) if id == 'player.heal' then player:heal() end end)
+end
+```
+
+- `love.ogm.design` holds each control's value under its id, from the first line of `main.lua`.
+- `love.ogm.onDesign(callback)` calls `callback` at once with every control, then after each change and undo.
+  `changed[id]` is true for each control that changed. Every change applies live.
+- `love.ogm.onAction(callback)` receives the id of each pressed button. Without one, a press only logs a warning.
+- `love.ogm.set(fn, name, value)` gives a new value to a local that `fn` reads from outside itself, such as a file's
+  `local SPEED = 5`, for every function that shares it. It returns false, with a warning, when there is none.
+- A change to a paused game draws one picture with `love.draw`. No update runs and the game's clock does not move.
+- Text arrives as data, never as code. An unpaired UTF-16 surrogate arrives as U+FFFD.
+- An error in a callback is logged with the control's id, and the game goes on.
+
+Saving works as it does without an editor.
+
 ## Editor camera
 
 The host sends `editor.camera { mode: 'follow' | 'free', target?: entityId }` (a room watcher's Follow/Free toggle).
@@ -466,6 +503,10 @@ updates through the scenery controller, and protecting the game's play-area rect
 ## Haptics
 
 Call `host.haptics.pulse('light' | 'medium' | 'heavy')` for a short response, or pass an array of up to five integer millisecond durations (0–100 each), alternating vibration and pauses. The shell rate-limits requests and respects its haptics and reduced-motion settings. Older shells without haptics support silently ignore requests. Playback requires browser support and user activation; unsupported devices silently do nothing. iOS Safari does not expose the Vibration API, and its native switch feedback is not a reliable programmable fallback.
+
+## HUD in the editor
+
+Mark the HUD with `data-gm-hud` (hearts, counters, on-screen buttons the game draws itself). The SDK sets `data-gm-mode` (`play` or `edit`) on `<html>` and hides marked elements while the game is edited, so they do not lie under the editor's bars. Do not set `visibility: visible` on anything inside a marked element: that shows it again. A HUD drawn on the canvas tests `runtime.mode` and draws nothing in `edit`. `viewport.safe.top` includes the editor's top bar in Edit as in Play (except for a framed, fixed landscape game, which stands below the bar in Edit), so lay the HUD out by it and nothing moves at Play.
 
 ## Play-area measurement
 

@@ -8553,7 +8553,8 @@
                   "enum": [
                     "achievement",
                     "analytics",
-                    "checkpoint"
+                    "checkpoint",
+                    "gameOption"
                   ]
                 },
                 "payload": {}

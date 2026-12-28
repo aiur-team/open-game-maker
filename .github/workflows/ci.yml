@@ -25,6 +25,10 @@ concurrency:
 
 env:
   GM_VERIFY_SOFTWARE_GL: '1'
+  # A fetch that stops receiving data ends after 30 seconds, and checkout tries again. Without this a silent
+  # connection held a job until its time limit (run 52190997917). A healthy full fetch takes under 20 seconds.
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 30
 
 jobs:
   changes:
@@ -527,10 +531,7 @@ jobs:
           cache: true
       - name: Fetch voice-host dependencies
         working-directory: services/voice-host
-        env:
-          # Git waits forever on a download that stalls, so one stall used to spend the whole job. Give up and ask again.
-          GIT_HTTP_LOW_SPEED_LIMIT: 1000
-          GIT_HTTP_LOW_SPEED_TIME: 30
+        # A stalled download gives up (GIT_HTTP_LOW_SPEED_* above) and is asked for again.
         run: |
           for attempt in 1 2 3; do
             mise exec -- mix deps.get && exit 0
