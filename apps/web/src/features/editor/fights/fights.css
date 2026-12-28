@@ -1,18 +1,5 @@
-/* Saved layouts of the arena in Editor v2's panel (ticket 3717), from prototypes/ui/editor-fights: board.css (.naming)
-   and prototype.html (.fights). The rest is the library's. */
-.ev .fight-name {
-  flex-direction: row;
-  /* The name's ring reaches 3px past it. */
-  padding-top: 3px;
-}
-.ev .fight-name .ogm-glass-input {
-  flex: 1;
-  min-width: 0;
-}
-.ev .fight-name .ogm-glass-input:focus {
-  outline: 3px solid var(--acc);
-  outline-offset: 0;
-}
+/* Saved layouts of the arena in Editor v2's panel (ticket 3717), from prototypes/ui/editor-fights: prototype.html
+   (.fights). The rest is the library's. */
 .ev .fights .ab-track {
   min-height: 60px;
   padding-left: 4px;
