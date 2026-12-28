@@ -274,10 +274,8 @@ function pressed(value: ActionValue | undefined): boolean {
 function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindings?: MenuBindings): void {
   if (frame.source !== 'touch' && frame.source !== 'gamepad') return;
   const browserGamepad = frame.source === 'gamepad' && cleanup && document.hasFocus();
-  // A focused frame reads its pads directly; the host's copy of the same press would land twice.
-  if (browserGamepad && (stack.at(-1)?.dom || (!hasMenuControlInputs() && browserPadConnected))) {
-    act = false;
-  }
+  // A focused frame that sees a pad reads it directly; the host's copy of the same press would land twice.
+  if (browserGamepad && browserPadConnected && (stack.at(-1)?.dom || !hasMenuControlInputs())) act = false;
   const buttons = Object.keys(kinds).filter((action) => kinds[action] === 'button');
   const stick = bindings ? bindings.stick : Object.keys(kinds).find((action) => kinds[action] === 'stick');
   const confirm = bindings ? bindings.confirm : buttons[CONFIRM_BUTTON];
@@ -370,6 +368,8 @@ let padsFocused = false;
 let browserPadConnected = false;
 const readBrowserGamepads = (): readonly (Gamepad | null)[] => navigator.getGamepads?.() ?? [];
 let getGamepads = readBrowserGamepads;
+const hostPadHeld = () =>
+  [...edges].some(([key, edge]) => key.startsWith('gamepad:') && (edge.confirm || edge.back || edge.direction));
 
 function pollPads(act: boolean): void {
   let index = stack.length - 1;
@@ -381,8 +381,8 @@ function pollPads(act: boolean): void {
   if (!padsFocused) act = false;
   padsFocused = focused;
   const pads = focused ? getGamepads() : [];
-  // A Canvas layer may have already received the host copy before the pad became directly readable.
-  if (!browserPadConnected && !stack.at(-1)?.dom) act = false;
+  // The menu may have already received the host copy before the pad became directly readable.
+  if (!browserPadConnected && (!stack.at(-1)?.dom || hostPadHeld())) act = false;
   browserPadConnected = pads.some((pad) => pad?.connected);
   const sampledAt = performance.timeOrigin + performance.now();
   if (focused) {

@@ -52,6 +52,11 @@ export function shimConformanceShell() {
         if (event.code === 'Escape' && !event.repeat) pause?.();
       });
       window.addEventListener('blur', neutral);
+      for (const type of ['net.event', 'net.ready', 'net.start.request', 'net.end.request', 'net.room.leave'] as const)
+        frame.on(type, (payload) => {
+          const room: unknown = Reflect.get(window, '__ogmConformanceRoom');
+          if (typeof room === 'function') Reflect.apply(room, undefined, [type, payload]);
+        });
       Reflect.set(window, '__ogmConformanceHost', {
         observe: () => ({ ...stats }),
         releaseStartup() {
@@ -68,6 +73,9 @@ export function shimConformanceShell() {
         restore: frame.restoreSave,
         capture: frame.captureSave,
         poll: () => frame.gamepads.poll(),
+        /** Plays the room to the game (`net.*`), and hears from `__ogmConformanceRoom` what the game says to it. */
+        sendRoom: frame.send,
+        leavePage: pause,
       });
     },
   };

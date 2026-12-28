@@ -115,6 +115,23 @@ it('compares a changed setting while playing alone, and not in a room', () => {
   expect(panel().queryByRole('button', { name: 'Compare' })).toBeNull();
 });
 
+it.each([
+  ['the panel is folded by another finger', () => fireEvent.click(screen.getByRole('button', { name: /^Fold/ }))],
+  ['a room opens', (view: ReturnType<typeof playing>) => view.update({ arena: arena({ available: false }) })],
+])('ends Compare when %s while it is held', (_when, leave) => {
+  const session = { doc: { schemaVersion: 1, globals: { 'enemy.speed': 9 }, entities: {} } };
+  const game = { ...frame(), applyDesign: vi.fn() };
+  const view = playing({
+    ...{ session, frame: game, defaults: { schemaVersion: 1, globals: {}, entities: {} } },
+  } as never);
+  open();
+  fireEvent.pointerDown(panel().getByRole('button', { name: 'Compare' }), { button: 0 });
+  leave(view);
+  const speeds = game.applyDesign.mock.calls.map(([, doc]) => doc.globals['enemy.speed']);
+  expect(speeds).toHaveLength(2);
+  expect(speeds[1]).toBe(9);
+});
+
 it('asks Discard or Keep once the play changed something, here and in the gear, and only a creator can discard', () => {
   const change = { control: 'enemy.speed', targets: 'global' } as const;
   const view = playing();
