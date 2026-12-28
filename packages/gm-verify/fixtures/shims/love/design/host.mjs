@@ -24,7 +24,15 @@ const frame = createGameFrame({
 /* A value the editor holds from the start arrives as soon as the game is ready for it. */
 frame.on('ready', () => query.has('initial') && apply(JSON.parse(query.get('initial'))));
 frame.on('design.applied', ({ result }) => seen.applied.push(result));
-for (const t of ['net.event', 'net.ready', 'net.start.request', 'net.end.request', 'net.room.leave', 'net.snapshot'])
+for (const t of [
+  'host.pause',
+  'net.event',
+  'net.ready',
+  'net.start.request',
+  'net.end.request',
+  'net.room.leave',
+  'net.snapshot',
+])
   frame.on(t, (payload) => seen.net.push([t, payload]));
 globalThis.loveDesignHost = {
   seen,
