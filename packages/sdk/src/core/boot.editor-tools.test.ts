@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { boot, type BootOptions } from './boot.js';
 import type { RuntimeImpl } from './runtime.js';
+import { createAchievements } from '../achievements.js';
 import { createCounterGame, type CounterDesign, type CounterSave } from '../test/fixtures/counter-game.js';
 
 const bridge = vi.hoisted(() => ({
@@ -79,7 +80,7 @@ async function start(
     send('lifecycle.suspend', {});
     return sent('save.write').length > before;
   };
-  return { runtime, setTest, saved, award: () => host.events.emit('achievement', { op: 'award', key: 'win' }) };
+  return { runtime, setTest, saved, achievements: createAchievements(host, 'published') };
 }
 
 beforeEach(() => {
@@ -115,18 +116,21 @@ describe('what a build says the editor can do', () => {
 /* A cheated run must not become the player's save, and no cheat may follow into the real one. */
 describe('test values', () => {
   it('stay in the arena, where nothing is saved', async () => {
-    const { runtime, setTest, saved, award } = await start();
+    const { runtime, setTest, saved, achievements } = await start();
     expect(saved()).toBe(true);
     arena('play', { 'test.safe': true });
     expect(setTest.mock.calls).toEqual([[cheats(true)]]);
-    award();
+    achievements.award('win');
+    achievements.progress('steps', 9);
     runtime.advance(1_000);
     expect(saved()).toBe(false);
     expect(answers('event')).toEqual([]);
     arena('close');
     expect(setTest).toHaveBeenLastCalledWith(cheats(false));
-    award();
-    expect(answers('event')).toHaveLength(1);
+    /* Earned again in the real run, they count. */
+    achievements.award('win');
+    achievements.progress('steps', 4);
+    expect(answers('event')).toHaveLength(2);
     runtime.advance(100);
     expect(saved()).toBe(true);
     expect(JSON.stringify(bridge.send.mock.calls)).not.toContain('test.safe');
@@ -165,6 +169,29 @@ describe('test values', () => {
     ]);
     runtime.dispose();
   });
+});
+
+/* A game that fails at ending its test must still get its run back and its room, and its cheats must not be saved. */
+it('goes on when the game fails to end a test, and saves nothing from then on', async () => {
+  const setTest = vi.fn((values: Readonly<Record<string, unknown>>) => {
+    if (values['test.safe'] === false) throw new Error('stuck');
+  });
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const { runtime, saved } = await start(() => ({ setTest }));
+  const before = runtime.instance.serialize();
+  arena('play', cheats(true));
+  send('mode.set', { mode: 'play' });
+  runtime.advance(500);
+  send('editor.test', { values: cheats(false) });
+  arena('close');
+  expect(runtime.instance.serialize()).toEqual(before);
+  runtime.advance(100);
+  expect(saved()).toBe(false);
+  send('editor.test', { values: cheats(true) });
+  join();
+  expect(runtime.instance.serialize().data.players).toEqual([{ playerIndex: 1, playerId: 'p1' }]);
+  quiet.mockRestore();
+  runtime.dispose();
 });
 
 describe('time in a test', () => {
@@ -234,6 +261,23 @@ describe('again, and from here', () => {
     send('editor.start', { at: 'mark' });
     expect(now(runtime)).toEqual(marked);
     expect(applied).toHaveBeenLastCalledWith(expect.objectContaining({ speed: 5 }));
+    runtime.dispose();
+  });
+
+  it('forgets the moment of an earlier run, and brings a whole new design', async () => {
+    let safe = true;
+    const applyDesign = vi.fn(() => 'live' as const);
+    const { runtime } = await start(() => ({ rewinds: true, canSaveNow: () => safe, applyDesign }));
+    send('mode.set', { mode: 'play' });
+    send('design.apply', { rev: 1, doc: { speed: 5 }, patches: [] });
+    applyDesign.mockClear();
+    send('editor.start', { at: 'mark' });
+    expect(applyDesign).toHaveBeenCalledOnce();
+    send('mode.set', { mode: 'edit' });
+    safe = false;
+    send('mode.set', { mode: 'play' });
+    send('editor.start', { at: 'mark' });
+    expect(answers('editor.started')).toEqual([{ ok: true }, { ok: false, reason: 'No moment is marked' }]);
     runtime.dispose();
   });
 

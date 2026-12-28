@@ -21,7 +21,7 @@ export function createTestValues(manifest: GameManifest) {
     },
     /** Gives the game the whole set. A value that is missing or does not fit is its default. */
     set(instance: Tested, values: Readonly<Record<string, unknown>>, inArena: boolean): void {
-      current = Object.fromEntries(
+      const next = Object.fromEntries(
         declared.map((value) => [
           value.id,
           Object.hasOwn(values, value.id) && validateValue(value, values[value.id]).ok
@@ -29,13 +29,24 @@ export function createTestValues(manifest: GameManifest) {
             : value.default,
         ]),
       );
-      if (!inArena && differs(current)) cheated = true;
-      instance.setTest?.(structuredClone(current));
+      if (!inArena && differs(next)) cheated = true;
+      /* If the game fails here, a cheat that was on may still be. */
+      if (differs(next)) current = next;
+      instance.setTest?.(structuredClone(next));
+      current = next;
     },
-    /** The test is over. If the game fails at it, its cheats may still be on, and saves stay off. */
+    /**
+     * The test is over. A game that fails at it must still get its run back or join its room, so this never throws; its
+     * cheats may be on, and then nothing is saved any more.
+     */
     end(instance: Tested): void {
       if (!differs(current)) return;
-      instance.setTest?.(structuredClone(defaults));
+      try {
+        instance.setTest?.(structuredClone(defaults));
+      } catch (error) {
+        cheated = true;
+        console.error(error);
+      }
       current = defaults;
     },
   };

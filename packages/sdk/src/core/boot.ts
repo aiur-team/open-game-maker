@@ -42,7 +42,6 @@ import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-e
 import { onDrawnFrame } from '../three/drawn-frame.js';
 import { installQa } from './qa.js';
 import { startScenario } from './scenarios.js';
-import { createTestValues } from './test-values.js';
 import { dispatchTest } from '../test/dispatch.js';
 import { SdkHooks } from '../test/hooks.js';
 
@@ -235,9 +234,18 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     const holdAllPlayers = arena.inputHeld || host.textEntryActive || runtime.clock.isEditHeld;
     runtime.setLocalInputHeld(reportInputHeld || holdAllPlayers, holdAllPlayers);
   };
-  const tests = createTestValues(module.manifest);
+  const tools = createEditorTools<D, S>({
+    manifest: module.manifest,
+    ownLoop: options.ownLoop === true,
+    getDesign: () => designState.current as D,
+    arenaActive: () => arena.active,
+    inRoom: () => roomAttached || runtimeState.current?.net.inRoom === true,
+    saving: () => nativeSaves.pending > 0,
+    onRestored: invalidateSaveThumbnail,
+    send,
+  });
   const arena = createArenaSession<D, S>({
-    tests,
+    tests: tools.tests,
     getManifest: () => module.manifest,
     send,
     getDesign: () => designState.current as D,
@@ -272,16 +280,6 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     onRestored: invalidateSaveThumbnail,
   });
   const pointing = createEditorPointing(send);
-  const tools = createEditorTools<D, S>({
-    manifest: module.manifest,
-    tests,
-    ownLoop: options.ownLoop === true,
-    getDesign: () => designState.current as D,
-    arenaActive: () => arena.active,
-    inRoom: () => roomAttached || runtimeState.current?.net.inRoom === true,
-    onRestored: invalidateSaveThumbnail,
-    send,
-  });
   const applyDesign = createDesignApply(module, designState, [arena, tools], send);
   const liveEdit = createLiveEditSession({
     manifest: module.manifest,
@@ -767,7 +765,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             envelope,
             onClosing: options.onClosingCapture,
             instance: active.instance,
-            arenaActive: arena.active || tools.savesOff(),
+            arenaActive: arena.active,
+            isTest: tools.savesOff,
             nativeWorkPending: nativeSaves.pending > 0,
             serializeNative,
             saveForHost,

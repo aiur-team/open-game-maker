@@ -14,8 +14,8 @@ the last section lists what is only reserved.
    with that thing, scene or fight. In `editor.test`: this test only; it never reaches the design document.
 2. A build says what it can do in `ready.editor`. The SDK fills the list from the hooks that exist; a game never writes it.
 3. The host sends a message only to a build that names it: an SDK drops a message it does not know without an answer.
-4. A wrong declaration stops the build with a reason. A build that slips through still plays, and its editor shows the
-   first reason.
+4. A wrong declaration stops the build with a reason. A build that slips through still plays; where the host could not
+   read its `editor` or `editorCategories` at all, the editor shows the first reason.
 5. New manifest data for the editor goes in `editor`, never in a new required field.
 
 ## Values
@@ -98,16 +98,19 @@ not `locked`: every save by a person stamps it. Scene schemas are strict in ever
 | `lines` | `lines` | `editor.lines` |
 
 `editor.test`, `editor.time`, `editor.mark`, `editor.start` and `editor.lines` need edit access. The first four do nothing
-in a room. The host asks through `frame.supports(name)`, `setTest`, `setTime`, `mark`, `startAt` and `lines`.
+in a room. The host asks through the `GameFrame` of `@gm/host`: `supports(name)`, `setTest`, `setTime`, `mark`, `startAt`
+and `lines`. The app's own frame controller passes them on with the first screen that uses them (#4437), which also
+sends `test` with the arena's `play`.
 
 - **Test values.** `setTest` always gets the whole set. The SDK sets the defaults when the arena closes and when a room
   attaches. While one is on there are no saves and no achievements. One set outside the arena keeps them off until a
-  reload.
+  reload, also after the person leaves the editor: `save.capture` then answers "a test run is not saved". A screen that
+  sets one there, or uses `editor.start`, reloads the game when the person leaves the editor.
 - **Time.** Rates are 0, 0.25, 0.5 and 1; at 0, `step` runs up to 60 fixed steps. It sits beside a pause and the edit hold
   and releases neither. Effects on wall time multiply by `runtime.timeRate`. A game whose engine runs by itself boots with
   `ownLoop: true` and implements `setTime`; the SDK sets `ownLoop` for emulated and imported games.
 - **Moments.** `rewinds` promises that `serialize` and `restore` give back this exact moment, not a last checkpoint. The SDK
-  marks each time play starts. After `editor.start` nothing is saved until a reload.
+  marks each time play starts from the editor; when it can't, there is no "Again" for that run. After `editor.start` nothing is saved until a reload.
 
 ## What the check says
 

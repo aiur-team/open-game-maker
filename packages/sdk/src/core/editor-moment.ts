@@ -42,7 +42,7 @@ export function createEditorMoments<D, S>(options: {
   onRestored: () => void;
 }) {
   let marked: Moment<S> | undefined;
-  let patches: Patch[] = [];
+  let patches: Patch[] | undefined;
   let moved = false;
 
   function toMark(active: RuntimeImpl<D, S>): PlacementResult {
@@ -50,7 +50,7 @@ export function createEditorMoments<D, S>(options: {
     if (!marked) return refused('No moment is marked');
     moved = true;
     active.discardPendingInput();
-    restoreMoment(active, marked, patches.length ? { doc: options.getDesign(), patches } : undefined);
+    restoreMoment(active, marked, patches && { doc: options.getDesign(), patches });
     options.onRestored();
     return { ok: true };
   }
@@ -73,7 +73,12 @@ export function createEditorMoments<D, S>(options: {
       return moved;
     },
     recordDesign(changes: readonly Patch[]): void {
-      if (marked) patches.push(...structuredClone(changes));
+      /* A whole document comes without patches, and is a change too. */
+      if (marked) patches = [...(patches ?? []), ...structuredClone(changes)];
+    },
+    /** A new run began: the last one's moment is no "again" of this one. */
+    forget(): void {
+      marked = undefined;
     },
     mark(active: RuntimeImpl<D, S>): PlacementResult {
       const reason =
@@ -81,7 +86,7 @@ export function createEditorMoments<D, S>(options: {
       if (reason) return refused(reason);
       try {
         marked = captureMoment(active);
-        patches = [];
+        patches = undefined;
         return { ok: true };
       } catch (error) {
         return refused(error);

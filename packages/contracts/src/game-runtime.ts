@@ -248,7 +248,10 @@ export interface HostApi {
    * latest pick and shows it on its Game options page. Hosts that take it advertise `events.gameOption`. Send it only for
    * the player's own change, never at boot or when applying `settings.gameOptions` from the host.
    */
-  events: { emit(kind: 'achievement' | 'analytics' | 'checkpoint' | 'gameOption', payload: unknown): void };
+  events: {
+    /** False when it was kept back: a run with a cheat on earns no achievement. */
+    emit(kind: 'achievement' | 'analytics' | 'checkpoint' | 'gameOption', payload: unknown): void | false;
+  };
   haptics: { pulse(pattern: 'light' | 'medium' | 'heavy' | number[]): void };
   settings: { onChange(cb: (s: PlayerSettings) => void): () => void };
   test: { register(hooks: GmTestHooks): void };

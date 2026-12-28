@@ -5,7 +5,7 @@ import { declaresEditorAction, readEditor } from './editor-declarations.js';
 import { createEditorMoments } from './editor-moment.js';
 import type { SendEnvelope } from './host-api.js';
 import type { GameMode, RuntimeImpl } from './runtime.js';
-import type { TestValues } from './test-values.js';
+import { createTestValues } from './test-values.js';
 
 type ToolEnvelope = Extract<
   HostToGame,
@@ -22,20 +22,28 @@ function fitting(lines: readonly EditorLine[]): EditorLine[] {
 /** What a person does to the running game while making it. None of it is part of the design. */
 export function createEditorTools<D, S>(options: {
   manifest: GameManifest;
-  tests: TestValues;
   /** The game's engine runs by itself, so the SDK's clock can't slow it. */
   ownLoop: boolean;
   getDesign: () => D;
   arenaActive: () => boolean;
   inRoom: () => boolean;
+  /** A native save is being made, of the run as it was. */
+  saving: () => boolean;
   onRestored: () => void;
   send: SendEnvelope;
 }) {
-  const { manifest, tests, ownLoop, send } = options;
+  const { manifest, ownLoop, send } = options;
+  const tests = createTestValues(manifest);
   const moments = createEditorMoments<D, S>({
     ...options,
     blocked: () =>
-      options.inRoom() ? 'Not in an online game' : options.arenaActive() ? 'The arena has its own reset' : undefined,
+      options.inRoom()
+        ? 'Not in an online game'
+        : options.arenaActive()
+          ? 'The arena has its own reset'
+          : options.saving()
+            ? 'The game is saving'
+            : undefined,
   });
   const inPlay = new Set(readEditor(manifest).play);
   const savesOff = () => tests.savesOff || moments.savesOff;
@@ -59,24 +67,27 @@ export function createEditorTools<D, S>(options: {
   }
 
   return {
+    tests,
     recordDesign: (patches: readonly Patch[]) => moments.recordDesign(patches),
     /** This run is not the player's own: a cheat was on, or it began at a chosen place or moment. */
     savesOff,
-    /** Passes on what the game tells the host, without the achievements of such a run. */
+    /** Passes on what the game tells the host. An achievement of such a run is kept back: false. */
     fromGame: ((type, payload, ...rest) => {
       const isAward = type === 'event' && (payload as { kind?: string }).kind === 'achievement';
-      return isAward && savesOff() ? undefined : send(type, payload, ...rest);
+      return isAward && savesOff() ? false : send(type, payload, ...rest);
     }) as SendEnvelope,
     /** Play that begins is a moment to come back to. */
     setMode(active: RuntimeImpl<D, S>, mode: GameMode): void {
       const starts = active.mode === 'edit' && mode === 'play';
       active.setMode(mode);
-      if (starts) moments.mark(active);
+      if (!starts) return;
+      moments.forget();
+      moments.mark(active);
     },
     /** Online rules are the same for everyone. */
     enterRoom(active: RuntimeImpl<D, S>): void {
-      tests.end(active.instance);
       if (active.clock.rate !== 1) setTime(active, 1);
+      tests.end(active.instance);
     },
     handle(active: RuntimeImpl<D, S>, envelope: ToolEnvelope): void {
       const { instance } = active;
@@ -85,7 +96,8 @@ export function createEditorTools<D, S>(options: {
         case 'editor.action':
           return act(active, envelope);
         case 'editor.test':
-          if (options.inRoom() || !instance.setTest) return unsupported('test values are unavailable');
+          if (options.inRoom() || options.saving() || !instance.setTest)
+            return unsupported('test values are unavailable');
           return tests.set(instance, envelope.payload.values, options.arenaActive());
         case 'editor.time':
           if (options.inRoom() || (ownLoop && !instance.setTime)) return unsupported('time is unavailable');

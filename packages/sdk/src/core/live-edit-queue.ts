@@ -11,6 +11,7 @@ const orderedMessages = new Set([
   'editor.arena',
   'editor.scene.load',
   'editor.test',
+  'editor.time',
   'editor.mark',
   'editor.start',
 ]);
