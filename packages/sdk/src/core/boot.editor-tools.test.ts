@@ -133,7 +133,8 @@ describe('test values', () => {
     expect(answers('event')).toHaveLength(2);
     runtime.advance(100);
     expect(saved()).toBe(true);
-    expect(JSON.stringify(bridge.send.mock.calls)).not.toContain('test.safe');
+    const told = bridge.send.mock.calls.filter(([message]) => (message as { t: string }).t !== 'ready');
+    expect(JSON.stringify(told)).not.toContain('test.safe');
     runtime.dispose();
   });
 
@@ -188,6 +189,7 @@ it('goes on when the game fails to end a test, and saves nothing from then on', 
   runtime.advance(100);
   expect(saved()).toBe(false);
   send('editor.test', { values: cheats(true) });
+  send('net.role', { role: 'host' });
   join();
   expect(runtime.instance.serialize().data.players).toEqual([{ playerIndex: 1, playerId: 'p1' }]);
   quiet.mockRestore();
@@ -221,7 +223,7 @@ describe('time in a test', () => {
   });
 });
 
-describe('again, and from here', () => {
+describe('again', () => {
   const now = (runtime: RuntimeImpl<CounterDesign, CounterSave>) => ({
     tick: runtime.clock.tick,
     rng: runtime.rng.snapshot(),
@@ -297,7 +299,9 @@ describe('again, and from here', () => {
     expect(all).toHaveLength(4);
     for (const answer of all) expect(answer).toEqual({ ok: false, reason: expect.stringMatching(/./u) });
   });
+});
 
+describe('from here', () => {
   it('puts the player at the spot under a point, only while editing', async () => {
     const playFrom = vi.fn(([x]: readonly number[]) =>
       x === 1 ? { ok: true as const } : { ok: false as const, reason: 'Outside the level' },

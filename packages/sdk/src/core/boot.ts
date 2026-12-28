@@ -46,6 +46,7 @@ import { dispatchTest } from '../test/dispatch.js';
 import { SdkHooks } from '../test/hooks.js';
 
 declare const __GM_BUILD__: BuildKind | undefined;
+export const OWN_ENGINE = { headless: true, ownLoop: true };
 
 export interface BootOptions extends SaveFlushOptions {
   hostOrigin?: string;
@@ -238,7 +239,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     manifest: module.manifest,
     ownLoop: options.ownLoop === true,
     getDesign: () => designState.current as D,
-    arenaActive: () => arena.active,
+    arenaActive: (): boolean => arena.active,
     inRoom: () => roomAttached || runtimeState.current?.net.inRoom === true,
     saving: () => nativeSaves.pending > 0,
     onRestored: invalidateSaveThumbnail,
