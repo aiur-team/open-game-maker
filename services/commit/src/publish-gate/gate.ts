@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { GitHubRateLimitError } from '../github-request.js';
 import type { BoundaryVerdict } from '@ogm/contracts';
 
@@ -38,6 +40,20 @@ function gateError(error: unknown): BoundaryVerdict {
   };
 }
 
+/** Everything the caller and the repository bring into a check: two equal keys get the same verdict. */
+function publishKey({
+  files,
+  visibility,
+  privateInstance,
+  fileGrants,
+  blocklist,
+  profileNames,
+}: BoundaryInput): string {
+  const contents = files.map(({ path, mode, sha256 }) => [path, mode, sha256]);
+  const facts = [contents, visibility, privateInstance, fileGrants, blocklist && [...blocklist], profileNames];
+  return createHash('sha256').update(JSON.stringify(facts)).digest('hex');
+}
+
 const gatedKinds = [
   'create_game',
   'fold_design',
@@ -49,6 +65,9 @@ const gatedKinds = [
   'set_visibility',
 ];
 
+/** How long the release that follows a restore may take its verdict. */
+const RESTORED_MS = 10 * 60_000;
+
 export class RealBoundaryGate implements BoundaryGate {
   readonly #app: GitHubApp;
   readonly #api: BoundaryApi;
@@ -56,6 +75,8 @@ export class RealBoundaryGate implements BoundaryGate {
   readonly #assetsRoot: string | undefined;
   readonly #core: CoreEvidence;
   readonly #grantsHome: string | undefined;
+  /** What the last restore passed with, by game. */
+  readonly #restored = new Map<string, { key: string; until: number }>();
 
   constructor(
     options: {
@@ -152,22 +173,30 @@ export class RealBoundaryGate implements BoundaryGate {
         profileNames,
         ...(input.gamePath === undefined ? {} : { gamePath: input.gamePath }),
       });
-      return await this.#evaluate(
-        {
-          ...tree,
-          ...(publishes
-            ? {
-                fileGrants: readFileGrants(this.#grantsHome, input.repository, {
-                  ...input,
-                  slug: input.repository.slug,
-                }),
-              }
-            : {}),
-          ...(publishes && input.privateInstance === true ? { privateInstance: true } : {}),
-          ...(publishes ? { reportAllFindings: true } : {}),
-        },
-        publishes,
-      );
+      const checked: BoundaryInput = {
+        ...tree,
+        ...(publishes
+          ? {
+              fileGrants: readFileGrants(this.#grantsHome, input.repository, {
+                ...input,
+                slug: input.repository.slug,
+              }),
+            }
+          : {}),
+        ...(publishes && input.privateInstance === true ? { privateInstance: true } : {}),
+        ...(publishes ? { reportAllFindings: true } : {}),
+      };
+      if (!publishes) return await this.#evaluate(checked);
+      // A rollback restores a version and then releases it. The host check of the same files takes minutes for a large
+      // game, and twice that is longer than a browser waits, so the release takes the verdict of its restore, once.
+      const key = publishKey(checked);
+      const restored = this.#restored.get(input.gameId);
+      this.#restored.delete(input.gameId);
+      if (input.kind === 'release' && restored?.key === key && restored.until > Date.now()) return allowed();
+      const verdict = await this.#evaluate(checked, true);
+      if (input.kind === 'restore_game' && verdict.allowed)
+        this.#restored.set(input.gameId, { key, until: Date.now() + RESTORED_MS });
+      return verdict;
     } catch (error) {
       if (error instanceof GitHubRateLimitError) throw error;
       return gateError(error);

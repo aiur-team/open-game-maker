@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -258,3 +258,53 @@ it.each(['release', 'restore_game'] as const)(
     expect(copied.allowed).toBe(false);
   },
 );
+
+// Each host check of a large game takes minutes, and a browser gives up after five (#4519).
+it('checks the files of a rollback once, and those of any other release anew', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'rollback-once-'));
+  mkdirSync(join(root, 'packs'));
+  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
+  const contents = 'independent art';
+  const lock: AssetsLock = {
+    version: 1,
+    family: 'any',
+    pov: 'iso',
+    assets: [
+      {
+        id: 't3:game/art/asset',
+        path: 'art/asset.txt',
+        sha256: createHash('sha256').update(contents).digest('hex'),
+        source: 'vendored',
+        license: 'CC0-1.0',
+        rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
+        added: '2026-12-27',
+      },
+    ],
+  };
+  let files: Record<string, string> = { 'art/asset.txt': contents };
+  const gate = new RealBoundaryGate({
+    app: {
+      forOwner: async (owner: string) => contextWith(treeRequest(lock, files)).app.forOwner(owner),
+      identity: async () => ({ name: 'Bot', email: 'bot@example.invalid' }),
+    } as ConstructorParameters<typeof RealBoundaryGate>[0]['app'],
+    api: { activeRepositories: async () => [], piiTerms: async () => [] },
+    blocklist: { load: async () => new Set<string>() },
+    assetsRoot: root,
+  });
+  const check = async (kind: 'release' | 'restore_game') => {
+    const repository = { owner: 'alice', name: 'game', visibility: 'private' as const };
+    return (await gate.evaluate({ kind, gameId: 'game-1', repository, sha: 'sha' })).allowed;
+  };
+  expect(await check('restore_game')).toBe(true);
+  // From here on every real check fails.
+  rmSync(root, { recursive: true });
+  expect(await check('release')).toBe(true);
+  expect(await check('release')).toBe(false);
+
+  mkdirSync(join(root, 'packs'), { recursive: true });
+  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
+  expect(await check('restore_game')).toBe(true);
+  rmSync(root, { recursive: true });
+  files = { ...files, 'src/new.ts': 'export {};' };
+  expect(await check('release')).toBe(false);
+});
