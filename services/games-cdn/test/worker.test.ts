@@ -413,7 +413,7 @@ describe('games Worker, the platform observer in every build (#4535)', () => {
     return { text: await response.clone().text(), files: ((await response.json()) as { files: Files }).files };
   };
 
-  it("serves the current observer to a build uploaded with an older one, and leaves the build's own files alone", async () => {
+  it('serves the current observer to a build uploaded with an older one, and every other build as it was stored', async () => {
     const old = await publishBuild('g_old', 'b1', 'old art', RUNTIME, [
       { path: FRAME_OBSERVER_FILE, bytes: Buffer.from(OLD) },
     ]);
@@ -434,24 +434,22 @@ describe('games Worker, the platform observer in every build (#4535)', () => {
     // A frame that read the stored list before the switch still loads the build's own observer.
     const own = await get(`/g/g_old/b1/${before[FRAME_OBSERVER_FILE]!.key}`, t);
     expect(await own.text()).toBe(OLD);
-  });
 
-  it('serves a build uploaded with the current observer as it was stored, so an older Worker loads it too', async () => {
+    // A build uploaded with the current observer is served as it was stored, so an older Worker loads it too.
     const now = await publishBuild('g_now', 'b1', 'new art', RUNTIME, [
       { path: FRAME_OBSERVER_FILE, bytes: Buffer.from(FRAME_OBSERVER) },
     ]);
-    const t = token('g_now');
-    const { text } = await served('/g/g_now/b1/files.json', t);
-    expect(text).toBe(await readFile(join(root, now.files), 'utf8'));
-    expect(await status(`/g/g_now/b1/files.json?have=${now.files.slice(0, 64)}`, t)).toBe(204);
+    const tNow = token('g_now');
+    const { text: nowText } = await served('/g/g_now/b1/files.json', tNow);
+    expect(nowText).toBe(await readFile(join(root, now.files), 'utf8'));
+    expect(await status(`/g/g_now/b1/files.json?have=${now.files.slice(0, 64)}`, tNow)).toBe(204);
     // The bucket holds the observer that the stored list names: a Worker from before this change serves it from there.
     expect((await stored(now.files))[FRAME_OBSERVER_FILE]!.key).toBe(current);
     expect(await readFile(join(root, current), 'utf8')).toBe(FRAME_OBSERVER);
-  });
 
-  it('serves a build without an observer exactly as it was stored', async () => {
-    const { text } = await served('/g/g_private/b1/files.json', token('g_private'));
-    expect(text).toBe(await readFile(join(root, secret.files), 'utf8'));
+    // A build without an observer is served exactly as it was stored.
+    const { text: plain } = await served('/g/g_private/b1/files.json', token('g_private'));
+    expect(plain).toBe(await readFile(join(root, secret.files), 'utf8'));
     expect(await status(`/g/g_private/b1/${current}`, token('g_private'))).toBe(404);
   });
 });

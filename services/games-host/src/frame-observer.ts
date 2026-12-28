@@ -10,7 +10,8 @@ export const FRAME_OBSERVER = `(() => {
     else if (event.pointerType === 'mouse' || event.pointerType === 'pen') window.parent.postMessage({ type: 'ogm.frame.other.v1' }, '*');
   }, { capture: true, passive: true });
   window.addEventListener('keydown', (event) => {
-    if (event.target === document.body && handOff(event)) return;
+    // The page of a Mini game throws instead of an answer.
+    try { if (event.target === document.body && handOff(event)) return; } catch {}
     if (!event.repeat) window.parent.postMessage({ type: 'ogm.frame.other.v1' }, '*');
   }, true);
   // Escape opens the host's pause menu unless the game uses it, which only shows once the game's own listeners ran.
@@ -69,8 +70,11 @@ export const FRAME_OBSERVER = `(() => {
     giveGameKeys();
     const target = document.activeElement;
     if (target === document.body) return false;
+    const copy = new event.constructor(event.type, event);
+    // The constructor leaves out the old key numbers, which Emscripten's SDL still reads.
+    for (const name of ['keyCode', 'which', 'charCode']) Object.defineProperty(copy, name, { value: event[name] });
     event.stopImmediatePropagation();
-    if (!target.dispatchEvent(new event.constructor(event.type, event))) event.preventDefault();
+    if (!target.dispatchEvent(copy)) event.preventDefault();
     return true;
   }
   window.__ogmTouchObserverV1 = true;
