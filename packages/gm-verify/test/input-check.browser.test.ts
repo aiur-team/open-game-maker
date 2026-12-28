@@ -1,5 +1,6 @@
-import { execFile } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
+import { once } from 'node:events';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,9 +17,10 @@ const runner = fileURLToPath(new URL('../dist/app-capture/input-check.js', impor
 /*
  * One small game drawn on a canvas, as an imported engine draws it: a title with New Game, then a hero that walks.
  * - `deaf` is the reported fault: New Game answers only a key, so a finger and a mouse can do nothing.
+ * - `hangs` stops answering when it is asked for its button a second time, which is when that is being pressed.
  * - `covered` shows the controls of play on its title, and its stick takes the taps on New Game.
  */
-type Fault = 'deaf' | 'covered' | undefined;
+type Fault = 'deaf' | 'covered' | 'hangs' | undefined;
 const script = (fault: Fault) => `
 const root = document.getElementById('canvas');
 root.textContent = '';
@@ -40,7 +42,13 @@ const draw = () => {
 const controls = (layout) => send('host.controls', { layout });
 const start = () => { playing = true; controls('gameplay'); draw(); };
 const walk = () => { hero = (hero + 90) % 180; draw(); };
-window.__gmHitAreas = { start: () => (playing ? null : area()) };
+let asked = 0;
+window.__gmHitAreas = {
+  start: () => {
+    while (${fault === 'hangs'} && ++asked > 1);
+    return playing ? null : area();
+  },
+};
 addEventListener('resize', draw);
 draw();
 const opened = setInterval(() => {
@@ -105,10 +113,11 @@ function makeGame(name: string, fault: Fault): string {
   return game;
 }
 
+// eslint-disable-next-line no-restricted-properties -- browser test harness reads its own GL switch
+const software = process.env.GM_VERIFY_SOFTWARE_GL === '1';
+
 async function check(name: string, fault?: Fault, only?: string[]): Promise<InputResult[]> {
   const out = join(root, `${name}-out`);
-  // eslint-disable-next-line no-restricted-properties -- browser test harness reads its own GL switch
-  const software = process.env.GM_VERIFY_SOFTWARE_GL === '1';
   await exec(process.execPath, [runner, out, JSON.stringify({ dist: makeGame(name, fault), software, only })]);
   return JSON.parse(readFileSync(join(out, INPUT_CHECK_RESULT), 'utf8')) as InputResult[];
 }
@@ -133,3 +142,43 @@ it('says when the on-screen controls lie over the start button', async () => {
   const results = await check('covered', 'covered', ['touch-tablet-chromium']);
   expect(results.at(-1)).toMatchObject({ verdict: 'fail', reason: expect.stringContaining('controls lie over it') });
 }, 600_000);
+
+/*
+ * WebKit runs out of memory on some games here. A tab that dies on the press looks just like a dead button, and a game
+ * must neither be failed for it nor let out.
+ */
+it('neither fails nor passes a game when the browser dies during the press', async () => {
+  const out = join(root, 'crash-out');
+  const dist = makeGame('crash', 'hangs');
+  const run = execFile(process.execPath, [
+    runner,
+    out,
+    JSON.stringify({ dist, software, only: ['touch-tablet-webkit'] }),
+  ]);
+  /* Half a minute after the title the check has watched it, pressed, and waits for the answer. */
+  let title = 0;
+  const killer = setInterval(() => {
+    if (existsSync(join(out, 'touch-tablet-webkit-title.png'))) title ||= Date.now();
+    if (!title || Date.now() - title < 30_000) return;
+    for (const pid of webProcesses(run.pid!)) process.kill(pid, 'SIGKILL');
+  }, 2_000);
+  await once(run, 'exit');
+  clearInterval(killer);
+  const results = JSON.parse(readFileSync(join(out, INPUT_CHECK_RESULT), 'utf8')) as InputResult[];
+  expect(results.at(-1)).toMatchObject({ id: 'touch-tablet-webkit', verdict: 'inconclusive' });
+  expect(inputVerdict(results)).toBe('inconclusive');
+}, 300_000);
+
+/** WebKit's page processes below this one. */
+function webProcesses(root: number): number[] {
+  const all = execFileSync('ps', ['-eo', 'pid=,ppid=,args='], { encoding: 'utf8' })
+    .split('\n')
+    .map((line) => /^\s*(\d+)\s+(\d+)\s+(.*)$/u.exec(line))
+    .flatMap((found) => (found ? [{ pid: Number(found[1]), parent: Number(found[2]), args: found[3]! }] : []));
+  const below = new Set([root]);
+  for (let size = 0; size !== below.size;) {
+    size = below.size;
+    for (const { pid, parent } of all) if (below.has(parent)) below.add(pid);
+  }
+  return all.filter(({ pid, args }) => below.has(pid) && args.includes('WebProcess')).map(({ pid }) => pid);
+}
