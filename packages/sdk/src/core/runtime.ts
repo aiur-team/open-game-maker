@@ -5,7 +5,7 @@ import { EventRing } from './events.js';
 import type { SdkHostApi, SendEnvelope } from './host-api.js';
 import { createLiveLoop, type LiveLoop } from './live-loop.js';
 import { SeededRng, type Rng } from './rng.js';
-import { zeroRenderInfo } from './runtime-render-info.js';
+import { zeroNetDiagnostics, zeroRenderInfo } from './runtime-render-info.js';
 import { createLooks, type LooksStore, type RuntimeLooks } from '../looks/index.js';
 import type { LoadSender } from '../assets/cache.js';
 import type { RuntimeHooks } from '../test/hooks.js';
@@ -38,6 +38,8 @@ export interface Runtime<D, S> {
   readonly mode: GameMode;
   readonly localPlayerIndex: number;
   readonly looks: RuntimeLooks;
+  /** How fast the editor lets a test run: 0, 0.25, 0.5 or 1. Multiplies what runs on wall time. */
+  readonly timeRate: number;
   readonly send: RuntimeSender;
   /** Called once per drawn frame; `alpha` (0 to 1) is how far the clock is into the next fixed step. */
   onFrame(callback: FrameListener): () => void;
@@ -135,6 +137,10 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
 
   get mode(): GameMode {
     return this.currentMode;
+  }
+
+  get timeRate(): number {
+    return this.clock.rate;
   }
 
   get localPlayerIndex(): number {
@@ -425,7 +431,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     if (this.disposed || this.liveLoop || typeof requestAnimationFrame !== 'function') return;
     this.liveLoop = createLiveLoop({
       isOnline: () => this.net?.started === true,
-      pace: () => this.netController?.pace ?? 1,
+      pace: () => (this.netController?.pace ?? 1) * (this.clock.rate || 1),
       isPaused: () => this.clock.paused,
       advance: (ms, mayContinue) => this.clock.advance(ms, mayContinue),
       render: () => this.render(),
@@ -469,32 +475,4 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     attempt(this.closeBridge);
     if (failed) throw firstFailure;
   }
-}
-
-function zeroNetDiagnostics(): NetDiagnostics {
-  return {
-    mode: 'host',
-    epoch: '',
-    tick: 0,
-    lateStartTicks: 0,
-    inputDelayTicks: 0,
-    inputGaps: 0,
-    lateInputs: 0,
-    localResponseMs: 0,
-    remoteUpdateMs: 0,
-    clockOffsetMs: 0,
-    clockResyncs: 0,
-    desyncs: 0,
-    recoveries: 0,
-    hardResyncs: 0,
-    desynced: false,
-    dropped: 0,
-    eventGaps: 0,
-    outOfOrderSnapshots: 0,
-    stalls: 0,
-    oversized: 0,
-    eventDelayMs: 0,
-    eventDelayP95Ms: 0,
-    droppedBytes: 0,
-  };
 }

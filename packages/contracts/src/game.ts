@@ -25,6 +25,7 @@ import { portableManifestSchema } from './portable.js';
 
 export * from './editor-categories.js';
 export * from './editor-check.js';
+export type { EditorLine } from './editor-line.js';
 export * from './thing.js';
 export { validateValue, type ValueValidationResult } from './editor-value.js';
 export * from './game-editor.js';

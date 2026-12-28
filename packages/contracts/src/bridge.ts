@@ -9,21 +9,15 @@ import { REPORT_CAPTURE_MAX_CHARS, REPORT_STILL_OFFSETS_MS } from './reports.js'
 export { REPORT_CAPTURE_MAX_CHARS, REPORT_CAPTURE_MAX_DIMENSION } from './reports.js';
 export { REPORT_STILL_OFFSETS_MS, type ReportStillOffset } from './reports.js';
 import {
-  arenaPlacementSchema,
   builtGameManifestSchema,
   compatibleManifestField,
   gameManifestSchema,
   ownedDataSchema,
-  poseSchema,
-  targetRefSchema,
   wasmRuntimeSchema,
 } from './game.js';
-import { SceneOpeningSchema } from './scene.js';
-import { sceneLoadedSchema, sceneRequestSchema, sceneResultSchema } from './scene-bridge.js';
+import { sceneRequestSchema, sceneResultSchema } from './scene-bridge.js';
 export { SCENE_LOADING_UNAVAILABLE } from './scene-bridge.js';
-import { screenReportSchema, screenTrackSchema } from './game-editor.js';
-import { cameraCommand, editorOperationResult } from './bridge-editor.js';
-import { heldAnswerSchema, heldMessageSchema } from './held.js';
+import { editorToGame, gameToEditor } from './bridge-editor.js';
 import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
   authorityModeSchema,
@@ -139,33 +133,7 @@ export const hostToGameSchema = z
       'design.apply',
       z.looseObject({ rev: z.number().int().min(0), doc: z.unknown(), patches: z.array(patchSchema) }),
     ),
-    envelope('editor.action', z.looseObject({ id: z.string().min(1).max(64) })),
-    /** Open the selected revision in an editing session. The game owns how it renders the document. */
-    envelope('editor.scene.load', SceneOpeningSchema),
-    envelope(
-      'editor.arena',
-      z.looseObject({
-        phase: z.enum(['edit', 'play', 'reset', 'close']),
-        layout: z.array(arenaPlacementSchema).max(500),
-        operationId: messageId.optional(),
-      }),
-    ),
-    envelope('editor.select', z.looseObject({ ids: z.array(z.string()) })),
-    /** Normalized 0..1 of the frame. */
-    envelope('editor.pick', z.looseObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })),
-    /** Ask the game to project a normalized frame point onto its editable surface. */
-    envelope(
-      'editor.project',
-      z.looseObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), prefab: z.string().min(1).optional() }),
-    ),
-    envelope('editor.validatePlacement', z.looseObject({ prefab: z.string(), pose: poseSchema })),
-    envelope('editor.hold', heldMessageSchema),
-    envelope('editor.track', screenTrackSchema),
-    /**
-     * Presence, not design state: any role may send it. `follow` tracks `target` (an entity id; the game's
-     * default player when absent); `free` is the editor pan/zoom. Edit mode only; play mode keeps the play rig.
-     */
-    envelope('editor.camera', cameraCommand),
+    ...editorToGame,
     /**
      * The editor's HD-2D document for the running scene (`Hd2dSceneConfig`, which the game validates), and the weather
      * to preview it in. The game re-renders through its own HD-2D, so what the editor shows is what plays.
@@ -358,6 +326,8 @@ export const gameToHostSchema = z
         /** The build answers `editor.track`. */
         screenTracking: z.boolean().optional(),
         heldDrawing: z.boolean().optional(),
+        /** What the editor can do with this build, by name. Plain strings: a name an older host doesn't know is no fault. */
+        editor: z.array(z.string().max(64)).max(64).optional().catch(undefined),
       }),
     ),
     envelope('load.frame', z.looseObject({})),
@@ -393,8 +363,6 @@ export const gameToHostSchema = z
     ),
     envelope('mode.changed', z.looseObject({ mode: playMode, ok: z.boolean(), error: z.string().optional() })),
     envelope('scene.applied', z.looseObject({ ok: z.boolean(), error: z.string().optional() })),
-    envelope('editor.picked', z.looseObject({ targets: z.array(targetRefSchema) })),
-    envelope('editor.scene.loaded', sceneLoadedSchema),
     envelope(
       'editor.panels.set',
       z.looseObject({
@@ -409,12 +377,7 @@ export const gameToHostSchema = z
           .max(6),
       }),
     ),
-    envelope('editor.arenaApplied', z.looseObject({ phase: z.enum(['reset', 'close']), operationId: messageId })),
-    envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
-    envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
-    envelope('editor.placement', editorOperationResult),
-    envelope('editor.held', heldAnswerSchema),
-    envelope('editor.screen', screenReportSchema),
+    ...gameToEditor,
     /**
      * The running scene's HD-2D document (`Hd2dSceneConfig`) and the biome and weather it is shown in; `doc: null`
      * when the scene has none. Sent when the game creates or drops its HD-2D and after each `hd2d.apply`.

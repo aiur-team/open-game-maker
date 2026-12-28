@@ -1,0 +1,31 @@
+import type { GameInstance, GameManifest } from '@ogm/contracts/game';
+
+/** What the SDK sees of a build, to say what the editor can do with it. */
+type Build<D, S> = { manifest: Pick<GameManifest, 'capabilities'>; instance: GameInstance<D, S>; ownLoop: boolean };
+
+/**
+ * The names in `ready.editor`. The editor offers no tool that isn't named, so a name stands for something that works:
+ * a hook that exists, or a clock that is the SDK's. A game never writes the list.
+ */
+export function editorSupport<D, S>({ manifest, instance, ownLoop }: Build<D, S>): string[] {
+  const { liveEdit, screenToWorld, tryScene, playFrom } = instance;
+  const names: Record<string, unknown> = {
+    /* The mode change checks the capability too. */
+    live: liveEdit && manifest.capabilities.includes('live-edit'),
+    project: screenToWorld,
+    track: instance.worldToScreen,
+    pick: instance.pick,
+    hold: instance.drawHeld,
+    arena: instance.editorArena,
+    scene: instance.loadScene,
+    'scene.try': instance.loadScene && tryScene,
+    'scene.from': instance.loadScene && tryScene && playFrom,
+    action: instance.editorAction,
+    test: instance.setTest,
+    time: !ownLoop || instance.setTime,
+    mark: instance.rewinds,
+    from: playFrom && screenToWorld,
+    lines: instance.lines,
+  };
+  return Object.keys(names).filter((name) => names[name]);
+}

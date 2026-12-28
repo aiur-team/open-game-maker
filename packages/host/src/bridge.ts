@@ -6,8 +6,7 @@ import {
   type GameToHost,
   type HostToGame,
 } from '@ogm/contracts/bridge';
-import type { ReportStillOffset, SceneOpening } from '@ogm/contracts/browser';
-import type { HeldAnswer, HeldMove, TextEntryOptions } from '@ogm/contracts/game';
+import type { HeldAnswer, HeldMove, ReportStillOffset, SceneOpening, TextEntryOptions } from '@ogm/contracts/browser';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import {
   BridgeError,
@@ -305,13 +304,14 @@ export class HostBridge {
   }
 
   /** One question of the editor's, and the game's answer to it. */
-  private async ask<A extends 'editor.projected' | 'editor.held' | 'editor.picked'>(
-    t: 'editor.project' | 'editor.hold' | 'editor.pick',
+  async ask<A extends Extract<GameType, `editor.${string}`>>(
+    t: Extract<HostType, `editor.${string}`>,
     payload: object,
     answer: A,
     timeoutMs = this.options.requestTimeoutMs ?? 10_000,
   ): Promise<GamePayload<A>> {
     if (!this.readyPayload) throw new BridgeError('not_ready');
+    if (editorMessages.has(t) && !canApply(this.options.role())) throw new Error('forbidden');
     const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t, payload });
     if (!parsed.success) throw new TypeError(`invalid ${t} payload`);
     const reply = await this.transport.request<Envelope<string, unknown>>(parsed.data, timeoutMs);

@@ -10,7 +10,7 @@ import { takeLooks } from '../looks/design.js';
 export function createDesignApply<D, S>(
   module: GameModule<D, S>,
   designState: { current?: D },
-  arena: { recordDesign(patches: Patch[]): void },
+  recorders: readonly { recordDesign(patches: Patch[]): void }[],
   send: SendEnvelope,
 ) {
   let colourRev: number | undefined;
@@ -33,7 +33,7 @@ export function createDesignApply<D, S>(
     try {
       const result = active.instance.applyDesign(nextDesign, patches);
       designState.current = structuredClone(design.data);
-      arena.recordDesign(patches);
+      for (const recorder of recorders) recorder.recordDesign(patches);
       active.looks.set(looks);
       send('design.applied', { rev, result }, envelope.id);
     } catch (error) {

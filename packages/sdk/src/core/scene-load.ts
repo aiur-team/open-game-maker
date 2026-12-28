@@ -14,7 +14,7 @@ export function loadEditorScene<D, S>(
   envelope: Extract<HostToGame, { t: 'editor.scene.load' }>,
   send: SendEnvelope,
 ): void {
-  const { fields = {}, try: trying, ...head } = envelope.payload;
+  const { fields = {}, try: trying, from, ...head } = envelope.payload;
   const { instance } = active;
   const hook = trying ? 'tryScene' : 'loadScene';
   if (active.mode !== 'edit' || !instance[hook]) {
@@ -23,7 +23,9 @@ export function loadEditorScene<D, S>(
   }
   let refused: string | undefined;
   try {
-    refused = instance[hook](head, fields)?.refused;
+    /* Only a game that starts from places hears of one. */
+    const place = trying && from && instance.playFrom ? ([from] as const) : ([] as const);
+    refused = instance[hook](head, fields, ...place)?.refused;
   } catch (error) {
     send('editor.scene.loaded', { ok: false, reason: String(error).slice(0, 200) }, envelope.id);
     return;

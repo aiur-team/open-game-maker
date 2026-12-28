@@ -84,6 +84,7 @@ export class ExternalSession<D> {
         hostOrigin: this.options.hostOrigin ?? (this.standalone ? location.origin : undefined),
         build: this.build,
         headless: true,
+        ownLoop: true,
         relayFaults: true,
         onSaveFlushReady: (flush) => {
           this.flushSave = flush;

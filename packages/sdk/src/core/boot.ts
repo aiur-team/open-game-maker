@@ -7,13 +7,14 @@ import { openGameBridge } from '@ogm/iframe-bridge';
 import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { createArenaSession } from './arena-session.js';
-import { declaresEditorAction } from './editor-declarations.js';
+import { editorSupport } from './editor-support.js';
+import { createEditorTools } from './editor-tools.js';
 import { captureGameSave } from './capture-game-save.js';
 import { createDesignApply } from './design-apply.js';
 import { createNativeSaveOperations, savePrivacy, type SaveFlushOptions } from './native-save-operations.js';
 import { EventRing } from './events.js';
 import { installFaultRelay } from './faults.js';
-import { linkedHd2d, watchHd2d } from './hd2d-link.js';
+import { applyHd2d, linkedHd2d, watchHd2d } from './hd2d-link.js';
 import { createLiveEditSession } from './live-edit.js';
 import { shouldQueueLiveEdit } from './live-edit-queue.js';
 import { SdkHostApi } from './host-api.js';
@@ -21,7 +22,7 @@ import { createBootSender } from './boot-sender.js';
 import { createLooks } from '../looks/index.js';
 import { looksKinds } from '../looks/design.js';
 import { loadEditorScene, sceneSupport } from './scene-load.js';
-import { createEditorPointing, editorSupport } from './editor-pointing.js';
+import { createEditorPointing, pointingSupport } from './editor-pointing.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -41,6 +42,7 @@ import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-e
 import { onDrawnFrame } from '../three/drawn-frame.js';
 import { installQa } from './qa.js';
 import { startScenario } from './scenarios.js';
+import { createTestValues } from './test-values.js';
 import { dispatchTest } from '../test/dispatch.js';
 import { SdkHooks } from '../test/hooks.js';
 
@@ -50,6 +52,8 @@ export interface BootOptions extends SaveFlushOptions {
   hostOrigin?: string;
   build?: BuildKind;
   headless?: boolean;
+  /** The game's engine runs by itself, not in steps of the SDK's clock: the editor's slow and pause then need `setTime`. */
+  ownLoop?: boolean;
   /** Retain fault reporting when the game owns its render loop. */
   relayFaults?: boolean;
   /** @internal Supply diagnostic text state independently of the durable save; null means unavailable. */
@@ -219,7 +223,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     if (runtimeState.current) syncLocalInputHold(runtimeState.current);
   };
   const host = new SdkHostApi(
-    send,
+    (...message) => tools.fromGame(...message),
     (kind, payload) => events.push(++eventCursor, kind, payload),
     rng,
     refreshLocalInputHold,
@@ -231,7 +235,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     const holdAllPlayers = arena.inputHeld || host.textEntryActive || runtime.clock.isEditHeld;
     runtime.setLocalInputHeld(reportInputHeld || holdAllPlayers, holdAllPlayers);
   };
+  const tests = createTestValues(module.manifest.editor?.test);
   const arena = createArenaSession<D, S>({
+    tests,
     getManifest: () => module.manifest,
     send,
     getDesign: () => designState.current as D,
@@ -266,12 +272,23 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     onRestored: invalidateSaveThumbnail,
   });
   const pointing = createEditorPointing(send);
-  const applyDesign = createDesignApply(module, designState, arena, send);
+  const tools = createEditorTools<D, S>({
+    manifest: module.manifest,
+    tests,
+    ownLoop: options.ownLoop === true,
+    getDesign: () => designState.current as D,
+    arenaActive: () => arena.active,
+    inRoom: () => roomAttached || runtimeState.current?.net.inRoom === true,
+    onRestored: invalidateSaveThumbnail,
+    send,
+  });
+  const applyDesign = createDesignApply(module, designState, [arena, tools], send);
   const liveEdit = createLiveEditSession({
     manifest: module.manifest,
     current: () => runtimeState.current,
     roomAttached: () => roomAttached,
     syncInputHold: syncLocalInputHold,
+    setMode: tools.setMode,
     arena,
     send,
   });
@@ -400,7 +417,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       send: savesEnabled ? (type, save) => sendEnvelope(type, saveForHost(save)).delivery : () => undefined,
       onSaveWritten: savesEnabled ? (save) => instance.onSaveWritten?.(save) : undefined,
       captureThumbnail: thumbnails ? () => reportScreenshot?.(lastSaveRestoreAt) : undefined,
-      isSuspended: () => arena.active,
+      isSuspended: () => arena.active || tools.savesOff(),
       onError: () => send('error', { code: 'save_unavailable', message: 'Save failed' }),
     });
     saveMachineState.current = saveMachine;
@@ -456,7 +473,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       ...(!isMini ? { reportCaptureAsync: canCaptureFrames, reportStillMaxMs: REPORT_STILL_MAX_MS } : {}),
       manualAutoSave: true,
       ...sceneSupport(instance),
-      ...editorSupport(instance),
+      ...pointingSupport(instance),
+      editor: editorSupport({ manifest: module.manifest, instance, ownLoop: options.ownLoop === true }),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -645,7 +663,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'lifecycle.dispose':
           return options.onLifecycleDispose ? options.onLifecycleDispose(() => active.dispose()) : active.dispose();
         case 'mode.set':
-          active.setMode(envelope.payload.mode);
+          tools.setMode(active, envelope.payload.mode);
           liveEdit.syncArenaHold(active);
           return;
         case 'mode:edit':
@@ -655,19 +673,13 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return liveEdit.applyScene(active, envelope);
         case 'design.apply':
           return applyDesign(active, envelope);
-        case 'editor.action': {
-          const declared = declaresEditorAction(module.manifest, envelope.payload.id);
-          if (active.mode !== 'edit' || !declared || !active.instance.editorAction) {
-            send('error', { code: 'unsupported', message: 'editor action is unavailable' }, envelope.id);
-            return;
-          }
-          try {
-            active.instance.editorAction(envelope.payload.id);
-          } catch (error) {
-            send('error', { code: 'editor_action_failed', message: String(error) }, envelope.id);
-          }
-          return;
-        }
+        case 'editor.action':
+        case 'editor.test':
+        case 'editor.time':
+        case 'editor.mark':
+        case 'editor.start':
+        case 'editor.lines':
+          return tools.handle(active, envelope);
         case 'editor.arena': {
           const { phase, operationId } = envelope.payload;
           // Arena rollback is synchronous and must be isolated from native save work.
@@ -700,20 +712,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           if (active.instance.setCamera) active.instance.setCamera(envelope.payload.mode, envelope.payload.target);
           else send('error', { code: 'unsupported', message: 'camera modes are not supported' }, envelope.id);
           return;
-        case 'hd2d.apply': {
-          const link = linkedHd2d();
-          if (!link) {
-            send('error', { code: 'unsupported', message: 'this scene has no HD-2D' }, envelope.id);
-            return;
-          }
-          try {
-            link.apply(envelope.payload.doc, envelope.payload.weather);
-          } catch (error) {
-            /* The scene keeps the document it had: an editor slip, not a broken game. */
-            send('error', { code: 'hd2d_rejected', message: String(error) }, envelope.id);
-          }
-          return;
-        }
+        case 'hd2d.apply':
+          return applyHd2d(envelope, send);
         case 'editor.pick':
           send(
             'editor.picked',
@@ -768,7 +768,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             envelope,
             onClosing: options.onClosingCapture,
             instance: active.instance,
-            arenaActive: arena.active,
+            arenaActive: arena.active || tools.savesOff(),
             nativeWorkPending: nativeSaves.pending > 0,
             serializeNative,
             saveForHost,
@@ -855,6 +855,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
                 return;
               }
             }
+            tools.enterRoom(active);
           }
           active.handleNet(envelope.t, envelope.payload);
           /* Tells the room this build answers pause probes, so a starved CPU's slow answer is waited for (#3352). */

@@ -10,6 +10,9 @@ const orderedMessages = new Set([
   'editor.action',
   'editor.arena',
   'editor.scene.load',
+  'editor.test',
+  'editor.mark',
+  'editor.start',
 ]);
 
 export function shouldQueueLiveEdit(type: string, roomAttached: boolean): boolean {

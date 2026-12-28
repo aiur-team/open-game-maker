@@ -108,7 +108,12 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
         playback.setPaused(paused);
       },
     }),
-    { hostOrigin: window.parent === window ? location.origin : undefined, build: options.build, headless: true },
+    {
+      hostOrigin: window.parent === window ? location.origin : undefined,
+      build: options.build,
+      headless: true,
+      ownLoop: true,
+    },
   );
   const hostMenu = runtime.host.capabilities.has('host.menuResume') && runtime.host.capabilities.has('host.pause');
   input = createHostInput(
