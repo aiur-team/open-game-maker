@@ -270,6 +270,15 @@ worked out from its hooks. A game that runs on `runtime.onStep` gets slow, pause
 whose engine runs by itself boots with `ownLoop: true` and implements `setTime`. Multiply effects on wall time by
 `runtime.timeRate`.
 
+**Settings while playing.** Name up to seven in `editor.play`: the ones a person has to feel, such as speed, damage or
+hearts. In play they are behind one small button. A change reaches `applyDesign` in the run that is going on, so return
+`live` and start nothing again. Test values show there during an arena fight. A game's own button runs in play too when it
+is named there: `editorAction` is then called with the game running.
+
+```ts
+editor: { play: ['hero.hearts', 'hero.damagetaken', 'test.safe', 'arena.spawn'] }
+```
+
 **Switches for one test.** Declare them in the manifest's `editor.test` and implement `setTest(values)`. The arena's gear
 shows them under "Only this test", and they stay on from one try to the next.
 

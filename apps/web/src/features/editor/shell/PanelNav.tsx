@@ -41,7 +41,7 @@ export function PanelNav(props: PanelNavProps) {
 const SWIPE = 48;
 
 /** Swiping the drawer's handle, header or chips down folds it, and up opens it. Its content scrolls instead. */
-function useSwipe(onSwipe: (down: boolean) => void) {
+export function useSwipe(onSwipe: (down: boolean) => void) {
   const from = useRef<{ x: number; y: number }>(undefined);
   return {
     onPointerDown: ({ target, clientX, clientY }: PointerEvent) => {

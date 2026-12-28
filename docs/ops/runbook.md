@@ -229,7 +229,10 @@ message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATIO
 `claude,codex`; `kind:<login home>` picks a login, such as `claude:<home>/.claude-2`), so a login at its usage floor
 hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/state/ogm/conversation-codex`, created
 at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
-~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
+~105 s to start, past the 60 s turn. A `claude` entry runs the chats' own copy of
+the CLI, `<home>/.local/state/ogm/conversation-claude/claude`, because every open Claude session updates the shared one and
+leaves it missing for some seconds. The API renews a copy older than 30 days when it starts; delete the file and restart
+the API to do it now. The API logs each failed backend (`conversation_backend_failed`, with its message
 and `ms`) and a fallback's answer (`conversation_backend_answered`). A maker can send 60 messages and 20 pictures an
 hour, and `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps their answered turns per 24 hours. The instance owner
 (`OGM_INSTANCE_OWNER_ID`), admins and maintainers have none of these limits (Kevin, 2026-12-22). They wait only after 20

@@ -11,7 +11,7 @@ import { command as lookCommand } from '../look/check.js';
 import { gameDir, gameMetadataDir, rethrowAmbiguousGame, workspaceRoot } from '../../outbox.js';
 import { checkLoading } from '../../loading-check.js';
 import { checkDescription } from '../../description-check.js';
-import { checkControls } from '../../controls-check.js';
+import { reportControls } from '../../controls-layouts.js';
 import { portWarnings } from '../../port-check.js';
 import { checkPixelScale, fractionalSetScale } from '../../pixel-scale-check.js';
 import { findControlsGame } from '../../controls-manifest.js';
@@ -291,7 +291,7 @@ export const command: GmCommand = {
     let lookCode: number = EXIT.ok;
     let lookReport: unknown;
     let loadingErrors: string[] = [];
-    let controlErrors: string[] = [];
+    let controls: { errors: string[]; warnings: string[] } = { errors: [], warnings: [] };
     let pixelScaleErrors: string[] = [];
     let imageErrors: string[] = [];
     let descriptionErrors: string[] = [];
@@ -356,8 +356,7 @@ export const command: GmCommand = {
     if (controlsGame) {
       pixelScaleErrors = checkPixelScale(controlsGame);
       if (!ctx.json) pixelScaleErrors.forEach(ctx.err);
-      controlErrors = checkControls(controlsGame);
-      if (!ctx.json) controlErrors.forEach(ctx.err);
+      controls = reportControls(ctx, controlsGame);
       if (
         !existsSync(join(game, 'gm.manifest.json')) &&
         (existsSync(join(controlsGame, 'src', 'manifest.ts')) || existsSync(join(controlsGame, 'src', 'game.ts')))
@@ -402,7 +401,7 @@ export const command: GmCommand = {
       gate.ok &&
       assetCode === EXIT.ok &&
       lookCode === EXIT.ok &&
-      controlErrors.length === 0 &&
+      controls.errors.length === 0 &&
       pixelScaleErrors.length === 0 &&
       loadingErrors.length === 0 &&
       imageErrors.length === 0 &&
@@ -414,7 +413,7 @@ export const command: GmCommand = {
       ctx.json &&
       (lookReport !== undefined ||
         playArea !== undefined ||
-        controlErrors.length > 0 ||
+        controls.errors.length + controls.warnings.length > 0 ||
         pixelScaleErrors.length > 0 ||
         pixelScaleWarnings.length > 0 ||
         descriptionErrors.length > 0 ||
@@ -427,7 +426,8 @@ export const command: GmCommand = {
           ...gate,
           ok,
           look: lookReport,
-          controlErrors,
+          controlErrors: controls.errors,
+          controlWarnings: controls.warnings,
           pixelScaleErrors,
           pixelScaleWarnings,
           loadingErrors,

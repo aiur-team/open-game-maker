@@ -57,3 +57,18 @@ it('waits for the connection, and says nothing while somebody else is missing', 
   rerender(snapshot({ matchAway }));
   expect(onBack).toHaveBeenCalledOnce();
 });
+
+// Such a match never waited for him, so the room has nobody missing to name.
+it('brings a player back into a match that went on without him', () => {
+  const onBack = vi.fn();
+  let gone = false;
+  const options = { room: { snapshot: snapshot() }, isMenuOpen: () => false, isGone: () => gone, onBack };
+  const { result } = renderHook(() => useAwayReturn({ ...options, playsOn: true }));
+  see('visible');
+  expect(onBack).not.toHaveBeenCalled();
+  result.current.leaving();
+  gone = true;
+  see('hidden');
+  see('visible');
+  expect(onBack).toHaveBeenCalledExactlyOnceWith(false);
+});

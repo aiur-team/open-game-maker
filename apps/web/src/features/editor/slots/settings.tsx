@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { EditorCategory } from '@ogm/contracts/browser';
 
 import { LayoutButtons, LayoutName, SavedLayouts } from '../fights/SavedLayouts';
+import { PlayAnswerRow } from '../play/PlayAnswer';
 import { ButtonRow, PanelButton } from '../settings/ButtonRow';
 import { SettingsList } from '../settings/SettingsList';
 import { TestRows } from '../settings/TestRows';
@@ -28,6 +29,7 @@ export default function Settings({ category }: { category: EditorCategory }) {
     <>
       {search}
       {layouts.open === 'save' ? <LayoutName onClose={close} /> : null}
+      <PlayAnswerRow />
       {showsTests(category, arena?.tests) ? <TestRows /> : null}
       <SettingsList controls={category.settings?.controls ?? []} actions={category.settings?.actions}>
         {category.canvas === 'arena' ? (
