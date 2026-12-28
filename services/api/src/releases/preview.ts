@@ -163,14 +163,14 @@ async function assembleChangelog(
   // After a rollback players are without the later changes again, so these are listed once more.
   const live = eq(schema.releases.id, sql`(SELECT published_release_id FROM games WHERE id = ${gameId})`);
   const released = deps.db
-    .select({ headRev: schema.overrideSnapshots.headRev })
+    .select({ headRev: schema.overrideSnapshots.headRev, buildId: schema.releases.buildId })
     .from(schema.releases)
     .innerJoin(schema.overrideSnapshots, eq(schema.overrideSnapshots.id, schema.releases.snapshotId))
     .where(and(eq(schema.releases.gameId, gameId), or(live, eq(schema.releases.kind, 'publish'))))
     .orderBy(desc(live), desc(schema.releases.seq))
     .get();
   const afterRev = released?.headRev ?? 0;
-  const edits = await editNotes(deps, runtime.source, build, afterRev);
+  const edits = await editNotes(deps, runtime.source, build, afterRev, !released || released.buildId === build.id);
   const seenSources = new Set<string>();
   const seenText = new Set<string>();
   const candidates = [

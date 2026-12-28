@@ -82,10 +82,10 @@ export function keepLayout(before: string, next: unknown): string {
     });
     return before.slice(start, start + 1) + lead + joined.join('') + before.slice(members!.at(-1)!.node.end, end);
   };
-  const root = read(before);
-  const text = before.slice(0, root.start) + render(root, next) + before.slice(root.end);
   // Whatever the file looked like, its content decides.
   try {
+    const root = read(before);
+    const text = before.slice(0, root.start) + render(root, next) + before.slice(root.end);
     if (isDeepStrictEqual(JSON.parse(text), JSON.parse(JSON.stringify(next)))) return text;
   } catch {
     // Written anew below.
