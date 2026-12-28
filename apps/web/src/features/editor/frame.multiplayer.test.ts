@@ -30,8 +30,23 @@ it('advertises multiplayer only when the Play frame supports room requests', () 
 
   const capabilities = create.mock.calls.map(([frame]) => frame.capabilities);
   expect(capabilities).toEqual([
-    ['scenes', 'scenes.fields', 'events.achievement', 'events.analytics', 'events.gameOption', 'multiplayer'],
-    ['scenes', 'scenes.fields', 'events.achievement', 'events.analytics', 'events.gameOption'],
+    [
+      'scenes',
+      'scenes.fields',
+      'events.achievement',
+      'events.analytics',
+      'events.gameOption',
+      'events.gameOptionSaved',
+      'multiplayer',
+    ],
+    [
+      'scenes',
+      'scenes.fields',
+      'events.achievement',
+      'events.analytics',
+      'events.gameOption',
+      'events.gameOptionSaved',
+    ],
   ]);
 });
 

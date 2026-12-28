@@ -1,3 +1,4 @@
+import type { GameEventKind } from './bridge-envelope.js';
 import { z } from 'zod';
 
 import type { Patch } from './bridge.js';
@@ -225,9 +226,10 @@ export interface HostApi {
    * Tell the host about the run. `gameOption` reports that the player changed a shared game option inside the game
    * (payload `{ id, value }`, a manifest `gameOptions` id and a value it allows): the host stores it as the player's
    * latest pick and shows it on its Game options page. Hosts that take it advertise `events.gameOption`. Send it only for
-   * the player's own change, never at boot or when applying `settings.gameOptions` from the host.
+   * the player's own change, never at boot or when applying `settings.gameOptions` from the host. `gameOptionSaved`
+   * (same payload, capability `events.gameOptionSaved`) says at boot what the game's save holds: the host only shows it.
    */
-  events: { emit(kind: 'achievement' | 'analytics' | 'checkpoint' | 'gameOption', payload: unknown): void };
+  events: { emit(kind: GameEventKind, payload: unknown): void };
   haptics: { pulse(pattern: 'light' | 'medium' | 'heavy' | number[]): void };
   settings: { onChange(cb: (s: PlayerSettings) => void): () => void };
   test: { register(hooks: GmTestHooks): void };

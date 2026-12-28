@@ -1,5 +1,5 @@
 import type { Tier } from '@ogm/contracts/assets';
-import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
+import { SDK_PROTOCOL, type GameEventKind, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
 import { WASM_THREADS_PARAM } from '@ogm/contracts/browser';
 import type { GameManifest, TextEntryOptions } from '@ogm/contracts/game';
 import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
@@ -84,7 +84,7 @@ export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]:
     ...scenes: [sceneLoading?: boolean, sceneTry?: boolean]
   ) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
-  onEvent?: (kind: 'achievement' | 'analytics' | 'checkpoint' | 'gameOption', payload: unknown) => void;
+  onEvent?: (kind: GameEventKind, payload: unknown) => void;
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;

@@ -94,6 +94,9 @@ When the player changes one of these options inside the game, report it with
 `host.events.emit('gameOption', { id, value })` so the host stores it and shows it on its Game options page; the player's
 latest pick wins wherever it was made. Hosts that take it advertise the `events.gameOption` capability. Send it only for
 the player's own change, never at boot or when applying `settings.gameOptions`.
+Once the save is loaded, say what it holds for each of these options with
+`host.events.emit('gameOptionSaved', { id, value })`, and only if the save holds one. The Game options page and the
+run-start sheet then show it on a device where the player set nothing yet. The host doesn't store it or send it back.
 Both `musicVolume` and `gameOptions` are optional for compatibility with older hosts.
 The emitted JSON Schema checks option structure; cross-field checks for unique IDs, valid defaults, and number steps
 are enforced by the Zod manifest validator used by the SDK and host.
