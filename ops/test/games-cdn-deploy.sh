@@ -28,6 +28,8 @@ git init --quiet --bare -b main "$scratch/origin.git"
 git init --quiet -b main "$seed"
 mkdir -p "$seed/services/games-cdn/tools"
 cp -r "$root/services/games-cdn/"{src,wrangler.toml} "$seed/services/games-cdn/"
+mkdir -p "$seed/services/games-host/src"
+cp "$root/services/games-host/src/"{frame-observer,audio-output,entry-audio}.ts "$seed/services/games-host/src/"
 cat > "$seed/services/games-cdn/tools/check-worker.mjs" << 'STUB'
 import { appendFileSync, readFileSync } from 'node:fs';
 const { T, PLAY_TOKEN_SECRET: secret, APP_ORIGIN: app } = process.env;

@@ -3,6 +3,7 @@ import { ENTRY_AUDIO_FILE } from './entry-audio.js';
 
 /** The filename and host query identify the v2 first-frame observer protocol. */
 export const FRAME_OBSERVER_FILE = '__ogm_frame_observer_v2.js';
+/** Platform code, not the game's: the games Worker serves this current copy to every published build (#4535). */
 export const FRAME_OBSERVER = `(() => {
   window.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch') window.parent.postMessage({ type: 'ogm.frame.touch.v1' }, '*');

@@ -14,6 +14,7 @@ import {
 } from '../../../packages/asset-cdn/src/frame.js';
 import { publishBuildObjects } from '../../../packages/asset-cdn/src/publish.js';
 import { FsCdnTarget } from '../../../packages/asset-cdn/src/target.js';
+import { FRAME_OBSERVER, FRAME_OBSERVER_FILE } from '../../games-host/src/frame-observer.js';
 import { handle, type Bucket, type Edge, type Env } from '../src/index.js';
 
 const SECRET = 'a-test-secret-of-at-least-32-bytes!!';
@@ -68,7 +69,13 @@ const bucket: Bucket = {
 };
 
 /** Publishes a build whose files hold `text`, with a page of its own, and returns the names of its objects. */
-async function publishBuild(gameId: string, buildId: string, text: string, runtimeSource = RUNTIME) {
+async function publishBuild(
+  gameId: string,
+  buildId: string,
+  text: string,
+  runtimeSource = RUNTIME,
+  extra: { path: string; bytes: Buffer }[] = [],
+) {
   const build = await mkdtemp(join(tmpdir(), 'games-cdn-build-'));
   const files = { 'index.html': `<script>${text}</script>`, 'hero.png': text, 'media/track.mp3': `${text} track` };
   const entries = Object.entries(files).map(([path, body]) => ({
@@ -82,7 +89,7 @@ async function publishBuild(gameId: string, buildId: string, text: string, runti
   for (const [path, body] of Object.entries(files)) await writeFile(join(build, path), body);
   await writeFile(join(build, 'assets', 'cache-plan.json'), JSON.stringify({ version: 1, entries }));
   const { manifest } = await publishBuildObjects(store, build);
-  const frameFiles = () => [];
+  const frameFiles = () => extra;
   const ref = await publishFrameObjects(store, build, { gameId, buildId, manifest, runtimeSource, frameFiles });
   return {
     ...ref,
@@ -393,5 +400,58 @@ describe('games Worker, pictures of a card (#3723)', () => {
       expect(await status(`/g/g_1/b_card/${path}`, pass())).toBe(403);
     expect(await status(`/card/${hero}`, pass())).toBe(403);
     expect(await status(`/g/g_1/b_card/${hero}`, token('g_1', 'b_card'))).toBe(200);
+  });
+});
+
+describe('games Worker, the platform observer in every build (#4535)', () => {
+  type Files = Record<string, { key: string; bytes: number }>;
+  const OLD = 'old observer';
+  const current = `${sha(FRAME_OBSERVER)}.js`;
+  const stored = async (key: string) => (JSON.parse(await readFile(join(root, key), 'utf8')) as { files: Files }).files;
+  const served = async (path: string, t: string) => {
+    const response = await get(path, t);
+    return { text: await response.clone().text(), files: ((await response.json()) as { files: Files }).files };
+  };
+
+  it("serves the current observer to a build uploaded with an older one, and leaves the build's own files alone", async () => {
+    const old = await publishBuild('g_old', 'b1', 'old art', RUNTIME, [
+      { path: FRAME_OBSERVER_FILE, bytes: Buffer.from(OLD) },
+    ]);
+    const t = token('g_old');
+    const before = await stored(old.files);
+    const { text, files } = await served('/g/g_old/b1/files.json', t);
+    // Only the observer's entry changes; the build's own files keep their bytes and their objects.
+    expect(files[FRAME_OBSERVER_FILE]).toEqual({ key: current, bytes: Buffer.byteLength(FRAME_OBSERVER) });
+    const others = (list: Files) => JSON.stringify({ ...list, [FRAME_OBSERVER_FILE]: undefined });
+    expect(others(files)).toBe(others(before));
+    // Its key is the hash of what is served, which the app checks.
+    const script = await get(`/g/g_old/b1/${current}`, t);
+    expect(script.headers.get('content-type')).toBe('text/javascript');
+    expect(sha(await script.text())).toBe(current.slice(0, 64));
+    // The app asks with the hash of the list it keeps: the one it got here, or the stored one from before the change.
+    expect(await status(`/g/g_old/b1/files.json?have=${sha(text)}`, t)).toBe(204);
+    expect(await status(`/g/g_old/b1/files.json?have=${old.files.slice(0, 64)}`, t)).toBe(200);
+    // A frame that read the stored list before the switch still loads the build's own observer.
+    const own = await get(`/g/g_old/b1/${before[FRAME_OBSERVER_FILE]!.key}`, t);
+    expect(await own.text()).toBe(OLD);
+  });
+
+  it('serves a build uploaded with the current observer as it was stored, so an older Worker loads it too', async () => {
+    const now = await publishBuild('g_now', 'b1', 'new art', RUNTIME, [
+      { path: FRAME_OBSERVER_FILE, bytes: Buffer.from(FRAME_OBSERVER) },
+    ]);
+    const t = token('g_now');
+    const { text } = await served('/g/g_now/b1/files.json', t);
+    expect(text).toBe(await readFile(join(root, now.files), 'utf8'));
+    expect(await status(`/g/g_now/b1/files.json?have=${now.files.slice(0, 64)}`, t)).toBe(204);
+    // The bucket holds the observer that the stored list names: a Worker from before this change serves it from there.
+    expect((await stored(now.files))[FRAME_OBSERVER_FILE]!.key).toBe(current);
+    expect(await readFile(join(root, current), 'utf8')).toBe(FRAME_OBSERVER);
+  });
+
+  it('serves a build without an observer exactly as it was stored', async () => {
+    const { text } = await served('/g/g_private/b1/files.json', token('g_private'));
+    expect(text).toBe(await readFile(join(root, secret.files), 'utf8'));
+    expect(await status(`/g/g_private/b1/${current}`, token('g_private'))).toBe(404);
   });
 });
