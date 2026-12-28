@@ -30,12 +30,13 @@ function ValueRow({ context, disabled, ...frame }: SettingRowProps) {
     preview: (value) => withValue(context, doc, value),
     restMs: kind === 'text' || kind === 'color' ? 1_000 : undefined,
   });
+  const shown = frame.compared ?? draft;
   return (
     <SettingFrame context={context} {...frame} {...row}>
       <ValueInput
-        context={draft ? { ...context, value: draft.value } : context}
+        context={shown ? { ...context, value: shown.value } : context}
         changed={frame.changed}
-        disabled={disabled}
+        disabled={disabled || frame.compared !== undefined}
         move={move}
         pick={(value) => (value === undefined ? frame.onReset?.() : pick(value))}
       />
