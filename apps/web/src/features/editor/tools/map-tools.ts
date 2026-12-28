@@ -17,7 +17,7 @@ const INSET: Record<EditorSize, Inset> = {
 };
 
 /** Gives the tools the presses on the open map. Two fingers move and zoom it as ever, and one where nothing is dragged. */
-export function useMapTools(active: boolean, begin: (at: PagePoint, by?: By) => Press): void {
+export function useMapTools(active: boolean, begin: (at: PagePoint, by?: By, adds?: boolean) => Press): void {
   const { category, settings, size } = useEditorShell();
   const latest = useRef(begin);
   latest.current = begin;
@@ -38,7 +38,7 @@ export function useMapTools(active: boolean, begin: (at: PagePoint, by?: By) => 
       onPress(at) {
         /* A second finger, also one that is on a handle: only the map moves. */
         if (at.by === 'finger' && crowded()) return 'pan';
-        const press = latest.current(onPage(at), at.by);
+        const press = latest.current(onPage(at), at.by, at.adds);
         if (!press.drag && !press.tap) return 'pan';
         going.current = followed(press, onPage(at), DRAG_PX.touch);
         return press.drag ? 'drag' : 'tap';

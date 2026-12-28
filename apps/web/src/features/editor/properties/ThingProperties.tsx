@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 import type { EditorField, Entity } from '@ogm/contracts/browser';
 import { canonical } from '@ogm/design-log/browser';
 
@@ -7,11 +5,12 @@ import { GlassDevControl, GlassSegmented, GlassSlider } from '../../../component
 import { EditorFields, fieldDefaults } from '../fields/EditorFields';
 import { controlContext } from '../Inspector';
 import { ButtonRow, PanelButton } from '../settings/ButtonRow';
+import { Action } from './Action';
 import { hasInput } from '../settings/control-inputs';
 import { keepInputKeys } from '../settings/keys';
 import { SettingRow } from '../settings/SettingRow';
 import { useDraft } from '../settings/use-draft';
-import { EditorIcon, useEditorShell } from '../shell';
+import { useEditorShell } from '../shell';
 import { isRecord, type CanvasThings, type Own, type PlacedThing } from '../tools/placed-things';
 import { PositionRow } from './PositionRow';
 
@@ -89,22 +88,6 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
         </ButtonRow>
       )}
     </div>
-  );
-}
-
-function Action({
-  icon,
-  children,
-  ...props
-}: { icon: 'duplicate' | 'lock' | 'unlock' | 'trash'; children: ReactNode } & Pick<
-  Parameters<typeof PanelButton>[0],
-  'aria-pressed' | 'disabled' | 'onClick'
->) {
-  return (
-    <PanelButton tone="ghost" {...props}>
-      <EditorIcon name={icon} size={16} />
-      {children}
-    </PanelButton>
   );
 }
 

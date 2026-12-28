@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { arenaGame, card, cell, creator, openArena, tool } from './support/editor-arena';
+import { arenaGame, card, cell, choose, creator, openArena } from './support/editor-arena';
 
 /* The properties of a placed thing in a real SDK game (#4440): in steps, copied, locked and deleted. */
 test.describe.configure({ timeout: 180_000 });
@@ -38,7 +38,7 @@ test('a placed thing goes in steps, is copied beside itself, and stays when it i
   const isPhone = project.name === 'phone';
   const edit = async (x: number) => {
     if (!isPhone) return;
-    await tool(page, 'Edit').click();
+    await choose(page, 'Edit');
     await hand.tap(await cell(page, x, 4));
   };
   await edit(2);
@@ -54,7 +54,7 @@ test('a placed thing goes in steps, is copied beside itself, and stays when it i
   await expect(page.locator('.ent .mark')).toBeVisible();
   if (isPhone) {
     await button(page, 'Done').click();
-    await tool(page, 'Select').click();
+    await choose(page, 'Select');
   }
   await hand.drag(await cell(page, 3, 4), await cell(page, 5, 4));
   await expect(page.locator('.ogm-glass-toast', { hasText: 'Goblin Brute is locked.' })).toBeVisible();
