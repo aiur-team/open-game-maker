@@ -310,6 +310,8 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
     const entry = page.waitForResponse((response) => isGameEntry(response.url(), expected), {
       timeout: 30_000,
     });
+    // A tab that dies while it opens fails `goto` first; without this, the wait then ends the whole process.
+    entry.catch(() => undefined);
     await page.goto(entryUrl.href);
     console.error(`shell capture: waiting for game entry at ${size}`);
     const response = await entry;

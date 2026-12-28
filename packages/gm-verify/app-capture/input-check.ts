@@ -313,8 +313,15 @@ async function open(
   return { context, player: new Player(item, plan, page, reader, new InputHand(item.way, page, plan, touch)) };
 }
 
+const firstLine = (error: unknown): string => (error as Error).message.split('\n')[0]!;
+
 async function playCase(item: InputCase, server: { url: string }, plan: InputPlan): Promise<InputResult> {
-  const browser = item.browser === 'webkit' ? await launchWebkit() : await launch(software, true);
+  const started = await (item.browser === 'webkit' ? launchWebkit() : launch(software, true)).catch(
+    (error: unknown) => error as Error,
+  );
+  if (started instanceof Error)
+    return { id: item.id, verdict: 'inconclusive', reason: `${item.browser} did not start: ${firstLine(started)}` };
+  const browser = started;
   const said: string[] = [];
   const health: Health = { crashed: false };
   const lost = () => (health.crashed = true);
@@ -355,7 +362,7 @@ async function playCase(item: InputCase, server: { url: string }, plan: InputPla
       ? 'the page used more than its memory limit'
       : health.crashed
         ? 'the browser crashed'
-        : (error as Error).message.split('\n')[0]!;
+        : firstLine(error);
     if (error instanceof GameFault && !crashed) {
       const page = browser.contexts().at(-1)?.pages()[0];
       await page

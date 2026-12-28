@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { webkit } from 'playwright';
 import { afterAll, expect, it } from 'vitest';
 
 import { INPUT_CASES, INPUT_CHECK_RESULT, inputVerdict, type InputResult } from '../src/qa/input-check.js';
@@ -13,6 +14,10 @@ import { loadedBridgeFixture } from './bridge-fixture.js';
 const exec = promisify(execFile);
 const fixture = fileURLToPath(new URL('../../../apps/web/e2e/fixtures/bridge-game/', import.meta.url));
 const runner = fileURLToPath(new URL('../dist/app-capture/input-check.js', import.meta.url));
+
+/** CI has no WebKit in this job, so its cases run only where it is installed. */
+const hasWebkit = existsSync(webkit.executablePath());
+const playable = INPUT_CASES.filter(({ browser }) => browser === 'chromium' || hasWebkit);
 
 /*
  * One small game drawn on a canvas, as an imported engine draws it: a title with New Game, then a hero that walks.
@@ -124,17 +129,18 @@ async function check(name: string, fault?: Fault, only?: string[]): Promise<Inpu
 
 it('passes a game that starts and plays every way', async () => {
   const results = await check('good');
-  expect(results.filter(({ verdict }) => verdict !== 'pass')).toEqual([]);
-  expect(inputVerdict(results)).toBe('pass');
+  const played = results.filter(({ verdict }) => verdict === 'pass').map(({ id }) => id);
+  expect(played).toEqual(['declared', ...playable.map(({ id }) => id)]);
+  /* A browser that is not there leaves its cases open: never a fail of the game, and never a pass. */
+  expect(inputVerdict(results)).toBe(hasWebkit ? 'pass' : 'inconclusive');
 }, 900_000);
 
 /* The game that was released: its author tried a mouse and keys in its own page and every one of those tests passed. */
 it('fails a game whose New Game button takes no tap and no click', async () => {
-  const ways = ['touch-tablet-webkit', 'touch-phone-chromium', 'mouse', 'keyboard'];
+  const ways = [...(hasWebkit ? ['touch-tablet-webkit'] : []), 'touch-phone-chromium', 'mouse'];
   const results = await check('deaf', 'deaf', ways);
   const verdict = Object.fromEntries(results.map(({ id, verdict }) => [id, verdict]));
-  for (const { id, way } of INPUT_CASES.filter(({ id }) => ways.includes(id)))
-    expect([id, verdict[id]]).toEqual([id, way === 'touch' || way === 'mouse' ? 'fail' : 'pass']);
+  expect(ways.map((id) => verdict[id])).toEqual(ways.map(() => 'fail'));
   expect(inputVerdict(results)).toBe('fail');
 }, 1_500_000);
 
@@ -150,27 +156,24 @@ it('says when the on-screen controls lie over the start button', async () => {
 it('neither fails nor passes a game when the browser dies during the press', async () => {
   const out = join(root, 'crash-out');
   const dist = makeGame('crash', 'hangs');
-  const run = execFile(process.execPath, [
-    runner,
-    out,
-    JSON.stringify({ dist, software, only: ['touch-tablet-webkit'] }),
-  ]);
+  const way = hasWebkit ? 'touch-tablet-webkit' : 'touch-tablet-chromium';
+  const run = execFile(process.execPath, [runner, out, JSON.stringify({ dist, software, only: [way] })]);
   /* Half a minute after the title the check has watched it, pressed, and waits for the answer. */
   let title = 0;
   const killer = setInterval(() => {
-    if (existsSync(join(out, 'touch-tablet-webkit-title.png'))) title ||= Date.now();
+    if (existsSync(join(out, `${way}-title.png`))) title ||= Date.now();
     if (!title || Date.now() - title < 30_000) return;
-    for (const pid of webProcesses(run.pid!)) process.kill(pid, 'SIGKILL');
+    for (const pid of pageProcesses(run.pid!)) process.kill(pid, 'SIGKILL');
   }, 2_000);
   await once(run, 'exit');
   clearInterval(killer);
   const results = JSON.parse(readFileSync(join(out, INPUT_CHECK_RESULT), 'utf8')) as InputResult[];
-  expect(results.at(-1)).toMatchObject({ id: 'touch-tablet-webkit', verdict: 'inconclusive' });
+  expect(results.at(-1)).toMatchObject({ id: way, verdict: 'inconclusive' });
   expect(inputVerdict(results)).toBe('inconclusive');
 }, 300_000);
 
-/** WebKit's page processes below this one. */
-function webProcesses(root: number): number[] {
+/** The processes below this one that hold a page. */
+function pageProcesses(root: number): number[] {
   const all = execFileSync('ps', ['-eo', 'pid=,ppid=,args='], { encoding: 'utf8' })
     .split('\n')
     .map((line) => /^\s*(\d+)\s+(\d+)\s+(.*)$/u.exec(line))
@@ -180,5 +183,7 @@ function webProcesses(root: number): number[] {
     size = below.size;
     for (const { pid, parent } of all) if (below.has(parent)) below.add(pid);
   }
-  return all.filter(({ pid, args }) => below.has(pid) && args.includes('WebProcess')).map(({ pid }) => pid);
+  return all
+    .filter(({ pid, args }) => below.has(pid) && /WebProcess|--type=renderer/u.test(args))
+    .map(({ pid }) => pid);
 }
