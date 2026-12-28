@@ -17,6 +17,7 @@ import { EDITOR_FOCUS_ZONES } from '../focus';
 import type { GameEditorProps } from '../GameEditor';
 import { manifestControls } from '../manifest-controls';
 import { loadSnapPrefs, saveSnapPrefs } from '../SnapPrefs';
+import { showsTests } from '../test-values';
 import { EditorShellContext, type EditorCrumb, type EditorLeaf, type EditorShell, type EditorThing } from './context';
 import { useNavState } from './nav-state';
 import { EditorHostsContext } from './panel-parts';
@@ -106,7 +107,8 @@ export function EditorShell({
   const { group, chip, ...place } = useEditorPlace(categories, scene);
   const { category, settings, thing, openProperties } = place;
   const sceneOpen = showsScenes(category) && scene !== undefined && slots.sceneSettings !== undefined;
-  const gear = sceneOpen ? 'scene' : category?.settings || category?.canvas ? 'category' : undefined;
+  const hasSettings = category?.settings || category?.canvas || showsTests(category, arena?.tests);
+  const gear = sceneOpen ? 'scene' : hasSettings ? 'category' : undefined;
   const [dragging, setDragging] = useState(false);
   const [slotTrail, setTrail] = useState<readonly EditorCrumb[]>();
   const [toolsHost, setToolsHost] = useState<HTMLElement | null>(null);
