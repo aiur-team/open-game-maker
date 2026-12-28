@@ -2,7 +2,9 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
+
+import { cliPath } from './claude-copy.js';
 
 /** An image shown to the model with the prompt. */
 export type PromptImage = { mime: string; bytes: Uint8Array };
@@ -50,11 +52,10 @@ export function parseBackends(raw: string): Backend[] {
     });
 }
 
-// Only what the CLI needs to find its login: never the API's environment, its secrets or a provider key. The CLIs
-// sit beside the node binary (nvm) or in the system paths.
+// Only what the CLI needs to find its login: never the API's environment, its secrets or a provider key.
 function cliEnv(login: Record<string, string | undefined>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
-    PATH: [dirname(process.execPath), '/usr/local/bin', '/usr/bin', '/bin'].join(':'),
+    PATH: cliPath(),
     HOME: homedir(),
   };
   for (const [name, value] of Object.entries(login)) if (value !== undefined) env[name] = value;
@@ -169,7 +170,11 @@ function streamedResult(out: string): unknown {
   return undefined;
 }
 
-export function claudeTransport(backend: Backend, bin = 'claude', model = 'haiku'): Transport {
+export function claudeTransport(
+  backend: Backend,
+  bin: string | (() => Promise<string>) = 'claude',
+  model = 'haiku',
+): Transport {
   const args = ['-p', '--safe-mode', '--setting-sources', 'project', '--strict-mcp-config', '--no-session-persistence'];
   return {
     name: 'claude',
@@ -177,7 +182,7 @@ export function claudeTransport(backend: Backend, bin = 'claude', model = 'haiku
       inScratch(async (cwd) => {
         const streamed = images.length > 0;
         const { stdout } = await runCli(
-          bin,
+          typeof bin === 'string' ? bin : await bin(),
           [
             ...args,
             '--tools',
@@ -326,6 +331,6 @@ export function loginIdentity(backend: Backend): string[] {
   }
 }
 
-export function transportFor(backend: Backend): Transport {
-  return backend.kind === 'claude' ? claudeTransport(backend) : codexTransport(backend);
+export function transportFor(backend: Backend, claude: () => Promise<string>): Transport {
+  return backend.kind === 'claude' ? claudeTransport(backend, claude) : codexTransport(backend);
 }
