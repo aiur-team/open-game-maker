@@ -312,6 +312,28 @@ describe('Undo beside a reply', () => {
   });
 });
 
+// Most rules of a match cannot change while it runs. Without a word the person would look for a change in vain.
+it('says when a change shows that does not show at once', () => {
+  const later = [
+    { ...controls[0]!, applies: 'next' },
+    { ...controls[1]!, applies: 'next', next: 'Next match' },
+    { ...controls[2]!, applies: 'restart' },
+  ] as ControlDecl[];
+  const change: OfferedStep[] = [
+    faster,
+    { control: 'world.gravity', label: 'Gravity', from: 2, to: 1 },
+    { control: 'sky.weather', label: 'Weather', from: 'sun', to: 'r' },
+  ];
+  const changed = [3.5, 1, 'r'].map((to, index) => ({
+    control: change[index]!.control,
+    from: change[index]!.from,
+    to,
+  }));
+  const globals = Object.fromEntries(changed.map(({ control: id, to }) => [id, to]));
+  const line = changeLine({ change, changed }, { controls: later, doc: { ...shipped, globals }, next: 'Next floor' });
+  expect(spokenLine(line)).toBe('Speed 3 to 3.5 next floor, Gravity 2 to 1 next match, Weather: Rain after a restart.');
+});
+
 it('waits for a press where the words only ask', () => {
   for (const asks of [
     ...['How fast am I?', 'Is it faster now?', 'Asset IDs: ["a"]\n\nWas that 3?', '速い？', 'How fast is it?!'],

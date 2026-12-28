@@ -18,7 +18,15 @@ import { linkedChanges } from '@ogm/design-log/browser';
 export type TurnChange = { change: readonly OfferedStep[]; changed?: readonly ChangedValue[] | null };
 
 /** One setting in the line under a reply. `from` is left out where only the new value matters. */
-export type LinePart = { label: string; from?: string; to: string; colour?: string; tied?: true };
+export type LinePart = {
+  label: string;
+  from?: string;
+  to: string;
+  colour?: string;
+  tied?: true;
+  /** When it shows, where that is not at once. */
+  when?: string;
+};
 export type ChangeLine =
   /** The game has it. `undo` while no later change stands in its way. */
   | { is: 'changed' | 'later'; parts: LinePart[] }
@@ -125,18 +133,28 @@ function said(control: ChatSettingDecl | undefined, value: Settable): string {
 export const askedFor = (change: readonly OfferedStep[], id: string, made: Settable): Settable =>
   isMixed(made) ? (change.find(({ control }) => control === id)?.to ?? made) : made;
 
+/** The game's own word for when a change shows, inside a sentence. */
+function whenOf(setting: ChatSettingDecl | undefined, next?: string): string | undefined {
+  const { applies, next: own } = setting?.control ?? {};
+  if (applies === 'restart') return 'after a restart';
+  const word = applies === 'next' ? (own ?? next) : undefined;
+  return word && word[0]!.toLowerCase() + word.slice(1);
+}
+
 function partsOf(
   values: readonly ChangedValue[],
   change: readonly OfferedStep[],
   controls: readonly ControlDecl[],
+  next?: string,
 ): LinePart[] {
   return values.map(({ control: id, from, to: made, tied }) => {
     const control = findSetting(controls, id);
     const to = askedFor(change, id, made);
     const label = control?.label ?? change.find((step) => step.control === id)?.label ?? id;
-    if (typeof to !== 'number') return { label, to: said(control, to), colour: isColour(control, to), tied };
+    if (typeof to !== 'number')
+      return { label, to: said(control, to), colour: isColour(control, to), tied, when: whenOf(control, next) };
     const unit = control?.widget.kind === 'slider' && control.widget.unit ? ` ${control.widget.unit}` : '';
-    return { label, from: said(control, from), to: `${said(control, to)}${unit}`, tied };
+    return { label, from: said(control, from), to: `${said(control, to)}${unit}`, tied, when: whenOf(control, next) };
   });
 }
 const isColour = (control: ChatSettingDecl | undefined, value: Settable) =>
@@ -145,18 +163,18 @@ const isColour = (control: ChatSettingDecl | undefined, value: Settable) =>
 /** What the line under a reply says now. Without the open editor it can only repeat what was reported. */
 export function changeLine(
   { change, changed }: TurnChange,
-  editor?: { controls: readonly ControlDecl[]; doc: DesignDoc },
+  editor?: { controls: readonly ControlDecl[]; doc: DesignDoc; next?: string },
 ): ChangeLine {
-  const { controls = [], doc } = editor ?? {};
+  const { controls = [], doc, next } = editor ?? {};
   if (!change.length) return { is: 'unfit' };
   if (!changed) {
     const plan = doc && planChange(change, controls, doc);
     if (!plan) return doc ? { is: 'unfit' } : { is: 'waiting', parts: [] };
-    return { is: 'waiting', parts: partsOf(plan, change, controls) };
+    return { is: 'waiting', parts: partsOf(plan, change, controls, next) };
   }
   const moved = changed.filter(({ from, to }) => !same(from, to));
-  if (!moved.length) return { is: 'end', parts: partsOf(changed, change, controls) };
-  const parts = partsOf(moved, change, controls);
+  if (!moved.length) return { is: 'end', parts: partsOf(changed, change, controls, next) };
+  const parts = partsOf(moved, change, controls, next);
   if (!doc) return { is: 'later', parts };
   const now = valuesNow(controls, doc, moved);
   if (now.every((value, index) => same(value, moved[index]!.to))) return { is: 'changed', parts };
@@ -171,11 +189,12 @@ export const beforeNumber = (label: string) => (/\d$/u.test(label) ? `${label}:`
 export function spokenLine(line: ChangeLine): string {
   if (line.is === 'unfit' || line.is === 'waiting') return 'Not changed yet.';
   if (line.is === 'undone') return 'Undone.';
-  const each = line.parts.map(({ label, from, to, colour, tied }) => {
+  const each = line.parts.map(({ label, from, to, colour, tied, when }) => {
     let words = `${label}: ${to}`;
     if (line.is === 'end') words = `${label} is already ${to}`;
     else if (colour) words = `${label} changed`;
     else if (from) words = `${beforeNumber(label)} ${from} to ${to}`;
+    if (when && line.is !== 'end') words += ` ${when}`;
     return tied ? `and with it ${words}` : words;
   });
   return `${each.join(', ')}.`;

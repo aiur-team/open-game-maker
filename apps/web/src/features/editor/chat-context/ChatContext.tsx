@@ -133,7 +133,11 @@ export function ChatContext() {
   const chips = JSON.stringify(chipsOf(source, useThing(one?.id, one?.asset), one?.label));
   /* What is only tried out in a side version is no setting of the main one. */
   const isTrial = session.ephemeral;
-  const settings = useMemo(() => (isTrial ? undefined : { controls, sessionStore }), [isTrial, controls, sessionStore]);
+  const next = editor.manifest.editor?.next;
+  const settings = useMemo(
+    () => (isTrial ? undefined : { controls, sessionStore, next }),
+    [isTrial, controls, sessionStore, next],
+  );
   useEffect(() => {
     if (chatKey === undefined) return;
     return offerContext(chatKey, {

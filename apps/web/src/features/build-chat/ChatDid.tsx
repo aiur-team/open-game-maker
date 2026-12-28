@@ -34,7 +34,14 @@ function LiveDid({ editor, ...props }: DidProps & { editor: ChangeEditor }) {
   const doc = useStore(editor.sessionStore, (state) => state.doc);
   const readOnly = useStore(editor.sessionStore, (state) => state.readOnly);
   const hasUndo = canUndo(editor, props.turn.changed ?? []);
-  return <Did {...props} open={{ controls: editor.controls, doc }} readOnly={readOnly} hasUndo={hasUndo} />;
+  return (
+    <Did
+      {...props}
+      open={{ controls: editor.controls, next: editor.next, doc }}
+      readOnly={readOnly}
+      hasUndo={hasUndo}
+    />
+  );
 }
 
 function Did({
@@ -45,7 +52,7 @@ function Did({
   readOnly = false,
   hasUndo = false,
 }: DidProps & {
-  open?: { controls: ChangeEditor['controls']; doc: DesignDoc };
+  open?: Pick<ChangeEditor, 'controls' | 'next'> & { doc: DesignDoc };
   readOnly?: boolean;
   hasUndo?: boolean;
 }) {
@@ -80,7 +87,7 @@ function Did({
           {line.is === 'unfit' ? task : null}
           {line.is === 'waiting' && line.parts.length > 0 && (
             <GlassButton size="sm" disabled={busy || readOnly} onClick={run(() => changes.press(turn))}>
-              <Parts parts={line.parts.map((part) => ({ ...part, from: undefined }))} />
+              <Parts parts={line.parts.map((part) => ({ ...part, from: undefined, when: undefined }))} />
             </GlassButton>
           )}
         </div>
@@ -118,7 +125,7 @@ const isNumber = (words: string) => /^[\d-]/u.test(words);
 
 /** "Speed 3 → 3.5", "Weather: Rain", or a colour with its swatch. */
 function Parts({ parts, join }: { parts: readonly LinePart[]; join?: string }) {
-  return parts.map(({ label, from, to, colour, tied }, index) => (
+  return parts.map(({ label, from, to, colour, tied, when }, index) => (
     <span key={label + index}>
       {index ? ', ' : ''}
       {tied && 'and with it '}
@@ -129,6 +136,7 @@ function Parts({ parts, join }: { parts: readonly LinePart[]; join?: string }) {
       ) : (
         to
       )}
+      {when && join === undefined && ` (${when})`}
     </span>
   ));
 }

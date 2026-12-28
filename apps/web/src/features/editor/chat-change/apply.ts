@@ -15,7 +15,12 @@ import { createIntent, type EditorIntent } from '../transactions';
 import { askedFor, findSetting, isUnmoved, movedAlong, planChange, valuesNow } from './decide';
 
 /** The open editor, as the chat uses it: the person's own session, with their checks, their lease and their Undo. */
-export type ChangeEditor = { controls: readonly ControlDecl[]; sessionStore: StoreApi<EditorSessionState> };
+export type ChangeEditor = {
+  controls: readonly ControlDecl[];
+  sessionStore: StoreApi<EditorSessionState>;
+  /** The game's word for when a setting that waits shows, such as "Next floor". */
+  next?: string;
+};
 
 const set = ({ control, to }: { control: string; to: unknown }): EditorCommand => ({
   ...{ op: 'set', control, targets: 'global', value: to },
