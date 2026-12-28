@@ -1,4 +1,5 @@
 import type { AssetLoader } from '@gm/sdk/assets';
+import { bindLookSprite } from '@gm/sdk/looks/phaser';
 import { SpriteActor as SpriteActorTiming } from '@gm/sdk/phaser/sprite-actor';
 import type Phaser from 'phaser';
 import { z } from 'zod';
@@ -100,6 +101,7 @@ export async function createSpriteActor4(
 
   const object = scene.add.sprite(0, 0, texture, 0);
   object.setOrigin(0.5, 1);
+  bindLookSprite(object, { asset: id });
   const timing = new SpriteActorTiming(object);
   return {
     sprite: object,

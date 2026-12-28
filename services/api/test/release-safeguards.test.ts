@@ -170,7 +170,7 @@ describe('release safeguards', () => {
     const second = (await (await publish(app)).json()) as { changelog: { items: { text: string }[] } };
     const third = (await (await publish(app)).json()) as { changelog: { items: { text: string }[] } };
 
-    expect(second.changelog.items.map(({ text }) => text)).toEqual(['Gravity']);
+    expect(second.changelog.items.map(({ text }) => text)).toEqual(['Gravity: 9.8 → 3']);
     expect(third.changelog.items).toEqual([]);
     expect(operations.filter(({ kind }) => kind === 'fold_design')).toHaveLength(1);
   });

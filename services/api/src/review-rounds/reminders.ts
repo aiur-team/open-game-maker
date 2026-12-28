@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Notification } from '@ogm/contracts';
 import { schema, type Db, type Sqlite } from '@ogm/db';
+import { reviewRecipients } from '../games/review-admin.js';
 import { insertNotification } from '../notify/store.js';
 import { markReminded } from './store.js';
 import { reviewStalls } from './stalls.js';
@@ -12,28 +13,31 @@ export function queueReviewReminders(
   sqlite: Sqlite,
   now: number,
   permitted: (gameId: string, ticket: string) => boolean = () => true,
+  instanceOwnerId?: string,
 ): Notification[] {
   const notifications: Notification[] = [];
   for (const round of reviewStalls(db, now).creator) {
     if (!permitted(round.gameId, round.ticket) || isTaskRetired(db, round.gameId, 'round', round.id)) continue;
     const game = db.select().from(schema.games).where(eq(schema.games.id, round.gameId)).get();
     if (!game?.ownerId || !game.slug) continue;
-    const notification = db.transaction((tx) => {
-      if (!markReminded(tx, round.id, new Date(now).toISOString())) return null;
-      return insertNotification(
-        sqlite,
-        {
-          userId: game.ownerId,
-          kind: 'review.reminder',
-          title: 'A review is waiting',
-          body: game.title,
-          url: `/${encodeURIComponent(game.slug!)}/review`,
-          data: { gameId: game.id, roundId: round.id },
-        },
-        { now: new Date(now) },
+    const sent = db.transaction((tx) => {
+      if (!markReminded(tx, round.id, new Date(now).toISOString())) return [];
+      return reviewRecipients(tx, game, instanceOwnerId).map((userId) =>
+        insertNotification(
+          sqlite,
+          {
+            userId,
+            kind: 'review.reminder',
+            title: 'A review is waiting',
+            body: game.title,
+            url: `/${encodeURIComponent(game.slug!)}/review`,
+            data: { gameId: game.id, roundId: round.id },
+          },
+          { now: new Date(now) },
+        ),
       );
     });
-    if (notification) notifications.push(notification);
+    notifications.push(...sent);
   }
   return notifications;
 }

@@ -22,7 +22,7 @@ import { buildChatTitle } from './edit';
 import { privateGameConversationEnabled } from './game-conversation-flag';
 import { needsChatConfirmation, useChatConfirmation } from './useChatConfirmation';
 import { useChatVoiceTarget } from './useChatVoiceTarget';
-import { lostGameConversationAccess } from './useGameConversation';
+import { lostGameConversationAccess } from './game-conversation-refusals';
 import { JobList } from './JobList';
 import { isTerminal, useBudgetUnitLabel, useMyJobs } from './jobs';
 import { ChatCovered } from './stop-composer-voice';

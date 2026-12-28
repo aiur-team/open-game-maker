@@ -15,11 +15,12 @@ import {
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import { usePlaceTarget } from '../place/target';
 import { EDITOR_TOOLS, useEditorShell } from '../shell';
+import { fingerTakes } from './gestures';
 import { MoveHandle, TurnHandle } from './Handles';
 import { useHand, useSpaceHand } from './hand';
 import { useMapTools } from './map-tools';
 import { usePlacedThings, type CanvasThings } from './placed-things';
-import { usePress, type Drag, type Press } from './press';
+import { usePress, type By, type Drag, type Press } from './press';
 
 const overTrash = ({ x, y }: PagePoint) =>
   document.elementFromPoint?.(x, y)?.closest('[data-editor-tool="trash"]') != null;
@@ -160,33 +161,35 @@ function Surface({
     },
     cancel: () => setBox(undefined),
   });
-  const begin = (at: PagePoint): Press => {
+  const begin = (at: PagePoint, by: By = 'mouse'): Press => {
     if (tool === 'hand') return map ? {} : hand.press(at);
+    /* Moves the view. An open map moves itself where a press has no drag. */
+    const look = map ? undefined : hand.press(at).drag;
     if (arena?.selected !== undefined) {
       const spot = framePoint(compareRoot, at);
-      return { tap: () => void (spot && arena.place(spot)) };
+      return { tap: () => void (spot && arena.place(spot)), drag: by === 'finger' ? look : undefined };
     }
-    if (!category?.canvas) return {};
+    if (!category?.canvas) return { drag: by === 'finger' ? look : undefined };
     const { found, sure } = find(at);
-    if (tool === 'trash') return { tap: () => void sure.then((id) => id && things.remove([id])) };
+    if (tool === 'trash') return { tap: () => void sure.then((id) => id && things.remove([id])), drag: look };
     const tap = () =>
       void sure.then((id) => {
         select(id === undefined ? [] : [id]);
         showProperties(id, tool === 'edit');
       });
-    if (tool === 'edit') return { tap };
-    return {
-      tap,
-      drag() {
-        const { id } = found;
-        if (id === undefined) return boxSelect(at);
-        const others = selection.includes(id) ? selection.filter((other) => other !== id) : [];
-        if (!selection.includes(id)) select([id]);
-        return readOnly ? undefined : carry([id, ...others], at);
-      },
+    if (tool === 'edit') return { tap, drag: look };
+    const take = (id: string) => {
+      const others = selection.includes(id) ? selection.filter((other) => other !== id) : [];
+      if (!selection.includes(id)) select([id]);
+      return readOnly ? undefined : carry([id, ...others], at);
     };
+    if (by === 'finger') {
+      const id = fingerTakes(things, { at, found: found.id, stage: compareRoot, size, arena: arena?.active === true });
+      return { tap, drag: id === undefined ? look : () => take(id) };
+    }
+    return { tap, drag: () => (found.id === undefined ? boxSelect(at) : take(found.id)) };
   };
-  const press = usePress(begin, tool === 'hand' ? hand.pinch : undefined);
+  const press = usePress(begin, hand);
   useMapTools(map !== undefined, begin);
   /** False where the key has nothing left to do, so that at an edge an arrow goes on to the next control. */
   const act = (key: string) => {

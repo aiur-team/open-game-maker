@@ -13,9 +13,6 @@ export function parseTicketLink(value: string | null, hash: string): { source: s
   return { source, ticket };
 }
 
-export const ticketLinkPath = (source: string, ticket: string) =>
-  `/all/activity?ticket=${encodeURIComponent(`${source}#${ticket}`)}`;
-
 export function ticketLinkTarget(link: { source: string; ticket: string }, title: string): ConversationTarget {
   if (link.source === 'core') return { source: 'core', ticket: link.ticket, title };
   if (link.source === 'core:pc') return { source: 'core', daemon: 'pc', ticket: link.ticket, title };

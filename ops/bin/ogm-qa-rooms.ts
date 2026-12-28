@@ -132,7 +132,7 @@ async function invited(page: Page, app: string, press: () => Promise<void>) {
   const roomId = decodeURIComponent(path.split('/')[4]!);
   const { code, url } = (await response.json()) as { code: string; url: string };
   const invite = new URL(url);
-  if (!/^\d{4}$/u.test(code) || invite.origin !== app || !/^\/join\/[^/]+$/u.test(invite.pathname))
+  if (!/^[0-9a-z]{6}$/u.test(code) || invite.origin !== app || !invite.pathname.endsWith(`/join/${code}`))
     throw new Error('missing code or invite URL');
   return { code, roomId, url };
 }
@@ -183,7 +183,7 @@ async function journey(browser: Browser, app: string, game: Game, hostCookie: Co
       await peer.goto(room.url, { waitUntil: 'domcontentloaded' });
       await Promise.all([joinedRoom(peer, game, room.roomId, 2), joinedRoom(host, game, room.roomId, 2)]);
     });
-    await checkStep('four-digit code connects the same accounts to the same room', async () => {
+    await checkStep('room code connects the same accounts to the same room', async () => {
       await peer.goto(new URL('/join', app).href, { waitUntil: 'domcontentloaded' });
       await peer.getByLabel('Room code or invite link').fill(room.code);
       await peer.getByRole('button', { name: 'Join room', exact: true }).click();

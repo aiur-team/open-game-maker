@@ -20,6 +20,22 @@ export function createPauseSource() {
   };
 }
 
+/**
+ * Count only time the page is visible: a hidden page cannot finish connecting (#4225). The count continues where it
+ * stopped when the page is shown again. Never paused without a document.
+ */
+export function visibleTimeout(callback: () => void, milliseconds: number): () => void {
+  const hidden = () => globalThis.document?.visibilityState === 'hidden';
+  return pausableTimeout(callback, milliseconds, {
+    isPaused: hidden,
+    onChange(listener) {
+      const update = () => listener(hidden());
+      globalThis.document?.addEventListener('visibilitychange', update);
+      return () => globalThis.document?.removeEventListener('visibilitychange', update);
+    },
+  });
+}
+
 /** Count only time when the owning host is not paused. */
 export function pausableTimeout(callback: () => void, milliseconds: number, source?: PauseSource): () => void {
   let remaining = milliseconds;

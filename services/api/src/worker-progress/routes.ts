@@ -91,13 +91,9 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
   if (!snapshot.stale) retainReviewTickets(deps.db, game.id, new Set(reviewTickets(tickets, scope.slugs)));
   const runner = workReader(deps);
   if (runner) {
-    const { workers, failed } = await workRows(runner, repo, tickets, scope, { activity, stale: snapshot.stale });
-    logIncomplete(deps.log, game.id, {
-      ...(failed ? { work: failed } : {}),
-      ...(snapshot.stale ? { tracker: 'stale' } : {}),
-    });
-    const daemonUnavailable = failed > 0;
-    return c.json({ workers, daemonUnavailable, trackerStale: snapshot.stale, ...history, aiur: AIUR_OFF.source });
+    const { stale } = snapshot;
+    const { workers, failed } = await workRows(deps, runner, game.id, repo, tickets, scope, { activity, stale });
+    return c.json({ workers, daemonUnavailable: failed, trackerStale: stale, ...history, aiur: AIUR_OFF.source });
   }
   const allowed = new Map((snapshot.stale ? [] : tickets).map((ticket) => [ticket.ticket, ticket]));
   const observed = new Set(snapshot.tickets.map((ticket) => ticket.ticket));

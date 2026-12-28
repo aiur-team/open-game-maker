@@ -1,5 +1,5 @@
 import type { FrameRect } from './qa-play-check.js';
-import type { tapGameStep } from './qa-tap-path.js';
+import type { tapGameStep } from '@ogm/gm-verify';
 
 type Page = Parameters<typeof tapGameStep>[0];
 

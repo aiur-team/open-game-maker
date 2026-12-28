@@ -62,6 +62,20 @@ export function observeLoveModule() {
 export function observeGameAudio() {
   const contexts = new Set();
   const wrappers = new Map();
+  /* Follow the sound that started last from its source to the output: the engine scales it on the way. */
+  const targets = new WeakMap();
+  let sound;
+  const { connect } = AudioNode.prototype;
+  AudioNode.prototype.connect = function (target, ...rest) {
+    targets.set(this, target);
+    if (this instanceof AudioBufferSourceNode) sound = this;
+    return connect.call(this, target, ...rest);
+  };
+  const heard = (master) => {
+    let level = 1;
+    for (let node = sound; node && node !== master; node = targets.get(node)) level *= node.gain?.value ?? 1;
+    return level * master.gain.value;
+  };
   for (const name of ['AudioContext', 'webkitAudioContext']) {
     const original = window[name];
     if (typeof original !== 'function') continue;
@@ -84,7 +98,7 @@ export function observeGameAudio() {
     const routed = [...contexts].filter((context) => context.destination.gain);
     const active = routed[0];
     return {
-      gain: active?.destination.gain.value ?? 0,
+      gain: active ? heard(active.destination) : 0,
       audioState: active?.state ?? 'closed',
       registrations: routed.length,
     };

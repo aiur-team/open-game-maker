@@ -4,7 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useCanvasView } from '../canvas-view';
 import { arenaCategories, asset, openEditor, stubAssets } from './place.testing';
 
-const navigation = vi.hoisted(() => ({ chatDisabledReason: undefined as string | undefined }));
+const navigation = vi.hoisted(() => ({
+  chatDisabledReason: undefined as string | undefined,
+}));
 vi.mock('../panel-navigation', async (original) => ({
   ...(await original<typeof import('../panel-navigation')>()),
   usePanelNavigation: () => navigation,
@@ -21,6 +23,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   navigation.chatDisabledReason = undefined;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   useCanvasView.setState({ places: new Map() });
 });

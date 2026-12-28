@@ -160,6 +160,13 @@ const paths: Record<string, ReactNode> = {
   arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
   chevronDown: <path d="M6 9l6 6 6-6" />,
   sort: <path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" />,
+  // Kevin, 2026-12-25: bulk select shows "like 3 list items and 3 dots next to it".
+  'select-several': (
+    <>
+      <path d="M10 6h10M10 12h10M10 18h10" />
+      <path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" strokeWidth={3} />
+    </>
+  ),
   'pack-order': <path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M14 6h7M14 12h5M14 18h3" />,
   camera: (
     <>

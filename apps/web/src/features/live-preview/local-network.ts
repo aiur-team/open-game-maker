@@ -22,9 +22,13 @@ type LocalNetwork = keyof typeof LOCAL_NETWORK_WORDS;
  * first one. A server that is off refuses the second one too, so only an open question lets it wait. After Block, a
  * server that is off looks the same, but the words are still true.
  *
- * `onAnswer` runs once the user has answered such a question or changed his mind.
+ * `onAnswer` runs once the user has answered such a question or changed his mind. `onRefused` runs when a question is
+ * still possible: from then on, one more request to the games host could bring it up again.
  */
-export async function localNetworkQuestion(onAnswer?: () => void): Promise<LocalNetwork | undefined> {
+export async function localNetworkQuestion(
+  onAnswer?: () => void,
+  onRefused?: () => void,
+): Promise<LocalNetwork | undefined> {
   const games = import.meta.env.VITE_GAMES_ORIGIN as string | undefined;
   /* A browser that never asks doesn't know this option, and there is no question on this computer itself (tests). */
   if (!('targetAddressSpace' in Request.prototype) || !games || games.includes('//127.0.0.1')) return undefined;
@@ -48,6 +52,7 @@ export async function localNetworkQuestion(onAnswer?: () => void): Promise<Local
       (error: unknown) => (error instanceof TypeError ? 'refused' : 'waiting'),
     );
   if ((await expect('public', TIMEOUT_MS)) !== 'refused') return undefined;
+  onRefused?.();
   const asks = state() === 'prompt' && (await expect('local', ANSWER_MS)) === 'waiting';
   const question = state();
   if (question !== 'denied' && !(question === 'prompt' && asks)) return undefined;

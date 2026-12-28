@@ -9,6 +9,7 @@ import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { isTransientAdminError } from '../../routes/admin/AdminError';
 import { useAdminMe } from '../../routes/admin/api';
+import { hasOwnerRights } from '../../routes/admin/guard';
 import { untilAnswered } from '../../routes/admin/last-answer';
 import { subscribeNotification } from '../../lib/notify';
 import { readList } from '../../lib/api/read-list';
@@ -16,12 +17,14 @@ import { readList } from '../../lib/api/read-list';
 type GameSummary = {
   id: string;
   ownerId: string;
+  canManageAccess?: boolean;
   title?: string;
   slug?: string | null;
   live?: boolean;
   coverUrl?: string | null;
 };
-type JobsData = { jobs: MemberJob[]; games: GameSummary[] };
+/** `incomplete`: a game's list got no answer, so it is asked for again (#3890). */
+type JobsData = { jobs: MemberJob[]; games: GameSummary[]; incomplete?: boolean };
 const EMPTY_JOBS: MemberJob[] = [];
 const EMPTY_GAMES: GameSummary[] = [];
 
@@ -45,7 +48,8 @@ export function useMyJobs(enabled = true) {
     queryFn: ({ client, queryKey }) =>
       fetchMyJobs(creatorId!, session?.session?.id, client.getQueryData<JobsData>(queryKey)),
     refetchInterval: (query) =>
-      untilAnswered(query) || (query.state.data?.jobs.some((job) => !isTerminal(job.state)) ? 30_000 : false),
+      untilAnswered(query) ||
+      (query.state.data?.incomplete || query.state.data?.jobs.some((job) => !isTerminal(job.state)) ? 30_000 : false),
   });
 
   useEffect(() => subscribeNotification(refreshJobsForNotification), []);
@@ -105,7 +109,7 @@ export function refreshJobsForNotification(
 /** `known` is the answer before this one: a game whose list gets no answer keeps its tasks, and an open chat (#3825). */
 export async function fetchMyJobs(creatorId: string, sessionId?: string, known?: JobsData): Promise<JobsData> {
   const { games } = await readList<{ games: GameSummary[] }>('/games');
-  const owned = games.filter((game) => game.ownerId === creatorId);
+  const owned = games.filter((game) => hasOwnerRights(game, creatorId));
   const results = await Promise.allSettled(
     owned.map(({ id }) => {
       const path = `/jobs?gameId=${encodeURIComponent(id)}`;
@@ -130,6 +134,7 @@ export async function fetchMyJobs(creatorId: string, sessionId?: string, known?:
     jobs: [...pages.flatMap(({ jobs }) => jobs), ...kept]
       .filter((job) => job.creatorId === creatorId)
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
+    ...(unanswered.length > 0 && { incomplete: true }),
   };
 }
 

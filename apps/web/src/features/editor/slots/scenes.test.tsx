@@ -59,8 +59,9 @@ const scene = (id: string, more: Partial<ListedScene> = {}): ListedScene => ({
   ...{ id, rev: 1, author: 'kevin', updatedAt: '2026-12-21T10:00:00.000Z', agents: {}, fields: {} },
   ...{ inPool: false, checked: true, ...more },
 });
-const doc = (id: string) => ({
-  ...{ schemaVersion: 1 as const, game: 'game', scene: id, packAdapter: 'models-3d', hd2d: {}, objects: {} },
+const table = { asset: 't3:pack/table', x: 1, y: 1, layer: 'objects' };
+const doc = (id: string, objects = {}) => ({
+  ...{ schemaVersion: 1 as const, game: 'game', scene: id, packAdapter: 'models-3d', hd2d: {}, objects },
   layers: { objects: { kind: 'objects' as const, order: 0 } },
 });
 
@@ -93,7 +94,8 @@ async function answer(url: string, { method = 'GET', json }: { method?: string; 
     listed = [...listed.filter((entry) => entry.id !== id), ...(deleted ? [] : [changed])];
     return changed;
   }
-  return id ? { rev: 1, doc: doc(id), author: null, sprites: {} } : { scenes: listed };
+  const objects = id === 'cave-in' ? { table } : {};
+  return id ? { rev: 1, doc: doc(id, objects), author: null, sprites: {} } : { scenes: listed };
 }
 
 let search: string;
@@ -160,11 +162,11 @@ describe('the list', () => {
   });
 
   it('drops what the game refused once the canvas has gone on, until the game has seen it', async () => {
-    listed = [scene('cave-in', { name: 'Cave-in', refused: 'empty' })];
+    listed = [scene('cave-in', { name: 'Cave-in', refused: 'no doorway' })];
     await readScene('game', 'cave-in');
     renderScenes({ open: 'cave-in' });
     const row = await screen.findByRole('button', { name: /^Cave-in/u });
-    expect(row).toHaveTextContent('Draft: empty');
+    expect(row).toHaveTextContent('Draft: no doorway');
 
     const { drawing } = sceneWork('game', 'cave-in');
     const drawn = record(drawing!.history, { ...drawing!.history.present, bounds: { width: 8, height: 8 } });
@@ -177,7 +179,7 @@ describe('the list', () => {
     expect(row).toHaveTextContent('Draft: not checked yet');
 
     act(() => setSceneDrawing('game', 'cave-in', drawing!));
-    expect(row).toHaveTextContent('Draft: empty');
+    expect(row).toHaveTextContent('Draft: no doorway');
   });
 
   it('opens a scene, without the revision or scenario another one was opened at', async () => {
@@ -197,13 +199,24 @@ describe('the list', () => {
     stop();
   });
 
-  it('starts the scenarios of the running build that no scene shows', async () => {
-    renderScenes({ manifest: { dimension: '3d', scenarios: ['attic', 'boss/king'] } as Options['manifest'] });
-    await screen.findByRole('button', { name: /^Attic/u });
-    const scenarios = within(await album('Scenarios'));
-    expect(scenarios.getAllByRole('button').map((row) => row.textContent)).toEqual(['Boss king']);
-    fireEvent.click(scenarios.getByRole('button'));
+  /* The boards have no scenarios, so they stand after History and Try it, where the boards end. */
+  it('starts the scenarios of the running build that no scene shows, after everything else', async () => {
+    renderScenes({
+      open: 'attic',
+      manifest: { dimension: '3d', scenarios: ['attic', 'boss/king'] } as Options['manifest'],
+    });
+    const scenarios = await album('Scenarios');
+    const tryIt = await screen.findByRole('button', { name: 'Try it' });
+    expect(tryIt.compareDocumentPosition(scenarios)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const rows = within(scenarios).getAllByRole('button');
+    expect(rows.map((row) => row.textContent)).toEqual(['Boss king']);
+    fireEvent.click(rows[0]!);
     expect(search).toBe('?mode=edit&v=b_side&scenario=boss%2Fking');
+  });
+
+  it('offers the asset search in the header, as on the boards', async () => {
+    renderScenes();
+    expect(await screen.findByRole('button', { name: 'Search assets' })).toBeVisible();
   });
 
   it('says when it could not be read, and makes no scene meanwhile', async () => {
@@ -238,6 +251,37 @@ describe('a new scene', () => {
     await press('Duplicate Crypt hall');
     await waitFor(() => expect(search).toBe('?mode=edit&v=b_side&scene=scene-9'));
     expect(sent).toEqual([{ method: 'POST', path: '', json: { from: 'crypt-hall', name: 'Crypt hall copy' } }]);
+  });
+
+  /* V2SceneNew.dc.html: an empty picture and a plain "Draft"; the game's reason comes once it should play. */
+  it('is a plain draft with an empty picture until something is on it or it should be in the pool', async () => {
+    listed = [scene('scene-9', { name: 'Mine shaft', refused: 'empty' })];
+    await readScene('game', 'scene-9');
+    renderScenes({ open: 'scene-9' });
+    const row = await screen.findByRole('button', { name: /^Mine shaft/u });
+    const picture = () => row.closest('.ab-track')!.querySelector('.ab-art')!;
+    expect(row.querySelector('.ab-tsub')!.textContent).toBe('Draft');
+    expect(picture()).toBeEmptyDOMElement();
+    expect(document.querySelector('.scene-refused')).toBeNull();
+
+    const { drawing } = sceneWork('game', 'scene-9');
+    const drawn = record(drawing!.history, doc('scene-9', { table }));
+    act(() => setSceneDrawing('game', 'scene-9', { ...drawing!, saved: drawn.present, history: drawn }));
+    expect(row.querySelector('.ab-tsub')!.textContent).toBe('Draft: empty');
+    act(() => setSceneDrawing('game', 'scene-9', drawing!));
+
+    cleanup();
+    listed = [scene('scene-9', { name: 'Mine shaft', refused: 'empty', inPool: true })];
+    renderScenes({ open: 'scene-9' });
+    expect(await screen.findByRole('button', { name: /^Mine shaft/u })).toHaveTextContent('Draft: empty');
+  });
+
+  /* The list doesn't say what is on a scene, so a refused one that wasn't opened here is read. */
+  it('is one too on a page that has not opened it yet', async () => {
+    listed = [scene('shaft', { refused: 'empty' }), scene('cave-in', { refused: 'no doorway' })];
+    renderScenes();
+    await waitFor(() => expect(button(/^Shaft/u).textContent).toBe('ShaftDraft'));
+    expect(button(/^Cave in/u).textContent).toBe('Cave inDraft: no doorway');
   });
 
   it('is told apart from one that could not be made', async () => {

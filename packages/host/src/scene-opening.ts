@@ -3,6 +3,7 @@ import type { SceneOpening } from '@ogm/contracts/browser';
 import { BridgeError } from '@ogm/iframe-bridge';
 import type { ReadyPayload, Role } from './bridge.js';
 import { canApply } from './bridge-inbound.js';
+import { supportsOf } from './editor-tools.js';
 
 /** The game's own check could not show a scene. The message is the game's reason. */
 export class SceneRefusedError extends Error {}
@@ -18,8 +19,13 @@ export async function openScene(
   if (!ready) throw new BridgeError('not_ready');
   if (!canApply(role)) throw new Error('Scene loading is not allowed for the current role');
   if (!ready.sceneLoading || (opening.try && !ready.sceneTry)) throw new Error('This build cannot load saved scenes');
-  const { fields, ...scene } = opening;
-  const reply = gameToHostSchema.safeParse(await request(fields && ready.sceneFields ? { ...scene, fields } : scene));
+  const { fields, from, ...scene } = opening;
+  const taken: SceneOpening = {
+    ...scene,
+    ...(fields && ready.sceneFields ? { fields } : {}),
+    ...(from && opening.try && supportsOf(ready).has('scene.from') ? { from } : {}),
+  };
+  const reply = gameToHostSchema.safeParse(await request(taken));
   if (!reply.success || reply.data.t !== 'editor.scene.loaded')
     throw new TypeError('invalid editor.scene.loaded reply');
   const { payload } = reply.data;

@@ -3,6 +3,7 @@ import { sceneryFromDesign } from '@gm/sdk/scenery';
 import { DESIGN_DIR_NON_DOCS } from '@gm/sdk/vite';
 import type { GameRepository, GitHubRequest } from '../types.js';
 import { readGameFolder, type FolderEntry } from './game-folder.js';
+import { keepLayout } from './keep-layout.js';
 
 const nonDocs = new Set(DESIGN_DIR_NON_DOCS);
 const VITE_CONFIG = /^vite\.config\.[cm]?[jt]s$/u;
@@ -63,9 +64,10 @@ export async function distributeDesign(
   });
   const documents = await Promise.all(
     entries.map(async (entry) => {
-      const doc = StrictDesignDocSchema.parse(JSON.parse(await readBlob(request, repository, entry, 'design file')));
+      const text = await readBlob(request, repository, entry, 'design file');
+      const doc = StrictDesignDocSchema.parse(JSON.parse(text));
       if (doc.schemaVersion !== effective.schemaVersion) throw new Error(`design schema mismatch: ${entry.path}`);
-      return { path: entry.path, doc, before: canonical(doc) };
+      return { path: entry.path, doc, before: canonical(doc), text };
     }),
   );
   const pending: DesignDoc = structuredClone(effective);
@@ -119,6 +121,7 @@ export async function distributeDesign(
       path: `${dir}design.json`,
       doc: { schemaVersion: effective.schemaVersion, globals: {}, entities: {} },
       before: '',
+      text: '',
     };
     documents.push(destination);
   }
@@ -130,9 +133,9 @@ export async function distributeDesign(
     ...extraFiles,
     ...documents
       .filter(({ doc, before }) => canonical(doc) !== before)
-      .map(({ path, doc }) => ({
+      .map(({ path, doc, text }) => ({
         path: gameSourcePath(repository.path, path),
-        content: `${JSON.stringify(doc, null, 2)}\n`,
+        content: text ? keepLayout(text, doc) : `${JSON.stringify(doc, null, 2)}\n`,
       })),
   ];
 }

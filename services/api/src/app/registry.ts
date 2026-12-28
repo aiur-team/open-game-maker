@@ -112,7 +112,8 @@ export interface Registry {
     client: import('@ogm/aiur-client').AiurClient;
     repo?: { owner: string; name: string };
   }[];
-  workerWorkpad: ((ticket: string, repo?: { owner: string; name: string }) => Promise<string>) | null;
+  workerWorkpad:
+    ((ticket: string, repo?: { owner: string; name: string }, updatedAt?: string | null) => Promise<string>) | null;
   workerTitle: ((ticket: string, repo?: { owner: string; name: string }) => Promise<string>) | null;
   trackerTickets:
     | ((
@@ -147,6 +148,8 @@ export interface Registry {
   fidelityWriter: Pick<import('../review-rounds/issues.js').ReviewIssues, 'setFidelity'> | null;
   // Sets the `model:` labels a creator picks for one ticket in its chat's Ticket tab (#2158).
   ticketModelWriter: import('../review-rounds/issues.js').ReviewIssues['setModel'] | null;
+  /** Whether the API's GitHub identity can read the repository's issues. */
+  reviewRepoReadable: ((repo: string) => Promise<boolean>) | null;
   reviewHold: ((repo: string, ticket: string) => Promise<boolean>) | null;
   reviewLabels: ((repo: string, ticket: string) => Promise<string[]>) | null;
   reviewProofRequired: ((repo: string, ticket: string) => Promise<boolean>) | null;
@@ -182,6 +185,7 @@ export function createRegistry(): Registry {
     workRunner: null,
     fidelityWriter: null,
     ticketModelWriter: null,
+    reviewRepoReadable: null,
     reviewHold: null,
     reviewLabels: null,
     reviewProofRequired: null,

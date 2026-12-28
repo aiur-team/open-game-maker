@@ -395,7 +395,7 @@ describe('release routes', () => {
     };
 
     expect(changelog.summary).toBe('Fixed jump');
-    expect(changelog.items.map(({ text }) => text)).toEqual(['Fixed jump', '(edited)', 'New map', 'Gravity']);
+    expect(changelog.items.map(({ text }) => text)).toEqual(['Fixed jump', '(edited)', 'New map', 'Gravity: 9.8 → 3']);
   });
 
   it('lints supplied changelog URLs and handles and consumes pending notes', async () => {
@@ -474,10 +474,10 @@ describe('release routes', () => {
   });
 
   it('rolls back by appending a release and keeps every artifact present', async () => {
-    const countSavesAboveSchema = vi.fn(async () => 2);
+    const countSavesAboveSchema = vi.fn(async (_game: string, version: number) => (version === 1 ? 2 : 0));
     const { deps, source } = setup({ countSavesAboveSchema });
     insertBuild(deps, source);
-    insertBuild(deps, source, { id: ids.build2, createdAt: '2026-11-01T20:31:00.000Z' });
+    insertBuild(deps, source, { id: ids.build2, saveSchemaVersion: 2, createdAt: now });
     const { app } = await makeApp(deps);
     const first = (await (await publish(app, ids.build)).json()) as { id: string };
     insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'world.gravity', ...setGravity(3) });
@@ -506,7 +506,7 @@ describe('release routes', () => {
     const afterRollback = (await (await publish(app, ids.build2)).json()) as {
       changelog: { items: unknown[] };
     };
-    expect(afterRollback.changelog.items).toEqual([{ txId: ids.tx2, kind: 'change', text: 'Gravity' }]);
+    expect(afterRollback.changelog.items).toMatchObject([{ txId: ids.tx1, text: 'Gravity: 4' }]); // taken back by it
   });
 
   it('returns the published release with an ETag and honors If-None-Match', async () => {

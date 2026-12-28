@@ -118,7 +118,7 @@ export async function createAndCopy(match: Match): Promise<string> {
   const pasted = (await message.locator('textarea').inputValue()).trim();
   await message.close();
   if (!pasted) throw new Fault('expected the room link on the clipboard; it was empty');
-  if (!URL.canParse(pasted) || !/^\/join\/[\w-]+$/u.test(new URL(pasted).pathname))
+  if (!URL.canParse(pasted) || !/^\/(?:[\w-]+\/)?join\/[\w-]+$/u.test(new URL(pasted).pathname))
     throw new Fault('expected the room link on the clipboard; it held something else');
   const origin = new URL(pasted).origin;
   /* A room made on the preview may name the public app. Only the invitation itself is used, on the app under test. */

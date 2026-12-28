@@ -27,6 +27,8 @@ export type EditorIntent = {
   inverseCommands?: EditorCommand[];
   strictBefore?: DesignDoc;
   strictBuildId?: string;
+  /** The play it was made in. */
+  play?: number;
   commands: EditorCommand[];
   patches: Patch[];
   inverse: Patch[];
@@ -240,6 +242,16 @@ export function replayIntent(intent: EditorIntent, doc: DesignDoc): EditorIntent
     current = next.doc;
   }
   return replayed.length === 1 ? replayed[0]! : coalesceIntents(replayed, intent.label);
+}
+
+/** Saves the edit that is made on this design, if there is one and it can be saved. */
+export async function madeOn(
+  { doc, readOnly }: { doc: DesignDoc; readOnly: boolean },
+  make: (doc: DesignDoc) => EditorIntent | undefined,
+  save: (intent: EditorIntent) => Promise<void>,
+): Promise<void> {
+  const intent = readOnly ? undefined : make(doc);
+  if (intent) await save(intent);
 }
 
 export function toTransactionBody(intent: EditorIntent, context: TransactionContext): TransactionBody {

@@ -1,13 +1,12 @@
 import {
   cellAt,
   cellCenter,
+  IMAGE_ANCHOR_Y,
+  isoSceneAdapter,
   sceneDrawList,
   sceneExtent,
-  SCENE_IMAGE_ANCHOR_Y,
-  smallScaleIntSceneAdapter,
-  SMALLSCALEINT_SCENE_ADAPTER,
   type SceneDrawPiece as SpriteDrawPiece,
-} from '@gm/pack-smallscaleint/scene';
+} from '@gm/sdk/iso';
 import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type ScenePackAdapter } from '@ogm/contracts/browser';
 import { modelPack } from './model-pack';
 
@@ -39,8 +38,11 @@ export type MapPack = {
 /** One quarter turn after the other. */
 export const FACING_ORDER = ['E', 'N', 'W', 'S'];
 
-function smallScaleInt(sprites: Sprites): MapPack {
-  const rules = smallScaleIntSceneAdapter();
+/** The pack adapters whose scenes are drawn on the SDK's isometric grid. */
+const ISO_SCENE_ADAPTERS: readonly string[] = ['smallscaleint'];
+
+function isoPack(packAdapter: string, sprites: Sprites): MapPack {
+  const rules = isoSceneAdapter(packAdapter);
   const adapter: ScenePackAdapter = {
     ...rules,
     /* Turn only to facings the game locked an image for; the adapter alone would offer all four. */
@@ -55,14 +57,14 @@ function smallScaleInt(sprites: Sprites): MapPack {
     extent: sceneExtent,
     cellAt,
     cellCenter: (doc, cell) => cellCenter(doc, cell.x, cell.y),
-    anchorY: SCENE_IMAGE_ANCHOR_Y,
+    anchorY: IMAGE_ANCHOR_Y,
     layerFor: (asset) => rules.layerFor(asset),
     groups: ['floor', 'wall', 'decor', 'roof'],
   };
 }
 
 export function packFor(doc: SceneDoc, sprites: Sprites): MapPack | undefined {
-  if (doc.packAdapter === SMALLSCALEINT_SCENE_ADAPTER) return smallScaleInt(sprites);
+  if (ISO_SCENE_ADAPTERS.includes(doc.packAdapter)) return isoPack(doc.packAdapter, sprites);
   return doc.packAdapter === SCENE_MODEL_PACK_ADAPTER ? modelPack(doc) : undefined;
 }
 

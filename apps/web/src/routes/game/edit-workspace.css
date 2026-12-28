@@ -385,7 +385,8 @@ body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
 .ogm-glass-sheet.edit-workspace-chat.library-composer {
   left: 12px;
   right: 12px;
-  bottom: calc(var(--safe-b) + 14px);
+  /* Above the closed asset library (issue 3828), whose height the rise is; it already holds the safe area. */
+  bottom: calc(max(var(--safe-b), var(--edit-chat-rise, 0px)) + 14px);
   max-width: 720px;
   width: auto;
   height: auto;
@@ -425,4 +426,11 @@ body:has(.dev-panel-host .ogm-dev-panel, [data-bubble-clear='open']) .edit-works
 .edit-workspace-chat:not(.library-composer) .build-chat-chat > p,
 .edit-workspace-chat:not(.library-composer) .build-chat-chat > div:not(.build-chat-messages) > p {
   margin: 4px 16px 8px;
+}
+
+/* A short screen lifts the open chat's button to Replay's height, so Replay moves in from under it. */
+@media (max-height: 500px) {
+  .edit-workspace:has(.edit-workspace-chat-bubble[aria-expanded='true']) .replay-viewer-toggle {
+    right: calc(var(--safe-r) + var(--edit-bubble-gap) + 56px);
+  }
 }

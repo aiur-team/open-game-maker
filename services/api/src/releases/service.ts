@@ -1,4 +1,6 @@
+import { requireShown } from './checked-save.js';
 import { releaseResponse } from './release-response.js';
+import { forgetUnreleasedSaves, savedAs, savedSource } from './saved-source.js';
 export { listReleases, published } from './release-response.js';
 import type { Build, ChangeNote, Release } from '@ogm/contracts';
 import { schema } from '@ogm/db';
@@ -9,7 +11,6 @@ import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import { readChain, stableId } from '../design/store.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
-import { buildGrantFlag } from '../games/file-grants.js';
 import type { CommitClient } from './commit-client.js';
 import { ReleaseError } from './errors.js';
 import {
@@ -27,10 +28,11 @@ import {
   canAutomaticallyPublish,
   releaseFailed,
   releaseSnapshotFailed,
+  requireNoFailedCheck,
   requireReleaseCheck,
   skipSupersededCandidates,
 } from './release-check-store.js';
-import { requireReleaseArtifact, uploadReleaseArtifact } from './artifact.js';
+import { requireReleaseArtifact, requireWayBack, uploadReleaseArtifact } from './artifact.js';
 import {
   releaseGateFlags,
   releasePolicyFields,
@@ -191,8 +193,11 @@ async function prepareSnapshot(
   runtime: ReleaseRuntime,
   build: BuildRow,
   gated: boolean,
+  rev?: number,
 ): Promise<SnapshotRow> {
   const { baseDoc, workingSet } = await releaseWorkingSet(deps, runtime, build);
+  const branch = requireGameBranch(deps, build.gameId, build.branchId);
+  requireShown({ ...branch, headRev: workingSet.headRev }, build.id, rev);
   if (gated) requireReleaseCheck(deps, build.id, workingSet.headRev);
   const folded = fold(baseDoc, workingSet);
   if (releaseSnapshotFailed(deps, build.id, folded.sha256)) throw new ReleaseError('release_check_failed', 409);
@@ -246,30 +251,19 @@ async function prepareSnapshot(
     deps.db.insert(schema.overrideSnapshots).values(snapshot).run();
   }
   const empty = Object.keys(workingSet.entries).length === 0 && Object.keys(workingSet.entityOps).length === 0;
+  const saved = savedSource(deps, build);
   // A reset after a prior fold must also restore the game source.
   const needsReset = empty && prior?.foldSha != null && prior.foldSha !== build.gitSha;
-  if (snapshot.foldSha) return snapshot;
-  if (empty && !needsReset) {
-    deps.db
-      .update(schema.overrideSnapshots)
-      .set({ foldSha: build.gitSha })
-      .where(eq(schema.overrideSnapshots.id, snapshot.id))
-      .run();
-    return { ...snapshot, foldSha: build.gitSha };
-  }
+  if (saved.isThere(snapshot.foldSha)) return snapshot;
+  if (empty && !needsReset) return savedAs(deps, snapshot, build.gitSha);
   const result = await runtime.commit.execute({
     kind: 'fold_design',
     gameId: build.gameId,
-    base: prior?.foldSha ?? build.gitSha,
+    base: saved.after(prior?.foldSha),
     files: folded.files,
   });
   if (!result.ok) throw new ReleaseError('gate_refused', 403, { verdict: result.verdict });
-  deps.db
-    .update(schema.overrideSnapshots)
-    .set({ foldSha: result.sha })
-    .where(eq(schema.overrideSnapshots.id, snapshot.id))
-    .run();
-  return { ...snapshot, foldSha: result.sha };
+  return savedAs(deps, snapshot, result.sha);
 }
 
 function appendRelease(
@@ -418,6 +412,7 @@ export async function publish(
     buildId: string;
     actor: string;
     changelog?: Changelog;
+    rev?: number;
     requireListed?: boolean;
     mode?: PublishMode;
     expectedReleaseId?: string | null;
@@ -432,6 +427,7 @@ export async function publish(
     throw new ReleaseError('game_unpublished', 409);
   if (input.mode !== 'backfill' && !build.releaseNotesJson) throw new ReleaseError('release_notes_missing', 409);
   const branch = requireGameBranch(deps, input.gameId, build.branchId);
+  requireShown(branch, build.id, input.rev);
   const gated = input.mode !== 'backfill' && deps.config.gameReleaseCheck;
   // An explicit publish can request a fresh check for an older build even if its automatic check was pending.
   if (gated && !input.mode && !input.requireListed && branch.latestBuildId !== build.id)
@@ -458,7 +454,7 @@ export async function publish(
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     requireSamePaidReleasePolicy(deps, paidApisAtValidation);
     const { prepared } = await preparePublish(deps, runtime, input.gameId, input.buildId, input.changelog);
-    const snapshot = await prepareSnapshot(deps, runtime, build, gated === true);
+    const snapshot = await prepareSnapshot(deps, runtime, build, gated === true, input.rev);
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     const version = reserveReleaseVersion(deps, input.gameId, prepared.impact);
     const result = await runtime.commit.execute({
@@ -470,6 +466,8 @@ export async function publish(
       ...releaseGateFlags(deps, game, build),
     });
     if (!result.ok) throw new ReleaseError('gate_refused', 403, { verdict: result.verdict });
+    // What the list showed is written by now, so an edit since then does not stop it.
+    if (gated) requireNoFailedCheck(deps, build.id, snapshot.headRev);
     return releaseResponse(
       appendRelease(deps, runtime, {
         gameId: input.gameId,
@@ -487,7 +485,7 @@ export async function publish(
         policy: game,
         ...(input.mode ? { mode: input.mode } : {}),
         ...(paidApisAtValidation !== undefined ? { paidApisAtValidation } : {}),
-        ...(gated || input.mode === 'backfill' ? { designRev: snapshot.headRev } : {}),
+        ...((gated && input.rev === undefined) || input.mode === 'backfill' ? { designRev: snapshot.headRev } : {}),
         ...(input.activeJobId ? { activeJobId: input.activeJobId } : {}),
       }),
     );
@@ -507,19 +505,21 @@ export async function rollback(
   };
   rejectFailedTarget();
   if (build.status !== 'tested') throw new ReleaseError('not_tested', 409);
+  await requireWayBack(deps, build);
   /* Paid APIs may have been turned off, and the repo may have gone public, since the restored release was checked. */
-  await requireReleasePolicy(deps, runtime, build, game).then(() => uploadReleaseArtifact(deps, build));
+  await requireReleasePolicy(deps, runtime, build, game).then(() => uploadReleaseArtifact(deps, build, true));
   const foldSha = snapshot.foldSha;
   const expected = game.publishedReleaseId;
   return withPublishLock(deps, input.gameId, async () => {
     requireCurrentReleasePolicy(deps, game.id, expected, game);
     rejectFailedTarget();
-    const saves = await affectedSaves(runtime, input.gameId, build);
+    const saves = await affectedSaves(deps, runtime, input.gameId, build);
     const changelog = { summary: `Restores ${target.version}`, items: [] };
     /* Restoring rewrites only this game's folder on main; the tag then points at the commit that did it. */
-    const grants = buildGrantFlag(deps, build);
-    const restored = await runtime.commit.execute({ kind: 'restore_game', gameId: game.id, sha: foldSha, ...grants });
+    const flags = releaseGateFlags(deps, game, build);
+    const restored = await runtime.commit.execute({ kind: 'restore_game', gameId: game.id, sha: foldSha, ...flags });
     if (!restored.ok) throw new ReleaseError('gate_refused', 403, { verdict: restored.verdict });
+    forgetUnreleasedSaves(deps, game.id);
     requireCurrentReleasePolicy(deps, game.id, expected, game);
     const version = reserveReleaseVersion(deps, input.gameId, saves !== null && saves > 0 ? 'major' : 'patch');
     const result = await runtime.commit.execute({
@@ -528,7 +528,7 @@ export async function rollback(
       sha: restored.sha,
       semver: version,
       changelog: changelog.summary,
-      ...releaseGateFlags(deps, game, build),
+      ...flags,
     });
     if (!result.ok) throw new ReleaseError('gate_refused', 403, { verdict: result.verdict });
     const row = appendRelease(deps, runtime, {
