@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ChangedValue, ControlDecl, DesignDoc, OfferedStep } from '@ogm/contracts/browser';
+import {
+  chatValue,
+  type ChangedValue,
+  type ControlDecl,
+  type DesignDoc,
+  type OfferedStep,
+} from '@ogm/contracts/browser';
 
 import { designServer } from '../session-test-fixtures';
 import { createIntent } from '../transactions';
-import { applyChange, undoChange } from './apply';
-import { changeLine, onlyAsks, spokenLine } from './decide';
+import { applyChange, canUndo, undoChange } from './apply';
+import { changeLine, findSetting, onlyAsks, spokenLine } from './decide';
 
 const control = (id: string, label: string, widget: object, value: unknown) =>
   ({ id, label, scope: 'global', path: `/globals/${id}`, widget, default: value }) as ControlDecl;
@@ -114,6 +120,191 @@ describe('a change the chat makes', () => {
   });
 });
 
+// The game says that the slowest may not pass the fastest. To move only one would be refused, or break the game.
+it('moves along what the game ties to it, and says so', async () => {
+  const tied = [
+    { ...control('foe.least', 'Slowest foe', slider, 2), below: { control: 'foe.most', by: 1 } },
+    control('foe.most', 'Fastest foe', slider, 3.5),
+    control('foe.steps', 'Steps', { kind: 'count', min: 1, max: 5, semantics: 'param' }, 2),
+    control('foe.power', 'Power', { kind: 'curve', min: 0, max: 9, length: { control: 'foe.steps' } }, [1, 2]),
+  ] as ControlDecl[];
+  const { store } = designServer(shipped);
+  const editor = { controls: tied, sessionStore: store };
+  const change: OfferedStep[] = [{ control: 'foe.least', label: 'Slowest foe', from: 2, to: 3.5 }];
+  const changed = (await applyChange(editor, change))!;
+  expect(changed).toEqual([
+    { control: 'foe.least', from: 2, to: 3.5 },
+    { control: 'foe.most', from: 3.5, to: 4.5, tied: true },
+  ]);
+  const line = changeLine({ change, changed }, { controls: tied, doc: store.getState().doc });
+  expect(spokenLine(line)).toBe('Slowest foe 2 to 3.5, and with it Fastest foe 3.5 to 4.5.');
+  await undoChange(editor, changed);
+  expect(store.getState().doc).toEqual(shipped);
+
+  // The person has raised the slowest since. To lower the fastest again would put it under that one.
+  const most: OfferedStep[] = [{ control: 'foe.most', label: 'Fastest foe', from: 3.5, to: 5 }];
+  const raised = (await applyChange(editor, most))!;
+  const byHand = (id: string, value: number) =>
+    store
+      .getState()
+      .submit(createIntent(store.getState().doc, [{ op: 'set', control: id, targets: 'global', value }], id));
+  await byHand('foe.least', 4);
+  expect(canUndo(editor, raised)).toBe(false);
+  await undoChange(editor, raised);
+  expect(store.getState().doc.globals).toEqual({ 'foe.most': 5, 'foe.least': 4 });
+  await store.getState().undo();
+  await store.getState().undo();
+
+  const more: OfferedStep[] = [{ control: 'foe.steps', label: 'Steps', from: 2, add: 1 }];
+  const longer = (await applyChange(editor, more))!;
+  expect(store.getState().doc.globals).toEqual({ 'foe.steps': 3, 'foe.power': [1, 2, 2] });
+  await store
+    .getState()
+    .submit(createIntent(store.getState().doc, [{ op: 'set', control: 'foe.most', targets: 'global', value: 5 }], 'x'));
+  expect(canUndo({ controls: tied, sessionStore: designServer(store.getState().doc).store }, longer)).toBe(false);
+  await undoChange(editor, longer);
+  expect(store.getState().doc.globals).toEqual({ 'foe.most': 5 });
+});
+
+it('offers no Undo that would push a tied setting, which stayed then and was moved since', async () => {
+  const pair = [
+    { ...control('low', 'Low', { kind: 'slider', min: 0, max: 5, step: 1 }, 1), below: { control: 'high', by: 1 } },
+    control('high', 'High', { kind: 'slider', min: 0, max: 5, step: 1 }, 2),
+  ] as ControlDecl[];
+  const { store } = designServer(shipped);
+  const editor = { controls: pair, sessionStore: store };
+  const changed = (await applyChange(editor, [
+    { control: 'low', label: 'Low', from: 1, to: 0 },
+    { control: 'high', label: 'High', from: 2, to: 2 },
+  ]))!;
+  const doc = () => store.getState().doc;
+  await store
+    .getState()
+    .submit(createIntent(doc(), [{ op: 'set', control: 'high', targets: 'global', value: 1 }], 'High'));
+  expect(canUndo(editor, changed)).toBe(false);
+  await undoChange(editor, changed);
+  expect(doc().globals).toEqual({ low: 0, high: 1 });
+});
+
+const kinds = [
+  { id: 'scout', label: 'Scout', group: 'enemy' },
+  { id: 'chief', label: 'Chief', group: 'enemy' },
+  { id: 'hero', label: 'Hero', group: 'player' },
+];
+const looks = [control('look.things', 'Colours', { kind: 'looks', kinds }, {})];
+const enemies: OfferedStep = {
+  ...{ control: 'look.things@group:enemy', label: 'All enemies', from: 'own', to: '#2f6bff' },
+};
+const chief: OfferedStep = { control: 'look.things@kind:chief', label: 'Chief', from: 'own', to: '#d03030' };
+const startWith = (value: object = {}) => {
+  const { store } = designServer({ ...shipped, globals: { 'look.things': value } });
+  const colours = () => store.getState().doc.globals['look.things'];
+  return { store, colours, editor: { controls: looks, sessionStore: store } };
+};
+
+describe('the colours of figures', () => {
+  it('turns all enemies blue in one step, and back', async () => {
+    const { editor, colours, store } = startWith();
+    const changed = (await applyChange(editor, [enemies]))!;
+    expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' } });
+    const line = changeLine({ change: [enemies], changed }, { controls: looks, doc: store.getState().doc });
+    expect(line).toEqual({
+      is: 'changed',
+      parts: [{ label: 'All enemies', to: '#2f6bff', colour: '#2f6bff' }],
+    });
+    await undoChange(editor, changed);
+    expect(colours()).toEqual({});
+  });
+
+  // "All" means all, and Undo has to know what each one was.
+  it('takes in the one that had a colour of its own, and gives it back', async () => {
+    const red = { 'kind:chief': { tint: '#d03030' } };
+    const { editor, colours, store } = startWith(red);
+    const mixed = chatValue(findSetting(looks, enemies.control)!, store.getState().doc.globals) as string;
+    const changed = (await applyChange(editor, [{ ...enemies, from: mixed }]))!;
+    expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' } });
+    const hero = { ...store.getState().doc.globals['look.things']!, 'kind:hero': { tint: '#111111' } };
+    const { doc, submit } = store.getState();
+    await submit(createIntent(doc, [{ op: 'set', control: 'look.things', targets: 'global', value: hero }], 'Hero'));
+    expect(canUndo(editor, changed)).toBe(true);
+    await undoChange(editor, changed);
+    // The hero, coloured since, is one of the same setting and stays.
+    expect(colours()).toEqual({ ...red, 'kind:hero': { tint: '#111111' } });
+  });
+
+  it('offers no Undo after a reload that it could not make', async () => {
+    const { editor, colours } = startWith({ 'group:enemy': { tint: '#2f6bff' } });
+    const changed = [{ control: enemies.control, from: 'mixed~1', to: '#2f6bff' }];
+    expect(canUndo(editor, changed)).toBe(false);
+    await undoChange(editor, changed);
+    expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' } });
+  });
+});
+
+describe('a colour for all and one for some', () => {
+  it('puts one kind over all, says both, and takes both back', async () => {
+    const { editor, colours, store } = startWith();
+    const changed = (await applyChange(editor, [chief, enemies]))!;
+    expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' }, 'kind:chief': { tint: '#d03030' } });
+    const line = changeLine({ change: [chief, enemies], changed }, { controls: looks, doc: store.getState().doc });
+    expect(line).toMatchObject({ is: 'changed', parts: [{ colour: '#d03030' }, { colour: '#2f6bff' }] });
+    expect(canUndo(editor, changed)).toBe(true);
+    await undoChange(editor, changed);
+    expect(colours()).toEqual({});
+  });
+
+  it('keeps the one that has the wished colour already', async () => {
+    const { editor, colours } = startWith({ 'group:enemy': { tint: '#d03030' } });
+    const change = [
+      { ...enemies, from: '#d03030' },
+      { ...chief, from: '#d03030' },
+    ];
+    expect(await applyChange(editor, change)).toHaveLength(2);
+    expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' }, 'kind:chief': { tint: '#d03030' } });
+  });
+
+  it('reads a colour in capitals, and loses no other colour over it', async () => {
+    const hero = { 'kind:hero': { tint: '#30a030' } };
+    const { editor, colours } = startWith(hero);
+    expect(await applyChange(editor, [{ ...enemies, to: '#2F6BFF' }, chief])).toHaveLength(2);
+    expect(colours()).toEqual({ ...hero, 'group:enemy': { tint: '#2f6bff' }, 'kind:chief': { tint: '#d03030' } });
+  });
+
+  it('keeps the one that is to stay in his own colour', async () => {
+    const { editor, colours } = startWith();
+    expect(await applyChange(editor, [enemies, { ...chief, to: 'own' }])).toHaveLength(2);
+    expect(colours()).toEqual({ 'kind:scout': { tint: '#2f6bff' } });
+  });
+
+  // The person gave one another colour while the model was thinking: it is another mixture.
+  it('leaves a mixture alone that somebody changed since', async () => {
+    const { editor, colours, store } = startWith({ 'kind:chief': { tint: '#d03030' } });
+    const from = chatValue(findSetting(looks, enemies.control)!, store.getState().doc.globals) as string;
+    const value = { 'kind:chief': { tint: '#d03030' }, 'kind:scout': { tint: '#111111' } };
+    const { doc, submit } = store.getState();
+    await submit(createIntent(doc, [{ op: 'set', control: 'look.things', targets: 'global', value }], 'x'));
+    expect(await applyChange(editor, [{ ...enemies, from }])).toBeUndefined();
+    expect(colours()).toEqual(value);
+  });
+
+  it('takes one back though all have got the same colour since', async () => {
+    const { editor, colours } = startWith();
+    const changed = (await applyChange(editor, [{ ...chief, to: '#2f6bff' }]))!;
+    await applyChange(editor, [{ ...enemies, from: 'x' }], true);
+    await undoChange(editor, changed);
+    expect(colours()).toEqual({ 'kind:scout': { tint: '#2f6bff' } });
+  });
+
+  it('gives the figures their own colours back', async () => {
+    const { editor, colours, store } = startWith({ 'group:enemy': { tint: '#2f6bff' } });
+    const change = [{ ...enemies, from: '#2f6bff', to: 'own' }];
+    const changed = (await applyChange(editor, change))!;
+    expect(colours()).toEqual({});
+    const line = changeLine({ change, changed }, { controls: looks, doc: store.getState().doc });
+    expect(spokenLine(line)).toBe('All enemies: own colour.');
+  });
+});
+
 describe('Undo beside a reply', () => {
   it('takes back an older change and leaves the later ones, which the top bar can still undo', async () => {
     const { editor, state, speed, byHand } = open();
@@ -162,6 +353,38 @@ describe('Undo beside a reply', () => {
     await undoChange(editor, changed);
     expect(speed()).toBe(4.5);
   });
+
+  it('works though one that stayed as it was has been moved since', async () => {
+    const { editor, state, speed, byHand } = open();
+    const same: OfferedStep = { control: 'world.gravity', label: 'Gravity', from: 2, to: 2 };
+    const changed = (await applyChange(editor, [faster, same]))!;
+    await byHand('world.gravity', 4);
+    await undoChange(editor, changed);
+    expect(speed()).toBe(3);
+    expect(state().doc.globals['world.gravity']).toBe(4);
+  });
+});
+
+// Most rules of a match cannot change while it runs. Without a word the person would look for a change in vain.
+it('says when a change shows that does not show at once', () => {
+  const later = [
+    { ...controls[0]!, applies: 'next' },
+    { ...controls[1]!, applies: 'next', next: 'Next match' },
+    { ...controls[2]!, applies: 'restart' },
+  ] as ControlDecl[];
+  const change: OfferedStep[] = [
+    faster,
+    { control: 'world.gravity', label: 'Gravity', from: 2, to: 1 },
+    { control: 'sky.weather', label: 'Weather', from: 'sun', to: 'r' },
+  ];
+  const changed = [3.5, 1, 'r'].map((to, index) => ({
+    control: change[index]!.control,
+    from: change[index]!.from,
+    to,
+  }));
+  const globals = Object.fromEntries(changed.map(({ control: id, to }) => [id, to]));
+  const line = changeLine({ change, changed }, { controls: later, doc: { ...shipped, globals }, next: 'Next floor' });
+  expect(spokenLine(line)).toBe('Speed 3 to 3.5 next floor, Gravity 2 to 1 next match, Weather: Rain after a restart.');
 });
 
 it('waits for a press where the words only ask', () => {
