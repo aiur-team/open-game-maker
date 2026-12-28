@@ -293,6 +293,10 @@ class Player {
       }
       if (pressed === before) await this.page.waitForTimeout(1_000);
     }
+    /* A slow host presses too rarely to say that nothing works, and a round can be over first. Neither is the game's
+       fault, and neither is a proof: once more. */
+    if (pressed && pressed < FAIR_PRESSES) throw new Error(`the host managed only ${pressed} presses`);
+    if (!isPlay(await controlSet(this.page), this.#titleSet)) throw new Error('the round was over first');
     throw new GameFault(
       pressed ? `${pressed} presses changed nothing that would not change by itself` : 'no control could be pressed',
     );
