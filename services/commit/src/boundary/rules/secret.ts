@@ -3,6 +3,7 @@ import { posix } from 'node:path';
 
 import type { BoundaryReason, BoundaryRule } from '../types.js';
 import { scanText } from './inventory-text.js';
+import { isVerifiedPinFile } from '../vendored-pins.js';
 
 const TEXT_EXTENSIONS = new Set(['json', 'ts', 'tsx', 'js', 'jsx', 'md', 'txt', 'env', 'toml', 'yaml', 'yml']);
 const TOKEN_PATTERNS = [
@@ -47,6 +48,9 @@ function entropy(value: string): number {
   return result;
 }
 
+/** A credential in a known format, without the entropy rule's guesses. */
+export const explicitSecret = (text: string): boolean => TOKEN_PATTERNS.some((pattern) => pattern.test(text));
+
 /** Diagnostics need stricter redaction than source scanning's asset and data-URL exemptions. */
 export function diagnosticHasSecret(text: string): boolean {
   ENTROPY_TOKEN.lastIndex = 0;
@@ -90,7 +94,7 @@ export const secretRule: BoundaryRule = (input) => {
   for (const file of input.files) {
     if (file.status === 'removed' || file.content === undefined || !textFile(file.path)) continue;
     // The core inventory is a list of archive hashes, and the host's own build supplied every byte of it.
-    if (input.verifiedCoreFiles?.has(file.path)) continue;
+    if (isVerifiedPinFile(input, file)) continue;
     const lines = scanText(input, file)!.split(/\r?\n/u);
     lines.forEach((line, index) => {
       let unsafeAssignment = false;

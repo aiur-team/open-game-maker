@@ -1,12 +1,16 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ControlDecl, DesignDoc, EditorCategory, GameManifest } from '@ogm/contracts/browser';
 
+import { AssetBrowserTracks } from '../../../components/glass/asset-browser/AssetBrowserTracks';
+import { cornerRole, reviewOf } from '../../../components/glass/asset-browser/browser.testing';
 import { stubAudio } from '../../../components/glass/asset-browser/audio.testing';
 import { designServer } from '../session-test-fixtures';
 import { renderEditor } from '../shell/shell.testing';
 import { createIntent } from '../transactions';
+import { useCarriedMusic } from '../carried-music';
+import CarriedMusic from './canvas.listen';
 import Sound from './sound';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
@@ -23,6 +27,7 @@ const { outlines } = await vi.importActual<{ outlines: Record<string, Outline> }
 let sounding: ReturnType<typeof stubAudio>;
 beforeEach(() => {
   localStorage.clear();
+  whole = true;
   sounding = stubAudio();
 });
 afterEach(() => {
@@ -52,11 +57,19 @@ function catalogueAsset(id: string) {
   };
 }
 
+/* Whether the rights let the catalogue send a whole song. */
+let whole = true;
 type EditorProps = NonNullable<Parameters<typeof renderEditor>[0]>;
 
 /** A game's Sound category over a real session, on a server that saves what it is sent. */
-function open(game: string, { chip = 'Music', ...props }: EditorProps & { chip?: string } = {}) {
-  const { categories, controls } = outlines[game]!;
+function open(
+  game: string,
+  { chip = 'Music', own, ...props }: EditorProps & { chip?: string; own?: Record<string, string> } = {},
+) {
+  const { categories, controls: declared } = outlines[game]!;
+  const controls = declared.map((control) =>
+    own && control.widget.kind === 'asset' ? { ...control, widget: { ...control.widget, names: own } } : control,
+  );
   const defaults: DesignDoc = {
     schemaVersion: 1,
     globals: Object.fromEntries(controls.map((control) => [control.id, control.default])),
@@ -67,6 +80,15 @@ function open(game: string, { chip = 'Music', ...props }: EditorProps & { chip?:
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
       if (input.endsWith('/allowlist')) return Response.json({ assets: approved });
+      /* One asset in full. The lists have a short clip of each. */
+      const full = /\/assets\/([^/]+)$/u.exec(input)?.[1];
+      if (full) {
+        const asset = catalogueAsset(decodeURIComponent(full));
+        return Response.json({
+          ...asset,
+          previews: whole ? { source: asset.previews.source.replace('/media/', '/media/whole-') } : {},
+        });
+      }
       if (!input.endsWith('/browser')) return Response.json({ packs: [], nodes: [] });
       const { allowed, editorKind } = JSON.parse(String(init!.body)) as {
         allowed: { ids: string[] };
@@ -85,9 +107,11 @@ function open(game: string, { chip = 'Music', ...props }: EditorProps & { chip?:
   const { shell, update } = renderEditor({
     categories: categories.filter(({ id }) => id === 'sound'),
     manifest: { controls } as unknown as GameManifest,
-    slots: { sound: Sound },
+    slots: { sound: Sound, layers: [CarriedMusic] },
+    compareRoot: document.body,
     defaults,
     onPanelRevert: vi.fn(),
+    onPanelSave: vi.fn(),
     onCommand: (command) => {
       const { doc, submit } = store.getState();
       void submit(createIntent(doc, [command], 'Change sound'));
@@ -108,14 +132,14 @@ const region = (name: string) => screen.getByRole('region', { name });
 const card = (name: string) => within(region(name));
 const names = (name: string) => [...region(name).querySelectorAll('.ab-tname')].map((track) => track.textContent);
 const press = (where: ReturnType<typeof within>, name: string | RegExp) =>
-  fireEvent.click(where.getByRole('button', { name }));
+  fireEvent.click(where.getByRole(cornerRole(name), { name }));
 /** Opens the asset browser on a slot, and waits for what the game approved. */
 async function browse(slot: string, label: string) {
   const add = card(slot).getByRole('button', { name: 'Add from the catalogue' });
   add.focus();
   fireEvent.click(add);
   const browser = card(label);
-  await browser.findAllByRole('button', { name: /^Select /u });
+  await browser.findAllByRole('checkbox', { name: /^Select /u });
   return browser;
 }
 
@@ -160,6 +184,103 @@ describe('the cards', () => {
     // It has no album art, so it gets the same kind as in the asset browser.
     expect(region('Hurt').querySelector('.asset-browser-audio-art')).toBeVisible();
     expect(region('Sword').querySelector('.asset-browser-audio-art')).toBeNull();
+  });
+});
+
+it('call a track what the game calls it: in its row, on its buttons and in the asset browser', async () => {
+  const own = { [pick('dark-whispers').id]: 'Floor song 1', [pick('crypt-of-echoes').id]: 'Floor song 2' };
+  open('Goblin Cellar', { own });
+  await screen.findByText('Cave Of The Dwarf');
+  expect(names('Floors')).toEqual(['Floor song 1', 'Cave Of The Dwarf']);
+  press(card('Floors'), 'Play Floor song 1');
+  expect(card('Floors').getByRole('button', { name: 'Pause Floor song 1' })).toBeVisible();
+  const browser = await browse('Floors', 'Add to Floors');
+  expect(browser.getByRole('checkbox', { name: 'Select Floor song 2' })).toBeVisible();
+  expect(browser.getByRole('checkbox', { name: 'Select Twilight Sanctuary' })).toBeVisible();
+});
+
+describe('Play while a track runs', () => {
+  const bar = (playing: boolean) => ({ disabled: false, playing, onPlay: vi.fn(), onEdit: vi.fn(), saved: 'Saved' });
+
+  /* A clip that starts again every ten seconds can't be judged in a fight. */
+  it('goes on with the whole song over the game when Play is pressed, until Edit', async () => {
+    const { show } = open('Goblin Cellar');
+    await screen.findByText('Dark Whispers');
+    press(card('Floors'), 'Play Dark Whispers');
+    show({ bar: bar(true) });
+    expect(screen.queryByRole('region', { name: 'Floors' })).toBeNull();
+    expect(useCarriedMusic.getState()).toBe(true);
+    expect(sounding()).toEqual([media('dark-whispers')]);
+    await waitFor(() => expect(sounding()).toEqual([media('whole-dark-whispers')]));
+    expect(document.querySelector('audio')).toHaveProperty('loop', true);
+
+    show({ bar: bar(false) });
+    expect(sounding()).toEqual([]);
+    expect(useCarriedMusic.getState()).toBe(false);
+    press(card('Floors'), 'Play Dark Whispers');
+    expect(sounding()).toEqual([media('dark-whispers')]);
+  });
+
+  it('repeats the clip over the game when the catalogue may not send the whole song', async () => {
+    whole = false;
+    const { show } = open('Goblin Cellar');
+    await screen.findByText('Dark Whispers');
+    press(card('Floors'), 'Play Dark Whispers');
+    show({ bar: bar(true) });
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/assets\/[^/]+$/u), expect.anything()),
+    );
+    await act(async () => {});
+    expect(sounding()).toEqual([media('dark-whispers')]);
+  });
+
+  it('gives the game its own music back when the song breaks off, or a page opens over the editor', async () => {
+    const { show } = open('Goblin Cellar');
+    await screen.findByText('Dark Whispers');
+    const carried = async () => {
+      press(card('Floors'), 'Play Dark Whispers');
+      show({ bar: bar(true) });
+      await waitFor(() => expect(sounding()).toEqual([media('whole-dark-whispers')]));
+      await act(async () => {});
+    };
+    await carried();
+    fireEvent.error(document.querySelector('audio')!);
+    expect(useCarriedMusic.getState()).toBe(false);
+    show({ bar: bar(false) });
+
+    await carried();
+    show({ bar: bar(true), suspendEditorPortals: true });
+    expect(sounding()).toEqual([]);
+    expect(useCarriedMusic.getState()).toBe(false);
+  });
+
+  /* The assets page over a playing editor has lists of its own. */
+  it('takes no track along from a page that closes over the playing editor', async () => {
+    const { show } = open('Goblin Cellar');
+    await screen.findByText('Dark Whispers');
+    show({ bar: bar(true), suspendEditorPortals: true });
+    const track = { id: 'dawn', name: 'dawn', kind: 'music', audio: { src: '/dawn.mp3' } };
+    const page = render(
+      <AssetBrowserTracks
+        tracks={[track]}
+        selected={new Set()}
+        onToggle={vi.fn()}
+        itemReview={reviewOf}
+        onReview={vi.fn()}
+      />,
+    );
+    press(within(page.container), 'Play dawn');
+    show({ bar: bar(true) });
+    expect(useCarriedMusic.getState()).toBe(false);
+  });
+
+  it('leaves the game its own music when an effect, or nothing, plays at Play', async () => {
+    const { show } = open('Goblin Cellar', { chip: 'Effects' });
+    await card('Sword').findByText('0.4 s');
+    press(card('Sword'), 'Play Sword');
+    show({ bar: bar(true) });
+    expect(sounding()).toEqual([]);
+    expect(useCarriedMusic.getState()).toBe(false);
   });
 });
 

@@ -14,7 +14,9 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { FsBaseDocSource } from '../design/base-doc.js';
 import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
 import { authorizedGameById, isCurrentGameEditor } from '../games/authorize.js';
+import { playersVersion } from '../promotions/players.js';
 import { countSavesAboveSchema } from '../saves/store.js';
+import { publishWhenChecked } from './checked-save.js';
 import { CommitUnavailable, HttpCommitClient } from './commit-client.js';
 import { checkPublishRights, RightsCheckUnavailable } from './rights.js';
 import { buildRetention, collectBuildArtifact } from './gc.js';
@@ -117,13 +119,17 @@ function errorResponse(c: Parameters<Parameters<Hono<ApiBindings>['onError']>[0]
   return c.json({ error: error.code }, error.status);
 }
 
+/** A publish that waits for its release check, which then makes the version. */
+const CHECKING = { state: 'checking' } as const;
+
 async function releaseAction<T>(
   c: Parameters<Parameters<Hono<ApiBindings>['onError']>[0]>[1],
   action: () => Promise<T>,
   status: 200 | 201 = 201,
 ): Promise<Response> {
   try {
-    return c.json(await action(), status);
+    const result = await action();
+    return c.json(result, result === CHECKING ? 202 : status);
   } catch (error) {
     return errorResponse(c, error);
   }
@@ -163,7 +169,16 @@ const changelog = z
     summary: value.summary,
     items: value.items ?? [],
   }));
-const publishBody = z.object({ buildId: z.string().min(1), changelog: changelog.optional() }).strict();
+const publishBody = z
+  .object({
+    buildId: z.string().min(1),
+    /** The design revision whose changes were shown: any other one is refused. */
+    rev: z.number().int().nonnegative().optional(),
+    /** The version these changes were listed against, null before the first: refused when another one is live. */
+    liveReleaseId: z.string().min(1).nullable().optional(),
+    changelog: changelog.optional(),
+  })
+  .strict();
 const rollbackBody = z.object({ releaseId: z.string().min(1) }).strict();
 const publishPreviewQuery = z.object({ buildId: z.string().min(1) }).strict();
 const rollbackPreviewQuery = z.object({ releaseId: z.string().min(1) }).strict();
@@ -240,15 +255,21 @@ const routes = new Hono<ApiBindings>()
   })
   .post('/api/v1/games/:gameId/publish', async (c) => {
     const principal = requirePublisher(c, c.req.param('gameId'));
-    const body = await parseBody(c, publishBody);
-    return releaseAction(c, () =>
-      publish(c.get('deps'), runtime(c), {
-        gameId: c.req.param('gameId'),
-        buildId: body.buildId,
-        actor: principal.userId,
-        ...(body.changelog ? { changelog: body.changelog } : {}),
-      }),
-    );
+    const { buildId, rev, liveReleaseId, changelog } = await parseBody(c, publishBody);
+    const deps = c.get('deps');
+    const gameId = c.req.param('gameId');
+    return releaseAction(c, async () => {
+      try {
+        const input = { gameId, buildId, actor: principal.userId, changelog, rev, expectedReleaseId: liveReleaseId };
+        return await publish(deps, runtime(c), input);
+      } catch (error) {
+        const checkFirst = error instanceof ReleaseError && error.code === 'release_check_required';
+        if (rev === undefined || !checkFirst) throw error;
+        const save = { gameId, buildId, rev, liveReleaseId, changelog, actor: principal.userId };
+        if (!publishWhenChecked(deps, save)) throw error;
+        return CHECKING;
+      }
+    });
   })
   .get('/api/v1/games/:gameId/rollback-preview', async (c) => {
     requirePublisher(c, c.req.param('gameId'));
@@ -272,7 +293,9 @@ const routes = new Hono<ApiBindings>()
   })
   .get('/api/v1/games/:gameId/releases', (c) => {
     requirePublisher(c, c.req.param('gameId'));
-    return c.json({ releases: listReleases(c.get('deps'), c.req.param('gameId')) });
+    const [deps, gameId] = [c.get('deps'), c.req.param('gameId')];
+    const players = playersVersion(deps, gameId);
+    return c.json({ releases: listReleases(deps, gameId), ...(players ? { players } : {}) });
   })
   .get('/api/v1/games/:gameId/published', async (c) => {
     const deps = c.get('deps');

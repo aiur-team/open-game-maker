@@ -87,3 +87,19 @@ it('brings back the picks and ratings of both asset steps after a refresh', () =
   // A thumb that waits to take a rating away.
   expect(soundVote).toBeNull();
 });
+
+it('wants a whole category in the brief, but shows only single assets to the logo', () => {
+  const { result } = renderHook(() => useNewGameAssetChoices());
+  const crowd = { id: 'category:visual/pixel/crowd', name: 'Crowd', categoryPath: ['visual', 'pixel', 'crowd'] };
+  act(() =>
+    result.current.setAssetPicks([
+      { id: 'hero', name: 'Hero' },
+      { ...crowd, count: 620 },
+    ]),
+  );
+  expect(result.current.preferences).toEqual([
+    { id: 'hero', name: 'Hero', review: 'want' },
+    { ...crowd, review: 'want' },
+  ]);
+  expect(result.current.visualWants).toEqual([{ id: 'hero', name: 'Hero' }]);
+});

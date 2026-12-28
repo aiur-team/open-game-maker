@@ -1,0 +1,40 @@
+/* Issue 4502: a press and drag on the games list moves the cards (card-drag.ts) and never selects text. */
+.games-screen {
+  touch-action: pan-y pinch-zoom;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.games-screen :is(input, textarea, [contenteditable], .games-spotlight-actions ~ *) {
+  touch-action: auto;
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* The tags scroll sideways by themselves. */
+.games-screen .games-detail-tags {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+/* In landscape these scroll up and down, and a scrolling part does not take the screen's touch-action. */
+@media (orientation: landscape) {
+  .games-screen :is(.games-grid, .games-spotlight-copy, .games-detail-tags) {
+    touch-action: pan-y pinch-zoom;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .games-grid[data-card-drag] .game-tile:not(.is-tilting),
+  .games-grid[data-card-drag='mouse'] .game-tile {
+    transform: perspective(900px) rotateX(var(--drag-x)) rotateY(var(--drag-y));
+    transition: transform 0.12s ease-out;
+  }
+
+  .games-grid[data-card-drag] .game-tile:not(.is-tilting) .game-logo,
+  .games-grid[data-card-drag='mouse'] .game-tile .game-logo {
+    translate: var(--drag-logo-x) var(--drag-logo-y);
+    transition: translate 0.12s ease-out;
+  }
+}

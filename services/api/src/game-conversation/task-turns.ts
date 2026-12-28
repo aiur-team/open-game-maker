@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { messageAttachments, readBlob } from '../build-chat/attachments.js';
 import { getChatRuntime } from '../build-chat/routes.js';
 import { insertChatRow, type ChatRow } from '../build-chat/store.js';
+import { userHasOwnerRights } from '../games/review-admin.js';
 import { findJobRow } from '../jobs/repo.js';
 import { stopFor } from '../jobs/work-routes.js';
 import { workTarget } from '../jobs/work-target.js';
@@ -27,10 +28,15 @@ export const STOP_FAILED_TEXT = "I couldn't stop this task just now.";
 const jobOf = (turn: Turn) => turn.scope.slice(SCOPE.length);
 const replyId = (turn: Turn) => `m_${turn.id}`;
 
-/** As in the game's other chats, only its owner gets an answer, and only while they still own it. */
-const ownsGame = (deps: AppDeps, { gameId, userId }: Pick<Turn, 'gameId' | 'userId'>) =>
-  deps.db.select({ ownerId: schema.games.ownerId }).from(schema.games).where(eq(schema.games.id, gameId)).get()
-    ?.ownerId === userId;
+/** As in the game's other chats, only its owner and administrators get an answer, and only while they still are. */
+const ownsGame = (deps: AppDeps, { gameId, userId }: Pick<Turn, 'gameId' | 'userId'>) => {
+  const game = deps.db
+    .select({ ownerId: schema.games.ownerId })
+    .from(schema.games)
+    .where(eq(schema.games.id, gameId))
+    .get();
+  return game !== undefined && userHasOwnerRights(deps.db, game, userId);
+};
 
 /** Whether this person's messages in the task's chat get an answer. */
 export function getsTaskAnswer(deps: AppDeps, userId: string, jobId: string): boolean {

@@ -91,7 +91,7 @@ export async function backToEdit(run: EditorRun): Promise<void> {
 
 const EASY = ['toggle', 'choice', 'slider', 'count'];
 /** The controls a pointer can change with one press or drag, the surest first. */
-const operable = (controls: readonly ControlDecl[]) =>
+export const operable = (controls: readonly ControlDecl[]) =>
   controls
     .filter(({ widget }) => EASY.includes(widget.kind))
     .sort((a, b) => EASY.indexOf(a.widget.kind) - EASY.indexOf(b.widget.kind));
@@ -113,7 +113,7 @@ async function dragSlider(run: EditorRun, slider: Locator): Promise<void> {
   if ((await read()) === before) throw new Error(`dragging the slider left it at ${before}`);
 }
 
-async function changeControl(
+export async function changeControl(
   run: EditorRun,
   { label, widget }: { label: string; widget: { kind: string } },
 ): Promise<void> {

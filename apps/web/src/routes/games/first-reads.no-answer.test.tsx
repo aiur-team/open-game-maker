@@ -92,3 +92,20 @@ it.each(reads)('asks for %s no more once that is refused', async (_what, useRead
   await wait(120_000);
   expect(asked).toBe(until);
 });
+
+it('asks again for the builds of one game whose first read got no answer', async () => {
+  const build = (gameId: string) => ({ id: gameId, gameId, creatorId: 'owner', state: 'done', updatedAt: gameId });
+  let gap = true;
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith('/games')) return Response.json({ games: ['g_1', 'g_2'].map((id) => ({ id, ownerId: 'owner' })) });
+    if (url.endsWith('g_2') && gap) return lost();
+    return Response.json({ jobs: [build(url.slice(-3))] });
+  });
+  const { result } = renderHook(() => useMyJobs().jobs, { wrapper });
+  await wait(5_000);
+  expect(result.current).toHaveLength(1);
+  gap = false;
+  await wait(30_000);
+  expect(result.current).toHaveLength(2);
+});

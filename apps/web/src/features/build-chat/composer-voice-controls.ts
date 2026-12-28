@@ -1,5 +1,6 @@
 import type { AiurComposer } from '@aiur/conversation';
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
+import { listenToPresses } from './composer-presses';
 
 export function handleComposerKey(event: ReactKeyboardEvent<HTMLElement>) {
   if (event.key !== 'Enter') return;
@@ -101,11 +102,12 @@ export function bindComposerVoiceControls(
     sync();
   };
   const microphonePress = (event: PointerEvent) => {
-    if (!event.composedPath().includes(microphone) || event.button > 0) return;
-    if (!active() && !voiceBusy()) return;
+    if (!event.composedPath().includes(microphone) || event.button > 0) return false;
+    if (!active() && !voiceBusy()) return true;
     event.preventDefault();
     event.stopPropagation();
     if (active()) toggleMicrophone();
+    return false;
   };
   const controlsClick = (event: MouseEvent) => {
     const path = event.composedPath();
@@ -139,16 +141,14 @@ export function bindComposerVoiceControls(
     observer.observe(control, { attributes: true, attributeFilter: ['hidden', 'aria-label', 'disabled'] });
   }
   sync();
-  element.addEventListener('pointerdown', microphonePress, true);
-  element.addEventListener('click', controlsClick, true);
+  const stopListening = listenToPresses(element, microphonePress, controlsClick);
   return {
     sync,
     setCaption,
     toggleMicrophone,
     dispose() {
       observer.disconnect();
-      element.removeEventListener('pointerdown', microphonePress, true);
-      element.removeEventListener('click', controlsClick, true);
+      stopListening();
     },
   };
 }

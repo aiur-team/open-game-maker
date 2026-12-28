@@ -75,7 +75,7 @@ function GameEntryForLocation() {
             location: { ...location, pathname: '/all', search: listSearch ?? '', state: null },
           }}
         >
-          <div>
+          <div className={snapshot?.chatBar ? 'has-executor-chat-bar' : undefined}>
             <GamesBackdrop paused />
             <GamesScreen
               editLoading

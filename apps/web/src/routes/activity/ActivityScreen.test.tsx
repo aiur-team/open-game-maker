@@ -288,29 +288,24 @@ describe('Activity', () => {
     }
   });
   it.each([
-    { workerState: 'ci-wait', label: 'Waiting for checks', showStatus: true },
-    { workerState: 'error', label: 'Stopped', showStatus: true },
-    { workerState: 'running', label: 'Working', showStatus: false },
-    { workerState: 'human-review', label: 'Waiting on you', showStatus: false },
-  ])(
-    'shows progress and the expected status for Board worker state $workerState',
-    ({ workerState, label, showStatus }) => {
-      state.workerState = workerState;
-      try {
-        render(
-          <MemoryRouter initialEntries={['/all/activity?view=kanban']}>
-            <ActivityScreen />
-          </MemoryRouter>,
-        );
-        if (workerState === 'error') fireEvent.click(screen.getByRole('button', { name: 'Backlog and Todo' }));
-        const card = screen.getByRole('button', { name: /own ticket/i });
-        expect(card).toHaveTextContent('50%');
-        expect(card.textContent?.includes(label)).toBe(showStatus);
-      } finally {
-        state.workerState = undefined;
-      }
-    },
-  );
+    { workerState: 'ci-wait', label: 'Waiting for checks' },
+    { workerState: 'error', label: 'Stopped' },
+    { workerState: 'running', label: 'Working' },
+    { workerState: 'human-review', label: 'Waiting on you' },
+  ])('shows progress and the expected status for Board worker state $workerState', ({ workerState, label }) => {
+    state.workerState = workerState;
+    try {
+      render(
+        <MemoryRouter initialEntries={['/all/activity?view=kanban']}>
+          <ActivityScreen />
+        </MemoryRouter>,
+      );
+      if (workerState === 'error') fireEvent.click(screen.getByRole('button', { name: 'Backlog and Todo' }));
+      expect(screen.getByRole('button', { name: /own ticket/i })).toHaveTextContent(`own ticket50%${label}`);
+    } finally {
+      state.workerState = undefined;
+    }
+  });
   it('uses a controller to open tickets and reach Play in Board and Timeline', () => {
     const positions: Record<string, [number, number]> = {
       List: [20, 0],

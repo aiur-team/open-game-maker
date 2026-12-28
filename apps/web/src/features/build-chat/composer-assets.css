@@ -49,6 +49,10 @@
   min-height: 0;
 }
 
+.composer-asset-tags > [role='group'] {
+  display: contents;
+}
+
 .composer-asset-tags {
   display: flex;
   flex-wrap: wrap;

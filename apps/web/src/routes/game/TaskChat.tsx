@@ -8,6 +8,7 @@ import { chatWorkQuery } from '../../features/build-chat/chat-work';
 import { restoreComposerDraft } from '../../features/build-chat/composer-attachments';
 import { PanelNavigationContext, usePanelNavigation } from '../../features/editor/panel-navigation';
 import { ChatHead } from '../../features/build-chat/ChatHead';
+import { MessageDraft } from '../../features/build-chat/message-draft';
 import { useRequestsElsewhere } from '../../features/worker-builds/useTaskHeader';
 
 type Panel = RefObject<HTMLDivElement | null>;
@@ -59,15 +60,18 @@ export function TaskChat({
             onBack={onBack}
           />
         )}
-        <Chat
-          jobId={jobId}
-          job={job ?? undefined}
-          heading={false}
-          ticketHeaderVisible
-          onBack={onBack}
-          composerReading={reading}
-          suspendLimitSheet={suspendLimitSheet}
-        />
+        {/* A message that did not go stays in the box through a reload, as in the task's own window. */}
+        <MessageDraft value={JSON.stringify([viewerId, jobId])}>
+          <Chat
+            jobId={jobId}
+            job={job ?? undefined}
+            heading={false}
+            ticketHeaderVisible
+            onBack={onBack}
+            composerReading={reading}
+            suspendLimitSheet={suspendLimitSheet}
+          />
+        </MessageDraft>
       </div>
     </PanelNavigationContext>
   );

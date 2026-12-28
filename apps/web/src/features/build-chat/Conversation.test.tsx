@@ -11,6 +11,15 @@ function scrollable(log: HTMLElement, scrollTop: number) {
   });
 }
 
+/** The reader turns the wheel at the newest message. */
+function scrollBack(log: HTMLElement, scrollTop: number) {
+  scrollable(log, 600);
+  fireEvent.scroll(log);
+  fireEvent.wheel(log);
+  log.scrollTop = scrollTop;
+  fireEvent.scroll(log);
+}
+
 it('reserves manual anchoring for conversations that track the first message', () => {
   const { rerender } = render(<Conversation>Message</Conversation>);
   expect(screen.getByRole('log').classList.contains('conversation-log')).toBe(false);
@@ -28,8 +37,7 @@ it('offers a scroll-to-latest arrow only while the latest message is out of view
   const log = screen.getByRole('log');
   expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
 
-  scrollable(log, 100);
-  fireEvent.scroll(log);
+  scrollBack(log, 100);
   const latest = screen.getByRole('button', { name: 'Scroll to latest message' });
   log.scrollTo = vi.fn();
   fireEvent.click(latest);
@@ -94,8 +102,7 @@ it('follows asynchronous history rows only while pinned to the latest message', 
   expect(log.scrollTop).toBe(1300);
   expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
 
-  scrollable(log, 100);
-  fireEvent.scroll(log);
+  scrollBack(log, 100);
   await act(async () => {
     Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1400 });
     history.append(document.createElement('p'));
@@ -107,8 +114,7 @@ it('follows asynchronous history rows only while pinned to the latest message', 
 it('returns to the bottom after a successful message send from scrollback', async () => {
   const { rerender } = render(<Conversation latestRequest={0}>Earlier message</Conversation>);
   const log = screen.getByRole('log');
-  scrollable(log, 100);
-  fireEvent.scroll(log);
+  scrollBack(log, 100);
   expect(screen.getByRole('button', { name: 'Scroll to latest message' })).toBeVisible();
   rerender(<Conversation latestRequest={0}>Earlier message, new response</Conversation>);
   expect(log.scrollTop).toBe(100);
@@ -244,6 +250,7 @@ it.each(['a redraw', 'a new line'])(
     scrollable(log, 600);
     fireEvent.scroll(log);
 
+    fireEvent.wheel(log);
     log.scrollTop = 200;
     if (what === 'a redraw') rerender(<Conversation>Message, redrawn</Conversation>);
     else
@@ -256,3 +263,30 @@ it.each(['a redraw', 'a new line'])(
     expect(screen.getByRole('button', { name: 'Scroll to latest message' })).toBeVisible();
   },
 );
+
+// A late font shortens a line, so the browser moves the list up, and the next page lands before anything reports it.
+it.each([
+  ['nobody touched the list', undefined],
+  ['the reader last touched it two seconds ago', 2000],
+])('follows when the list moved up as its content changed and %s', async (_, ago) => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+  try {
+    render(<Conversation>Message</Conversation>);
+    const log = screen.getByRole('log');
+    scrollable(log, 600);
+    fireEvent.scroll(log);
+    if (ago) {
+      fireEvent.wheel(log);
+      now.mockReturnValue(10_000 + ago);
+    }
+    log.scrollTop = 500;
+    await act(async () => {
+      Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1300 });
+      log.append(document.createElement('p'));
+    });
+    expect(log.scrollTop).toBe(1300);
+    expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
+  } finally {
+    now.mockRestore();
+  }
+});

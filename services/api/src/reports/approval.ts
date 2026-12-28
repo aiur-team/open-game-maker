@@ -6,6 +6,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { addInboxLine } from '../executor-thread/inbox.js';
 import type { GameRow } from '../games/games.js';
+import { userHasOwnerRights } from '../games/review-admin.js';
 import { reviewNumbers } from '../reviews/numbers.js';
 import { routeRepair } from './routes.js';
 import { scheduleReportCaptures } from './capture-delivery.js';
@@ -58,9 +59,9 @@ function reportStills(origin: string, report: StoredStills) {
   });
 }
 
-/** The owner's approval cards for a game's pending reports, oldest first, numbered like every review card. */
+/** The owner's and administrators' approval cards for a game's pending reports, oldest first, numbered like every review card. */
 export function reportApprovalCommands(deps: AppDeps, game: GameRow, userId: string, origin?: string): GameCommand[] {
-  if (game.ownerId !== userId) return [];
+  if (!userHasOwnerRights(deps.db, game, userId)) return [];
   const hidden = hiddenReporters(deps.db, game.ownerId);
   const rows = deps.db
     .select()
@@ -192,7 +193,7 @@ export async function answerReportApproval(
   decisionId: string,
   body: CommandAnswerBody,
 ) {
-  if (game.ownerId !== userId) throw new HttpError(403, 'owner_required');
+  if (!userHasOwnerRights(deps.db, game, userId)) throw new HttpError(403, 'owner_required');
   const report = findReport(deps.db, decisionId.slice(PREFIX.length));
   if (report.gameId !== game.id) throw new HttpError(404, 'command_not_found');
   const verdict = verdictOf(body);
@@ -227,7 +228,7 @@ export async function answerReportApproval(
       outcome = await routeRepair(
         deps,
         { report: approved, signature: signatureRow(deps.db, report.signature)! },
-        game,
+        { id: game.id, requesterId: userId },
       );
     } catch (error) {
       reopen();

@@ -28,7 +28,7 @@ export async function withSession<T>(
 
 /**
  * The values a control must accept: slider/count min, max and default; both toggles; every choice; and a music or sfx
- * slot with nothing in it, since the editor can take its last track out.
+ * slot with nothing in it, since the editor can take its last track out; and a colour for a group of figures.
  */
 export function controlValues(control: ControlDecl): unknown[] {
   const widget = control.widget;
@@ -42,6 +42,8 @@ export function controlValues(control: ControlDecl): unknown[] {
       return [...widget.options.map((option) => option.value), control.default];
     case 'asset':
       return widget.assetKind === 'animation' ? [control.default] : [control.default, widget.list ? [] : null];
+    case 'looks':
+      return [{ [`group:${widget.kinds[0]!.group}`]: { tint: '#2f6bff' } }, control.default];
     default:
       return [control.default];
   }

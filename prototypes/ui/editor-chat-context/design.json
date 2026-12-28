@@ -1,0 +1,112 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/goblin-brute.png",
+    "assets/goblin-chief.png",
+    "assets/goblin-scout.png",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "one",
+      "shows": "One thing selected, with its picture",
+      "at": "?state=one",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "things",
+      "shows": "Three things selected",
+      "at": "?state=things",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "changes",
+      "shows": "Two changed values",
+      "at": "?state=changes",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "defeats",
+      "shows": "After three defeats",
+      "at": "?state=defeats",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "three",
+      "shows": "All three at once",
+      "at": "?state=three",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "asset",
+      "shows": "A selected thing and an attached asset",
+      "at": "?state=asset",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "picture",
+      "shows": "A selected thing and the picture of the game",
+      "at": "?state=picture",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "long",
+      "shows": "A long German name",
+      "at": "?state=three&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: what goes along with a message",
+  "ticket": 4430,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4430"
+  },
+  "date": "2026-12-27",
+  "version": "7ee90a22f414"
+}

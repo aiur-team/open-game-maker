@@ -29,6 +29,7 @@ export class FixedClock implements Clock {
   private currentTick = 0;
   private isPaused = false;
   private editHeld = false;
+  private currentRate = 1;
   private readonly listeners = new Set<StepListener>();
   private readonly pendingFrames: ActionFrame[] = [];
   private readonly arrivals = new Set<() => void>();
@@ -46,7 +47,7 @@ export class FixedClock implements Clock {
   }
 
   get paused(): boolean {
-    return this.isPaused || this.editHeld;
+    return this.isPaused || this.editHeld || this.currentRate === 0;
   }
 
   get isEditHeld(): boolean {
@@ -103,6 +104,27 @@ export class FixedClock implements Clock {
   /** An edit hold must not release a separate lifecycle or network pause. */
   setEditHeld(held: boolean): void {
     this.editHeld = held;
+  }
+
+  /** How fast a test runs: 1, 0.5, 0.25, or 0 to stand still. The live loop paces by it; `advance` takes time as given. */
+  get rate(): number {
+    return this.currentRate;
+  }
+
+  /** Beside a pause and the edit hold, and never instead of one: neither is released by it. */
+  setRate(rate: number): void {
+    this.currentRate = rate;
+  }
+
+  /** Runs exactly this many steps while the clock stands still at rate 0. A pause or an edit hold keeps it still. */
+  stepHeld(steps: number): number {
+    if (this.currentRate !== 0 || this.isPaused || this.editHeld) return 0;
+    this.currentRate = 1;
+    try {
+      return this.advance(steps * STEP_MS);
+    } finally {
+      this.currentRate = 0;
+    }
   }
 
   inject(frame: ActionFrame): void {

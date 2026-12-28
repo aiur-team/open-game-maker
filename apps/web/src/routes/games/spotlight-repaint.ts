@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useCardDrag } from './card-drag';
 import { cancelGlides } from './flip';
+import './card-drag.css';
 
 const landscapeQuery = '(orientation: landscape)';
 
@@ -76,5 +78,6 @@ export function useSpotlightStage(selectedId: string | null) {
   const screenRef = useRef<HTMLDivElement>(null);
   const [spotlightHost, setSpotlightHost] = useState<HTMLDivElement | null>(null);
   useSpotlightRepaint(screenRef, selectedId, landscape);
+  useCardDrag(screenRef);
   return { landscape, screenRef, spotlightHost: landscape && selectedId ? spotlightHost : null, setSpotlightHost };
 }

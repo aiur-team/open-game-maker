@@ -28,6 +28,27 @@ export const RATE_LIMITS = {
   'net.pause.late': 2,
   /** A page answers once per pause and once per player who joins during it, and several may come back at once. */
   'net.pause.position': 10,
-  'match.pause.request': 2,
+  /** The menu, a look into another app and back again within a second are three. */
+  'match.pause.request': 5,
   'match.resume.request': 2,
+  'match.away.vote': 4,
 } satisfies Record<RoomClientMessage['t'], number>;
+
+/** Messages that the room refused, per connection and minute. */
+export class Violations {
+  private readonly windows = new Map<string, { count: number; startedAt: number }>();
+
+  /** True once the connection has sent so many that it has to go. */
+  add(sessionId: string): boolean {
+    const now = Date.now();
+    const previous = this.windows.get(sessionId);
+    const isNew = previous === undefined || now - previous.startedAt >= 60_000;
+    const window = isNew ? { count: 1, startedAt: now } : { ...previous, count: previous.count + 1 };
+    this.windows.set(sessionId, window);
+    return window.count >= 1_000;
+  }
+
+  delete(sessionId: string): void {
+    this.windows.delete(sessionId);
+  }
+}

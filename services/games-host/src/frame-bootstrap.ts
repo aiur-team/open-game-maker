@@ -159,7 +159,7 @@ function runtimeTag(source: string, url: string | undefined, integrity: string |
 }
 
 /** The frame's side of the kept runtime: ask the app, check the hash, run it; load the file here if that fails. */
-function appRuntimeScript(url: string, file: { path: string; integrity: string }): string {
+function appRuntimeScript(url: string, file: { source: string; path: string; integrity: string }): string {
   return `  const started = new Promise((resolve, reject) => {
     let settled = false;
     const load = () => {
@@ -191,7 +191,8 @@ function appRuntimeScript(url: string, file: { path: string; integrity: string }
       } catch { load(); }
     };
     window.addEventListener('message', receive);
-    window.parent.postMessage({ type: 'ogm.frame.runtime', path: ${JSON.stringify(file.path)}, proof }, origin);
+    window.parent.postMessage({ type: 'ogm.frame.runtime', path: ${JSON.stringify(file.path)}, proof,
+      bytes: ${Buffer.byteLength(file.source)} }, origin);
     setTimeout(load, ${APP_RUNTIME_TIMEOUT_MS});
   });
   const whenStarted = (run) => started.then(run);`;

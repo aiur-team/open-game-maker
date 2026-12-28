@@ -2,7 +2,7 @@
  * Opening a game at its title, for the checks that reload it. No imports but types: ops/bin/ogm-qa-phone-performance runs
  * this file as it is, and Node finds no `./other.js` beside a `.ts` file.
  */
-import type { tapGameStep } from './qa-tap-path.js';
+import type { tapGameStep } from '@ogm/gm-verify';
 
 type Page = Parameters<typeof tapGameStep>[0];
 

@@ -11,6 +11,6 @@ addEventListener('ogm-love-message', ({ detail }) => {
 globalThis.loveResumes = 0;
 addEventListener(GM_PAUSE_EVENT, ({ detail }) => (globalThis.loveResumes += detail.paused ? 0 : 1));
 const response = await fetch(`./${new URLSearchParams(location.search).get('fixture')}.json`);
-const { config, manifest } = await response.json();
+const { config, manifest, textInput } = await response.json();
 const base = { ...createCounterGame().module.manifest, saves: false };
-await bootLoveGame({ config, build: 'test', manifest: { ...base, ...manifest } });
+await bootLoveGame({ config, build: 'test', manifest: { ...base, ...manifest }, textInput });

@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { AssetBrowser } from './AssetBrowser';
+import { cornerRole } from '../glass/asset-browser/browser.testing';
 import { resetLocalReviewDrafts } from './local-reviews';
 
 vi.mock('../../lib/api/session', () => ({
@@ -97,7 +98,7 @@ function open(
   const names = () => onPick.mock.calls.map(([items]) => (items as { name: string }[]).map(({ name }) => name));
   return { browsed, names };
 }
-const button = (name: string) => screen.getByRole('button', { name });
+const button = (name: string) => screen.getByRole(cornerRole(name), { name });
 
 it('lists what the game approved by album, and adds a whole album at once', async () => {
   const { browsed, names } = open({});
@@ -122,14 +123,14 @@ it('lists what the game approved by album, and adds a whole album at once', asyn
 
 it('adds everything the game approved with the one control that selects it all', async () => {
   const { names } = open({});
-  fireEvent.click(await screen.findByRole('button', { name: 'Select all of Music' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select all of Music' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Add to Floors' }));
   expect(names()).toEqual([['dark-whispers', 'twilight-sanctuary', 'enemy-ahead']]);
 });
 
 it('says why a selection changed nothing', async () => {
   open({ pick: { label: 'Add to Floors', onPick: () => 'Already in Floors' } });
-  fireEvent.click(await screen.findByRole('button', { name: /Select enemy-ahead/u }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Select enemy-ahead/u }));
   fireEvent.click(button('Add to Floors'));
   expect(await screen.findByText('Already in Floors')).toBeVisible();
 });
@@ -137,9 +138,9 @@ it('says why a selection changed nothing', async () => {
 it('takes one asset for a slot that holds one, for music as for an animation', async () => {
   const music = vi.fn();
   open({ pick: { label: 'Use for Boss floor', single: true, onPick: music } });
-  fireEvent.click(await screen.findByRole('button', { name: /Select dark-whispers/u }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Select dark-whispers/u }));
   fireEvent.click(button('Select enemy-ahead'));
-  expect(screen.queryByRole('button', { name: /Select all of/u })).toBeNull();
+  expect(screen.queryByRole('checkbox', { name: /Select all of/u })).toBeNull();
   fireEvent.click(button('Use for Boss floor'));
   expect(music.mock.calls).toEqual([[[expect.objectContaining({ id: 'enemy-ahead' })]]]);
   cleanup();
@@ -154,7 +155,7 @@ it('takes one asset for a slot that holds one, for music as for an animation', a
     },
     [track('slash', 'moves', 'animation'), track('thrust', 'moves', 'animation')],
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Select slash' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select slash' }));
   fireEvent.click(button('Select thrust'));
   fireEvent.click(button('Use for Attack'));
   expect(browsed[0]).toMatchObject({ editorKind: 'animation', editorRig: 'humanoid', results: true });
@@ -166,7 +167,7 @@ it('sorts and filters what fits a slot, although that list starts above every ca
     { editorKind: 'animation', initialPath: [], pick: { label: 'Use for Attack', single: true, onPick: vi.fn() } },
     [track('slash', 'swords', 'animation'), track('thrust', 'spears', 'animation')],
   );
-  expect(await screen.findByRole('button', { name: 'Select slash' })).toBeVisible();
+  expect(await screen.findByRole('checkbox', { name: 'Select slash' })).toBeVisible();
   fireEvent.click(button('Sort: pack order'));
   await waitFor(() => expect(browsed.at(-1)).toMatchObject({ sort: 'az' }));
   // The list and its filters stay while the sorted one loads.
@@ -174,22 +175,22 @@ it('sorts and filters what fits a slot, although that list starts above every ca
   const filter = within(screen.getByRole('dialog', { name: 'Filter' }));
   fireEvent.click(await filter.findByRole('checkbox', { name: 'spears' }));
   fireEvent.click(filter.getByRole('button', { name: 'Apply filters' }));
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Select slash' })).toBeNull());
-  expect(await screen.findByRole('button', { name: 'Select thrust' })).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select slash' })).toBeNull());
+  expect(await screen.findByRole('checkbox', { name: 'Select thrust' })).toBeVisible();
 });
 
 it('offers nothing for a slot when an older API did not keep what does not fit out of the list', async () => {
   open({}, catalogue, undefined, false);
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the catalogue.');
   expect(button('Retry')).toBeVisible();
-  expect(screen.queryByRole('button', { name: /^Select/u })).toBeNull();
+  expect(screen.queryByRole('checkbox')).toBeNull();
 });
 
 it('browses all assets by genre, and picks one only after the game allows it', async () => {
   const { browsed, names } = open({});
   await browseAll();
   expect(browsed.find(({ allowed }) => !allowed)?.results).toBeUndefined();
-  fireEvent.click(await screen.findByRole('button', { name: /Select enemy-ahead/u }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Select enemy-ahead/u }));
   expect(button('Add to Floors')).toBeEnabled();
   fireEvent.click(button('Select not-approved'));
   expect(button('Add to Floors')).toBeDisabled();
@@ -210,11 +211,11 @@ it.each([
   ['no longer approves', 'Thumbs up'],
 ])('drops an asset it %s, so that asset cannot go in the slot', async (_, thumb) => {
   const { names } = open({});
-  fireEvent.click(await screen.findByRole('button', { name: 'Select enemy-ahead' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select enemy-ahead' }));
   fireEvent.click(button(`${thumb} on the selection`));
   fireEvent.click(button('Apply to the selection'));
   await waitFor(() => expect(screen.queryByRole('group', { name: 'Asset selection' })).toBeNull());
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Select enemy-ahead' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select enemy-ahead' })).toBeNull());
   expect(names()).toEqual([]);
 });
 
@@ -229,7 +230,7 @@ it('keeps a thumb that changed while the one before it was being saved', async (
   let saved = () => {};
   const { names } = open({}, catalogue, () => new Promise((resolve) => (saved = resolve)));
   await browseAll();
-  fireEvent.click(await screen.findByRole('button', { name: 'Select not-approved' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select not-approved' }));
   fireEvent.click(button('Thumbs up on the selection'));
   fireEvent.click(button('Apply to the selection'));
   // It can only go in the slot once the game has saved that it is allowed.
@@ -249,7 +250,7 @@ it('keeps the selection and its thumb when saving fails, so the check works agai
   const save = vi.fn(async () => {}).mockRejectedValueOnce(new TypeError('Failed to fetch'));
   open({}, catalogue, save);
   await browseAll();
-  fireEvent.click(await screen.findByRole('button', { name: 'Select not-approved' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select not-approved' }));
   fireEvent.click(button('Thumbs up on the selection'));
   fireEvent.click(button('Apply to the selection'));
   expect(await screen.findByText('Could not save reviews. Try again.')).toBeVisible();
@@ -260,7 +261,7 @@ it('keeps the selection and its thumb when saving fails, so the check works agai
 
 it('gives the check back to the slot when a thumb returns to what the game already has', async () => {
   const { names } = open({});
-  fireEvent.click(await screen.findByRole('button', { name: 'Select enemy-ahead' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select enemy-ahead' }));
   fireEvent.click(button('Thumbs down on the selection'));
   expect(screen.queryByRole('button', { name: 'Add to Floors' })).toBeNull();
   fireEvent.click(button('Thumbs up on the selection'));
@@ -275,21 +276,21 @@ it('leaves the slot alone when the note window closes, but applies a thumb that 
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   };
-  fireEvent.click(await screen.findByRole('button', { name: 'Select dark-whispers' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select dark-whispers' }));
   note();
   expect(names()).toEqual([]);
-  expect(button('Select dark-whispers')).toHaveAttribute('aria-pressed', 'true');
+  expect(button('Select dark-whispers')).toHaveAttribute('aria-checked', 'true');
 
   fireEvent.click(button('Thumbs down on the selection'));
   note();
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Select dark-whispers' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Select dark-whispers' })).toBeNull());
   expect(names()).toEqual([]);
 });
 
 it('does not carry a thumb over to the asset that takes the place of another', async () => {
   const onPick = vi.fn();
   open({ pick: { label: 'Use for Boss floor', single: true, onPick } });
-  fireEvent.click(await screen.findByRole('button', { name: 'Select dark-whispers' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select dark-whispers' }));
   fireEvent.click(button('Thumbs down on the selection'));
   fireEvent.click(button('Select enemy-ahead'));
   expect(button('Thumbs down on the selection')).toHaveAttribute('aria-pressed', 'false');
@@ -309,7 +310,7 @@ it('ignores the thumbs that wait in the same game to be sent to the chat', async
 
   const { names } = open({});
   await browseAll();
-  fireEvent.click(await screen.findByRole('button', { name: 'Select not-approved' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select not-approved' }));
   // The game has not allowed it yet, so the slot must still offer that.
   expect(button('Thumbs up on the selection')).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(button('Thumbs up on the selection'));

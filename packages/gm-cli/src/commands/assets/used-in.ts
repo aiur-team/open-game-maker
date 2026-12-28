@@ -6,6 +6,7 @@ import { scanGames } from '../../assets-export/plan.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
 import { scanUsedIn, usedInGames } from '../../used-in.js';
+import { assetFolders } from '../../asset-game-paths.js';
 
 const USAGE = 'gm assets used-in [<id>] [--games-dir <dir>] [--write]';
 
@@ -30,7 +31,7 @@ export const command: GmCommand = {
     const games =
       typeof flags['games-dir'] === 'string'
         ? await scanGames(resolve(ctx.cwd, flags['games-dir']))
-        : await usedInGames(ctx.cwd);
+        : await usedInGames(assetFolders(ctx.cwd).files);
     if (games.length === 0) throw new UsageError('no assets.lock.json here and no games/ beside it', USAGE);
     const scanned = await scanUsedIn(games);
     if (flags.write === true) await writeUsedIn(requireAssetsRoot(ctx), scanned);

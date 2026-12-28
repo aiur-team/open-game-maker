@@ -3,7 +3,7 @@ import { MAX_COMMAND_OPTIONS } from '@ogm/contracts';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { alreadyAsked, appendDecision, DECISIONS_FILE, readDecisions } from '../../ledger/decisions.js';
 import { answeredError } from '../../decision-inventory.js';
-import { gameDir } from '../../outbox.js';
+import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
 import { settledAnswers } from '../../settled-answers.js';
 import { decisionKeyFlag, KEY_FLAG, PHASE_FLAG, requestCommand, printEmitEvent } from '../command/request.js';
 
@@ -98,7 +98,7 @@ export const command: GmCommand = {
 
     // No duplicates: a question already put to the creator is open or settled, so it is not asked again unless they
     // reopened it. Related questions share a topic, so a new question under a recorded topic is fine.
-    const dir = gameDir(ctx.cwd);
+    const dir = gameMetadataDir(ctx.cwd, workspaceRoot(ctx.cwd));
     const earlier = alreadyAsked(readDecisions(dir), topic, text(flags, 'question'));
     if (earlier && flags.revisit !== true)
       throw new UsageError(

@@ -3,6 +3,7 @@ import type { StoreApi } from 'zustand/vanilla';
 
 import type { GameFrameController } from '../../features/editor/frame';
 import type { EditorSessionState } from '../../features/editor/session';
+import { lendRemount } from './startup-save';
 
 /**
  * What happened in the editor is not the player's progress. When it closes, a fresh play frame opens their own save
@@ -26,6 +27,8 @@ export function useFreshStartAfterEditor({
     if (mode === 'edit') frameUsedInEditor.current = frame;
     if (needsSaveRestore) setFrameAttempt((attempt) => attempt + 1);
   }, [frame, mode, needsSaveRestore, setFrameAttempt]);
+  // A fresh frame is also how the player's answer about an unreadable save takes effect.
+  useEffect(() => lendRemount(() => setFrameAttempt((attempt) => attempt + 1)), [setFrameAttempt]);
   return { frameUsedInEditor, needsSaveRestore };
 }
 

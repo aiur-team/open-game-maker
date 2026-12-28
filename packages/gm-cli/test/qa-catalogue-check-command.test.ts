@@ -61,7 +61,9 @@ it.each([
       return {
         ok: () => true,
         json: async () => ({
-          assets: [{ id: 'sample', title: 'Sample', kind: new URL(url).searchParams.get('kind') }],
+          assets: [
+            { id: 'sample', title: 'Sample', kind: new URL(url).searchParams.get('kind'), previews: { clip: 'c' } },
+          ],
           nextCursor: null,
         }),
       };

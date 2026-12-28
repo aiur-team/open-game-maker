@@ -1,5 +1,6 @@
+import type { TileFacing } from '@gm/sdk/iso';
+
 import type { Fact } from './conventions.js';
-import type { TileFacing } from './map.js';
 
 /** Inclusive alpha rectangle, in source PNG pixels. */
 export type AlphaBounds = readonly [left: number, top: number, right: number, bottom: number];

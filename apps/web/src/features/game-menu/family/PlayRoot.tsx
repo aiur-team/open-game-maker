@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 
 import type { PlayerSettings } from '@ogm/contracts/browser';
 
@@ -13,6 +13,7 @@ import { SoundBlock } from './Sound';
  */
 export function PlayRoot({
   note,
+  vote,
   countdown,
   settings,
   onSettings,
@@ -28,6 +29,8 @@ export function PlayRoot({
   onMore,
 }: {
   note?: string;
+  /** The question whether the match goes on without a missing player. */
+  vote?: ReactNode;
   countdown?: number;
   settings: PlayerSettings;
   onSettings(patch: Partial<PlayerSettings>): void;
@@ -47,6 +50,7 @@ export function PlayRoot({
   return (
     <>
       {note ? <p className="mf-note">{note}</p> : null}
+      {vote}
       {countdown !== undefined ? (
         <p className="mf-note" aria-live="polite">
           {countdown}

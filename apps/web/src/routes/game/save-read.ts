@@ -103,3 +103,25 @@ export async function readCloudRevision(scope: ReadScope, requestedRevision: num
   if (revision !== requestedRevision) throw new Error('save revision changed');
   return save;
 }
+
+type SaveOrder = { stream: string; sequence: number };
+
+export function saveOrder(save: SaveData<unknown>): SaveOrder | undefined {
+  const order = (save as SaveData<unknown> & { _ogmOrder?: SaveOrder })._ogmOrder;
+  return order && typeof order.stream === 'string' && Number.isSafeInteger(order.sequence) && order.sequence > 0
+    ? order
+    : undefined;
+}
+
+/**
+ * The cloud revision of a save in an older imported format. Starting over from it writes the current format over it,
+ * which the server takes only as a migration.
+ */
+export async function olderFormatRevision(
+  prepared: { save: SaveData<unknown>; revision?: number; local: boolean } | undefined,
+  current: GameManifest['importedSave'],
+): Promise<number | undefined> {
+  if (!current || !prepared || prepared.local || !isSaveBytes(prepared.save.data)) return undefined;
+  const { compatibility } = await unpackImportedSave(prepared.save.data);
+  return sameImportedSaveCompatibility(compatibility, current) ? undefined : prepared.revision;
+}

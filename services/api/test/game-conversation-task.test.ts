@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest';
 import { insertChatRow } from '../src/build-chat/store.js';
 import type { GameConversationAdapter } from '../src/game-conversation/adapter.js';
 import { ids, insertJob, NOW, plan } from './budget/fixture.js';
-import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
+import { asUser, installUsers, makeApp, makeDeps, seedAccounts, type TestUser } from './helpers.js';
 
 const first = 'j_18000000-0000-4000-8000-000000000002';
 const second = 'j_18000000-0000-4000-8000-000000000003';
@@ -22,6 +22,14 @@ const proposal = {
   complexity: 1,
   plan: { ...plan, title: 'New camp', summary: 'Add a replacement camp.' },
 } as const;
+
+const editor: TestUser = {
+  kind: 'user',
+  userId: ids.other,
+  platformRole: 'none',
+  capability: 'creator',
+  email: 'editor@example.test',
+};
 
 async function setup(answer: GameConversationAdapter['answer']) {
   const deps = makeDeps();
@@ -53,6 +61,7 @@ async function setup(answer: GameConversationAdapter['answer']) {
   installUsers(deps, [
     { kind: 'user', userId: ids.creator, platformRole: 'none', capability: 'creator', email: 'owner@example.test' },
     { kind: 'user', userId: ids.admin, platformRole: 'admin', capability: 'creator', email: 'admin@example.test' },
+    editor,
   ]);
   const { app } = await makeApp(deps);
   const send = (path: string, requestId: string, message: string, attachments?: string[], user = ids.creator) =>
@@ -135,7 +144,7 @@ it('starts a single explicit follow-up and directs stop only at that task thread
   expect(deps.db.select().from(schema.jobs).all()).toHaveLength(3);
 });
 
-it('rejects active, cross-game and wrong-branch tasks and keeps task history owner-only', async () => {
+it('rejects active, cross-game and wrong-branch tasks and keeps task history from an editor', async () => {
   const answer = vi.fn().mockResolvedValue({ reply: 'Hello!' });
   const { deps, send, read } = await setup(answer);
   const active = 'j_active';
@@ -163,8 +172,19 @@ it('rejects active, cross-game and wrong-branch tasks and keeps task history own
     expect((await read(path)).status).toBe(status);
     expect((await send(path, 'refused', question)).status).toBe(status);
   }
-  expect((await read(taskPath(), ids.admin)).status).toBe(403);
-  expect((await send(taskPath(), 'forbidden', question, undefined, ids.admin)).status).toBe(403);
+  // Edit access is not enough; an administrator reads what the owner does.
+  seedAccounts(deps, [editor]);
+  deps.db
+    .insert(schema.gameAccess)
+    .values({ gameId: ids.game, email: editor.email, access: 'edit', updatedBy: ids.creator, updatedAt: '2026-12-27' })
+    .run();
+  const refused = await read(taskPath(), ids.other);
+  expect([refused.status, await refused.json()]).toEqual([
+    403,
+    expect.objectContaining({ error: 'conversation_owner_only' }),
+  ]);
+  expect((await send(taskPath(), 'forbidden', question, undefined, ids.other)).status).toBe(403);
+  expect((await read(taskPath(), ids.admin)).status).toBe(200);
   expect(answer).not.toHaveBeenCalled();
   expect(deps.db.select().from(schema.gameConversationTurns).all()).toEqual([]);
 });

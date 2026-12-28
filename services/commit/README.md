@@ -95,7 +95,8 @@ expire, or until a repository the token can't reach yet is asked for (`src/auth/
 ## Env
 
 `~/.config/ogm/env/ogm-commit.env` (mode 0600). The unit reads that name, not `commit.env`, so copy the example
-instead of running `ogm-env-init commit`:
+instead of running `ogm-env-init commit`. `gm publish --check` and `gm games split` read `commit.env` when this file
+does not exist:
 
 ```sh
 install -m 600 services/commit/ops/ogm-commit.env.example ~/.config/ogm/env/ogm-commit.env

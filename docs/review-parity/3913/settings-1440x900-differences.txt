@@ -1,0 +1,8 @@
+The Effort box itself: no visible difference in its edge and height; its arrow is larger and stands further in, and its text starts 4 px closer to the edge
+The app's two columns are equally wide and centred; the board's fill the width and the right one is wider
+Resources stands at the top of the right column in the app and at the bottom of the left one on the board
+The app has rows the board does not: text size, light mode, on-screen controls, buttons and devices
+The board has a GitHub card, a Usage heading and a line "By model, game and task"; the app has none of them here
+The app says "tasks" where the board says "tickets", and shows the models' short names (opus-5-5)
+The Model and Class choices have thinner letters in the app, and the line under the picker takes two rows
+The menu button has a progress ring in the app; the title has a soft shadow behind it, and the back and menu buttons stand closer to the corners

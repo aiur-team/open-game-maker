@@ -13,15 +13,17 @@ import {
 import { authorize } from '@ogm/policy';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
+import { createRateLimiter } from '../auth/rate-limit.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
-import type { ApiBindings } from '../app/types.js';
+import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { resolveBranch } from '../design/store.js';
 import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
 import { LeaseHeld, LeaseMismatch, acquirePlayLease, assertPlayLease, heartbeatPlayLease } from './lease.js';
 import { decodeImportedGzip, encodeImportedGzip, isImportedGzip } from './imported-gzip.js';
 import { acquireImportedSavePermit } from './imported-permits.js';
+import { readImportedHead } from './imported-head.js';
 import { readSaveBody } from './read-save-body.js';
 import { deriveSaveStatus } from './status.js';
 import {
@@ -29,6 +31,8 @@ import {
   SaveQuotaExceeded,
   StaleRevision,
   getSaveRevision,
+  KeepLimitReached,
+  keepSaveRevision,
   listSaveRevisionSummaries,
   findSaveReplay,
   listSaveSlots,
@@ -54,6 +58,13 @@ const leaseBody = z
   .object({ deviceId: StableIdSchema, tabId: StableIdSchema, takeover: z.boolean().optional().default(false) })
   .strict();
 const heartbeatBody = leaseBody.omit({ takeover: true });
+// Keeping is rare (Start over on an unreadable save); a burst means a loop or abuse.
+const keepLimiters = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
+function allowKeep(deps: AppDeps, key: string): boolean {
+  const limiter = keepLimiters.get(deps) ?? createRateLimiter(20, 60_000);
+  keepLimiters.set(deps, limiter);
+  return limiter(key);
+}
 
 function routeParam(c: Parameters<typeof requirePrincipal>[0], name: string): string {
   const value = c.req.param(name);
@@ -305,16 +316,16 @@ saves.put('/:slotId', async (c) => {
         if (!(error instanceof SaveNotFound)) throw error;
       }
       if (head) {
-        let previous: ImportedSave | undefined;
-        if (isImportedGzip(head.payload)) {
-          try {
-            previous = await unpackImportedSave(await decodeImportedGzip(head.payload));
-          } catch {
-            throw new HttpError(422, 'invalid_save');
-          }
-        }
+        const { previous, replacesUnreadable } = await readImportedHead(head, {
+          imported: !!imported,
+          reason: reason.data,
+          branchId,
+          saveSchemaVersion,
+          migratedFromRevision,
+          ifMatch: c.req.header('if-match'),
+        });
         const incompatible =
-          Boolean(previous) !== Boolean(imported) ||
+          (!replacesUnreadable && Boolean(previous) !== Boolean(imported)) ||
           (!!previous &&
             !!imported &&
             (head.branchId !== branchId ||
@@ -353,6 +364,24 @@ saves.put('/:slotId', async (c) => {
   } finally {
     release?.();
   }
+});
+
+/** Keep a revision for good before any new save names it: an unreadable save the player started over from (#4326). */
+saves.post('/:slotId/revisions/:revision/keep', (c) => {
+  const { principal, gameId } = playableGame(c);
+  requireSaveUser(c, principal);
+  const slotId = slotParam(c);
+  const revision = z.coerce.number().int().positive().safeParse(routeParam(c, 'revision'));
+  if (!revision.success) throw new HttpError(404, 'save_not_found');
+  if (!allowKeep(c.get('deps'), `${principal.userId}:${gameId}`)) throw new HttpError(429, 'rate_limited');
+  try {
+    keepSaveRevision(c.get('deps').sqlite, principal.userId, gameId, slotId, revision.data);
+  } catch (error) {
+    if (error instanceof SaveNotFound) throw new HttpError(404, 'save_not_found');
+    if (error instanceof KeepLimitReached) throw new HttpError(409, 'save_keep_limit');
+    throw error;
+  }
+  return c.json({ revision: revision.data, kept: true });
 });
 
 saves.post('/lease', async (c) => {

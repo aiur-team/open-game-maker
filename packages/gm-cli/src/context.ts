@@ -40,6 +40,12 @@ export async function resolveContainedPath(root: string, candidate: string): Pro
   return local === '' || (!isAbsolute(local) && local !== '..' && !local.startsWith(`..${sep}`)) ? realCandidate : null;
 }
 
+/** The folder a game serves: a build that stages private files serves `generated/public`, any other game `public`. */
+export function servedPublicDir(game: string): string {
+  const staged = join(game, 'generated', 'public');
+  return existsSync(staged) ? staged : join(game, 'public');
+}
+
 /** Print one JSON line, keeping only `--fields` keys when given. */
 export function printJson(ctx: GmContext, value: object): void {
   const record = value as Record<string, unknown>;

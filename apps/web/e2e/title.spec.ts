@@ -49,6 +49,49 @@ test('the server paints the poster before the app module loads', async ({ page }
   }
 });
 
+// #3848: on a slow phone the first button waited for the code of every screen, and the logo for 2.5 MB of music.
+test('the first visit can go to sign-in while everything big is still held back', async ({ page }) => {
+  await stubTown(page);
+  // As on a phone before the first tap; test browsers let audio run at once, and running audio asks for its music.
+  await page.addInitScript(() =>
+    Object.defineProperty(BaseAudioContext.prototype, 'state', { get: () => 'suspended' }),
+  );
+  const asked: string[] = [];
+  let scripts = 0;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const path = (url: string) => new URL(url).pathname;
+  page.on('response', async (response) => {
+    if (/^\/assets\/.*\.js$/u.test(path(response.url()))) scripts += (await response.body().catch(() => '')).length;
+  });
+  // Every script but the entry, the music and the town.
+  await page.route(/\/assets\/(?!index-).*\.js|\/art\/music\/|\/town\/(?!models\/bake\/poster)/u, async (route) => {
+    asked.push(path(route.request().url()));
+    await held;
+    await route.fallback().catch(() => undefined);
+  });
+
+  try {
+    await page.goto('/', { waitUntil: 'commit' });
+    const play = page.getByRole('button', { name: 'Play', exact: true });
+    await expect(play).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Open Game Maker' })).toBeVisible();
+    // The other screens come next, and only they: the music and the town wait for them.
+    await expect.poll(() => asked).toEqual([expect.stringMatching(/^\/assets\/router-.*\.js$/u)]);
+    // Uncompressed. The whole app is 3.8 MB; the title and sign-in need 0.9 MB of it.
+    expect(scripts).toBeGreaterThan(0);
+    expect(scripts).toBeLessThan(1_100_000);
+
+    await play.click();
+    await expect(page).toHaveURL(/\/signin\?next=%2Fall$/);
+    await expect(page.getByLabel('Email')).toBeVisible();
+    expect(asked).toHaveLength(1);
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
+});
+
 test('title paints the poster first, then fades in the live town', async ({ page }) => {
   await stubTown(page);
   await page.goto('/?test', { waitUntil: 'domcontentloaded' });

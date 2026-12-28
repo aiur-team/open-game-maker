@@ -8,12 +8,13 @@ import { GlassButton, GlassPlayIcon } from '../../components/glass/Glass';
 import { useSession } from '../../lib/api/session';
 import { FocusZone, useFocusable, useInitialFocus } from '../../lib/input';
 import { onChange, set, status } from '../../lib/sound';
+import { markTitleShown } from '../../lib/title-start';
 import { TitleTown } from './TitleTown';
 import { WarmGames } from '../games/WarmGames';
 import './title.css';
 
 export function TitleScreen({ townSrc }: { townSrc?: string }) {
-  const { data: session, error, refetch } = useSession();
+  const { data: session, error, isPending, refetch } = useSession();
   const navigate = useNavigate();
   const enteringGames = useRef(false);
   const sound = useSyncExternalStore(onChange, status);
@@ -31,7 +32,14 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
       <TitleTown active src={townSrc} />
       {session && <WarmGames userId={session.user.id} />}
       <h1 className="title-logo">
-        <InstanceLogo defaultSource="/brand/logo.webp" alt="Open Game Maker" width="1388" height="554" />
+        <InstanceLogo
+          defaultSource="/brand/logo.webp"
+          alt="Open Game Maker"
+          width="1388"
+          height="554"
+          onLoad={markTitleShown}
+          onError={markTitleShown}
+        />
       </h1>
       {sound === 'tap' && (
         <p className="title-sound">
@@ -50,7 +58,8 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
             // Without an answer the games screen decides, because it waits for one (#3887).
             const unanswered = sessionUnanswered({ data: session, error });
             if (unanswered) void refetch();
-            navigate(session || unanswered ? '/all' : `/signin?next=${encodeURIComponent('/all')}`);
+            /* The same while the question is still open. */
+            navigate(session || unanswered || isPending ? '/all' : `/signin?next=${encodeURIComponent('/all')}`);
           }}
         >
           <GlassPlayIcon />

@@ -1,4 +1,14 @@
+import { existsSync } from 'node:fs';
+
 import { sparsePaths } from '@ogm/game-repo-template';
+
+import { UsageError } from './command.js';
+import { refuseSharedLinks } from './shared-links.js';
+
+export function assertPublishCheckout(checkout: string): void {
+  if (!existsSync(checkout)) throw new UsageError(`checkout not found: ${checkout}`, 'pass --checkout <path>');
+  refuseSharedLinks(checkout);
+}
 
 /** The instance marker opts a repository into the same game scope used by its builder daemons. */
 export function publishSparsePaths(

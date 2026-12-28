@@ -66,7 +66,7 @@ function mockRoomRequests() {
     'fetch',
     vi.fn(async (url: string) => {
       if (url === '/api/v1/games/game/rooms') return Response.json(created);
-      if (url === '/api/v1/rooms/room-1/invites')
+      if (url === '/api/v1/rooms/room-1/invites?link=short')
         return Response.json({ url: 'https://maker.test/join/one', code: '0123' });
       return Response.json({});
     }),

@@ -5,6 +5,7 @@ import { derivativeSourceIds } from '@ogm/game-repo-template';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { requireAssetsRoot } from '../../context.js';
+import { assetFolders } from '../../asset-game-paths.js';
 import { readLock, writeGeneratedText } from '../../lock.js';
 
 export const command: GmCommand = {
@@ -15,7 +16,8 @@ export const command: GmCommand = {
   flags: {},
   async run(ctx, args) {
     if (args.length) throw new UsageError('assets inventory takes no arguments', 'gm assets inventory');
-    const lock = await readLock(ctx.cwd);
+    const { metadata } = assetFolders(ctx.cwd);
+    const lock = await readLock(metadata);
     if (!lock) throw new UsageError('assets.lock.json not found', 'gm assets use <id>');
     const root = requireAssetsRoot(ctx);
     let text: string;
@@ -29,7 +31,7 @@ export const command: GmCommand = {
         'check the complete host asset library',
       );
     }
-    await writeGeneratedText(join(ctx.cwd, LIBRARY_INVENTORY_FILE), text);
+    await writeGeneratedText(join(metadata, LIBRARY_INVENTORY_FILE), text);
     ctx.out(`Updated ${LIBRARY_INVENTORY_FILE}; commit it with your asset changes.`);
     ctx.emit('assets.inventory', { file: LIBRARY_INVENTORY_FILE });
     return EXIT.ok;

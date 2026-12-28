@@ -1,13 +1,12 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { apiMediaProps } from '../../../lib/api/origin';
-import { CatalogueIcon } from '../CatalogueIcon';
 import { CatalogueSearch } from '../CatalogueSearch';
-import { GlassButton, GlassOrb } from '../Glass';
 import { GlassToast } from '../GlassChrome';
 import { GlassSegmented } from '../GlassForms';
 import { activateGlassOnEnter } from '../activation';
 import { BrowserAssetCard, BrowserCategoryCard } from './AssetBrowserCards';
 import { AssetBrowserCardGroup } from './AssetBrowserCardGroup';
+import { AssetBrowserTools } from './AssetBrowserTools';
 import { AssetBrowserTracks } from './AssetBrowserTracks';
 import { AssetBrowserSelection } from './AssetBrowserSelection';
 import { AssetBrowserViewHead } from './AssetBrowserSelectAll';
@@ -21,7 +20,6 @@ const scopeOptions = [
   { value: 'allowed', label: 'Allowed' },
   { value: 'all', label: 'All assets' },
 ];
-const sortLabels = { pack: 'Sort: pack order', az: 'Sort: A to Z', za: 'Sort: Z to A' };
 const sortOptions = [
   { value: 'pack', label: 'Pack' },
   { value: 'az', label: 'A–Z' },
@@ -30,6 +28,7 @@ const sortOptions = [
 
 export function GlassAssetBrowser({
   surface = 'catalogue',
+  startInBulk = false,
   game,
   scope = 'allowed',
   onScopeChange,
@@ -52,6 +51,7 @@ export function GlassAssetBrowser({
   facet,
   sort,
   selected,
+  covered,
   onToggle,
   onClear,
   selectionVote,
@@ -67,12 +67,17 @@ export function GlassAssetBrowser({
   const filterRef = useRef<HTMLButtonElement>(null);
   const [review, setReview] = useState<{ details: AssetBrowserReview; anchor: HTMLElement }>();
   const openReview = (details: AssetBrowserReview, anchor: HTMLElement) => setReview({ details, anchor });
-  const selectedIds = useMemo(() => new Set(selected.map((item) => item.id)), [selected]);
+  const selectedIds = useMemo(
+    () => new Set([...selected.map((item) => item.id), ...(covered ?? [])]),
+    [selected, covered],
+  );
   const crumbRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const focusBreadcrumb = useRef(false);
   const pathKey = breadcrumbs.map(({ id }) => id).join('/');
-  const activePacks = packs?.options.filter((option) => option.selected).length ?? 0;
+  const [bulkOn, setBulkOn] = useState(startInBulk);
+  // Something that is selected, such as by an earlier visit, must show where it is.
+  const bulk = bulkOn || selected.length > 0;
   useLayoutEffect(() => {
     const nav = crumbRef.current;
     if (nav) {
@@ -88,6 +93,7 @@ export function GlassAssetBrowser({
     <BrowserAssetCard
       key={item.id}
       item={item}
+      bulk={bulk}
       selected={selectedIds.has(item.id)}
       onToggle={() => onToggle(item)}
       onOpen={onOpenAsset ? () => onOpenAsset(item) : undefined}
@@ -144,40 +150,15 @@ export function GlassAssetBrowser({
         <div className="asset-browser-column">
           <div className="asset-browser-nav">
             <AssetBrowserBreadcrumbs breadcrumbs={breadcrumbs} navRef={crumbRef} pathKey={pathKey} />
-            {(packs || siblings || sort) && (
-              <div className="asset-browser-tools">
-                {(packs || siblings) && (
-                  <GlassOrb
-                    ref={filterRef}
-                    size="sm"
-                    aria-haspopup="dialog"
-                    aria-label={activePacks ? `Filter, ${activePacks} selected` : 'Filter'}
-                    aria-expanded={showFilter}
-                    aria-pressed={showFilter}
-                    disabled={!siblings && !packs?.options.length}
-                    onClick={() => setShowFilter(true)}
-                  >
-                    <CatalogueIcon name="filter" />
-                    {activePacks > 0 && <span className="asset-browser-filter-indicator" />}
-                  </GlassOrb>
-                )}
-                {sort &&
-                  (sort.value === 'pack' ? (
-                    <GlassOrb size="sm" aria-label={sortLabels.pack} onClick={sort.onCycle}>
-                      <CatalogueIcon name="pack-order" />
-                    </GlassOrb>
-                  ) : (
-                    <GlassButton
-                      size="sm"
-                      className="asset-browser-sort-order"
-                      aria-label={sortLabels[sort.value]}
-                      onClick={sort.onCycle}
-                    >
-                      {sort.value === 'az' ? 'A–Z' : 'Z–A'}
-                    </GlassButton>
-                  ))}
-              </div>
-            )}
+            <AssetBrowserTools
+              {...{ packs, siblings, sort, filterRef, showFilter }}
+              onFilter={() => setShowFilter(true)}
+              bulk={bulk}
+              onBulk={() => {
+                setBulkOn(!bulk);
+                if (bulk) onClear();
+              }}
+            />
           </div>
           {facet && <AssetBrowserFacetRow facet={facet} />}
           <div
@@ -186,7 +167,7 @@ export function GlassAssetBrowser({
             data-selection={!!(selected.length || reviewQueue || hasReviews)}
           >
             {view ? (
-              <AssetBrowserViewHead view={view} onReview={openReview} />
+              <AssetBrowserViewHead view={view} bulk={bulk} />
             ) : (
               packs && <AssetBrowserFilterResults filter={packs} />
             )}
@@ -198,6 +179,7 @@ export function GlassAssetBrowser({
                   <BrowserCategoryCard
                     key={category.id}
                     category={category}
+                    bulk={bulk}
                     loadWaveform={loadWaveform}
                     onReview={openReview}
                     onOpen={(event) => {
@@ -216,6 +198,7 @@ export function GlassAssetBrowser({
                 key={pathKey}
                 tracks={tracks}
                 albums={albums}
+                bulk={bulk}
                 selected={selectedIds}
                 onToggle={onToggle}
                 onOpenAsset={onOpenAsset}

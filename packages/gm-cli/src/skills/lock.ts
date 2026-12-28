@@ -10,6 +10,8 @@ export type SkillsLock = {
   skills: Record<string, { sha256: string }>;
   vendored: Record<string, string>;
   linkMode?: 'copy';
+  /** Skills that came from the instance's shared repository. */
+  shared?: string[];
 };
 
 export function readVendorPins(packDir: string): Record<string, string> {
@@ -43,6 +45,11 @@ export function readSkillsLock(repoDir: string): SkillsLock | null {
     const parsed = JSON.parse(readFileSync(file, 'utf8')) as Partial<SkillsLock>;
     if (parsed.v !== 1 || typeof parsed.pack !== 'string' || typeof parsed.installedAt !== 'string') throw new Error();
     if (!isRecord(parsed.skills) || !isRecord(parsed.vendored)) throw new Error();
+    if (
+      parsed.shared !== undefined &&
+      !(Array.isArray(parsed.shared) && parsed.shared.every((name) => /^gm-[a-z0-9-]+$/.test(name)))
+    )
+      throw new Error();
     if (
       !Object.entries(parsed.skills).every(
         ([path, entry]) =>

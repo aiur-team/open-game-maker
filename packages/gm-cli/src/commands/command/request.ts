@@ -27,7 +27,7 @@ import { provenancePairs, strings } from '../../ledger/provenance.js';
 import { readLock } from '../../lock.js';
 import {
   appendOutboxLine,
-  gameDir,
+  gameMetadataDir,
   knownChatMessageIds,
   optionalJobContext,
   rethrowAmbiguousGame,
@@ -108,7 +108,7 @@ async function generatedProvenance(
   const unresolvedPacks = new Set(referencedPacks);
 
   try {
-    const lock = await readLock(gameDir(ctx.cwd, root));
+    const lock = await readLock(gameMetadataDir(ctx.cwd, root));
     for (const entry of lock?.assets ?? []) {
       if (!referencedAssets.has(entry.id)) continue;
       if (entry.meta?.generation === undefined) continue;
@@ -279,7 +279,7 @@ export async function requestCommand(
   if ((needsPlay || rawPlayLink) && !playLink)
     throw new UsageError(
       'gameplay, rules, feel and controls decisions need a published play link',
-      'ship your recommendation and raise the review once a playable build exists; use /play/<slug>, /live/<slug>/<ticket>, or /g/<game>?build=<id>',
+      'ship your recommendation and raise the review once a playable build exists; use /play/<slug>, /live/<slug>/<ticket>, /<slug>/build/<code>, or /g/<game>?build=<id>',
     );
   const parity = typeof flags.parity === 'string' ? resolve(ctx.cwd, flags.parity) : undefined;
   if (parity && (!parity.endsWith('.json') || /\s/.test(parity) || !existsSync(parity)))
@@ -434,7 +434,7 @@ export async function requestCommand(
   // The ledger gate: an option the game's rejections already invalidated never reaches the creator.
   const verdict = checkOptions(
     options.map((option) => ({ ...option, command: commandId })),
-    readLedger(gameDir(ctx.cwd, root)),
+    readLedger(gameMetadataDir(ctx.cwd, root)),
   );
   if (!verdict.ok) {
     for (const violation of verdict.violations)

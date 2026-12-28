@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { changedShare, installPlayTrace } from '../src/qa-play-check.js';
 import { ownControls } from '../src/qa-play-controls.js';
 import { walkBackScreens } from '../src/qa-play-screens.js';
-import { tapGameStep } from '../src/qa-tap-path.js';
+import { tapGameStep } from '@ogm/gm-verify';
 import { reachTitle } from '../src/qa-title.js';
 
 type Page = Parameters<typeof tapGameStep>[0];

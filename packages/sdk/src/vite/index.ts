@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { sceneryToDesign } from '../scenery/design.js';
 import { paintedSceneryControls } from '../scenery/painted-controls.js';
+import { manifestSource } from './manifest-source.js';
 import { assertNoGameMenu, type BundleFile } from './shell-menu.js';
 import { withStableChunkNames } from './stable-chunks.js';
 import {
@@ -423,7 +424,7 @@ export function gmBuildArtifacts(options: {
       }
       for (const file of library?.files ?? []) this.emitFile({ type: 'asset', ...file });
       if (libraryLock) this.emitFile({ type: 'asset', fileName: UI_LIBRARY_LOCK_FILE, source: libraryLock });
-      this.emitFile({ type: 'asset', fileName: MANIFEST_FILE, source: `${JSON.stringify(manifest, null, 2)}\n` });
+      this.emitFile({ type: 'asset', fileName: MANIFEST_FILE, source: manifestSource(manifest, this) });
       this.emitFile({ type: 'asset', fileName: DESIGN_FILE, source: `${JSON.stringify(design, null, 2)}\n` });
       if (scenery !== undefined) this.emitFile({ type: 'asset', fileName: SCENERY_FILE, source: scenery });
       this.emitFile({ type: 'asset', fileName: CREDITS_FILE, source: `${JSON.stringify(credits, null, 2)}\n` });

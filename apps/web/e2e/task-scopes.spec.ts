@@ -155,6 +155,8 @@ async function installLocalRoutes(page: Page) {
     if (url.pathname === '/api/v1/me')
       return json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' });
     if (url.pathname === '/api/v1/games') return json(route, { games });
+    /* He may edit Dusk Helm, so `?mode=edit` shows its editor and the editor's menu. */
+    if (url.pathname === `/api/v1/games/${helmId}`) return json(route, { ...games[0], canEdit: true });
     if (url.pathname === '/api/v1/jobs')
       return json(route, { jobs: url.searchParams.get('gameId') === cellarId ? [] : [job] });
     if (url.pathname === '/api/v1/me/tasks') return json(route, { tasks: scopeTasks(url.origin), incomplete: false });
