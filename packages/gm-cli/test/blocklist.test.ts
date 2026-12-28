@@ -53,6 +53,16 @@ describe('gm packs blocklist', () => {
     expect(stats).toMatchObject({ collections: 3, collection_errors: [], manifest_lines: 2, lines: lines.length });
   });
 
+  it('leaves out files of 0 bytes, which would block every empty placeholder in a game', async () => {
+    const root = rightsLibrary();
+    const before = (await blocklist(root)).stats;
+    put(root, `${SIDETRAX}/extracted/.gitkeep`, '');
+    const { code, stats } = await blocklist(root);
+    expect(code).toBe(0);
+    expect(stats).toMatchObject({ files: before.files, lines: before.lines });
+    expect(feedLines(root).filter((line) => line.startsWith(sha('')))).toEqual([]);
+  });
+
   it('writes the consumer grammar: relative paths, two-space fields, bytewise sorted, unique', async () => {
     const root = rightsLibrary();
     await blocklist(root);
