@@ -58,3 +58,18 @@ export function createReviewRepoReader(token: string, fetchImpl: typeof fetch = 
     }
   };
 }
+
+/** Whether the account behind `token` may push to a repository. False only when GitHub says so; else it throws. */
+export function createWriteAccessReader(token: string, fetchImpl: typeof fetch = globalThis.fetch) {
+  const request = createReviewGitHubRequest(token, fetchImpl, 4_000);
+  return async (repo: string): Promise<boolean> => {
+    try {
+      const found = (await request('GET', reviewRepoPath(repo))) as { permissions?: { push?: unknown } } | null;
+      if (typeof found?.permissions?.push !== 'boolean') throw new Error('github_repository_invalid_response');
+      return found.permissions.push;
+    } catch (error) {
+      if (error instanceof ReviewGitHubError && error.denied) return false;
+      throw error;
+    }
+  };
+}

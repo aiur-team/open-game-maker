@@ -604,8 +604,9 @@ Every repository with games must be readable for the API's GitHub identity, the 
 `OGM_INTAKE_GITHUB_TOKEN`: add it as a collaborator, and add the repository to the token when it is a fine-grained one,
 with **Issues**, **Pull requests** and **Contents**, each read and write. A private repository answers `404` until
 then, and review rounds of its games wait. `gm games register` and `gm games rebind` check the issues and warn when they
-can't be read. Later the attention file (`OGM_ASSET_CDN_ATTENTION`) gets one line for the repository. After the access is
-given, the next passing play posts the waiting round; `POST .../builds/<build>/prototype-review/retry` posts it at once.
+can't be read. `gm games rebind` also checks
+[the bot account and the GitHub App](../reference/cli.md#point-the-registration-at-the-new-repository). Later the
+attention file (`OGM_ASSET_CDN_ATTENTION`) gets one line for the repository. After the access is given, the next passing play posts the waiting round; `POST .../builds/<build>/prototype-review/retry` posts it at once.
 
 Operator publish can reuse a repository daemon checkout for multiple registered games. Those registrations do not create additional game daemon rows.
 

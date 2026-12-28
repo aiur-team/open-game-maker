@@ -175,6 +175,24 @@ and the files that the set-up commit added or changed (such as `package.json`) a
 dependency removed since then has to be repaired before the next build. Finish open review promotions before the move:
 their approved commits are not translated. The map is ignored while the game is registered at its old repository.
 
+### Point the registration at the new repository
+
+```text
+gm games rebind <slug> --repo <owner/repo> --folder <games/slug|.> --checkout <path> --json > preview.json
+gm games rebind <slug> --apply --plan preview.json [--allow-missing-access]
+```
+
+The first command changes nothing: it prints the move and checks what the new repository must give the platform:
+
+1. **Issues for the API's GitHub identity** (`OGM_INTAKE_GITHUB_TOKEN`), or review rounds wait.
+2. **Write access for the bot account** (`OGM_BUILDER_BOT_LOGIN`), which pushes branches and opens pull requests. An
+   invitation that the account has not accepted does not count.
+3. **The platform's GitHub App installed on the repository**, or commits and releases fail.
+
+The preview names each one that is missing, and `--json` carries all three in `access` as `ok`, `missing` or `unknown`
+(GitHub or the commit service did not answer). `--apply` checks again and refuses to move the game while any is
+`missing`, unless you pass `--allow-missing-access`. An `unknown` one only warns.
+
 ## Shared packages of an instance
 
 An instance can keep what its games share, such as pack adapters, in one private repository of its own: a pnpm workspace
