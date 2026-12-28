@@ -6,7 +6,10 @@ import type { VoiceClientOptions } from '@ogm/voice-client';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
+import type { ControlDecl } from '@ogm/contracts/browser';
+
 import { ApiError, type ApiInit } from '../../lib/api/client';
+import { designServer } from '../editor/session-test-fixtures';
 import { agentsStartText } from '../energy/LimitReached';
 import { editorAssetDraftKey, readChatAssets, resetChatAssetDrafts, stageChatAssets } from './asset-draft';
 import { BuildChatDock } from './BuildChatDock';
@@ -187,6 +190,25 @@ it('opens Talk live and speaks the exact saved private reply while ignoring repe
   expect(screen.queryByRole('dialog', { name: 'Live voice' })).not.toBeInTheDocument();
   expect(screen.getByText('Yes, I can hear you.')).toBeVisible();
   expect(fake.cancelSpeech).toHaveBeenCalledTimes(1);
+});
+
+// One utterance: a second one would start while the microphone listens again.
+it('says what a spoken request changed right after the reply', async () => {
+  const speed = { id: 'hero.speed', label: 'Speed', scope: 'global', path: '/globals/hero.speed', default: 3 };
+  const controls = [{ ...speed, widget: { kind: 'slider', min: 0, max: 5, step: 0.5 } }] as ControlDecl[];
+  const { store } = designServer({ schemaVersion: 1, globals: {}, entities: {} });
+  const close = offerContext(editorAssetDraftKey('g_1', 'main'), {
+    ...{ chips: [], read: () => ({ v: 1, rev: 1, build: 'b_1', mode: 'edit' }) },
+    editor: { controls, sessionStore: store },
+  });
+  const change = [{ control: 'hero.speed', label: 'Speed', from: 3, times: 1.15 }];
+  prepareReply(async (body) => ({ ...fixtureReply(body), reply: 'A bit faster.', change }));
+  render(renderChat(<GameConversation {...owner} />));
+  await startCall();
+  utter('A bit faster');
+  await waitFor(() => expect(fake.speech).toHaveBeenCalledWith('A bit faster. Speed 3 to 3.5.', expect.anything()));
+  expect(fake.speech).toHaveBeenCalledOnce();
+  close();
 });
 
 describe('what is attached and open in the editor', () => {

@@ -12,6 +12,7 @@ export function threadPaths(gameId: string, branchId?: string, taskJobId?: strin
       return `${messages}?${params}`;
     },
     send: `${messages}${suffix}`,
+    change: (turnId: string) => `${messages}/${encodeURIComponent(turnId)}/change${suffix}`,
     upload: `/games/${encodeURIComponent(gameId)}/conversation/uploads${suffix}`,
   };
 }

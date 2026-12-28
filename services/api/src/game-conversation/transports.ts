@@ -10,7 +10,12 @@ export type PromptImage = { mime: string; bytes: Uint8Array };
 /** One tool-free model call: the prompt in, the model's final text out, with its cost when the CLI reports one. */
 export type Transport = {
   name: string;
-  run(prompt: string, signal: AbortSignal, images?: PromptImage[]): Promise<{ text: string; costUsd?: number }>;
+  run(
+    prompt: string,
+    signal: AbortSignal,
+    images?: PromptImage[],
+    /** `modelMs`: how much of the call the model itself took, when the CLI says so. The rest is the CLI's own start. */
+  ): Promise<{ text: string; costUsd?: number; modelMs?: number }>;
 };
 
 /** The backend certainly produced no answer (it could not start or reported its own refusal, such as a usage floor). */
@@ -196,7 +201,13 @@ export function claudeTransport(backend: Backend, bin = 'claude', model = 'haiku
             done: streamed ? (out) => streamedResult(out) !== undefined : parsesAsJson,
           },
         );
-        let out: { is_error?: boolean; subtype?: unknown; result?: unknown; total_cost_usd?: unknown };
+        let out: {
+          is_error?: boolean;
+          subtype?: unknown;
+          result?: unknown;
+          total_cost_usd?: unknown;
+          duration_api_ms?: unknown;
+        };
         try {
           out = (streamed ? streamedResult(stdout) : JSON.parse(stdout.trim())) as typeof out;
           if (!out) throw new Error('no result');
@@ -212,6 +223,7 @@ export function claudeTransport(backend: Backend, bin = 'claude', model = 'haiku
         return {
           text: out.result,
           ...(typeof out.total_cost_usd === 'number' ? { costUsd: out.total_cost_usd } : {}),
+          ...(typeof out.duration_api_ms === 'number' ? { modelMs: out.duration_api_ms } : {}),
         };
       }),
   };

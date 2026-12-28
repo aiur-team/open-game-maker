@@ -1,6 +1,8 @@
 import { JobPlan, type BuildChatMessage, type EditorContext, type JobState } from '@ogm/contracts';
 import { z } from 'zod';
 
+import type { ChatSetting } from './settings-list.js';
+
 export const WorkProposal = z
   .object({
     kind: z.enum(['feature', 'repair']),
@@ -15,6 +17,8 @@ export const ConversationAnswer = z
     proposal: WorkProposal.optional(),
     /** The person asked to stop the work this chat started ("stop", "never mind"). */
     stop: z.boolean().optional(),
+    /** What the settings on the list should become. `fitChange` reads it: a wrong one must not cost a second call. */
+    change: z.unknown().optional(),
   })
   .strict();
 
@@ -49,6 +53,8 @@ export interface GameConversationAdapter {
     recent: { message: string; reply: string }[];
     task?: TaskFacts;
     context?: EditorContext;
+    /** The settings the answer may change. Without them every change request is work. */
+    settings?: ChatSetting[];
     images?: TurnImage[];
     /** The title of what "stop" would stop, if anything: work this chat started, or the unfinished task it is about. */
     running?: string;

@@ -23,8 +23,9 @@ for (const size of sizes) {
 
   test(`each of two running tasks opens at ${at}`, async ({ page }, info) => {
     const chat = await openChat(page, size, [door, goblins]);
-    const running = chat.getByRole('button', { name: /Building/ });
+    const running = chat.getByRole('button', { name: /This needs building/ });
     await expect(running).toHaveCount(2);
+    await expect(chat.getByRole('button', { name: /Building/ })).toHaveCount(1);
     await page.screenshot({ path: info.outputPath('two-running.png') });
     await running.first().click();
     await expect(chat.getByRole('heading', { name: door.plan.title })).toBeVisible();
