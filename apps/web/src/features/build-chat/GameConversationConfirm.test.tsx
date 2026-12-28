@@ -1,11 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import type { EditorContext } from '@ogm/contracts/browser';
+
+import { editorAssetDraftKey } from './asset-draft';
 import { GameConversation } from './GameConversation';
 import { stubMicrophone, tapMicrophone } from './chat-confirmation.testing';
 import { composerControls, enterComposerText } from './composer.testing';
+import { offerContext } from './context-draft';
 import type { GameConversationTurn } from './useGameConversation';
 
 const email = 'owner@example.test';
@@ -21,7 +25,7 @@ vi.mock('../../lib/api/auth', async (original) => ({
   authClient: auth,
 }));
 
-type Post = { requestId: string; message: string; attachments?: string[] };
+type Post = { requestId: string; message: string; attachments?: string[]; context?: EditorContext };
 
 function response(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { 'x-ogm-user-id': owner.id } });
@@ -31,7 +35,7 @@ function draftInput() {
   return document.querySelector('aiur-composer')!.shadowRoot!.querySelector('textarea');
 }
 
-async function openChat(file?: File, requireProofForUpload = false) {
+async function openChat(file?: File, requireProofForUpload = false, chip?: string, before = () => {}) {
   const posts: Post[] = [];
   const uploads: File[] = [];
   let turn: GameConversationTurn | undefined;
@@ -44,7 +48,8 @@ async function openChat(file?: File, requireProofForUpload = false) {
       return response({ id: 'a_1', kind: 'image', mime: 'image/webp', name: file?.name, bytes: 10 });
     }
     if (url.pathname !== '/api/v1/games/g_1/conversation/messages') throw new Error(`Unexpected ${url.pathname}`);
-    if (init?.method !== 'POST') return response({ messages: turn ? [turn] : [], nextAfter: turn?.seq ?? 0 });
+    if (init?.method !== 'POST')
+      return response({ messages: turn ? [turn] : [], nextAfter: turn?.seq ?? 0, takes: ['context'] });
     expect(new Headers(init.headers).get('x-ogm-expected-user-id')).toBe(owner.id);
     const post = JSON.parse(String(init.body)) as Post;
     posts.push(post);
@@ -80,6 +85,8 @@ async function openChat(file?: File, requireProofForUpload = false) {
     fireEvent.change(composer.shadowRoot!.querySelector('input[type="file"]')!, { target: { files: [file] } });
     await waitFor(() => expect(composer.attachments).toHaveLength(1));
   }
+  if (chip) await screen.findByText(chip);
+  before();
   fireEvent.click(enterComposerText(draft));
   return { posts, uploads };
 }
@@ -205,4 +212,38 @@ it('asks for a refused microphone in the game chat and sends nothing', async () 
   expect(screen.queryByText(/Voice unavailable/u)).toBeNull();
   expect(requests.filter((path) => path === '/api/v1/voice/dictation-token')).toHaveLength(1);
   expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'ogm:fresh-sign-in-required' }));
+});
+
+// "This one" is what was selected when Send was pressed, however long the sign-in takes.
+it('sends what the editor had selected at the press, after the sign-in too', async () => {
+  let close = () => {};
+  const select = (id: string) => {
+    const context = { v: 1, rev: 1, build: 'b_1', mode: 'edit', panel: `map/${id}` } as const;
+    const chips = [{ part: 'selected' as const, label: `Cross ${id}`, state: id }];
+    act(() => void (close = offerContext(editorAssetDraftKey('g_1', 'main'), { chips, read: () => context })));
+  };
+  select('a');
+  const { posts } = await openChat(undefined, false, 'Cross a');
+  const confirm = await askForCode();
+  select('b');
+  fireEvent.click(confirm);
+  expect(await screen.findByText('Hello, owner!')).toBeVisible();
+  expect(posts.map(({ context }) => context?.panel)).toEqual(['map/a', 'map/a']);
+  act(() => close());
+});
+
+it('has a part that was taken off back in the box once the message went out', async () => {
+  const context = { v: 1, rev: 1, build: 'b_1', mode: 'edit' } as const;
+  const chips = [{ part: 'selected' as const, label: 'Cross', state: 'a' }];
+  let close!: () => void;
+  act(() => void (close = offerContext(editorAssetDraftKey('g_1', 'main'), { chips, read: () => context })));
+  await openChat(undefined, false, 'Cross', () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Cross' })),
+  );
+  const confirm = await askForCode();
+  expect(screen.queryByText('Cross')).toBeNull();
+  fireEvent.click(confirm);
+  expect(await screen.findByText('Hello, owner!')).toBeVisible();
+  expect(screen.getByText('Cross')).toBeVisible();
+  act(() => close());
 });

@@ -22,7 +22,7 @@ function broken(example: () => Example, path: string, value: unknown): Example {
 describe('a declared editor', () => {
   it.each([puzzle, dungeon, dialogue])('has no problems in the example $name', (example) => {
     const { controls: _controls, ...editor } = example();
-    expect(check(example())).toEqual([]);
+    expect(check(example()).filter(({ level }) => level === 'error')).toEqual([]);
     expect(gameManifestSchema.safeParse(manifest(editor)).error?.issues).toBeUndefined();
     expect(emittedValidator('game.v1')(manifest(editor))).toBe(true);
   });
@@ -57,7 +57,6 @@ describe('a declared editor', () => {
     ['next-missing', dialogue, 'editor', {}, 'controls.1.applies'],
     ['test-prefix', dungeon, 'editor/test/1/id', 'cheat.still', 'editor.test.1.id'],
     ['test-default', dungeon, 'editor/test/0', safe],
-    ['tag-kind', dungeon, 'editor/tags/0/items/0', 'gate'],
     ['lines-many', dialogue, 'controls/1/widget', { kind: 'lines', maxLength: 90 }, 'controls.1'],
   ])('says %s and where (%#)', (code, example, path, value, at = path) => {
     let changed = broken(example, path, value);
@@ -83,6 +82,28 @@ describe('a declared editor', () => {
       'below-invalid controls.1.below',
       'below-invalid controls.2.below',
     ]);
+  });
+
+  /* Both work in the game as it is; a build that stopped here would keep every other change from players. */
+  it('only warns of a default between steps and of a tag for a kind no card places', () => {
+    const example = broken(dungeon, 'controls/1/widget/step', 40);
+    expect(check(example)).toEqual([
+      expect.objectContaining({ level: 'warning', code: 'default-invalid', path: 'controls.1.default' }),
+      expect.objectContaining({ level: 'warning', code: 'tag-kind', path: 'editor.tags.0.items.0' }),
+      expect.objectContaining({ level: 'warning', code: 'tag-kind', path: 'editor.tags.0.items.1' }),
+    ]);
+    const { controls, ...editor } = dungeon();
+    const editorPanels = [null, { id: 'arena', arena: { enemies: [{ id: 'chest' }, { id: 'gate' }] } }];
+    expect(editorProblems(manifest({ ...editor, editorPanels }), controls)).toEqual([]);
+  });
+
+  it('allows a pair whose steps do not add up exactly', () => {
+    const tenths = { kind: 'slider', min: 0, max: 1, step: 0.1 };
+    const pair = [
+      { ...puzzle().controls[1], widget: tenths, default: 0.2, below: { control: 'rules.columns', by: 0.1 } },
+      { ...puzzle().controls[2], widget: tenths, default: 0.3 },
+    ];
+    expect(editorProblems({}, pair)).toEqual([]);
   });
 
   it('only warns of a setting no list shows, and of none in a game without the new editor', () => {

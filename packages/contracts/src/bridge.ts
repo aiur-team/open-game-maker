@@ -443,7 +443,7 @@ export const gameToHostSchema = z
     ),
     envelope(
       'event',
-      z.looseObject({ kind: z.enum(['achievement', 'analytics', 'checkpoint']), payload: z.unknown() }),
+      z.looseObject({ kind: z.enum(['achievement', 'analytics', 'checkpoint', 'gameOption']), payload: z.unknown() }),
     ),
     /** iOS audio fallback. */
     envelope(

@@ -28,6 +28,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/api/v1',
   '/api/v1',
+  '/api/v1',
   '/api/v1/energy',
   '/internal/executor-thread',
   '/api/v1',

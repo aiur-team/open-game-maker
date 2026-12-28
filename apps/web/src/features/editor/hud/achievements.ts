@@ -1,6 +1,6 @@
 import type { AchievementUpdate } from './achievements-api';
 
-export type GameEventKind = 'achievement' | 'analytics' | 'checkpoint';
+export type GameEventKind = 'achievement' | 'analytics' | 'checkpoint' | 'gameOption';
 
 export function handleGameEvent(
   kind: GameEventKind,

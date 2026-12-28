@@ -45,16 +45,24 @@ const isPlacement = (holder: object) => 'enemy' in holder;
  */
 export function thingOf(holder: object): Thing {
   const { thing, props } = holder as Holder;
-  const parsed = thingSchema.safeParse(isPlacement(holder) ? thing : props?.thing);
-  return parsed.success ? (parsed.data as Thing) : {};
+  const stored = isPlacement(holder) ? thing : props?.thing;
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return {};
+  /* Key by key: a name that is too long must not take the lock with it. A key of a newer app is kept. */
+  const shape: Record<string, z.ZodType | undefined> = thingSchema.shape;
+  return Object.fromEntries(
+    Object.entries(stored).filter(([key, value]) => !Object.hasOwn(shape, key) || shape[key]!.safeParse(value).success),
+  );
 }
 
-const isDefault = (value: unknown) =>
-  value === undefined || value === '' || value === 1 || (Array.isArray(value) && value.length === 0);
+const isDefault = ([key, value]: [string, unknown]) =>
+  value === undefined ||
+  value === '' ||
+  (key === 'size' && value === 1) ||
+  (Array.isArray(value) && value.length === 0);
 
 /** A copy of the holder with the change made. A thing with nothing set leaves no trace. */
 export function withThing<T extends object>(holder: T, change: ThingChange): T {
-  const entries = Object.entries({ ...thingOf(holder), ...change }).filter(([, value]) => !isDefault(value));
+  const entries = Object.entries({ ...thingOf(holder), ...change }).filter((entry) => !isDefault(entry));
   const thing = entries.length ? Object.fromEntries(entries) : undefined;
   if (isPlacement(holder)) {
     const { thing: _before, ...rest } = holder as Holder;

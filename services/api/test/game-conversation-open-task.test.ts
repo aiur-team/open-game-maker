@@ -4,6 +4,7 @@ import { schema } from '@ogm/db';
 import sharp from 'sharp';
 import { expect, it, vi } from 'vitest';
 
+import { setAllowedRole } from '../src/auth/allow-list.js';
 import { createChatJobDirectory } from '../src/build-chat/job-directory.js';
 import { listSince } from '../src/build-chat/store.js';
 import type { GameConversationAdapter } from '../src/game-conversation/adapter.js';
@@ -254,9 +255,10 @@ it.each([
   expect(said('creator')).toHaveLength(20);
 });
 
-it('leaves a message from anyone but the owner to the worker', async () => {
+it('leaves a message from anyone but the owner or an administrator to the worker', async () => {
   const answer = vi.fn().mockResolvedValue({ reply: 'Hello!' });
-  const { send, chat } = await setup(answer);
+  const { deps, send, chat } = await setup(answer);
+  setAllowedRole(deps.db, 'admin@example.test', 'maker');
   expect(await send(question, ids.admin)).not.toHaveProperty('answering');
   expect(chat()).toEqual([['creator', question]]);
   expect(answer).not.toHaveBeenCalled();
@@ -279,7 +281,8 @@ it('answers after a restart what the previous process left without a reply', asy
   const { deps, chat } = await setup(answer);
   const thread = { gameId: ids.game, userId: ids.creator, scope: `task:${job}` };
   beginTurn(deps.db, thread, 'm_asked-before-the-restart', question);
-  // Whoever owned the game before gets nothing more from it.
+  // Whoever was an administrator, or owned the game before, gets nothing more from it.
+  setAllowedRole(deps.db, 'admin@example.test', 'maker');
   beginTurn(deps.db, { ...thread, userId: ids.admin }, 'm_asked-by-a-former-owner', question);
   deps.db
     .update(schema.gameConversationTurns)

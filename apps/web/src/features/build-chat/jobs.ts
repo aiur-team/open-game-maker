@@ -9,6 +9,7 @@ import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { isTransientAdminError } from '../../routes/admin/AdminError';
 import { useAdminMe } from '../../routes/admin/api';
+import { hasOwnerRights } from '../../routes/admin/guard';
 import { untilAnswered } from '../../routes/admin/last-answer';
 import { subscribeNotification } from '../../lib/notify';
 import { readList } from '../../lib/api/read-list';
@@ -16,6 +17,7 @@ import { readList } from '../../lib/api/read-list';
 type GameSummary = {
   id: string;
   ownerId: string;
+  canManageAccess?: boolean;
   title?: string;
   slug?: string | null;
   live?: boolean;
@@ -107,7 +109,7 @@ export function refreshJobsForNotification(
 /** `known` is the answer before this one: a game whose list gets no answer keeps its tasks, and an open chat (#3825). */
 export async function fetchMyJobs(creatorId: string, sessionId?: string, known?: JobsData): Promise<JobsData> {
   const { games } = await readList<{ games: GameSummary[] }>('/games');
-  const owned = games.filter((game) => game.ownerId === creatorId);
+  const owned = games.filter((game) => hasOwnerRights(game, creatorId));
   const results = await Promise.allSettled(
     owned.map(({ id }) => {
       const path = `/jobs?gameId=${encodeURIComponent(id)}`;

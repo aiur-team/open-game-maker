@@ -1,4 +1,5 @@
 import type { GmTestHooks } from '@ogm/contracts';
+import type { NetDiagnostics } from '../net/index.js';
 
 import type { NetDiagnostics } from '../net/index.js';
 

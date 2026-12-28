@@ -2,7 +2,9 @@ export {
   bootExternalGame,
   type ExternalGameAdapter,
   type ExternalGameContext,
+  type EmptyDesign,
   type ExternalGameEditor,
+  type ExternalGameInstance,
   type ExternalGameOptions,
   type ExternalSavePort,
 } from './boot.js';

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
-import type { ChatAttachment } from '@ogm/contracts';
+import { EditorContext, type ChatAttachment } from '@ogm/contracts';
 import type { z } from 'zod';
 
 import type { ConversationAnswer } from './adapter.js';
@@ -22,9 +22,11 @@ export function threadKey(thread: Thread): string {
     .digest('hex');
 }
 
-export function beginTurn(db: Db, thread: Thread, requestId: string, message: string): Turn {
+/** A repeat finds the turn as it was first sent, with the context it had then. */
+export function beginTurn(db: Db, thread: Thread, requestId: string, message: string, context?: EditorContext): Turn {
+  const contextJson = context && JSON.stringify(context);
   db.insert(turns)
-    .values({ ...thread, id: randomUUID(), requestId, message, sentAt: new Date().toISOString() })
+    .values({ ...thread, id: randomUUID(), requestId, message, contextJson, sentAt: new Date().toISOString() })
     .onConflictDoNothing({ target: [turns.gameId, turns.userId, turns.scope, turns.requestId] })
     .run();
   return db
@@ -33,6 +35,9 @@ export function beginTurn(db: Db, thread: Thread, requestId: string, message: st
     .where(and(inThread(thread), eq(turns.requestId, requestId)))
     .get()!;
 }
+
+export const turnContext = ({ contextJson }: Turn): EditorContext | undefined =>
+  contextJson === null ? undefined : EditorContext.parse(JSON.parse(contextJson));
 
 export function readTurn(db: Db, thread: Thread, id: string): Turn | undefined {
   return db

@@ -9,7 +9,7 @@ import type { PagePoint } from '../canvas-view';
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import { useOpenMap } from '../map/open-map';
 import { EditorIcon, EditorOverlay, useEditorShell } from '../shell';
-import { AttachThing, useSceneInChat } from './attach';
+import { AttachThing } from './attach';
 import type { PlaceCard } from './cards';
 import { useFigure, type Figure } from './figure';
 import { useMapPresses } from './map-presses';
@@ -34,7 +34,6 @@ export function PlaceLayer() {
   const card = target?.ready ? target.card : undefined;
   const figure = useFigure(near ?? card, studio);
   useOpenArena();
-  useSceneInChat(onMap);
   useSpot(target, card, aim);
   useGameHeld(target, card);
   useMapPresses(target, onMap && card !== undefined);

@@ -27,6 +27,14 @@ it('keeps a name where the canvas allows one, and leaves no trace when it is tak
 it('reads damaged data as nothing set', () => {
   expect(thingOf({ props: { thing: { name: 7 } } })).toEqual({});
   expect(thingOf({})).toEqual({});
+  expect(thingOf({ props: { thing: { name: 'x'.repeat(41), locked: true, layer: 1 } } })).toEqual({
+    locked: true,
+    layer: 1,
+  });
+  expect(withThing({ props: { thing: { layer: 1 } } }, { name: 'Gate' }).props.thing).toEqual({
+    layer: 1,
+    name: 'Gate',
+  });
 });
 
 /* Published builds carry this strict schema from before `thing` and must open the scene. */

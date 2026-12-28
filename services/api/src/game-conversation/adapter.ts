@@ -1,13 +1,11 @@
-import { JobPlan, type BuildChatMessage, type JobState } from '@ogm/contracts';
+import { JobPlan, type BuildChatMessage, type EditorContext, type JobState } from '@ogm/contracts';
 import { z } from 'zod';
-
-import type { EditorView } from './creator-edit.js';
 
 export const WorkProposal = z
   .object({
     kind: z.enum(['feature', 'repair']),
     complexity: z.number().int().min(1).max(5),
-    plan: JobPlan,
+    plan: JobPlan.omit({ context: true }),
   })
   .strict();
 
@@ -50,7 +48,7 @@ export interface GameConversationAdapter {
     /** The thread's last answered turns before this one, oldest first. */
     recent: { message: string; reply: string }[];
     task?: TaskFacts;
-    view?: EditorView;
+    context?: EditorContext;
     images?: TurnImage[];
     /** The title of what "stop" would stop, if anything: work this chat started, or the unfinished task it is about. */
     running?: string;

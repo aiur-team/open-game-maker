@@ -44,7 +44,26 @@ local function generateTone()
   return source
 end
 
+-- Lua's debug library reaches a local a game's functions share, which `love.ogm.set` relies on (#4431).
+local speed = 5
+local function walk() return speed end
+local function run() return speed * 2 end
+
+local function probeUpvalue()
+  if not (debug and debug.getupvalue and debug.setupvalue) then return print('ogm-upvalue:missing') end
+  local index = 1
+  while debug.getupvalue(walk, index) ~= 'speed' do index = index + 1 end
+  debug.setupvalue(walk, index, 7)
+  print('ogm-upvalue:' .. walk() .. ':' .. run())
+  debug.setupvalue(walk, index, 5)
+end
+
+if love.ogm then
+  love.ogm.onDesign(function(design) love.ogm.set(walk, 'speed', design['player.speed']) end)
+end
+
 function love.load()
+  probeUpvalue()
   local checkpoint = love.filesystem.read('checkpoint.dat')
   love.system.openURL('fixture:engine-read:' .. (checkpoint or 'none'))
   assert(love.filesystem.write('checkpoint.dat', checkpoint or 'fixture-checkpoint'))

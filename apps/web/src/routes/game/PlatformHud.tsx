@@ -136,7 +136,7 @@ export function PlatformHud({
   const [log, setLog] = useState('');
   const [reportErrorCount, setReportErrorCount] = useState(0);
   /* Only the options the player set reach the game: a default never does (#4491). */
-  const playerOptions = usePlayerGameOptions(gameId, gameOptions);
+  const playerOptions = usePlayerGameOptions(gameId, gameOptions, frame);
   const [bindings, setBindings] = useState<Record<string, string>>(() =>
     loadBindings(gameId, controlBindings, actions, controlReservedKeys),
   );

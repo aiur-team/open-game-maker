@@ -40,6 +40,8 @@ function frameEvent(kind: string, payload: unknown): FrameEvent | undefined {
   return undefined;
 }
 
+const now = () => new Date().toISOString();
+
 type CreatorPlayEventsInput = {
   frame?: Pick<GameFrameController, 'onEvent' | 'onPaused'>;
   gameId: string;
@@ -51,6 +53,8 @@ type CreatorPlayEventsInput = {
   principalScope?: string;
   /** Automatic reloads of a stalled load so far in this visit; each is reported once. */
   loadRestarts?: number;
+  /** Whether what the game itself reports of a player's attempts is stored. Off: nobody has decided that it should be. */
+  storesAttempts?: boolean;
 };
 
 export function useCreatorPlayEvents({
@@ -62,6 +66,7 @@ export function useCreatorPlayEvents({
   buildId,
   principalScope,
   loadRestarts = 0,
+  storesAttempts = false,
 }: CreatorPlayEventsInput) {
   const currentPrincipal = useRef(principalScope);
   currentPrincipal.current = principalScope;
@@ -78,7 +83,7 @@ export function useCreatorPlayEvents({
     const identity = { branchId, releaseId: StableIdSchema.safeParse(releaseId).data, env: build, sessionId };
     let queued: PlayEvent[] = [];
     let ended = false;
-    const enqueue = (event: FrameEvent) => queued.push({ ...event, ...identity, ts: new Date().toISOString() });
+    const enqueue = (event?: FrameEvent) => event && queued.push({ ...event, ...identity, ts: now() });
     const timer = startFrameTimer();
     const unpause = frame.onPaused?.((paused) => timer.setPaused(paused));
     let flushes = 0;
@@ -123,8 +128,7 @@ export function useCreatorPlayEvents({
     enqueue({ name: 'session_start' });
     const unsubscribe = frame.onEvent((kind, payload) => {
       if (ended || queued.length >= MAX_PENDING_EVENTS) return;
-      const event = frameEvent(kind, payload);
-      if (event) enqueue(event);
+      enqueue(kind === 'analytics' && !storesAttempts ? undefined : frameEvent(kind, payload));
     });
     const interval = window.setInterval(() => {
       flushes += 1;
@@ -151,5 +155,5 @@ export function useCreatorPlayEvents({
       end();
       flush(true);
     };
-  }, [frame, gameId, branchId, releaseId, build, principalScope]);
+  }, [frame, gameId, branchId, releaseId, build, principalScope, storesAttempts]);
 }

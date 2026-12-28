@@ -109,14 +109,25 @@ function boxes(stage: HTMLElement, size: EditorSize) {
   }));
 }
 
-/** The thing whose box holds a page point; of several, the one whose middle is nearest. */
-export function thingAt(stage: HTMLElement, point: PagePoint, size: EditorSize): string | undefined {
+/** The thing whose box holds a page point; of several, or of those `among` them, the one whose middle is nearest. */
+export function thingAt(stage: HTMLElement, point: PagePoint, size: EditorSize, among?: readonly string[]) {
   let nearest: { id: string; far: number } | undefined;
   for (const box of boxes(stage, size)) {
+    if (among && !among.includes(box.id)) continue;
     const across = Math.abs(box.x - point.x);
     const down = Math.abs(box.y - point.y);
     const far = Math.hypot(across, down);
     if (across <= box.reach && down <= box.reach && far < (nearest?.far ?? Infinity)) nearest = { id: box.id, far };
+  }
+  return nearest?.id;
+}
+
+/** The thing whose middle is nearest a page point, and no further from it than `reach` pixels. */
+export function thingNear(stage: HTMLElement, { x, y }: PagePoint, size: EditorSize, reach: number) {
+  let nearest: { id: string; far: number } | undefined;
+  for (const box of boxes(stage, size)) {
+    const far = Math.hypot(box.x - x, box.y - y);
+    if (far <= reach && far < (nearest?.far ?? Infinity)) nearest = { id: box.id, far };
   }
   return nearest?.id;
 }

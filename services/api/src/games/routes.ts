@@ -36,6 +36,7 @@ import { mainTrailer, mainTrailers } from './main-trailer.js';
 import { directCardJson, listedCardMedia } from '../artifacts/card-media.js';
 import { authorizedGameById } from './authorize.js';
 import { requirePlayLink } from './play-link.js';
+import { hasOwnerRights } from './review-admin.js';
 import { gameStats } from './stats.js';
 import { assertGameListable, listedGameResponse } from './listing.js';
 import { assignSlug } from './slug.js';
@@ -278,7 +279,7 @@ const routes = new Hono<ApiBindings>()
           ...listedGameResponse(db, game),
           creatorName: creatorNames.get(game.id),
           ...(canPlay ? {} : { repo: null, ownerId: '' }),
-          canManageAccess: principal.capability === 'creator' && game.ownerId === principal.userId,
+          canManageAccess: principal.capability === 'creator' && hasOwnerRights(c.get('deps'), game, principal),
           canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
             ownerId: game.ownerId,
             gameAccess: access.get(game.id),
@@ -336,10 +337,8 @@ const routes = new Hono<ApiBindings>()
     return directCardJson(c, cardBuilds[0]?.buildId, {
       ...gameResponse(game, c.get('deps').db),
       creatorName: gameCreatorName(c.get('deps').db, game),
-      canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
-        ownerId: game.ownerId,
-        gameAccess,
-      }).ok,
+      canEdit: authorize(actorFromPrincipal(principal), 'game.edit', { ownerId: game.ownerId, gameAccess }).ok,
+      canManageAccess: principal.capability === 'creator' && hasOwnerRights(c.get('deps'), game, principal),
       canManageRelease:
         principal.capability === 'creator' &&
         (principal.platformRole === 'admin' ||

@@ -1,0 +1,164 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/goblin-brute.png",
+    "assets/goblin-chief.png",
+    "assets/goblin-scout.png",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "changed",
+      "shows": "Changed now: a check, what it is now, and Undo",
+      "at": "?state=changed",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "shown",
+      "shows": "Shown now, for editors only: dots, because neither the picture nor the task is in the game yet",
+      "at": "?state=shown",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "task",
+      "shows": "Became a task: its line opens it",
+      "at": "?state=task",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "two",
+      "shows": "Two lines under one reply: one changed, one a task",
+      "at": "?state=two",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "undone",
+      "shows": "After Undo: it can still become a task",
+      "at": "?state=undone",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "at-end",
+      "shows": "The setting is already at its end; nothing changed",
+      "at": "?state=at-end",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "later",
+      "shows": "An older change whose value was changed again: no button",
+      "at": "?state=later",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "apply",
+      "shows": "Not applied, because the value moved since the message: the app says so, and a button applies it",
+      "at": "?state=apply",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "stop",
+      "shows": "Remove was pressed: the task goes on, and can stop too",
+      "at": "?state=stop",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "which",
+      "shows": "More than one could be meant: the game waits for a tap",
+      "at": "?state=which",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "look-first",
+      "shows": "Over ten placed things at once: shown first, then Keep or Undo",
+      "at": "?state=look-first",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "call",
+      "shows": "During a voice call",
+      "at": "?state=call",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    }
+  ],
+  "title": "Editor: what the chat did",
+  "ticket": 4479,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4479"
+  },
+  "date": "2026-12-27",
+  "version": "60ac8adb01ca"
+}

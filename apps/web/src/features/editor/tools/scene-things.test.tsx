@@ -115,6 +115,7 @@ describe('Select on an open map scene', () => {
   it('puts the piece back when a second finger comes to move the map', async () => {
     await open();
     const [finger, second] = [pointer(canvas()), pointer(canvas(), 'touch', 2)];
+    await press([2, 1]);
     finger.down(...middle(2, 1));
     finger.move(...middle(3, 1));
     second.down(...middle(1, 2));
@@ -140,6 +141,59 @@ describe('Select on an open map scene', () => {
     await open();
     boxBoth();
     expect(selected()).toEqual(['crate']);
+  });
+});
+
+describe('a finger on an open map scene', () => {
+  const drag = async (from: [number, number], to: [number, number]) => {
+    const finger = pointer(canvas());
+    finger.down(...middle(...from));
+    finger.move(...middle(...to));
+    finger.up(...middle(...to));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  };
+  const view = () => useOpenMap.getState().map!.view;
+
+  it('looks around over a floor of tiles, and leaves the scene’s history empty', async () => {
+    stubMap({
+      packAdapter: 'smallscaleint',
+      layers: { floor: { kind: 'tiles', order: 0, tiles: tiles('ground', '1,1', '2,1') } },
+    });
+    await open();
+    const before = view();
+    await drag([2, 1], [3, 1]);
+    expect(view()).not.toEqual(before);
+    expect(Object.keys(present().layers.floor!.tiles!)).toEqual(['1,1', '2,1']);
+    expect(button('Undo')).toBeDisabled();
+  });
+
+  it('selects with a tap that shakes, and then moves what it selected', async () => {
+    await open();
+    const finger = pointer(canvas());
+    const [x, y] = middle(2, 1);
+    finger.down(x, y);
+    finger.move(x + 8, y);
+    finger.up(x + 8, y);
+    await waitFor(() => expect(selected()).toEqual(['right']));
+    const before = view();
+    await drag([2, 1], [3, 1]);
+    expect(view()).toEqual(before);
+    expect(pieces()).toContain('floor 3,1');
+  });
+
+  it('goes on moving the map after a pinch, and moves no piece', async () => {
+    await open();
+    await press([2, 1]);
+    const [finger, second] = [pointer(canvas()), pointer(canvas(), 'touch', 2)];
+    finger.down(...middle(2, 1));
+    second.down(...middle(1, 2));
+    second.up(...middle(1, 2));
+    const before = view();
+    finger.move(...middle(3, 1));
+    expect(view()).not.toEqual(before);
+    finger.up(...middle(3, 1));
+    expect(pieces()).toContain('floor 2,1');
+    expect(button('Undo')).toBeDisabled();
   });
 });
 

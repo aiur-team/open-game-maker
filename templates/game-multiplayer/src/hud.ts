@@ -7,3 +7,6 @@ export function hud(players: ReadonlyMap<number, PlayerState>, playerIndex: numb
   const player = players.get(playerIndex);
   return { player: playerIndex + 1, onGround: player?.onGround ?? false };
 }
+
+/** A HUD drawn on the canvas is away while the editor holds the game; `main.ts` says when that is. */
+export const editor = { editing: () => false };

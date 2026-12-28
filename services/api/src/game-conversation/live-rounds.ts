@@ -100,7 +100,7 @@ async function raiseRound(deps: AppDeps, turnId: string, capture: StillCapture, 
   }
   const id = randomUUID();
   const track = `creator-edit-${record.ticket}`;
-  const category = record.category ?? 'art';
+  const category = 'art';
   return deps.db.transaction((tx) => {
     const current = readRecord(tx, turnId);
     if (current?.state !== 'filed' || current.version === version) return false;

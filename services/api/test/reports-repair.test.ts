@@ -11,7 +11,7 @@ import { ids, reportsApp } from './reports-helpers.js';
 const SIG = 'c'.repeat(64);
 const input = {
   gameId: ids.game,
-  ownerId: ids.owner,
+  requesterId: ids.owner,
   reportId: 'r_70000000-0000-4000-8000-0000000000aa',
   releaseId: ids.release,
   signature: SIG,

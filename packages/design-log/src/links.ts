@@ -3,6 +3,9 @@ import type { ControlDecl } from '@ogm/contracts';
 type Values = Readonly<Record<string, unknown>>;
 type Bounded = { min: number; max: number; step?: number };
 
+/** Sums of steps such as 0.1 are not exact. */
+const TOLERANCE = 1e-9;
+
 /** A curve for a new number of values: a longer one repeats its last value, a shorter one is cut. */
 export function fitCurve(values: readonly number[], length: number): number[] {
   return Array.from({ length }, (_, index) => values[Math.min(index, values.length - 1)]!);
@@ -15,7 +18,7 @@ const boundsOf = ({ widget }: ControlDecl): Bounded | undefined =>
 function onStep({ min, step }: Bounded, value: number, direction: 'up' | 'down'): number {
   if (!step) return value;
   const steps = (value - min) / step;
-  const whole = direction === 'up' ? Math.ceil(steps - 1e-9) : Math.floor(steps + 1e-9);
+  const whole = direction === 'up' ? Math.ceil(steps - TOLERANCE) : Math.floor(steps + TOLERANCE);
   return Number((min + whole * step).toFixed(9));
 }
 
@@ -60,7 +63,7 @@ export function linkedChanges(
       if (!bounds || seen.includes(other.id)) continue;
       const edge = way === 'up' ? value + by : value - by;
       const current = Number(now(other));
-      if (way === 'up' ? current >= edge : current <= edge) continue;
+      if (way === 'up' ? current >= edge - TOLERANCE : current <= edge + TOLERANCE) continue;
       const moved = onStep(bounds, edge, way);
       result[other.id] = moved;
       push(other, moved, way, [...seen, control.id]);

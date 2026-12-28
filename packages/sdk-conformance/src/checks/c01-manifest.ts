@@ -29,7 +29,8 @@ export const c01Manifest: Check = {
         problems.push(`palette ${item.prefab} names unknown category ${item.category}`);
     }
     for (const { level, code, path, message } of editorProblems(game.manifest, game.controls))
-      if (level === 'error' && code !== 'duplicate') problems.push(`${path}: ${message} (${code})`);
+      if (level === 'error' && !(code === 'duplicate' && path.startsWith('controls.')))
+        problems.push(`${path}: ${message} (${code})`);
     if (problems.length > 0) return fail(problems.join('; '));
     return pass(`${game.controls.length} controls, ${game.manifest.palette.items.length} palette items, ids unique`);
   },

@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { schema, type Db } from '@ogm/db';
 
 import { HttpError } from '../app/errors.js';
+import { userHasOwnerRights } from '../games/review-admin.js';
 
 /** The ids in the lines that a message box puts beside the words when something is attached. */
 function attachedIds(message: string): string[] {
@@ -18,7 +19,7 @@ function attachedIds(message: string): string[] {
 
 /**
  * The shared catalogue is open to everybody who is signed in. A game's own file (`t3:<game>/…`) is not: it goes into a
- * message only from the game the message is about, or from another game of its sender.
+ * message only from the game the message is about, or from another game its sender has the owner's rights to.
  */
 export function requireUsableAssets(db: Db, message: string, sender: { gameId: string; userId: string }): void {
   for (const id of attachedIds(message)) {
@@ -29,7 +30,7 @@ export function requireUsableAssets(db: Db, message: string, sender: { gameId: s
       .from(schema.games)
       .where(eq(schema.games.slug, slug))
       .all();
-    if (games.length && !games.some((game) => game.id === sender.gameId || game.ownerId === sender.userId))
+    if (games.length && !games.some((game) => game.id === sender.gameId || userHasOwnerRights(db, game, sender.userId)))
       throw new HttpError(422, 'asset_not_allowed');
   }
 }

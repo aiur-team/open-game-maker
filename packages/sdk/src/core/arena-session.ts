@@ -1,7 +1,7 @@
+import { arenaDeclares } from '@ogm/contracts/browser';
 import type { HostToGame } from '@ogm/contracts/bridge';
 import type { GameManifest } from '@ogm/contracts/game';
 
-import { arenaDeclares } from './editor-declarations.js';
 import { captureMoment, restoreMoment, type Moment } from './editor-moment.js';
 import type { SendEnvelope } from './host-api.js';
 import type { RuntimeImpl } from './runtime.js';

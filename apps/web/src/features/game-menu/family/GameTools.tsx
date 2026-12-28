@@ -220,20 +220,23 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
         role={user.userId === null ? 'invited' : user.role}
         detail={ROLE_LABELS[user.role]}
         action={
-          <div className="mf-seg">
-            <GlassSegmented
-              label={`${name} access`}
-              tone="info"
-              variant="flat"
-              value={user.access}
-              disabled={pending}
-              options={ACCESS.map((option) => ({
-                ...option,
-                disabled: option.value === 'edit' && user.role === 'player',
-              }))}
-              onValueChange={(access) => update.mutate({ email: user.email, access: access as User['access'] })}
-            />
-          </div>
+          /* An administrator has every right on every game: there is nothing to set. */
+          user.role === 'admin' ? undefined : (
+            <div className="mf-seg">
+              <GlassSegmented
+                label={`${name} access`}
+                tone="info"
+                variant="flat"
+                value={user.access}
+                disabled={pending}
+                options={ACCESS.map((option) => ({
+                  ...option,
+                  disabled: option.value === 'edit' && user.role === 'player',
+                }))}
+                onValueChange={(access) => update.mutate({ email: user.email, access: access as User['access'] })}
+              />
+            </div>
+          )
         }
       />
     );
@@ -330,7 +333,7 @@ export function CogTools({
       api<{ imported: boolean }>(`/games/${encodeURIComponent(game.id)}/external-source`, {
         expectedUserId: session?.user.id,
       }),
-    enabled: managementTools && game.canManageAccess === true && game.ownerId === session?.user.id,
+    enabled: managementTools && game.canManageAccess === true,
     retry: false,
   });
   const root = useRef<HTMLDivElement>(null);

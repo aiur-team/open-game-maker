@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { AssetSound } from '../../../lib/sound/level';
 import type { LicenceKind } from '../Catalogue';
 
 export type AssetBrowserSurface = 'catalogue' | 'newgame' | 'picks' | 'drawer' | 'allowlist';
@@ -26,7 +27,14 @@ export type AssetBrowserItem = {
   /** Where `review` is kept, so that a chat can follow it. */
   ratedIn?: string;
   state?: 'allowed' | 'unallowed' | 'disliked';
-  audio?: { src?: string; waveform?: readonly number[]; waveformUrl?: string; duration?: number };
+  audio?: {
+    src?: string;
+    waveform?: readonly number[];
+    waveformUrl?: string;
+    duration?: number;
+    /** What was measured in the file, so that it plays as loud as in the game. */
+    sound?: AssetSound;
+  };
 };
 
 export type AssetBrowserCategory = {

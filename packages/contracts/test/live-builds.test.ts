@@ -55,7 +55,7 @@ describe('live game builds', () => {
     const { editorCategories, controls = [] } = doc as { editorCategories?: unknown; controls?: unknown[] };
     expect(builtGameManifestSchema.parse(doc).editorCategories).toEqual(editorCategories);
     expect(issues(controlDeclSchema.array().safeParse(controls))).toEqual([]);
-    expect(editorProblems(doc, controls).filter(({ code }) => code === 'schema')).toEqual([]);
+    expect(editorProblems(doc, controls).filter(({ level }) => level === 'error')).toEqual([]);
   });
 
   it('has the editors people use today', () => {

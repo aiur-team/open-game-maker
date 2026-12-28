@@ -18,3 +18,9 @@ export function verdictOptionNotes(decision: Decision, response: unknown): strin
     return [label ? `${label}: ${note.trim()}` : note.trim()];
   });
 }
+
+/** The account behind an answer a person gave; an answer from anything else has none. */
+export function operatorId(actor: unknown): string | undefined {
+  if (!actor || typeof actor !== 'object' || !('kind' in actor) || actor.kind !== 'operator') return undefined;
+  return 'id' in actor && typeof actor.id === 'string' ? actor.id : undefined;
+}

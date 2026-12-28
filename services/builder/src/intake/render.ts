@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 
-import { REPORT_LOG_PREFIX, agentDefaultLabels, type JobPlan, type RepairTicket } from '@ogm/contracts';
+import {
+  REPORT_LOG_PREFIX,
+  agentDefaultLabels,
+  editorContextSection,
+  type JobPlan,
+  type RepairTicket,
+} from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { isDaemonLabel } from '@ogm/game-repo-template';
 import { eq } from 'drizzle-orm';
@@ -35,6 +41,7 @@ export function renderIssue(input: RenderIssueInput): {
     input.plan.summary.trim(),
     scopeSection(input.plan),
     acceptanceSection(input.ticket),
+    ...(input.plan.context ? [editorContextSection(input.plan.context)] : []),
   ];
   sections.push(
     [

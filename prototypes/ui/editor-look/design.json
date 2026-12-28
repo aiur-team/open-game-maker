@@ -1,0 +1,139 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "presets",
+      "shows": "Looks as pictures, one lit",
+      "at": "?state=presets",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "shafts",
+      "shows": "Sun shafts",
+      "at": "?state=shafts",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "clouds",
+      "shows": "Clouds",
+      "at": "?state=clouds",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "weather",
+      "shows": "Weather: a preview, never saved",
+      "at": "?state=weather",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "light",
+      "shows": "Light",
+      "at": "?state=light",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "focus",
+      "shows": "Focus",
+      "at": "?state=focus",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "particles",
+      "shows": "Particles",
+      "at": "?state=particles",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "split",
+      "shows": "Saved and now, side by side",
+      "at": "?state=split",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "plain",
+      "shows": "A game without this light: only its own settings",
+      "at": "?state=plain",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "end",
+      "shows": "The last rows",
+      "at": "?state=light&end",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    },
+    {
+      "name": "long",
+      "shows": "Long German names",
+      "at": "?state=light&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: look",
+  "ticket": 4438,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4438"
+  },
+  "date": "2026-12-27",
+  "version": "b39fd226c8ca"
+}

@@ -19,7 +19,7 @@ import type { ReplayRecord } from '@gm/host';
 import type { OgmHost } from '../../app/testHook';
 import { useGameMenu, useGameMenuControls } from '../../app/GameMenu';
 import { useAskForChange } from './ask-for-change';
-import { editorAssetDraftKey, stageChatAssets } from '../../features/build-chat/asset-draft';
+import { editorChat } from '../../features/build-chat/context-draft';
 import { AGENT_EDITS_REQUIRE_MAIN, editJobRequest } from '../../features/build-chat/edit';
 import { gameJobsQueryKey, myJobsQueryKey } from '../../features/build-chat/jobs';
 import {
@@ -106,7 +106,7 @@ import { useRoomAddress } from '../../features/room/useRoomAddress';
 import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { useJoinGrant } from '../join/grant-store';
-import { requireAdmin } from '../admin/guard';
+import { hasOwnerRights, requireAdmin } from '../admin/guard';
 import { LoadingMenu, playMenuAccess, type PlayMenuProps } from './LoadingMenu';
 import { GameLoading, LoadingLine } from './GameLoading';
 import { LoadingLayer } from './LoadingLayer';
@@ -1567,7 +1567,7 @@ export function GameScreen({
     else setEditorPlaying(true);
   }, [editorPlaying, requestMode, sceneLoading, scenePreviewFailed, sceneSelection, usesShell]);
   const leaveRoom = useLeaveRoom(persistNativeBeforeClose, room.session, frameRef, navigate, finishNativeClose);
-  const ownsGame = Boolean(canCreate && session && game.data && game.data.ownerId === session.user?.id);
+  const ownsGame = Boolean(canCreate && session && game.data && hasOwnerRights(game.data, session.user?.id));
   const filesBugAsOwner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
   const creatorId = canCreate && verified && me.data?.platformRole !== 'qa' ? session?.user.id : undefined;
   const bugDictationOwner = useMemo(() => (creatorId ? { gameId, creatorId } : undefined), [gameId, creatorId]);
@@ -2326,7 +2326,7 @@ export function GameScreen({
         sessionStore={sessionStore}
         gameId={gameId}
         game={game.data}
-        onAttachAssets={(items) => stageChatAssets(editorAssetDraftKey(gameId, jobBranch), items)}
+        {...editorChat(gameId, jobBranch)}
         manifest={editorManifest}
         editorSearch={searchParams.toString()}
         suspendEditorPortals={!isGameRoute}

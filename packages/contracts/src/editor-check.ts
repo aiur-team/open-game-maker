@@ -17,6 +17,9 @@ import { validateValue } from './editor-value.js';
 /** A declaration of the editor that is wrong, where it is, and why. An error stops a build. */
 export type EditorProblem = { level: 'error' | 'warning'; path: string; code: string; message: string };
 
+/** Sums of steps such as 0.1 are not exact. */
+const TOLERANCE = 1e-9;
+
 /** Test values every game means the same by. The host draws its own icons for them. */
 const FIXED_TESTS = ['test.safe', 'test.still', 'test.unseen'];
 
@@ -25,8 +28,11 @@ type Declared = {
   byId: ReadonlyMap<string, ControlDecl>;
   categories: readonly EditorCategory[];
   editor: EditorDecl;
-  report(path: string, code: string, message: string): void;
+  report(path: string, code: string, message: string, level?: EditorProblem['level']): void;
 };
+
+type OlderPanel = { controls?: unknown; arena?: { enemies?: unknown } } | null | undefined;
+const listOf = <T>(value: unknown) => (Array.isArray(value) ? (value as T[]) : []);
 
 /** A list of controls with what may stand beside it: a chip or a category's settings. */
 type Panel = {
@@ -71,10 +77,18 @@ function checkControls({ controls, byId, editor, report }: Declared): void {
   if (lines.length > 1) report(`controls.${lines[1]}`, 'lines-many', 'A game has one control with the lines widget');
 }
 
+/** A default between two steps works, and the first drag puts it on one: untidy, and no reason to stop a build. */
 function checkDefault(decl: ValueDecl, path: string, report: Declared['report']): void {
   const result = validateValue(decl, decl.default);
-  if (!result.ok)
-    report(path, 'default-invalid', `The default of ${decl.label} does not fit its widget: ${result.reason}`);
+  if (result.ok) return;
+  const stepless = { ...decl.widget, step: undefined } as ValueDecl['widget'];
+  const isOffStep = result.reason === 'range' && validateValue({ ...decl, widget: stepless }, decl.default).ok;
+  report(
+    path,
+    'default-invalid',
+    `The default of ${decl.label} ${isOffStep ? 'is between two steps' : `does not fit its widget: ${result.reason}`}`,
+    isOffStep ? 'warning' : 'error',
+  );
 }
 
 function checkLength(control: ControlDecl, path: string, byId: Declared['byId'], report: Declared['report']): void {
@@ -103,7 +117,7 @@ function checkBelow(control: ControlDecl, path: string, byId: Declared['byId'], 
   if (!isGlobalNumber(control) || !isGlobalNumber(other))
     return report(at, 'below-invalid', `${control.id} and ${control.below.control} must be global sliders or counts`);
   const by = control.below.by ?? 0;
-  if (Number(control.default) + by > Number(other.default))
+  if (Number(control.default) + by > Number(other.default) + TOLERANCE)
     return report(at, 'below-invalid', `The default of ${control.id} is not ${by} below that of ${other.id}`);
   const seen = new Set<string>();
   let least = control.widget.min;
@@ -113,7 +127,8 @@ function checkBelow(control: ControlDecl, path: string, byId: Declared['byId'], 
     if (!isGlobalNumber(high)) return; // Reported at the control that names it.
     if (seen.has(high.id)) return report(at, 'below-invalid', `${control.id} ends up below itself`);
     least = Math.max(high.widget.min, least + (low.below.by ?? 0));
-    if (least > high.widget.max) return report(at, 'below-invalid', `${high.id} has no room above ${control.id}`);
+    if (least > high.widget.max + TOLERANCE)
+      return report(at, 'below-invalid', `${high.id} has no room above ${control.id}`);
     low = high;
   }
 }
@@ -225,16 +240,20 @@ function checkPlay({ editor, byId, report }: Declared, actions: ReadonlySet<stri
 }
 
 function checkTags({ editor, categories, report }: Declared, manifest: Record<string, unknown>): void {
-  const { items } = (manifest.palette ?? {}) as { items?: { prefab?: unknown }[] };
+  const palette = manifest.palette as { items?: unknown } | null | undefined;
+  const older = listOf<OlderPanel>(manifest.editorPanels).flatMap((panel) =>
+    listOf<{ id?: unknown } | null>(panel?.arena?.enemies),
+  );
   const kinds = new Set<unknown>([
-    ...(Array.isArray(items) ? items.map((item) => item?.prefab) : []),
+    ...listOf<{ prefab?: unknown } | null>(palette?.items).map((item) => item?.prefab),
+    ...older.map((enemy) => enemy?.id),
     ...categories.flatMap(editorItems).flatMap(({ id, asset }) => [id, asset]),
   ]);
   editor.tags?.forEach((tag, index) =>
     tag.items?.forEach((kind, at) => {
-      /* A thing from the catalogue is of the kind of its asset, which no manifest lists. */
+      /* The game's own design may hold a kind no card places, so this only warns. A thing from the catalogue is of the kind of its asset, which no manifest lists. */
       if (!kinds.has(kind) && !lockAssetIdSchema.safeParse(kind).success)
-        report(`editor.tags.${index}.items.${at}`, 'tag-kind', `No card places a ${kind}`);
+        report(`editor.tags.${index}.items.${at}`, 'tag-kind', `No card places a ${kind}`, 'warning');
     }),
   );
 }
@@ -246,8 +265,8 @@ function unusedControls(
   { editorPanels }: Record<string, unknown>,
 ): EditorProblem[] {
   if (!categories.length) return [];
-  const older = Array.isArray(editorPanels) ? (editorPanels as { controls?: string[] }[]) : [];
-  const used = new Set([...[...panels, ...older].flatMap((panel) => panel.controls ?? []), ...(editor.play ?? [])]);
+  const older = listOf<OlderPanel>(editorPanels).flatMap((panel) => listOf<string>(panel?.controls));
+  const used = new Set([...panels.flatMap((panel) => panel.controls), ...older, ...(editor.play ?? [])]);
   return controls.flatMap(({ id, widget }, index) =>
     used.has(id) || widget.kind === 'custom' || widget.kind === 'looks'
       ? []
@@ -262,8 +281,8 @@ function unusedControls(
 export function editorProblems(manifest: unknown, controls: unknown): EditorProblem[] {
   const source = (typeof manifest === 'object' && manifest !== null ? manifest : {}) as Record<string, unknown>;
   const problems: EditorProblem[] = [];
-  const report = (path: string, code: string, message: string) =>
-    void problems.push({ level: 'error', path, code, message });
+  const report: Declared['report'] = (path, code, message, level = 'error') =>
+    void problems.push({ level, path, code, message });
   const declaredControls = readPart(z.array(controlDeclSchema), controls ?? [], 'controls', report);
   const categories = readPart(editorCategoriesSchema.optional(), source.editorCategories, 'editorCategories', report);
   const editor = readPart(editorDeclSchema.optional(), source.editor, 'editor', report);

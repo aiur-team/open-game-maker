@@ -1,7 +1,7 @@
 import type { ControlDecl } from '@ogm/contracts/browser';
 
 import type { Asset } from '../../routes/catalogue/api';
-import type { ControlContext } from './Inspector';
+import type { ControlContext } from './control-context';
 
 type Slot = Pick<ControlContext, 'control' | 'value'>;
 /** An asset in a slot, and for an animation the one clip of it that plays there. */
