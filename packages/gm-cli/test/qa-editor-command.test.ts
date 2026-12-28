@@ -46,11 +46,11 @@ it.each([
   expect(ctx.out).toHaveBeenCalledWith(expect.stringContaining('2 not covered'));
 });
 
-it('sends a chat message only when asked to, and walks all three sizes', async () => {
+it('sends a chat message only when asked to, and walks all four sizes', async () => {
   checkEditor.mockResolvedValue(result);
   await command.run(ctx, [], {});
   expect(checkEditor.mock.calls[0]![1]).not.toHaveProperty('prompt');
-  expect(checkEditor.mock.calls[0]![1].sizes).toHaveLength(3);
+  expect(checkEditor.mock.calls[0]![1].sizes).toHaveLength(4);
   await command.run(ctx, [], { 'send-chat': true, size: 'phone' });
   expect(checkEditor.mock.calls[1]![1].prompt).toContain('Editor check');
   expect(checkEditor.mock.calls[1]![1].sizes).toHaveLength(1);

@@ -16,21 +16,26 @@ export type GameMessage = { way: 'in' | 'out'; id?: string; replyTo?: string; t:
  * editor meant to send does not count: only what arrived in the game, and what the game itself answered.
  */
 export function recordGameMessages(): void {
-  const kept = /^(ready|error|mode[.:]|design\.|editor\.(arena|scene|action)|scene\.|scenes\.)/u;
+  const kept = /^(ready|error|mode[.:]|design\.|editor\.(arena|scene|action|test|time|screen)|scene\.|scenes\.)/u;
   const log: unknown[] = [];
+  let screen: object | undefined;
   Reflect.set(window, '__gmEditorCheck', log);
   Reflect.set(window, '__gmEditorRun', Math.random().toString(36).slice(2));
   const keep = (way: string, data: unknown) => {
     try {
       const message = (typeof data === 'string' ? JSON.parse(data) : data) as Record<string, unknown> | null;
-      if (typeof message?.t === 'string' && kept.test(message.t))
-        log.push({
-          way,
-          id: message.id,
-          replyTo: message.replyTo,
-          t: message.t,
-          payload: structuredClone(message.payload),
-        });
+      if (typeof message?.t !== 'string' || !kept.test(message.t)) return;
+      const entry = {
+        way,
+        id: message.id,
+        replyTo: message.replyTo,
+        t: message.t,
+        payload: structuredClone(message.payload),
+      };
+      /* Where things stand on the screen comes many times a second, and only the last one counts. */
+      if (message.t === 'editor.screen' && screen) Object.assign(screen, entry);
+      else log.push(entry);
+      if (message.t === 'editor.screen') screen ??= entry;
     } catch {
       /* Binary saves and other channels are not the editor's. */
     }
@@ -133,7 +138,7 @@ export function notRestored(log: readonly GameMessage[], command: SetCommand, be
   return doc === undefined || same(old, now) ? undefined : `the game still has ${JSON.stringify(now).slice(0, 80)}`;
 }
 
-type Arena = { phase: string; layout: { enemy: string; data?: Record<string, unknown> }[] };
+type Arena = { phase: string; layout: { enemy: string; position?: number[]; data?: Record<string, unknown> }[] };
 
 /** The fight the game was last asked to play or lay out, unless it refused. */
 export function gameArena(log: readonly GameMessage[], from = 0): { arena?: Arena; refused?: string } {
