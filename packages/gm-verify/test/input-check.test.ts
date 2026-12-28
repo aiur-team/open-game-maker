@@ -144,12 +144,16 @@ describe('a state that answers the controls', () => {
 
   /* Characters that each go somewhere else every 8 seconds, and controls that do nothing: when two coincidences were
      enough, half of the runs passed. */
-  it.each([1, 5, 20])('is not taken in by %d characters that live by themselves', async (count) => {
-    const goals = Array.from({ length: count }, () => 0);
-    const live = (seconds: number, random: () => number) =>
-      goals.forEach((goal, index) => (goals[index] = random() < seconds / 8 ? goal + 1 : goal));
-    expect(await found(() => simulate(live, () => ({ goals }))(() => undefined))).toBeLessThan(7);
-  }, 60_000);
+  it.each([1, 5, 20])(
+    'is not taken in by %d characters that live by themselves',
+    async (count) => {
+      const goals = Array.from({ length: count }, () => 0);
+      const live = (seconds: number, random: () => number) =>
+        goals.forEach((goal, index) => (goals[index] = random() < seconds / 8 ? goal + 1 : goal));
+      expect(await found(() => simulate(live, () => ({ goals }))(() => undefined))).toBeLessThan(7);
+    },
+    60_000,
+  );
 
   /* Real case: a new piece came in the moment of the second press, and a build that plays well failed. The piece runs
      to the wall under a held control, and a new one starts in the middle. */
