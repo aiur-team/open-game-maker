@@ -28,15 +28,8 @@ import { exposeStandardPad } from '../src/qa/standard-pad';
 import { serveStatic } from '../src/server';
 import { sampleGrid } from './game-grid';
 import { waitForGameShown } from './game-shown';
-import {
-  controlSet,
-  heardCount,
-  InputHand,
-  setOnScreen,
-  shownControls,
-  watchControlSet,
-  webkitTouch,
-} from './input-hands';
+import { GameState } from './game-state';
+import { controlSet, InputHand, setOnScreen, shownControls, watchControlSet, webkitTouch } from './input-hands';
 import { openShell } from './open-shell';
 
 const LOAD_MS = 180_000;
@@ -73,8 +66,6 @@ const TRIES = 3;
 const CLOSE_MS = 3_000;
 /** How long play may be gone, with nothing to press, before the round counts as over. */
 const ROUND_OVER_MS = 30_000;
-/** An empty answer that took this long was a timeout, not a game that has no state yet. */
-const SILENT_MS = 5_000;
 
 const [out, planJson] = process.argv.slice(2);
 if (!out || !planJson) throw new Error('missing input check arguments');
@@ -250,61 +241,27 @@ class Player {
     return changedCells(idle, await this.#watch(STAY_MS));
   }
 
-  /** The game's own state as the app's replay has it; undefined when the game reports none. */
-  #state(): Promise<StateSample | undefined> {
-    return this.page.evaluate(async () => {
-      type Replay = { keyframes?: { tick: number; state: unknown }[] } | undefined;
-      const { game } =
-        (window as unknown as { __ogmHost?: { game?: { captureReplay?(): Promise<Replay> } } }).__ogmHost ?? {};
-      const frame = (await game?.captureReplay?.())?.keyframes?.at(-1);
-      return frame && { tick: frame.tick, state: frame.state };
-    });
-  }
-
   /**
    * What a press changed in the game's own state that the game did not change by itself just before: a falling piece
    * changes its row all the time, but its column only for the player. No picture can tell these apart.
    */
-  /** How long the game takes to answer now: a second for one picture, on a busy host. */
-  #lag = 0;
-  /**
-   * Each question a game lets time out costs the whole timeout. Two in a row (asked only in play, after the game is ready,
-   * so not while it loads) mark it silent: it is not asked until it sends the app anything again.
-   */
-  #timeouts = 0;
-  #silentAt?: number;
-  async #timedState(): Promise<StateSample | undefined> {
-    if (this.#silentAt !== undefined) {
-      if ((await heardCount(this.page)) === this.#silentAt) return undefined;
-      this.#silentAt = undefined;
-      this.#timeouts = 0;
-    }
-    const asked = Date.now();
-    const now = await this.#state();
-    const took = Date.now() - asked;
-    this.#timeouts = !now && took >= SILENT_MS ? this.#timeouts + 1 : 0;
-    if (this.#timeouts >= 2) {
-      this.#silentAt = await heardCount(this.page);
-      console.error(
-        `${this.item.id}: the game gave no state twice in ${Math.round(took / 1000)} s; asked again once it speaks`,
-      );
-    }
-    this.#lag = took;
-    return now;
+  #asker?: GameState;
+  get #state(): GameState {
+    return (this.#asker ??= new GameState(this.page, this.item.id));
   }
 
   /** What the game's state did before a press and with it. */
   async #pressSeen(press: (atLeast?: number) => Promise<boolean>): Promise<PressAnswer | undefined> {
     const idle: StateSample[] = [];
     for (let sample = 0; sample < 4; sample += 1) {
-      const now = await this.#timedState();
+      const now = await this.#state.ask();
       if (!now) return undefined;
       idle.push(now);
       await this.page.waitForTimeout(500);
     }
-    if (!(await press(Math.min(this.#lag * 2, SLOWEST_ANSWER_MS)))) return undefined;
-    await this.page.waitForTimeout(Math.max(300, Math.min(this.#lag, SLOWEST_ANSWER_MS)));
-    const after = await this.#timedState();
+    if (!(await press(Math.min(this.#state.lag * 2, SLOWEST_ANSWER_MS)))) return undefined;
+    await this.page.waitForTimeout(Math.max(300, Math.min(this.#state.lag, SLOWEST_ANSWER_MS)));
+    const after = await this.#state.ask();
     return after && pressAnswer(idle, after);
   }
 
