@@ -1,6 +1,7 @@
 import type { AssetLoader } from '@gm/sdk/assets';
 import type Phaser from 'phaser';
-import { describe, expect, it } from 'vitest';
+import { bindLookSprite } from '@gm/sdk/looks/phaser';
+import { describe, expect, it, vi } from 'vitest';
 
 import { DIRECTIONS4, createSpriteActor4, facing4, type Direction4 } from '../src/index.js';
 
@@ -93,7 +94,15 @@ function loader(
 const SINGLE = { frame_w: 48, frame_h: 48, cols: 3, rows: 4 };
 const ROW: Record<Direction4, number> = { down: 0, left: 1, right: 2, up: 3 };
 
+vi.mock('@gm/sdk/looks/phaser', () => ({ bindLookSprite: vi.fn() }));
+
 describe('createSpriteActor4', () => {
+  it('lets the creator recolour the figure by its asset, with no line in the game', async () => {
+    const { scene, sprite } = fakeScene(new Set(['https://game.test/a.png']));
+    await createSpriteActor4(scene, loader(SINGLE), 'a', { fps: 4 });
+    expect(bindLookSprite).toHaveBeenLastCalledWith(sprite, { asset: 'a' });
+  });
+
   it('plays walk as columns 0,1,2,1 on the row of its facing, rows down/left/right/up', async () => {
     const { scene, sprite } = fakeScene(new Set(['https://game.test/a.png']));
     const actor = await createSpriteActor4(scene, loader(SINGLE), 'a', { fps: 4 });

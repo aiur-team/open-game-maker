@@ -92,11 +92,12 @@ it(
   async () => {
     const { requests, rated } = mount();
     const starting = await screen.findByRole('region', { name: 'Starting picks' }, { timeout: 5000 });
-    fireEvent.click(within(starting).getByRole('button', { name: 'Select Knight' }));
+    fireEvent.click(within(starting).getByRole('checkbox', { name: 'Select Knight' }));
     fireEvent.click(screen.getByRole('button', { name: 'Thumbs up on the selection' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply to the selection' }));
     expect(screen.getByRole('status', { name: '1 thumbs up, 0 thumbs down' })).toBeVisible();
     expect(rated).toHaveBeenCalledWith([expect.objectContaining({ id: 'knight' })], 'want', undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Select several' }));
     fireEvent.click(screen.getByRole('button', { name: 'Review Characters' }));
     const dialog = screen.getByRole('dialog', { name: 'Characters' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Thumbs down' }));
@@ -127,7 +128,7 @@ it(
 it('keeps a checked asset selected when an individual review records a dislike', { timeout: 30_000 }, async () => {
   mount();
   const starting = await screen.findByRole('region', { name: 'Starting picks' }, { timeout: 5000 });
-  fireEvent.click(within(starting).getByRole('button', { name: 'Select Knight' }));
+  fireEvent.click(within(starting).getByRole('checkbox', { name: 'Select Knight' }));
   expect(screen.getByRole('group', { name: 'Asset selection' })).toBeVisible();
   fireEvent.click(within(starting).getByRole('button', { name: 'Review Knight' }));
   const dialog = screen.getByRole('dialog', { name: 'Knight' });
@@ -135,8 +136,8 @@ it('keeps a checked asset selected when an individual review records a dislike',
   fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByRole('group', { name: 'Asset selection' })).toBeVisible();
-  const selection = within(starting).getByRole('button', { name: 'Select Knight' });
-  expect(selection).toHaveAttribute('aria-pressed', 'true');
+  const selection = within(starting).getByRole('checkbox', { name: 'Select Knight' });
+  expect(selection).toHaveAttribute('aria-checked', 'true');
   expect(selection).toHaveAttribute('data-vote', 'avoid');
   expect(within(starting).getByRole('button', { name: 'Review Knight, thumbs down' })).toBeVisible();
 });

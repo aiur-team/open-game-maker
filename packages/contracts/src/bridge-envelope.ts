@@ -22,3 +22,7 @@ export function envelope<T extends string, P extends z.ZodType>(t: T, payload: P
     replyTo: messageId.optional(),
   });
 }
+
+/** What a game tells its host of the run (`HostApi.events`). */
+export const gameEventKinds = ['achievement', 'analytics', 'checkpoint', 'gameOption', 'gameOptionSaved'] as const;
+export type GameEventKind = (typeof gameEventKinds)[number];

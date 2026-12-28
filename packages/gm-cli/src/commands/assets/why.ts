@@ -4,6 +4,7 @@ import { cardById, licenseFor, loadIndex } from '@ogm/asset-cards';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { requireAssetsRoot } from '../../context.js';
 import { readLock } from '../../lock.js';
+import { assetFolders } from '../../asset-game-paths.js';
 import { refusalsForUse, type RefusalRule } from '../../rules.js';
 
 function verdict(rule: RefusalRule | undefined): string {
@@ -42,7 +43,7 @@ export const command: GmCommand = {
     }
     const note = licenseFor(card.resolved.license)?.note;
     if (note) ctx.out(`license note: ${note}`);
-    const lock = await readLock(ctx.cwd);
+    const lock = await readLock(assetFolders(ctx.cwd).metadata);
     const draft = refusalsForUse(card, lock, { placeholder: true })[0]?.rule;
     const published = refusalsForUse(card, lock, { placeholder: false })[0]?.rule;
     ctx.out(`use in draft: ${verdict(draft)}`);

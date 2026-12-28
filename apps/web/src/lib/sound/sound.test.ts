@@ -31,6 +31,7 @@ afterEach(() => {
 });
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
+const loadApp = async () => (await import('../title-start')).markAppLoaded();
 
 describe('music prefetch', () => {
   afterEach(() => window.history.replaceState(null, '', '/'));
@@ -50,9 +51,18 @@ describe('music prefetch', () => {
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/art/music/camelot.mp3']);
   });
 
-  it('still prefetches both tracks on the title screen so the first tap plays at once', async () => {
+  it('prefetches both tracks on the title screen, one by one, once the app has loaded', async () => {
     await loadSound();
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/art/music/underground.mp3', '/art/music/camelot.mp3']);
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await loadApp();
+    await vi.waitFor(() =>
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        '/art/music/underground.mp3',
+        '/art/music/camelot.mp3',
+      ]),
+    );
   });
 });
 
@@ -212,6 +222,7 @@ describe('music fallback', () => {
       .mockResolvedValueOnce(new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }))
       .mockResolvedValueOnce(audioResponse());
     const { sound, ctx } = await loadSound();
+    await loadApp();
     await sound.titleReady;
 
     sound.unlock();
@@ -235,6 +246,7 @@ describe('music fallback', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     fetchMock.mockResolvedValue(new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }));
     const { sound, ctx } = await loadSound();
+    await loadApp();
     await sound.titleReady;
 
     sound.unlock();
@@ -407,7 +419,7 @@ describe('editor music', () => {
     sound.set('off', 0);
     sound.set('editor', 0);
     await flush();
-    expect(fetchMock).toHaveBeenCalledWith('/art/music/editor-quasar.mp3');
+    expect(fetchMock).toHaveBeenCalledWith('/art/music/editor-quasar.mp3', expect.anything());
     expect(ctx.sources.at(-1)!.loopStart).toBe(114.95);
     expect(ctx.sources.at(-1)!.loopEnd).toBe(216.99);
     expect(localStorage.getItem('ogm.editorMusic')).toBe('1');
@@ -418,7 +430,7 @@ describe('editor music', () => {
     sound.set('off', 0);
     sound.set('editor', 0);
     await flush();
-    expect(fetchMock).toHaveBeenCalledWith('/art/music/editor-weightlessness.mp3');
+    expect(fetchMock).toHaveBeenCalledWith('/art/music/editor-weightlessness.mp3', expect.anything());
     expect(ctx.gains.at(-1)!.gain.setTargetAtTime).toHaveBeenCalledWith(1.778, expect.anything(), expect.anything());
     expect(localStorage.getItem('ogm.editorMusic')).toBe('2');
     // Returning to a previous choice reloads it instead of retaining every decoded track.

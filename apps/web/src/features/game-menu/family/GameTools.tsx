@@ -22,6 +22,7 @@ import { ActivityTool } from './ActivityTool';
 import { useActivity } from './useActivity';
 import { ForksTool } from './ForksTool';
 import { VersionsTool } from './VersionsTool';
+import { VersionsWindow } from './VersionsWindow';
 import { PreviewsTool } from './PreviewsFold';
 import { usePreviews } from '../../../routes/review/PreviewReviews';
 import './access-tool.css';
@@ -96,7 +97,12 @@ export function GameToolTiles({
   return (
     <div className="mf-tiles">
       {tools.map((tool) => (
-        <GlassMenuItem key={tool} className="mf-tile" onClick={() => (tool === 'assets' ? openAssets() : onOpen(tool))}>
+        <GlassMenuItem
+          key={tool}
+          data-menu-tool={tool}
+          className="mf-tile"
+          onClick={() => (tool === 'assets' ? openAssets() : onOpen(tool))}
+        >
           <span className="mf-tint" style={{ '--k': TOOLS[tool].color } as React.CSSProperties}>
             <Icon name={TOOLS[tool].icon} />
           </span>
@@ -214,20 +220,23 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
         role={user.userId === null ? 'invited' : user.role}
         detail={ROLE_LABELS[user.role]}
         action={
-          <div className="mf-seg">
-            <GlassSegmented
-              label={`${name} access`}
-              tone="info"
-              variant="flat"
-              value={user.access}
-              disabled={pending}
-              options={ACCESS.map((option) => ({
-                ...option,
-                disabled: option.value === 'edit' && user.role === 'player',
-              }))}
-              onValueChange={(access) => update.mutate({ email: user.email, access: access as User['access'] })}
-            />
-          </div>
+          /* An administrator has every right on every game: there is nothing to set. */
+          user.role === 'admin' ? undefined : (
+            <div className="mf-seg">
+              <GlassSegmented
+                label={`${name} access`}
+                tone="info"
+                variant="flat"
+                value={user.access}
+                disabled={pending}
+                options={ACCESS.map((option) => ({
+                  ...option,
+                  disabled: option.value === 'edit' && user.role === 'player',
+                }))}
+                onValueChange={(access) => update.mutate({ email: user.email, access: access as User['access'] })}
+              />
+            </div>
+          )
         }
       />
     );
@@ -296,7 +305,10 @@ export function GameTool({
   return <>{settings}</>;
 }
 
-/** The cog's expansion under a selected game: tiles, then the opened tool with Back, all in place. */
+/**
+ * The cog's expansion under a selected game: tiles, then the opened tool with Back in place. Versions opens in a window
+ * over the list (#3956).
+ */
 export function CogTools({
   game,
   onEscape,
@@ -321,7 +333,7 @@ export function CogTools({
       api<{ imported: boolean }>(`/games/${encodeURIComponent(game.id)}/external-source`, {
         expectedUserId: session?.user.id,
       }),
-    enabled: managementTools && game.canManageAccess === true && game.ownerId === session?.user.id,
+    enabled: managementTools && game.canManageAccess === true,
     retry: false,
   });
   const root = useRef<HTMLDivElement>(null);
@@ -339,8 +351,22 @@ export function CogTools({
   if (managementTools && game.canManageAccess && (source.isError || (source.isSuccess && source.data.imported)))
     tools.push('source');
   const activeTool = tool && tools.includes(tool) ? tool : undefined;
+  const windowWasOpen = useRef(false);
   useEffect(() => {
     if (tool && !activeTool) setTool(undefined);
+    /* The window lies over the list, so neither opening nor closing it scrolls the page. */
+    if (activeTool === 'versions') {
+      windowWasOpen.current = true;
+      return;
+    }
+    if (windowWasOpen.current) {
+      windowWasOpen.current = false;
+      const tile = root.current?.querySelector<HTMLElement>('[data-menu-tool="versions"]');
+      if (tile) {
+        tile.focus({ preventScroll: true });
+        return;
+      }
+    }
     if (activeTool !== 'forks') root.current?.querySelector('button')?.focus({ preventScroll: true });
     root.current?.scrollIntoView?.({ block: 'nearest' });
   }, [tool, activeTool]);
@@ -357,7 +383,7 @@ export function CogTools({
         else onEscape();
       }}
     >
-      {activeTool ? (
+      {activeTool && activeTool !== 'versions' ? (
         <>
           <div className="mf-tool-head">
             <GlassOrb size="sm" aria-label="Back" onClick={() => setTool(undefined)}>
@@ -386,6 +412,11 @@ export function CogTools({
           }
         />
       )}
+      {activeTool === 'versions' ? (
+        <VersionsWindow onClose={() => setTool(undefined)}>
+          <GameTool tool="versions" game={game} previewsOnly={!managementTools} onNavigate={() => setTool(undefined)} />
+        </VersionsWindow>
+      ) : null}
     </div>
   );
 }

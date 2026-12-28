@@ -34,12 +34,12 @@ const catalogue = Object.entries(albums).flatMap(([title, tracks]) =>
   })),
 );
 
-/** Two seconds of silence: a real file, so the browser's own player runs. */
-function wav(): Buffer {
+/** Silence, two seconds unless said: a real file, so the browser's own player runs. */
+function wav(seconds = 2): Buffer {
   const rate = 8_000;
-  const file = Buffer.alloc(44 + rate * 2, 128);
+  const file = Buffer.alloc(44 + rate * seconds, 128);
   file.write('RIFF');
-  file.writeUInt32LE(36 + rate * 2, 4);
+  file.writeUInt32LE(36 + rate * seconds, 4);
   file.write('WAVEfmt ', 8);
   file.writeUInt32LE(16, 16);
   file.writeUInt16LE(1, 20);
@@ -49,7 +49,7 @@ function wav(): Buffer {
   file.writeUInt16LE(1, 32);
   file.writeUInt16LE(8, 34);
   file.write('data', 36);
-  file.writeUInt32LE(rate * 2, 40);
+  file.writeUInt32LE(rate * seconds, 40);
   return file;
 }
 
@@ -77,7 +77,8 @@ const gamePlays = (page: Page, control: string) =>
     const { applies } = (window as unknown as { __fixture: { applies: Applied[] } }).__fixture;
     return applies.at(-1)?.doc.globals[id];
   }, control);
-const button = (where: Locator, name: string | RegExp) => where.getByRole('button', { name });
+const button = (where: Locator, name: string) =>
+  where.getByRole(name.startsWith('Select ') ? 'checkbox' : 'button', { name });
 /** How far the waveform of a row is filled, from 0 to 100. */
 const progress = (row: Locator) =>
   row.locator('clipPath rect').evaluate((played) => Number(played.getAttribute('width')));
@@ -192,3 +193,36 @@ for (const [held, viewport] of [
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 }
+
+/* A browser stops a player that leaves the page, and the panel leaves it on Play. */
+test('a song that runs at Play goes on over the game from the whole file, until Edit', async ({ page }) => {
+  await openSound(page, 'Goblin Cellar');
+  await page.route('**/api/catalog/assets/*dark-whispers*', (route) =>
+    route.fulfill({
+      json: { ...catalogue[0], previews: { source: '/api/catalog/media/whole-dark-whispers.wav' } },
+    }),
+  );
+  /* Long enough to still play when a slow machine gets to Play. */
+  await page.route('**/api/catalog/media/dark-whispers.wav', (route) =>
+    route.fulfill({ contentType: 'audio/wav', body: wav(60) }),
+  );
+  const floors = page.getByRole('region', { name: 'Floors', exact: true });
+  const song = page.locator('body > audio');
+  const mode = (name: string) => page.getByRole('group', { name: 'Mode' }).getByRole('button', { name, exact: true });
+  await button(floors, 'Play Dark Whispers').click();
+  await expect.poll(() => progress(floors.locator('.ab-track').first())).toBeGreaterThan(0);
+
+  await mode('Play').click();
+  await expect(floors).toBeHidden();
+  await expect(song).toHaveAttribute('src', /whole-dark-whispers/u);
+  /* The whole file is two seconds long here, so it has started again by then. */
+  const heard = () => song.evaluate((player: HTMLAudioElement) => (player.paused ? -1 : player.currentTime));
+  await page.waitForTimeout(2_500);
+  const before = await heard();
+  expect(before).toBeGreaterThan(0);
+  await expect.poll(heard).not.toBe(before);
+
+  await mode('Edit').click();
+  await expect(floors).toBeVisible();
+  await expect(song).toHaveCount(0);
+});

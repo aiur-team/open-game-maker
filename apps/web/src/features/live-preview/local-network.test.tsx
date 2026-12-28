@@ -130,6 +130,10 @@ describe('the loading screen', () => {
     expect(screen.getByRole('status')).toHaveTextContent(LOCAL_NETWORK_WORDS.prompt);
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
     expect(loading(container)).not.toHaveClass('is-neutral');
+    /* The picture that says which game it is waits too, so its name stands there until it comes (#3834). */
+    expect(container.querySelector('.game-loading-title')).toHaveTextContent('Blobs');
+    fireEvent.load(container.querySelector('.game-loading-art img')!);
+    expect(container.querySelector('.game-loading-title')).toBeNull();
     await answer('granted');
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -179,7 +183,7 @@ describe('the screen with Try again', () => {
 
   it('shows the way back after Block, and starts the game by itself once it is taken', async () => {
     world.state = 'denied';
-    render(<PlayFailure code="owned-data-frame" onRetry={start} />);
+    render(<PlayFailure game={{ title: '' }} code="owned-data-frame" onRetry={start} />);
     await pass(10);
     expect(screen.getByRole('alert')).toHaveTextContent(`The game could not load.${LOCAL_NETWORK_WORDS.denied}`);
     expect(start).not.toHaveBeenCalled();
@@ -190,7 +194,7 @@ describe('the screen with Try again', () => {
 
   it('keeps the button for everybody who would rather press it', async () => {
     world.state = 'denied';
-    render(<PlayFailure code="owned-data-frame" onRetry={start} />);
+    render(<PlayFailure game={{ title: '' }} code="owned-data-frame" onRetry={start} />);
     await pass(10);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(start).toHaveBeenCalledTimes(1);
@@ -201,7 +205,7 @@ describe('the screen with Try again', () => {
     ['a game this device can’t run', 'runtime-unsupported', { address: 'local', server: 'on', state: 'denied' }],
   ])('says nothing new about %s, and never starts by itself', async (_case, code, now) => {
     world = now;
-    render(<PlayFailure code={code} onRetry={start} />);
+    render(<PlayFailure game={{ title: '' }} code={code} onRetry={start} />);
     await pass(60_000);
     expect(screen.getByRole('alert')).not.toHaveTextContent('local network');
     expect(start).not.toHaveBeenCalled();

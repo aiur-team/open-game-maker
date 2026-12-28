@@ -22,7 +22,8 @@ export function UpdateIndicator({
   initialResult?: PublishedCapability;
   onError?(error: unknown): void;
   onPublishedRelease?(release: PublishedRelease | undefined): void;
-  onUpdate(): void;
+  /** Left out in a room: it keeps its own build until it ends (#4206), so the page offers no update there (#4303). */
+  onUpdate?(): void;
 }) {
   const etagRef = useRef<string | undefined>(undefined);
   const baselineBuildRef = useRef<string | undefined>(undefined);
@@ -74,7 +75,7 @@ export function UpdateIndicator({
     };
   }, [onError, poll, apply]);
 
-  return updateBuildId !== undefined && updateBuildId !== currentBuildId ? (
+  return onUpdate && updateBuildId !== undefined && updateBuildId !== currentBuildId ? (
     <GlassButton tone="go" className="update-indicator" onClick={onUpdate}>
       Update available
     </GlassButton>

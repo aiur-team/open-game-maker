@@ -2,12 +2,16 @@ import { readFile, stat } from 'node:fs/promises';
 
 export type BlocklistLoader = { load(): Promise<ReadonlySet<string> | null> };
 
+/** The hash of a file with no bytes. Older lists hold it when a pack has one, and it would match every `.gitkeep`. */
+const EMPTY_FILE = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+
 export function parseBlocklist(content: string): Set<string> {
   const hashes = new Set<string>();
   for (const line of content.split(/\r?\n/u)) {
     const hash = /^([0-9a-f]{64})(?:\s|$)/iu.exec(line.trim())?.[1];
     if (hash !== undefined) hashes.add(hash.toLocaleLowerCase());
   }
+  hashes.delete(EMPTY_FILE);
   return hashes;
 }
 

@@ -1,8 +1,8 @@
-// Browser entry for lineup.mjs: renders one isometric map through the real SmallScaleInt adapter in Phaser, then
-// places extra set pieces with the adapter's own projection and depth rule, the way a game scene would.
+// Browser entry for lineup.mjs: renders one isometric map with the SDK's isometric grid in Phaser, then
+// places extra set pieces with the grid's own projection and depth rule, the way a game scene would.
 import Phaser from 'phaser';
-import type { AssetLoader } from '@gm/sdk/assets';
-import { IsoMap, isoToWorld, type Layer, type TiledIsoMap } from '../../../packages/pack-adapters/smallscaleint/src/index.js';
+import type { AssetLoader } from '../../../packages/sdk/src/assets/index.js';
+import { IsoMap, isoToWorld, type Layer, type TiledIsoMap } from '../../../packages/sdk/src/iso/index.js';
 
 interface Resolved {
   url: string;

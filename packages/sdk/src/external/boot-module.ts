@@ -1,8 +1,12 @@
 import type { GameInstance, GameModule, HostApi, SaveData } from '@ogm/contracts';
 import { RuntimeImpl } from '../core/runtime.js';
+import type { ExternalGameInstance } from './boot.js';
 import type { ExternalSession } from './boot-session.js';
 
-type Editor<D> = GameInstance<D, unknown>;
+type Editor<D> = ExternalGameInstance<D>;
+
+/** A restore this game cannot take now or at all, not a save it refused (OGM #4302). */
+const unsupported = (message: string) => Object.assign(new Error(message), { code: 'save_unsupported' });
 
 function holdUnsafe<D>(session: ExternalSession<D>) {
   session.unsafe = true;
@@ -37,7 +41,7 @@ function editorHooks<D>(session: ExternalSession<D>, editor: Editor<D> | undefin
       if (!compensating) requireIdle();
       try {
         const result = editor.applyDesign(next, patches);
-        if (!session.started) session.lastSave = editor.serialize();
+        if (!session.started && editor.serialize) session.lastSave = editor.serialize();
         return result;
       } catch (error) {
         failedEdit = true;
@@ -49,20 +53,20 @@ function editorHooks<D>(session: ExternalSession<D>, editor: Editor<D> | undefin
           editorAction: (id: string) => {
             requireIdle();
             editor.editorAction!(id);
-            if (!session.started) session.lastSave = editor.serialize();
+            if (!session.started && editor.serialize) session.lastSave = editor.serialize();
           },
         }
       : {}),
     serialize: () =>
-      editor && !session.saveWorking
+      editor?.serialize && !session.saveWorking
         ? editor.serialize()
         : (session.lastSave ?? { saveSchemaVersion: 1, data: session.probeState() }),
     restore(snapshot: SaveData<unknown>) {
       const undoingFailedEdit = failedEdit;
       failedEdit = false;
       if (session.saveWorking || (session.nativeWorkPending && !undoingFailedEdit))
-        throw new Error('The game cannot restore while a save operation is in progress');
-      if (!editor) throw new Error('External snapshots are not supported by this adapter');
+        throw unsupported('The game cannot restore while a save operation is in progress');
+      if (!editor?.restore) throw unsupported('External snapshots are not supported by this adapter');
       try {
         if (session.save?.canRollback?.(snapshot) === false) throw new Error('The previous save cannot be restored');
         editor.restore(snapshot);
@@ -106,7 +110,7 @@ function saveHooks<D>(session: ExternalSession<D>, editor: Editor<D> | undefined
       if (session.started && !save.allowRunningRestore)
         throw new Error('Restart the imported game to restore this save');
       const next = structuredClone(snapshot);
-      const previous = editor?.serialize();
+      const previous = editor?.serialize?.();
       let restored = false;
       const clockWasRunning = !!session.runtime && !session.runtime.clock.paused;
       session.saveWorking = true;
@@ -121,7 +125,7 @@ function saveHooks<D>(session: ExternalSession<D>, editor: Editor<D> | undefined
         await save.restore(next);
         if (session.disposed) throw new DOMException('External game disposed during save restore', 'AbortError');
         restored = true;
-        editor?.restore(next);
+        editor?.restore?.(next);
         session.lastSave = next;
       } catch (error) {
         if (!session.disposed && restored && previous) {
@@ -130,7 +134,7 @@ function saveHooks<D>(session: ExternalSession<D>, editor: Editor<D> | undefined
               throw new Error('The previous save cannot be restored', { cause: error });
             await save.restore(previous);
             if (session.disposed) throw new DOMException('External game disposed during save rollback', 'AbortError');
-            editor?.restore(previous);
+            editor?.restore?.(previous);
           } catch {
             session.unsafe = true;
           }
@@ -219,7 +223,7 @@ function instance<D>(session: ExternalSession<D>, editor: Editor<D> | undefined)
   };
 }
 
-async function mount<D>(session: ExternalSession<D>, host: HostApi, design: D): Promise<Editor<D>> {
+async function mount<D>(session: ExternalSession<D>, host: HostApi, design: D): Promise<GameInstance<D, unknown>> {
   const { adapter } = session;
   const restoreReaders = adapter.input.disableNativeReaders();
   const stopSettings = host.settings.onChange((settings) => {

@@ -104,7 +104,10 @@ export type BlocklistStats = {
   out: string;
 };
 
-/** Build the feed: one `sha256  bytes  path` line per byte of every `redistribution: none` collection. */
+/**
+ * Build the feed: one `sha256  bytes  path` line per file of every `redistribution: none` collection. Files of 0 bytes
+ * are left out: they hold nothing to protect, and their shared hash would block every empty placeholder in a game.
+ */
 export async function buildBlocklist(
   ctx: GmContext,
   root: string,
@@ -129,6 +132,7 @@ export async function buildBlocklist(
   const stats = { files: 0, hashed: 0, cached: 0, manifest_lines: 0 };
 
   const hashOne = async (abs: string, rel: string, size: number, mtimeMs: number): Promise<void> => {
+    if (size === 0) return;
     const hit = oldCache[rel];
     let sha: string;
     if (hit && hit.size === size && hit.mtimeMs === mtimeMs) {
@@ -174,7 +178,7 @@ export async function buildBlocklist(
       const prefix = `manifest/${slugOf(collection.id)}/`;
       for (const line of text.split('\n')) {
         const match = LINE.exec(line);
-        if (!match) continue;
+        if (!match || Number(match[2]) === 0) continue;
         lines.push(formatLine(match[1], Number(match[2]), `${prefix}${match[3]}`));
         stats.manifest_lines += 1;
       }

@@ -8,6 +8,24 @@ const iconsAndChips = `
     .chip button { background: none; color: var(--ogm-ink-muted); }
 `;
 
+/** The buttons' motion. Send fades in at its full size and place, so a tap just after a paste or the first letter
+ * lands on it. The board's `.vx` (chat.css) grows Send from width 0; that sliver took such taps beside it (#4245). */
+const motion = `
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background 200ms, box-shadow 200ms; }
+  .cancel svg { animation: voice-close-icon 250ms ease; }
+  .voice:not([hidden]) { animation: voice-control-enter 250ms ease; }
+  .send { animation: send-enter 250ms ease; }
+  .send svg { animation: send-icon-enter 250ms ease; }
+  @keyframes voice-close-icon { from { transform: none; } }
+  @keyframes voice-control-enter {
+    from { width: 0; margin-inline-start: -8px; opacity: 0; transform: scale(0.5); }
+  }
+  @keyframes send-enter { from { opacity: 0; } }
+  @keyframes send-icon-enter { from { transform: scale(0.5); } }
+}
+`;
+
 /** Layout overrides for the pinned upstream composer's shadow DOM. */
 export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean) {
   return `
@@ -95,15 +113,7 @@ export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean
       transition: none;
     }
     .mic, .voice { animation: none; }
-    @media (prefers-reduced-motion: no-preference) {
-      button { transition: background 200ms, box-shadow 200ms; }
-      .cancel svg { animation: voice-close-icon 250ms ease; }
-      .voice:not([hidden]), .send { animation: voice-control-enter 250ms ease; }
-      @keyframes voice-close-icon { from { transform: none; } }
-      @keyframes voice-control-enter {
-        from { width: 0; margin-inline-start: -8px; opacity: 0; transform: scale(0.5); }
-      }
-    }
+    ${motion}
     ${draftOnly ? '.send { display: none !important; }' : '.stop { display: none; }'}
     ${draftOnly ? '.attach { display: none !important; }' : ''}
   `;

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { loadEnv } from '@ogm/config';
 
-import { CommandError, EXIT, UsageError, type GmContext } from './command.js';
+import { EXIT, isExpected, UsageError, type GmContext } from './command.js';
 import { findAssetsRoot } from './context.js';
 import { makeEmitter } from './events.js';
 import { parseFlags } from './flags.js';
@@ -135,7 +135,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     };
     return await command.run(ctx, args, flags);
   } catch (error) {
-    if (error instanceof UsageError || error instanceof CommandError) {
+    if (isExpected(error)) {
       err(error.message);
       return error instanceof UsageError ? EXIT.usage : EXIT.failed;
     }

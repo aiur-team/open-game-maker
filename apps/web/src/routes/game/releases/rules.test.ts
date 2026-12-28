@@ -3,6 +3,26 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../../lib/api/client';
 import { changelogFromText, changelogText, musicText, releaseErrorMessage } from './rules';
 
+it('shows a change once when the summary only repeats it, and publishes the same list', () => {
+  const original = {
+    summary: 'Hearts: 3 → 5',
+    items: [
+      { kind: 'change' as const, txId: 'tx_1', text: 'Hearts: 3 → 5' },
+      { kind: 'change' as const, txId: 'tx_2', text: 'Bats: 0 → 2' },
+    ],
+  };
+  expect(changelogText(original)).toBe('Hearts: 3 → 5\n\nBats: 0 → 2');
+  expect(changelogFromText(changelogText(original), original)).toEqual(original);
+  expect(changelogFromText('More hearts\n\nBats: 0 → 2', original)).toEqual({
+    summary: 'More hearts',
+    items: [{ ...original.items[0], text: 'More hearts' }, original.items[1]],
+  });
+  expect(changelogFromText(`Easier\n\n${changelogText(original)}`, original)).toEqual({
+    summary: 'Easier',
+    items: original.items,
+  });
+});
+
 describe('release rules', () => {
   it('assembles the server changelog into one editable public value', () => {
     expect(
@@ -72,6 +92,21 @@ describe('release rules', () => {
       'tag must advance',
     );
     expect(releaseErrorMessage(new ApiError(409, { error: 'release_notes_stale' }))).toContain('Rebuild');
+    for (const code of ['design_superseded', 'build_superseded', 'commit_unavailable', 'release_check_required'])
+      expect(releaseErrorMessage(new ApiError(409, { error: code }))).toMatch(/^[A-Z][^{}_]+\.$/u);
+    const verdict = { allowed: false, reasons: [{ code: 'denylist', detail: 'game changed since the build' }] };
+    expect(releaseErrorMessage(new ApiError(403, { verdict }))).toBe(
+      'The game has changed since this version was built. Your changes go live with the next one.',
+    );
+    const refused = { allowed: false, reasons: ['asset inventory manifest is missing', 'no licence', 'no licence'] };
+    const body = { verdict: { ...refused, reasons: refused.reasons.map((detail) => ({ code: 'rights', detail })) } };
+    expect(releaseErrorMessage(new ApiError(403, body))).toBe(
+      'This version can’t go live: asset inventory manifest is missing, and 1 more.',
+    );
+    expect(releaseErrorMessage(new ApiError(422, { rights: [{ detail: 'boss.glb may not be shared' }] }))).toBe(
+      'This version can’t go live: boss.glb may not be shared.',
+    );
+    expect(releaseErrorMessage(new ApiError(500, { strange: [1] }), 'Rollback failed')).toBe('Rollback failed');
     expect(releaseErrorMessage(new ApiError(422, 'asset boss.glb is not publishable'))).toBe(
       'asset boss.glb is not publishable',
     );

@@ -55,6 +55,12 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     kind: 'int',
     doc: 'answered chat turns per user per 24 hours, except the instance owner and admins (default 200)',
   },
+  {
+    name: 'OGM_GAME_CONVERSATION_CHANGES',
+    unit: 'api',
+    kind: 'string',
+    doc: "the editor's chat changes declared settings at once when on (default off)",
+  },
   { name: 'OGM_WORK_RUNNER', unit: 'api', kind: 'string', doc: 'github (label queue, default) or aiur dispatch' },
   {
     name: 'OGM_RUN_LOGS_DIR',

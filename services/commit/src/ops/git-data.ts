@@ -10,6 +10,8 @@ export async function createTreeFromFiles(
   files: ContentFile[],
   baseTree?: string,
 ): Promise<string> {
+  // Nothing differs from the base, such as a value set back to what is there already.
+  if (files.length === 0 && baseTree !== undefined) return baseTree;
   const tree = files.map((file) => ({
     path: normalizeCommitPath(file.path),
     mode: file.mode ?? '100644',

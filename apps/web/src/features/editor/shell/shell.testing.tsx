@@ -115,6 +115,7 @@ export function renderEditor({
     redo: vi.fn(),
     receive: vi.fn(),
     loseLease: vi.fn(),
+    resume: vi.fn(),
     leave: vi.fn(),
     setSelection: vi.fn(),
     setTool: (tool) => set({ tool }),

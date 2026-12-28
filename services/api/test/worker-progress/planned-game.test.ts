@@ -371,7 +371,9 @@ describe('both screens while GitHub is slow or failing', () => {
   });
 
   it('keeps a step it cannot read, and counts nothing it does not know', async () => {
-    const { get, read } = await setup([...PLANNED, NEXT]);
+    const { get, read, deps } = await setup([...PLANNED, NEXT]);
+    const log = vi.fn();
+    deps.log = log;
     const facts = read.getMockImplementation()!;
     read.mockImplementation(async (ref) => {
       if (ref.issue === 62) throw new Error('GitHub 502');
@@ -386,6 +388,11 @@ describe('both screens while GitHub is slow or failing', () => {
     ]);
     // The unread step may well be done, so "0% complete, 2 open" would be a guess.
     expect(parsed.document.progress).toMatchObject({ total: 2, done: null, open: null, percent: null });
+    // The app shows N/A for it. The log says which step and why, once.
+    await get('/build-order/plan');
+    expect(log.mock.calls.flat().filter(({ event }) => event === 'game_plan_incomplete')).toEqual([
+      { event: 'game_plan_incomplete', gameId: ids.game, work: { 62: 'Error' } },
+    ]);
   });
 
   it('names a finished step without waiting for the list of everything that ever closed', async () => {

@@ -158,10 +158,7 @@ function hitsPlatform(
 }
 
 function playerById(state: SimulationState, id: string) {
-  for (const player of state.players.values()) {
-    if (player.id === id) return player;
-  }
-  return undefined;
+  return [...state.players.values()].find((player) => player.id === id);
 }
 
 export const game: GameModule<PlatformDesign, PlatformSave> = {
@@ -175,7 +172,8 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
         gameplay: {
           layout: 'stick',
           stick: 'move',
-          buttons: [{ action: 'jump', icon: 'jump', label: 'Jump', behavior: 'tap' }],
+          buttonLayout: 'diamond',
+          buttons: [{ action: 'jump', icon: 'jump', label: 'Jump', behavior: 'tap', slot: 'bottom' }],
         },
       },
     },

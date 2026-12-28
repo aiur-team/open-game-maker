@@ -75,10 +75,10 @@
 }
 
 /* The game screen covers the studio glows while a game is open. Left drifting, they kept a software compositor
-   drawing every frame and starved the page under CPU load (issue 3351). */
-.app-chrome.is-game-playing > .studio-backdrop .glow-backdrop span {
-  animation-play-state: paused;
-  will-change: auto;
+   drawing every frame and starved the page under CPU load (issue 3351). Paused, Chromium still kept them as five
+   screen-sized layers under every game frame (issue 4312), so the covered backdrop leaves the page instead. */
+.app-chrome.is-game-playing > .studio-backdrop {
+  display: none;
 }
 
 @keyframes glow-drift {

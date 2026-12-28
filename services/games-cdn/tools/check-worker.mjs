@@ -63,7 +63,9 @@ export async function checkWorker({ origin, secret, appOrigin, builds = [], fetc
     const page = listed['index.html?frameObserver=2']?.key;
     const runtime = listed['__ogm_frame_runtime.js']?.key;
     if (!page || !runtime) throw new Error(`${root}files.json names no first page or no runtime`);
-    for (const key of [page, runtime]) {
+    // The Worker's own observer (#4535) answers for every build that names one.
+    const observer = listed['__ogm_frame_observer_v2.js']?.key;
+    for (const key of [page, runtime, observer].filter(Boolean)) {
       const file = await get(`${root}${key}`, token);
       const cache = file.headers.get('cache-control') ?? '';
       if (file.status !== 200 || !cache.startsWith('private, max-age=31536000, immutable'))

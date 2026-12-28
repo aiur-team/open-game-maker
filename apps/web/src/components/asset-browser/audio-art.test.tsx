@@ -29,6 +29,7 @@ it('gives an album, its tracks and its row in the filter the same picture', { ti
 it('keeps the picture of an album that is rated as one thing', { timeout: 30_000 }, async () => {
   stubCatalogue(packAssets('Beats', 'music', 501));
   openStep('audio', 'music', 'chiptune');
+  await press('Select several');
   await press('Rate all of Beats');
   const review = within(screen.getByRole('dialog', { name: 'Beats' }));
   fireEvent.click(review.getByRole('button', { name: 'Thumbs up' }));

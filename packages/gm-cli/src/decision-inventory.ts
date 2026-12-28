@@ -5,7 +5,7 @@ import { CreatorDecision, DecisionInventory, type DecisionInventory as Inventory
 import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 
 import { CommandError, UsageError } from './command.js';
-import { AmbiguousGameError, gameDir, hasRootGame, workspaceRoot } from './outbox.js';
+import { AmbiguousGameError, gameDir, gameMetadataDir, hasRootGame, workspaceRoot } from './outbox.js';
 import { previewGame } from './preview-game.js';
 
 /** A standalone worker's checkout name can be a ticket number. Its preview claim supplies the local inventory slug. */
@@ -32,12 +32,13 @@ export function inventoryGameSlug(root: string, game: string): string {
   return basename(game);
 }
 
-export function inventoryPath(cwd: string): { file: string; slug: string; rootGame: boolean } {
+/** `folder` holds the game's own review files and ledgers. */
+export function inventoryPath(cwd: string): { file: string; folder: string; slug: string; rootGame: boolean } {
   const root = workspaceRoot(cwd);
   const game = gameDir(cwd, root);
   const slug = inventoryGameSlug(root, game);
   const rootGame = game === root;
-  return { file: inventoryFile(root, slug, rootGame), slug, rootGame };
+  return { file: inventoryFile(root, slug, rootGame), folder: gameMetadataDir(cwd, root), slug, rootGame };
 }
 
 /** A game's inventory paths relative to the instance root, in resolution order: game-local first, then the root. */

@@ -9,7 +9,7 @@
  * Nodes made by a context's create*() methods are mirrored; anything the host cannot rebuild (script processors,
  * worklets, media elements) passes its input through or stays silent. Without the query parameter it does nothing.
  */
-export const AUDIO_OUTPUT_FILE = '__ogm_audio_output_v3.js';
+export const AUDIO_OUTPUT_FILE = '__ogm_audio_output_v4.js';
 
 export const AUDIO_OUTPUT = `(() => {
   const Ctx = window.AudioContext;
@@ -28,6 +28,9 @@ export const AUDIO_OUTPUT = `(() => {
   const ids = new WeakMap();
   const objects = new Map();
   const params = new WeakMap();
+  /* WebKit drops a param's object when nothing holds it, and the next node.gain is a new one that params does not know:
+     every later volume change was lost. So each node holds its own. */
+  const held = new WeakMap();
   const buffers = new WeakMap();
   const encoded = new WeakMap();
   const contexts = new Map();
@@ -85,10 +88,19 @@ export const AUDIO_OUTPUT = `(() => {
   const register = (node, method, args) => {
     const id = nextId++;
     ids.set(node, id);
-    if (Scheduled ? node instanceof Scheduled : typeof node.start === 'function') objects.set(id, new WeakRef(node));
+    if (Scheduled ? node instanceof Scheduled : typeof node.start === 'function') {
+      objects.set(id, new WeakRef(node));
+      /* The frame's own context can run (Chromium after a tap) and end a sound on its own clock, before the host plays
+         it; a game that disconnects in onended then cut the host's copy. Only the host's report counts. */
+      node.addEventListener('ended', (event) => { if (event.isTrusted) event.stopImmediatePropagation(); }, true);
+    }
     freed && freed.register(node, id);
     send(['node', id, contextId(node.context).id, method, args]);
-    for (const name of paramNames(node)) params.set(node[name], [id, name]);
+    held.set(node, paramNames(node).map((name) => {
+      const param = node[name];
+      params.set(param, [id, name]);
+      return param;
+    }));
     return id;
   };
   const clone = (value) => {
@@ -205,8 +217,15 @@ export const AUDIO_OUTPUT = `(() => {
       const descriptor = Object.getOwnPropertyDescriptor(proto, name);
       if (!descriptor || !descriptor.set || /^on/.test(name)) continue;
       Object.defineProperty(proto, name, { ...descriptor, set(value) {
-        descriptor.set.call(this, value);
-        try { if (ids.has(this)) send(['set', ids.get(this), name, clone(value)]); } catch {}
+        /* A piece of streamed music plays once, and only in the app: this node gets a silent one, and nobody asks for
+           the piece again. */
+        const once = name === 'buffer' && value && value.ogmPlaysOnce === true && ids.has(this);
+        descriptor.set.call(this, once ? this.context.createBuffer(1, 1, value.sampleRate) : value);
+        try {
+          /* once: the host plays a late piece from where the clock has reached, so it meets the next one exactly. */
+          if (ids.has(this)) send(['set', ids.get(this), name, once ? { ...clone(value), once: true } : clone(value)]);
+          if (once) send(['free', bufferId(value)]);
+        } catch {}
       } });
     }
   }

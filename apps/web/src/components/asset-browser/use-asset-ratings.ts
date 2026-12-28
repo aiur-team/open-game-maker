@@ -46,6 +46,8 @@ type Options = {
   approved?: BrowserAllowed;
   dislikes: ReadonlyMap<string, NonNullable<AllowlistResult['dislikes']>[number]>;
   onNotice(text: string): void;
+  /** The game has these, or can never have them. */
+  onSaved?(ids: readonly string[]): void;
 };
 
 /** The app once saved this as the note of every thumbs-down that had none. */
@@ -151,6 +153,8 @@ export function useAssetRatings(options: Options) {
     list: goesTo === 'none' ? undefined : list,
     totals: { ...countVotes(rated.map(({ vote }) => vote)), notes: rated.filter(({ note }) => note).length },
     queue,
+    /** Whether the game still has to save this one. */
+    waits: ({ id }: AssetBrowserItem) => goesTo === 'game' && local.isPending(id),
     /** Whether saving one of these failed, so that applying the thumb again is what comes next. */
     unsaved: (items: readonly AssetBrowserItem[]) =>
       goesTo === 'game' && local.failed && items.some(({ id }) => local.reviews[id]?.pending),

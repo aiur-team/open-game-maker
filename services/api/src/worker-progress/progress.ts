@@ -1,7 +1,10 @@
 export type WorkerProgress = {
   percent: number | null;
   etaSeconds: number | null;
-  source: 'daemon' | 'workpad' | 'unknown';
+  /** `report` is the agent's own; `unknown` when nobody has reported one, `failed` when it could not be read. */
+  source: 'daemon' | 'report' | 'workpad' | 'unknown' | 'failed';
+  /** The agent's last report is over 30 minutes old (#3934). */
+  old?: boolean;
 };
 
 // Progress check-ins are an agent's estimate of its phase, not a rate from which a remaining duration can be

@@ -126,7 +126,7 @@ describe('UI library catalogue', () => {
     const review = within(screen.getByRole('dialog', { name: 'Character human' }));
     fireEvent.click(await review.findByRole('button', { name: /^Attack melee left/ }));
     fireEvent.click(review.getByRole('button', { name: 'Done' }));
-    expect(slot.getByRole('button', { name: 'Select Character human' })).toHaveAttribute('aria-pressed', 'true');
+    expect(slot.getByRole('checkbox', { name: 'Select Character human' })).toHaveAttribute('aria-checked', 'true');
     expect(slot.getByRole('button', { name: 'Use for Attack' })).toBeEnabled();
   });
 }, 30_000); // One cold render of the whole library can pass 5 seconds on a badly loaded machine (#3816).

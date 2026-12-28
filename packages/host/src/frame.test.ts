@@ -146,7 +146,7 @@ describe('createGameFrame', () => {
     expect(config.params?.get('scenario')).toBe('slow');
     expect(config.params?.get('frameObserver')).toBe('2');
     expect(config.params?.toString()).not.toMatch(/draftgrant|secret/iu);
-    config.onProgress?.();
+    config.onProgress?.(0.4);
     expect(progress).toHaveBeenCalledOnce();
     frame.iframe.dispatchEvent(new Event('load'));
     frame.iframe.dispatchEvent(new Event('load'));

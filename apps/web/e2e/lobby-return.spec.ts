@@ -20,6 +20,7 @@ import {
   withRoom,
 } from './support/room-players';
 import { setHidden } from './support/visibility';
+import { GAMES_PAGE } from './support/games-page';
 
 /*
  * A host opens a room on his phone, sends the invitation from another app and comes back two minutes later. By then the
@@ -38,7 +39,10 @@ test('two players who were each away for two minutes start their match from the 
       openPlayer(browser, baseURL, harness, room, 'owner'),
       openPlayer(browser, baseURL, harness, room, 'friend'),
     ]);
-    for (const { page } of [host, friend]) await page.goto('/join/invite-1?test');
+    // The seats go in the order of arrival, whichever page loads faster.
+    await host.page.goto('/join/invite-1?test');
+    await expect.poll(() => seated(room)[0], { timeout: 60_000 }).toBe('owner');
+    await friend.page.goto('/join/invite-1?test');
     for (const { page } of [host, friend]) await expect(playersIn(page)).toHaveCount(2, { timeout: 60_000 });
 
     await lookAway(host, room);
@@ -108,7 +112,7 @@ test('a game with its own lobby gets both players back, by the open page and by 
     await startMatch(room, [host.page, code]);
 
     // The friend looks away once more and misses the end of this match. The next one has to run for him, too.
-    await lookAway({ ...friend, page: code }, room);
+    await lookAway({ ...friend, page: code }, room, [host.page]);
     await inGame(host.page, ({ net }) => net.requestEnd());
     await expect.poll(() => room.state.epoch).toBe('');
     await comeBack({ ...friend, page: code }, room);
@@ -134,31 +138,33 @@ test('a player who drops out of a match gets his seat back in time, and the othe
       await startMatch(room, [host.page, friend.page]);
       for (const { page } of [host, friend]) await playsOn(page);
 
-      // Only his network breaks. The match stands still, and the host looks into the menu.
+      // Only his network breaks. The match stands still, and the host is asked whether to go on without him.
       friend.line.cut();
       await expect.poll(() => room.state.pausedAt).not.toBe(0);
       await expect(friend.page.getByText('Reconnecting…')).toBeVisible();
       const leave = host.page.getByRole('button', { name: 'Leave game' });
-      await menuOf(host.page).click();
+      await expect(host.page.getByText('Go on without friend?')).toBeVisible();
       await leave.click({ trial: true });
       friend.line.restore();
       await expect.poll(() => room.state.pausedAt).toBe(0);
       expect(seated(room)).toEqual(['owner', 'friend']);
-      await host.page.getByRole('button', { name: 'Resume' }).click();
+      // Nobody presses Resume.
       for (const { page } of [host, friend]) await playsOn(page);
 
       // Then he switches to another app. His game stops at once, short of the tick at which all the others stop.
       await sleep(friend, room);
-      await comeBack(friend, room);
+      friend.line.restore();
+      await setHidden(friend.page, false);
+      await expect.poll(() => room.state.matchPausedBy).toBe('');
       expect(seated(room)).toEqual(['owner', 'friend']);
       for (const { page } of [host, friend]) await playsOn(page);
 
-      // He does it again. The host sees who paused, and leaves.
+      // He does it again. The host sees who is missing, and leaves.
       await setHidden(friend.page, true);
-      for (const { page } of [host, friend]) await expect(page.getByText('Paused by friend')).toBeVisible();
+      await expect(host.page.getByText('Go on without friend?')).toBeVisible();
       friend.line.cut();
       await leave.click();
-      await expect(host.page).toHaveURL(/\/all$/u);
+      await expect(host.page).toHaveURL(GAMES_PAGE);
       await expect.poll(() => seated(room)[0]).toBe('');
 
       // The friend finds the pause menu, which tells him what the room says under it.
@@ -169,7 +175,7 @@ test('a player who drops out of a match gets his seat back in time, and the othe
       friend.line.restore();
       await expect(menu.getByText('Room ended')).toBeVisible();
       await menu.getByRole('button', { name: 'Leave game' }).click();
-      await expect(friend.page).toHaveURL(/\/all$/u);
+      await expect(friend.page).toHaveURL(GAMES_PAGE);
     },
     { seatReconnectSec: 6 },
   );

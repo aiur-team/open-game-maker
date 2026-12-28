@@ -40,6 +40,15 @@ describe('per-game text size', () => {
     expect(result.current[0].textScale).toBe(1.25);
   });
 
+  it('follows a change made in another menu of the same page', () => {
+    const { result: other } = renderHook(() => useGameSettings('goblin-cellar'));
+    const { result: menu } = renderHook(() => useGameSettings('blobs'));
+    const { result } = renderHook(() => useGameSettings('blobs'));
+    act(() => menu.current[1]({ textScale: 1.75, reduceMotion: true }));
+    expect(result.current[0]).toMatchObject({ textScale: 1.75, reduceMotion: true });
+    expect(other.current[0]).toMatchObject({ textScale: 1, reduceMotion: true });
+  });
+
   it('ignores a stored value outside the slider range', () => {
     localStorage.setItem('ogm.game-text-scale.blobs', '9');
     expect(loadGameSettings('blobs').textScale).toBe(1);

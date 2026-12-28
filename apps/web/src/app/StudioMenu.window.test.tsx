@@ -140,6 +140,35 @@ it('puts a task that is picked in the menu in the place of the one under it', as
   expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
 });
 
+// The editor keeps a task's chat in its panel: that chat, and the Menu in it, is still there when the menu has closed.
+it('leaves the keyboard to the Executor chat that Ask opens, and gets it back', async () => {
+  vi.stubGlobal('fetch', async (input: unknown) => {
+    const { pathname, search } = new URL(String(input), location.origin);
+    const path = pathname.replace('/api/v1', '');
+    if (path === '/me') return Response.json({ user: { id: 'owner' }, capability: 'creator', commandOwner: true });
+    if (path === '/me/executor/thread/messages') return Response.json({ messages: [], queued: [], next_after: 0 });
+    return Response.json(answers[path + search] ?? {});
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/g/g_own?mode=edit']}>
+        <GameMenuProvider>
+          <StudioMenu />
+          <WindowMenuLink count={0} />
+        </GameMenuProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const link = screen.getByRole('link', { name: /^Menu/ });
+  fireEvent.click(link);
+  fireEvent.click(await screen.findByRole('button', { name: 'Ask' }));
+  const close = await screen.findByRole('button', { name: 'Close' });
+  expect(close).toHaveFocus();
+  fireEvent.keyDown(close, { key: 'Escape' });
+  expect(close).not.toBeInTheDocument();
+  expect(link).toHaveFocus();
+});
+
 it('stays a link to the requests on a screen without the menu', () => {
   render(<WindowMenuLink count={2} />);
   const link = screen.getByRole('link', { name: 'Menu, 2 requests' });

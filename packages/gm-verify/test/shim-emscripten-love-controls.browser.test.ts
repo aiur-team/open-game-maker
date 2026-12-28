@@ -246,3 +246,23 @@ test('leaves the sound off when the player has never tapped the page, whatever t
     await page.close();
   }
 });
+
+test('passes the tap of a second finger on the area of a steering stick to the game', async () => {
+  const player = await Player.open('stick', true);
+  try {
+    const first = await player.on(30, 110, 1);
+    const stick = { ...first, x: first.x + 60 };
+    await player.touches('touchStart', [first]);
+    await player.touches('touchMove', [stick]);
+    await player.sees('held|0,right');
+    const other = await player.on(110, 170, 2);
+    await player.touches('touchStart', [stick, other]);
+    /* This lifts the second finger alone. */
+    await player.touches('touchEnd', [other]);
+    await player.sees('touch|start|110|170');
+    await player.sees('touch|end|110|170');
+    expect(await player.log()).not.toContain('release|right');
+  } finally {
+    await player.page.close();
+  }
+});

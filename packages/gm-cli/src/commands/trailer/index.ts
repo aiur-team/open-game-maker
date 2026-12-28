@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { gameMenusSchema } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
-import { printJson } from '../../context.js';
+import { printJson, servedPublicDir } from '../../context.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
 
 function decimalFlag(value: unknown): number | undefined {
@@ -49,7 +49,7 @@ export const command: GmCommand = {
       help: '9:16 phone review cut (trailer-portrait.mp4); keep it out of public/media',
     },
     check: { type: 'boolean', default: false, help: 'check the published trailer instead of capturing one' },
-    dir: { type: 'string', help: "media directory to check (default: the game's public/media)" },
+    dir: { type: 'string', help: "media directory to check (default: media in the game's served public folder)" },
     fps: { type: 'number', default: 30, help: 'output frame rate from 1 to 60' },
     bpm: { type: 'string', help: 'soundtrack tempo used to snap picture cuts to beats' },
     'music-id': { type: 'string', help: 'select a captured soundtrack track by game audio id' },
@@ -94,7 +94,7 @@ export const command: GmCommand = {
     const menus = { selectors: parsedMenus.data.selectors ?? [], routes: parsedMenus.data.routes ?? [] };
     const verify = await import('@ogm/gm-verify');
     if (flags.check === true) {
-      const dir = typeof flags.dir === 'string' ? resolve(ctx.cwd, flags.dir) : join(game, 'public', 'media');
+      const dir = typeof flags.dir === 'string' ? resolve(ctx.cwd, flags.dir) : join(servedPublicDir(game), 'media');
       return check(ctx, dir, menus, verify);
     }
     if (typeof flags.script !== 'string' || typeof flags.out !== 'string')

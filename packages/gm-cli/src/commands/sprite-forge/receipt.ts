@@ -1,10 +1,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { relative, resolve, sep } from 'node:path';
 
 import { assetProvenanceReceiptSchema, gameRelativePathSchema, provenanceOutputSchema } from '@ogm/contracts';
 import { z } from 'zod';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
+import { assetFolders } from '../../asset-game-paths.js';
 import { readLock, sha256File } from '../../lock.js';
 import { readRecipe } from '../../sprite-forge.js';
 import { repeated } from '../assets/register.js';
@@ -71,7 +72,7 @@ async function lineages(ctx: GmContext, flags: Record<string, unknown>): Promise
     ...repeated(flags.reference).map((value) => inputSpec(value, 'reference')),
   ];
   if (specs.length === 0) return found;
-  const { inputs, missing } = await pinInputs(ctx, specs, await readLock(ctx.cwd));
+  const { inputs, missing } = await pinInputs(ctx, specs, await readLock(assetFolders(ctx.cwd).metadata));
   for (const id of missing) ctx.err(`${id}: no pinned file found; the receipt leaves it unresolved`);
   const sources = inputs.filter((input) => input.role === 'contributing');
   const references = inputs.filter((input) => input.role === 'reference');
@@ -108,14 +109,17 @@ export const command: GmCommand = {
   },
   async run(ctx, args, flags) {
     if (args.length !== 1) throw new UsageError('provide one output path', FIX);
-    const path = gameRelativePathSchema.safeParse(args[0]);
+    /* The receipt names the file as the lock will, which on an overlay fork is from the repository root. */
+    const { files, from, prefix } = assetFolders(ctx.cwd);
+    const typed = prefix ? relative(files, resolve(from, args[0]!)).replaceAll(sep, '/') : args[0]!;
+    const path = gameRelativePathSchema.safeParse(typed);
     if (!path.success) throw new UsageError(`${args[0]} is not a game-relative path`, FIX);
     const found = await lineages(ctx, flags);
     if (found.length === 0) throw new UsageError('name what the output was made from', FIX);
     const action = typeof flags.action === 'string' ? flags.action : undefined;
     let sha256: string;
     try {
-      sha256 = await sha256File(resolve(ctx.cwd, path.data));
+      sha256 = await sha256File(resolve(files, path.data));
     } catch {
       throw new UsageError(`${path.data} is not a readable file in this game`, FIX);
     }

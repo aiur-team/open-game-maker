@@ -27,6 +27,7 @@ import {
   StaleBaseRev,
 } from '../design/store.js';
 import { LeaseMismatch } from '../design/lease.js';
+import { liveVersion, withPlaced } from './baseline.js';
 
 export const prefix = '/api/v1';
 const reset = z
@@ -72,7 +73,9 @@ const routes = new Hono<ApiBindings>()
       throw error;
     }
     if (!branch.latestBuildId) throw new HttpError(409, 'build_required');
-    const base = await getDesignRuntime(deps).source.load(game.id, branch.latestBuildId);
+    const { source } = getDesignRuntime(deps);
+    const base = await source.load(game.id, branch.latestBuildId);
+    const version = await liveVersion(deps, source, game, branch);
     const current = resolveBranch(deps.sqlite, game.id, branchName);
     if (current.headRev !== branch.headRev || current.latestBuildId !== branch.latestBuildId)
       return c.json({ headRev: current.headRev }, 409);
@@ -83,18 +86,13 @@ const routes = new Hono<ApiBindings>()
       baseDoc: base,
       txs: effectiveTransactions(readChain(deps.sqlite, branch.id)),
     });
-    const doc = structuredClone(base);
-    for (const operation of Object.values(working.entityOps)) {
-      if (operation.kind !== 'create' || base.entities[operation.entityId]) continue;
-      doc.entities[operation.entityId] = {
-        id: operation.entityId,
-        prefab: operation.prefab,
-        level: operation.parent,
-        origin: 'creator',
-        props: structuredClone(operation.props),
-      };
-    }
-    return c.json({ rev: branch.headRev, doc, overrides: Object.keys(working.entries).sort() });
+    return c.json({
+      rev: branch.headRev,
+      buildId: branch.latestBuildId,
+      doc: withPlaced(base, working),
+      overrides: Object.keys(working.entries).sort(),
+      ...version,
+    });
   })
   .post('/games/:gameId/branches/:branch/editor/instance-count/reset', async (c) => {
     const principal = requirePrincipal(c, ['user']);

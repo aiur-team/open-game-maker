@@ -184,14 +184,15 @@ it('bounds a legacy loading PNG without caching or forwarding a range', async ()
     headers: { range: 'bytes=0-100' },
   });
   expect(response.status).toBe(200);
-  expect(response.headers.get('content-type')).toBe('image/png');
+  expect(response.headers.get('content-type')).toBe('image/webp');
   expect(response.headers.get('cache-control')).toBe('private, max-age=3600');
   expect(response.headers.get('etag')).toBe('"build/media/loading.png?loadingPreview"');
   expect(fetch.mock.calls[0]![1].headers.has('range')).toBe(false);
   const output = Buffer.from(await response.arrayBuffer());
-  expect(output.length).toBeLessThanOrEqual(1_500_000);
+  expect(output.length).toBeLessThanOrEqual(300_000);
   const metadata = await sharp(output).metadata();
   expect(Math.max(metadata.width!, metadata.height!)).toBeLessThanOrEqual(960);
+  expect(metadata.format).toBe('webp');
 });
 
 it('queues simultaneous legacy loading-art conversions instead of dropping one', async () => {

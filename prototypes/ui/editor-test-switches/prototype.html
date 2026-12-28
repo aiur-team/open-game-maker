@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · Only this test</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+/* One card for the group, so what is saved starts clearly after it. */
+.ev .only{border-radius:14px;background:var(--card-fill-hi);margin-bottom:4px}
+.ev .only .ctl{border-radius:0;background:none}
+.ev .only .ctl+.ctl{box-shadow:inset 0 1px 0 var(--rule)}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script>
+/* ?state=one|two|three|on. "Only this test" stands above the arena's settings, and presets come after it. */
+const switches = [
+  toggle(LONG ? 'Unverwundbarkeit im Test' : "Can't die", state === 'on', { mark: 'safe' }),
+  toggle('Enemies still', false, { mark: 'still' }),
+  toggle('Ignore me', false, { mark: 'unseen' }),
+];
+const count = { one: 1, two: 2 }[state] ?? 3;
+screen({
+  section: panel(
+    panelHead({ open: 'Settings' }) +
+      list(heading('Only this test'), `<div class="only">${switches.slice(0, count).join('')}</div>`, ...hero(), layoutButtons(), saveButtons({ changed: false })),
+  ),
+});
+</script>
+</body>
+</html>

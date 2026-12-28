@@ -99,9 +99,10 @@ export function followScreen(root: HTMLElement, onKeyboard: (open: boolean) => v
   const fit = () => {
     // Somebody who zooms in looks at a part of the entry, which keeps its size.
     const zoomed = Math.abs(screen.scale - 1) > 0.01;
+    const hidden = page.clientHeight - screen.height;
     root.style.setProperty('--te-screen-top', zoomed ? null : `${screen.offsetTop}px`);
-    root.style.setProperty('--te-screen-height', zoomed ? null : `${screen.height}px`);
-    const covered = page.clientHeight - screen.height > 100;
+    root.style.setProperty('--te-screen-height', zoomed || Math.abs(hidden) < 1 ? null : `${screen.height}px`);
+    const covered = hidden > 100;
     if (zoomed || covered === keyboard) return;
     keyboard = covered;
     onKeyboard(covered);

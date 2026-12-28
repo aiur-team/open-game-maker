@@ -62,6 +62,11 @@ test('a game has the keys right after Play in the list', async ({ page }) => {
   await gameHears(page, frame);
 });
 
+/* Safari lets the script of a game from another origin move the focus only during a press, so its keys must work from there. */
+test('a game hears the keys with no click at all', async ({ page }) => {
+  await gameHears(page, await openKeyboardGame(page));
+});
+
 test('a game has the keys by its address, from its title on, and again after Restart', async ({ page }) => {
   const frame = await openKeyboardGame(page);
   await expect(play(frame)).toBeFocused();

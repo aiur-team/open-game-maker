@@ -66,6 +66,8 @@ test('a maker picks the account-wide model, class and effort in Settings', async
 
   await section.getByRole('button', { name: 'Claude' }).click();
   await expect(section.getByText('Claude opus-5-5 · medium')).toBeVisible();
+  // The board's `select.input` is a field like any other: 52px with its edge.
+  expect((await section.locator('.ogm-glass-select').boundingBox())!.height).toBe(52);
   await section.getByRole('combobox', { name: 'Effort' }).selectOption('max');
   await expect(section.getByText('Claude opus-5-5 · max')).toBeVisible();
   expect(saved).toEqual([

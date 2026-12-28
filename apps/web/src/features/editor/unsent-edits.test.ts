@@ -78,7 +78,7 @@ describe('edits made while the server is away', () => {
     expect(saved().slice(2)).toEqual(['Undo fog true', 'Undo light night']);
   });
 
-  it('are made again on what another tab has saved meanwhile', async () => {
+  it('are made again on what another tab has saved meanwhile, except where that changed the same', async () => {
     const { server, store, edit, another, saved, allSaved } = open();
     server.is = 'away';
     await edit('light', 'night');
@@ -87,11 +87,11 @@ describe('edits made while the server is away', () => {
     another('music', 'calm');
     server.is = 'well';
     await allSaved();
-    expect(saved()).toEqual(['other light', 'other music', 'light night', 'fog true']);
-    expect(server.doc.globals).toEqual({ light: 'night', music: 'calm', fog: true });
+    expect(toasts()).toContain(REFUSED);
+    expect(saved()).toEqual(['other light', 'other music', 'fog true']);
+    expect(server.doc.globals).toEqual({ light: 'cave', music: 'calm', fog: true });
     expect(store.getState().doc).toEqual(server.doc);
 
-    await store.getState().undo();
     await store.getState().undo();
     expect(server.doc.globals).toEqual({ light: 'cave', music: 'calm' });
   });

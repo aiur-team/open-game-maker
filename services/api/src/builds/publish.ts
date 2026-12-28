@@ -15,6 +15,7 @@ import { resolveBranch, StaleBaseRev } from '../design/store.js';
 import { isTerminal } from '../jobs/state.js';
 import { markTerminal } from '../jobs/spend-cap.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
+import { checkAfterRefusal } from '../releases/refused-release.js';
 import { RightsCheckUnavailable } from '../releases/rights.js';
 import { publish, registerBuild, ReleaseError, updateBuild } from '../releases/service.js';
 import {
@@ -156,6 +157,8 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
   let target: string | undefined;
   let switched = false;
   const checkId = await readFile(join(stagedDir(deps, jobId), 'check-id'), 'utf8').catch(() => '');
+  const noteCheck = (values: Partial<typeof schema.publishChecks.$inferInsert>) =>
+    checkId && deps.db.update(schema.publishChecks).set(values).where(eq(schema.publishChecks.id, checkId)).run();
   try {
     if (deps.config.gameReleaseCheck && !deps.config.artifactReleaseGate)
       throw new PublishFailure('artifact_release_gate_required');
@@ -216,12 +219,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       switched = true;
       return { branchId: branch.id, branchName: branch.name, buildId: build.id, switchTx };
     });
-    if (checkId)
-      deps.db
-        .update(schema.publishChecks)
-        .set({ buildId: published.buildId })
-        .where(eq(schema.publishChecks.id, checkId))
-        .run();
+    noteCheck({ buildId: published.buildId });
     const displayTarget = buildDir(deps.config.gamesRoot, job.gameId, published.buildId);
     // A listing change during build preparation can change who may play this legacy build.
     const refusal = checkId && legacyAssetRightsFailure(deps, job, published.branchName, displayTarget, releaseNotes);
@@ -287,9 +285,9 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         });
       }
     }
-    if (checkId)
-      deps.db.update(schema.publishChecks).set({ publishResult }).where(eq(schema.publishChecks.id, checkId)).run();
+    noteCheck({ publishResult });
     if (publishResult === 'pending') skipSupersededCandidates(deps, published.branchId);
+    else if (publishResult !== 'published') checkAfterRefusal(deps, job.gameId, published.branchId);
 
     if (publishResult === 'failed') {
       settle(deps, jobId, 'failed', errors);
@@ -302,12 +300,8 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
   } catch (error) {
     const validationError = error instanceof PublishFailure || error instanceof BuildCacheError;
     const reason = validationError ? error.message : errorName(error);
-    if (checkId)
-      deps.db
-        .update(schema.publishChecks)
-        .set({ publishResult: 'failed' })
-        .where(eq(schema.publishChecks.id, checkId))
-        .run();
+    noteCheck({ publishResult: 'failed' });
+    checkAfterRefusal(deps, job.gameId, job.branchId);
     if (switched && buildId && !(error instanceof LegacyAssetRightsFailure)) {
       settle(deps, jobId, 'done');
       deps.log({ event: 'build_publish_incomplete', jobId, gameId: job.gameId, buildId, reason });

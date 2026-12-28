@@ -25,6 +25,10 @@ concurrency:
 
 env:
   GM_VERIFY_SOFTWARE_GL: '1'
+  # A fetch that stops receiving data ends after 30 seconds, and checkout tries again. Without this a silent
+  # connection held a job until its time limit (run 52190997917). A healthy full fetch takes under 20 seconds.
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 30
 
 jobs:
   changes:
@@ -260,6 +264,7 @@ jobs:
       - run: pnpm exec prettier --check .
       - run: node .github/scripts/check-ignore.mjs
       - run: node .github/scripts/check-host-names.mjs
+      - run: node .github/scripts/check-pack-imports.mjs && node --test .github/scripts/check-pack-imports.test.mjs
       # UI library gate (core #2424): no new raw colours, glass recipes or raw controls outside the library.
       - name: UI library gate
         env:
@@ -397,7 +402,14 @@ jobs:
       # duration-weighted groups, gm-verify, and every other package together), each with the suite whose changes select it.
       matrix: ${{ fromJSON(needs.changes.outputs.browser_matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      # A silent connection can outlast git's own limit above and held this job for its 45 minutes (run 52293469035).
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/checkout@v4
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -526,7 +538,14 @@ jobs:
           cache: true
       - name: Fetch voice-host dependencies
         working-directory: services/voice-host
-        run: mise exec -- mix deps.get
+        # A stalled download gives up (GIT_HTTP_LOW_SPEED_* above) and is asked for again.
+        run: |
+          for attempt in 1 2 3; do
+            mise exec -- mix deps.get && exit 0
+            echo "::warning::Fetching voice-host dependencies failed (attempt $attempt of 3)"
+            sleep 5
+          done
+          exit 1
       - name: Compile voice host
         working-directory: services/voice-host
         run: mise exec -- mix compile --warnings-as-errors

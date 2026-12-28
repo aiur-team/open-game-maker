@@ -10,6 +10,8 @@ interface CaptureOptions<D, S> {
   envelope: Extract<HostToGame, { t: 'save.capture' }>;
   instance: GameInstance<D, S>;
   arenaActive: boolean;
+  /** The run is a test, not the player's own. Asked again after a native save, which takes time. */
+  isTest: () => boolean;
   nativeWorkPending: boolean;
   onClosing?(): void;
   serializeNative: <T>(work: () => Promise<T> | T) => Promise<T>;
@@ -23,6 +25,7 @@ export function captureGameSave<D, S>({
   envelope,
   instance,
   arenaActive,
+  isTest,
   nativeWorkPending,
   onClosing,
   serializeNative,
@@ -35,12 +38,15 @@ export function captureGameSave<D, S>({
     send('error', { code: 'save_unavailable', message: 'close the arena before capturing a save' }, envelope.id);
     return;
   }
+  const refuseTest = () => send('error', { code: 'save_unavailable', message: 'a test run is not saved' }, envelope.id);
+  if (isTest()) return void refuseTest();
   const queuedCapture = instance.serializeAsync !== undefined || nativeWorkPending;
   if (!queuedCapture && instance.canSaveNow?.() === false) {
     send('error', { code: 'save_unavailable', message: 'the game cannot save at this moment' }, envelope.id);
     return;
   }
   const reply = (snapshot: SaveData<S>) => {
+    if (isTest()) return void refuseTest();
     const { thumbnail: suppliedThumbnail, ...save } = saveForHost(structuredClone(snapshot));
     const thumbnail = isSaveBytes(save.data) ? undefined : (suppliedThumbnail ?? screenshot());
     const machine = autoSaveMachine();

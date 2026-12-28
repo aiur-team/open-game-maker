@@ -27,6 +27,7 @@ import type { NetWaiting } from './foundations/input-wait.js';
 import { createMatchRequests, type MatchRequests } from './match-requests.js';
 import { ModeMismatchError, resolveAuthorityMode } from './mode.js';
 import { PerSeatMode } from './modes/per-seat.js';
+import { visibleTimeout } from '../shim-core/pausable-timeout.js';
 
 export interface GmNet extends MatchRequests {
   readonly role: NetRole;
@@ -169,24 +170,21 @@ export function createNetController(options: NetControllerOptions): NetControlle
   let disposed = false;
   let inRoom = false;
   let nextRoomRequest = 0;
-  const roomRequests = new Map<
-    string,
-    { resolve: (invite: string) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
-  >();
+  const roomRequests = new Map<string, { resolve(invite: string): void; reject(error: Error): void; stop(): void }>();
   function roomRequest(type: 'net.room.create' | 'net.room.join' | 'net.room.leave', payload: object): Promise<string> {
     if (disposed) return Promise.reject(new Error('Network disposed'));
     const requestId = `room-${++nextRoomRequest}`;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const stop = visibleTimeout(() => {
         roomRequests.delete(requestId);
         reject(new Error('Room request timed out'));
       }, 30_000);
-      roomRequests.set(requestId, { resolve, reject, timer });
+      roomRequests.set(requestId, { resolve, reject, stop });
       try {
         options.send(type, { requestId, ...payload });
       } catch (error) {
         roomRequests.delete(requestId);
-        clearTimeout(timer);
+        stop();
         reject(error);
       }
     });
@@ -397,7 +395,7 @@ export function createNetController(options: NetControllerOptions): NetControlle
         const pending = roomRequests.get(result.requestId);
         if (!pending) return;
         roomRequests.delete(result.requestId);
-        clearTimeout(pending.timer);
+        pending.stop();
         if (result.ok) pending.resolve(result.invite ?? '');
         else pending.reject(new Error(result.error ?? 'Room request failed'));
         return;
@@ -461,7 +459,7 @@ export function createNetController(options: NetControllerOptions): NetControlle
       if (disposed) return;
       disposed = true;
       for (const pending of roomRequests.values()) {
-        clearTimeout(pending.timer);
+        pending.stop();
         pending.reject(new Error('Network disposed'));
       }
       roomRequests.clear();

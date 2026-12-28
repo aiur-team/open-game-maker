@@ -3,7 +3,8 @@ import { queryOptions, useQueries } from '@tanstack/react-query';
 
 import { api } from '../../lib/api/client';
 import { isTerminal } from './jobs';
-import { awaitingWork, lostGameConversationAccess, type GameConversationTurn } from './useGameConversation';
+import { lostGameConversationAccess } from './game-conversation-refusals';
+import { awaitingWork, type GameConversationTurn } from './useGameConversation';
 
 const POLL_MS = 5_000;
 
@@ -83,19 +84,32 @@ export function resultLine(job: MemberJob | null | undefined, title: string): st
   return preflightFailureLine(job) ?? `That didn't work: ${title}.`;
 }
 
+/** The work a turn has started, from its admission until it ends. */
+export function startedTitle(turn: GameConversationTurn, job: MemberJob | null | undefined): string | undefined {
+  if (!turn.proposal || awaitingWork(turn) || turn.admissionError) return undefined;
+  if (turn.jobId && (!job || isTerminal(job.state) || waitingForWorker(job))) return undefined;
+  if (!settledConversationReply(turn, job)) return undefined;
+  return turn.proposal.plan.title;
+}
+
 export type WorkingLine = { text: string; jobId?: string; title?: string };
 
-function turnFailed(turn: GameConversationTurn, job: MemberJob | null | undefined): boolean {
-  return Boolean(
-    turn.delivery === 'failed' ||
-    (awaitingWork(turn) && !turn.starting) ||
-    turn.admissionError ||
-    job?.state === 'failed',
-  );
+/** The line of a turn's started work while it runs; an unreadable job (null) has none. */
+export function runningLine(
+  turns: readonly GameConversationTurn[],
+  turn: GameConversationTurn,
+  work: ReadonlyMap<string, MemberJob | null | undefined>,
+): WorkingLine | undefined {
+  if (!turn.jobId) return undefined;
+  const job = work.get(turn.jobId);
+  if (job === null || (job && isTerminal(job.state)) || waitingForWorker(job)) return undefined;
+  const stopping = turns.some(({ stopJobId }) => stopJobId === turn.jobId);
+  const words = stopping ? 'Stopping' : (job?.stageText ?? 'Starting');
+  return { text: `${words}…`, jobId: turn.jobId, title: turn.proposal?.plan.title };
 }
 
 /**
- * The one working line under the thread: the agent replying, else the newest started work that has not finished
+ * The working line under the thread: the agent replying, else the newest started work that has not finished
  * (an unreadable job, null, is skipped). Its words are the job's own stage ("Building", "Running final tests").
  */
 export function workingLine(
@@ -104,17 +118,10 @@ export function workingLine(
 ): WorkingLine | undefined {
   if (turns.some(({ delivery, uploading }) => delivery === 'sending' && uploading)) return { text: 'Sending…' };
   if (turns.some(({ delivery }) => delivery === 'sending')) return { text: 'Thinking…' };
-  const last = turns.at(-1);
-  const lastFailed = Boolean(last && turnFailed(last, last.jobId ? work.get(last.jobId) : undefined));
   for (const turn of [...turns].reverse()) {
-    if (turn.starting && !turnFailed(turn, undefined)) return lastFailed ? undefined : { text: 'Starting…' };
-    if (!turn.jobId) continue;
-    const job = work.get(turn.jobId);
-    if (job === null || (job && isTerminal(job.state)) || waitingForWorker(job)) continue;
-    const stopping = turns.some(({ stopJobId }) => stopJobId === turn.jobId);
-    const words = stopping ? 'Stopping' : (job?.stageText ?? 'Starting');
-    if (lastFailed && words === 'Starting') return undefined;
-    return { text: `${words}…`, jobId: turn.jobId, title: turn.proposal?.plan.title };
+    if (turn.starting) return { text: 'Starting…' };
+    const line = runningLine(turns, turn, work);
+    if (line) return line;
   }
   return undefined;
 }

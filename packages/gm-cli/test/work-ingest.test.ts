@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { command } from '../src/commands/work/ingest.js';
 import type { GmContext } from '../src/command.js';
@@ -151,4 +151,39 @@ it('lists only app work ready for dispatch without reading comments or touching 
 it('refuses a malformed repository flag', async () => {
   const ctx = { cwd: tempDir('gm-work-ingest-'), env: {}, json: false, out() {}, err() {} } as unknown as GmContext;
   await expect(command.run(ctx, [], { state: 's.json', repo: ['games'] })).rejects.toThrow('--repo takes');
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+// #3934: the question rides on a resume that was going out anyway, and only for a ticket being worked on.
+it('adds the progress question to a working ticket’s resume note only when the API says it is due', async () => {
+  const root = tempDir('gm-work-ingest-ask-');
+  const bin = fakeGh(root, {
+    [list('o/games')]: [
+      issue(6, ['source:app', 'agent:in-progress'], 1),
+      issue(7, ['source:app', 'agent:human-review'], 1),
+      issue(8, ['source:app', 'agent:rework'], 1),
+    ],
+    [comments('o/games', 6)]: posted([pointer('m6')]),
+    [comments('o/games', 7)]: posted([pointer('m7')]),
+    [comments('o/games', 8)]: posted([pointer('m8')]),
+  });
+  const fetch = vi.fn(async (url: string) => Response.json({ ask: url.endsWith('issue=6') }));
+  vi.stubGlobal('fetch', fetch);
+  const output: string[] = [];
+  const ctx = {
+    cwd: root,
+    home: root,
+    env: { PATH: `${bin}:/usr/bin:/bin`, OGM_INTERNAL_TOKEN: 'fixture-internal-token', OGM_API_PORT: '4222' },
+    json: false,
+    out: (line: string) => output.push(line),
+    err() {},
+  } as unknown as GmContext;
+
+  expect(await command.run(ctx, [], { state: 'ingest.json', repo: ['og=o/games'] })).toBe(0);
+  expect(output[0]).toContain('gm work progress o/games#6 <percent> <reason>');
+  expect(output[1]).not.toContain('work progress');
+  expect(output[2]).not.toContain('work progress');
+  expect(output).toHaveLength(3);
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
