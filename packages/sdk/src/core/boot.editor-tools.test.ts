@@ -36,7 +36,11 @@ const join = () =>
   });
 
 /** The counter game in its editor, with an arena, two cheats and one button; every step it counts one. */
-async function start(hooks: (instance: Counter) => Partial<Counter> = () => ({}), options: BootOptions = {}) {
+async function start(
+  hooks: (instance: Counter) => Partial<Counter> = () => ({}),
+  options: BootOptions = {},
+  editor: unknown = { test: [toggle('safe'), toggle('still')], play: ['run.new'] },
+) {
   const { module } = createCounterGame();
   const setTest = vi.fn();
   let host!: HostApi;
@@ -51,7 +55,7 @@ async function start(hooks: (instance: Counter) => Partial<Counter> = () => ({})
         actions: ['run.new', 'run.wipe'].map((action) => ({ id: action, label: action })),
       },
     ],
-    editor: { test: [toggle('safe'), toggle('still')], play: ['run.new'] },
+    editor: editor as never,
   };
   const mount = module.mount;
   module.mount = async (given, ...rest) => {
@@ -298,5 +302,13 @@ it('answers with as many lines as fit in one message', async () => {
   expect(answer.lines[0]!.id).toBe('l0');
   expect(JSON.stringify(answer).length).toBeLessThan(262_144);
   expect(answer.lines.length).toBeGreaterThan(100);
+  runtime.dispose();
+});
+
+it('plays a build whose editor block is wrong', async () => {
+  const { runtime, saved } = await start(undefined, {}, { test: 7, play: 7 });
+  expect(runtime.advance(100)).toBe(6);
+  expect(saved()).toBe(true);
+  expect(answers('error')).toEqual([]);
   runtime.dispose();
 });

@@ -7,6 +7,7 @@ import { openGameBridge } from '@ogm/iframe-bridge';
 import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { createArenaSession } from './arena-session.js';
+import { readEditor } from './editor-declarations.js';
 import { editorSupport } from './editor-support.js';
 import { createEditorTools } from './editor-tools.js';
 import { captureGameSave } from './capture-game-save.js';
@@ -235,7 +236,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     const holdAllPlayers = arena.inputHeld || host.textEntryActive || runtime.clock.isEditHeld;
     runtime.setLocalInputHeld(reportInputHeld || holdAllPlayers, holdAllPlayers);
   };
-  const tests = createTestValues(module.manifest.editor?.test);
+  const tests = createTestValues(readEditor(module.manifest).test);
   const arena = createArenaSession<D, S>({
     tests,
     getManifest: () => module.manifest,

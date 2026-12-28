@@ -1,7 +1,7 @@
 import type { HostToGame, Patch } from '@ogm/contracts/bridge';
 import type { EditorLine, GameManifest } from '@ogm/contracts/game';
 
-import { declaresEditorAction } from './editor-declarations.js';
+import { declaresEditorAction, readEditor } from './editor-declarations.js';
 import { createEditorMoments } from './editor-moment.js';
 import type { SendEnvelope } from './host-api.js';
 import type { GameMode, RuntimeImpl } from './runtime.js';
@@ -37,7 +37,7 @@ export function createEditorTools<D, S>(options: {
     blocked: () =>
       options.inRoom() ? 'Not in an online game' : options.arenaActive() ? 'The arena has its own reset' : undefined,
   });
-  const inPlay = new Set(manifest.editor?.play);
+  const inPlay = new Set(readEditor(manifest).play);
   const savesOff = () => tests.savesOff || moments.savesOff;
 
   function act({ instance, mode }: RuntimeImpl<D, S>, envelope: Extract<ToolEnvelope, { t: 'editor.action' }>): void {
