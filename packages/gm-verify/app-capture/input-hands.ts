@@ -44,6 +44,44 @@ export function webkitTouch(page: Page): Touch {
   };
 }
 
+/** Runs in the app before its scripts: keeps the name of the control set the game last asked for. */
+export function watchControlSet(): void {
+  const page = window as unknown as { __qaControlSet?: string };
+  const onmessage = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage')!;
+  Object.defineProperty(MessagePort.prototype, 'onmessage', {
+    ...onmessage,
+    set(this: MessagePort, handler: ((event: MessageEvent) => unknown) | null) {
+      onmessage.set!.call(
+        this,
+        handler &&
+          function (this: MessagePort, event: MessageEvent) {
+            try {
+              const message = (typeof event.data === 'string' ? JSON.parse(event.data) : event.data) as {
+                t?: string;
+                payload?: { layout?: string };
+              } | null;
+              if (message?.t === 'host.controls') page.__qaControlSet = message.payload?.layout;
+            } catch {
+              // Not one of the game's messages.
+            }
+            return handler.call(this, event);
+          },
+      );
+    },
+  });
+}
+
+/** Play itself, by the name the manifest gives its controls: `gameplay`, or one of its variants. */
+const IN_PLAY = /^gameplay(?:[-_]|$)/u;
+
+/** The control set of the screen, when that is not play. A game that never picks one has `gameplay` everywhere. */
+export async function setOutsidePlay(page: Page): Promise<string | undefined> {
+  const set = await page.evaluate(
+    () => (window as unknown as { __qaControlSet?: string }).__qaControlSet ?? 'gameplay',
+  );
+  return IN_PLAY.test(set) ? undefined : set;
+}
+
 const CONTROLS = 'button[data-action]:visible, [data-stick]:visible, [data-ogm-stick-zone]:visible';
 
 /** What the app draws for a thumb right now, by the names of the manifest. */
@@ -61,9 +99,10 @@ export async function shownControls(page: Page): Promise<string[]> {
   return [...new Set(names)];
 }
 
-/** The declared control set that is on the screen in full, if one is. A set without any control is none. */
+/** The control set of play that is on the screen in full, if one is. A set without any control is none. */
 export function setOnScreen(plan: InputPlan, shown: readonly string[]): string | undefined {
-  return Object.entries(plan.sets).find(([, set]) => {
+  return Object.entries(plan.sets).find(([name, set]) => {
+    if (!IN_PLAY.test(name)) return false;
     const wanted = [set.stick, set.secondStick, ...set.buttons.map(({ action }) => action)].filter((name) => !!name);
     return wanted.length > 0 && wanted.every((name) => shown.includes(name!));
   })?.[0];

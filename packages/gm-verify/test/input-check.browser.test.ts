@@ -23,9 +23,10 @@ const playable = INPUT_CASES.filter(({ browser }) => browser === 'chromium' || h
  * One small game drawn on a canvas, as an imported engine draws it: a title with New Game, then a hero that walks.
  * - `deaf` is the reported fault: New Game answers only a key, so a finger and a mouse can do nothing.
  * - `hangs` stops answering when it is asked for its button a second time, which is when that is being pressed.
+ * - `menu` goes from New Game to a choice, whose highlight moves like a hero.
  * - `covered` shows the controls of play on its title, and its stick takes the taps on New Game.
  */
-type Fault = 'deaf' | 'covered' | 'hangs' | undefined;
+type Fault = 'deaf' | 'menu' | 'covered' | 'hangs' | undefined;
 const script = (fault: Fault) => `
 const root = document.getElementById('canvas');
 root.textContent = '';
@@ -45,7 +46,7 @@ const draw = () => {
   else context.fillRect(x, y, width, height);
 };
 const controls = (layout) => send('host.controls', { layout });
-const start = () => { playing = true; controls('gameplay'); draw(); };
+const start = () => { playing = true; controls('${fault === 'menu' ? 'menu' : 'gameplay'}'); draw(); };
 const walk = () => { hero = (hero + 90) % 180; draw(); };
 let asked = 0;
 window.__gmHitAreas = {
@@ -123,7 +124,11 @@ const software = process.env.GM_VERIFY_SOFTWARE_GL === '1';
 
 async function check(name: string, fault?: Fault, only?: string[]): Promise<InputResult[]> {
   const out = join(root, `${name}-out`);
-  await exec(process.execPath, [runner, out, JSON.stringify({ dist: makeGame(name, fault), software, only })]);
+  await exec(process.execPath, [
+    runner,
+    out,
+    JSON.stringify({ dist: makeGame(name, fault), software, only, reachMs: 10_000 }),
+  ]);
   return JSON.parse(readFileSync(join(out, INPUT_CHECK_RESULT), 'utf8')) as InputResult[];
 }
 
@@ -143,6 +148,13 @@ it('fails a game whose New Game button takes no tap and no click', async () => {
   expect(ways.map((id) => verdict[id])).toEqual(ways.map(() => 'fail'));
   expect(inputVerdict(results)).toBe('fail');
 }, 1_500_000);
+
+/* New Game answered, and the next menu's highlight moved: that alone once passed for a game that can be played. */
+it('does not take the menu after New Game for play', async () => {
+  const results = await check('menu', 'menu', ['touch-tablet-chromium', 'keyboard']);
+  for (const result of results.slice(1))
+    expect(result).toMatchObject({ verdict: 'fail', reason: expect.stringContaining('"menu" controls, not in play') });
+}, 600_000);
 
 it('says when the on-screen controls lie over the start button', async () => {
   const results = await check('covered', 'covered', ['touch-tablet-chromium']);

@@ -33,7 +33,8 @@ fails.
   button drawn on a canvas `hit:<name>`. `@x,y` (fractions of the canvas) only fits a picture that never changes its
   layout. `type:<name>` types where the game asks for text, `host:done` takes it. An on-screen control does not count:
   the game's own button has to answer.
-- `then`: the rest of the way into play, if there is one. It may use on-screen controls (`host:<action>`).
+- `then`: the rest of the way into play, if there is one, such as a difficulty to choose. Every case has to arrive in play:
+  on the screen where the game asks for its `gameplay` controls (or a `gameplay-…` variant), never on a menu. It may use on-screen controls (`host:<action>`).
 - `keys` and `pad`: the same way in key codes and in button names (`south`, `down`, `start`, …). Left out, every step is
   Enter or `south`.
 
