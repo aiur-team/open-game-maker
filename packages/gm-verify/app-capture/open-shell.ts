@@ -12,6 +12,7 @@ import { mimeForPath } from '../../../services/games-host/src/mime';
 import { AUTHENTICATED_FRAME, LEGACY_FRAME } from '../src/browser.js';
 import { watchCspViolations } from '../src/csp';
 import { redactCapabilities } from '../src/qa/redact.js';
+import { bridgeReady } from './game-shown.js';
 import { localAssetResponse, localBuildFile } from './local-files.js';
 
 export { buildId };
@@ -124,17 +125,7 @@ export function isGameFile(url: string, expected: ExpectedFrame): boolean {
 }
 
 async function waitForBridgeReady(page: Page, expected: ExpectedFrame, scenario?: string): Promise<void> {
-  await page.locator('.game-frame iframe').waitFor({ state: 'visible', timeout: 30_000 });
-  const state = await page.waitForFunction(
-    () => {
-      const status = (window as unknown as { __ogmHost?: { game?: { bridgeState?: string } } }).__ogmHost?.game
-        ?.bridgeState;
-      return status === 'ready' || status === 'error' ? status : false;
-    },
-    null,
-    { timeout: 30_000 },
-  );
-  if ((await state.jsonValue()) !== 'ready') throw new Error('game bridge did not become ready');
+  await bridgeReady(page);
   if (scenario) {
     /* An undeclared name boots the game from its title, so a capture of it would pass while showing the wrong moment. */
     const declared = await page.evaluate(
