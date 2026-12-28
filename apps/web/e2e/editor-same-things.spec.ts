@@ -70,3 +70,35 @@ test('a placed thing goes in steps, is copied beside itself, and stays when it i
   await button(page, 'Delete').click();
   await expect.poll(spots).toEqual([[3, 4]]);
 });
+
+test('all of a kind get one size and one health, and Undo takes each back at once', async ({ page }, { project }) => {
+  const hand = await creator(page, project.name === 'phone');
+  await openArena(page, monsters);
+  const values = async () =>
+    ((await arenaGame(page)).arena ?? []).map(({ thing, data }) => [thing?.size, data?.['health']]);
+  for (const [index, column] of [2, 4].entries()) {
+    await card(page, 'Goblin Brute').click();
+    await hand.tap(await cell(page, column, 4));
+    await expect.poll(async () => (await values()).length).toBe(index + 1);
+  }
+  await choose(page, 'Edit');
+  await hand.tap(await cell(page, 2, 4));
+  await button(page, 'All 2').click();
+  await expect(page.getByRole('spinbutton', { name: 'Position X' })).toHaveCount(0);
+  await page.getByRole('slider', { name: 'Size' }).press('End');
+  await expect.poll(values).toEqual([
+    [2, undefined],
+    [2, undefined],
+  ]);
+  await page.getByRole('slider', { name: 'Health' }).press('End');
+  await expect.poll(values).toEqual([
+    [2, 20],
+    [2, 20],
+  ]);
+  await button(page, 'Undo').click();
+  await button(page, 'Undo').click();
+  await expect.poll(values).toEqual([
+    [undefined, undefined],
+    [undefined, undefined],
+  ]);
+});
