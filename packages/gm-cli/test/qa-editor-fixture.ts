@@ -3,12 +3,12 @@ import { editorPlaces, type EditorPlace, type EditorRow } from '../src/qa-editor
 import { NotCovered, plainReason, type EditorRun } from '../src/qa-editor-run.js';
 
 type Point = { x: number; y: number };
-type Element = { shown?: boolean; enabled?: boolean; pressed?: boolean; click?(): void };
+export type Element = { shown?: boolean; enabled?: boolean; pressed?: boolean; click?(): void };
 const CARD = '.scr .tile[aria-pressed]';
 type Scene = { id: string; name?: string; held: Step };
 
 const cards = (label: string) => ({
-  id: label,
+  id: label.toLowerCase(),
   label,
   kind: 'assets' as const,
   items: [{ id: 'floor', label: 'Floor' }],
@@ -69,6 +69,9 @@ class Stage {
   /** What a drag did to the fight, for its Undo. */
   moves = 0;
   tool = '';
+  /** More to press, and the switches of the fight, for a check of its own. */
+  extra: Record<string, Element> = {};
+  test: Record<string, unknown> = {};
   /** The press that is going on. */
   private down?: { from: Point; since: number; at: Point; carried?: boolean };
   private made = 0;
@@ -83,7 +86,7 @@ class Stage {
   get dirty() {
     return this.steps[this.at] !== this.saved;
   }
-  private say(t: string, payload: unknown) {
+  say(t: string, payload: unknown) {
     this.log.push({ way: 'in', id: String(this.log.length), t, payload });
   }
   private reply(refused?: string) {
@@ -99,7 +102,7 @@ class Stage {
       enemy: 'scout',
       position: [index ? 9 : this.moves, 0, 0],
     }));
-    this.say('editor.arena', { phase, layout });
+    this.say('editor.arena', { phase, layout, test: this.test });
   }
   private load(extra = {}) {
     const objects = piecesOf(this.saved);
@@ -218,6 +221,7 @@ function elementOf(stage: Stage, key: string): Element | undefined {
     '.gst': { shown: stage.marked },
     '.ogm-glass-toast': { shown: stage.toast },
     '[data-editor-nav="right"] .sect': {},
+    ...stage.extra,
   };
   const name = Object.keys(elements).find((one) => one === key || (/^[.[]/u.test(one) && key.includes(one)));
   if (name) return elements[name];
