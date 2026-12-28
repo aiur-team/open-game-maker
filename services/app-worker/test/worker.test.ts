@@ -42,6 +42,8 @@ for (const [name, title] of [
   put(name, `<!doctype html><title>${title}</title>`);
 put('ogm-build.json', '{"sha":"0000000000000000000000000000000000000001"}\n');
 put('town-bake/0123456789ab/models.bin.gz', 'compressed bytes');
+const TRACK = '0123456789'.repeat(10);
+put('art/music/track.mp3', TRACK);
 // The deploy puts these two files in the build, with this Worker's own header in the rule for every page
 // (apps/web/tools/deploy.sh --worker).
 writeFileSync(
@@ -174,8 +176,49 @@ describe('static files', () => {
     const started = async (target: string) => (await send(marker.origin, target)).status === 418;
     for (const file of [...rules.map(({ pattern }) => fileFor(pattern)), '/', '/_threaded/', '/ogm-build.json'])
       expect([file, await started(file)]).toEqual([file, false]);
-    for (const other of ['/api/v1/me', '/auth/get-session', '/signin', '/assets/index-0ldBuild.js'])
+    for (const other of [
+      '/api/v1/me',
+      '/auth/get-session',
+      '/signin',
+      '/assets/index-0ldBuild.js',
+      '/art/music/track.mp3',
+    ])
       expect([other, await started(other)]).toEqual([other, true]);
+  });
+});
+
+// The static file host answers a range with the whole file (#4524): the app's music would download whole on a slow line.
+describe('app music in byte ranges', () => {
+  it('answers a range with the asked bytes, a length and a Content-Range the page can read', async () => {
+    const part = await get('/art/music/track.mp3', { range: 'bytes=10-19' });
+    expect(part.status).toBe(206);
+    expect(part.body).toBe(TRACK.slice(10, 20));
+    expect(part.headers['content-range']).toBe('bytes 10-19/100');
+    expect(part.headers['content-length']).toBe('10');
+    expect(part.headers['accept-ranges']).toBe('bytes');
+    expect(part.headers['content-type']).toBe('audio/mpeg');
+    expect(part.headers['cache-control']).toBe(
+      rules.find(({ pattern }) => pattern === '/art/*')!.headers['Cache-Control'],
+    );
+    for (const [range, answer] of [
+      ['bytes=95-', 'bytes 95-99/100'],
+      ['bytes=-5', 'bytes 95-99/100'],
+      ['bytes=90-500', 'bytes 90-99/100'],
+    ])
+      expect((await get('/art/music/track.mp3', { range })).headers['content-range']).toBe(answer);
+  });
+
+  it('refuses a range past the end with 416 and the size', async () => {
+    const refused = await get('/art/music/track.mp3', { range: 'bytes=100-120' });
+    expect([refused.status, refused.headers['content-range']]).toEqual([416, 'bytes */100']);
+  });
+
+  it('sends the whole file without a range, or for a form it does not read', async () => {
+    for (const headers of [{}, { range: 'bytes=0-9, 20-29' }]) {
+      const whole = await get('/art/music/track.mp3', headers);
+      expect([whole.status, whole.body]).toEqual([200, TRACK]);
+    }
+    expect((await get('/art/music/none.mp3', { range: 'bytes=0-9' })).status).toBe(404);
   });
 });
 
