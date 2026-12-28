@@ -433,6 +433,7 @@ gm check static [--json]
 gm check hooks [--json]
 gm check controls [--json]
 gm check portable [--profile <profile>] [--json]
+gm check port [--json]
 gm verify profile <mini|handheld-linux|handheld-android|deck> [--game <slug>] [--dist <dir>] [--out <dir>] [--json]
 gm check images [--json]
 gm check manifests [--json]
@@ -541,6 +542,11 @@ canvas drawing contains no controller; inspect the game as part of visual review
 `handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
 source, saves, scores, and any available `gm build assets` budget reports. Errors exit 1. Use `--json` for the
 `ok`, `profiles`, and `findings` fields, including diagnostic codes and source locations.
+
+`gm check port` reads an imported game's `port.json` (`skills/gm-import-game/references/port-record.md`) and exits 1 while
+the stage it names, or one before it, is not finished. From stage `verticals` on, that includes every vertical that is
+neither done with evidence nor skipped with a reason. A pass also prints the verticals still open. `--json` gives `ok`,
+`stage`, `problems` and `open`.
 
 `gm verify profile deck --game blobs` runs `qa/journeys/profile-deck.json` from the local game checkout against its built
 `dist/`. Author a solo QA journey with gamepad input and assertions about what happens after the input. The profile
