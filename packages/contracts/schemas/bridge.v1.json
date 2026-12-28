@@ -1585,7 +1585,49 @@
                       "rotationY": {
                         "type": "number"
                       },
-                      "data": {}
+                      "data": {},
+                      "wave": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20
+                      },
+                      "thing": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "tags": {
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 32
+                            }
+                          },
+                          "group": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "locked": {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          "size": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "tint": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          }
+                        },
+                        "additionalProperties": {}
+                      }
                     },
                     "required": [
                       "id",
@@ -5462,6 +5504,7 @@
                       }
                     },
                     "editorCategories": {},
+                    "editor": {},
                     "id": {
                       "type": "string",
                       "minLength": 1,
@@ -7244,6 +7287,22 @@
                           "h"
                         ],
                         "additionalProperties": {}
+                      },
+                      "prefab": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "lines": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 120
+                        }
                       }
                     },
                     "required": [

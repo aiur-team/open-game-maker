@@ -419,7 +419,7 @@ describe('editor music', () => {
     sound.set('off', 0);
     sound.set('editor', 0);
     await flush();
-    expect(fetchMock).toHaveBeenCalledWith('/art/music/editor-quasar.mp3');
+    expect(fetchMock).toHaveBeenCalledWith('/art/music/editor-quasar.mp3', expect.anything());
     expect(ctx.sources.at(-1)!.loopStart).toBe(114.95);
     expect(ctx.sources.at(-1)!.loopEnd).toBe(216.99);
     expect(localStorage.getItem('ogm.editorMusic')).toBe('1');
@@ -430,7 +430,7 @@ describe('editor music', () => {
     sound.set('off', 0);
     sound.set('editor', 0);
     await flush();
-    expect(fetchMock).toHaveBeenCalledWith('/art/music/editor-weightlessness.mp3');
+    expect(fetchMock).toHaveBeenCalledWith('/art/music/editor-weightlessness.mp3', expect.anything());
     expect(ctx.gains.at(-1)!.gain.setTargetAtTime).toHaveBeenCalledWith(1.778, expect.anything(), expect.anything());
     expect(localStorage.getItem('ogm.editorMusic')).toBe('2');
     // Returning to a previous choice reloads it instead of retaining every decoded track.

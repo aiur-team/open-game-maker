@@ -47,6 +47,10 @@ function targets(command: Extract<EditorCommand, { op: 'set' | 'reset' }>): read
   return command.targets === 'global' ? ['global'] : command.targets;
 }
 
+/** What a thing itself holds, written by `entity.transform`: its place, `Thing` and the values of its card's fields. */
+const OWN_RECORDS = ['pose', 'thing', 'data'] as const;
+const OWN_PROPS: ReadonlySet<string> = new Set([...OWN_RECORDS, 'scale']);
+
 type State = Edits & {
   /** Every control that ever had an entry, to find the entries of one thing. */
   controls: Set<string>;
@@ -138,13 +142,17 @@ function recordEntityOverride(
     beforeDelete.delete(args.entityId);
   } else if (command.command === 'entity.transform') {
     const args = asRecord(command.args);
-    if (typeof args?.entityId !== 'string' || asRecord(args.pose) === undefined) return;
+    if (typeof args?.entityId !== 'string') return;
+    const own = Object.fromEntries(
+      OWN_RECORDS.map((key) => [key, asRecord(args[key])]).filter(([, value]) => value !== undefined),
+    );
+    if (Object.keys(own).length === 0) return;
     const baseEntity = baseDoc.entities[args.entityId];
     const previous = entityOps[args.entityId] ?? (baseEntity && createOf(args.entityId, baseEntity, tx));
     if (previous?.kind === 'create') {
       entityOps[args.entityId] = {
         ...previous,
-        props: { ...previous.props, pose: args.pose, ...(Array.isArray(args.scale) ? { scale: args.scale } : {}) },
+        props: { ...previous.props, ...own, ...(Array.isArray(args.scale) ? { scale: args.scale } : {}) },
         txId: tx.id,
       };
     }
@@ -192,8 +200,8 @@ function keepValue(edits: State, baseDoc: DesignDoc, tx: Transaction, control: s
   const below = thing?.kind === 'create' ? thing.props[control] : baseValue(baseDoc, control, target);
   delete entries[`${control}@${target}`];
   if (same(below, value)) return;
-  // A place is not a control, and no entry can leave a value out. The thing itself keeps both.
-  if (thing?.kind === 'create' && (control === 'pose' || control === 'scale' || value === undefined)) {
+  // A place, a name or a card's own values are no control, and no entry can leave a value out. The thing itself keeps both.
+  if (thing?.kind === 'create' && (OWN_PROPS.has(control) || value === undefined)) {
     const props = { ...thing.props, [control]: value };
     if (value === undefined) delete props[control];
     entityOps[target] = { ...thing, props, txId: tx.id };
