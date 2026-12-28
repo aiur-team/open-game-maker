@@ -17,6 +17,10 @@ gm qa inputs <built game dir>                      # all of them, 5 to 15 minute
 gm qa inputs <built game dir> --only mouse,keyboard   # while fixing; never a pass
 ```
 
+Only play counts: a press in the app's own text box or menu, on the title, or on a screen that is not play (a pause menu,
+a bag, a result) proves nothing. When a round is over, the check starts the game again, from its title or from a fresh
+page. A round may be as short as four seconds; then one control has to answer in four rounds with at most one miss.
+
 Exit 0 is a pass, 1 a fault in the game, 75 a host that could not play it, or was too busy to start (load above 1.5 per
 core). `--out` holds a picture of the title, the
 started game, and the moment it failed.
