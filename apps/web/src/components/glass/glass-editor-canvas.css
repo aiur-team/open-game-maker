@@ -43,6 +43,10 @@
   border-style: dashed;
   box-shadow: none;
 }
+/* A spot the game refuses (prototypes/ui/editor-select-many, "red"). */
+.ev-canvas .ent .selring[data-refused] {
+  --acc: var(--red);
+}
 /* The lock on a thing's ring (prototypes/ui/editor-properties, `.mark`). */
 .ev-canvas .ent .mark {
   position: absolute;

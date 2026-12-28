@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 
-import type { EditorAction } from '@ogm/contracts/browser';
+import type { EditorAction, EditorPreset } from '@ogm/contracts/browser';
 
 import { useEditorControls, useEditorShell, type EditorControls } from '../shell';
 import { ButtonRow, PanelButton } from './ButtonRow';
 import { hasInput, isLocked } from './control-inputs';
 import { keepInputKeys } from './keys';
+import { PresetRow } from './PresetRow';
+import { presetControls } from './presets';
 import { SettingRow } from './SettingRow';
 
 /**
@@ -13,13 +15,18 @@ import { SettingRow } from './SettingRow';
  * and V2LokiTuning, each .dc.html). Under the settings come the game's own buttons, then Revert and Save as default.
  */
 export function SettingsList({
+  id,
   controls,
   actions = [],
+  presets = [],
   children,
 }: {
+  /** The list its presets are saved for, such as `arena/settings`. */
+  id: string;
   /** Ids of the game's declared controls. */
   controls: readonly string[];
   actions?: readonly EditorAction[];
+  presets?: readonly EditorPreset[];
   /** The editor's own buttons for this list. */
   children?: ReactNode;
 }) {
@@ -27,11 +34,14 @@ export function SettingsList({
   const { session } = editor;
   const list = useEditorControls(controls);
   const rows = list.contexts.filter(({ control }) => hasInput(control));
+  const kept = presetControls(rows.map(({ control }) => control));
   const pairs = actions.flatMap((_, index) => (index % 2 ? [] : [actions.slice(index, index + 2)]));
   const { onRevert, onSave, revertDisabled, saveDisabled } = list.actions;
   return (
     <div className="set" onKeyDown={keepInputKeys}>
       <ListProblems list={list} />
+      {/* Without the game's own, a mix is worth keeping from two settings on. */}
+      {presets.length || kept.length > 1 ? <PresetRow key={id} list={id} declared={presets} controls={kept} /> : null}
       <SettingRows list={list} contexts={rows} />
       {children}
       {pairs.map((pair) => (

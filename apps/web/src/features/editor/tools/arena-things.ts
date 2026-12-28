@@ -1,8 +1,10 @@
+import type { HeldEnd } from '@ogm/contracts/game';
 import { editorSubcategories, thingOf, withThing, type ArenaPlacement } from '@ogm/contracts/browser';
 
 import type { NormalizedPoint } from '../canvas';
 import { framePoint, movedPlace, useCanvasView, type PagePoint } from '../canvas-view';
 import type { EditorShell } from '../shell';
+import { showLanding } from './landing';
 import {
   around,
   cardLabel,
@@ -12,6 +14,7 @@ import {
   movedBy,
   sayNoRoom,
   turned,
+  type Held,
   type PlacedThings,
   type Position,
 } from './placed-things';
@@ -25,6 +28,7 @@ const labelOf = (shell: EditorShell, { enemy, asset }: ArenaPlacement) =>
     ? cardLabel(shell, enemy)
     : shell.categories.flatMap(editorSubcategories).find(({ id }) => id === enemy)?.label) ?? enemy;
 
+const isInPicture = ({ x, y }: NormalizedPoint) => x >= 0 && x <= 1 && y >= 0 && y <= 1;
 const place = (id: string) => useCanvasView.getState().places.get(id);
 
 /** Copies things to the nearest spot the game takes, as far from each other as they are, and selects the copies. */
@@ -61,6 +65,66 @@ async function copyBeside(
   sayNoRoom();
 }
 
+type ArenaWork = {
+  placed(id: string | undefined): ArenaPlacement | undefined;
+  change(ids: readonly string[], next: (entry: ArenaPlacement) => ArenaPlacement): boolean;
+  beside(thing: ArenaPlacement, from: NormalizedPoint | undefined, by: PagePoint): Promise<Position | undefined>;
+};
+
+/** Takes things in hand: their rings go along, and the first one is seen where it would land. */
+function carry(
+  shell: EditorShell,
+  ids: readonly string[],
+  at: PagePoint,
+  { placed, change, beside }: ArenaWork,
+): Held<PagePoint> {
+  const { compareRoot } = shell.editor;
+  let by: PagePoint = { x: 0, y: 0 };
+  const [lead] = ids.flatMap((id) => placed(id) ?? []);
+  const from = lead && (place(lead.id) ?? framePoint(compareRoot, at));
+  const inPicture = () => {
+    const spot = from && movedPlace(compareRoot, from, by);
+    return spot && isInPicture(spot) ? spot : undefined;
+  };
+  const showing =
+    lead &&
+    showLanding(shell, { prefab: lead.asset ?? lead.enemy, asset: lead.asset }, () => ({ by, at: inPicture() }));
+  const letGo = (end: HeldEnd) => {
+    showing?.(end);
+    useCanvasView.setState({ held: undefined });
+  };
+  const land = async () => {
+    const thing = placed(ids[0]);
+    const position = thing && (await beside(thing, place(thing.id) ?? framePoint(compareRoot, at), by));
+    if (!position) return false;
+    /* Their rings stay where they were let go until the game says where the things are. */
+    const places = new Map(useCanvasView.getState().places);
+    for (const id of ids) {
+      const old = places.get(id);
+      if (old) places.set(id, movedPlace(compareRoot, old, by));
+    }
+    /* The others keep their distances from it. */
+    const moved = change(ids, (entry) => ({
+      ...entry,
+      position: movedBy(entry.position, thing.position, position),
+    }));
+    if (moved) useCanvasView.setState({ places });
+    return moved;
+  };
+  return {
+    to(pixels) {
+      by = pixels;
+      useCanvasView.setState({ held: { ids, ...by } });
+    },
+    drop: () =>
+      void land().then(
+        (moved) => letGo(moved ? 'dropped' : 'cancelled'),
+        () => letGo('cancelled'),
+      ),
+    cancel: () => letGo('cancelled'),
+  };
+}
+
 /**
  * The arena's things. The game shows a layout, not a drag, so a held thing's ring goes with the finger and the thing
  * follows when it is let go. The spot is the game's own answer, as when it was placed: the grid is not laid over it.
@@ -76,7 +140,7 @@ export function arenaThings(shell: EditorShell): PlacedThings {
   /** Where the game puts a thing that is moved by some page pixels, if it can stand there. */
   const beside = async (thing: ArenaPlacement, from: NormalizedPoint | undefined, by: PagePoint) => {
     const spot = from && movedPlace(compareRoot, from, by);
-    if (!spot || spot.x < 0 || spot.x > 1 || spot.y < 0 || spot.y > 1) return undefined;
+    if (!spot || !isInPicture(spot)) return undefined;
     return (await frame?.project(spot.x, spot.y, thing.asset ?? thing.enemy).catch(() => null)) ?? undefined;
   };
   return {
@@ -103,36 +167,7 @@ export function arenaThings(shell: EditorShell): PlacedThings {
       };
     },
     remove: (ids) => void arena?.edit((now) => now.filter(({ id }) => !ids.includes(id))),
-    move(ids, at) {
-      let by: PagePoint = { x: 0, y: 0 };
-      const letGo = () => useCanvasView.setState({ held: undefined });
-      const land = async () => {
-        const [first] = ids;
-        const thing = placed(first);
-        const position = thing && (await beside(thing, place(thing.id) ?? framePoint(compareRoot, at), by));
-        if (!position) return;
-        /* Their rings stay where they were let go until the game says where the things are. */
-        const places = new Map(useCanvasView.getState().places);
-        for (const id of ids) {
-          const old = places.get(id);
-          if (old) places.set(id, movedPlace(compareRoot, old, by));
-        }
-        /* The others keep their distances from it. */
-        const moved = change(ids, (entry) => ({
-          ...entry,
-          position: movedBy(entry.position, thing.position, position),
-        }));
-        if (moved) useCanvasView.setState({ places });
-      };
-      return {
-        to(pixels) {
-          by = pixels;
-          useCanvasView.setState({ held: { ids, ...by } });
-        },
-        drop: () => void land().finally(letGo),
-        cancel: letGo,
-      };
-    },
+    move: (ids, at) => carry(shell, ids, at, { placed, change, beside }),
     turn(id) {
       let clockwise = 0;
       return {

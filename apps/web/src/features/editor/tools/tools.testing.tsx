@@ -184,6 +184,8 @@ type ToolsProps = Omit<Parameters<typeof renderEditor>[0] & object, 'session'> &
   placed?: Record<string, readonly [number, number]>;
   doc?: DesignDoc;
   properties?: ComponentType<{ category: EditorCategory; thing: EditorThing }>;
+  /** For a game that draws what is held. */
+  holds?: Pick<GameFrameController, 'holdThing' | 'releaseThing'>;
 };
 
 const SaysWhose = ({ thing }: { thing: EditorThing }) => <p>{thing.label} here</p>;
@@ -199,11 +201,15 @@ export async function openTools({
   doc = crates({}),
   manifest,
   properties = SaysWhose,
+  holds,
   ...props
 }: ToolsProps = {}) {
   const { stage, picture } = pretendStage();
   const game = pretendGame(doc);
-  const controller = game.controller as unknown as GameFrameController;
+  const controller = Object.assign(
+    game.controller,
+    holds && { drawsHeld: () => true, ...holds },
+  ) as unknown as GameFrameController;
   const { sessionStore, posted } = savedSession(doc, controller);
   const session = sessionStore.getState;
   // The shell's own helper makes its props; the arena is a hook, so it lives in the tree around the shell.

@@ -94,9 +94,10 @@ const LockMark = () => (
 
 function Ring({ id, locked, children }: { id: string; locked?: boolean; children: ReactNode }) {
   const box = useThingBox(id);
+  const refused = useCanvasView((view) => view.refused) && !locked;
   return box ? (
     <div className="ent" style={box}>
-      <div className="selring" data-locked={locked} />
+      <div className="selring" data-locked={locked} data-refused={refused || undefined} />
       {locked ? <LockMark /> : null}
       {children}
     </div>

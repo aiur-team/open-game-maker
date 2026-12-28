@@ -1,0 +1,15 @@
+/* The name of what is saved (prototypes/ui/editor-fights and editor-presets, board.css .naming). */
+.ev .naming {
+  display: flex;
+  gap: 8px;
+  /* The name's ring reaches 3px past it. */
+  margin-top: 3px;
+}
+.ev .naming .ogm-glass-input {
+  flex: 1;
+  min-width: 0;
+}
+.ev .naming .ogm-glass-input:focus {
+  outline: 3px solid var(--acc);
+  outline-offset: 0;
+}
