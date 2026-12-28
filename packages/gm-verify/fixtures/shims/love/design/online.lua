@@ -18,3 +18,6 @@ function love.update()
     if room and not room.match then online.ready(true) end
   end
 end
+
+-- The frame counts as shown only once something is drawn.
+function love.draw() love.graphics.rectangle('fill', 0, 0, 320, 180) end
