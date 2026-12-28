@@ -100,6 +100,21 @@ export class RealBoundaryGate implements BoundaryGate {
     return evaluateBoundary(await withVerifiedSources(evidence, this.#assetsRoot, { requireHost }));
   }
 
+  /**
+   * A rollback restores a version and then releases it. The host check of the same files takes minutes for a large game,
+   * and twice that is longer than a browser waits, so the release takes the verdict of its restore, once.
+   */
+  async #evaluatePublish({ kind, gameId }: GateInput, checked: BoundaryInput): Promise<BoundaryVerdict> {
+    const key = publishKey(checked);
+    const restored = this.#restored.get(gameId);
+    this.#restored.delete(gameId);
+    if (kind === 'release' && restored?.key === key && restored.until > Date.now()) return allowed();
+    const verdict = await this.#evaluate(checked, true);
+    if (kind === 'restore_game' && verdict.allowed)
+      this.#restored.set(gameId, { key, until: Date.now() + RESTORED_MS });
+    return verdict;
+  }
+
   async evaluate(input: GateInput): Promise<BoundaryVerdict> {
     if (input.kind === 'set_visibility' && input.targetVisibility === 'private') return allowed();
     if (!gatedKinds.includes(input.kind)) return allowed();
@@ -187,16 +202,7 @@ export class RealBoundaryGate implements BoundaryGate {
         ...(publishes ? { reportAllFindings: true } : {}),
       };
       if (!publishes) return await this.#evaluate(checked);
-      // A rollback restores a version and then releases it. The host check of the same files takes minutes for a large
-      // game, and twice that is longer than a browser waits, so the release takes the verdict of its restore, once.
-      const key = publishKey(checked);
-      const restored = this.#restored.get(input.gameId);
-      this.#restored.delete(input.gameId);
-      if (input.kind === 'release' && restored?.key === key && restored.until > Date.now()) return allowed();
-      const verdict = await this.#evaluate(checked, true);
-      if (input.kind === 'restore_game' && verdict.allowed)
-        this.#restored.set(input.gameId, { key, until: Date.now() + RESTORED_MS });
-      return verdict;
+      return await this.#evaluatePublish(input, checked);
     } catch (error) {
       if (error instanceof GitHubRateLimitError) throw error;
       return gateError(error);
