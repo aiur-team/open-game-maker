@@ -62,15 +62,16 @@ export async function linkedPr(
 }
 
 /**
- * Record a started or closed ticket once per transition; a reopened ticket records again. The event's own time is when
- * the poller saw the change, so a start also keeps `launchedAt`, the launcher's time for the run that followed the
- * latest queueing.
+ * Record a started or closed ticket once per transition; a reopened ticket records again. A close is stored at GitHub's
+ * `closedAt`, because nothing may read the ticket until long after it (#3763). A start is stored when it is seen, so it
+ * also keeps `launchedAt`, the launcher's time for the run that followed the latest queueing.
  */
 export async function track(
   events: WorkEventLog | undefined,
   ref: WorkRef,
   facts: WorkFacts,
   workerStartedAt?: (ref: WorkRef, since?: string) => Promise<string | undefined>,
+  closedAt?: string,
 ): Promise<void> {
   const kind = facts.state === 'in_progress' ? 'ticket.started' : facts.state === 'closed' ? 'ticket.closed' : null;
   if (!events || !kind) return;
@@ -80,11 +81,22 @@ export async function track(
     kind === 'ticket.started' ? await workerStartedAt?.(ref, events.list(ref, 'ticket.queued').at(-1)?.at) : undefined;
   // Another read may have recorded the start while this one looked up its time.
   if (recorded()) return;
-  events.record(ref, kind, {
-    ...(facts.outcome ? { outcome: facts.outcome } : {}),
-    ...(facts.pr ?? {}),
-    ...(launchedAt ? { launchedAt } : {}),
-  });
+  events.record(
+    ref,
+    kind,
+    {
+      ...(facts.outcome ? { outcome: facts.outcome } : {}),
+      ...(facts.pr ?? {}),
+      ...(launchedAt ? { launchedAt } : {}),
+    },
+    kind === 'ticket.closed' && closedAt ? notBeforeCancel(events, ref, closedAt) : undefined,
+  );
+}
+
+/* A cancel is noted just after its own close, and the timeline must not list the close ahead of the request. */
+function notBeforeCancel(events: WorkEventLog, ref: WorkRef, closedAt: string): string {
+  const asked = events.list(ref, 'ticket.cancel_requested').at(-1)?.at;
+  return asked && Date.parse(asked) > Date.parse(closedAt) ? asked : closedAt;
 }
 
 /** GitHub's reopen count plus one: a ticket that was never reopened is generation 1. */

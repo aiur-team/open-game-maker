@@ -3,16 +3,16 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import type { GateResult, RunL0Options } from '@ogm/gm-verify';
-
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { command as assetsCommand } from './assets.js';
-import { checkGameLocation } from '../../check-game-location.js';
+import { checkGameLocation, pinnedGameLocation } from '../../check-game-location.js';
 export { checkGameLocation } from '../../check-game-location.js';
 import { command as lookCommand } from '../look/check.js';
 import { gameDir, gameMetadataDir, rethrowAmbiguousGame, workspaceRoot } from '../../outbox.js';
 import { checkLoading } from '../../loading-check.js';
 import { checkDescription } from '../../description-check.js';
-import { checkControls } from '../../controls-check.js';
+import { reportControls } from '../../controls-layouts.js';
+import { portWarnings } from '../../port-check.js';
 import { checkPixelScale, fractionalSetScale } from '../../pixel-scale-check.js';
 import { findControlsGame } from '../../controls-manifest.js';
 import { checkImageSlots } from '../../image-slots-check.js';
@@ -35,8 +35,8 @@ import {
   checkPromptPreferenceSection,
   checkPreferenceSection,
   readPreferences,
-  validatePreferences,
 } from '../../preferences.js';
+import { layeredPreferences } from '../../preference-layers.js';
 import {
   bundledPreferences,
   fallbackSkill,
@@ -277,7 +277,7 @@ export const command: GmCommand = {
     const lane = flags.lane as string | undefined;
     if (lane !== undefined && !['creative', 'clone'].includes(lane))
       throw new UsageError(`invalid ticket lane "${lane}"`, 'use --lane creative|clone');
-    const { checkDir, game, standalone } = checkGameLocation(ctx.cwd);
+    const { checkDir, game, standalone } = pinnedGameLocation(ctx.cwd);
     const verify = await import('@ogm/gm-verify');
     const gate = await withApprovedState(ctx, game, verify.runL0(checkDir), flags.base as string | undefined);
 
@@ -291,13 +291,13 @@ export const command: GmCommand = {
     let lookCode: number = EXIT.ok;
     let lookReport: unknown;
     let loadingErrors: string[] = [];
-    let controlErrors: string[] = [];
+    let controls: { errors: string[]; warnings: string[] } = { errors: [], warnings: [] };
     let pixelScaleErrors: string[] = [];
     let imageErrors: string[] = [];
     let descriptionErrors: string[] = [];
     let playArea: Awaited<ReturnType<typeof checkPlayArea>> | undefined;
     const preferenceEntries = readPreferences(preferencesDirectory);
-    const preferenceProblems = validatePreferences(preferenceEntries).errors;
+    const preferenceProblems = layeredPreferences(ctx, preferenceEntries).errors;
     if (preferenceProblems.length === 0)
       preferenceProblems.push(
         ...checkPreferenceSection(preferenceEntries, preferenceSkill),
@@ -341,7 +341,7 @@ export const command: GmCommand = {
     if (!ctx.json) prProblems.forEach(ctx.err);
     const playAreaGame = findPlayAreaGame(checkDir, game, standalone);
     const pixelScaleWarnings = fractionalSetScale(game);
-    if (!ctx.json) pixelScaleWarnings.forEach((warning) => ctx.err(`warning: ${warning}`));
+    if (!ctx.json) [...pixelScaleWarnings, ...portWarnings(game)].forEach((text) => ctx.err(`warning: ${text}`));
     if (preferenceProblems.length === 0)
       preferenceWarnings = checkInstalledPreferenceSections(preferenceEntries, ctx.cwd, Boolean(playAreaGame));
     if (!ctx.json)
@@ -356,8 +356,7 @@ export const command: GmCommand = {
     if (controlsGame) {
       pixelScaleErrors = checkPixelScale(controlsGame);
       if (!ctx.json) pixelScaleErrors.forEach(ctx.err);
-      controlErrors = checkControls(controlsGame);
-      if (!ctx.json) controlErrors.forEach(ctx.err);
+      controls = reportControls(ctx, controlsGame);
       if (
         !existsSync(join(game, 'gm.manifest.json')) &&
         (existsSync(join(controlsGame, 'src', 'manifest.ts')) || existsSync(join(controlsGame, 'src', 'game.ts')))
@@ -402,7 +401,7 @@ export const command: GmCommand = {
       gate.ok &&
       assetCode === EXIT.ok &&
       lookCode === EXIT.ok &&
-      controlErrors.length === 0 &&
+      controls.errors.length === 0 &&
       pixelScaleErrors.length === 0 &&
       loadingErrors.length === 0 &&
       imageErrors.length === 0 &&
@@ -414,7 +413,7 @@ export const command: GmCommand = {
       ctx.json &&
       (lookReport !== undefined ||
         playArea !== undefined ||
-        controlErrors.length > 0 ||
+        controls.errors.length + controls.warnings.length > 0 ||
         pixelScaleErrors.length > 0 ||
         pixelScaleWarnings.length > 0 ||
         descriptionErrors.length > 0 ||
@@ -427,7 +426,8 @@ export const command: GmCommand = {
           ...gate,
           ok,
           look: lookReport,
-          controlErrors,
+          controlErrors: controls.errors,
+          controlWarnings: controls.warnings,
           pixelScaleErrors,
           pixelScaleWarnings,
           loadingErrors,

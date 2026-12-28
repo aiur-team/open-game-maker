@@ -1,10 +1,17 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FOCUS_POLL_MS, readAway, useEarlyAwayHold } from './away-pause';
+import { readAway, useEarlyAwayHold } from './away-pause';
 import { fakeFrame, mount, setVisibility } from './away-pause.test-fixture';
 
 let focused = true;
+
+/** The stored away note without the leave time every write stamps. */
+function stored(key: string) {
+  const note = JSON.parse(sessionStorage.getItem(key)!) as { at?: number };
+  delete note.at;
+  return note;
+}
 
 beforeEach(() => {
   focused = true;
@@ -31,7 +38,7 @@ describe('useAwayPause snapshots', () => {
     write({ saveSchemaVersion: 1, data: { counter: 7 }, reason: 'hidden' });
 
     expect(openMenu).toHaveBeenCalledOnce();
-    expect(JSON.parse(sessionStorage.getItem('ogm.away.game')!)).toEqual({
+    expect(stored('ogm.away.game')).toEqual({
       buildId: 'b1',
       save: { saveSchemaVersion: 1, data: { counter: 7 } },
     });
@@ -42,7 +49,7 @@ describe('useAwayPause snapshots', () => {
     mount({ frame: controller });
     write({ saveSchemaVersion: 1, data: new Uint8Array([1, 2, 3]) });
     act(() => setVisibility('hidden'));
-    expect(JSON.parse(sessionStorage.getItem('ogm.away.game')!)).toEqual({ buildId: 'b1' });
+    expect(stored('ogm.away.game')).toEqual({ buildId: 'b1' });
   });
 
   it('does not expose an away save to another account or branch', () => {
@@ -109,10 +116,10 @@ describe('useAwayPause (#874)', () => {
     expect(sessionStorage.getItem('ogm.away.game')).toBe(existing);
     sessionStorage.removeItem('ogm.away.game');
     act(() => window.dispatchEvent(new Event('pagehide')));
-    expect(JSON.parse(sessionStorage.getItem('ogm.away.game')!)).toEqual({ buildId: '' });
+    expect(stored('ogm.away.game')).toEqual({ buildId: '' });
   });
 
-  it('holds startup when focus is lost before the frame mounts', () => {
+  it('never holds startup for a desktop window losing focus before the frame mounts (Kevin 12-23)', () => {
     vi.useFakeTimers();
     let focused = true;
     vi.mocked(document.hasFocus).mockImplementation(() => focused);
@@ -122,11 +129,10 @@ describe('useAwayPause (#874)', () => {
     focused = false;
     act(() => {
       window.dispatchEvent(new Event('blur'));
-      vi.advanceTimersByTime(0);
+      vi.advanceTimersByTime(5000);
     });
-    focused = true;
-    expect(hold.current).toBe(true);
-    expect(open).toHaveBeenCalledOnce();
+    expect(hold.current).toBe(false);
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('pauses on pagehide, where iOS may evict the tab without a visibility change', () => {
@@ -148,26 +154,21 @@ describe('useAwayPause (#874)', () => {
     expect(frame.pause).toHaveBeenCalledOnce();
   });
 
-  it('pauses when the app loses focus with the game frame focused, but not for a page that never had focus', () => {
+  it('never pauses when a desktop window loses focus; only hiding the page pauses (Kevin 12-23)', () => {
     vi.useFakeTimers();
-    const { controller } = fakeFrame();
-    focused = false;
-    const background = mount({ frame: controller });
-    act(() => vi.advanceTimersByTime(FOCUS_POLL_MS * 3));
-    expect(background.openMenu).not.toHaveBeenCalled();
-    background.unmount();
-
-    focused = true;
+    const { controller, frame } = fakeFrame();
     const { openMenu } = mount({ frame: controller });
-    // Focus moving into the game frame blurs the shell window but leaves the document focused: not a leave.
+    // Clicking another window: the shell blurs and the document loses focus, the page stays visible.
+    focused = false;
     act(() => {
       window.dispatchEvent(new Event('blur'));
-      vi.advanceTimersByTime(FOCUS_POLL_MS);
+      vi.advanceTimersByTime(5000);
     });
     expect(openMenu).not.toHaveBeenCalled();
-    // The app switcher: no event reaches the shell, and the poll sees the focus go.
-    focused = false;
-    act(() => vi.advanceTimersByTime(FOCUS_POLL_MS));
+    expect(frame.pause).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('ogm.away.game')).toBeNull();
+    // Leaving for another tab or the phone's home screen hides the page: that pauses.
+    act(() => setVisibility('hidden'));
     expect(openMenu).toHaveBeenCalledOnce();
   });
 
@@ -224,12 +225,12 @@ describe('useAwayPause (#874)', () => {
     const { result, rerender, initial } = mount({ frame: controller });
     rerender({ ...initial, menuOpen: true });
     rerender({ ...initial, menuOpen: false });
-    expect(JSON.parse(sessionStorage.getItem('ogm.away.game')!)).toEqual({ buildId: 'b1', save });
+    expect(stored('ogm.away.game')).toEqual({ buildId: 'b1', save });
     const next = { saveSchemaVersion: 1, data: { counter: 8 } };
     act(() => write(next));
-    expect(JSON.parse(sessionStorage.getItem('ogm.away.game')!)).toEqual({ buildId: 'b1', save: next });
+    expect(stored('ogm.away.game')).toEqual({ buildId: 'b1', save: next });
     act(() => result.current.onSavePersisted(save));
-    expect(JSON.parse(sessionStorage.getItem('ogm.away.game')!)).toEqual({ buildId: 'b1', save: next });
+    expect(stored('ogm.away.game')).toEqual({ buildId: 'b1', save: next });
     act(() => result.current.onSavePersisted(next));
     expect(sessionStorage.getItem('ogm.away.game')).toBeNull();
   });
@@ -252,7 +253,7 @@ describe('useAwayPause (#874)', () => {
     rerender({ ...initial, gameId: 'other', menuOpen: true });
     act(() => oldCompletion(save));
     rerender({ ...initial, gameId: 'other', menuOpen: false });
-    expect(JSON.parse(sessionStorage.getItem('ogm.away.other')!)).toEqual({ buildId: 'b1', save });
+    expect(stored('ogm.away.other')).toEqual({ buildId: 'b1', save });
   });
 
   it('does not clear a retained snapshot when an old write completes after unmount', () => {
@@ -263,7 +264,7 @@ describe('useAwayPause (#874)', () => {
     const completion = result.current.onSavePersisted;
     unmount();
     act(() => completion(save));
-    expect(JSON.parse(sessionStorage.getItem('ogm.away.game')!)).toEqual({ buildId: 'b1', save });
+    expect(stored('ogm.away.game')).toEqual({ buildId: 'b1', save });
   });
 
   it('does not clear a newly recorded away marker when an unrelated save completes', () => {
@@ -273,7 +274,7 @@ describe('useAwayPause (#874)', () => {
     act(() => write(save));
     sessionStorage.setItem('ogm.away.game', JSON.stringify({ buildId: '' }));
     act(() => result.current.onSavePersisted(save));
-    expect(JSON.parse(sessionStorage.getItem('ogm.away.game')!)).toEqual({ buildId: '' });
+    expect(stored('ogm.away.game')).toEqual({ buildId: '' });
   });
 
   it('pauses a room for everyone but keeps no local snapshot, since the room holds the match', () => {
@@ -295,7 +296,7 @@ describe('useAwayPause (#874)', () => {
     rerender({ ...initial, frame: controller, menuOpen: true });
     // The paused game writes no new save, so the second leave must keep the one it was restored from.
     act(() => setVisibility('hidden'));
-    expect(JSON.parse(sessionStorage.getItem('ogm.away.game')!)).toEqual({ buildId: 'b1', save });
+    expect(stored('ogm.away.game')).toEqual({ buildId: 'b1', save });
   });
 
   it('starts fresh next time when the player leaves play inside the app while paused', () => {
@@ -306,17 +307,6 @@ describe('useAwayPause (#874)', () => {
     expect(sessionStorage.getItem('ogm.away.game')).not.toBeNull();
     unmount();
     expect(sessionStorage.getItem('ogm.away.game')).toBeNull();
-  });
-
-  it('ignores a blur whose focus check lands after play has ended', () => {
-    vi.useFakeTimers();
-    const { controller } = fakeFrame();
-    const { openMenu, unmount } = mount({ frame: controller });
-    focused = false;
-    window.dispatchEvent(new Event('blur'));
-    unmount();
-    act(() => vi.advanceTimersByTime(FOCUS_POLL_MS));
-    expect(openMenu).not.toHaveBeenCalled();
   });
 
   it('restores the next game opened in the same screen too', () => {
@@ -339,6 +329,6 @@ describe('useAwayPause (#874)', () => {
     // The SDK answers the pause with a save of the reloaded game's own state, which predates the restore.
     write({ saveSchemaVersion: 1, data: { counter: 0 }, reason: 'pause' });
     act(() => setVisibility('hidden'));
-    expect(JSON.parse(sessionStorage.getItem('ogm.away.game')!)).toEqual({ buildId: 'b1', save });
+    expect(stored('ogm.away.game')).toEqual({ buildId: 'b1', save });
   });
 });

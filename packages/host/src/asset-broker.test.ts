@@ -152,6 +152,8 @@ it.each(['server error', 'network error'])('retries one transient frame registra
   denied.receive({ id: 'one', path: 'game.js' });
   await vi.waitFor(() => expect(denied.postMessage.mock.calls.some(([message]) => message.status === 503)).toBe(true));
   expect(fetch).toHaveBeenCalledOnce();
+  denied.receive({ id: 'two', path: 'game.js' });
+  await vi.waitFor(() => expect(fetch, 'the next file registers again').toHaveBeenCalledTimes(2));
   stopDenied();
 });
 

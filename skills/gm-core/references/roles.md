@@ -12,7 +12,7 @@ into each game daemon's config, and `gm plan check` refuses a ticket whose roles
 | `role:visual` | screens, HUD, menus, look and layout | gm-core, impeccable, gm-verify, gm-pixel-art, gm-ui-hud, gm-image-mock, gm-dream-loop |
 | `role:3d` | models, rigs, clips, scenes, cameras and 3D assets | gm-core, gm-3d, gm-reference-qa, gm-verify |
 | `role:gameplay` | rules, controls, entities, maps and game feel | gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest |
-| `role:controls` | input actions, controller and touch controls, remapping, focus and pause | gm-core, gm-input, gamedev-craft-controls, gm-game-feel, gm-verify |
+| `role:controls` | input actions, controller and touch controls, remapping, focus and pause | gm-core, gm-controls, gm-input, gamedev-craft-controls, gm-game-feel, gm-verify |
 | `role:combat` | attacks, defence, enemies, damage, difficulty and hit feel | gm-core, gm-combat, gm-game-feel, gm-input, gm-editor-tuning, gm-verify, gm-qa |
 | `role:progression` | waves, drafts, economy, difficulty, onboarding, saves and unlocks | gm-core, gm-progression, gm-editor-tuning, gm-playtest, gm-qa |
 | `role:setting` | maps, levels, ground, paths, lighting and environment dressing | gm-core, gm-map-inspiration, gm-level-design, gm-assets, gm-design-loop, gm-verify, gm-image-mock |
@@ -26,7 +26,7 @@ into each game daemon's config, and `gm plan check` refuses a ticket whose roles
 | `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa, gm-qa-multiplayer, gamedev-craft-coop |
 | `role:game-design` | scope, flow, plans and creator options | gm-core, gm-research, gm-new-game, gm-image-mock |
 | `role:assets` | pack adapters, variants and showcases | gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop |
-| `role:import-game` | pinned external game imports and private Play verification | gm-core, gm-import-game |
+| `role:import-game` | existing games brought into OGM: research, first playable version, one specialist per vertical | gm-core, gm-import-game |
 
 Every role set starts with gm-core: its [Load when… index](../SKILL.md#load-when) lists every other skill and its
 [Other tools](../SKILL.md#other-tools) every tool (gm CLI, generators, packs and catalogue, vendored skills, host steps).

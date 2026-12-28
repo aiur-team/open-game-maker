@@ -78,7 +78,7 @@ const frame = createGameFrame({
   onSystemButton: pointer ? undefined : (button) => system.push(button),
   capabilities: [],
   ...(params ? { params } : {}),
-  ...(textEntry ? { tier: 'mini' as const } : {}),
+  ...(textEntry && query.get('tier') !== 'web' ? { tier: 'mini' as const } : {}),
   // Match the Mini's confirm button to the game's confirm action so the test detects leaked presses.
   inputMapping: textEntry
     ? { gamepad: { attack: 'east', charge: 'south' } }

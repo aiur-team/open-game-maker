@@ -2,9 +2,9 @@ import { expect, it, vi } from 'vitest';
 import { playedTrailer, stopTrailers, trailerVideo } from './trailerVideo';
 
 vi.mock('../../lib/sound/context', () => ({
-  ctx: { createMediaElementSource: () => ({ connect: () => undefined }), addEventListener: () => undefined },
+  ctx: { addEventListener: () => undefined },
+  getVolume: () => 1,
   musicBus: {},
-  trailerBus: {},
   node: () => ({ disconnect: () => undefined }),
   ramp: () => undefined,
 }));

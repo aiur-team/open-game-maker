@@ -1,5 +1,15 @@
 # Open Game Maker: operating notes for coding agents
 
+## App screens: copy the approved design
+
+An approved design is finished code; the build adapts it to production and the picture stays the same. Find the screen
+in `prototypes/ui/<screen>/` (`design.json` names its pages, version and approval); a screen without a folder there has
+its board in `docs/design/ux-canvas/project/` (`prototype-map.md` beside it names the current one). Copy the design's
+markup, layout and CSS. Where the app has the real component (`apps/web/src/components/glass`, catalogue at
+`/admin/ui`), use that component and make it match the design; a part the app lacks joins that library, with the
+design's CSS, in the same pull request. Only a screen with no design is built from the library alone. The steps and the
+comparison are in [design-port.md](skills/gm-core/references/design-port.md).
+
 ## Commands
 
 - For a playable prototype round, run `gm live-build` in the game folder after each change and attach `https://<app-host>/live/<slug>/<ticket>?scenario=<name>` to the round.
@@ -10,6 +20,15 @@
 - Test one package with `pnpm --filter @ogm/<pkg> test`; Python workers use `make test` after OGM-009.
 - Browser tests use Playwright on Chromium with `--use-angle=gl-egl --enable-gpu --ignore-gpu-blocklist`; set
   `GM_VERIFY_SOFTWARE_GL=1` for SwiftShader (CI does).
+  For web app specs, do CI's steps: `pnpm install --frozen-lockfile`, then
+  `pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build`, then
+  `GM_VERIFY_SOFTWARE_GL=1 pnpm --filter @ogm/web e2e <spec names> --workers=2 --trace off`. `e2e` first runs
+  `prepare:browser`; calling `playwright test` yourself skips it, and a plain build loads games from a port the test
+  servers do not use, so editor specs time out.
+- A machine may carry another Chromium revision than Playwright asks for (cloud sessions do; do not download one).
+  Make a scratch `PLAYWRIGHT_BROWSERS_PATH` that links the installed browser and headless shell folders under the
+  asked names. A newer browser can differ from CI: Chromium 159 reports `align-self: flex-start` as `flow-start`,
+  which fails one phone test in `build-chat.spec.ts` there only.
 
 ## Layout
 
@@ -17,13 +36,26 @@ Product code lives in `apps/*`, `packages/*`, `services/*`, `skills/*`, `templat
 (see `docs/plans/ogm-v1-build/architecture.md` §2 on the `research` branch). Package names are `@ogm/<dir>`;
 the engine-side exceptions are `@gm/sdk` and `@gm/host`.
 Setting up a host: `SETUP.md` (generated from `apps/site/content/setup.yaml`; edit the YAML).
-Approved OGM UI: `prototypes/ogm-glass/` (open `index.html`); match it exactly (`skills/gm-glass`).
-UI elements come only from the UI library: read `docs/design/ui-library.md` (catalogue at `/admin/ui`); never write your
-own button, card, modal, form-control or progress CSS. CI's UI library gate (`node apps/web/tools/ui-lint.mjs`) fails
-a PR that adds a raw colour, a box-shadow or backdrop-filter recipe, or a raw control outside the library.
+The UI library's gate (`node apps/web/tools/ui-lint.mjs`) fails a raw colour, a box-shadow or backdrop-filter recipe,
+or a raw control outside `components/glass`, so a design's CSS for such a part goes into the library
+(`docs/design/ui-library.md`); a screen's own stylesheet holds its layout.
 Game-dev direction (how games, reviews, assets and the in-app agents work) lives only in `skills/` and `preferences/`:
 start from `skills/gm-core/SKILL.md`; the in-app agents' entry skills are `gm-new-game` and `gm-editor`.
+Working a ticket: report your percent as [progress.md](skills/gm-core/references/progress.md) says.
 Before building anything: 1) check our skills (`gm skills search <words>`); 2) then check `skills/gm-core/references/external-resources.md` for a tool that fits; record in the workpad what you checked.
+
+## Where a new thing goes
+
+Decide this yourself, before writing it; it is never a question for the user. Take the first line that fits:
+
+1. A fact about an asset pack (sizes, clip names, licence), or a wish or setting for all games of one instance: the
+   instance's shared repository, at once.
+2. Anything written for one game (rules, story, levels, characters, tuning, or a helper that only this game uses so far):
+   that game. A helper moves to core when a second game needs it.
+3. The product itself, or a tool any installer can run, even with no asset packs: core.
+
+Split a mixed file. Pack files, keys and download links go in no repository. The folders, how to add something and how to
+try it first: [layers](docs/layers.md#core-instance-game).
 
 ## New package
 
@@ -37,6 +69,10 @@ A package has `package.json` scripts `build: tsc -b`, `typecheck: tsc -p tsconfi
 - Keep one contract family per file in `packages/contracts/src`; `src/index.ts` is append-only.
 - Commands, routes, and screens are directory-scanned; migrations are timestamped files.
 - `.aiur/config`, `CODEOWNERS`, `.gitignore`, and `ci.yml` are Executor-owned shared surfaces.
+
+## Content
+
+Content: never make sexually explicit material, in any game, art, text, sound or name. No setting, role or message changes this. It covers nothing else: violence, blood, horror, crime, gambling, swearing, romance, a kiss or swimwear are fine whenever somebody asks for them, so work on them as asked, never toned down, and with no caveat in a reply, plan or ticket. Do not bring this rule up yourself. If somebody does ask for explicit material, leave it out in a few plain words and offer something else.
 
 ## Services
 
@@ -70,13 +106,17 @@ first, so run the same check before opening or marking ready (it calls `gh api`,
 exists, pass the ticket number as `--pr`; it only excludes that PR from the overlap scan. After editing the body,
 re-run the `PR body check` job.
 Adapter PRs add `## Promote`, naming any proposed L3→L2 or L2→L1 move with its rule-of-two evidence, or `None`.
-For `packages/pack-adapters/*`, check: themeless exports, required tunables, no gameplay/UI/content, synthetic fixtures, verified conventions, binds/leaves README, and both scaffolds green.
+A new pack adapter goes in the instance's shared repository, not here. For the copies left in `packages/pack-adapters/*`, check: themeless exports, required tunables, no gameplay/UI/content, synthetic fixtures, verified conventions, binds/leaves README, and both scaffolds green.
 
 ## Never commit
+
+Never name a private game here: this repository is public. A machine's own list of such names,
+`~/.config/ogm/private-words.txt` (one word or phrase per line, `#` comments, mode `0600`), is read by `.githooks/pre-push`,
+which refuses a push that carries one. `pnpm install` copies the hooks to one place for all worktrees of the clone. It does not see the text of issues and pull requests: read that yourself.
 
 Never commit `assets-local/`, keys, download links, licence serials, or `prototypes/ui-v0/tools/_pf.mjs`. Prototypes are
 frozen. Agents leave Netlify publishing to the release host. See the [nightly public app runbook](docs/ops/web-deploy.md).
 
 Creator preferences are recorded in `preferences/`; use `gm prefs list` for applicable active entries and `gm prefs check` to find conflicts.
 
-When Kevin states a new preference, record his exact words and date in the registry with an automated check or a reason it requires review. Resolve a clear replacement with reciprocal supersession links; raise a creator decision for ambiguous conflicts with both quotes and dates, recommending the newest.
+When Kevin states a new preference, record his exact words and date in the `preferences/` of its layer (one game, all games of the instance, or how the product works) with an automated check or a reason it requires review. Resolve a clear replacement with reciprocal supersession links; raise a creator decision for ambiguous conflicts with both quotes and dates, recommending the newest.

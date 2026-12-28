@@ -6,7 +6,7 @@ import { readRoles, skillsConfig } from '../src/index.js';
    gamedev-craft-controls and the coop, QA, UI, perf and audio roles carry theirs. */
 describe('GameDev Craft roles', () => {
   it.each([
-    ['role:controls', ['gm-core', 'gm-input', 'gamedev-craft-controls', 'gm-game-feel', 'gm-verify']],
+    ['role:controls', ['gm-core', 'gm-controls', 'gm-input', 'gamedev-craft-controls', 'gm-game-feel', 'gm-verify']],
     ['role:audio', ['gm-core', 'gm-audio', 'gm-voiceover', 'gamedev-craft-audio']],
     [
       'role:ui',

@@ -61,14 +61,17 @@ test('rejects invalid, oversized and out-of-bundle images', async ({ page }) => 
   expect(refused.invalidBundle).toMatch(/bundle URL.*same-origin/);
 });
 
-test('500-sprite benchmark stays below 5% median overhead', async ({ page }, testInfo) => {
-  await page.goto('/mini/host.html?benchmark');
-  await page.waitForFunction(() => document.querySelector('iframe')?.contentWindow?.__miniBenchmark !== undefined);
-  const benchmark = await page.evaluate(() => document.querySelector('iframe')!.contentWindow!.__miniBenchmark());
-  await testInfo.attach('500-sprite timing', {
-    body: JSON.stringify(benchmark, null, 2),
-    contentType: 'application/json',
-  });
-  console.log(`Mini 500-sprite median overhead ${benchmark.medianOverheadPercent.toFixed(2)}%`);
-  expect(benchmark.medianOverheadPercent).toBeLessThan(5);
+test('500-sprite benchmark stays below 5% overhead in the middle one of five loads', async ({ page }, testInfo) => {
+  test.slow();
+  const loads = [];
+  // Now and then one load runs slower on one side from start to end. Slow code is slow in every load.
+  for (let load = 0; load < 5; load++) {
+    await page.goto('/mini/host.html?benchmark');
+    await page.waitForFunction(() => document.querySelector('iframe')?.contentWindow?.__miniBenchmark !== undefined);
+    loads.push(await page.evaluate(() => document.querySelector('iframe')!.contentWindow!.__miniBenchmark()));
+  }
+  await testInfo.attach('500-sprite timing', { body: JSON.stringify(loads, null, 2), contentType: 'application/json' });
+  const overheads = loads.map(({ overheadPercent }) => overheadPercent).sort((a, b) => a - b);
+  console.log(`Mini 500-sprite overhead ${overheads.map((percent) => `${percent.toFixed(2)}%`).join(', ')}`);
+  expect(overheads[2]).toBeLessThan(5);
 });

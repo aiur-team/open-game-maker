@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,10 +12,10 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigationType } from 'react-router';
 
 import { isDirectRoomEntry } from '../features/room/RoomLayer';
-import type { BugCapture, BugReplay, FileBug } from '../features/game-menu/bug-capture';
+import type { BugCapture, BugReplay, FileBug, UnsentSlot } from '../features/game-menu/bug-capture';
 
 export type GameMenuAction = {
   id: string;
@@ -36,8 +37,9 @@ export type GameMenuControls = {
   bug?: {
     file: FileBug;
     readLog(): string;
-    captureStills(): Promise<BugCapture[]>;
+    captureStills?(): Promise<BugCapture[]>;
     captureReplay?(): Promise<BugReplay | undefined>;
+    unsent?: UnsentSlot;
     gameTitle?: string;
     version?: string;
     privateIssue?: boolean;
@@ -59,7 +61,9 @@ type GameMenuState = {
   hostsPlayMenu: boolean;
   setHostsPlayMenu: Dispatch<SetStateAction<boolean>>;
   setControls: Dispatch<SetStateAction<GameMenuControls | undefined>>;
-  setOpen: Dispatch<SetStateAction<boolean>>;
+  /** The page that the game asked for when it opened the menu. */
+  askedPage?: 'more';
+  setOpen(next: SetStateAction<boolean>, page?: 'more'): void;
   setGlobalOpen: Dispatch<SetStateAction<boolean>>;
   setMoreHost: Dispatch<SetStateAction<HTMLElement | null>>;
   setCloseLocked(locked: boolean): void;
@@ -77,8 +81,10 @@ export function GameMenuProvider({ children }: { children: ReactNode }) {
     closeLocked.current = locked;
     if (locked) setGlobalOpenState(false);
   }, []);
-  const setOpen: Dispatch<SetStateAction<boolean>> = useCallback((next) => {
+  const [askedPage, setAskedPage] = useState<'more'>();
+  const setOpen: GameMenuState['setOpen'] = useCallback((next, page) => {
     if (closeLocked.current) return;
+    setAskedPage(page);
     setOpenState(next);
   }, []);
   const setGlobalOpen: Dispatch<SetStateAction<boolean>> = useCallback((next) => {
@@ -92,6 +98,7 @@ export function GameMenuProvider({ children }: { children: ReactNode }) {
     () => ({
       controls,
       open,
+      askedPage,
       globalOpen,
       moreHost,
       pausePanelVisible,
@@ -104,9 +111,31 @@ export function GameMenuProvider({ children }: { children: ReactNode }) {
       setCloseLocked,
       setPausePanelVisible,
     }),
-    [controls, open, globalOpen, moreHost, pausePanelVisible, hostsPlayMenu, setOpen, setGlobalOpen, setCloseLocked],
+    [
+      controls,
+      open,
+      askedPage,
+      globalOpen,
+      moreHost,
+      pausePanelVisible,
+      hostsPlayMenu,
+      setOpen,
+      setGlobalOpen,
+      setCloseLocked,
+    ],
   );
   return <GameMenuContext.Provider value={value}>{children}</GameMenuContext.Provider>;
+}
+
+/**
+ * What somebody who only plays finds among the game's extras: inviting and joining, in a game that is played in rooms.
+ * Whoever may play a game may host it, and the API lets nobody join who may not play it.
+ */
+export function playerExtras(extras: readonly ReactElement[] = []): ReactElement[] {
+  return extras.filter(
+    ({ key, props }) =>
+      (key === 'room-join' || key === 'room-invite') && (props as { authorityMode?: string }).authorityMode,
+  );
 }
 
 export function useOptionalGameMenu(): GameMenuState | undefined {
@@ -128,11 +157,22 @@ export function useGameMenuControls(controls: GameMenuControls | undefined): voi
 }
 
 /**
- * An invite from the studio menu (opened before the game's pause panel was up) hands the player to the room's lobby; the
- * menu closes with that handoff or it covers the lobby's Ready button (#3393).
+ * What arriving at a page does to the studio menu. An invite from it (opened before the game's pause panel was up) hands
+ * the player to the room's lobby; the menu closes with that handoff or it covers the lobby's Ready button (#3393). Back
+ * from the game's assets opens the menu at the grid they were opened from (#3645); browser history returning to that
+ * page later does not, as the menu was closed since.
  */
-export function useCloseOnLobbyHandoff(playView: boolean, setOpen: (open: boolean) => void): void {
+export function useMenuOnArrival(
+  playView: boolean,
+  gameId: string | undefined,
+  setOpen: (open: boolean) => void,
+): void {
   const { key, search, state } = useLocation();
+  const restored = (state as { restoreCog?: unknown } | null)?.restoreCog;
+  const restoreGrid = useNavigationType() === 'PUSH' && gameId !== undefined && restored === gameId;
+  useLayoutEffect(() => {
+    if (restoreGrid) setOpen(true);
+  }, [restoreGrid, setOpen]);
   const handoff = playView && isDirectRoomEntry(new URLSearchParams(search).get('room') ?? undefined, state);
   useEffect(() => {
     if (handoff) setOpen(false);

@@ -74,7 +74,7 @@ it('serves the same used-in places through the API as gm assets used-in prints',
         userId: 'u_used',
         email: 'used@example.test',
         displayName: 'Used',
-        platformRole: 'none',
+        platformRole: 'admin',
         capability: 'creator',
       },
     ]);

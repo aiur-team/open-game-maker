@@ -1,11 +1,20 @@
 import { Link } from 'react-router';
-import { useState, useSyncExternalStore } from 'react';
-import { GlassPane, GlassProgress, GlassSegmented, GlassStatus, GlassTag, GlassWorkCard } from '../../components/glass';
+import { useState } from 'react';
+import {
+  GlassPane,
+  GlassProgress,
+  GlassSegmented,
+  GlassStatus,
+  GlassTag,
+  GlassWorkCard,
+  placeholderLooks,
+} from '../../components/glass';
 import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import type { Bucket } from './useActivityGames';
 import { activityWorkingCount } from './activity-order';
 
+export { useActivityDesktop } from '../../features/worker-builds/useActivityDesktop';
 export type ActivityEntry = {
   key: string;
   gameId: string;
@@ -18,15 +27,22 @@ export type ActivityEntry = {
   bucket: Bucket | 'closed';
   status: string;
   percent?: number | null;
+  /** An error hid the percent. */
+  percentUnread?: boolean;
+  /** The percent is an old report. */
+  old?: boolean;
   image?: string;
   note?: string | null;
   issueUrl?: string | null;
   start?: number;
   end?: number;
   canPlay?: boolean;
-  review?: () => void;
   open(): void;
 };
+
+/** The placeholder of each row without a picture. */
+export const rowLooks = (rows: ActivityEntry[]) =>
+  placeholderLooks(rows.map(({ image, ticket, key }) => (image ? undefined : (ticket ?? key))));
 
 export function statusTone(entry: ActivityEntry) {
   if (entry.status === 'Stopped' || entry.status === 'Failed') return 'fail';
@@ -34,17 +50,25 @@ export function statusTone(entry: ActivityEntry) {
   return entry.bucket === 'next' ? 'wait' : entry.bucket;
 }
 
-const wideViewport = '(min-width: 1000px)';
-const isActivityDesktop = () => window.matchMedia?.(wideViewport).matches ?? false;
-const watchDesktop = (onChange: () => void) => {
-  const media = window.matchMedia?.(wideViewport);
-  media?.addEventListener?.('change', onChange);
-  return () => media?.removeEventListener?.('change', onChange);
-};
-
-export function useActivityDesktop() {
-  return useSyncExternalStore(watchDesktop, isActivityDesktop, () => false);
-}
+export const workerPercent = ({
+  percent,
+  source,
+  old,
+}: {
+  percent?: number | null;
+  source?: string;
+  old?: boolean;
+}) => ({
+  percent,
+  percentUnread: source === 'failed',
+  old,
+});
+/** An open task always shows a percent (Kevin, #2598): 0 until somebody reports one, unknown only after an error. */
+export const openPercent = (entry: ActivityEntry) =>
+  entry.percent ?? (entry.percentUnread || entry.status === 'Status unknown' ? 'unknown' : 0);
+export const percentText = (percent: number | 'unknown') => (percent === 'unknown' ? 'N/A' : `${Math.round(percent)}%`);
+const progressTone = ({ bucket, old }: ActivityEntry) =>
+  bucket === 'you' ? 'you' : bucket === 'next' || old ? 'wait' : 'work';
 
 export function ActivityStatus({ entry }: { entry: ActivityEntry }) {
   return <GlassStatus tone={statusTone(entry)}>{entry.bucket === 'you' ? 'Waiting on you' : entry.status}</GlassStatus>;
@@ -138,16 +162,15 @@ export function ActivityWorkViews({
       <section className="activity-board" aria-label="Activity board">
         {visibleColumns.map(([column, label]) => {
           const rows = entries.filter((entry) => columnFor(entry) === column);
+          const looks = rowLooks(rows);
           return (
             <GlassPane className="activity-board-column" surface="card" role="region" aria-label={label} key={column}>
               <h2 className="activity-caption">
                 {label} <GlassTag size="sm">{rows.length}</GlassTag>
               </h2>
               <div className="activity-board-cards">
-                {rows.map((entry) => {
-                  const active = entry.bucket === 'work' || entry.bucket === 'you';
-                  const progress = active || entry.status === 'Stopped' ? entry.percent : undefined;
-                  const showState = !active || progress == null || entry.status === 'Waiting for checks';
+                {rows.map((entry, index) => {
+                  const progress = entry.bucket === 'closed' ? undefined : openPercent(entry);
                   const status = entry.bucket === 'you' ? 'Waiting on you' : entry.status;
                   return (
                     <div className="activity-board-item" key={entry.key}>
@@ -155,16 +178,17 @@ export function ActivityWorkViews({
                         title={entry.title}
                         image={entry.image}
                         fallbackKey={entry.ticket ?? entry.key}
+                        fallbackLook={looks[index]}
                         variant="board"
                         progress={progress}
-                        progressTone={entry.bucket === 'you' ? 'you' : 'work'}
-                        status={showState ? <ActivityStatus entry={entry} /> : undefined}
+                        progressTone={progressTone(entry)}
+                        status={<ActivityStatus entry={entry} />}
                         blocked={entry.ticket != null && blocked.has(entry.ticket)}
-                        onSelect={entry.review ?? entry.open}
+                        onSelect={entry.open}
                         aria-label={[
                           entry.title,
                           status,
-                          progress == null ? undefined : `${Math.round(progress)}%`,
+                          progress == null ? undefined : percentText(progress),
                           entry.gameTitle,
                         ]
                           .filter(Boolean)
@@ -217,6 +241,7 @@ export function ActivityWorkViews({
       {groups.map(([bucket, label]) => {
         const rows = entries.filter((entry) => entry.bucket === bucket);
         if (rows.length === 0) return null;
+        const looks = rowLooks(rows);
         const heading =
           bucket === 'closed' &&
           rows.some(
@@ -232,21 +257,22 @@ export function ActivityWorkViews({
             <h2 className="activity-caption">
               {heading} <GlassTag size="sm">{rows.length}</GlassTag>
             </h2>
-            {rows.map((entry) => {
-              const active = entry.bucket === 'work' || entry.bucket === 'you';
+            {rows.map((entry, index) => {
+              const closed = entry.bucket === 'closed';
               return (
                 <div className="activity-work-item" key={entry.key}>
                   <GlassWorkCard
-                    compact={!active}
+                    compact={closed}
                     title={entry.title}
                     detail={entry.note ?? entry.gameTitle}
                     image={entry.image}
                     fallbackKey={entry.ticket ?? entry.key}
+                    fallbackLook={looks[index]}
                     variant="activity"
-                    progress={active ? entry.percent : undefined}
-                    progressTone={entry.bucket === 'you' ? 'you' : 'work'}
+                    progress={closed ? undefined : openPercent(entry)}
+                    progressTone={progressTone(entry)}
                     status={<ActivityStatus entry={entry} />}
-                    onSelect={entry.review ?? entry.open}
+                    onSelect={entry.open}
                   />
                   <ActivityPlay entry={entry} />
                 </div>
@@ -259,22 +285,23 @@ export function ActivityWorkViews({
   );
 }
 
-/** The table's bar and percent; a ticket still waiting in the plan has made no progress, which the board shows as 0%. */
+/** The table's bar and percent; a closed task that was never done has none. */
 function ActivityTableProgress({ entry }: { entry: ActivityEntry }) {
-  const waiting = entry.status === 'Queued' || entry.status === 'Planned';
-  const percent = entry.percent ?? (waiting ? 0 : undefined);
+  const percent = entry.bucket === 'closed' ? entry.percent : openPercent(entry);
   if (percent == null) return null;
+  const unknown = percent === 'unknown';
   return (
     <span className="activity-table-progress">
       <GlassProgress
         as="span"
         size="lg"
-        value={percent}
+        value={unknown ? 0 : percent}
+        aria-valuetext={unknown ? percentText(percent) : undefined}
         label={`${entry.title} progress`}
         tone={entry.bucket === 'you' ? 'you' : entry.status === 'Done' ? 'done' : 'work'}
       />
-      <span className="activity-number" data-tone={statusTone(entry)}>
-        {Math.round(percent)}%
+      <span className="activity-number" data-tone={unknown ? 'wait' : statusTone(entry)}>
+        {percentText(percent)}
       </span>
     </span>
   );
@@ -301,7 +328,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
           <thead>
             <tr>
               <th scope="col" aria-label="Preview" />
-              {['#', 'Ticket', 'State', 'Agent', 'Progress', 'Est'].map((label) => (
+              {['#', 'Task', 'State', 'Agent', 'Progress', 'Est'].map((label) => (
                 <th scope="col" key={label}>
                   {label}
                 </th>
@@ -310,7 +337,8 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
           </thead>
           {sections
             .filter(({ rows }) => rows.length > 0)
-            .map(({ label, rows }) => (
+            .map(({ label, rows }) => ({ label, rows, looks: rowLooks(rows) }))
+            .map(({ label, rows, looks }) => (
               <tbody key={label} className="ogm-work-table-group ogm-card-surface">
                 <tr>
                   <th scope="rowgroup" colSpan={7} className="activity-table-section">
@@ -319,7 +347,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
                     </span>
                   </th>
                 </tr>
-                {rows.map((entry) => (
+                {rows.map((entry, index) => (
                   <tr key={entry.key} data-tone={statusTone(entry)}>
                     <td>
                       <GlassWorkCard
@@ -327,6 +355,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
                         variant="thumbnail"
                         image={entry.image}
                         fallbackKey={entry.ticket ?? entry.key}
+                        fallbackLook={looks[index]}
                       />
                     </td>
                     <td>{entry.queuePosition != null && `Q${entry.queuePosition}`}</td>
@@ -336,7 +365,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
                           title={entry.title}
                           variant="table-action"
                           detail={entry.gameTitle}
-                          onSelect={entry.review ?? entry.open}
+                          onSelect={entry.open}
                         />
                         <ActivityPlay entry={entry} />
                       </div>

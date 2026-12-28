@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -108,17 +108,15 @@ describe('game asset check without a committed snapshot', () => {
     await expect(checkedPublishInventory(cwd, root, lock.assets)).rejects.toThrow('matches a library asset');
   });
 
-  it('refuses bytes recorded only in a card, through the reused card index', async () => {
+  it('refuses bytes recorded only in a card', async () => {
     const root = preparedLibrary();
     addCardOnly(root, 'carded-only', 'carded');
     const { cwd, lock } = writeGame(owned('carded'), 'carded');
     await expect(checkedPublishInventory(cwd, root, lock.assets)).rejects.toThrow('matches a library asset');
-    // Core #3417: the check keeps the card index warm instead of re-reading every card on each publish.
-    const indexed = statSync(join(root, INDEX_PATH)).mtimeMs;
-    await expect(checkedPublishInventory(cwd, root, lock.assets)).rejects.toThrow('matches a library asset');
-    expect(statSync(join(root, INDEX_PATH)).mtimeMs).toBe(indexed);
+    // Core #3417: it reads the cards themselves, so it needs no card index and leaves none behind.
+    expect(existsSync(join(root, INDEX_PATH))).toBe(false);
 
-    // A card added after the index was written is still read.
+    // A card added after a first check is still read.
     addCardOnly(root, 'carded-later', 'later');
     const later = writeGame(owned('later'), 'later');
     await expect(checkedPublishInventory(later.cwd, root, later.lock.assets)).rejects.toThrow(

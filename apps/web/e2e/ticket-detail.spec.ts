@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
-import { gameId, installApi } from './support/ticket-detail-fixtures';
+import { gameId, gapBelowHeader, installApi } from './support/ticket-detail-fixtures';
 import { openClosedTicket, openRunningTicket, openTicketBuilds } from '../../../packages/gm-cli/src/qa-review-checks';
 import { openChat } from '../../../packages/gm-cli/src/qa-voice-e2e';
 
@@ -33,23 +33,14 @@ test('opens a build conversation through the voice check path', async ({ page, b
   );
   await openChat(page, baseURL!, 'Forest backdrop');
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
-  const header = conversation.locator('.conversation-dialog-head');
-  await expect(header).toHaveClass(/ogm-pinned-nav/);
-  await expect(conversation.getByText('Build message 19')).toBeVisible();
+  await conversation.getByText('Build message 19').click({ trial: true }); // visible, and the window stands still
   const log = conversation.getByRole('log');
   await log.evaluate((el) => (el.scrollTop = 150));
-  expect(
-    await log.evaluate((el) => {
-      const nav = document.querySelector('.job-conversation-models .conversation-dialog-head')!.getBoundingClientRect();
-      return [...el.querySelectorAll('.build-chat-row')].some((message) => {
-        const row = message.getBoundingClientRect();
-        return row.top < nav.bottom && row.bottom > nav.top;
-      });
-    }),
-  ).toBe(true);
-  await expect(conversation.getByRole('button', { name: 'Model and effort settings' })).toBeVisible();
-  await expect(conversation.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
-  await expect(page.locator('.ticket-detail-dialog')).toHaveCount(0);
+  expect(await gapBelowHeader(log)).toBeGreaterThanOrEqual(0);
+  const tab = conversation.getByRole('button', { name: 'Task', exact: true });
+  if (await tab.count()) await tab.click();
+  await expect(conversation.getByRole('button', { name: 'Model and effort settings' })).toHaveCount(0);
+  await expect(conversation.getByRole('button', { name: /^(?:Close|Back)$/ })).toBeVisible();
 });
 
 test('opens a running and a closed ticket’s detail from Activity', async ({ page }, testInfo) => {
@@ -65,18 +56,18 @@ test('opens a running and a closed ticket’s detail from Activity', async ({ pa
     await expect(close).toBeInViewport();
     await openRunningTicket(page, 'Forest backdrop');
     let dialog = page.getByRole('dialog', { name: 'Forest backdrop' });
-    await expect(dialog.getByText('Painting the forest behind the blobs; the first stills are in.')).toBeVisible();
     await expect(dialog.getByText('Capturing stills')).toBeVisible();
     await expectMedia(dialog);
     await fits(page);
-    await dialog.getByRole('button', { name: 'Close' }).click();
+    await dialog.getByRole('button', { name: /^(?:Close|Back)$/ }).click();
     await openClosedTicket(page, 'Blob trailer');
     dialog = page.getByRole('dialog', { name: 'Blob trailer' });
-    await expect(dialog.getByText('#66 Merged')).toBeVisible();
+    await expect(dialog.getByText('The trailer loops now and shipped after your second look.')).toBeVisible();
+    await expect(dialog.getByRole('link', { name: 'Pull request 66, merged' })).toBeVisible();
     await expect(dialog.getByText('make it loop')).toBeVisible();
     await expectMedia(dialog);
     await fits(page);
-    await dialog.getByRole('button', { name: 'Close' }).click();
+    await dialog.getByRole('button', { name: /^(?:Close|Back)$/ }).click();
     await close.click();
     await expect(page.getByRole('region', { name: 'Activity' })).toBeHidden();
   }
@@ -116,7 +107,6 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   await expect
     .poll(() => cardImage.evaluate((element: HTMLImageElement) => element.naturalWidth), { timeout: 15_000 })
     .toBe(480);
-
   if (isMobile) {
     await board.tap();
   } else {
@@ -127,7 +117,7 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
     await expect(progress).toHaveCSS('height', '10px');
     await page.getByRole('button', { name: /^Blob trailer/ }).click();
     const closed = page.getByRole('dialog', { name: 'Blob trailer' });
-    await expect(closed).toBeVisible();
+    await expect(closed.getByRole('region', { name: 'Unblocks' })).toContainText('Forest backdrop');
     await closed.getByRole('button', { name: 'Close', exact: true }).click();
     await board.focus();
     await page.evaluate(() => window.dispatchEvent(new Event('test:gamepad-confirm')));
@@ -186,16 +176,15 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   }
   await page.getByRole('button', { name: /^Forest backdrop,/ }).click();
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
-  if (!isMobile) {
-    await expect(conversation.getByRole('region', { name: 'Waits on' })).toContainText('Blob trailer');
-    await expect(conversation.getByRole('link', { name: 'Open the issue' })).toHaveAttribute(
-      'href',
-      'https://github.com/owner/blobs/issues/12',
-    );
-  }
   await expect(conversation.getByText('The first forest still is ready.')).toBeVisible();
-  if (isMobile) await conversation.getByRole('button', { name: 'Ticket' }).click();
-  await expect(conversation.getByRole('region', { name: 'Ticket timeline' })).toBeVisible();
+  if (isMobile) await conversation.getByRole('button', { name: 'Task', exact: true }).click();
+  await expect(conversation.getByRole('region', { name: 'Task timeline' })).toContainText('make it loop');
+  await expect(conversation.getByRole('link', { name: 'Issue on GitHub' })).toHaveAttribute(
+    'href',
+    'https://github.com/owner/blobs/issues/12',
+  );
+  // Kevin 2026-12-22: "If the "waits on" ticket is already done, we could remove that completely."
+  await expect(conversation.getByRole('region', { name: 'Waits on' })).toHaveCount(0);
   await expect(conversation.getByRole('button', { name: 'Reviews' })).toHaveCount(0);
   await conversation.getByRole('button', { name: isMobile ? 'Back' : 'Close', exact: true }).click();
   await expect(timeline).toHaveAttribute('aria-pressed', 'true');
@@ -235,6 +224,6 @@ async function expectMedia(dialog: ReturnType<Page['getByRole']>) {
 }
 
 async function fits(page: Page) {
-  const body = page.locator('.ticket-detail-body');
+  const body = page.locator('.task-details');
   expect(await body.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 }

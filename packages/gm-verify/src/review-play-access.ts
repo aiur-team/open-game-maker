@@ -59,7 +59,8 @@ export async function requireReviewSession(context: BrowserContext, url: string,
 export function watchReviewAccess(page: Page, url: string, hasSession: boolean) {
   const target = new URL(url);
   const parts = target.pathname.split('/').filter(Boolean);
-  const ref = ['g', 'play', 'live'].includes(parts[0] ?? '') ? parts[1] : parts[1] === 'play' ? parts[0] : undefined;
+  const first = ['play', 'build'].includes(parts[1] ?? '') ? parts[0] : undefined;
+  const ref = ['g', 'play', 'live'].includes(parts[0] ?? '') ? parts[1] : first;
   const pending: Promise<void>[] = [];
   const refs = new Set(ref ? [ref] : []);
   const failures: { ref: string; failure: ReviewPlayFailure }[] = [];
@@ -88,13 +89,10 @@ export function watchReviewAccess(page: Page, url: string, hasSession: boolean) 
         return;
       }
     } else if (source.method() !== 'GET' || path[0] !== 'api' || path[1] !== 'v1' || path[2] !== 'games') return;
+    const asked = path.slice(3).join('/');
     const resolve =
-      (path[3] === 'resolve' && path[4] === ref && path.length === 5) ||
-      (parts[0] === 'live' &&
-        path[3] === 'live-resolve' &&
-        path[4] === ref &&
-        path[5] === parts[2] &&
-        path.length === 6);
+      [`resolve/${ref}`, `resolve/${ref}/builds/${parts[2]}`].includes(asked) ||
+      (parts[0] === 'live' && asked === `live-resolve/${ref}/${parts[2]}`);
     const game =
       !!path[3] &&
       (path.length === 4 ||
@@ -104,8 +102,8 @@ export function watchReviewAccess(page: Page, url: string, hasSession: boolean) 
       pending.push(
         response
           .json()
-          .then((body: { game?: { id?: unknown } }) => {
-            if (typeof body.game?.id === 'string') refs.add(encodeURIComponent(body.game.id));
+          .then((body: { game?: { id?: unknown }; gameId?: unknown }) => {
+            for (const id of [body.game?.id, body.gameId]) if (typeof id === 'string') refs.add(encodeURIComponent(id));
           })
           .catch(() => {}),
       );

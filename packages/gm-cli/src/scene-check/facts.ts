@@ -1,3 +1,5 @@
+import { IMAGE_ANCHOR_Y } from '@gm/sdk/iso';
+
 import type { Bounds, CellEdge, Facing, Role } from './model.js';
 
 /** Measured facts about one asset, from its pack adapter. Absent fields are unmeasured, never guessed. */
@@ -22,6 +24,8 @@ export interface PackFacts {
   set: string;
   tile: readonly [number, number];
   anchorY: number;
+  /** `IsoMap` of `@gm/sdk/iso` draws the maps, so a layer it does not load is a finding. */
+  isoMap?: boolean;
   asset(id: string): AssetFacts | undefined;
 }
 
@@ -43,22 +47,24 @@ const bounds = (value: unknown): Bounds | undefined =>
     : undefined;
 
 /**
- * SmallScaleInt facts from `@gm/pack-smallscaleint`. Edges and alpha bounds come from its measured
- * `structuralCardFacts`; an adapter build without them yields no edges, so edge checks report missing facts.
+ * Facts of an isometric pack from its adapter, or undefined when the adapter measures no isometric tile. Edges and alpha
+ * bounds come from its measured `structuralCardFacts`; an adapter build without them yields no edges, so edge checks
+ * report missing facts.
  */
-export function smallScaleIntFacts(adapter: Record<string, unknown>): PackFacts {
+export function isoPackFacts(set: string, adapter: Record<string, unknown>): PackFacts | undefined {
   const conventions = record(adapter.conventions);
   const tile = record(record(conventions?.tile)?.value);
   const footprint = tile?.footprint;
+  if (!Array.isArray(footprint)) return undefined;
   const cardFacts = typeof adapter.structuralCardFacts === 'function' ? adapter.structuralCardFacts : undefined;
   const images = record(record(adapter.structuralImageBounds)?.value);
   const post = record(record(adapter.inspectedGatePost)?.value);
   const socket = record(post?.socket);
   return {
-    set: 'smallscaleint',
-    tile: Array.isArray(footprint) ? [Number(footprint[0]), Number(footprint[1])] : [128, 64],
-    // IsoMap.render sets each piece's origin to image y 208, the ground face's measured centre.
-    anchorY: 208,
+    set,
+    tile: [Number(footprint[0]), Number(footprint[1])],
+    anchorY: IMAGE_ANCHOR_Y,
+    isoMap: true,
     asset(id) {
       const card = record((cardFacts as ((id: string) => unknown) | undefined)?.(id));
       if (!card) return undefined;

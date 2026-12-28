@@ -17,9 +17,14 @@ export async function recordPreflightFailure(
   job: typeof schema.jobs.$inferSelect,
   reasons: string[],
 ): Promise<FileResult> {
+  let alerted = false;
   const result = deps.db.transaction(
     (tx): FileResult => {
-      const current = tx.select({ state: schema.jobs.state }).from(schema.jobs).where(eq(schema.jobs.id, job.id)).get();
+      const current = tx
+        .select({ state: schema.jobs.state, failureReasons: schema.jobs.failureReasons })
+        .from(schema.jobs)
+        .where(eq(schema.jobs.id, job.id))
+        .get();
       if (current?.state !== 'admitted') return { skipped: `state:${current?.state ?? 'missing'}` };
       const ticket = tx
         .select({ key: schema.jobTickets.key })
@@ -27,17 +32,23 @@ export async function recordPreflightFailure(
         .where(eq(schema.jobTickets.jobId, job.id))
         .get();
       if (ticket) return { deferred: 'aiur' };
-      tx.update(schema.jobs)
-        .set({ failureReasons: JSON.stringify([publicReason(reasons)]) })
-        .where(eq(schema.jobs.id, job.id))
-        .run();
+      const reason = publicReason(reasons);
+      // Nothing is wrong with the request itself: it stays admitted, and intake's sweep files it once a worker can.
+      const waits = job.kind === 'feature' && reason === 'preflight_studio_not_ready';
+      const failureReasons = JSON.stringify([reason]);
+      if (waits && current.failureReasons === failureReasons) return { deferred: 'capacity' };
+      tx.update(schema.jobs).set({ failureReasons }).where(eq(schema.jobs.id, job.id)).run();
+      if (waits) {
+        alerted = true;
+        return { deferred: 'capacity' };
+      }
       deps.failJob(job.id);
       return { failed: 'preflight', reasons };
     },
     { behavior: 'immediate' },
   );
   if ((job.idempotencyKey ?? '').startsWith('planner:')) return { deferred: 'aiur' };
-  if ('skipped' in result) return result;
+  if ('skipped' in result || ('deferred' in result && !alerted)) return result;
   await deps.alert?.({ code: 'preflight_failed', jobId: job.id, reasons });
   return result;
 }

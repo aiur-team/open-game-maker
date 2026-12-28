@@ -5,6 +5,7 @@ import {
   useState,
   type ComponentProps,
   type CSSProperties,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import { FocusZone } from '../../lib/input';
@@ -31,6 +32,8 @@ type EditWorkspaceProps = {
   /** Editor v2: `editor` is the shell over the game, and the message bar is always pinned under it. */
   shell?: boolean;
   ticketChat?: boolean;
+  /** The game's name, over the messages of its own chat. A task's chat has a header with the task's name. */
+  chatTitle?: string;
   chatDisabledReason?: string;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
@@ -50,6 +53,7 @@ const SWIPE_CLOSE = 48;
  * How far the host's touch controls rise from the bottom of the game in the bubble's column, so the bubble sits above
  * them. The host lays them out at fixed sizes (packages/host overlay.ts) and hides their layer on non-touch screens.
  * Editor panels over the game (the map maker's library) mark themselves `data-bubble-clear` and count the same way.
+ * The message bar stands in the bubble's place when there is no bubble, and clears those panels too (#3828).
  */
 function useTouchControlsRise(editing: boolean) {
   const gameRef = useRef<HTMLDivElement>(null);
@@ -63,9 +67,11 @@ function useTouchControlsRise(editing: boolean) {
       /* The bubble's own column, so a notch inset that moves it inward moves the column too. */
       const bubble = bubbleRef.current?.getBoundingClientRect();
       let top = box.bottom;
-      for (const control of bubble ? game.querySelectorAll('[data-action], [data-stick], [data-bubble-clear]') : []) {
+      const clear = bubble ? '[data-action], [data-stick], [data-bubble-clear]' : '[data-bubble-clear]';
+      const column = bubble ?? box;
+      for (const control of game.querySelectorAll(clear)) {
         const rect = control.getBoundingClientRect();
-        if (rect.height > 0 && rect.right > bubble!.left && rect.left < bubble!.right) top = Math.min(top, rect.top);
+        if (rect.height > 0 && rect.right > column.left && rect.left < column.right) top = Math.min(top, rect.top);
       }
       setRise(Math.max(0, Math.round(box.bottom - top)));
     };
@@ -104,6 +110,7 @@ export function EditWorkspace({
   shell = false,
   panelChat = shell,
   ticketChat = false,
+  chatTitle,
   chatDisabledReason,
   onPanelMap,
   onPanelMapClose,
@@ -134,6 +141,15 @@ export function EditWorkspace({
   const pinnedChat = usePinnedChat(shell && composerOnly, () => {
     if (!chatDisabledReason) setOpen(true);
   });
+  /* Escape does what Minimise does, unless a nearer layer in the chat (a dialog, a dictation) took the key. */
+  const minimiseOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    setOpen(false);
+    /* The Minimise orb and the messages go; the message bar stays. */
+    const bar = event.currentTarget.querySelector('aiur-composer');
+    if (bar instanceof HTMLElement && !bar.contains(event.target as Node)) bar.focus({ preventScroll: true });
+  };
   return (
     <PanelNavigationContext.Provider
       value={{
@@ -152,6 +168,8 @@ export function EditWorkspace({
       <div
         ref={pinnedChat.workspace}
         className={editing ? 'edit-workspace' : 'edit-workspace is-playing'}
+        /* Its boards are dark in every theme: tokens.css and glass-tokens.css give this part their dark values. */
+        data-ogm-theme={editing && shell ? 'dark' : undefined}
         style={{ '--edit-chat-rise': `${rise}px` } as CSSProperties}
       >
         <div className="edit-workspace-game" ref={gameRef}>
@@ -169,8 +187,15 @@ export function EditWorkspace({
                   : 'edit-workspace-chat'
             }
             id="edit-chat"
+            data-ogm-theme={ticketChat && !composerOnly ? 'dark' : undefined}
             hidden={!chatOpen && !composerOnly}
             placement="bottom"
+            /* The message bar ends a dictation with Escape, which is over by the time the key comes back up. */
+            onKeyDownCapture={(event) => {
+              if (event.key === 'Escape' && event.currentTarget.querySelector('[data-recording]'))
+                event.preventDefault();
+            }}
+            onKeyDown={shell && chatOpen && !ticketChat ? minimiseOnEscape : undefined}
           >
             {ticketChat && <GlowBackdrop presentation="canvas" />}
             <div
@@ -189,7 +214,7 @@ export function EditWorkspace({
                 swipeFrom.current = undefined;
               }}
             />
-            {shell && chatOpen && !ticketChat ? <ChatHead onMinimise={() => setOpen(false)} /> : null}
+            {shell && chatOpen && !ticketChat ? <ChatHead title={chatTitle} onMinimise={() => setOpen(false)} /> : null}
             {chat}
           </GlassSheet>
         )}
@@ -294,6 +319,7 @@ export function GameEditWorkspace({
           ? tasks.length > 0
           : (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
       }
+      chatTitle={conversation.title}
       chatDisabledReason={chatDisabledReason}
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}
@@ -365,6 +391,8 @@ export function EditPlayBar({ disabled, playing, onPlay, onEdit, onRetryArenaClo
           />
         )}
         {onBack && title ? <span className="editor-game-name game-name">{title}</span> : null}
+        {/* The v1 editor's Undo and Redo render here (EditorChrome looks the slot up when it mounts). */}
+        <span id="studio-editor-history" className="editor-history" />
       </FocusZone>
       <output className="sr" aria-live="polite">
         {saved}

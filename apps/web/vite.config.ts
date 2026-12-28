@@ -6,6 +6,8 @@ import react from '@vitejs/plugin-react';
 import { crossOriginIsolationHeaders, requestsIsolatedGameShell } from '@ogm/contracts';
 import { defineConfig, type Connect, type Plugin } from 'vite';
 
+import { screensBundle } from './vite.screens-bundle';
+
 // The local dev server keeps its same-origin proxy.
 // eslint-disable-next-line no-restricted-properties
 const apiPort = process.env.OGM_API_PORT ?? '8787';
@@ -116,6 +118,7 @@ export default defineConfig({
     townBakePoster(TOWN_BAKE),
     rawTownGzip(),
     showcaseScenes(),
+    screensBundle(resolve(import.meta.dirname, 'src/app/router.tsx')),
     isolatedGameShell(),
     threadedStaticEntry(),
   ],
@@ -133,6 +136,8 @@ export default defineConfig({
     // Maps stay in dist/ for local debugging; deploy.sh leaves them out of the payload (#3003).
     sourcemap: 'hidden',
     target: 'es2022',
+    // A font inlined into the stylesheet would be downloaded by every visit, also where no screen shows it (#4015).
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
   },
   test: {
     environment: 'jsdom',

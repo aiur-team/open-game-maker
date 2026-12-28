@@ -1,0 +1,20 @@
+.asset-browser-art {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: var(--ogm-radius-sm);
+  background: var(--ogm-ground-night-2);
+}
+.asset-browser-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.asset-browser-art img:is(.asset-browser-image-contain, .asset-browser-image-pixel) {
+  object-fit: contain;
+}
+.asset-browser-art img.asset-browser-image-pixel {
+  image-rendering: pixelated;
+}

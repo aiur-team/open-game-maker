@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { missingEntry, movedCommit, type RepoMove } from '@ogm/game-repo-template/release-commit-map';
 import { CommandError } from './command.js';
 
 export type ReleaseGit = (args: string[]) => { ok: boolean; out: string; err: string };
@@ -7,29 +8,45 @@ export function releasePaths(repoPath: string): string[] {
   return repoPath ? [repoPath, 'packages', 'vendor', 'pnpm-lock.yaml'] : ['.'];
 }
 
-/** A legacy rollback has no stored commit; the annotated release tag names the restore commit. */
+function taggedCommit(git: ReleaseGit, tag: string): string | null {
+  if (!/^[A-Za-z0-9._/-]+$/u.test(tag) || tag.includes('..')) return null;
+  const local = `refs/tags/${tag}`;
+  let result = git(['rev-parse', '--verify', `${local}^{commit}`]);
+  if (!result.ok) {
+    const ref = `refs/ogm/release-boundary/${createHash('sha256').update(tag).digest('hex')}`;
+    const fetched = git(['fetch', '--no-tags', 'origin', `${local}:${ref}`]);
+    if (fetched.ok) result = git(['rev-parse', '--verify', `${ref}^{commit}`]);
+  }
+  const found = result.out.trim();
+  return result.ok && /^[a-f0-9]{40}$/u.test(found) ? found : null;
+}
+
+/**
+ * A legacy rollback has no stored commit; the annotated release tag names the restore commit. A moved game's stored
+ * commit is first translated to its new repository, where its release tag names the same commit.
+ */
 export function resolveReleaseSource(
   git: ReleaseGit,
   releaseId: string | null,
-  sha: string | null,
+  stored: string | null,
   tag: string | null,
+  move?: RepoMove | null,
 ) {
   if (!releaseId) return null;
-  if (sha && /^[a-f0-9]{40}$/u.test(sha) && git(['cat-file', '-e', `${sha}^{commit}`]).ok) return sha;
-  if (tag && /^[A-Za-z0-9._/-]+$/u.test(tag) && !tag.includes('..')) {
-    const local = `refs/tags/${tag}`;
-    let result = git(['rev-parse', '--verify', `${local}^{commit}`]);
-    if (!result.ok) {
-      const ref = `refs/ogm/release-boundary/${createHash('sha256').update(tag).digest('hex')}`;
-      const fetched = git(['fetch', '--no-tags', 'origin', `${local}:${ref}`]);
-      if (fetched.ok) result = git(['rev-parse', '--verify', `${ref}^{commit}`]);
-    }
-    const found = result.out.trim();
-    if (result.ok && /^[a-f0-9]{40}$/u.test(found)) {
-      if (sha && sha !== found) throw new CommandError('The release tag does not match the stored source commit.');
-      return found;
-    }
-  }
+  const sha = movedCommit(move, stored);
+  const translated = sha !== stored;
+  const present = !!sha && /^[a-f0-9]{40}$/u.test(sha) && git(['cat-file', '-e', `${sha}^{commit}`]).ok;
+  if (present && !translated) return sha;
+  const found = tag ? taggedCommit(git, tag) : null;
+  if (found && (!sha || sha === found)) return found;
+  if (move && stored && !translated) throw missingEntry(move, stored);
+  if (found)
+    throw new CommandError(
+      translated
+        ? `The release tag ${tag} names ${found}, but ${move!.file} translates its commit ${stored} to ${sha}. Correct the map or the tag.`
+        : 'The release tag does not match the stored source commit.',
+    );
+  if (present) return sha;
   throw new CommandError('The previous release commit is unavailable. Fetch its release tag before publishing.');
 }
 

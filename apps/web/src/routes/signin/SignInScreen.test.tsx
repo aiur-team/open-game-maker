@@ -99,7 +99,7 @@ describe('SignInScreen', { timeout: 10_000 }, () => {
     renderSignIn('/signin?next=%2Fjoin%2Ftoken');
     expect(await screen.findByLabelText('Email')).toHaveAttribute('autocomplete', 'email');
     expect(auth.authClient.signIn.passkey).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Use a passkey' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Join with a passkey' })).toBeVisible();
   });
 
   it('leads with Google and offers no email link when Google is configured', async () => {

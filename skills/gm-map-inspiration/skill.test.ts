@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { COMMANDS_DIR, checkSkill, loadCommands } from '@ogm/gm-cli';
 import { describe, expect, it } from 'vitest';
 
-import { TerrainMap } from '@gm/pack-smallscaleint';
+import { TerrainMap } from '@gm/sdk/iso';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SKILL = join(HERE, 'SKILL.md');

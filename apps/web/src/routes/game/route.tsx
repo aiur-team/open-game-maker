@@ -11,6 +11,7 @@ import { releasesRoute } from './releases/route';
 import { versionsRoute } from './versions/route';
 import { AllowlistScreen } from './allowlist/AllowlistScreen';
 import { AssetScopeScreen } from './asset-scope/AssetScopeScreen';
+import { GameAccountLoading } from './GameLoading';
 import { GameResources } from './GameResources';
 
 function GameEntry() {
@@ -74,7 +75,7 @@ function GameEntryForLocation() {
             location: { ...location, pathname: '/all', search: listSearch ?? '', state: null },
           }}
         >
-          <div>
+          <div className={snapshot?.chatBar ? 'has-executor-chat-bar' : undefined}>
             <GamesBackdrop paused />
             <GamesScreen
               editLoading
@@ -102,6 +103,7 @@ function GameEntryForLocation() {
 export const route: ScreenRoute = {
   path: '/g/:gameId',
   element: <GameEntry />,
+  loading: <GameAccountLoading />,
   chrome: 'app',
   auth: 'required',
   children: [

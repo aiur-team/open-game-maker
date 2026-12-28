@@ -1,3 +1,5 @@
+import type { ListArtReport } from './qa-list-art.js';
+
 export type ResourceSample = {
   url: string;
   status: number | null;
@@ -15,6 +17,8 @@ export type GamesCacheReport = {
   gamesListApi: { url: string; status: number | null; duration: number } | null;
   /** The game itself opened twice; a missing measurement fails the report. */
   gameLoad: GameLoadReport | null;
+  /** What the list shows that has no address of its own, or was downloaded again; not measured in WebKit. */
+  listArt?: ListArtReport;
   ok: boolean;
 };
 
@@ -26,6 +30,7 @@ export type CacheRun = {
   firstResources?: ResourceSample[];
   api: GamesCacheReport['gamesListApi'];
   gameLoad?: GameLoadReport;
+  listArt?: ListArtReport;
 };
 
 export type BuildCacheEntry = { sourcePath: string; url: string; bytes: number; identity?: string };
@@ -143,6 +148,7 @@ export function buildGamesCacheReport(run: CacheRun): GamesCacheReport {
     thumbnail,
     gamesListApi: run.api,
     gameLoad: run.gameLoad ?? null,
+    ...(run.listArt ? { listArt: run.listArt } : {}),
     ok: Boolean(
       logo &&
       thumbnail &&
@@ -150,7 +156,9 @@ export function buildGamesCacheReport(run: CacheRun): GamesCacheReport {
       thumbnail.status === 200 &&
       keptOrPrivate(logo) &&
       keptOrPrivate(thumbnail) &&
-      run.gameLoad?.ok,
+      run.gameLoad?.ok &&
+      !run.listArt?.notKept.length &&
+      !run.listArt?.again.length,
     ),
   };
 }

@@ -1,12 +1,19 @@
-// A stand-in for the part of Cloudflare's API that ogm-app-deploy uses through wrangler (ops/test/app-deploy.sh).
-// It keeps versions and the live one in the state file, and lists every call there.
+// A stand-in for the part of Cloudflare's API that ogm-app-deploy and ogm-games-cdn-deploy use, through wrangler and for
+// domains directly (ops/test/). It keeps one Worker's versions, the live one and the domains in the state file, and lists
+// every call there. The name taken.prod.example belongs to something else.
 // usage: fake-cloudflare.mjs <state.json>   prints the API's base URL
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import process from 'node:process';
 import { URL } from 'node:url';
 
-const state = { live: null, versions: {}, calls: [] };
+const state = {
+  live: null,
+  versions: {},
+  domains: [],
+  calls: [],
+  addresses: { enabled: false, previews_enabled: true },
+};
 const created_on = '2026-12-22T00:00:00.000Z';
 const details = (id) => ({
   id,
@@ -22,15 +29,29 @@ async function addVersion(type, body) {
   const part = form.get('metadata');
   const { annotations, bindings } = JSON.parse(typeof part === 'string' ? part : await part.text());
   const id = globalThis.crypto.randomUUID();
-  const api = bindings.find(({ name }) => name === 'API_ORIGIN')?.text;
-  state.versions[id] = { tag: annotations?.['workers/tag'] ?? null, api };
+  const set = Object.fromEntries(bindings.map(({ name, text, bucket_name }) => [name, text ?? bucket_name]));
+  state.versions[id] = { tag: annotations?.['workers/tag'] ?? null, api: set.API_ORIGIN, set };
   return id;
+}
+
+/** What is not about one Worker: the account's workers.dev name (ffff… has none), and the domains of its Workers. */
+function account(method, path, body) {
+  if (path === 'subdomain') return { subdomain: 'example' };
+  if (method === 'GET') return state.domains;
+  if (method === 'DELETE') {
+    state.domains = state.domains.filter(({ id }) => path !== `domains/${id}`);
+    return {};
+  }
+  const { hostname, service } = JSON.parse(body);
+  if (hostname === 'taken.prod.example') return undefined;
+  state.domains = [...state.domains.filter((domain) => domain.hostname !== hostname), { id: 'd1', hostname, service }];
+  return state.domains.at(-1);
 }
 
 async function answer(method, path, type, body) {
   if (path === '' && method === 'PUT') {
     state.live = await addVersion(type, body);
-    return { id: 'ogm-app', tag: 't', deployment_id: state.live, startup_time_ms: 1 };
+    return { id: 'worker', tag: 't', deployment_id: state.live, startup_time_ms: 1 };
   }
   if (path === '/assets-upload-session') return { jwt: 'done', buckets: [] };
   if (!state.live) return undefined;
@@ -45,7 +66,11 @@ async function answer(method, path, type, body) {
     return {
       deployments: [{ id: 'deployment', created_on, versions: [{ version_id: state.live, percentage: 100 }] }],
     };
-  if (path === '/subdomain') return { enabled: false, previews_enabled: true };
+  if (path === '/subdomain') {
+    if (method === 'POST') state.addresses = JSON.parse(body.toString());
+    return state.addresses;
+  }
+  if (path === '/secrets') return [];
   return {};
 }
 
@@ -55,10 +80,15 @@ const server = createServer((req, res) => {
   req.on('end', async () => {
     const { pathname } = new URL(req.url, 'http://api');
     state.calls.push(`${req.method} ${pathname}`);
-    const [, kind, path] = /\/workers\/(scripts|services|workers)\/ogm-app(.*)$/u.exec(pathname) ?? [];
-    let result = await answer(req.method, path ?? '', req.headers['content-type'], globalThis.Buffer.concat(chunks));
+    const [, kind, name, path] =
+      /\/workers\/(scripts|services|workers)\/(ogm-app|ogm-games-cdn)(.*)$/u.exec(pathname) ?? [];
+    const [, shared] = /\/workers\/(subdomain|domains.*)$/u.exec(pathname) ?? [];
+    const body = globalThis.Buffer.concat(chunks);
+    let result = shared
+      ? !pathname.startsWith('/accounts/ffff') && account(req.method, shared, body.toString())
+      : await answer(req.method, path ?? '', req.headers['content-type'], body);
     if (result && kind === 'workers')
-      result = { subdomain: { previews_enabled: true, preview_url_suffix: '-ogm-app.example.workers.dev' } };
+      result = { subdomain: { ...state.addresses, preview_url_suffix: `-${name}.example.workers.dev` } };
     if (result && kind === 'services')
       result = { default_environment: { environment: 'production', script: { last_deployed_from: 'wrangler' } } };
     writeFileSync(process.argv[2], JSON.stringify(state));

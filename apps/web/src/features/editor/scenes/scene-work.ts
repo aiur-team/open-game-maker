@@ -6,16 +6,18 @@ import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type SceneHead } from '@ogm/co
 
 import { pushToast } from '../../../lib/notify/slice';
 import { getEditorScene, saveEditorScene, type EditorScene } from '../api';
-import { historyOf, type History } from '../map/edit';
+import { historyOf, record, type History } from '../map/edit';
 import type { Sprites } from '../map/pack';
 import { restoreSceneRevision, type ListedScene, type SceneDecision } from './scene-api';
+import { keepDraft, onOtherAccount, readDraft } from './scene-draft';
 
 /** A scene as it is drawn now: the revision its steps started from, the steps, and the pieces it can use. */
 export type SceneDrawing = { rev: number; saved: SceneDoc; history: History; sprites: Sprites; head: SceneHead };
 
 /**
  * Unsaved work per scene, kept while the page lives: Play leaves edit mode and closes the map and the panel, and coming
- * back must find the work where it was (edit → play → edit, as in the Goblin Cellar proof of concept).
+ * back must find the work where it was (edit → play → edit, as in the Goblin Cellar proof of concept). `scene-draft.ts`
+ * keeps the drawing for the next page.
  */
 export type SceneWork = {
   drawing?: SceneDrawing;
@@ -32,7 +34,13 @@ const none: SceneWork = {};
 const works = createStore<Record<string, SceneWork | undefined>>()(() => ({}));
 const keyOf = (gameId: string, scene: string) => `${gameId}/${scene}`;
 const workAt = (key: string) => works.getState()[key] ?? none;
-const change = (key: string, next: SceneWork) => works.setState({ [key]: { ...workAt(key), ...next } });
+function change(key: string, next: SceneWork): void {
+  works.setState({ [key]: { ...workAt(key), ...next } });
+  if (!next.drawing) return;
+  const { rev, saved, history } = next.drawing;
+  keepDraft(key, isDrawingSaved(next) ? undefined : { rev, saved, present: history.present });
+}
+onOtherAccount(() => works.setState({}, true));
 
 export const sceneWork = (gameId: string, scene: string): SceneWork => workAt(keyOf(gameId, scene));
 export const useSceneWork = (gameId: string, scene: string): SceneWork =>
@@ -121,11 +129,15 @@ export function readScene(gameId: string, scene: string, signal?: AbortSignal): 
     const { rev, doc } = opened;
     const head = { rev, doc };
     const { drawing } = workAt(key);
+    /* A page that was loaded anew has only the draft of the last one. Undo takes its steps back, as one. */
+    const draft = drawing ? undefined : readDraft(key, doc.schemaVersion);
     /* Undo still has its steps after Play, unless somebody else saved the scene meanwhile. */
     const kept =
       drawing && (drawing.rev === rev || !isDrawingSaved({ drawing }))
         ? drawing
-        : { rev, saved: doc, history: historyOf(doc) };
+        : draft
+          ? { rev: draft.rev, saved: draft.saved, history: record(historyOf(draft.saved), draft.present) }
+          : { rev, saved: doc, history: historyOf(doc) };
     change(key, { drawing: { ...kept, head, sprites: sceneSprites(opened, kept.history.present.packAdapter) } });
     return head;
   });

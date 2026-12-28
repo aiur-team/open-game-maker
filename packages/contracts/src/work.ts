@@ -20,6 +20,8 @@ export type WorkFacts = {
   reasons: string[];
   outcome?: WorkOutcome;
   pr?: { number: number; merged: boolean; mergedAt?: string };
+  /** The ticket's title now; the worker of a bug report shortens it first (#4106). */
+  title?: string;
   updatedAt: string;
 };
 
@@ -32,6 +34,8 @@ export const WORK_EVENT_KINDS = [
   'ticket.cancel_requested',
   'message.posted',
   'message.consumed',
+  'progress.reported',
+  'progress.failed',
 ] as const;
 export type WorkEventKind = (typeof WORK_EVENT_KINDS)[number];
 

@@ -2,6 +2,7 @@
    The sheet is a GlassDialog; these rules only place it and lay out its content. */
 .ogm-glass-scrim.limit-reached-scrim {
   top: 76px;
+  height: calc(var(--screen-h) - 76px);
 }
 .ogm-glass-sheet.limit-reached {
   position: absolute;
@@ -87,6 +88,7 @@
 @media (max-height: 540px) and (orientation: landscape) {
   .ogm-glass-scrim.limit-reached-scrim {
     top: 60px;
+    height: calc(var(--screen-h) - 60px);
   }
   .ogm-glass-sheet.limit-reached {
     display: grid;

@@ -154,3 +154,10 @@ export function nextCompare(options: GameCommand['options'], current: number): n
   }
   return null;
 }
+
+/** Media-bearing Commands use the review path, even when options mix text and pictures. */
+export function isReviewDeck(command: GameCommand): boolean {
+  return command.options.some(
+    ({ media, playable, audio, audioClips }) => !!(media || playable || audio || audioClips?.length),
+  );
+}

@@ -62,8 +62,9 @@ test('the change chat keeps its top bar tappable after switching apps and after 
 
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Ask for a change' }).first().click();
-  const back = page.locator('.build-chat-back');
-  const title = page.locator('.build-chat-chat-head h3');
+  const header = page.locator('.build-chat-dock .ticket-chat-header');
+  const back = header.getByRole('button', { name: 'Back' });
+  const title = header.getByRole('heading');
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
   const dialog = page.getByRole('dialog', { name: 'Menu' });
   await expect(back).toBeVisible();

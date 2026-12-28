@@ -16,5 +16,3 @@ Run the web Vite development server and open `/review/catalogue-players/` with q
 
 Add `frame=1` (and optionally `subtitle`) to preview the shared detail frame around a player. Its callbacks report the action in the preview page; the real screen owns navigation and the flag flow.
 Add `capture` and call `window.__frame(seconds)` to settle animation, model or sprite playback at a chosen time.
-
-- Editor picker: `kind=editor-picker`, `assetKind=animation|music`, repeat `asset=<id>|<title>|<media URL>|<seconds>|<clip>|<thumb URL>|<pack>`, and `current=<id>`. Add `sheet=1` (and `bg=<image URL>`) to place it where the editor mounts it.

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { schema } from '@ogm/db';
 import { authorize, type Actor } from '@ogm/policy';
-import { and, eq, gte } from 'drizzle-orm';
+import { and, eq, gt, gte, isNull, ne, sql } from 'drizzle-orm';
 
 import { requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
@@ -12,6 +12,7 @@ import { getGameAccess } from '../games/games.js';
 import { hashOf, mint } from './tokens.js';
 
 const INVITE_TTL_MS = 72 * 60 * 60 * 1000;
+/** Per person in a rolling day, for invitations to an address. A host's room codes are neither limited nor counted. */
 const INVITE_LIMIT = 10;
 
 // Play and room invitations only; accounts come from the allow list (core#2272).
@@ -26,12 +27,18 @@ export type CreateInvitationOptions = {
 
 export type AcceptResult = { kind: 'play'; gameId: string } | { kind: 'room'; gameId: string; roomId: string };
 
-export function requireInvitationCapacity(db: Pick<AppDeps['db'], 'select'>, inviterId: string, nowMs: number): void {
+function requireInvitationCapacity(db: AppDeps['db'], inviterId: string, nowMs: number): void {
   const since = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
   const recent = db
     .select({ id: schema.invitations.id })
     .from(schema.invitations)
-    .where(and(eq(schema.invitations.inviterId, inviterId), gte(schema.invitations.createdAt, since)))
+    .where(
+      and(
+        eq(schema.invitations.inviterId, inviterId),
+        gte(schema.invitations.createdAt, since),
+        ne(schema.invitations.email, ''),
+      ),
+    )
     .limit(INVITE_LIMIT)
     .all();
   if (recent.length >= INVITE_LIMIT) throw new HttpError(429, 'invite_rate_limited');
@@ -172,6 +179,45 @@ export async function acceptInvitation(
     if (!fresh.roomId) throw new HttpError(410, 'invite_gone');
     return { kind: 'room', gameId: fresh.gameId, roomId: fresh.roomId };
   });
+}
+
+/** Invitations to play this game that nobody has opened yet, and that would still open. */
+function unopened(gameId: string, nowMs: number) {
+  const { invitations } = schema;
+  return and(
+    eq(invitations.kind, 'play'),
+    eq(invitations.gameId, gameId),
+    isNull(invitations.acceptedAt),
+    isNull(invitations.revokedAt),
+    gt(invitations.expiresAt, new Date(nowMs).toISOString()),
+  );
+}
+
+/**
+ * Whether the invitation that gives this account the game still waits in its own confirmed mailbox (#3963). It opens
+ * nothing and lets nobody in: a refusal only words itself by it, for the person that email was sent to.
+ */
+export function hasUnopenedInvitation(db: AppDeps['db'], userId: string, gameId: string, nowMs: number): boolean {
+  const { invitations, user } = schema;
+  const waiting = db
+    .select({ id: invitations.id })
+    .from(invitations)
+    .innerJoin(user, eq(sql`lower(${user.email})`, sql`lower(${invitations.email})`))
+    .where(and(eq(user.id, userId), eq(user.emailVerified, true), unopened(gameId, nowMs)))
+    .get();
+  return waiting !== undefined;
+}
+
+/** Each address such an invitation waits for, once, the oldest first: for the game's owner (#3967). */
+export function invitedAddresses(db: AppDeps['db'], gameId: string, nowMs = Date.now()): string[] {
+  const { invitations } = schema;
+  const waiting = db
+    .select({ email: invitations.email })
+    .from(invitations)
+    .where(and(ne(invitations.email, ''), unopened(gameId, nowMs)))
+    .orderBy(invitations.createdAt)
+    .all();
+  return [...new Set(waiting.map(({ email }) => email.toLowerCase()))];
 }
 
 function isTestInvitation(db: AppDeps['db'], gameId: string): boolean {

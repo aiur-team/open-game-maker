@@ -116,7 +116,8 @@ it('keeps its place, on screen, when the button that opened it goes away', () =>
   const totals = document.body.appendChild(document.createElement('button'));
   totals.getBoundingClientRect = () => new DOMRect(40, 600, 120, 44);
   const entries = [{ item: { id: 'knight', name: 'Knight' }, vote: 'want' as const }];
-  render(<AssetBrowserRatingsDialog ratings={{ entries, onChange: vi.fn() }} anchor={totals} onClose={vi.fn()} />);
+  const ratings = { entries, onChange: vi.fn(), onRemove: vi.fn() };
+  render(<AssetBrowserRatingsDialog ratings={ratings} anchor={totals} onClose={vi.fn()} />);
   expect(list().style.left).toBe('40px');
   const { cssText } = list().style;
   totals.remove();

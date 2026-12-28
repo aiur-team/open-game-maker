@@ -7,12 +7,13 @@ export type DirectApiFixture = {
   google?: boolean;
 };
 export const GOOGLE_CLIENT_ID = 'client-id.apps.googleusercontent.com';
+export const SESSION_SECRET = 'local-test-session-secret-0123456789';
 
 export function setBrowserSystemEnv(scratch: string, appOrigin: string, directApi?: DirectApiFixture): () => void {
   const overrides: Record<string, string> = {
     TMPDIR: scratch,
     OGM_APP_ORIGIN: appOrigin,
-    OGM_SESSION_SECRET: 'local-test-session-secret-0123456789',
+    OGM_SESSION_SECRET: SESSION_SECRET,
     OGM_WS_TOKEN_SECRET: 'local-test-websocket-secret-0123456789',
     OGM_ALLOWED_EMAILS: 'player@example.test,peer@example.test',
     OGM_MAINTAINER_EMAILS: '',
@@ -20,6 +21,7 @@ export function setBrowserSystemEnv(scratch: string, appOrigin: string, directAp
     GOOGLE_CLIENT_SECRET: directApi?.google ? 'client-secret' : '',
     SMTP_URL: '',
     SMTP_FROM: '',
+    RESEND_API_KEY: '',
     OGM_PUBLIC_API_ORIGIN: directApi?.origin ?? '',
     OGM_AUTH_COOKIE_DOMAIN: directApi?.cookieDomain ?? '',
     OGM_PREVIEW_ORIGINS: directApi?.previewOrigin ?? '',
@@ -27,7 +29,8 @@ export function setBrowserSystemEnv(scratch: string, appOrigin: string, directAp
   };
   // eslint-disable-next-line no-restricted-properties -- test-only auth setup reads its environment at startup.
   const testEnvironment = process.env;
-  const previous = Object.fromEntries(Object.keys(overrides).map((key) => [key, testEnvironment[key]]));
+  // HOME too: a live workspace is found through the home folder, so a test that seeds one moves it.
+  const previous = Object.fromEntries([...Object.keys(overrides), 'HOME'].map((key) => [key, testEnvironment[key]]));
   Object.assign(testEnvironment, overrides);
   return () => {
     for (const [key, value] of Object.entries(previous)) {

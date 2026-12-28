@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { build } from 'esbuild';
 
 import type { ArenaGameState } from '../fixtures/arena-game';
@@ -37,6 +37,8 @@ const catalogue = [
   asset('t1:example-pack/unshipped-ogre@1', 'Ogre', 'goblin-brute'),
   asset('t1:other-pack/dragon@1', 'Dragon', 'goblin-scout'),
 ];
+/** What the game's lock says one of its own files was made from. The catalogue does not know the file. */
+const originals = { 't3:game/model/orc': ['t1:example-pack/goblin-brute@1'] };
 /** Every other-pack asset is outside the game's scope, also this one that was approved before the scope was set. */
 const approved = ['t1:example-pack/orc@1', 't1:example-pack/unshipped-ogre@1', 't1:other-pack/dragon@1'];
 
@@ -49,7 +51,9 @@ async function bundled() {
 }
 let bundle: Promise<Buffer> | undefined;
 
-async function routes(page: Page) {
+const fileOf = (route: Route) => new URL(route.request().url()).pathname.split('/').at(-1)!;
+
+async function routes(page: Page, drawsHeld: boolean) {
   bundle ??= bundled();
   const file = (type: string) => ({
     contentType: 'application/octet-stream',
@@ -58,7 +62,7 @@ async function routes(page: Page) {
   await page.route('**/api/v1/artifacts/bytes/game/**/index.html*', (route) =>
     route.fulfill({
       ...file('text/html'),
-      body: '<html><body><div id="canvas"></div><script type="module" src="./arena-game.js"></script></body></html>',
+      body: `<html><body><div id="canvas"></div><script>window.__drawsHeld=${drawsHeld}</script><script type="module" src="./arena-game.js"></script></body></html>`,
     }),
   );
   await page.route('**/api/v1/artifacts/bytes/game/**/arena-game.js', async (route) =>
@@ -66,6 +70,11 @@ async function routes(page: Page) {
   );
   await page.route('**/api/v1/games/game/assets/allowlist', (route) =>
     route.fulfill({ json: { assets: approved.map((id) => ({ id })), packRules: { packs: [], excluded: [] } } }),
+  );
+  await page.route('**/api/v1/games/game/editor/originals', (route) => route.fulfill({ json: { originals } }));
+  /* The pictures the build ships of its own monsters. */
+  await page.route('**/api/v1/artifacts/media/d/game/*/media/editor/goblin-*.png', (route) =>
+    route.fulfill({ contentType: 'image/png', body: boardAsset(`assets/ev2/${fileOf(route)}`) }),
   );
   await page.route('**/api/v1/games/game/assets/scope', (route) =>
     route.fulfill({ json: { resolved: { packs: ['example-pack'], only: [], excluded: [] } } }),
@@ -102,14 +111,17 @@ async function routes(page: Page) {
   await page.route('**/api/catalog/media/*.png', (route) =>
     route.fulfill({
       contentType: 'image/png',
-      body: boardAsset(`assets/ev2/${new URL(route.request().url()).pathname.split('/').at(-1)!}`),
+      body: boardAsset(`assets/ev2/${fileOf(route)}`),
     }),
   );
 }
 
 /** The arena game in the editor, with its cards. */
-export const openArena = (page: Page, manifest: Record<string, unknown> = {}) =>
-  openShell(page, 'Goblin Cellar', { manifest: { capabilities: ['live-edit'], ...manifest }, routes });
+export const openArena = (page: Page, manifest: Record<string, unknown> = {}, { drawsHeld = false } = {}) =>
+  openShell(page, 'Goblin Cellar', {
+    manifest: { capabilities: ['live-edit'], ...manifest },
+    routes: (opened) => routes(opened, drawsHeld),
+  });
 /** What the game itself has in its arena, and how far the creator's own run is. */
 export const arenaGame = (page: Page) =>
   gameFrame(page)!.evaluate(() => (window as unknown as { __arenaGame(): ArenaGameState }).__arenaGame());
@@ -128,6 +140,10 @@ export async function cell(page: Page, column: number, row: number): Promise<Poi
 }
 export const tool = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true });
+/** Presses a tool, unless it is chosen already: a second press on Select selects several. */
+export async function choose(page: Page, name: string): Promise<void> {
+  if ((await tool(page, name).getAttribute('aria-pressed')) !== 'true') await tool(page, name).click();
+}
 
 /** A real finger, which stays with what it came down on. */
 export async function finger(page: Page) {

@@ -14,6 +14,13 @@ When `host.capabilities.has('host.runOptions')`, call `await host.runOptions?.({
 on Play, after the chosen values reach `host.settings.onChange`, and false when the player backs out. Hold the run until
 it resolves. Without the capability it resolves false at once: show the game's own options screen instead.
 
+## Isometric maps
+
+`@gm/sdk/iso` holds the isometric grid (128x64 diamonds, pieces drawn in four facings): `IsoMap` for Tiled maps,
+`TerrainMap` for ground transitions, `assemblyMap` with `boundary` and `buildingLayout` for runs and buildings, and scene
+documents (`isoSceneAdapter`, `isoMapToScene`, `sceneToIsoMap`, `sceneDrawList`). It names no pack: a pack adapter adds
+its measured facts and passes its own id as `packAdapter`.
+
 ## Editor asset slots
 
 Games may declare a control with `widget: { kind: 'asset', assetKind: 'animation' | 'music' | 'sfx' }`.
@@ -25,6 +32,41 @@ game must accept `null` in a single music or SFX slot and `[]` in a pool, and pl
 The game must declare the same shape in its design schema and apply it when the design changes and when play starts.
 Selected assets must be available to the game build: adding a card to the allowlist does not include its media. An
 animation slot may declare `rigId` to filter cards by their target rig.
+
+A game may name its assets itself with `names: { 't1:pack/track@1': 'Battle 1' }`, by asset id. The editor then shows
+that name in the slot, in the asset browser and while it plays, and a search finds both names. Other assets keep the
+catalogue's name.
+
+## Colours of figures
+
+A game that lists its kinds of figures once lets the creator recolour one kind or a whole group ("all enemies blue") as
+an ordinary saved value: seen at once, undone in one press, in the published game after the next publish.
+
+```ts
+{ id: 'look.things', label: 'Colours', scope: 'global', path: '/globals/look.things', default: {},
+  widget: { kind: 'looks', kinds: [
+    { id: 'scout', label: 'Scout', group: 'enemy' },
+    { id: 'skeleton', label: 'Skeleton', group: 'enemy', assets: ['t3:game/foe-idle'] } ] } }
+```
+
+Groups are `enemy`, `player`, `friend`, `pickup` and `scenery`. The value is `{ "group:enemy": { "tint": "#2f6bff" } }`;
+`kind:scout` wins over its group, and `setLook` (`@ogm/contracts/looks`) makes the next value. The SDK takes the value
+out of the design before the game's schema reads it, so the game has nothing to add there, and a colour alone never
+calls `applyDesign`. Each figure needs one line where it is made:
+
+- three.js, `@gm/sdk/looks/three`: `bindLook(runtime.looks, root, { kind: 'scout', group: 'enemy' }, { skip: ['club'] })`.
+  `skip` names parts that keep their colours. The figure gets its own materials, so bind before keeping references to
+  them, or pass `own: true` where the game has cloned them already. Call the result when the figure goes. Show hits with
+  `emissive`. A `ShaderMaterial` keeps its colour.
+- Phaser, `@gm/sdk/looks/phaser`: `bindLookSprite(sprite, { kind: 'scout' })`. Sprites from the pack helpers
+  (`createSpriteActor`, `createSpriteActor4`) need no line: list their asset ids in `assets`. The sprite's own tint stays
+  free. A fill tint shows a hit on any colour; a multiplied one turns grey on its opposite, such as amber on blue.
+  `sprite.texture.key` names the recoloured copy while a colour is on, and copies go when colours change: give an
+  afterimage the sheet's own key. `createPhaserGame` hands the looks to the scenes; a game that makes its own
+  `Phaser.Game` sets `gm.looks` in its registry to `runtime.looks`.
+
+The colour replaces hue and keeps light and dark, so a green goblin turns a clean blue. The API must know the control
+before a game that declares it is published: it refuses every edit of a build with a control it does not know.
 
 ## UI sprite measurements
 
@@ -52,6 +94,13 @@ should not reposition them themselves. Older hosts omit it.
 Games may declare `gameOptions` in their manifest, for example
 `[{ "id": "hints", "label": "Hints", "kind": "toggle", "default": true }]`. The host presents these options and sends their values
 in `settings.gameOptions`. Options can also be `choice` (with labelled `choices`) or `number` (with `min`, `max`, and `step`); subscribe to settings and apply them in the game. Options are stored per game on the device.
+When the player changes one of these options inside the game, report it with
+`host.events.emit('gameOption', { id, value })` so the host stores it and shows it on its Game options page; the player's
+latest pick wins wherever it was made. Hosts that take it advertise the `events.gameOption` capability. Send it only for
+the player's own change, never at boot or when applying `settings.gameOptions`.
+Once the save is loaded, say what it holds for each of these options with
+`host.events.emit('gameOptionSaved', { id, value })`, and only if the save holds one. The Game options page and the
+run-start sheet then show it on a device where the player set nothing yet. The host doesn't store it or send it back.
 Both `musicVolume` and `gameOptions` are optional for compatibility with older hosts.
 The emitted JSON Schema checks option structure; cross-field checks for unique IDs, valid defaults, and number steps
 are enforced by the Zod manifest validator used by the SDK and host.
@@ -210,6 +259,53 @@ Implement `worldToScreen(id)` to say where a design entity or an arena placement
 it is out of view. The SDK advertises the hook when the game is ready. While the editor is open it asks about what is
 placed with `editor.track`, and the SDK reports the things that moved with `editor.screen`.
 
+To draw a thing while the creator drags it over the game, implement `drawHeld(thing)`; see
+[the held thing](../../skills/gm-editor-tuning/references/held-thing.md).
+
+### Tests, time and moments
+
+What a game can declare for its editor, and every hook, is in
+[the editor contract](../../docs/reference/editor-contract.md). At `ready` the SDK sends the list of what this build can do,
+worked out from its hooks. A game that runs on `runtime.onStep` gets slow, pause and single steps without any work; one
+whose engine runs by itself boots with `ownLoop: true` and implements `setTime`. The dt of
+`runtime.onFrame` slows with the clock and is 0 while it stands still; one step draws once. Move effects by that dt, or
+multiply what runs on wall time by `runtime.timeRate`. In a scene of `createPhaserGame` the tweens, timers and animations
+slow by themselves.
+
+**Settings while playing.** Name up to seven in `editor.play`: the ones a person has to feel, such as speed, damage or
+hearts. In play they are behind one small button. A change reaches `applyDesign` in the run that is going on, so return
+`live` and start nothing again. Test values show there during an arena fight. A game's own button runs in play too when it
+is named there: `editorAction` is then called with the game running.
+
+```ts
+editor: { play: ['hero.hearts', 'hero.damagetaken', 'test.safe', 'arena.spawn'] }
+```
+
+**Switches for one test.** Declare them in the manifest's `editor.test` and implement `setTest(values)`. The arena's gear
+shows them under "Only this test", and they stay on from one try to the next.
+
+```ts
+// manifest
+editor: { test: [
+  { id: 'test.safe', label: "Can't die", widget: { kind: 'toggle' }, default: false },
+  { id: 'test.still', label: 'Enemies still', widget: { kind: 'toggle' }, default: false },
+  { id: 'test.unseen', label: 'Ignore me', widget: { kind: 'toggle' }, default: false } ] }
+// game
+setTest(values) { cheats.safe = values['test.safe'] === true; cheats.still = values['test.still'] === true; }
+```
+
+- `test.safe`: the player takes hits but does not lose. `test.still`: enemies neither move nor attack; they can be hit.
+  `test.unseen`: enemies act as if the player were not there. Declare only what the game does.
+- `setTest` gets every value each time, before the fight starts or while it runs. Change nothing else in it: the fight goes
+  on.
+- A test changes nothing in the story: no unlocks, no quest steps, no records. The SDK takes a snapshot before the first
+  fight. When the arena closes it calls `editorArena({ phase: 'close' })`, gives `setTest` the defaults, and then calls
+  `restore`.
+- The one card of a Test button comes with the position `[0, 0, 0]`, which means no place: put it where a fight starts.
+- "Clear all" sends `edit` with an empty layout, or `play` with one while the fight runs.
+- Report how a fight ends with `attemptStart('arena')` and `attemptEnd('arena', 'complete' | 'fail')` of `createAnalytics`, so
+  the chat can tell how often the person lost.
+
 ### Opening saved scenes
 
 Implement `GameInstance.loadScene(head, fields)` to open a saved scene (`head` is `{ rev, doc }`) from the editor's scene
@@ -255,6 +351,39 @@ same 16,777,216-character envelope limit as a scene load. Existing `design.apply
 Hooks must finish within eight seconds; preload assets before a transition or scene update.
 The host bridge coalesces pending snapshots and waits for the latest confirmed scene before returning to Play.
 
+## LÖVE games
+
+A game on the LÖVE preset gets its editor values and buttons in Lua. Pass them to `bootLoveGame`:
+
+```ts
+bootLoveGame({ config, manifest, build, design: { schema: designSchema, controls } });
+```
+
+`schema` gives the design its defaults. Only `global` controls are sent. Buttons are the manifest's `editorPanels`
+actions. The game reads both in a port file, so its own files stay as the author wrote them:
+
+```lua
+if love.ogm then
+  love.ogm.onDesign(function(design, changed)
+    Rules.ROUNDS = design['rules.rounds']
+    love.ogm.set(Player.new, 'SPEED', design['player.speed'])
+  end)
+  love.ogm.onAction(function(id) if id == 'player.heal' then player:heal() end end)
+end
+```
+
+- `love.ogm.design` holds each control's value under its id, from the first line of `main.lua`.
+- `love.ogm.onDesign(callback)` calls `callback` at once with every control, then after each change and undo.
+  `changed[id]` is true for each control that changed. Every change applies live.
+- `love.ogm.onAction(callback)` receives the id of each pressed button. Without one, a press only logs a warning.
+- `love.ogm.set(fn, name, value)` gives a new value to a local that `fn` reads from outside itself, such as a file's
+  `local SPEED = 5`, for every function that shares it. It returns false, with a warning, when there is none.
+- A change to a paused game draws one picture with `love.draw`. No update runs and the game's clock does not move.
+- Text arrives as data, never as code. An unpaired UTF-16 surrogate arrives as U+FFFD.
+- An error in a callback is logged with the control's id, and the game goes on.
+
+Saving works as it does without an editor.
+
 ## Editor camera
 
 The host sends `editor.camera { mode: 'follow' | 'free', target?: entityId }` (a room watcher's Follow/Free toggle).
@@ -298,13 +427,22 @@ A game declares who simulates in its manifest:
   `localResponseMs`); `stalls` counts the waits. The owner's `capture({ seat })`
   is published at `net.seatStateHz` (10 Hz) and `digest()` is folded into a shared checksum at 2 Hz. If either
   disagrees, the seat holds, asks for a copy and restores it on the tick it was taken; four inside a minute report the
-  seat `desynced` and stop the repairs until the minute has passed.
+  seat `desynced` and stop the repairs until the minute has passed. A published slice that arrives late only shows
+  the difference; it is never put in place. A value in `capture({ seat })` that `digest()` leaves out gets one repair.
 - `'rollback'` is reserved: a manifest that declares it refuses to boot until its engine lands.
 
 `gm.net.mode` is the gate for anything mode-specific; `gm.net.role` keeps its v1 editor-session meaning and is not a
 per-seat authority signal. The per-seat surface is `localSeat`, `primarySeat`, `epoch`, `tick`,
-`started`, `onSeats`, `onStart`, `now()`, `frameFor(seat, tick)`, `rng('shared' | seat)` and `digest()`, plus the
-`net.*` counters in `renderInfo().net`.
+`started`, `waiting`, `onSeats`, `onStart`, `now()`, `frameFor(seat, tick)`, `rng('shared' | seat)` and `digest()`,
+plus the `net.*` counters in `renderInfo().net`.
+
+When a per-seat match holds a tick for missing or offline seats, `gm.net.waiting` returns
+`{ seats, waitingMs, sinceMs }` (read-only, seat indices ascending), and `null` as soon as ticks run again; it never
+affects ticks, inputs or checksums. `describeWaiting(gm.net.waiting, gm.net.seats)` from `@gm/sdk/net` applies the
+shared display thresholds (`WAIT_RING_AFTER_MS = 300`, `WAIT_LABEL_AFTER_MS = 1000`): nothing under 0.3 s, a loading
+ring from 0.3 s, and `"Waiting for <player>"` from 1 s. The SDK has no shared pause or connection overlay, so games or
+the host draw it themselves — keep the text in a polite live region (`aria-live="polite"`) and respect
+`prefers-reduced-motion` on the ring.
 
 For a connected per-seat room, call `gm.net.setReady(true)` when the local player is ready (or `false` to withdraw
 readiness), then have the primary call `gm.net.requestStart()`. The room checks membership, readiness and primary-seat
@@ -320,11 +458,12 @@ Use `gm.net.primarySeat` to identify the room's elected primary: the editor's `r
 Before a match it is `null` when no connected seat is eligible. During a match it retains the room's last elected
 primary until the room elects another; `onSeats` fires when that primary changes.
 
-Games can request a room with `await gm.net.createRoom(maxPlayers)`, which returns a single-use invitation URL, or
-accept one with `await gm.net.joinRoom(invite)`. The host authenticates both operations and keeps the room grant out
+Games can request a room with `await gm.net.createRoom(maxPlayers)`, which returns its link, `<app>/<game>/join/<code>`:
+show the six-character code for a player to read out, and copy the link. `await gm.net.joinRoom(invite)` takes a link or
+a code as the player typed it. The host authenticates both operations and keeps the room grant out
 of the game. `gm.net.inRoom` reports whether a room is attached; call `await gm.net.leaveRoom()` to leave. Requests
-reject on failure, disposal or timeout; the invitation is a bearer capability and should only
-be shared with the intended player.
+reject on failure, disposal or timeout. The code lets any signed-in player who may play the game into the room until it
+ends, so share it only with the intended players.
 
 A per-seat manifest must implement `MultiplayerHooksV2`: `capture({ seat })` returns that seat's owned slice and
 `capture({})` the shared one, `restore(snapshot)` applies exactly the slice it is given, and `digest()` returns
@@ -367,8 +506,15 @@ Lock the backdrop and each transparent cut-out image as separate assets. Add the
     "portrait": { "fit": "contain", "anchor": [0.5, 0.5] }
   },
   "items": [
-    { "id": "oak-1", "assetId": "oak-cutout", "position": [240, 180, 0], "rotation": [0, 0, 0],
-      "scale": [1, 1, 1], "layer": "mid", "parallax": 0.5 }
+    {
+      "id": "oak-1",
+      "assetId": "oak-cutout",
+      "position": [240, 180, 0],
+      "rotation": [0, 0, 0],
+      "scale": [1, 1, 1],
+      "layer": "mid",
+      "parallax": 0.5
+    }
   ],
   "terrain": [],
   "lighting": "warm-forest",
@@ -409,6 +555,10 @@ updates through the scenery controller, and protecting the game's play-area rect
 
 Call `host.haptics.pulse('light' | 'medium' | 'heavy')` for a short response, or pass an array of up to five integer millisecond durations (0–100 each), alternating vibration and pauses. The shell rate-limits requests and respects its haptics and reduced-motion settings. Older shells without haptics support silently ignore requests. Playback requires browser support and user activation; unsupported devices silently do nothing. iOS Safari does not expose the Vibration API, and its native switch feedback is not a reliable programmable fallback.
 
+## HUD in the editor
+
+Mark the HUD with `data-gm-hud` (hearts, counters, on-screen buttons the game draws itself). The SDK sets `data-gm-mode` (`play` or `edit`) on `<html>` and hides marked elements while the game is edited, so they do not lie under the editor's bars. Do not set `visibility: visible` on anything inside a marked element: that shows it again. A HUD drawn on the canvas tests `runtime.mode` and draws nothing in `edit`. `viewport.safe.top` includes the editor's top bar in Edit as in Play (except for a framed, fixed landscape game, which stands below the bar in Edit), so lay the HUD out by it and nothing moves at Play.
+
 ## Play-area measurement
 
 Mark the visible board element with `data-gm-play-area`. For reserved control bands inside the game viewport, set `data-gm-control-top` and `data-gm-control-bottom` to their heights in CSS pixels. Fixed-aspect play areas can set `data-gm-play-area-aspect` to their width divided by height; the minimum fill then tracks the largest rectangle of that aspect that fits. The verification shell measures the board on each captured screen; see the `gm-verify` skill for thresholds and configuration.
@@ -429,7 +579,13 @@ Every screen but the title and live play shows the host Back. An open `createMen
 
 ### Host text entry
 
-Use the host's letter grid for initials, player names and codes. It accepts controller, keyboard and touch input.
+Use the host's text entry for initials, player names and codes. Players type into one field with their own keyboard, on a
+phone with the phone's. Somebody on a controller gets a grid of letters. The host follows what was used last, also in the
+middle of a name.
+
+When the game shows a name box of its own, let phones and computers type right into it: put a real `<input>` over the box,
+so a tap brings up the phone's keyboard. An iPhone opens it only for a tap on a field in the game's own page. Call
+`textEntry.open()` only when the press came from a controller.
 
 ```ts
 const initials = await host.textEntry?.open({ kind: 'initials', maxLength: 3 });
@@ -437,13 +593,25 @@ if (initials != null) saveInitials(initials);
 ```
 
 Choose `kind` from `initials`, `name` and `code`, and pass a `maxLength` from 1 to 256 Unicode code points. Initials and
-names use a QWERTY grid with Shift and Space. Name entry accepts hyphens and apostrophes from a physical keyboard. Code
-entry includes a number row. Pass `charset` to set the available keys and `initial` to prefill the entry. Declare the
-kinds your portable game uses in `portable.text`.
+names use a QWERTY grid with Shift and Space. A typed name keeps its case and can have hyphens and apostrophes; initials
+and codes come in capitals. An accented letter becomes its plain one, and anything else the kind doesn't take is dropped.
+Code entry includes a number row. Pass `charset` to set the available characters and `initial` to prefill the entry. A
+set with more than ten letters gets the same QWERTY grid: digits in their own row, Shift when the set has both cases, and
+up to 27 symbols behind a key. A smaller set keeps your order. The heading says what the kind asks for ("Your name"); pass `title` (up to 60 characters, a longer one is ignored) when the
+text is for someone or something else, such as "Your ship's name". Declare the kinds your portable game uses in
+`portable.text`.
 
-Back deletes the last character and cancels an empty entry. Start accepts the current value. The host suspends the
-game's menu input while the grid has focus. Cancellation resolves to `null`. Hosts that lack text-entry support
-leave `host.textEntry` undefined.
+On a controller, Back deletes the last character and cancels an empty entry, and Start accepts the current value. With
+fingers and keys, Done or Enter accepts, and Cancel or Escape cancels. The host suspends the game's menu input while the
+entry is open. Cancellation resolves to `null`. Hosts that lack text-entry support leave `host.textEntry` undefined.
+
+### Required app abilities
+
+A game that depends on a newer web app feature can list it in its manifest under `appAbilities`, for example
+`["textEntry.touch"]`. The field is optional and only accepts names from the shared `APP_ABILITIES` list in
+`@ogm/contracts`. Deployed web apps advertise their supported list at `/ogm-build.json`, and `gm publish` refuses the
+release while the live app lacks any declared ability (treating an older live app without a list as having none). Keep a
+game-side fallback when `host.capabilities` does not advertise the ability at runtime.
 
 ### Editor developer panels
 
@@ -458,6 +626,7 @@ panel's `id` and `visible` flag; optional `values` maps declared control IDs to 
 For example, `host.editor.setPanels([{ id: 'tuning', visible: true, values: { 'hero.speed': 4 } }])` shows the
 tuning panel with the restored speed. These values are session display state; persist changes through the design/save
 flow. Undeclared panel and control IDs are ignored, and hidden panels are removed from the editor rail.
+
 # Screen parity parts
 
 Screens compared with an approved design can expose their current visible bounds to capture tools with `reportParts(() => ({ board: { x, y, w, h } }))`. Coordinates are CSS pixels relative to the game frame. Return fresh bounds after layout changes, and call the returned cleanup function when the screen unmounts. Project Three.js objects into the game-frame viewport before reporting their bounds.

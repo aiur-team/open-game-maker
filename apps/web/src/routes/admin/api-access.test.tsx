@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
+import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
 import { useAdminMe } from './api';
 
@@ -141,4 +142,56 @@ it('asks for the account again at most once while several readers hear the same 
   expect(meRequests).toBe(2);
   unmount();
   client.clear();
+});
+
+const creator = () => Response.json({ user: { id: 'u1' }, capability: 'creator', platformRole: 'none' });
+const refused = () => Response.json({ error: 'forbidden' }, { status: 403 });
+const lost = () => {
+  throw new TypeError('Failed to fetch');
+};
+/** The account check on the app's own client. `ask` checks again, with this answer to every try. */
+async function openAccount() {
+  let answer: () => Response = creator;
+  const asked = vi.fn(() => answer());
+  vi.stubGlobal('fetch', async () => asked());
+  const defaults = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({ queries: { ...defaults.queries, retryDelay: 0 } });
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children);
+  const { result } = renderHook(() => useAdminMe(), { wrapper });
+  onTestFinished(() => {
+    cleanup();
+    queryClient.clear();
+    queryClient.setDefaultOptions(defaults);
+  });
+  await waitFor(() => expect(result.current.attested).toBe(true));
+  return {
+    asked,
+    ask: async (next: () => Response) => {
+      answer = next;
+      asked.mockClear();
+      await act(() => queryClient.refetchQueries({ queryKey: ['admin', 'me'] }));
+      // The screen hears of the answer a moment after the request ends.
+      await act(() => new Promise((resolve) => setTimeout(resolve)));
+      const { attested, isError, data } = result.current;
+      return { attested, isError, role: data?.capability };
+    },
+  };
+}
+
+it('keeps the role while a check gets no answer, and never after a refusal', async () => {
+  const { ask } = await openAccount();
+  const stands = { attested: true, isError: false, role: 'creator' };
+  expect(await ask(lost)).toEqual(stands);
+  expect(await ask(() => new Response('<h1>Bad gateway</h1>', { status: 502 }))).toEqual(stands);
+  expect(await ask(refused)).toMatchObject({ attested: false, isError: true });
+  expect(await ask(lost)).toMatchObject({ attested: false, isError: true });
+  expect(await ask(creator)).toEqual(stands);
+});
+
+it('asks once when the account itself is refused, not again and again without a pause', async () => {
+  const { ask, asked } = await openAccount();
+  // An app that never stops asking would never let this test end.
+  await ask(() => (asked.mock.calls.length > 50 ? lost() : refused()));
+  expect(asked).toHaveBeenCalledOnce();
 });

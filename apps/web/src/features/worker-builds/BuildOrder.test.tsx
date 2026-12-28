@@ -3,14 +3,15 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 import type { ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 import { renderReview } from '../../../vendor/aiur-build-order/src/index.js';
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
 import { BuildOrder } from './BuildOrder';
 import { useBuildOrder } from './useBuildOrder';
 
 vi.mock('./TicketConversation', () => ({
   TicketConversation: ({ ticket }: { ticket: { title: string } }) => <div>Chat: {ticket.title}</div>,
 }));
-vi.mock('../../lib/api/client', () => ({
+vi.mock('../../lib/api/client', async (original) => ({
+  ...(await original<typeof import('../../lib/api/client')>()),
   api: vi.fn((path: string) =>
     Promise.resolve(
       path.endsWith('/build-order')
@@ -80,7 +81,7 @@ it('loads a game feature and lets the creator return to activity', async () => {
       .find({ queryKey: ['build-order', 'owner', 'game', 'roads'] })!
       .setState({
         status: 'error',
-        error: new Error('Access revoked'),
+        error: new ApiError(403, null),
       });
   });
   await waitFor(() => expect(screen.queryByRole('link', { name: /Road ticket/ })).toBeNull(), { timeout: 30_000 });
@@ -88,6 +89,40 @@ it('loads a game feature and lets the creator return to activity', async () => {
   expect(screen.getByRole('alert').textContent).toContain('Build order unavailable');
   fireEvent.click(screen.getByRole('button', { name: 'Back to activity' }));
   expect(back).toHaveBeenCalledOnce();
+}, 45_000);
+
+const nothingAnswers = (client: QueryClient) =>
+  act(async () => {
+    for (const query of client.getQueryCache().getAll())
+      query.setState({ status: 'error', error: new TypeError('Failed to fetch') });
+  });
+
+it('keeps the plan and the chat opened from it while a refresh gets no answer', async () => {
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <BuildOrder gameId="game" creatorId="owner" onBack={() => {}} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('link', { name: /Road ticket/ }, { timeout: 30_000 }));
+  await nothingAnswers(client);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Build order unavailable');
+  expect(screen.getByText('Chat: Road ticket')).toBeVisible();
+  expect(screen.getByRole('link', { name: /Road ticket/ })).toBeVisible();
+}, 45_000);
+
+it('reads both the list and the plan again on Retry when neither got an answer', async () => {
+  const client = new QueryClient();
+  const { result } = renderHook(() => useBuildOrder('game', 'owner', undefined), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  await waitFor(() => expect(result.current.document?.title).toBe('Roads'), { timeout: 30_000 });
+  await nothingAnswers(client);
+  await waitFor(() => expect(result.current).toMatchObject({ error: true, document: { title: 'Roads' } }));
+  act(() => result.current.retry());
+  await waitFor(() => expect(result.current.error).toBe(false));
 }, 45_000);
 
 it('drops a selected feature when it is no longer in the refreshed list', async () => {
@@ -207,6 +242,36 @@ it('shows the one parked task of a plan, without an empty path', async () => {
   expect(container.querySelector('.activity-build-path')).toBeNull();
 });
 
+// Kevin on #2598: "always show progress bars and percent. N/A if an error occurred".
+it.each([
+  ['in-progress', 'unknown', '0%'],
+  ['in-progress', 'failed', 'N/A'],
+  ['human-review', 'unknown', '0%'],
+] as const)('shows the bar of a task that is %s while its percent is %s', async (state, source, shown) => {
+  vi.mocked(api).mockResolvedValueOnce(listed).mockResolvedValueOnce(plan('running'));
+  const media = new Map([['game:62', { worker: { state, source, percent: null } }]]);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BuildOrder gameId="game" creatorId="owner" presentation="activity" activityMedia={media} />
+    </QueryClientProvider>,
+  );
+  const card = await screen.findByRole('button', { name: /First playable/ });
+  expect(card.querySelector('.ogm-work-card-percent')).toHaveTextContent(shown);
+  expect(card.querySelector('.ogm-glass-progress')).toHaveAttribute('aria-valuenow', '0');
+});
+
+it('mutes the old percent of a task in the build order', async () => {
+  vi.mocked(api).mockResolvedValueOnce(listed).mockResolvedValueOnce(plan('running'));
+  const media = new Map([['game:62', { worker: { state: 'in-progress', percent: 40, old: true } }]]);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BuildOrder gameId="game" creatorId="owner" presentation="activity" activityMedia={media as never} />
+    </QueryClientProvider>,
+  );
+  const card = await screen.findByRole('button', { name: /First playable/ });
+  expect(card.querySelector('.ogm-work-card-percent')).toHaveAttribute('data-tone', 'wait');
+});
+
 it('follows a plan in Activity, from the first filed task to its next state', async () => {
   const mocked = vi.mocked(api).getMockImplementation()!;
   let builds: object = { features: [], source: 'off' };
@@ -263,93 +328,45 @@ it('gives the plan to Build order only, not to the views that count every task',
   expect(result.current.list).toMatchObject({ available: [], document: undefined, loading: false, error: false });
 });
 
-it('opens desktop ticket details before chat', async () => {
-  let viewportChange: ((event: MediaQueryListEvent) => void) | undefined;
-  vi.stubGlobal('matchMedia', () => ({
-    matches: true,
-    addEventListener: (_name: string, handler: (event: MediaQueryListEvent) => void) => {
-      viewportChange = handler;
-    },
-    removeEventListener: () => {},
+/* A task opens in the one shared window (Kevin 2026-12-22), so the map has no details panel of its own. The map is
+   redrawn on every refresh; a keyboard user must not lose their place in it. */
+it('keeps the opened task and the focus in the map while the plan refreshes', async () => {
+  type Plan = { tickets: { number: number; title: string }[]; edges: { from: string; to: string }[] };
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <BuildOrder gameId="game" creatorId="owner" onBack={() => {}} />
+    </QueryClientProvider>,
+  );
+  const refresh = (change: (plan: Plan) => Partial<Plan>) =>
+    act(async () => {
+      client.setQueryData<Plan>(
+        ['build-order', 'owner', 'game', 'roads'],
+        (plan) => plan && { ...plan, ...change(plan) },
+      );
+    });
+  const link = await screen.findByRole('link', { name: /Road ticket/ }, { timeout: 30_000 });
+  link.focus();
+  fireEvent.click(link);
+  expect(screen.getByText('Chat: Road ticket')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Road ticket' })).toBeNull();
+
+  await refresh(({ tickets }) => ({
+    tickets: tickets.map((ticket) => (ticket.number === 11 ? { ...ticket, title: 'Changed ticket' } : ticket)),
   }));
-  try {
-    const client = new QueryClient();
-    render(
-      <QueryClientProvider client={client}>
-        <BuildOrder gameId="game" creatorId="owner" onBack={() => {}} />
-      </QueryClientProvider>,
-    );
-    const selectedLink = await screen.findByRole('link', { name: /Road ticket/ }, { timeout: 30_000 });
-    selectedLink.focus();
-    fireEvent.click(selectedLink);
-    expect(document.activeElement).toBe(screen.getByRole('link', { name: /Road ticket/ }));
-    expect(
-      screen
-        .getByRole('link', { name: /Road ticket/ })
-        .closest('tr')
-        ?.getAttribute('data-selected'),
-    ).toBe('true');
-    expect(screen.getByRole('heading', { name: 'Road ticket' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Waves' })).toBeNull();
-    expect(screen.getByText('#11 Other ticket')).toBeTruthy();
-    expect(screen.queryByRole('progressbar', { name: 'Progress' })).toBeNull();
-    expect(screen.queryByText('Chat: Road ticket')).toBeNull();
-    await act(async () => {
-      client.setQueryData<{ tickets: Array<{ number: number; title: string }> }>(
-        ['build-order', 'owner', 'game', 'roads'],
-        (old) =>
-          old && {
-            ...old,
-            tickets: old.tickets.map((ticket) =>
-              ticket.number === 11 ? { ...ticket, title: 'Changed ticket' } : ticket,
-            ),
-          },
-      );
-    });
-    await screen.findByRole('link', { name: /Changed ticket/ }, { timeout: 30_000 });
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: /Road ticket/ })), {
-      timeout: 30_000,
-    });
-    const openChat = screen.getByRole('button', { name: 'Open chat' });
-    openChat.focus();
-    await act(async () => {
-      client.setQueryData<{ tickets: Array<{ number: number; title: string }> }>(
-        ['build-order', 'owner', 'game', 'roads'],
-        (old) =>
-          old && {
-            ...old,
-            tickets: old.tickets.map((ticket) => (ticket.number === 12 ? { ...ticket, title: 'Updated art' } : ticket)),
-          },
-      );
-    });
-    await screen.findByRole('link', { name: /Updated art/ }, { timeout: 30_000 });
-    expect(document.activeElement).toBe(openChat);
-    fireEvent.click(openChat);
-    expect(screen.getByText('Chat: Road ticket')).toBeTruthy();
-    act(() => viewportChange?.({ matches: false } as MediaQueryListEvent));
-    expect(screen.queryByRole('heading', { name: 'Road ticket' })).toBeNull();
-    act(() => viewportChange?.({ matches: true } as MediaQueryListEvent));
-    expect(screen.getByText('Chat: Road ticket')).toBeTruthy();
-    screen.getByRole('link', { name: /Road ticket/ }).focus();
-    await act(async () => {
-      client.setQueryData<{
-        tickets: Array<{ number: number; title: string }>;
-        edges: Array<{ from: string; to: string }>;
-      }>(
-        ['build-order', 'owner', 'game', 'roads'],
-        (old) =>
-          old && {
-            ...old,
-            tickets: old.tickets.filter((ticket) => ticket.number !== 10),
-            edges: old.edges.filter((edge) => edge.from !== '10' && edge.to !== '10'),
-          },
-      );
-    });
-    await waitFor(() => expect(screen.queryByRole('link', { name: /Road ticket/ })).toBeNull(), { timeout: 30_000 });
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back to activity' }));
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  await screen.findByRole('link', { name: /Changed ticket/ }, { timeout: 30_000 });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: /Road ticket/ })), {
+    timeout: 30_000,
+  });
+  expect(screen.getByText('Chat: Road ticket')).toBeTruthy();
+
+  await refresh(({ tickets, edges }) => ({
+    tickets: tickets.filter((ticket) => ticket.number !== 10),
+    edges: edges.filter((edge) => edge.from !== '10' && edge.to !== '10'),
+  }));
+  await waitFor(() => expect(screen.queryByRole('link', { name: /Road ticket/ })).toBeNull(), { timeout: 30_000 });
+  expect(screen.queryByText('Chat: Road ticket')).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back to activity' }));
 }, 45_000);
 
 it('renders known working counts and rejects nonnumeric status counts', () => {

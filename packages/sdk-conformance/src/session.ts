@@ -1,6 +1,7 @@
 import type { Patch } from '@ogm/contracts/bridge';
 import type { GameManifest, SaveData } from '@ogm/contracts/game';
 import type { Browser, BrowserContext, Frame, Page } from 'playwright';
+import { labelled } from '@ogm/gm-verify';
 
 import type { GameText, OpenOptions, Session, SuspendObservation, TargetHit } from './types.js';
 
@@ -81,8 +82,7 @@ export class BrowserSession implements Session {
       const box = await canvas.boundingBox({ timeout: 15_000 });
       if (!box) throw new Error('game canvas is not visible');
       await canvas.click({ position: { x: box.width * Number(at[1]), y: box.height * Number(at[2]) } });
-    } else
-      await this.game.getByText(step, { exact: true }).filter({ visible: true }).first().click({ timeout: 15_000 });
+    } else await labelled(this.game, step).filter({ visible: true }).first().click({ timeout: 15_000 });
     await this.idle(500);
   }
 

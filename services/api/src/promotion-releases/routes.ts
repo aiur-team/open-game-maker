@@ -1,23 +1,24 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import { MANIFEST_FILE } from '@ogm/asset-cdn';
-import { buildDir } from '@ogm/games-host/layout';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
 import { requireOperator } from '../app/internal-auth.js';
 import type { ApiBindings } from '../app/types.js';
-import { parseBody } from '../app/validate.js';
+import { parseBody, parseQuery } from '../app/validate.js';
+import { FsBaseDocSource } from '../design/base-doc.js';
 import { findGameBySlugOrId } from '../games/slug.js';
+import { readBundle } from '../promotions/bundle.js';
+import { verifiedManifest } from '../promotions/manifest.js';
+import { promoteNow } from '../promotions/players.js';
 import { listReleases } from '../releases/release-response.js';
 
 export const prefix = '/internal/operator';
 
 // What `gm promote` (#3321) reads on the studio: each release `gm publish` made, with the CDN manifest its build
-// uploaded and HEAD-verified (#3307), and where it records the `promoted` stage of the edit turnaround clock (#3311).
+// uploaded and HEAD-verified (#3307); everything prod needs to play one of them (#3723); and where it records the
+// `promoted` stage of the edit turnaround clock (#3311).
 
+const BundleQuery = z.object({ version: z.string().min(1).max(64) }).strict();
 const PromotedBody = z.object({ ticket: z.number().int().positive(), version: z.string().min(1).max(64) }).strict();
 
 function game(c: Context<ApiBindings>) {
@@ -25,16 +26,6 @@ function game(c: Context<ApiBindings>) {
   const row = findGameBySlugOrId(c.get('deps').db, c.req.param('ref') ?? '');
   if (!row) throw new HttpError(404, 'game_not_found');
   return row;
-}
-
-/** The verified manifest's sha256: publish writes the build's manifest key only after every object HEAD-checked. */
-export function verifiedManifest(gamesRoot: string, gameId: string, buildId: string): string | null {
-  try {
-    const key = readFileSync(join(buildDir(gamesRoot, gameId, buildId), MANIFEST_FILE), 'utf8').trim();
-    return /^[0-9a-f]{64}\.json$/u.test(key) ? key.slice(0, 64) : null;
-  } catch {
-    return null;
-  }
 }
 
 export default new Hono<ApiBindings>()
@@ -55,6 +46,21 @@ export default new Hono<ApiBindings>()
       }));
     c.header('cache-control', 'no-store');
     return c.json({ gameId: row.id, releases });
+  })
+  .get('/games/:ref/promotion-bundle', async (c) => {
+    const row = game(c);
+    const { version } = parseQuery(c, BundleQuery);
+    const deps = c.get('deps');
+    c.header('cache-control', 'no-store');
+    return c.json(await readBundle(deps, new FsBaseDocSource(deps.config.gamesRoot), row, version));
+  })
+  // The live version, now and by the one worker that promotes: a script that asks can't race with it (#4519).
+  .post('/games/:ref/promote', async (c) => {
+    const row = game(c);
+    const deps = c.get('deps');
+    const players = await promoteNow(deps, row.id);
+    if (!players) throw new HttpError(409, 'promotion_not_configured');
+    return c.json({ gameId: row.id, players });
   })
   .post('/games/:ref/promotions/promoted', async (c) => {
     const row = game(c);

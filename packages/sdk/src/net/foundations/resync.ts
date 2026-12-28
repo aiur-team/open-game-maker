@@ -60,6 +60,8 @@ export interface StateCopy {
 export class Resync {
   private readonly wanted = new Map<string, Wanted>();
   private copies: StateCopy[] = [];
+  /** Seats whose board was repaired since the checksums last disagreed. */
+  private readonly repaired = new Set<number>();
   private holdTick = 0;
   private heldSince = 0;
 
@@ -71,6 +73,15 @@ export class Resync {
     this.wanted.set(key(scope, seat), { scope, seat });
   }
 
+  /** What no checksum covers can differ on every page for good, so without a new disagreement one repair is enough. */
+  mayRepair(seat: number): boolean {
+    return !this.repaired.has(seat);
+  }
+
+  disagreed(): void {
+    this.repaired.clear();
+  }
+
   wants(scope: RecoveryScope, seat?: number): boolean {
     return this.wanted.has(key(scope, seat));
   }
@@ -79,7 +90,7 @@ export class Resync {
   holding(nextTick: number, nowMs: number): readonly Wanted[] {
     if (nextTick <= this.holdTick || this.wanted.size === 0) return [];
     if (nowMs - this.heldSince >= RESYNC_TIMEOUT_MS) {
-      this.clear();
+      this.release();
       return [];
     }
     return [...this.wanted.values()];
@@ -102,11 +113,17 @@ export class Resync {
   settle(scope: RecoveryScope, seat?: number): void {
     if (scope === 'shared') this.wanted.clear();
     else this.wanted.delete(key(scope, seat));
+    if (scope === 'seat' && seat !== undefined) this.repaired.add(seat);
     // Another copy of what was just restored would only be one more repair.
     this.copies = scope === 'shared' ? [] : this.copies.filter((copy) => copy.scope !== scope || copy.seat !== seat);
   }
 
   clear(): void {
+    this.release();
+    this.repaired.clear();
+  }
+
+  private release(): void {
     this.wanted.clear();
     this.copies = [];
     this.holdTick = 0;

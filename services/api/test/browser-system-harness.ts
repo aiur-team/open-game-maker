@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
-import { serve } from '@hono/node-server';
+import type { serve } from '@hono/node-server';
 import { schema } from '@ogm/db';
 
 import { createChatJobDirectory } from '../src/build-chat/job-directory.js';
@@ -15,12 +15,14 @@ import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
 import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
-import { publishBrowserSystemBuild } from './browser-system-publish.js';
+import { browserSystemProduction, closeServer, openServer } from './browser-system-production.js';
+import { frameRuntime, publishBrowserSystemBuild, uploadBrowserSystemBuild } from './browser-system-publish.js';
 import { makeApp, makeDeps } from './helpers.js';
+import { browserSystemReviews } from './browser-system-reviews.js';
 
 const run = promisify(execFile);
 
-async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: DirectApiFixture | undefined) {
+async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: DirectApiFixture | undefined, role?: 'prod') {
   if (!directApi) return (await makeApp(deps)).app.fetch;
   // Browser preparation builds the API. Use its executable routes so Playwright does not transform the full API tree.
   const [{ createApp, scanRoutes }, { publicFetch }] = await Promise.all([
@@ -28,7 +30,7 @@ async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: Direct
     import('../dist/app/public-fetch.js'),
   ]);
   const app = createApp(deps);
-  await scanRoutes(app, { deps });
+  await scanRoutes(app, { deps, ...(role ? { role } : {}) });
   return publicFetch(app.fetch, deps.config.internalToken);
 }
 
@@ -51,20 +53,8 @@ export async function startBrowserSystem(
     closing = true;
     try {
       await pendingBuild?.catch(() => undefined);
-      if (gamesServer?.listening) {
-        const closing = new Promise<void>((resolve, reject) =>
-          gamesServer!.close((error) => (error ? reject(error) : resolve())),
-        );
-        gamesServer.closeAllConnections();
-        await closing;
-      }
-      if (server?.listening) {
-        const closing = new Promise<void>((resolve, reject) =>
-          server!.close((error) => (error ? reject(error) : resolve())),
-        );
-        server.closeAllConnections();
-        await closing;
-      }
+      await closeServer(gamesServer);
+      await closeServer(server);
     } finally {
       try {
         deps?.sqlite.close();
@@ -88,7 +78,7 @@ export async function startBrowserSystem(
     if (gamesOrigin) deps.config.gamesOrigin = gamesOrigin;
     deps.reviewLogPath = join(scratch, 'review-feed.log');
     const fetchRequest = await fixtureFetch(deps, directApi);
-    server = serve({ fetch: fetchRequest, hostname: '127.0.0.1', port: options.port ?? 0 });
+    server = openServer(fetchRequest, options.port);
     await new Promise<void>((resolve, reject) => {
       server!.once('listening', resolve);
       server!.once('error', reject);
@@ -101,6 +91,7 @@ export async function startBrowserSystem(
     const publishBuild = (owner: string) => publishBrowserSystemBuild(deps!, owner);
     return {
       origin: apiOrigin,
+      ...browserSystemProduction(deps, (production) => fixtureFetch(production, directApi, 'prod')),
       setAccountRole(email: string, role: 'admin' | 'player') {
         deps!.sqlite.prepare('UPDATE allowed_users SET role = ? WHERE email = ?').run(role, email);
       },
@@ -193,10 +184,7 @@ export async function startBrowserSystem(
           root: deps!.config.gamesRoot,
           ...{ version: 'test', ...(gamesOrigin && { gamesOrigin }) },
           workerScript: join(scratch, 'game-cache.js'),
-          frameRuntimeSource: readFileSync(
-            new URL('../../../packages/host/dist/frame-runtime.bundle.js', import.meta.url),
-            'utf8',
-          ),
+          frameRuntimeSource: frameRuntime(),
           artifactProofSecret: deps!.config.artifactProofSecret,
           requireGameGrants: true,
           authorize: async (request) => {
@@ -208,7 +196,7 @@ export async function startBrowserSystem(
             return response.ok && ((await response.json()) as { allowed: boolean }).allowed;
           },
         });
-        gamesServer = serve({ fetch: gameHost.fetch, hostname: '127.0.0.1', port: 0 });
+        gamesServer = openServer(gameHost.fetch);
         await new Promise<void>((resolve, reject) => {
           gamesServer!.once('listening', resolve);
           gamesServer!.once('error', reject);
@@ -219,6 +207,7 @@ export async function startBrowserSystem(
         deps!.config.gamesOrigin = directApi && gamesOrigin ? gamesOrigin : origin;
         return { origin, gameId, buildId, branchId: branch.id };
       },
+      uploadBuild: (store: string, secret: string) => uploadBrowserSystemBuild(deps!, store, secret),
       editorTransactions: () =>
         (
           deps!.sqlite.prepare('SELECT label, commands_json FROM design_transactions ORDER BY rev').all() as {
@@ -313,29 +302,12 @@ export async function startBrowserSystem(
         deps!.registry.chatJobs = createChatJobDirectory(deps!.db);
         return jobId;
       },
+      ...browserSystemReviews(deps, editorBuildDirectory, scratch),
       setInstanceOwner() {
         const user = deps!.sqlite.prepare('SELECT id FROM user WHERE email = ?').get('player@example.test') as
           { id: string } | undefined;
         if (!user) throw new Error('sign in before setting the instance owner');
         deps!.config.instanceOwnerId = user.id;
-      },
-      seedReview() {
-        deps!.db
-          .insert(schema.reviewRounds)
-          .values({
-            id: 'round-local',
-            gameId: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01',
-            track: 'art',
-            phase: 'mock',
-            category: 'art',
-            round: 1,
-            ticket: '42',
-            sha: 'a'.repeat(40),
-            media: '[]',
-            question: 'Is the lantern ready?',
-            postedAt: '2026-11-01T00:00:00.000Z',
-          })
-          .run();
       },
       reviewLog: () => readFileSync(join(scratch, 'review-feed.log'), 'utf8'),
       reviewVerdict: () =>

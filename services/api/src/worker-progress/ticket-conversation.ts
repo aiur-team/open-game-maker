@@ -10,11 +10,12 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { isReviewAdmin } from '../games/review-admin.js';
+import { roundDecisions } from '../review-rounds/answer-guard.js';
 import { listTicketReviews } from '../reviews/store.js';
 import { pageConversation, type ConversationEntry } from './conversation-page.js';
 import { sentMessages } from './creator-messages.js';
 import type { gameTicketChat } from './routes.js';
-import { ticketReplies } from './ticket-replies.js';
+import { creatorDecision, pickNotes, ticketReplies } from './ticket-replies.js';
 import { workReader, workRef } from './work-view.js';
 
 type Chat = Awaited<ReturnType<typeof gameTicketChat>>;
@@ -49,7 +50,7 @@ function creatorReviews(deps: Deps, gameId: string, ticket: string): Conversatio
         .filter(Boolean)
         .join('\n'),
       at: review.at,
-      actor: 'creator' as const,
+      ...creatorDecision(review.id, pickNotes(review)),
     }))
     .filter((review) => review.text);
   const rounds = deps.db
@@ -63,7 +64,7 @@ function creatorReviews(deps: Deps, gameId: string, ticket: string): Conversatio
         round.verdictAt &&
         !ledger.some((review) => {
           try {
-            return (JSON.parse(round.decisionIds) as string[]).includes(review.decision_id);
+            return Object.values(roundDecisions(deps.db, round)).flat().includes(review.decision_id);
           } catch {
             return false;
           }
@@ -72,13 +73,13 @@ function creatorReviews(deps: Deps, gameId: string, ticket: string): Conversatio
     .map((round) => ({
       id: `round:${round.id}`,
       text: [
-        round.verdict === 'approved' ? 'Looks right' : round.verdict === 'needs_work' ? 'Needs work' : 'Stop',
+        round.verdict === 'approved' ? 'Looks right' : round.verdict === 'needs_work' ? 'Needs changes' : 'Stop',
         round.notes,
       ]
         .filter(Boolean)
         .join('\n'),
       at: round.verdictAt!,
-      actor: 'creator' as const,
+      ...creatorDecision(round.id, round.notes ?? ''),
     }));
   const previews = deps.db
     .select()

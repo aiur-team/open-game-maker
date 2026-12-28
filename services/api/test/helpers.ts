@@ -148,3 +148,9 @@ export function seedAccounts(deps: AppDeps, users: readonly TestUser[]): void {
       .run();
   }
 }
+
+/** One ticket's own read, answering from the same tickets the tracker's closed list holds. */
+export const lookupIn =
+  (list: NonNullable<AppDeps['registry']['trackerTickets']>): NonNullable<AppDeps['registry']['trackerTicket']> =>
+  async (repo, id) =>
+    (await list(repo, 'closed')).tickets.find((item) => item.ticket === id) ?? null;

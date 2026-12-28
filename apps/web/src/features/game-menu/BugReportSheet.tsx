@@ -42,7 +42,7 @@ export function BugReportSheet(props: ComponentProps<typeof PlayBugReportForm>) 
         </header>
       )}
     >
-      <PlayBugReportForm {...props} dismissedRef={dismissed} />
+      <PlayBugReportForm key={props.unsent?.scope} {...props} dismissedRef={dismissed} />
     </GlassDialog>
   );
 }
@@ -62,6 +62,7 @@ export function MenuBugReportSheet({ bug, onBack }: { bug: NonNullable<GameMenuC
       fileBug={bug.file}
       captureStills={bug.captureStills}
       captureReplay={bug.captureReplay}
+      unsent={bug.unsent}
       onBack={onBack}
     />
   );

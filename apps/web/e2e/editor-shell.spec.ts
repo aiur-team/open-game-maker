@@ -90,6 +90,8 @@ for (const size of [portrait, landscape, desktop]) {
       const button = chat.getByRole('button', { name: close, exact: true });
       const [sheet, on] = [(await chat.boundingBox())!, (await button.boundingBox())!];
       expect(sheet.width).toBe(size === portrait ? size.width : 420);
+      /* ABChat.dc.html: .chat-sheet starts 250px down. */
+      if (size === portrait && job.aiurIssueNumber === null) expect(sheet.y).toBe(250);
       expect(sheet.x + sheet.width).toBeGreaterThanOrEqual(size.width - 16);
       expect(on.x).toBeGreaterThanOrEqual(sheet.x);
       expect(on.y).toBeGreaterThanOrEqual(sheet.y);
@@ -102,11 +104,9 @@ for (const size of [portrait, landscape, desktop]) {
       expect((await log.boundingBox())!.y, 'the messages end under the header').toBeGreaterThanOrEqual(
         head.y + head.height,
       );
-      if (job.aiurIssueNumber !== null) {
-        const title = chat.locator('.ticket-chat-header').getByRole('heading');
-        await expect(title).toHaveText(task);
-        expect((await title.boundingBox())!.width, 'room for the task’s own name').toBeGreaterThanOrEqual(200);
-      }
+      const title = chat.locator('.chat-head, .ticket-chat-header').getByRole('heading');
+      await expect(title).toHaveText(job.aiurIssueNumber === null ? 'Goblin Cellar' : task);
+      expect((await title.boundingBox())!.width, 'room for the name').toBeGreaterThanOrEqual(200);
       expect(await contrast(log.getByText('4-games.png'))).toBeGreaterThanOrEqual(4.5);
 
       await button.click();
@@ -115,6 +115,47 @@ for (const size of [portrait, landscape, desktop]) {
     });
   }
 }
+
+// Kevin, 2026-12-22 (#3913): "pin message chats to the bottom in all contexts". His account also has the Executor chat,
+// and its bar stood under this one and took 80px from the game.
+test('the message bar is the only one, at the bottom, for someone who also has the Executor chat', async ({ page }) => {
+  await page.setViewportSize(portrait);
+  /* The app asks for these messages once it knows of the Executor chat, so its bar would be there by then. */
+  const known = page.waitForResponse('**/api/v1/me/executor/thread/messages?*');
+  await openShell(page, 'Goblin Cellar', {
+    routes: async () => {
+      await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ json: {} }));
+      await page.route('**/api/v1/me/executor/thread/messages?*', (route) =>
+        route.fulfill({ json: { messages: [], queued: [], next_after: 0 } }),
+      );
+    },
+  });
+  await known;
+  await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
+  const bar = page.locator('#edit-chat aiur-composer');
+  /* The room under the box is the boards' own: V2CellarArena, V2CellarArenaLandscape and V2CellarArenaDesktop. */
+  for (const [size, room] of [
+    [portrait, 14],
+    [landscape, 10],
+    [desktop, 16],
+  ] as const) {
+    await page.setViewportSize(size);
+    await expect.poll(() => page.locator('.game-stage').boundingBox()).toEqual({ x: 0, y: 0, ...size });
+    await expect.poll(() => bar.evaluate((node) => innerHeight - node.getBoundingClientRect().bottom)).toBe(room);
+  }
+  /* The Executor chat itself stays within reach, in the editor's menu. It takes the keyboard, so Escape closes it, and
+     gives it back. */
+  const menuButton = page.getByRole('button', { name: 'Menu', exact: true });
+  await menuButton.click();
+  const menu = page.locator('.mf-panel:visible');
+  await menu.getByRole('button', { name: 'More' }).click();
+  await menu.getByRole('button', { name: 'Ask', exact: true }).click();
+  const thread = page.locator('.executor-thread');
+  await expect(thread.getByRole('textbox')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(thread).toHaveCount(0);
+  await expect(menuButton).toBeFocused();
+});
 
 test('a message bar that is off says why in full on a phone (#3791)', async ({ page }) => {
   await page.setViewportSize(portrait);
@@ -246,6 +287,68 @@ test('the message bar is the conversation itself: its draft stays while the chat
   expect(await instance(page), 'the same game kept running').toBe(running);
 });
 
+test('looks the same in every theme', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await openShell(page, 'Goblin Cellar');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reset layout' })).toBeVisible();
+  const colours = () =>
+    page.locator('.edit-workspace').evaluate((workspace) =>
+      [...workspace.querySelectorAll('.ev *, #edit-chat, #edit-chat *')].map((element) => {
+        const { color, backgroundColor, backgroundImage, borderTopColor } = getComputedStyle(element);
+        return [element.className.toString(), color, backgroundColor, backgroundImage, borderTopColor].join(' | ');
+      }),
+    );
+  const dark = await colours();
+  for (const theme of ['light', 'prism']) {
+    await page.evaluate((name) => void (document.documentElement.dataset.ogmTheme = name), theme);
+    await expect.poll(colours, theme).toEqual(dark);
+  }
+});
+
+/* The app asks every 30 seconds whether the account may still edit. */
+test('checks without an answer cost no change on its way and no half-written message (#3656)', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await page.clock.install();
+  let answerSaves = () => {};
+  const slow = new Promise<void>((resolve) => (answerSaves = resolve));
+  const api = await openShell(page, 'Goblin Cellar', {
+    routes: () =>
+      page.route('**/api/v1/games/game/branches/main/transactions', async (route) => {
+        if (route.request().method() === 'POST') await slow;
+        await route.fallback();
+      }),
+  });
+  const running = await instance(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('slider', { name: 'Damage' }).fill('1.5');
+  await page.getByRole('slider', { name: 'Hit-stop' }).fill('100');
+  const field = page.locator('#edit-chat aiur-composer textarea');
+  await field.fill('Make the goblins faster');
+
+  let unanswered = 0;
+  await page.route('**/api/v1/me', (route) => {
+    unanswered += 1;
+    return route.abort('connectionfailed');
+  });
+  /* A check, its second try, and the check after them: by then the app has given up on the first. */
+  for (const request of [1, 2, 3]) {
+    await page.clock.fastForward(30_000);
+    await expect.poll(() => unanswered).toBeGreaterThanOrEqual(request);
+  }
+  answerSaves();
+  await expect
+    .poll(() => api.transactions.flatMap(({ commands }) => commands))
+    .toMatchObject([
+      { op: 'set', control: 'combat.damage', value: 1.5 },
+      { op: 'set', control: 'combat.hitstop', value: 100 },
+    ]);
+  await expect(page.getByText('Not saved')).toHaveCount(0);
+  await expect(field).toHaveValue('Make the goblins faster');
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  expect(await instance(page), 'the same game kept running').toBe(running);
+});
+
 test('Resources opens for the edited game and goes back to the same running editor', async ({ page }) => {
   await page.setViewportSize(portrait);
   await openShell(page, 'Goblin Cellar');
@@ -326,6 +429,12 @@ async function converse(page: Page, job: { aiurIssueNumber: number | null }) {
     route.fulfill({ json: { jobs: [{ ...running, ...job, updatedAt: '2026-11-01T09:01:00Z' }] } }),
   );
   await page.route('**/api/v1/games/game/tickets/57/workflow*', (route) => route.fulfill({ json: { workflow: null } }));
+  await page.route('**/api/v1/games/game/tickets/57/detail*', (route) =>
+    route.fulfill({ json: { title: task, status: 'working', media: [], timeline: [] } }),
+  );
+  await page.route('**/api/v1/games/game/tickets/57/conversation*', (route) =>
+    route.fulfill({ json: { messages: [] } }),
+  );
   await page.route('**/api/v1/jobs/j_1/chat*', (route) =>
     route.fulfill({ contentType: 'text/event-stream', body: body.join('') }),
   );

@@ -186,7 +186,10 @@ test('keeps models and painted sprites together in a no-build scene', async ({ p
   await page.goto('/g/game?mode=edit&test&v=draft');
   await page.getByLabel('Game editor').click();
   await expect(page.locator('.game-frame canvas')).toHaveAttribute('data-scenery-items', '0', { timeout: 30_000 });
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  await settings.click();
   await expect(page.getByLabel('Scene items')).toContainText('tree');
+  await settings.click();
   await page.getByRole('button', { name: 'Backdrops', exact: true }).click();
   await page.getByRole('button', { name: 'forest', exact: true }).click();
   const canvas = page.getByLabel('Editor canvas');

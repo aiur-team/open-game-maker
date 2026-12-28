@@ -59,6 +59,9 @@ describe('bug report review', () => {
     render(<ReportReview gameId="g1" command={command} onClose={vi.fn()} onAnswered={vi.fn()} />);
     expect(screen.getByText(/The door is stuck/)).toHaveTextContent('It happened twice.');
     expect(screen.getByText(/Maya/)).toBeVisible();
+    // Kevin 12-18: the date stands apart, at the top right.
+    expect(screen.getByText(/Maya/)).not.toHaveTextContent('2026');
+    expect(screen.getByText(/2026/).tagName).toBe('TIME');
     // Labels are plain text beside the reporter, never buttons (Kevin 12-18 round 6).
     expect(screen.getByText(/Older build · iPhone, Safari/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /Older build|iPhone/ })).toBeNull();

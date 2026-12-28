@@ -5,9 +5,32 @@ import { queryClient } from '../../../app/query';
 import { adminKeys } from '../../admin/api';
 import { getPublishPreview, getRollbackPreview, listReleases, publishRelease, rollbackRelease } from './api';
 
-describe('release requests', () => {
-  afterEach(() => vi.unstubAllGlobals());
+afterEach(() => vi.unstubAllGlobals());
 
+it('reads the list of games again, which gives the menu its version number', async () => {
+  let version = '1.0.0';
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/publish')) version = '2.0.0';
+    return json({ version });
+  });
+  const queryKey = ['games', 'user', 'creator'];
+  const list = new QueryObserver(queryClient, {
+    queryKey,
+    queryFn: async () => version,
+    initialData: version,
+    staleTime: Infinity,
+  });
+  const unsubscribe = list.subscribe(() => {});
+  try {
+    await publishRelease('game', 'build', { summary: 'Boss room', items: [] });
+    expect(list.getCurrentResult().data).toBe('2.0.0');
+  } finally {
+    unsubscribe();
+    queryClient.removeQueries({ queryKey });
+  }
+});
+
+describe('release requests', () => {
   it('keeps preview reads separate from release writes and encodes identifiers', async () => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json({ releases: [] })));
     vi.stubGlobal('fetch', fetchMock);

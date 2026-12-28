@@ -20,7 +20,7 @@ references, art brief, aspect sets, critique): `gm-image-mock`. How the round is
 
 1. **Start from what is approved.** `gm context <ticket>` and `gm design current --json`. When an approved design or
    earlier approved round exists, every mock attaches it and extends it; an off-design mock is a defect (creator,
-   2026-11-27, core #1485). When it covers the screen (for the OGM app: `prototypes/ogm-glass/` and `docs/design/ogm-glass/`; for a
+   2026-11-27, core #1485). When it covers the screen (for the OGM app: `prototypes/ui/`, then the canvas boards ([design-port.md](../gm-core/references/design-port.md)); for a
    game: its approved UI and decisions), pick one path and name it in the workpad:
    [approved-design-first](https://github.com/its-everdred/open-game-maker/blob/main/preferences/approved-design-first.json)
    - **skip the mock:** build the prototype from the existing components and post it as a play link plus stills

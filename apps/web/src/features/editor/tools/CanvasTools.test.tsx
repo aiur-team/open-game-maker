@@ -20,7 +20,13 @@ vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 
 afterEach(cleanUp);
 
-const boxTop = () => document.querySelector<HTMLElement>('.ent')!.style.top;
+/** Of the picture's height, and pixels. */
+const boxTop = () =>
+  document
+    .querySelector<HTMLElement>('.ent')!
+    .style.top.match(/^calc\(([\d.]+) \* var\(--edit-game-height, 100%\) \+ (-?[\d.]+)px\)$/u)!
+    .slice(1)
+    .map((part) => Math.round(Number(part) * 100) / 100);
 
 describe.each(KINDS)('Select by %s', (kind) => {
   const { hand, tap, drag } = creator(kind);
@@ -51,26 +57,10 @@ describe.each(KINDS)('Select by %s', (kind) => {
     expect(editor.session().selection).toEqual(['behind']);
   });
 
-  it('selects everything in a box that is dragged on empty ground', async () => {
-    const editor = await openTools({ placed: { one: [0.25, 0.25], two: [0.5, 0.25], three: [0.25, 0.75] } });
-    hand(editor).down(380, 320);
-    hand(editor).move(60, 120);
-    expect(document.querySelector('.boxed')).toHaveStyle({
-      left: '60px',
-      top: '76px',
-      width: '320px',
-      height: '200px',
-    });
-    hand(editor).up(60, 120);
-    expect(document.querySelector('.boxed')).toBeNull();
-    expect(editor.session().selection).toEqual(['one', 'two']);
-    expect(rings()).toBe(2);
-  });
-
   it('moves a thing with what else is selected, as one step for Undo', async () => {
     const editor = await openTools({ placed: { one: [0.25, 0.25], two: [0.5, 0.25], three: [0.75, 0.75] } });
     const before = editor.positions();
-    await drag(editor, [380, 320], [60, 120]);
+    act(() => editor.session().setSelection(['one', 'two']));
     await drag(editor, on(0.25, 0.25), [140, 300], on(0.35, 0.5));
     expect(editor.positions()).toEqual({ one: [3.5, 0, 10], two: [6, 0, 10], three: before.three });
     const after = editor.positions();
@@ -87,12 +77,12 @@ describe.each(KINDS)('Select by %s', (kind) => {
     hand(editor).down(...on(0.25, 0.25));
     hand(editor).move(100, 414);
     expect(editor.session().selection).toEqual(['one']);
-    expect(boxTop()).toBe('calc(25% + 125.3px)');
+    expect(boxTop()).toEqual([0.25, 125.3]);
     expect(editor.positions().one).toEqual([2.5, 0, 5]);
     hand(editor).up(100, 414);
     await settle();
     expect(editor.positions()).toEqual({ one: [2.5, 0, 10], two: [5, 0, 5] });
-    expect(boxTop()).toBe('calc(50% - 74.7px)');
+    expect(boxTop()).toEqual([0.5, -74.7]);
   });
 
   it('leaves a thing where it was when the game has no spot there, and beside the picture', async () => {
@@ -119,8 +109,20 @@ describe.each(KINDS)('Select by %s', (kind) => {
   });
 });
 
+it('selects everything in a box that the mouse drags on empty ground', async () => {
+  const editor = await openTools({ placed: { one: [0.25, 0.25], two: [0.5, 0.25], three: [0.25, 0.75] } });
+  const mouse = creator('mouse').hand(editor);
+  mouse.down(380, 320);
+  mouse.move(60, 120);
+  expect(document.querySelector('.boxed')).toHaveStyle({ left: '60px', top: '76px', width: '320px', height: '200px' });
+  mouse.up(60, 120);
+  expect(document.querySelector('.boxed')).toBeNull();
+  expect(editor.session().selection).toEqual(['one', 'two']);
+  expect(rings()).toBe(2);
+});
+
 describe.each(KINDS)('Trash by %s', (kind) => {
-  const { hand, tap, drag } = creator(kind);
+  const { hand, tap } = creator(kind);
 
   it('deletes what is tapped, and Undo restores it', async () => {
     const editor = await openTools({ placed: { one: [0.25, 0.25], two: [0.75, 0.25] } });
@@ -137,7 +139,7 @@ describe.each(KINDS)('Trash by %s', (kind) => {
   it('deletes a selection that is dragged onto it, as one step', async () => {
     const editor = await openTools({ placed: { one: [0.25, 0.25], two: [0.5, 0.25], three: [0.25, 0.75] } });
     const before = editor.positions();
-    await drag(editor, [380, 320], [60, 120]);
+    act(() => editor.session().setSelection(['one', 'two']));
     hand(editor).down(...on(0.25, 0.25));
     hand(editor).move(60, 180);
     expect(editor.button('Trash')).toHaveAttribute('aria-pressed', 'false');
@@ -183,10 +185,10 @@ it('goes back to the thing with its ring when the game refuses a move', async ()
   const editor = await openTools({ placed: { one: [0.25, 0.25] } });
   editor.game.throwOnNext();
   await creator('touch').drag(editor, on(0.25, 0.25), on(0.25, 0.5));
-  expect(boxTop()).toBe('calc(50% - 74.7px)');
+  expect(boxTop()).toEqual([0.5, -74.7]);
   await editor.refuse();
   expect(editor.positions().one).toEqual([2.5, 0, 5]);
-  expect(boxTop()).toBe('calc(25% - 74.7px)');
+  expect(boxTop()).toEqual([0.25, -74.7]);
 });
 
 it('shows the properties of whatever is selected on desktop', async () => {
@@ -195,7 +197,7 @@ it('shows the properties of whatever is selected on desktop', async () => {
   act(() => editor.session().setSelection(['one']));
   expect(properties()).toBe('Brute here');
   act(() => editor.session().setSelection(['one', 'two']));
-  expect(properties()).toBeUndefined();
+  expect(properties()).toBe('2 things here');
   act(() => editor.session().setSelection(['two']));
   await editor.press('Close properties');
   expect(properties()).toBeUndefined();

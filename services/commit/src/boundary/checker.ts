@@ -6,12 +6,12 @@ import type { BoundaryApi } from './api-client.js';
 import type { BlocklistLoader } from './blocklist.js';
 import { BoundaryCheckPoster } from './check-run.js';
 import {
-  provenCoreArchive,
+  provenPinnedArchive,
   RegistryUnavailableError,
-  withVerifiedCore,
+  withVerifiedPins,
   withVerifiedLockfile,
   type CoreEvidence,
-} from './core-pin.js';
+} from './vendored-pins.js';
 import { evaluateDiff } from './evaluate.js';
 import { readFileGrants } from './file-grants.js';
 import { isGameAllowlistPath } from './allowlist-path.js';
@@ -108,7 +108,7 @@ export class BoundaryChecker {
       return null;
     });
     if (!built) return;
-    built.input = withVerifiedCore(built.input, this.#core.corePins);
+    built.input = withVerifiedPins(built.input, this.#core);
     const lockPath = dependencyLockPath(built.input);
     const packagePath = ogmMetadataPath(built.input, 'package.json');
     const lock = changed.find((file) => file.filename === lockPath);
@@ -140,14 +140,16 @@ export class BoundaryChecker {
             head,
             game.path === ROOT_GAME_PATH ? '.' : game.path,
             manifest,
-            built.input.coreArchives,
+            /* A shared repository has no overrides of its own packages, so none may change. */
+            game.path === ROOT_GAME_PATH ? built.input.pinnedArchives : undefined,
           );
           if (built.input.scopedRootLockfile) {
-            const proven = provenCoreArchive(built.input);
+            const proven = provenPinnedArchive(built.input);
             const metadata = await verifiedLockfileMetadata(base, head, this.#core.registryFetch, proven);
             if (metadata.unavailable) throw new RegistryUnavailableError();
             built.input.scopedRootLockfile = metadata.complete;
             built.input.verifiedLockfileIntegrities = metadata.integrities;
+            built.input.lockfilePackagesOverLimit = metadata.packagesOverLimit;
             built.input.publicLockfileEmailMatches = metadata.emailMatches;
           }
         }

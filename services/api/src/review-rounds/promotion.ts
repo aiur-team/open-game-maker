@@ -5,7 +5,7 @@ import { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
-import { verifiedManifest } from '../promotion-releases/routes.js';
+import { verifiedManifest } from '../promotions/manifest.js';
 import { listReleases } from '../releases/release-response.js';
 import { gmBin } from '../releases/rights.js';
 import { createReviewGitHubRequest } from './github.js';
@@ -88,8 +88,9 @@ async function publish(ctx: PromotionContext, row: Promotion, game: GameRow): Pr
 }
 
 async function promote(ctx: PromotionContext, row: Promotion, game: GameRow): Promise<Partial<Promotion> | null> {
+  // Without `--version`: a newer version may be live by now, and naming this one would take players back (#4519).
   // `--ticket` makes gm promote record the clock's `promoted` stage on the studio.
-  const args = ['promote', game.slug!, '--version', row.version!, '--ticket', row.ticket, '--json'];
+  const args = ['promote', game.slug!, '--ticket', row.ticket, '--json'];
   if ((await ctx.gm(args, PROMOTE_TIMEOUT_MS)).code === 0) return { step: 'live' };
   if (ctx.now() - Date.parse(row.stepAt) > PROMOTE_RETRY_MS) throw new StepFailure('promote_failed');
   return null;

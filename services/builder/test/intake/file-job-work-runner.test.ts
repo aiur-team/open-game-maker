@@ -90,6 +90,25 @@ it('files an admitted job as one issue queued for the fleet tick, with no daemon
   sqlite.close();
 });
 
+// The launcher reads one repository. A game with a repository of its own was refused, so its reports got no worker (#4106).
+it('files the ticket of a game in its own repository where the launcher looks, and says where the code is', async () => {
+  const { sqlite, db, github, intake } = seeded();
+  db.update(schema.games).set({ githubRepo: 'solo', githubPath: '' }).where(eq(schema.games.id, 'g_1')).run();
+
+  expect(await intake.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
+
+  const issue = github.issues.get(1)!;
+  expect(issue.body).toContain('`owner/solo`');
+  expect(issue.labels).toEqual(expect.arrayContaining(['agent:todo', 'agent:queued', 'source:app']));
+  expect(issue.labels.some((label) => label.startsWith('game:'))).toBe(true);
+  expect(db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()).toMatchObject({
+    state: 'filed',
+    aiurRepo: 'owner/game',
+  });
+  intake.stop();
+  sqlite.close();
+});
+
 // OGM-PROBES: a create whose acknowledgment was lost must be recovered by marker, never posted a second time.
 it('recovers a filing whose create acknowledgment was lost without a second issue', async () => {
   const { sqlite, github, intake } = seeded();

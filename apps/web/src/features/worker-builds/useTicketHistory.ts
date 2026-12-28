@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../lib/api/client';
-import type { TicketMessage } from './TicketMessages';
+import type { TicketMessage } from './TicketConversationMessages';
 
 export type TicketConversationPage = {
   messages: TicketMessage[];
@@ -15,6 +15,8 @@ const MAX_GAP_PAGES = 10;
 const RETRY_MS = 10_000;
 
 const sortKey = (message: TicketMessage) => `${message.at ?? ''}\u0000${message.id ?? ''}`;
+const oldestFirst = (a: TicketMessage, b: TicketMessage) =>
+  sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0;
 const withCursor = (path: string, cursor: string) =>
   `${path}${path.includes('?') ? '&' : '?'}before=${encodeURIComponent(cursor)}`;
 
@@ -113,10 +115,9 @@ export function useTicketHistory(path: string, latest: TicketConversationPage | 
 
   // A conversation route that predates paging gives lines without ids: it is shown as read, whole.
   const legacy = latest?.messages.some((message) => !message.id) ?? false;
-  const messages = useMemo(
-    () => [...lines.values()].sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0)),
-    [lines],
-  );
+  // The first page shows in the render that brings it, so a chat never looks empty before the effect above keeps it.
+  const first = lines.size ? undefined : latest;
+  const messages = useMemo(() => [...(first?.messages ?? lines.values())].sort(oldestFirst), [first, lines]);
   if (legacy) return { messages: latest!.messages, hasOlder: false, loadingOlder: false, loadOlder };
-  return { messages, hasOlder: Boolean(older), loadingOlder, loadOlder };
+  return { messages, hasOlder: Boolean(older ?? first?.older), loadingOlder, loadOlder };
 }

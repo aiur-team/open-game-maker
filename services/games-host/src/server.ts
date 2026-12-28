@@ -1,6 +1,6 @@
 import { createReadStream, type Stats } from 'node:fs';
 import { lstat, readFile, readdir, stat } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { constants as zlib, createBrotliCompress, createGzip } from 'node:zlib';
 
@@ -21,7 +21,7 @@ import type { AuthorizationRequest, AuthorizationResult } from './authorization-
 import { mountCardMedia } from './card-media.js';
 import { AUDIO_OUTPUT, AUDIO_OUTPUT_FILE } from './audio-output.js';
 import { ENTRY_AUDIO, ENTRY_AUDIO_FILE } from './entry-audio.js';
-import { rewriteRootReferences } from './root-references.js';
+import { rewriteRootReferences, scopeLegacyAssets } from './root-references.js';
 import { scanLegacyText, transformedIntegrity } from './text-scan.js';
 import { authorizationResource, type AuthorizationDiagnostic } from './auth-diagnostics.js';
 import { createArtifactProofVerifier } from './artifact-proof.js';
@@ -162,11 +162,11 @@ export function createApp(options: GamesHostOptions): Hono {
           crossOriginIsolationHeaders['Cross-Origin-Embedder-Policy'],
         );
     }
-    /* /a/ too: an opaque-origin draft frame fetches shared-blob URLs it builds at runtime (Goblin Cellar's manifest). */
-    if (/^\/a\//u.test(url.pathname)) context.res.headers.set('Access-Control-Allow-Origin', '*');
-    // A game's loading track: the app fetches and plays it on its own AudioContext while the game loads (#1668).
-    if (/^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(url.pathname))
+    // Shared blobs, whose URLs a draft frame builds, and loading tracks (#1668), which the app reads in parts (#4416).
+    if (/^\/a\/|^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(url.pathname)) {
       context.res.headers.set('Access-Control-Allow-Origin', '*');
+      context.res.headers.set('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges');
+    }
     if (/^\/(?:p|d|l)\/|^\/diag\/audio\/sandboxed\.html$/u.test(url.pathname)) {
       context.res.headers.set('Access-Control-Allow-Origin', '*');
       const policy = context.res.headers.get('Content-Security-Policy');
@@ -563,36 +563,6 @@ function serveTransformed(context: Context, text: string, contentType: string, i
   return new Response(Readable.toWeb(body) as unknown as BodyInit, { headers });
 }
 
-function scopeLegacyAssets(
-  text: string,
-  gameId: string,
-  buildId: string,
-  file: string,
-  source?: { gameId: string; buildId: string },
-  css = false,
-): string {
-  const old = `/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
-  const sourcePath = source ? `/g/${encodeURIComponent(source.gameId)}/${encodeURIComponent(source.buildId)}/` : old;
-  const relativeFile = (target: string) => {
-    const path = posix.relative(posix.dirname(file), target);
-    return path.startsWith('.') ? path : `./${path}`;
-  };
-  return rewriteRootReferences(
-    text,
-    (value, moduleRelative) => {
-      if (value.startsWith(old) || value.startsWith(sourcePath)) {
-        const target = value.slice(value.startsWith(old) ? old.length : sourcePath.length);
-        return css || moduleRelative ? relativeFile(target) : `./${target}`;
-      }
-      return value.replace(/^\/a\/([0-9a-f]{64}\.[a-z0-9]{1,12})(?=$|[?#])/u, (_match, name: string) =>
-        css || moduleRelative ? relativeFile(`a/${name}`) : `./a/${name}`,
-      );
-    },
-    css,
-    /\.(?:html|svg)$/u.test(file),
-  );
-}
-
 function scopeForkAssets(
   text: string,
   gameId: string,
@@ -661,7 +631,7 @@ async function serveFile(
     'Content-Type': mimeForPath(file),
     ...extraHeaders,
   });
-  if (mimeForPath(file) === 'video/mp4') {
+  if (/^(?:video|audio)\//u.test(mimeForPath(file))) {
     headers.set('Accept-Ranges', 'bytes');
     const range = context.req.method === 'GET' ? context.req.header('Range') : undefined;
     const ifRange = context.req.header('If-Range');

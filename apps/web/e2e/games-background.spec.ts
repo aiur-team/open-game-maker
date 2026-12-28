@@ -98,7 +98,7 @@ test('resumes three games-list glows after closing a spotlight, restoring motion
   const playStates = await layers.evaluateAll((nodes) => nodes.map((node) => node.getAnimations()[0]?.playState));
   expect(playStates).toEqual(['running', 'running', 'running']);
   await page.getByRole('button', { name: 'New game', exact: true }).click();
-  await expect(page).toHaveURL(/\/new$/);
+  await expect(page).toHaveURL(/\/new\?step=genre$/);
   // New Game paints the Ng* boards' own glows in place of the studio backdrop.
   await expect(page.locator('.new-game-screen > .canvas-glow-backdrop')).toBeVisible();
   await expect(backdrop).toHaveCount(0);
@@ -166,6 +166,47 @@ test('holds the same paused frame while the editor opens', async ({ page }) => {
     await expect(page.getByText('Loading editor')).toBeAttached();
     await expect(backdrop).toHaveAttribute('data-paused', 'true');
     expect(await frames()).toEqual(before);
+  } finally {
+    releaseGame();
+  }
+});
+
+// The Executor chat's bar leaves with the press, because the editor has a message box of its own. Its room took 66px of
+// the open game's panel on a computer, which then jumped in the list that is held still.
+test('the list stands still while the editor opens for someone who also has the Executor chat', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ json: {} }));
+  await page.route('**/api/v1/me/executor/thread/messages?*', (route) =>
+    route.fulfill({ json: { messages: [], queued: [], next_after: 0 } }),
+  );
+  let releaseGame!: () => void;
+  const pendingGame = new Promise<void>((resolve) => {
+    releaseGame = resolve;
+  });
+  await page.route('**/api/v1/games/g_2', async (route) => {
+    await pendingGame;
+    await route.abort();
+  });
+  try {
+    await openGames(page, '/all?test&spotlight=g_2');
+    const bar = page.locator('.executor-chat-bar');
+    await expect(bar).toBeVisible();
+    const edit = page.getByRole('button', { name: 'Edit', exact: true });
+    // A trial click scrolls the button into view, so the real one moves nothing by itself.
+    await edit.click({ trial: true });
+    const places = () =>
+      page.evaluate(() => ({
+        page: document.documentElement.scrollHeight,
+        parts: [...document.querySelectorAll('.games-grid, .game-cell-spotlight, .games-spotlight-copy')].map((part) =>
+          part.getBoundingClientRect().toJSON(),
+        ),
+      }));
+    const before = await places();
+    expect(before.parts).toHaveLength(3);
+    await edit.click();
+    await expect(page.getByText('Loading editor')).toBeAttached();
+    await expect(bar).toHaveCount(0);
+    expect(await places()).toEqual(before);
   } finally {
     releaseGame();
   }

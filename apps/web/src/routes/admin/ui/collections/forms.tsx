@@ -22,19 +22,22 @@ function TextEntryDemo() {
   const container = useRef<HTMLDivElement>(null);
   const session = useRef<ReturnType<typeof mountTextEntry>>(null);
   useEffect(() => () => session.current?.dispose(), []);
+  const open = (input: 'gamepad' | 'touch' | 'keyboard') => {
+    if (!container.current || session.current) return;
+    const done = () => {
+      session.current = null;
+    };
+    const request = { kind: 'initials', maxLength: 3, initial: 'KE' } as const;
+    session.current = mountTextEntry(container.current, request, done, { input });
+  };
 
   return (
     <div ref={container}>
-      <GlassButton
-        onClick={() => {
-          if (!container.current || session.current) return;
-          session.current = mountTextEntry(container.current, { kind: 'initials', maxLength: 3, initial: 'KE' }, () => {
-            session.current = null;
-          });
-        }}
-      >
-        Open text entry
-      </GlassButton>
+      <Row>
+        <GlassButton onClick={() => open('gamepad')}>Controller</GlassButton>
+        <GlassButton onClick={() => open('touch')}>Touch</GlassButton>
+        <GlassButton onClick={() => open('keyboard')}>Keyboard</GlassButton>
+      </Row>
     </div>
   );
 }
@@ -94,7 +97,7 @@ export const FORMS_COLLECTION: Collection = {
       rule: 'One-line text, with its label.',
       importLine: lib('GlassField', 'GlassInput'),
       exports: ['GlassField', 'GlassInput'],
-      material: 'glass',
+      material: 'flat',
       demo: () => (
         <GlassField id="ui-demo-name" label="Name">
           <GlassInput id="ui-demo-name" placeholder="Your name" />
@@ -121,7 +124,7 @@ export const FORMS_COLLECTION: Collection = {
       id: 'glass-input-flat',
       name: 'GlassInput (flat)',
       status: 'use',
-      rule: 'A borderless field with a dark fill for use inside a glass card.',
+      rule: 'A borderless field for use inside a glass card.',
       importLine: lib('GlassField', 'GlassInput'),
       exports: ['GlassField', 'GlassInput'],
       material: 'flat',
@@ -140,14 +143,14 @@ export const FORMS_COLLECTION: Collection = {
       rule: 'Several lines of text that are not a chat message (chat uses the aiur composer).',
       importLine: lib('GlassTextarea'),
       exports: ['GlassTextarea'],
-      material: 'glass',
+      material: 'flat',
       demo: () => <GlassTextarea aria-label="Notes" rows={3} placeholder="Notes" />,
     },
     {
       id: 'handheld-text-entry',
       name: 'Handheld text entry',
       status: 'use',
-      rule: 'Host-owned entry for initials, names and codes with a controller, keyboard or touch.',
+      rule: 'Host-owned entry for initials, names and codes: one field, with letters below it only for a controller.',
       importLine: "import { mountTextEntry } from '@gm/host';",
       exports: [],
       material: 'glass',
@@ -160,7 +163,7 @@ export const FORMS_COLLECTION: Collection = {
       rule: 'A review note with its Re-review checkbox or dictate button in one rounded box.',
       importLine: lib('GlassNoteField'),
       exports: ['GlassNoteField'],
-      material: 'glass',
+      material: 'flat',
       demo: () => <NoteFieldDemo />,
     },
     {
@@ -170,7 +173,7 @@ export const FORMS_COLLECTION: Collection = {
       rule: 'More than four fixed choices. Account selects can show an avatar and an inline field error. Use appearance="scope" for game scope with an optional cover.',
       importLine: lib('GlassSelect'),
       exports: ['GlassSelect'],
-      material: 'glass',
+      material: 'flat',
       demo: () => (
         <div className="ui-demo-stack">
           <GlassField id="ui-demo-owner" label="Owner" error="Pick a maker or admin.">

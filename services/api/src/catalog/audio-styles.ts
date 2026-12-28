@@ -126,7 +126,7 @@ export function audioStyleRoutes(opts: { assetsRoot?: string; prefix: string }):
       }
       const entry = await cached.entry;
       c.header('ETag', entry.etag);
-      c.header('Cache-Control', 'public, max-age=300');
+      c.header('Cache-Control', 'private, max-age=300');
       if (c.req.header('if-none-match') === entry.etag) return c.body(null, 304);
       c.header('Content-Type', 'application/json');
       return c.body(entry.body);

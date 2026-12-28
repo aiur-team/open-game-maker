@@ -3,8 +3,9 @@ import type { Context } from 'hono';
 
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings } from '../app/types.js';
-import { conversationBranch } from '../game-conversation/branch.js';
+import { hasConversationBranch } from '../game-conversation/branch.js';
 import { authorizedGameById, isCurrentGameEditor } from '../games/authorize.js';
+import { hasOwnerRights } from '../games/review-admin.js';
 
 export function authorizeConversationVoice(
   c: Context<ApiBindings>,
@@ -21,8 +22,8 @@ export function authorizeConversationVoice(
   if (!deps.config.gameConversationEnabled || !deps.gameConversation)
     throw new HttpError(503, 'conversation_unavailable');
   if (!isCurrentGameEditor(deps, game, principal)) throw new HttpError(403, 'forbidden');
-  if (conversationBranch(deps.db, game.id, target.branch_id) === null) throw new HttpError(404, 'branch_not_found');
-  if (game.ownerId !== principal.userId) throw new HttpError(403, 'conversation_owner_only');
+  if (!hasConversationBranch(deps.db, game.id, target.branch_id)) throw new HttpError(404, 'branch_not_found');
+  if (!hasOwnerRights(deps, game, principal)) throw new HttpError(403, 'conversation_owner_only');
   if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
 }
 

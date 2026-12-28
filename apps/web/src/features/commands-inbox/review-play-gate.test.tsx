@@ -78,6 +78,19 @@ it('says a link is not checked when the check cannot be read', async () => {
   expect(await screen.findByRole('status')).toHaveTextContent('Not checked on iPhone');
 });
 
+it('opens a link saved with the other address of the app on the address in use', async () => {
+  fetchStatus.mockResolvedValue({ state: 'pass' });
+  const saved = 'https://preview.example.test:8444/g/game/play?build=b1&scenario=yard';
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CheckedPlayLink gameId="game" url={saved} />
+    </QueryClientProvider>,
+  );
+  const link = await screen.findByRole('link', { name: 'Play' });
+  expect(link).toHaveAttribute('href', `${window.location.origin}/g/game/play?build=b1&scenario=yard`);
+  expect(fetchStatus).toHaveBeenLastCalledWith(`/games/game/review-play-check?url=${encodeURIComponent(saved)}`);
+});
+
 it('withholds Play until the exact link has a passing WebKit check', async () => {
   let resolve!: (value: { state: 'pass'; generation: string }) => void;
   fetchStatus.mockReturnValue(

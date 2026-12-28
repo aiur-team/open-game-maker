@@ -5,7 +5,7 @@ import { GlassTimelineSpan } from '../../components/glass/GlassTimelineSpan';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
-import { ActivityPlay, statusTone, type ActivityEntry } from './ActivityViews';
+import { ActivityPlay, openPercent, percentText, rowLooks, statusTone, type ActivityEntry } from './ActivityViews';
 import { activityPlanTickets, activityTime, activityWorkingCount, ticketEntry } from './activity-order';
 import './activity-timeline.css';
 
@@ -69,6 +69,16 @@ function buildRows(
   ];
 }
 
+/** What waits counts as 0%, as on the board (Activity.dc.html, line 377); a percent that could not be read hides the sum. */
+function phasePercent(items: PhaseRow[]) {
+  const all = items.map(({ entry }) => (entry.bucket === 'closed' ? entry.percent : openPercent(entry)));
+  if (all.includes('unknown')) return 'unknown';
+  const known = all.filter((percent) => typeof percent === 'number');
+  return known.length === all.length
+    ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length)
+    : undefined;
+}
+
 function timelineRange(rows: PhaseRow[]) {
   const times = rows.flatMap(({ entry }) => [entry.start, entry.end].filter((time) => time !== undefined));
   if (times.length === 0) return undefined;
@@ -85,7 +95,6 @@ export function ActivityTimeline({
   creatorId,
   entries,
   openTicket,
-  onPlan,
   media,
 }: {
   games: { id: string; title: string }[];
@@ -93,8 +102,6 @@ export function ActivityTimeline({
   entries: ActivityEntry[];
   media: ReadonlyMap<string, { image?: string; issueUrl?: string | null; question?: string | null }>;
   openTicket: (gameId: string, ticket: string, title: string) => void;
-  /** The plan a ticket is opened from, for its wave and neighbours. */
-  onPlan(plan: { gameId: string; order: BuildOrderDocument } | undefined): void;
 }) {
   const [gameChoice, setGame] = useState<string>();
   const gameId = games.find((game) => game.id === gameChoice)?.id ?? games[0]?.id;
@@ -198,12 +205,9 @@ export function ActivityTimeline({
             )}
             {phases.map((phase) => {
               const items = rows.filter((row) => row.phase === phase);
+              const looks = rowLooks(items.map(({ entry }) => entry));
               const label = phase === null ? 'Unscheduled' : `Phase ${phase}`;
-              const progress = items.map(({ entry }) => entry.percent).filter((percent) => percent != null);
-              const percent =
-                progress.length === items.length
-                  ? Math.round(progress.reduce((sum, value) => sum + value, 0) / progress.length)
-                  : undefined;
+              const percent = phasePercent(items);
               return (
                 <section className="activity-timeline-phase" aria-label={label} key={label}>
                   <header className="activity-timeline-phase-heading">
@@ -211,13 +215,14 @@ export function ActivityTimeline({
                     {percent != null && (
                       <GlassProgress
                         label={`${label} progress`}
-                        value={percent}
+                        value={percent === 'unknown' ? 0 : percent}
+                        aria-valuetext={percent === 'unknown' ? percentText(percent) : undefined}
                         tone={percent === 100 ? 'done' : 'work'}
                       />
                     )}
-                    {percent != null && <span className="activity-detail-text">{percent}%</span>}
+                    {percent != null && <span className="activity-detail-text">{percentText(percent)}</span>}
                   </header>
-                  {items.map(({ entry, waits }) => {
+                  {items.map(({ entry, waits }, index) => {
                     const startAt = entry.start ?? entry.end;
                     const endAt = entry.end ?? entry.start;
                     const start = timeline && startAt != null ? Math.min(timeline.position(startAt), 99.5) : undefined;
@@ -244,6 +249,7 @@ export function ActivityTimeline({
                           title={entry.title}
                           image={entry.image}
                           fallbackKey={entry.ticket ?? entry.key}
+                          fallbackLook={looks[index]}
                         />
                         <GlassTimelineSpan
                           start={start}
@@ -255,15 +261,7 @@ export function ActivityTimeline({
                       </>
                     );
                     return entry.ticket || interactiveKeys.has(entry.key) ? (
-                      <ActivityTimelineTicket
-                        key={entry.key}
-                        entry={entry}
-                        label={label}
-                        onSelect={() => {
-                          onPlan(order && gameId ? { gameId, order } : undefined);
-                          (entry.review ?? entry.open)();
-                        }}
-                      >
+                      <ActivityTimelineTicket key={entry.key} entry={entry} label={label} onSelect={entry.open}>
                         {contents}
                       </ActivityTimelineTicket>
                     ) : (

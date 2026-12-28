@@ -106,6 +106,9 @@ export const command: GmCommand = {
         );
       ctx.out(`${result.verdict} ${result.out}/report.json`);
     }
-    return result.verdict === 'pass' ? EXIT.ok : EXIT.failed;
+    const code = result.verdict === 'pass' ? EXIT.ok : EXIT.failed;
+    // A failed journey can leave its players' loops running, which would hold this process open after the report.
+    ctx.onTestTimeout?.(code);
+    return code;
   },
 };

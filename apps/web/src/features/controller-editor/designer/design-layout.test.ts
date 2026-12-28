@@ -11,7 +11,7 @@ import {
   playingControls,
   savedDesign,
 } from './design-layout';
-import { addPreset, editControl, EMPTY_DESIGN, type Design } from './design-model';
+import { addPreset, canBecome, canBecomeDpad, editControl, EMPTY_DESIGN, type Design } from './design-model';
 
 /* Core #3402: the design the player builds saves as a layout the host plays, and opens again as it was left. */
 
@@ -163,14 +163,29 @@ it("starts from the controls play draws: two sticks for a two-stick game, button
   side.mockRestore();
 });
 
-it('leaves pointer and D-pad games to their own touch input', () => {
-  expect(designerFits(inputs)).toBe(true);
-  expect(designerFits({ actions: { move: 'stick' } })).toBe(true);
+it("keeps a game's D-pad through the designer, at its own size, and never beside a second stick", () => {
   const dpad: GameManifest['inputs'] = {
-    actions: { move: 'stick' },
+    actions: { move: 'stick', aim: 'stick' },
     controls: { gameplay: { layout: 'dpad', stick: 'move', buttons: [] } },
   };
-  expect(designerFits(dpad)).toBe(false);
+  expect(designerFits(dpad)).toBe(true);
+  const [pad] = designFromHost(dpad, undefined, phone, true).controls;
+  expect(pad).toMatchObject({ type: 'stick', dpad: true, action: 'move' });
+  const drawn = { type: 'stick' as const, action: 'move', dpad: true, x: 96, y: 700, width: 144 };
+  const design = designFromDrawn([drawn], phone, true);
+  expect(design.controls[0]!.size).toBe(100);
+  const layout = layoutFromDesign(design, 'custom', dpad);
+  expect(layout.set).toEqual({ layout: 'dpad', stick: 'move', buttons: [] });
+  expect(readControllerLayout(JSON.parse(JSON.stringify(layout)))).toEqual(layout);
+  expect(canBecomeDpad(design, 'c1')).toBe(true);
+  const more = addPreset(design, 'single', 0.5, 0.5, phone);
+  expect(canBecome(more, 'c2', 'stick')).toBe(false);
+  expect(canBecomeDpad(more, 'c2')).toBe(false);
+});
+
+it('leaves pointer games to their own touch input', () => {
+  expect(designerFits(inputs)).toBe(true);
+  expect(designerFits({ actions: { move: 'stick' } })).toBe(true);
   const pointer = {
     actions: { tap: 'button' },
     controls: { gameplay: { layout: 'tap', kind: 'pointer', buttons: [] } },

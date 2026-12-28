@@ -261,7 +261,7 @@ describe('SceneStrip', () => {
     );
     /* An agent's scene names the ticket that started it, so Kevin can tell whose prototype it was. */
     expect(
-      screen.getByRole('button', { name: 'Goblin cave, changed by an agent, revision 4, from ticket 1208' }),
+      screen.getByRole('button', { name: 'Goblin cave, changed by an agent, revision 4, from task 1208' }),
     ).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'New scene' })).toBeDisabled();
   });

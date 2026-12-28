@@ -13,12 +13,21 @@
   padding-inline: 6px;
   letter-spacing: 0;
 }
+/* Access.dc.html's `.sg`: the words on a dark pill without a border, the chosen one blue. The board's 54px minimum is
+   left out, so the name keeps room inside the game's card. */
 .mf-seg {
   flex: none;
-  width: clamp(106px, 46%, 140px);
+}
+.mf-seg .ogm-glass-segmented {
+  gap: 2px;
+  padding: 3px;
+  background: var(--access-art-41);
 }
 .mf-seg .ogm-glass-segmented > button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  height: 36px;
+  padding: 0 10px;
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+}
+.mf-seg .ogm-glass-segmented > button:disabled {
+  opacity: 0.3;
 }

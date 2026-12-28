@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prod SQLite tools (#3319): snapshot, restore, maintenance flag, Litestream replica and the Railway cutover.
+# Prod SQLite tools (#3319): snapshot, restore, maintenance flag, Litestream replica, and the database on Railway.
 #
 # usage: ogm-db snapshot --out <file>
 #        ogm-db restore <snapshot> --data-dir <empty dir>
@@ -7,11 +7,13 @@
 #        ogm-db install-litestream
 #        ogm-db replicate [--once]
 #        ogm-db replica-restore --data-dir <empty dir>
-#        ogm-db cutover --volume <volume> [--out <dir>] [--dry-run | --upload]
+#        ogm-db railway-load [--out <dir>] [--dry-run]
+#        ogm-db cutover [--out <dir>] [--dry-run]
 #
 # The database is $OGM_DATA_DIR/ogm.sqlite3; OGM_DATA_DIR comes from the environment or $OGM_ENV_DIR/api.env.
 # The replica reads OGM_DB_REPLICA_URL (file:///path or s3://bucket/path?endpoint=...) and LITESTREAM_ACCESS_KEY_ID /
 # LITESTREAM_SECRET_ACCESS_KEY from the environment or $OGM_ENV_DIR/db-replica.env. Values are never printed.
+# railway-load puts a copy on Railway and leaves this host alone; cutover stops this host's API first (ops/db/cutover.sh).
 # exit 0 ok; 1 failed; 64 bad usage
 
 set -euo pipefail
@@ -27,7 +29,7 @@ declare -A litestream_sha256=(
 )
 
 usage() {
-  sed -n '4,10p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
+  sed -n '4,11p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
   exit 64
 }
 
@@ -170,6 +172,7 @@ case $command in
     [[ $# -eq 2 && $1 == --data-dir ]] || usage
     replica_restore "$2"
     ;;
+  railway-load) railway_load "$@" ;;
   cutover) cutover "$@" ;;
   *) usage ;;
 esac

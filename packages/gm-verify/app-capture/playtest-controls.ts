@@ -47,7 +47,7 @@ async function controlPoint(control: Locator): Promise<{ x: number; y: number } 
 }
 
 /** Presses one point for `ms`, with real touch events (Chromium's CDP): the overlay sees what a thumb makes. */
-async function press(page: Page, touch: CDPSession, point: { x: number; y: number }, ms: number) {
+async function press(page: Page, touch: Pick<CDPSession, 'send'>, point: { x: number; y: number }, ms: number) {
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
   await page.waitForTimeout(ms);
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -65,17 +65,20 @@ async function stickPoint(page: Page, stick: string) {
  * Touches a control the host draws on the phone. Returns the name it counts under (`move stick`, `attack`), or null
  * when the game shows no such control right now.
  */
-async function touchControl(
+export async function touchControl(
   page: Page,
-  touch: CDPSession,
+  touch: Pick<CDPSession, 'send'>,
   move: Extract<BotMove, { kind: 'stick' | 'stick-tap' | 'button' }>,
   holdMs: number,
+  /** Holds a button this long too, instead of tapping one that only wants a tap. */
+  buttonMs?: number,
 ): Promise<string | null> {
   if (move.kind === 'button') {
     const button = page.locator(`button[data-action="${move.action}"]`).first();
     const point = await controlPoint(button);
     if (!point) return null;
-    await press(page, touch, point, (await button.getAttribute('data-behavior')) === 'hold' ? HOLD_MS : TAP_MS);
+    const holds = (await button.getAttribute('data-behavior')) === 'hold';
+    await press(page, touch, point, buttonMs ?? (holds ? HOLD_MS : TAP_MS));
     return move.action;
   }
   const pad = page.locator(`[data-stick="${move.stick}"][data-dpad]`).first();

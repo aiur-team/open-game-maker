@@ -1,5 +1,5 @@
 import type { Tier } from '@ogm/contracts/assets';
-import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
+import { SDK_PROTOCOL, type GameEventKind, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
 import { WASM_THREADS_PARAM } from '@ogm/contracts/browser';
 import type { GameManifest, TextEntryOptions } from '@ogm/contracts/game';
 import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
@@ -10,13 +10,13 @@ import { navigateAssetFrame } from './asset-navigate.js';
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
 import type { PortablePad } from './binding.js';
 import { createFrameGamepadUpdater, frameCapabilities, frameSystemButton, pointerFrameRect } from './frame-pointer.js';
-import { observedInput, wireInput } from './frame-input.js';
+import { observedInput, textEntryOptions, wireInput } from './frame-input.js';
 import { wireFrameEvents, type ExternalRequest } from './frame-events.js';
 import { frameCloser } from './frame-close.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
-import { matchProfile, profileFor } from './input-profile.js';
+import { profileFor } from './input-profile.js';
 import { TouchOverlay } from './overlay.js';
 import { SettingsController, type Settings } from './settings.js';
 import { mountTextEntry } from './text-entry-view.js';
@@ -84,12 +84,12 @@ export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]:
     ...scenes: [sceneLoading?: boolean, sceneTry?: boolean]
   ) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
-  onEvent?: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void;
+  onEvent?: (kind: GameEventKind, payload: unknown) => void;
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;
-  /** Bytes of the runtime or of the game's files arrived: the connection is alive, however slow it is. */
-  onAssetProgress?: () => void;
+  /** Bytes arrived, however slowly. `opening`: how much of the runtime and the game's code is here, from 0 to 1. */
+  onAssetProgress?: (opening: number) => void;
   onSceneStartupProgress?: () => void;
   /** A text prompt may wait for the player while the game is still starting. */
   onTextEntryChange?: (open: boolean) => void;
@@ -120,7 +120,7 @@ export interface GameFrame extends LiveEditFrame {
   send<T extends HostType>(type: T, payload: HostPayload<T>): void;
   sendTracked<T extends HostType>(type: T, payload: HostPayload<T>): string | undefined;
   request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown>;
-  captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
+  captureStill: HostBridge['captureStill'];
   restoreSave?: HostBridge['restoreSave'];
   captureReport(): Promise<string | undefined>;
   captureSave(payload?: HostPayload<'save.capture'>): Promise<HostPayload<'save.restore'>>;
@@ -253,9 +253,9 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         source,
         origins.appOrigin,
         ownedData,
-        () => {
+        (opening) => {
           reportAuthenticatedProgress();
-          options.onAssetProgress?.();
+          options.onAssetProgress?.(opening);
         },
         () => fail('owned-data-frame'),
       );
@@ -307,7 +307,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       }
       return;
     }
-    if (observedInput(event, overlay)) return;
+    if (observedInput(event, overlay, options.onRawKey)) return;
     if (typeof event.data !== 'object' || event.data === null || event.data.type !== 'ogm.frame.ready.v2') return;
     if (sdkSignalsFrame === undefined) pendingObservedFrame = true;
     else if (!sdkSignalsFrame) firstFrame();
@@ -492,14 +492,15 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
 
   function openTextEntry(request: TextEntryOptions, reply: (value: string | null) => void): void {
     if (closeTextEntry || disposed) return reply(null);
-    const profile = options.inputProfile ?? matchProfile(gamepads.primaryPadId() ?? '');
-    const confirm = profile?.confirm ?? (options.tier === 'mini' ? 'east' : 'south');
-    const view = mountTextEntry(wrapper, request, (value) => closeTextEntry?.(value), { confirm, gamepads });
+    const entryOptions = textEntryOptions(options, overlay, gamepads);
+    const view = mountTextEntry(wrapper, request, (value) => closeTextEntry?.(value), entryOptions);
     if (!view) return reply(null);
     overlay.setEnabled(false);
+    viewport.hold(true);
     closeTextEntry = (value) => {
       closeTextEntry = undefined;
       view.dispose();
+      viewport.hold(false);
       if (!disposed) updateOverlayEnabled();
       options.onTextEntryChange?.(false);
       reply(value);
@@ -609,9 +610,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       await recordKeyframe();
       return recorder.capture();
     },
-    replayInput: (frame) => {
-      sendInputFrame(frame);
-    },
+    replayInput: sendInputFrame,
     project: bridge.project.bind(bridge),
     pick: bridge.pick.bind(bridge),
     ...liveEditFrameControls(bridge, () => recorder?.markNonReplayable(), setFrameMode),

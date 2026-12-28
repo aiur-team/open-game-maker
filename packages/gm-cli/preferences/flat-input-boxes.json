@@ -1,0 +1,15 @@
+{
+  "id": "flat-input-boxes",
+  "date": "2026-12-22",
+  "quote": "i also like the design input boxes more, the way theyre flat, update across all in the app.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3913",
+  "scope": "role:ui",
+  "topic": "input-box-surface",
+  "value": "flat-field-fill-with-an-even-thin-line",
+  "owner_ticket": 3913,
+  "check": {
+    "kind": "review-only",
+    "reason": "flat-input.test.ts reads the app's styles and fails when an input box brings its own rim or shadow. A reviewer compares a new kind of box with the approved task window."
+  },
+  "status": "active"
+}

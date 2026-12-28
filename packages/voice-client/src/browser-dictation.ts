@@ -1,4 +1,5 @@
 import type { DictationError, DictationTranscript } from './dictation.js';
+import { takeMicrophone } from './microphone.js';
 
 interface RecognitionResultLike {
   readonly isFinal: boolean;
@@ -93,6 +94,7 @@ export class BrowserDictation {
       if (this.endRequested) this.emitFinal();
     };
     this.recognition = recognition;
+    takeMicrophone(this.handleMicrophoneTaken);
     recognition.start();
   }
 
@@ -102,6 +104,8 @@ export class BrowserDictation {
     if (this.recognition) this.recognition.stop();
     else if (this.ended) this.emitFinal();
   }
+
+  private readonly handleMicrophoneTaken = () => this.pressEnd();
 
   private handleResult(event: RecognitionEventLike) {
     for (let index = event.resultIndex; index < event.results.length; index += 1) {

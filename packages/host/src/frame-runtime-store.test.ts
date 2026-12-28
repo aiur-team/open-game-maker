@@ -32,6 +32,10 @@ async function openFrame(text: string, event: Record<string, unknown> = {}, aske
   for (const [name, value] of Object.entries({ source: contentWindow, ...event }))
     Object.defineProperty(message, name, { value });
   window.dispatchEvent(message);
+  // Its own frame always gets an answer, however busy the machine is. The short wait is for the write that follows it,
+  // and for a stranger, who gets none.
+  const stranger = 'source' in event || 'origin' in event || 'proof' in asked;
+  if (!stranger) await vi.waitFor(() => expect(contentWindow.postMessage).toHaveBeenCalled(), 5_000);
   await new Promise((resolve) => setTimeout(resolve, 20));
   stop();
   const [sent] = contentWindow.postMessage.mock.calls;

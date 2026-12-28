@@ -24,8 +24,11 @@ import { findJob, findJobRow, listJobs } from './repo.js';
 import { raiseCap } from './spend-cap.js';
 import { isTerminal } from './state.js';
 import { allowJobCreate } from './rate-limit.js';
-import { prepareOwnerCaptures } from '../reports/owner-captures.js';
+import { prepareOwnerCaptures, reportLog } from '../reports/owner-captures.js';
 import { scheduleReportCaptures } from '../reports/capture-delivery.js';
+import { listSince } from '../build-chat/store.js';
+import { allowsMeteredDispatch } from '../gameplay/policy.js';
+import { answerTask, getsTaskAnswer } from '../game-conversation/task-turns.js';
 
 export const prefix = '/api/v1';
 
@@ -78,7 +81,7 @@ const routes = new Hono<ApiBindings>()
     try {
       const bindReportCaptures =
         body.kind === 'feature' && body.branchId === 'main'
-          ? await prepareOwnerCaptures(deps, body.gameId, principal.userId, body.idempotencyKey)
+          ? await prepareOwnerCaptures(deps, body.gameId, principal.userId, body.idempotencyKey, reportLog(body.plan))
           : undefined;
       const accepted = await admit(
         {
@@ -95,6 +98,15 @@ const routes = new Hono<ApiBindings>()
         actorFromPrincipal(principal),
       );
       if (bindReportCaptures) scheduleReportCaptures(deps, bindReportCaptures.reportId);
+      if (
+        !accepted.reused &&
+        body.idempotencyKey?.startsWith('edit:bug-') &&
+        allowsMeteredDispatch(c) &&
+        getsTaskAnswer(deps, principal.userId, accepted.jobId)
+      ) {
+        const opening = listSince(deps.sqlite, accepted.jobId, 0, 1)[0];
+        if (opening) answerTask(deps, principal.userId, opening, { bugReport: true });
+      }
       return c.json(acceptedView(budgetAudience(c), accepted), 202);
     } catch (error) {
       if (error instanceof AdmissionRefused) return c.json(refusalView(budgetAudience(c), error.body), 402);

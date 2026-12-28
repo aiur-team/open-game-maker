@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { compatibleManifestField } from './game-manifest-fields.js';
+import { MAX_PLAYERS } from './input.js';
 import { ClientMessageSchema, InputFrameSchema, LIMITS_V2, RoomStateSchema, ServerMessageSchema } from './room.js';
 
 /*
@@ -38,8 +40,29 @@ export const netManifestSchema = z.strictObject({
   seatStateHz: z.number().int().min(1).max(30).optional(),
   spectators: z.enum(['off', 'on']).optional(),
   forfeit: z.enum(['continue', 'skip', 'surrender']).optional(),
+  /** `'play-on'`: a match goes on while a player is in the menu, away or gone. Absent means that everybody waits. */
+  whenPlayerAway: z.enum(['pause', 'play-on']).optional(),
 });
 export type NetManifest = z.infer<typeof netManifestSchema>;
+
+/** What a game's manifest says about playing together. */
+export const roomManifestFields = {
+  /** Netcode v2. Absent means host authority, which is every build written before v2. */
+  net: netManifestSchema.optional(),
+  /** Maximum player count declared by the game. */
+  maxPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
+  /** Fewest players a match needs; without it one is enough. */
+  minPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
+  /** The game's own lobby shows the players, Ready and Start, so the app leaves its room panel out. */
+  lobbyInGame: z.boolean().optional(),
+};
+
+/** The same fields in a build whose core may have never checked them. */
+export const builtRoomManifestFields = {
+  maxPlayers: compatibleManifestField(roomManifestFields.maxPlayers),
+  minPlayers: compatibleManifestField(roomManifestFields.minPlayers),
+  lobbyInGame: compatibleManifestField(roomManifestFields.lobbyInGame),
+};
 
 export const TeamPolicySchema = z.enum(['none', 'alternate']);
 export type TeamPolicy = z.infer<typeof TeamPolicySchema>;
@@ -214,6 +237,7 @@ export const NetClientMessageSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('net.seat.request'), seat: seatIndex }),
   z.strictObject({ t: z.literal('match.pause.request'), away: z.boolean().optional() }),
   z.strictObject({ t: z.literal('match.resume.request') }),
+  z.strictObject({ t: z.literal('match.away.vote'), epoch: epochId, yes: z.boolean() }),
   z.strictObject({ t: z.literal('net.pause.ack'), epoch: epochId, tick }),
   z.strictObject({ t: z.literal('net.pause.late'), epoch: epochId, tick }),
   z.strictObject({ t: z.literal('net.pause.position'), epoch: epochId, tick }),
@@ -252,6 +276,14 @@ export const NetServerMessageSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('match.pause'), by: id, name: z.string().min(1).max(40) }),
   z.strictObject({ t: z.literal('match.resume'), at: nonNegativeInt }),
   z.strictObject({ t: z.literal('match.resumed') }),
+  /** Players who are missing from the match, and who of the others wants to go on without them from `opensAt` on. */
+  z.strictObject({
+    t: z.literal('match.away'),
+    epoch: z.string(),
+    away: z.array(z.strictObject({ userId: id, name: z.string() })),
+    voters: z.array(z.strictObject({ userId: id, name: z.string(), yes: z.boolean() })),
+    opensAt: nonNegativeInt,
+  }),
   z.strictObject({ t: z.literal('net.epoch.end'), epoch: epochId, tick }),
   netInputsPayloadSchema.extend({ t: z.literal('net.inputs') }),
   netStatePayloadSchema.extend({ t: z.literal('net.state') }),

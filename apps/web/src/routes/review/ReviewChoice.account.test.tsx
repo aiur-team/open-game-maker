@@ -6,7 +6,11 @@ import { resetReviewDrafts, useIsSent, useSentChoice } from '../../features/comm
 import { ReviewChoice } from './ReviewChoice';
 
 const answer = vi.hoisted(() => vi.fn());
-vi.mock('../../features/commands-inbox/commands', () => ({ answerCommand: answer }));
+vi.mock('../../lib/api/client', async (original) => ({
+  ...(await original<typeof import('../../lib/api/client')>()),
+  api: (path: string, options?: unknown) =>
+    path.endsWith('/answer') ? answer(path, options) : Promise.resolve({ drafts: [], scenes: [] }),
+}));
 const command: GameCommand = {
   job_id: null,
   ticket: '1',
@@ -39,8 +43,15 @@ it('binds the request to the creator and ignores a late answer after sign-out', 
       <ReviewChoice gameId="g" command={command} creatorId="u1" sessionId="s1" />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Choose A: Blue' }));
-  await waitFor(() => expect(answer).toHaveBeenCalledWith('g', command, 'a', undefined, 'u1'));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'A, thumbs up' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  await waitFor(() =>
+    expect(answer).toHaveBeenCalledWith(
+      '/games/g/commands/d/answer',
+      expect.objectContaining({ expectedUserId: 'u1' }),
+    ),
+  );
   first.unmount();
   resetReviewDrafts();
   render(
@@ -58,10 +69,10 @@ it('disables answer buttons while the creator session is unknown', () => {
       <ReviewChoice gameId="g" command={command} disabled />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('button', { name: 'Choose A: Blue' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'A, thumbs up' })).toBeNull();
 });
 
-it('names a None response in the saved choice', async () => {
+it('names a rejection in the saved choice', async () => {
   answer.mockResolvedValue('sent');
   const multiple = { ...command, pick: 'many' as const };
   const choice = renderHook(() => useSentChoice(multiple));
@@ -70,6 +81,9 @@ it('names a None response in the saved choice', async () => {
       <ReviewChoice gameId="g" command={multiple} creatorId="u1" />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'None' }));
-  await waitFor(() => expect(choice.result.current).toBe('None of these'));
+  fireEvent.click(screen.getByRole('button', { name: 'Open A: Blue' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'A, thumbs down' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs down' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  await waitFor(() => expect(choice.result.current).toBe('Thumbs down'));
 });

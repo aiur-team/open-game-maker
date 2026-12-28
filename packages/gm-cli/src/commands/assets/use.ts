@@ -12,6 +12,7 @@ import { ATLAS_PACK, isAtlasSpriteId, loadIdIndex, packOf, type ResolvedCard } f
 import type { AssetsLock, LockEntry } from '@ogm/contracts/assets';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { assetFolders } from '../../asset-game-paths.js';
 import { repoVisibility, requireAssetsRoot, resolveContainedPath } from '../../context.js';
 import { renderGameCredits } from '../../credits.js';
 import { newLock, readLock, sha256File, upsertLock, writeGeneratedText, writeLock } from '../../lock.js';
@@ -146,7 +147,8 @@ export const command: GmCommand = {
   },
   async run(ctx, args, flags) {
     const assetsRoot = requireAssetsRoot(ctx);
-    let lock = await readLock(ctx.cwd);
+    const { metadata: gameFolder, files } = assetFolders(ctx.cwd);
+    let lock = await readLock(gameFolder);
     let ids = await idsFromArgs(ctx.cwd, args, flags.file);
     if (ids.length === 0 && flags.refresh === true && lock !== null)
       ids = lock.assets.filter((entry) => !entry.id.startsWith('t3:')).map((entry) => entry.id);
@@ -156,10 +158,8 @@ export const command: GmCommand = {
       throw new UsageError('library assets must be referenced, not vendored', 'gm assets use <id>');
     const index = await loadIdIndex(assetsRoot, [...ids, ...(lock?.assets.map((entry) => entry.id) ?? [])]);
     const byId = new Map(index.cards.map((card) => [card.id, card]));
-
     lock ??= newLock(flags.family, flags.pov);
-
-    const visibility = await repoVisibility(ctx.cwd);
+    const visibility = await repoVisibility(gameFolder);
     const exception = typeof flags.exception === 'string' ? flags.exception.trim() : undefined;
     if (exception === '') {
       throw new UsageError('--exception needs a reason', 'gm assets use <id> --exception "intentional contrast"');
@@ -269,10 +269,10 @@ export const command: GmCommand = {
         refusals.push(sources.refusal);
         continue;
       }
-      const itemDestinationRoot = vendor || atlas ? safeDestination(ctx.cwd, flags.dest as string) : null;
+      const itemDestinationRoot = vendor || atlas ? safeDestination(gameFolder, flags.dest as string) : null;
       if (itemDestinationRoot !== null) {
         const copies = vendorCopies(itemDestinationRoot, card, sources.files).map((copy) => ({
-          path: relative(ctx.cwd, copy.destination).replaceAll(sep, '/'),
+          path: relative(files, copy.destination).replaceAll(sep, '/'),
           sha256: copy.sha256,
         }));
         const clash = copies.find((copy, at) => {
@@ -307,7 +307,7 @@ export const command: GmCommand = {
       return EXIT.usage;
     }
 
-    if (accepted.length > 0) renderGameCredits(ctx.cwd, lock);
+    if (accepted.length > 0) renderGameCredits(gameFolder, lock);
     for (const item of accepted) {
       let located: Pick<LockEntry, 'path' | 'sha256' | 'source' | 'files'>;
       if (item.files.length === 0) {
@@ -322,7 +322,7 @@ export const command: GmCommand = {
         const placed =
           item.destinationRoot === null
             ? item.files.map((file) => ({ path: file.path, sha256: file.sha256 }))
-            : await vendorFiles(ctx.cwd, vendorCopies(item.destinationRoot, item.card, item.files));
+            : await vendorFiles(files, vendorCopies(item.destinationRoot, item.card, item.files));
         const [primary, ...companions] = placed;
         located = {
           path: primary!.path,
@@ -346,10 +346,10 @@ export const command: GmCommand = {
       }
     }
     if (accepted.length > 0) {
-      const credits = renderGameCredits(ctx.cwd, lock);
-      await writeLock(ctx.cwd, lock);
-      await writeGeneratedText(join(ctx.cwd, 'CREDITS.md'), credits);
-      await removeReplacedCopies(ctx.cwd, lock, accepted, byId);
+      const credits = renderGameCredits(gameFolder, lock);
+      await writeLock(gameFolder, lock);
+      await writeGeneratedText(join(gameFolder, 'CREDITS.md'), credits);
+      await removeReplacedCopies(files, lock, accepted, byId);
     }
     refusals.forEach((item) => ctx.err(refusalLine(item)));
     ctx.emit('assets.use', { ids, refused: refusals.length });

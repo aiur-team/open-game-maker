@@ -1,6 +1,23 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api/client';
+import { useCheckStands } from '../../routes/admin/last-answer';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
+
+const orderPath = (gameId: string | undefined) => `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
+const featuresQuery = (gameId: string | undefined, creatorId: string | undefined) => ({
+  queryKey: ['build-order-features', creatorId, gameId],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    api<{ features: string[]; plan?: string; source?: 'off' }>(orderPath(gameId), { signal }),
+  enabled: Boolean(creatorId && gameId),
+  staleTime: 60_000,
+});
+const documentQuery = (gameId: string | undefined, creatorId: string | undefined, feature: string | undefined) => ({
+  queryKey: ['build-order', creatorId, gameId, feature],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    api<object>(`${orderPath(gameId)}/${encodeURIComponent(feature ?? '')}`, { signal }),
+  enabled: Boolean(creatorId && gameId && feature),
+  staleTime: 15_000,
+});
 
 /**
  * A game's published build orders and the selected one. While aiur is off none are published, and `plan` reads the steps
@@ -13,35 +30,53 @@ export function useBuildOrder(
   selected: string | undefined,
   { plan = false, live = false }: { plan?: boolean; live?: boolean } = {},
 ) {
-  const path = `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
-  const enabled = Boolean(creatorId && gameId);
   const features = useQuery({
-    queryKey: ['build-order-features', creatorId, gameId],
-    queryFn: ({ signal }) => api<{ features: string[]; plan?: string; source?: 'off' }>(path, { signal }),
-    enabled,
-    staleTime: 60_000,
+    ...featuresQuery(gameId, creatorId),
     refetchInterval: ({ state }) => (live && state.data?.source === 'off' ? 30_000 : false),
   });
   const off = features.data?.source === 'off';
   const listed = plan && features.data?.plan ? [features.data.plan] : (features.data?.features ?? []);
-  const available = features.isError ? [] : listed;
+  // A refresh without an answer leaves the plan, and the chat opened from it, as they were (#3825).
+  const listKnown = useCheckStands(JSON.stringify([creatorId, gameId]), features, !features.isError);
+  const available = listKnown ? listed : [];
   const feature = selected && available.includes(selected) ? selected : available[0];
   const order = useQuery({
-    queryKey: ['build-order', creatorId, gameId, feature],
-    queryFn: ({ signal }) => api<object>(`${path}/${encodeURIComponent(feature ?? '')}`, { signal }),
-    enabled: enabled && Boolean(feature),
-    staleTime: 15_000,
+    ...documentQuery(gameId, creatorId, feature),
     refetchInterval: live && off ? 30_000 : false,
   });
-  const parsed = order.data && !order.isError ? parseBuildOrder(order.data) : undefined;
+  const known = useCheckStands(JSON.stringify([creatorId, gameId, feature]), order, !order.isError);
+  const parsed = order.data && known ? parseBuildOrder(order.data) : undefined;
   // Offline, a read waits without loading or failing, and Build order must not call that an empty plan or show nothing.
   const waiting = features.isPending || (Boolean(feature) && order.isPending);
   return {
     available,
     feature,
     document: parsed?.ok ? parsed.document : undefined,
-    loading: plan ? waiting : features.isLoading || order.isLoading,
+    /* With no game picked the reads are switched off, which counts as pending too. */
+    loading: plan ? waiting : Boolean(gameId) && waiting,
     error: features.isError || order.isError || parsed?.ok === false,
-    retry: () => void (features.isError ? features.refetch() : order.refetch()),
+    retry: () => {
+      if (features.isError) void features.refetch();
+      if (order.isError || !features.isError) void order.refetch();
+    },
   };
+}
+
+/** One task and the build order that plans it, whichever of the game's build orders that is. */
+export function useTaskOrder(gameId: string, ticket: string, creatorId: string | undefined) {
+  const features = useQuery(featuresQuery(gameId, creatorId));
+  const orders = useQueries({
+    queries: (features.isError ? [] : (features.data?.features ?? [])).map((feature) => ({
+      ...documentQuery(gameId, creatorId, feature),
+      select: parseBuildOrder,
+    })),
+  });
+  for (const { data, isError } of orders) {
+    if (isError || !data?.ok) continue;
+    const planned = data.document.tickets.filter(({ number }) => String(number) === ticket);
+    // An umbrella can share its number with the work it holds; the work is the task.
+    const item = planned.find(({ kind }) => kind !== 'umbrella' && kind !== 'capstone') ?? planned[0];
+    if (item) return { order: data.document, item };
+  }
+  return {};
 }

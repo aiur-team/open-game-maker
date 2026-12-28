@@ -3,9 +3,15 @@ import { Icon } from '../../components/Icon';
 import { GlassProgress } from '../../components/glass';
 import { useEnergy } from '../../features/energy/api';
 import { remainingPercent, resourceReadings } from '../../features/energy/resource-readings';
+import { useCreatorCapability } from '../../lib/api/capability';
 
-/** The Resources row: what is left, each percentage with its bar. Unknown readings are left out rather than zero. */
+/** The API gives these figures to makers only: nobody else sees the row or asks for them (#3968). */
 export function SettingsResources() {
+  return useCreatorCapability() ? <ResourcesRow /> : null;
+}
+
+/** What is left, each percentage with its bar. Unknown readings are left out rather than zero. */
+function ResourcesRow() {
   const { data } = useEnergy();
   const left = (['minerals', 'gas'] as const).flatMap((resource) => {
     const value = remainingPercent(resourceReadings(data?.sources ?? [], resource));

@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { SceneRefusedError } from '@gm/host';
-import type { EditorCategory, GameManifest, SceneHead } from '@ogm/contracts/browser';
+import type { EditorCategory, GameManifest, SceneHead, SceneOpening } from '@ogm/contracts/browser';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../../lib/api/client', () => ({ api, apiFetch: vi.fn(), sse: vi.fn(), ApiError: class extends Error {} }));
@@ -51,7 +51,14 @@ let answers: Record<string, () => unknown>;
 const loadScene = vi.fn();
 const open = (editorCategories: EditorCategory[] | null = [map], signal = new AbortController().signal) => {
   const manifest = { ...(editorCategories && { editorCategories }) } as GameManifest;
-  const frame = { loadScene, state: () => ({ bridgeState: 'ready' as const, dropped: 0, manifest }) };
+  const frame = {
+    loadScene(opening: SceneOpening, leaving?: AbortSignal) {
+      /* With it the frame drops a scene that is left while the game is not ready for one. */
+      expect(leaving).toBe(signal);
+      return loadScene(opening);
+    },
+    state: () => ({ bridgeState: 'ready' as const, dropped: 0, manifest }),
+  };
   return openInGame({ client, frame, gameId: 'game', signal }, head);
 };
 const kept = () => client.getQueryData(sceneList('game').queryKey);

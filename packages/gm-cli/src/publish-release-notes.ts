@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { ChangeNote } from '@ogm/contracts';
 import { CommandError } from './command.js';
 import { firstGameBoundary, releaseBoundary, releasePaths, type ReleaseGit } from './publish-history.js';
-import { ReleaseNoteFileSchema } from './release-note-file.js';
+import { isTicketNoteName, readReleaseNoteFile } from './release-note-file.js';
 import {
   changedReleaseFiles,
   isCoreBumpRelease,
@@ -47,17 +47,15 @@ function correctedAtHead(git: ReleaseGit, head: string, file: string): boolean {
   if (!listed.out.trim()) return true;
   const content = git(['show', `${head}:${file}`]);
   if (!content.ok) return false;
-  try {
-    return ReleaseNoteFileSchema.safeParse(JSON.parse(content.out)).success;
-  } catch {
-    return false;
-  }
+  return 'note' in readReleaseNoteFile(content.out);
 }
 
-function fromTitle(title: string, sha: string): ChangeNote | undefined {
+function fromTitle(title: string, sha: string, slug: string): ChangeNote | undefined {
   const number = /\s*\(#(\d+)\)\s*$/u.exec(title)?.[1];
   const raw = title.replace(/\s*\(#\d+\)\s*$/u, '').trim();
   if (!raw || /^(?:design: fold |restore: |automatic core bump)/iu.test(raw)) return undefined;
+  /* The app's own PR that made the game. */
+  if (new RegExp(`^(?:Add game|Fork \\S+ into) ${slug}$`, 'u').test(raw)) return undefined;
   const breaking =
     /^(?:feat|fix)(?:\([^)]*\))?!:/iu.test(raw) || /\b(?:breaking|incompatible save|new (?:game )?mode)\b/iu.test(raw);
   const feature = /^feat(?:\([^)]*\))?!?:/iu.test(raw) || /^(?:add|introduce|new|create)\b/iu.test(raw);
@@ -94,7 +92,7 @@ export function collectReleaseNotes(input: {
     'log',
     '--first-parent',
     '--reverse',
-    '--format=%H%x09%s',
+    '--format=%H%x09%cn%x09%s',
     boundary ? `${boundary}..${head}` : head,
     '--',
     ...paths,
@@ -114,7 +112,7 @@ export function collectReleaseNotes(input: {
   const prefix = `${metadataPath ? `${metadataPath}/` : ''}release-notes/`;
   let hasUnreleasedWorkerChanges = false;
   for (const line of commits.out.split('\n').filter(Boolean)) {
-    const [sha, subject = ''] = line.split('\t', 2);
+    const [sha, committer = '', subject = ''] = line.split('\t', 3);
     if (!sha || !/^[a-f0-9]{40}$/u.test(sha)) throw new CommandError('Invalid commit in release history.');
     const files = relevantFiles(git, sha, subject, repoPath, paths);
     if (files.every(({ path }) => isInternalReleasePath(path, repoPath) || isInternalReleasePath(path, metadataPath)))
@@ -127,14 +125,13 @@ export function collectReleaseNotes(input: {
       .map(({ path }) => path);
     for (const file of noteFiles) {
       const content = git(['show', `${sha}:${file}`]);
-      let parsed: ReturnType<typeof ReleaseNoteFileSchema.parse>;
-      try {
-        parsed = ReleaseNoteFileSchema.parse(JSON.parse(content.out));
-      } catch {
+      const result = readReleaseNoteFile(content.out);
+      if ('problem' in result) {
         /* A later commit in this range that corrects or deletes the note supersedes this revision; only a note still invalid at head stops the release. */
         if (correctedAtHead(git, head, file)) continue;
-        throw new CommandError(`Invalid release note: ${file}`);
+        throw new CommandError(`Invalid release note: ${file}: ${result.problem}`);
       }
+      const parsed = result.note;
       if (!content.ok) throw new CommandError(`Cannot read release note: ${file}`);
       for (const source of parsed.covers ?? []) covered.add(source);
       const note: ChangeNote = {
@@ -151,14 +148,15 @@ export function collectReleaseNotes(input: {
         notes.push(note);
       } else notes[position] = note;
     }
-    if (!noteFiles.length) {
+    /* GitHub commits a merged PR. What the app commits itself, such as its asset locks, is only bookkeeping. */
+    if (!noteFiles.length && !committer.endsWith('[bot]')) {
       let title = subject;
       const merge = /^Merge pull request #(\d+) /u.exec(subject);
       if (merge) {
         const body = git(['show', '-s', '--format=%b', sha]);
         title = `${body.out.split('\n').find((part) => part.trim()) ?? ''} (#${merge[1]})`;
       }
-      const note = fromTitle(title, sha);
+      const note = fromTitle(title, sha, repoPath.split('/').at(-1)!);
       if (note) {
         if (input.ticket && workerCommits.has(sha)) direct.push(note);
         else if (input.requireClassified) unclassified.push(note);
@@ -166,9 +164,10 @@ export function collectReleaseNotes(input: {
       }
     }
   }
-  if (input.ticket && hasUnreleasedWorkerChanges && !positions.has(`${prefix}${input.ticket}.json`))
+  const hasTicketNote = [...positions.keys()].some((file) => isTicketNoteName(file.slice(prefix.length), input.ticket));
+  if (input.ticket && hasUnreleasedWorkerChanges && !hasTicketNote)
     throw new CommandError(`Ticket ${input.ticket} needs a classified release note before publishing.`);
-  if (!input.ticket || !positions.has(`${prefix}${input.ticket}.json`)) notes.push(...direct);
+  if (!input.ticket || !hasTicketNote) notes.push(...direct);
   // The merge gate (release-note-guard) asks for classified notes; a change that reached main without one still ships,
   // described by its PR title, so one missing note can never hold back every later fix to the game.
   notes.push(...unclassified.filter((note) => !note.source || !covered.has(note.source)));

@@ -1,94 +1,108 @@
-# The NUC -> Railway volume cutover, sourced by ops/bin/ogm-db (#3319).
-# --dry-run prints every step and changes nothing. Without a flag it turns maintenance on, stops the NUC API and takes
-# the snapshot, then prints the upload and verify commands. --upload also runs them through the Railway CLI.
+# This host's database on Railway, sourced by ops/bin/ogm-db (#3319, #3308).
+#   railway-load  copies the database to the Railway api service and starts that API on the copy. This host's API keeps
+#                 running and players notice nothing: this is what a rehearsal uses.
+#   cutover       the switch itself: maintenance on, this host's API stopped, then the same copy and the push key.
+# --dry-run prints every step and changes nothing.
+#
+# Railway takes files only while the service runs, and a database must not be replaced under a running API. So the copy
+# goes to /data/incoming, and services/api/docker-start.sh puts it in place when the API starts again. The database that
+# was there is kept in /data/replaced-<time>.
+source "$repo/ops/railway/remote.sh"
 
-cutover_usage() {
-  printf 'usage: ogm-db cutover --volume <volume> [--out <dir>] [--dry-run | --upload]\n' >&2
-  exit 64
-}
-
-cutover_rollback() {
-  cat << ROLLBACK
-Rollback:
-  1. $api_start    (the NUC file was never changed)
-  2. ogm-db maintenance off        (the NUC API takes writes again)
-  3. point the app-shell proxy back at the NUC API
-  4. leave the Railway service stopped; delete its volume copy with:
-     railway volume files --volume $volume delete /ogm.sqlite3 --yes
-ROLLBACK
-}
-
-# step <n> <text>: one numbered line per step, marked when nothing is run.
+# step <text>: a numbered line per step, marked when nothing is run.
 step() {
   local mark=
+  steps=$((steps + 1))
   [[ $mode == dry-run ]] && mark='[dry-run] '
-  printf '%sstep %s: %s\n' "$mark" "$1" "$2"
+  printf '%sstep %s: %s\n' "$mark" "$steps" "$1"
 }
 
-# cutover_fail <message>: a failed step after changes were made prints the rollback.
-cutover_fail() {
-  printf 'ogm-db: %s\n' "$1" >&2
-  cutover_rollback >&2
+# load [<push key file>]: snapshot, upload, compare, restart. Expects $dir, $out and $mode.
+load() {
+  local push_key=${1:-} origin snap expected actual since uptime wait=${OGM_RAILWAY_LOAD_WAIT_SEC:-300}
+  local service=${OGM_RAILWAY_API_SERVICE:-api} token_file=${OGM_RAILWAY_TOKEN_FILE:-$HOME/.config/ogm/railway.token}
+  origin=$(env_value "$env_dir/railway.env" OGM_RAILWAY_API_ORIGIN)
+  snap=${out:-$(dirname -- "$dir")/cutover}/ogm-$(date -u +%Y%m%dT%H%M%SZ).sqlite3
+  step "snapshot to $snap (online backup, integrity_check, foreign_key_check, sha256 manifest)"
+  if [[ $mode != dry-run ]]; then
+    install -d -m 0700 "$(dirname -- "$snap")"
+    (snapshot "$snap") || return 1
+  fi
+  step 'upload to /data/incoming in the api container, and compare the sha256 there'
+  if [[ $mode != dry-run ]]; then
+    expected=$(node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).sha256)' \
+      "$snap.manifest.json")
+    api_run 'mkdir -p -m 0700 /data/incoming' && api_put "$snap" /data/incoming/upload || return 1
+    actual=$(api_run 'sha256sum /data/incoming/upload') || return 1
+    [[ -n $expected && ${actual%% *} == "$expected" ]] ||
+      { printf 'ogm-db: the uploaded copy differs from the snapshot; Railway still has its old database\n' >&2; return 1; }
+    api_run 'mv /data/incoming/upload /data/incoming/ogm.sqlite3' || return 1
+  fi
+  if [[ -n $push_key ]]; then
+    step "upload the Web Push key $push_key, so that phones keep their notifications"
+    [[ $mode == dry-run ]] || api_put "$push_key" /data/ogm-api.vapid.json || return 1
+  fi
+  step "restart the Railway API, which puts the copy in place and runs the migrations"
+  [[ $mode != dry-run ]] || return 0
+  since=$SECONDS
+  RAILWAY_TOKEN=$(tr -d '[:space:]' < "$token_file") railway redeploy --service "$service" --yes > /dev/null || return 1
+  while ((SECONDS - since < wait)); do
+    sleep "${OGM_RAILWAY_LOAD_POLL_SEC:-5}"
+    # Only an API that started after the restart counts.
+    uptime=$(curl -fsS --max-time 10 "${origin%/}/healthz" 2> /dev/null | sed -n 's/.*"uptimeSec":\([0-9]*\).*/\1/p')
+    [[ -n $uptime ]] && ((uptime <= SECONDS - since)) || continue
+    api_run 'test ! -e /data/incoming/ogm.sqlite3' ||
+      { printf 'ogm-db: the API started but did not take the copy; deploy a newer image\n' >&2; return 1; }
+    printf 'the Railway API runs on %s\n' "$(basename -- "$snap")"
+    return 0
+  done
+  printf 'ogm-db: the Railway API did not come back within %s s; see: railway logs --service %s --lines 50\n' "$wait" "$service" >&2
   return 1
 }
 
-cutover() {
-  local volume= out= mode=snapshot dir stamp snap upload_cmd download_cmd expected actual check
-  local systemctl=${OGM_SYSTEMCTL:-systemctl} api_stop api_start
-  local api_units=(ogm-api.socket ogm-api-public.socket ogm-api.service)
+parse_load() {
+  mode=run out= steps=0
   while [[ $# -gt 0 ]]; do
     case $1 in
-      --volume) [[ $# -ge 2 ]] || cutover_usage; volume=$2; shift 2 ;;
-      --out) [[ $# -ge 2 ]] || cutover_usage; out=$2; shift 2 ;;
-      --dry-run) [[ $mode == snapshot ]] || cutover_usage; mode=dry-run; shift ;;
-      --upload) [[ $mode == snapshot ]] || cutover_usage; mode=upload; shift ;;
-      *) cutover_usage ;;
+      --out) [[ $# -ge 2 ]] || usage; out=$2; shift 2 ;;
+      --dry-run) mode=dry-run; shift ;;
+      *) usage ;;
     esac
   done
-  [[ -n $volume ]] || cutover_usage
   dir=$(data_dir)
   [[ -f $dir/ogm.sqlite3 ]] || die "no database at $dir/ogm.sqlite3"
-  stamp=$(date -u +%Y%m%dT%H%M%SZ)
-  snap=${out:-$(dirname -- "$dir")/cutover}/ogm-$stamp.sqlite3
-  # The Railway CLI takes --volume on `volume files`, before the subcommand.
-  printf -v upload_cmd 'railway volume files --volume %q upload --overwrite %q /ogm.sqlite3' "$volume" "$snap"
-  printf -v download_cmd 'railway volume files --volume %q download /ogm.sqlite3 <tmp file>' "$volume"
-  api_stop="$systemctl --user stop ${api_units[*]}"
-  api_start="$systemctl --user start ${api_units[*]}"
+  api_relay > /dev/null || exit 1
+}
 
-  step 1 "maintenance on: touch $dir/maintenance (API writes answer 503, reads still served)"
+railway_load() {
+  local mode out dir steps
+  parse_load "$@"
+  # No push key: Railway's API then makes its own, and a rehearsal can't notify anybody.
+  load || die 'nothing on this host changed'
+  [[ $mode != dry-run ]] || printf 'dry run: nothing was changed.\n'
+}
+
+cutover() {
+  local mode out dir steps push_key systemctl=${OGM_SYSTEMCTL:-systemctl}
+  local units='ogm-api.socket ogm-api-public.socket ogm-api.service'
+  parse_load "$@"
+  push_key=$(env_value "$env_dir/api.env" OGM_VAPID_KEY_FILE)
+  push_key=${push_key:-$HOME/.config/ogm/env/ogm-api.vapid.json}
+  [[ -f $push_key ]] || die "no Web Push key at $push_key (OGM_VAPID_KEY_FILE in api.env)"
+  local undo="To go back:
+  1. $systemctl --user start $units    (this host's database was never changed)
+  2. ogm-db maintenance off
+  3. the app back to this host's API: ogm-app-deploy rollback"
+  step "maintenance on: touch $dir/maintenance (API writes answer 503, reads still served)"
   [[ $mode == dry-run ]] || maintenance on
   # The flag only gates requests; the API's own loops (scheduler, feeds, intake) keep writing until it stops.
-  step 2 "stop the NUC API so nothing writes after the snapshot: $api_stop"
-  if [[ $mode != dry-run ]]; then
-    $api_stop || cutover_fail 'could not stop the NUC API' || return 1
+  step "stop this host's API so nothing writes after the snapshot: $systemctl --user stop $units"
+  # shellcheck disable=SC2086
+  if [[ $mode != dry-run ]] && ! $systemctl --user stop $units; then
+    printf 'ogm-db: could not stop the API\n%s\n' "$undo" >&2
+    exit 1
   fi
-  step 3 "snapshot: ogm-db snapshot --out $snap (online backup, integrity_check, foreign_key_check, sha256 manifest)"
-  if [[ $mode != dry-run ]]; then
-    install -d -m 0700 "$(dirname -- "$snap")"
-    (snapshot "$snap") || cutover_fail 'snapshot failed' || return 1
-  fi
-  step 4 "upload (Railway service stopped, no ogm.sqlite3-wal or -shm left on the volume): $upload_cmd"
-  step 5 "verify: $download_cmd, then compare its sha256 with $snap.manifest.json"
-  if [[ $mode != upload ]]; then
-    [[ $mode == dry-run ]] && printf 'dry run: nothing was changed.\n'
-    [[ $mode == snapshot ]] && printf 'Steps 4 and 5 were not run; run them, or re-run with --upload.\n'
-    cutover_rollback
-    return 0
-  fi
-
-  expected=$(node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).sha256)' \
-    "$snap.manifest.json")
-  check=$(mktemp)
-  # shellcheck disable=SC2064
-  trap "rm -f -- '$check'" EXIT
-  railway volume files --volume "$volume" upload --overwrite "$snap" /ogm.sqlite3 || cutover_fail 'upload failed' || return 1
-  railway volume files --volume "$volume" download /ogm.sqlite3 "$check" || cutover_fail 'download failed' || return 1
-  actual=$(sha256sum -- "$check" | cut -d' ' -f1)
-  if [[ -z $expected || $actual != "$expected" ]]; then
-    cutover_fail "remote sha256 $actual does not match the snapshot $expected" || return 1
-  fi
-  printf 'verified: the volume holds %s (sha256 %s)\n' "$(basename -- "$snap")" "$actual"
-  printf 'Next: boot the Railway service (migrations run at boot), point the proxy at it, smoke-test.\n'
-  cutover_rollback
+  load "$push_key" || { printf '%s\n' "$undo" >&2; exit 1; }
+  if [[ $mode == dry-run ]]; then printf 'dry run: nothing was changed.\n'; else printf 'Next: ogm-railway-deploy checks it, then the app moves to it.\n'; fi
+  printf '%s\n' "$undo"
 }

@@ -1,4 +1,4 @@
-import { controlDeclSchema, gameManifestSchema } from '@ogm/contracts/game';
+import { controlDeclSchema, editorProblems, gameManifestSchema } from '@ogm/contracts/game';
 
 import type { Check } from '../types.js';
 import { fail, pass } from './util.js';
@@ -28,6 +28,9 @@ export const c01Manifest: Check = {
       if (!categories.has(item.category))
         problems.push(`palette ${item.prefab} names unknown category ${item.category}`);
     }
+    for (const { level, code, path, message } of editorProblems(game.manifest, game.controls))
+      if (level === 'error' && !(code === 'duplicate' && path.startsWith('controls.')))
+        problems.push(`${path}: ${message} (${code})`);
     if (problems.length > 0) return fail(problems.join('; '));
     return pass(`${game.controls.length} controls, ${game.manifest.palette.items.length} palette items, ids unique`);
   },

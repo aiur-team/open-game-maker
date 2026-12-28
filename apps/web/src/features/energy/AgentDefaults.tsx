@@ -10,7 +10,7 @@ import './agent-defaults.css';
 
 const KEY = ['energy', 'agent-defaults'] as const;
 
-/** Settings > New tickets: the model, class and effort a maker's next ticket runs on (#2158). */
+/** Settings > New tasks: the model, class and effort a maker's next task runs on (#2158). */
 export function AgentDefaults() {
   // Only a maker's account files tickets.
   return useCapability().data?.capability === 'creator' ? <Picker /> : null;
@@ -32,7 +32,7 @@ function Picker() {
   return (
     <section className="settings-section" aria-labelledby="settings-new-tickets" data-part="defaults">
       <h2 className="settings-cap" id="settings-new-tickets">
-        New tickets
+        New tasks
       </h2>
       <GlassRow className="agent-defaults">
         {view.isPending ? (
@@ -44,7 +44,7 @@ function Picker() {
             <AgentChoices value={value} options={options} disabled={save.isPending} onPick={save.mutate} />
             {value && (
               <p className="agent-defaults-summary" data-part="summary">
-                Your next ticket runs on <b>{summary(value)}</b>. Each ticket can change its own in the ticket chat.
+                Your next task runs on <b>{summary(value)}</b>. Each task can change its own in the task chat.
               </p>
             )}
             {save.isError && <p role="alert">Not saved</p>}

@@ -6,8 +6,12 @@ diff heat map". This file is the one rule for every ticket that touches a board;
 
 ## Where the board is
 
-App screens: `docs/design/ux-canvas/project/<Board>.dc.html` (`docs/design/ux-canvas/prototype-map.md` names the
-current board per screen). Game screens: `games/<slug>/design/<screen>/`. Every UI ticket carries a
+App screens: `prototypes/ui/<screen>/`. `design.json` names the design's code, pages, states, sizes, version and Kevin's
+approval, which counts only for the version it names; `stills/` shows each page. The canvas boards are still in
+`docs/design/ux-canvas/project/<Board>.dc.html` (`docs/design/ux-canvas/prototype-map.md` names the current board per
+screen); a folder in `prototypes/ui/` wins over them. Pictures that aren't ours are grey boxes of the same size: put the
+app's real picture there. To add a design: `node scripts/design/ui-home.mjs add <screen> --file <html>`, list its pages
+in `design.json`, then `stills <screen>` and `check`. Game screens: `games/<slug>/design/<screen>/`. Every UI ticket carries a
 `Design: <board path>` line. No board in the repo? Stop and hand back for the design pass (`role:design`); never
 draw a screen from a screenshot or a description.
 
@@ -22,7 +26,9 @@ draw a screen from a screenshot or a description.
 ## Port
 
 1. `gm design port <board>` prints the board's CSS and markup line ranges, the stylesheets it links and its classes.
-   Copy them; reuse a shared component only when it renders the same pixels. Cite the copied lines in the PR body.
+   Copy them. Where the app has the real component, use it and make it match the design; a part the app lacks joins the
+   library in the same PR (Kevin 2026-12-22: "adapt it to the real prod components but keep style the same"). Cite the
+   copied lines in the PR body.
 2. The shell is part of the screen: top bar, rail, menu, back button and panels come from the board too. If main's
    shell differs from the board, the port fixes it or the ticket names the ticket that does.
 

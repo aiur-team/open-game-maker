@@ -4,6 +4,7 @@ import { GlassSlider } from '../GlassForms';
 import { LicenceBadge, type LicenceKind } from '../Catalogue';
 import { apiMediaProps } from '../../../lib/api/origin';
 import { poseKey, type Clip, useAnimationStages } from './use-animation-stages';
+import { clipTitle } from './clip-title';
 import { PlaybackClock } from './playback-clock';
 import './cat-board.css';
 import './animation-preview.css';
@@ -22,18 +23,13 @@ type Props = {
   rigThumbnail?: string;
   resources?: readonly { path: string; url: string }[];
   poseThumbnails?: boolean;
-  /** The editor picker's layout (CatEditorAnim.html): small stage beside the clip list, one transport row. */
+  /** An editor slot's layout (CatEditorAnim.html): small stage beside the clip list, one transport row. */
   compact?: boolean;
-  /**
-   * Set when the parent owns the compare toggle. Opening it puts the first clip (the editor's current one) in A and
-   * the clip that was playing in B; closing it plays B again.
-   */
-  compare?: boolean;
 };
 
 /**
  * Plays one rigged model in one or two synchronized views. The full layout is the CatAnim and CatAnimCompare boards'
- * markup (CatAnim.dc.html and CatAnimCompare.dc.html line 19); `compact` is the editor picker's (CatEditorAnim.html).
+ * markup (CatAnim.dc.html and CatAnimCompare.dc.html line 19); `compact` is an editor slot's (CatEditorAnim.html).
  */
 export function AnimationPreview({
   source,
@@ -50,7 +46,6 @@ export function AnimationPreview({
   resources,
   poseThumbnails = false,
   compact = false,
-  compare: compareProp,
 }: Props) {
   const first = useRef<HTMLCanvasElement>(null);
   const second = useRef<HTMLCanvasElement>(null);
@@ -58,16 +53,7 @@ export function AnimationPreview({
   const loopRef = useRef(true);
   const [selected, setSelected] = useState(0);
   const [other, setOther] = useState(1);
-  const [compareState, setCompare] = useState(false);
-  const compare = compareProp ?? compareState;
-  const [seenCompare, setSeenCompare] = useState(compareProp);
-  if (compareProp !== seenCompare) {
-    setSeenCompare(compareProp);
-    if (compareProp) {
-      if (selected !== 0) setOther(selected);
-      setSelected(0);
-    } else if (compareProp === false) setSelected(other);
-  }
+  const [compare, setCompare] = useState(false);
   const [useHero, setUseHero] = useState(false);
   const [playing, setPlaying] = useState(true);
   const [loop, setLoop] = useState(true);
@@ -138,7 +124,7 @@ export function AnimationPreview({
       <path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4" />
     </svg>
   );
-  // The board's clip row (`.clip` with `.t`, `.cnt` and `.s`); the editor picker keeps its own classes.
+  // The board's clip row (`.clip` with `.t`, `.cnt` and `.s`); the compact layout keeps its own classes.
   const row = compact
     ? {
         clip: 'ogm-animation-clip',
@@ -354,12 +340,6 @@ export function AnimationPreview({
       {clipList}
     </div>
   );
-}
-
-function clipTitle(name: string) {
-  return name
-    .replaceAll('_', ' ')
-    .replace(/(\s)([A-Z])/g, (_, space: string, letter: string) => space + letter.toLowerCase());
 }
 
 function ClipThumbnail({ src }: { src?: string }) {

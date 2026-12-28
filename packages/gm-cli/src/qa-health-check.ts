@@ -188,7 +188,12 @@ export const USER_AGENTS = {
  * without a usable GPU it falls back to SwiftShader as before. Software GL keeps SwiftShader on purpose.
  */
 export function healthChromiumArgs(software: boolean, extra: readonly string[] = []): string[] {
-  return [...(software ? [] : ['--use-angle=vulkan', '--enable-features=Vulkan']), ...extra];
+  return [
+    ...(software ? [] : ['--use-angle=vulkan', '--enable-features=Vulkan']),
+    // On this host the games address is a private one, and no person is there to allow the page to ask it.
+    '--disable-features=LocalNetworkAccessChecks',
+    ...extra,
+  ];
 }
 
 export function redactHealthText(value: string): string {
@@ -212,6 +217,23 @@ export function healthRoleMatches(
   if (role === 'player') return me.capability === 'player' && me.platformRole === 'none';
   if (role === 'maker') return me.capability === 'creator' && me.platformRole === 'none';
   return role === 'admin' && me.platformRole === 'admin';
+}
+
+/** A starved host fails in these ways as well, so its frame rate is measured again before they count for the game. */
+export function hostCouldCause(failure: string): boolean {
+  return /^(?:(?:the link to the )?game did not reach a ready first frame|locator\.tap: Timeout \d+ms exceeded\.?)$/u.test(
+    failure,
+  );
+}
+
+/** A failure that leaves a check on a starved host inconclusive. */
+export function hostFailure(failure: string): boolean {
+  return (
+    hostCouldCause(failure) ||
+    /^(?:inconclusive: host frame control failed or fell below 20 fps|inconclusive: host frame starvation \(game \d+ frames in 3 s\)|inconclusive: host capture starvation \(\d+ canvas captures timed out\)|browser (?:context )?did not close)$/u.test(
+      failure,
+    )
+  );
 }
 
 /** Paths in diagnostics must not expose scoped artifact grants or query-string credentials. */

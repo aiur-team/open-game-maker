@@ -1,10 +1,13 @@
 import type { ActionFrame, ActionValue, GameInstance, GameToHost, GmTestHooks, HostApi } from '@ogm/contracts';
 
-import { FixedClock, MAX_ONLINE_FRAME_MS, stepBudget, type Clock, type StepListener } from './clock.js';
+import { hideHudWhileEditing, markMode } from './hud-away.js';
+import { FixedClock, type Clock, type StepListener } from './clock.js';
 import { EventRing } from './events.js';
 import type { SdkHostApi, SendEnvelope } from './host-api.js';
+import { createLiveLoop, type LiveLoop } from './live-loop.js';
 import { SeededRng, type Rng } from './rng.js';
-import { zeroRenderInfo } from './runtime-render-info.js';
+import { zeroNetDiagnostics, zeroRenderInfo } from './runtime-render-info.js';
+import { createLooks, type LooksStore, type RuntimeLooks } from '../looks/index.js';
 import type { LoadSender } from '../assets/cache.js';
 import type { RuntimeHooks } from '../test/hooks.js';
 import { InputMerger, type InputMergerOptions } from '../input/merger.js';
@@ -35,6 +38,9 @@ export interface Runtime<D, S> {
   readonly build: BuildKind;
   readonly mode: GameMode;
   readonly localPlayerIndex: number;
+  readonly looks: RuntimeLooks;
+  /** How fast the editor lets a test run: 0, 0.25, 0.5 or 1. Multiplies what runs on wall time. */
+  readonly timeRate: number;
   readonly send: RuntimeSender;
   /** Called once per drawn frame; `alpha` (0 to 1) is how far the clock is into the next fixed step. */
   onFrame(callback: FrameListener): () => void;
@@ -75,8 +81,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private readonly netListeners = new Set<(type: string, payload: unknown) => void>();
   private readonly cleanupCallbacks = new Set<() => void>();
   private renderInfoProvider: () => RenderInfo = zeroRenderInfo;
-  private liveFrame: number | undefined;
-  private lastFrameMs: number | undefined;
+  private liveLoop: LiveLoop | undefined;
   private inputMerger: InputMerger | undefined;
   private keyboardBindings: Record<string, string> | undefined;
   private defaultKeyboardBindings: Record<string, string> = {};
@@ -106,10 +111,12 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     private readonly closeBridge: () => void,
     clock = new FixedClock(),
     rng = new SeededRng(),
+    readonly looks: LooksStore = createLooks(),
   ) {
     this.clock = clock;
     this.rng = rng;
     this.currentMode = mode;
+    this.cleanupCallbacks.add(hideHudWhileEditing(mode));
     this.cleanupCallbacks.add(
       host.settings.onChange((settings) => {
         if (JSON.stringify(this.keyboardBindings) === JSON.stringify(settings.keyboardBindings)) return;
@@ -118,28 +125,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       }),
     );
     this.clock.onStep((_dt, frames) => {
-      const hostFrames = this.replayingInput ? undefined : this.pendingHostFrames.splice(0);
-      if (hostFrames) for (const listener of this.hostInputListeners) listener(hostFrames, this.clock.tick, true);
-      const merger = this.replayingInput ? undefined : this.inputMerger;
-      const injected = merger ? frames.filter((frame) => merger.acceptsInjectedFrame(frame)) : frames;
-      if (injected.length)
-        for (const listener of this.injectedInputListeners) listener([...injected], this.clock.tick, true);
-      if (this.inputMerger && hostFrames) {
-        for (const frame of hostFrames) this.inputMerger.acceptHostFrame(frame);
-        for (const frame of frames.splice(0)) this.inputMerger.inject(frame);
-        frames.push(...this.inputMerger.sample(this.clock.tick));
-      } else if (hostFrames) frames.push(...hostFrames);
-      if (!this.replayingInput && this.pendingLocalReleases.size) {
-        const releases: ActionFrame[] = [];
-        for (const release of this.pendingLocalReleases.values()) {
-          const localFrame = frames.find((frame) => frame.playerIndex === release.playerIndex);
-          if (localFrame) localFrame.actions = { ...release.actions, ...localFrame.actions };
-          else releases.push({ ...release, tick: this.clock.tick });
-        }
-        this.pendingLocalReleases.clear();
-        frames.unshift(...releases);
-      }
-      if (!this.replayingInput) this.prepareTextEntryInput(frames);
+      this.collectInput(frames);
       this.netController?.beforeStep(this.clock.tick, frames);
       if (this.netController && !this.netController.stepLocally) {
         this.netController.handleLocalFrames(frames);
@@ -153,6 +139,10 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
 
   get mode(): GameMode {
     return this.currentMode;
+  }
+
+  get timeRate(): number {
+    return this.clock.rate;
   }
 
   get localPlayerIndex(): number {
@@ -169,6 +159,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
 
   setMode(mode: GameMode): void {
     this.currentMode = mode;
+    markMode(mode);
   }
 
   onFrame(callback: FrameListener): () => void {
@@ -262,24 +253,44 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.inputMerger?.setLocalInputHeld(held, allPlayers);
   }
 
+  private collectInput(frames: ActionFrame[]): ActionFrame[] {
+    const hostFrames = this.replayingInput ? undefined : this.pendingHostFrames.splice(0);
+    if (hostFrames) for (const listener of this.hostInputListeners) listener(hostFrames, this.clock.tick, true);
+    const merger = this.replayingInput ? undefined : this.inputMerger;
+    const injected = merger ? frames.filter((frame) => merger.acceptsInjectedFrame(frame)) : frames;
+    if (injected.length)
+      for (const listener of this.injectedInputListeners) listener([...injected], this.clock.tick, true);
+    if (this.inputMerger && hostFrames) {
+      for (const frame of hostFrames) this.inputMerger.acceptHostFrame(frame);
+      for (const frame of frames.splice(0)) this.inputMerger.inject(frame);
+      frames.push(...this.inputMerger.sample(this.clock.tick));
+    } else if (hostFrames) frames.push(...hostFrames);
+    if (!this.replayingInput && this.pendingLocalReleases.size) {
+      const releases: ActionFrame[] = [];
+      for (const release of this.pendingLocalReleases.values()) {
+        const localFrame = frames.find((frame) => frame.playerIndex === release.playerIndex);
+        if (localFrame) localFrame.actions = { ...release.actions, ...localFrame.actions };
+        else releases.push({ ...release, tick: this.clock.tick });
+      }
+      this.pendingLocalReleases.clear();
+      frames.unshift(...releases);
+    }
+    if (!this.replayingInput) this.prepareTextEntryInput(frames);
+    return frames;
+  }
+
   private prepareTextEntryInput(frames: ActionFrame[]): void {
     const sampleForTextEntry = this.localInputHeld === 'all' || this.releaseTrackedActions;
     this.updateLocalActionReleases(frames);
     // Per-seat transport batches every other tick. One extra sample flushes a release recorded on an odd tick.
     if ((sampleForTextEntry || this.sampleAfterTextEntry) && this.netController?.mode === 'per-seat') {
-      const localIndex = frames.findIndex(({ playerIndex }) => playerIndex === this.currentLocalPlayerIndex);
-      const local = frames[localIndex];
-      if (local) {
-        // A host frame carries its poll timestamp. The send cadence uses the fixed-step tick.
-        frames[localIndex] = { ...local, tick: this.clock.tick };
-      } else {
-        frames.push({
-          playerIndex: this.currentLocalPlayerIndex,
-          tick: this.clock.tick,
-          source: 'keyboard',
-          actions: {},
-        });
-      }
+      const playerIndex = this.currentLocalPlayerIndex;
+      const localIndex = frames.findIndex((frame) => frame.playerIndex === playerIndex);
+      // A host frame carries its poll timestamp. The send cadence uses the fixed-step tick.
+      const tick = this.clock.tick;
+      const local: ActionFrame = { ...(frames[localIndex] ?? { source: 'keyboard', actions: {} }), playerIndex, tick };
+      if (localIndex < 0) frames.push(local);
+      else frames[localIndex] = local;
     }
     this.sampleAfterTextEntry = sampleForTextEntry;
   }
@@ -369,6 +380,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.netController = controller;
     this.net = controller.net;
     this.clock.stepGate = (tick) => controller.canStep(tick);
+    this.clock.onHeld = (ms) => controller.whileHeld(ms, () => (this.replayingInput ? [] : this.collectInput([])));
   }
 
   handleNet(type: string, payload: unknown): void {
@@ -403,6 +415,12 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     for (const listener of this.frameListeners) listener(dt, this.clock.alpha);
   }
 
+  /** Runs single steps of a clock that stands still, and draws once for all of them. */
+  stepHeld(steps: number): void {
+    const ran = this.clock.stepHeld(steps);
+    if (ran > 0) this.render(ran * this.clock.dt);
+  }
+
   setRenderInfoProvider(provider: () => RenderInfo): void {
     this.renderInfoProvider = provider;
   }
@@ -419,26 +437,25 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   }
 
   startLiveLoop(): void {
-    if (typeof requestAnimationFrame !== 'function' || this.liveFrame !== undefined) return;
-    const frame = (nowMs: number) => {
-      if (this.disposed) return;
-      if (this.lastFrameMs === undefined) this.lastFrameMs = nowMs;
-      const online = this.net?.started === true;
-      const elapsed = Math.min(online ? MAX_ONLINE_FRAME_MS : 50, Math.max(0, nowMs - this.lastFrameMs));
-      this.lastFrameMs = nowMs;
-      this.clock.advance(elapsed * (this.netController?.pace ?? 1), online ? stepBudget(elapsed) : undefined);
-      this.render();
-      this.liveFrame = requestAnimationFrame(frame);
-    };
-    this.liveFrame = requestAnimationFrame(frame);
+    if (this.disposed || this.liveLoop || typeof requestAnimationFrame !== 'function') return;
+    this.liveLoop = createLiveLoop({
+      isOnline: () => this.net?.started === true,
+      pace: () => (this.netController?.pace ?? 1) * (this.clock.rate || 1),
+      isPaused: () => this.clock.paused,
+      advance: (ms, mayContinue) => this.clock.advance(ms, mayContinue),
+      /* The picture slows with the rules. */
+      render: () => this.render(this.clock.dt * this.clock.rate),
+      onFailed: (message) => {
+        if (this.sender) this.send('error', { code: 'runtime_failed', message });
+      },
+    });
+    this.liveLoop.start();
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.liveFrame !== undefined && typeof cancelAnimationFrame === 'function')
-      cancelAnimationFrame(this.liveFrame);
-    this.liveFrame = undefined;
+    this.liveLoop?.stop();
     this.clock.pause();
 
     let firstFailure: unknown;
@@ -468,32 +485,4 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     attempt(this.closeBridge);
     if (failed) throw firstFailure;
   }
-}
-
-function zeroNetDiagnostics(): NetDiagnostics {
-  return {
-    mode: 'host',
-    epoch: '',
-    tick: 0,
-    lateStartTicks: 0,
-    inputDelayTicks: 0,
-    inputGaps: 0,
-    lateInputs: 0,
-    localResponseMs: 0,
-    remoteUpdateMs: 0,
-    clockOffsetMs: 0,
-    clockResyncs: 0,
-    desyncs: 0,
-    recoveries: 0,
-    hardResyncs: 0,
-    desynced: false,
-    dropped: 0,
-    eventGaps: 0,
-    outOfOrderSnapshots: 0,
-    stalls: 0,
-    oversized: 0,
-    eventDelayMs: 0,
-    eventDelayP95Ms: 0,
-    droppedBytes: 0,
-  };
 }

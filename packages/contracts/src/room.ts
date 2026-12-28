@@ -54,8 +54,8 @@ export const LIMITS_V2 = {
   seatRequestPerSec: 2,
   signalBytes: 4_096,
   signalPerSec: 20,
-  /** A forfeited seat's rejoin window, for every seat including the creator's. */
-  seatReconnectSec: 30,
+  /** How long a running match waits for a missing player, for every seat including the creator's. */
+  seatReconnectSec: 60,
   /** Fixed lead between `net.start` and tick 0; the room cannot measure RTT (D-N3-5). */
   startLeadMs: 1_000,
   /** Per-sender sequence window the client-side inbox keeps for gap detection. */
@@ -130,6 +130,12 @@ export const JoinRejectionSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('RULESET_MISMATCH'), expected: z.string().min(1).max(64) }).strict(),
 ]);
 export type JoinRejection = z.infer<typeof JoinRejectionSchema>;
+
+/**
+ * The status of a refused join while a match runs that lets nobody new in, when the account has a seat once it is over
+ * (#3875): the page asks again until then. The rejection stays `ROOM_FULL`, which an app from before can read.
+ */
+export const MATCH_RUNNING_STATUS = 425;
 
 export const MembershipSchema = z
   .object({

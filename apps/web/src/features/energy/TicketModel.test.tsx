@@ -4,7 +4,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { TicketAgentView } from '@ogm/contracts/browser';
 
+import { useTaskRead } from '../worker-builds/useTaskReads';
 import { TicketModel } from './TicketModel';
+
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
 
 const options: NonNullable<TicketAgentView['options']> = [
   { backend: 'claude', models: ['opus-5-5', 'fable', 'sonnet-5'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
@@ -32,10 +35,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const open = () =>
+/** The row and its read, as the task's details join them. */
+function Row() {
+  const read = useTaskRead({ gameId: 'g1', ticket: '12' }, 'owner');
+  return <TicketModel gameId="g1" ticket="12" title="Forest road" read={read} />;
+}
+const open = (client = new QueryClient()) =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <TicketModel gameId="g1" ticket="12" title="Forest road" activity={false} />
+    <QueryClientProvider client={client}>
+      <Row />
     </QueryClientProvider>,
   );
 
@@ -73,4 +81,25 @@ it("keeps a rung's effort when the first model is picked, and locks the picker f
   stored = { ...stored, editable: false };
   open();
   expect(await screen.findByRole('button', { name: 'Codex' })).toBeDisabled();
+});
+
+// Every other part of the task waits for a fresh access check when it is reopened; this row must not answer early.
+it('shows nothing from an earlier visit once the task is refused', async () => {
+  const client = new QueryClient();
+  open(client);
+  expect(await screen.findByText(/Forest road runs on/u)).toBeVisible();
+  cleanup();
+  let refuse!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    refuse = resolve;
+  });
+  fetcher.mockImplementation(async () => {
+    await gate;
+    return Response.json({ error: 'forbidden' }, { status: 403 });
+  });
+  const { container } = open(client);
+  expect(container).toBeEmptyDOMElement();
+  refuse();
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  expect(container).toBeEmptyDOMElement();
 });

@@ -1,0 +1,16 @@
+{
+  "id": "filled-action-buttons",
+  "date": "2026-12-22",
+  "quote": "keep buttons fulled in color, yellow edit should be standard bright",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3893#issuecomment-7969781113",
+  "scope": "role:ui",
+  "topic": "action-button-fill",
+  "value": "solid-role-colour-edit-standard-yellow",
+  "owner_ticket": 3893,
+  "compatible_with": ["play-pill-yellow-edit", "request-button", "edit-pencil-weight"],
+  "check": {
+    "kind": "review-only",
+    "reason": "GlassEditButton.test.tsx and GameDetail.test.tsx hold the filled yellow Edit. Review other action buttons for see-through tints of their role colour."
+  },
+  "status": "active"
+}

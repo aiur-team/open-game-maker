@@ -2,10 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { LIMITS_V2 } from '@ogm/contracts';
 import { build } from 'esbuild';
 
+import { FRAME_OBSERVER, FRAME_OBSERVER_FILE, observeFrameHtml } from '../../../services/games-host/src/frame-observer';
 import { connect, joinOptions, newRoom, startHarness } from '../../../services/rooms/test/helpers';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { buildId, installGameApi } from './support/mock-game-api';
@@ -67,11 +68,19 @@ test('a room pause freezes both game frames until the shared countdown ends', as
             },
           }),
         );
+        /* The games host puts this script into every game; it passes Escape on from a frame that has the keyboard. */
+        await target.route(`**/api/v1/artifacts/bytes/game/**/${FRAME_OBSERVER_FILE}`, (route) =>
+          route.fulfill({
+            contentType: 'application/octet-stream',
+            headers: { 'x-ogm-asset-content-type': 'text/javascript', 'x-ogm-transformed-integrity': 'identity' },
+            body: FRAME_OBSERVER,
+          }),
+        );
         await target.route('**/api/v1/artifacts/bytes/game/**/index.html*', async (route) =>
           route.fulfill({
             contentType: 'application/octet-stream',
             headers: { 'x-ogm-asset-content-type': 'text/html', 'x-ogm-transformed-integrity': 'identity' },
-            body: (await readFile(new URL('./fixtures/fall-game/index.html', import.meta.url), 'utf8'))
+            body: observeFrameHtml(await readFile(new URL('./fixtures/fall-game/index.html', import.meta.url), 'utf8'))
               .replace(
                 "await (await fetch('./manifest.json')).json()",
                 await readFile(new URL('./fixtures/fall-game/manifest.json', import.meta.url), 'utf8'),
@@ -86,7 +95,9 @@ test('a room pause freezes both game frames until the shared countdown ends', as
     );
     await owner.evaluate(() => (window as Window & { __ogmHost: { room: { play(): void } } }).__ogmHost.room.play());
     await expect.poll(() => room.state.phase).toBe('playing');
-    await owner.getByRole('button', { name: 'Menu' }).click({ force: true });
+    // Escape pauses the room as the Menu button does (#3774), once the page has left the editor.
+    await expect(owner.locator('.is-game-playing')).toBeVisible();
+    await owner.keyboard.press('Escape');
     await expect(peer.getByText('Paused by owner')).toBeVisible();
     await expect.poll(() => framePaused(owner)).toBe(true);
     await expect.poll(() => framePaused(peer)).toBe(true);
@@ -100,6 +111,7 @@ test('a room pause freezes both game frames until the shared countdown ends', as
       .toEqual(expect.any(Number));
     await peer.waitForTimeout(500);
     expect(await pausedFramePosition(peer)).toBe(pausedPosition);
+    await seeMembersInPanel(owner);
     await peer.getByRole('button', { name: 'Resume' }).click();
     await expect(peer.getByRole('button', { name: 'Resume' })).toBeDisabled();
     await expect.poll(() => room.state.matchPausedBy, { timeout: 15_000 }).toBe('');
@@ -219,6 +231,23 @@ async function roomState(page: Page): Promise<string | undefined> {
     () =>
       (window as Window & { __ogmHost?: { room?: { state(): { status?: string } } } }).__ogmHost?.room?.state().status,
   );
+}
+
+/** Who is in the room opens inside the panel, which cuts off whatever hangs out of it (#3827). */
+async function seeMembersInPanel(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: '2 room members' }).click();
+  await expect.poll(() => hidden(page.getByRole('dialog', { name: 'Room members' }))).toBe(0);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+}
+
+/** How many pixels of a list lie outside the menu's panel. */
+async function hidden(list: Locator): Promise<number> {
+  return list.evaluate((element) => {
+    const panel = element.closest('.mf-panel')!.getBoundingClientRect();
+    const own = element.getBoundingClientRect();
+    return Math.max(0, panel.left - own.left, own.right - panel.right, panel.top - own.top, own.bottom - panel.bottom);
+  });
 }
 
 async function framePaused(page: Page): Promise<boolean | undefined> {

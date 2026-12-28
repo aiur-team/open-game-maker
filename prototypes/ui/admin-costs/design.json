@@ -1,0 +1,120 @@
+{
+  "title": "Admin: provider costs, limits and an emergency stop",
+  "ticket": 3721,
+  "source": {
+    "url": "https://github.com/its-everdred/open-game-maker/issues/3721"
+  },
+  "alsoAt": "docs/design/ux-canvas/project/AdminCosts*.dc.html",
+  "date": "2026-12-21",
+  "version": "c530e3a76b64",
+  "approval": {
+    "version": "c530e3a76b64",
+    "date": "2026-12-22",
+    "words": "Thumbs up on all 11 pictures, no notes",
+    "url": "https://github.com/its-everdred/open-game-maker/issues/3721#issuecomment-7941191966"
+  },
+  "code": [
+    "prototype.html"
+  ],
+  "pages": [
+    {
+      "name": "normal",
+      "shows": "Normal month",
+      "props": {
+        "view": "normal"
+      },
+      "sizes": [
+        "402x874",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "near-limit",
+      "shows": "Near a limit",
+      "props": {
+        "view": "near"
+      },
+      "sizes": [
+        "402x874",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "over-limit",
+      "shows": "Over a limit",
+      "props": {
+        "view": "over"
+      },
+      "sizes": [
+        "402x874",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "confirm-stop-one",
+      "shows": "Confirm stopping one",
+      "props": {
+        "view": "stopOne"
+      },
+      "sizes": [
+        "402x874",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "everything-stopped",
+      "shows": "After Stop all",
+      "props": {
+        "view": "allStopped"
+      },
+      "sizes": [
+        "402x874",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "readings",
+      "shows": "No reading, and an old reading",
+      "props": {
+        "view": "readings"
+      },
+      "sizes": [
+        "402x874",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "provider-opened",
+      "shows": "One provider opened: limit, automatic stop, history",
+      "props": {
+        "view": "provider"
+      },
+      "sizes": [
+        "402x874",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "confirm-stop-all",
+      "shows": "Confirm stopping all",
+      "props": {
+        "view": "stopAll"
+      },
+      "sizes": [
+        "402x874",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "turn-back-on",
+      "shows": "Turning one back on",
+      "props": {
+        "view": "turnOn"
+      },
+      "sizes": [
+        "402x874",
+        "1440x900"
+      ]
+    }
+  ]
+}

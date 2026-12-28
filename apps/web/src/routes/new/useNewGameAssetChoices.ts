@@ -1,15 +1,19 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ScopeChoices } from '@ogm/contracts';
-import type { SoundRatings } from '../../components/asset-browser/AssetBrowser';
+import type { DraftRatings } from '../../components/asset-browser/use-asset-ratings';
 import type { AssetBrowserItem, AssetBrowserVote } from '../../components/glass/asset-browser/types';
+import { useKept } from '../../features/scope-chat/wizard-memory';
 import { emptyAdjustSelection } from './adjust-selection';
 
 export function useNewGameAssetChoices() {
-  const [assetPicks, setAssetPicks] = useState<readonly AssetBrowserItem[]>([]);
-  const [soundPicks, setSoundPicks] = useState<readonly AssetBrowserItem[]>([]);
-  const [assetRatings, setAssetRatings] = useState<SoundRatings>({});
-  const [soundRatings, setSoundRatings] = useState<SoundRatings>({});
-  const reviewSnapshot = useRef<SoundRatings | null>(null);
+  const [assetPicks, setAssetPicks] = useKept<readonly AssetBrowserItem[]>('assetPicks', []);
+  const [soundPicks, setSoundPicks] = useKept<readonly AssetBrowserItem[]>('soundPicks', []);
+  // Without its thumb, a selection that was about to be turned down would come back as wanted.
+  const [assetVote, setAssetVote] = useKept<AssetBrowserVote | null | undefined>('assetVote', undefined);
+  const [soundVote, setSoundVote] = useKept<AssetBrowserVote | null | undefined>('soundVote', undefined);
+  const [assetRatings, setAssetRatings] = useKept<DraftRatings>('assetRatings', {});
+  const [soundRatings, setSoundRatings] = useKept<DraftRatings>('soundRatings', {});
+  const reviewSnapshot = useRef<DraftRatings | null>(null);
   const [reviewsLocked, setReviewsLocked] = useState(false);
   const ratings = useMemo(() => ({ ...assetRatings, ...soundRatings }), [assetRatings, soundRatings]);
   const preferences = useMemo(
@@ -24,7 +28,7 @@ export function useNewGameAssetChoices() {
     return result;
   }, [preferences]);
   const visualWants = useMemo(() => {
-    const wanted = new Map(assetPicks.map((item) => [item.id, item]));
+    const wanted = new Map(assetPicks.filter(({ categoryPath }) => !categoryPath).map((item) => [item.id, item]));
     for (const item of Object.values(assetRatings)) {
       if (item.categoryPath) continue;
       if (item.kind === 'want') wanted.set(item.id, item);
@@ -51,6 +55,7 @@ export function useNewGameAssetChoices() {
   const clearVisual = () => {
     if (reviewSnapshot.current) return;
     setAssetPicks([]);
+    setAssetVote(undefined);
     setAssetRatings({});
   };
   const lockReviews = () => {
@@ -65,6 +70,10 @@ export function useNewGameAssetChoices() {
     setAssetPicks,
     soundPicks,
     setSoundPicks,
+    assetVote,
+    setAssetVote,
+    soundVote,
+    setSoundVote,
     assetRatings,
     soundRatings,
     ratings,
@@ -80,7 +89,7 @@ export function useNewGameAssetChoices() {
 
 export function assetPreferences(
   picks: readonly AssetBrowserItem[],
-  ratings: SoundRatings,
+  ratings: DraftRatings,
 ): NonNullable<ScopeChoices['assetPreferences']> {
   const entries = new Map<string, NonNullable<ScopeChoices['assetPreferences']>[number]>();
   for (const { id, name, categoryPath } of picks) {

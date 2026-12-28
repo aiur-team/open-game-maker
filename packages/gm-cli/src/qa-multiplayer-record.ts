@@ -1,5 +1,5 @@
-import { rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, renameSync, rmSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
 import { sideBySide } from '@ogm/gm-verify';
 
@@ -12,6 +12,8 @@ export const PHONE = { width: 390, height: 844 };
  */
 export const PHONE_SCALE = 2;
 const TIMEOUT_MS = 90_000;
+/** A recorder writes its file only once it has caught up, which takes minutes after a long match on a busy machine. */
+const ENCODE_MS = 5 * 60_000;
 
 /** Bound a step that waits on a browser or on game-provided code, so an abandoned one cannot hold the run. */
 export async function withinDeadline<T>(action: Promise<T>, ms: number): Promise<T> {
@@ -54,14 +56,17 @@ export async function stopRecording(pages: QaPage[], { stills }: Recording): Pro
       try {
         await withinDeadline(page.screenshot({ path: stills[index]! }), TIMEOUT_MS);
       } finally {
-        await withinDeadline(page.screencast.stop(), TIMEOUT_MS);
+        await withinDeadline(page.screencast.stop(), ENCODE_MS);
       }
     }),
   );
   return stopped.every((entry) => entry.status === 'fulfilled');
 }
 
-/** Encode the side-by-side clip. A failed match keeps no clips: it may have ended back in a lobby. */
+/**
+ * Encode the side-by-side clip. A failed match keeps each player's raw clip under a `failed-` name, to see what went
+ * wrong and never to publish: it may have ended back in a lobby that shows the room's code.
+ */
 export function finishRecording({ clips, all }: Recording, keep: boolean): boolean {
   let encoded = false;
   try {
@@ -70,6 +75,9 @@ export function finishRecording({ clips, all }: Recording, keep: boolean): boole
   } catch {
     // The caller reports the failed check; ffmpeg's own message names private paths.
   }
-  if (!encoded) for (const file of [...clips, all]) rmSync(file, { force: true });
+  if (!encoded) {
+    rmSync(all, { force: true });
+    for (const clip of clips) if (existsSync(clip)) renameSync(clip, join(dirname(clip), `failed-${basename(clip)}`));
+  }
   return encoded;
 }

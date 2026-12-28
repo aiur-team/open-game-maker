@@ -50,6 +50,13 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
+  // Nobody listens: the fleet's service is stopped, so there is nothing to test. Every other fault is a failure.
+  const cause = error instanceof TypeError ? (error.cause as NodeJS.ErrnoException | undefined) : undefined;
+  if (cause?.code === 'ECONNREFUSED') {
+    process.stderr.write('ogm-qa-executor-notify: unchecked: the aiur service is not running\n');
+    process.exitCode = 3;
+    return;
+  }
   process.stderr.write(`ogm-qa-executor-notify: ${error instanceof Error ? error.name : 'Error'}\n`);
   process.exitCode = 1;
 });

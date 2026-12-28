@@ -1,5 +1,14 @@
 import type { TaskIdentity } from '@ogm/contracts/browser';
-import { commandPath, type ReviewCommand } from './review-command';
+import {
+  commandPath,
+  commandSource,
+  targetPath,
+  hasReviewMedia,
+  type ReviewCommand,
+  type ReviewTarget,
+} from './review-command';
+
+import type { WorkerReview } from './useWorkerReviews';
 
 type TaskCommand = { decision_id: string; version: number; taskIdentity?: TaskIdentity };
 
@@ -26,4 +35,28 @@ export function roundMediaPath(
 ) {
   const path = `/games/${encodeURIComponent(review.gameId)}/review-rounds/${encodeURIComponent(review.round.id)}/missing-media`;
   return withTask(`${path}${build ? '?kind=build' : ''}`, review.taskCommand);
+}
+
+export function missingReviewPaths(
+  pendingReviews: readonly WorkerReview[],
+  pendingCommands: readonly ReviewCommand[],
+  pendingTargets: readonly ReviewTarget[],
+  readOnlyReviewGames: readonly string[],
+) {
+  return [
+    ...pendingReviews.flatMap((review) =>
+      !readOnlyReviewGames.includes(review.gameId) &&
+      review.kind === 'round' &&
+      review.round.track !== 'prototype-publish' &&
+      review.round.buildId !== `live-${review.round.id}` &&
+      ((!review.round.media.some((item) => item.role !== 'target') && !review.round.buildId) ||
+        Boolean(review.round.buildId))
+        ? [roundMediaPath(review, Boolean(review.round.buildId))]
+        : [],
+    ),
+    ...pendingCommands.flatMap((item) =>
+      readOnlyReviewGames.includes(commandSource(item)) || hasReviewMedia(item) ? [] : [commandMediaPath(item)],
+    ),
+    ...pendingTargets.map(targetPath),
+  ];
 }

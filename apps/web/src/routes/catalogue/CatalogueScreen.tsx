@@ -161,6 +161,8 @@ export function CatalogueScreen() {
           assetTypes={params.has('sub') && params.get('sub') !== 'all' ? [params.get('sub')!] : params.getAll('ftype')}
           initialTag={params.get('ftag') ?? undefined}
           kinds={kind && legacyKinds.has(kind) ? [kind] : undefined}
+          // What New Game's chat waits for stays out of the creator's own chat.
+          reviewDraftKey={!context && from?.startsWith('/new') ? newGameAssetDraftKey : undefined}
           onPathChange={changePath}
           onOpenAsset={(asset, camera) => {
             const detail = new URLSearchParams();

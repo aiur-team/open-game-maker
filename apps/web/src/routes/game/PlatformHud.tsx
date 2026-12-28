@@ -6,30 +6,31 @@ import type { SaveContext } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
+import { AwayVote } from '../../features/room/AwayVote';
+import { roomNote } from '../../features/room/RoomEntry';
+import { useSecondsLeft } from '../../features/room/useSecondsLeft';
+import type { RoomSessionSnapshot } from '../../features/room/session';
 import { useGameSettings } from '../../features/settings/useGameSettings';
 import { pushToast } from '../../lib/notify/slice';
-import { Icon } from '../../components/Icon';
-import { GlassMenuItem } from '../../components/glass';
-import { useOptionalGameMenu } from '../../app/GameMenu';
+import { useOptionalGameMenu, type GameMenuControls } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
 import { PlatformSavePanel, type PlatformSaveRecovery } from './PlatformSavePanel';
-import { SnapshotShareRow } from './SnapshotShareRow';
+import { ACCESSIBILITY_PAGE, PlayMore, type PlayMorePage } from './PlayMore';
+import { usePausedFrame, usePausePanel } from './use-pause-panel';
 import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
 export type { PlatformSaveApi } from './usePlatformSaves';
 import { getCredits } from './credits';
 import { loadBindings } from './control-bindings';
 import { GameControlsSheet } from './GameControlsSheet';
-import { loadGameOptions, storeGamePreference } from './game-options';
+import { storeGamePreference, usePlayerGameOptions } from './game-options';
 import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
 import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
-import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
 import { AccessibilityPage, GameOptionsPage, RunOptionsPage } from '../../features/game-menu/family/SettingsPages';
 import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
-import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/bug-capture';
 import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
-import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
-type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
+import { focusMenuControl, moveMenuFocus } from '../../features/game-menu/family/menu-focus';
+type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug';
 
 type PlatformHudProps = {
   build: 'draft' | 'published';
@@ -45,13 +46,13 @@ type PlatformHudProps = {
   /** Answers the run-start sheet: Play, or backed out. */
   onRunOptionsClose?(play: boolean): void;
   open?: boolean;
+  /** The page it opens at when it takes over from the loading menu. */
+  firstPage?: 'more';
   /** The global game menu pauses solo play while it is open; room play remains live. */
   paused: boolean;
   resumeDisabled?: boolean;
   checkpointing?: boolean;
-  pauseName?: string;
-  resumeAt?: number;
-  serverOffsetMs?: number;
+  room?: RoomSessionSnapshot;
   saveContext: SaveContext;
   saves: boolean;
   manualSaveSlots?: boolean;
@@ -74,25 +75,16 @@ type PlatformHudProps = {
   /** Starts the game over from a fresh frame; absent in room play, where one player cannot restart the match. */
   onRestart?(): void;
   onEdit?(): void;
-  editDisabled?: boolean;
+  editDisabled?: boolean | string;
   playerOnly?: boolean;
-  hideDownload?: boolean;
   /** Receives the More page's container, where the studio menu shows the rest of the actions. */
   onMoreHost?(host: HTMLElement | null): void;
   /** Files a bug from the play menu; without it the menu offers none. */
-  onFileBug?: FileBug;
-  captureBugStills?(): Promise<BugCapture[]>;
-  captureBugReplay?(): Promise<BugReplay | undefined>;
-  /** The host's log that rides along with a bug. */
-  bugLog?(): string;
-  bugVersion?: string;
-  bugPrivateIssue?: boolean;
-  bugErrorCount?(): number;
-  bugDictationOwner?: { gameId: string; creatorId: string };
+  bug?: GameMenuControls['bug'];
   onResume(): void;
+  /** Ticks or clears this player's box: go on without the players who are missing from the match. */
+  onAwayVote?(yes: boolean): void;
 };
-
-const pausedHudOwners = new WeakMap<GameFrameController, symbol>();
 
 export function PlatformHud({
   build,
@@ -106,12 +98,11 @@ export function PlatformHud({
   runOptions,
   onRunOptionsClose,
   open,
+  firstPage,
   paused,
   resumeDisabled,
   checkpointing = false,
-  pauseName,
-  resumeAt,
-  serverOffsetMs = 0,
+  room,
   saveContext,
   saves,
   manualSaveSlots = false,
@@ -132,52 +123,28 @@ export function PlatformHud({
   onEdit,
   editDisabled,
   playerOnly = false,
-  hideDownload = false,
   onMoreHost,
-  onFileBug,
-  captureBugStills,
-  captureBugReplay,
-  bugLog,
-  bugVersion,
-  bugPrivateIssue,
-  bugErrorCount,
-  bugDictationOwner,
+  bug,
   onResume,
+  onAwayVote,
 }: PlatformHudProps) {
   const visible = open ?? paused;
-  const gameMenu = useOptionalGameMenu();
-  const setPausePanelVisible = gameMenu?.setPausePanelVisible;
-  const setHostsPlayMenu = gameMenu?.setHostsPlayMenu;
-  // The Menu orb opens this panel for as long as a game with a host pause is on screen (ticket 2155).
-  useLayoutEffect(() => {
-    setHostsPlayMenu?.(true);
-    return () => setHostsPlayMenu?.(false);
-  }, [setHostsPlayMenu]);
-  const hasExtras = !playerOnly && (gameMenu?.controls?.extras.length ?? 0) > 0;
-  useLayoutEffect(() => {
-    setPausePanelVisible?.(visible);
-    return () => setPausePanelVisible?.(false);
-  }, [setPausePanelVisible, visible]);
+  usePausePanel(visible, frame, useOptionalGameMenu()?.setPausePanelVisible);
   const [detailSlot, setDetailSlot] = useState<SaveSlotId>();
   const [settings, update] = useGameSettings(gameId);
   const [page, setPage] = useState<Page>('pause');
   const [log, setLog] = useState('');
   const [reportErrorCount, setReportErrorCount] = useState(0);
-  const [optionValues, setOptionValues] = useState<Record<string, boolean | string | number>>(() =>
-    loadGameOptions(gameId, gameOptions ?? []),
-  );
+  /* Only the options the player set reach the game: a default never does (#4491). */
+  const playerOptions = usePlayerGameOptions(gameId, gameOptions, frame);
   const [bindings, setBindings] = useState<Record<string, string>>(() =>
     loadBindings(gameId, controlBindings, actions, controlReservedKeys),
   );
   const [credits, setCredits] = useState<CreditsDocument>();
   const [creditsFailed, setCreditsFailed] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!resumeAt) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(timer);
-  }, [resumeAt]);
+  const resumeAt = room?.matchPause?.resumeAt;
+  const votes = onAwayVote && room?.status === 'connected' && room.matchAway !== undefined;
+  const secondsLeft = useSecondsLeft(resumeAt, room?.serverOffsetMs);
   const resumeRef = useRef<HTMLButtonElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
@@ -218,42 +185,29 @@ export function PlatformHud({
   }, [build, frame, toast]);
 
   useEffect(() => {
-    setOptionValues(loadGameOptions(gameId, gameOptions ?? []));
-  }, [gameId, gameOptions]);
-
-  useEffect(() => {
     setBindings(loadBindings(gameId, controlBindings, actions, controlReservedKeys));
   }, [gameId, controlBindings, actions, controlReservedKeys]);
 
-  useEffect(() => {
+  const sendSettings = (chosen: Record<string, boolean | string | number>) =>
     frame.setSettings({
       ...settings,
-      ...(gameOptions?.length ? { gameOptions: optionValues } : {}),
+      ...(gameOptions?.length ? { gameOptions: chosen } : {}),
       ...(controlBindings ? { keyboardBindings: bindings } : {}),
     });
-  }, [frame, settings, gameOptions, optionValues, controlBindings, bindings]);
+  useEffect(
+    () => sendSettings(playerOptions.chosen),
+    [frame, settings, gameOptions, playerOptions.chosen, controlBindings, bindings],
+  );
+
+  useLayoutEffect(() => {
+    if (visible && firstPage) setPage(firstPage);
+  }, [visible, firstPage]);
 
   useEffect(() => {
-    /* The bug and Download pages manage their own focus. */
-    if (!visible || page === 'bug' || page === 'download') return;
+    /* The bug page manages its own focus. */
+    if (!visible || page === 'bug') return;
     const pauseTarget = resumeRef.current?.disabled ? moreRef.current : resumeRef.current;
-    const target = page === 'pause' ? pauseTarget : backRef.current;
-    if (!target) return;
-    if (page !== 'pause' && page !== 'controls') {
-      target.focus();
-      return;
-    }
-    // Programmatic focus keeps keyboard access without showing the focus ring until keyboard input.
-    target.dataset.programmaticFocus = 'true';
-    const revealFocus = () => delete target.dataset.programmaticFocus;
-    document.addEventListener('keydown', revealFocus);
-    target.addEventListener('blur', revealFocus);
-    target.focus();
-    return () => {
-      revealFocus();
-      document.removeEventListener('keydown', revealFocus);
-      target.removeEventListener('blur', revealFocus);
-    };
+    return focusMenuControl(page === 'pause' ? pauseTarget : backRef.current, page === 'pause' || page === 'controls');
   }, [page, visible]);
 
   useEffect(() => {
@@ -277,20 +231,7 @@ export function PlatformHud({
     if (runSheet) playRef.current?.focus();
   }, [runSheet]);
 
-  useEffect(() => {
-    if (!paused) return;
-    const owner = Symbol();
-    pausedHudOwners.set(frame, owner);
-    frame.pause();
-    return () => {
-      // A remount can claim the same paused frame before the outgoing HUD releases it.
-      queueMicrotask(() => {
-        if (pausedHudOwners.get(frame) !== owner) return;
-        pausedHudOwners.delete(frame);
-        frame.resume();
-      });
-    };
-  }, [frame, paused]);
+  usePausedFrame(frame, paused);
 
   useEffect(() => {
     setCredits(undefined);
@@ -319,7 +260,7 @@ export function PlatformHud({
   };
   const handleMenuKeyDown = (event: KeyboardEvent | React.KeyboardEvent<HTMLDivElement>) => {
     if (page === 'pause' || page === 'more') moveMenuFocus(event);
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
     event.preventDefault();
     if (page !== 'pause') back();
     else if (!resumeAt && !resumeDisabled) onResume();
@@ -330,17 +271,17 @@ export function PlatformHud({
     shade.addEventListener('keydown', handleMenuKeyDown);
     return () => shade.removeEventListener('keydown', handleMenuKeyDown);
   };
-  const openBug = onFileBug
+  const openBug = bug
     ? () => {
-        setLog(bugLog?.() ?? '');
-        setReportErrorCount(bugErrorCount?.() ?? 0);
+        setLog(bug.readLog());
+        setReportErrorCount(bug.errorCount?.() ?? 0);
         setPage('bug');
       }
     : undefined;
   const label = paused ? 'Paused' : 'Game menu';
-  const pages: Array<{ page: Page; title: string; icon: string; color: string; shown: boolean }> = [
-    { page: 'controls', title: 'Controls', icon: 'versus', color: 'var(--blue-b)', shown: true },
-    { page: 'a11y', title: 'Accessibility', icon: 'solo', color: 'var(--aqua-b)', shown: true },
+  const pages: PlayMorePage<Page>[] = [
+    { page: 'controls', title: 'Controls', icon: 'menuControls', color: 'var(--blue-b)', shown: true },
+    ACCESSIBILITY_PAGE,
     {
       page: 'options',
       title: 'Game options',
@@ -351,62 +292,23 @@ export function PlatformHud({
     {
       page: 'saves',
       title: 'Saves',
-      icon: 'publish',
+      icon: 'menuSaves',
       color: 'var(--green-b)',
       shown: savesShown,
     },
-    {
-      page: 'download',
-      title: 'Download',
-      icon: 'download',
-      color: 'var(--green-b)',
-      shown: build === 'published' && !!saveContext.buildId && !hideDownload,
-    },
-    { page: 'credits', title: 'Credits', icon: 'credits', color: 'var(--yellow-b)', shown: true },
+    { page: 'credits', title: 'Credits', icon: 'menuCredits', color: 'var(--yellow-b)', shown: true },
   ];
   const title = page === 'more' ? 'More' : pages.find((item) => item.page === page)?.title;
   let body: ReactNode;
-  if (page === 'more')
-    body = (
-      <>
-        <div className="mf-rows">
-          <SnapshotShareRow action={gameMenu?.controls?.actions.find((action) => action.id === 'snapshot')} />
-          {pages
-            .filter((item) => item.shown)
-            .map((item) => {
-              const Row = item.page === 'download' ? GlassMenuItem : 'button';
-              return (
-                <Row key={item.page} type="button" className="mf-row" onClick={() => setPage(item.page)}>
-                  <span className="mf-tint" style={{ '--k': item.color } as React.CSSProperties}>
-                    <Icon name={item.icon} />
-                  </span>
-                  <span className="mf-grow">{item.title}</span>
-                  <Icon name="caretRight" />
-                </Row>
-              );
-            })}
-        </div>
-        {hasExtras ? <div ref={onMoreHost} className="pause-more-host" /> : null}
-      </>
-    );
+  if (page === 'more') body = <PlayMore<Page> onPage={setPage} {...{ pages, playerOnly, onMoreHost }} />;
   else if (page === 'a11y') body = <AccessibilityPage settings={settings} onChange={update} />;
   else if (page === 'options')
-    body = (
-      <GameOptionsPage
-        options={gameOptions ?? []}
-        values={optionValues}
-        onChange={(values) => {
-          setOptionValues(values);
-          storeGamePreference(`ogm.game-options.${gameId}`, values);
-        }}
-      />
-    );
+    body = <GameOptionsPage options={gameOptions ?? []} values={playerOptions.shown} onChange={playerOptions.change} />;
   else if (page === 'credits')
     body = (
       <>
-        {credits === undefined && !creditsFailed ? <p className="mf-note">Loading…</p> : null}
-        {creditsFailed ? <p role="alert">Unavailable</p> : null}
-        {credits ? <CreditsList packs={credits.packs} /> : null}
+        <CreditsList lines={frame.state().manifest?.credits} packs={credits?.packs} />
+        {creditsFailed ? <p role="alert">Unavailable</p> : credits ? null : <p className="mf-note">Loading…</p>}
       </>
     );
 
@@ -426,28 +328,30 @@ export function PlatformHud({
           >
             <RunOptionsPage
               options={runOptionList}
-              values={optionValues}
+              values={playerOptions.shown}
               playRef={playRef}
-              onChange={(values) => {
-                setOptionValues(values);
-                storeGamePreference(`ogm.game-options.${gameId}`, values);
+              onChange={playerOptions.change}
+              onPlay={() => {
+                /* Play confirms what the sheet showed, and the game hears it before the run starts. */
+                sendSettings(playerOptions.confirm(runOptionList.map(({ id }) => id)));
+                onRunOptionsClose?.(true);
               }}
-              onPlay={() => onRunOptionsClose?.(true)}
             />
           </MenuPanel>
         </div>
       ) : null}
-      {visible && page === 'bug' && onFileBug ? (
+      {visible && page === 'bug' && bug ? (
         <BugReportSheet
           log={log}
           gameTitle={gameTitle}
-          version={bugVersion}
-          privateIssue={bugPrivateIssue}
+          version={bug.version}
+          privateIssue={bug.privateIssue}
           errorCount={reportErrorCount}
-          dictationOwner={bugDictationOwner}
-          fileBug={onFileBug}
-          captureStills={captureBugStills}
-          captureReplay={captureBugReplay}
+          dictationOwner={bug.dictationOwner}
+          fileBug={bug.file}
+          captureStills={bug.captureStills}
+          captureReplay={bug.captureReplay}
+          unsent={bug.unsent}
           onBack={back}
         />
       ) : visible && page === 'saves' && savesShown ? (
@@ -484,23 +388,6 @@ export function PlatformHud({
           onClose={onResume}
           resumeDisabled={!!(resumeAt || resumeDisabled)}
         />
-      ) : visible && page === 'download' ? (
-        <div
-          className="platform-pause-shade ogm-glass-scrim deck-export-scrim"
-          data-gm-overlay-allowed
-          onMouseDown={(event) => {
-            if (event.target instanceof Element && !event.target.closest('button:not(:disabled), a[href]')) {
-              event.preventDefault();
-            }
-          }}
-        >
-          <DeckExportSheet
-            onBack={back}
-            onClose={onResume}
-            resumeDisabled={!!(resumeAt || resumeDisabled)}
-            onReport={openBug}
-          />
-        </div>
       ) : visible ? (
         <div
           ref={page === 'more' ? listenForMoreKeys : undefined}
@@ -517,17 +404,19 @@ export function PlatformHud({
             title={page === 'pause' ? (gameTitle ?? label) : (title ?? label)}
             onBack={page === 'pause' ? undefined : back}
             backRef={backRef}
+            moreLabel={page === 'credits' ? 'Show more credits' : undefined}
             onKeyDown={page === 'more' ? undefined : handleMenuKeyDown}
           >
             {page === 'pause' ? (
               <PlayRoot
-                pauseName={pauseName}
-                countdown={resumeAt ? Math.max(1, Math.ceil((resumeAt - (now + serverOffsetMs)) / 1000)) : undefined}
+                note={votes ? undefined : roomNote(room, gameTitle ?? '')}
+                vote={votes ? <AwayVote room={room} onVote={onAwayVote} /> : undefined}
+                countdown={resumeAt ? Math.max(1, secondsLeft) : undefined}
                 settings={settings}
                 onSettings={update}
                 resumeRef={resumeRef}
                 moreRef={moreRef}
-                resumeDisabled={resumeDisabled}
+                resumeDisabled={resumeDisabled || votes}
                 editDisabled={editDisabled}
                 onResume={onResume}
                 onRestart={onRestart}

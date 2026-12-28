@@ -1,4 +1,6 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import type { VoiceClient } from '@ogm/voice-client';
+import { composerGameVoice } from './composer-game-voice';
 import type { StreamedChatMessage } from './stream';
 import { emptyVoiceTranscript, reduceVoiceTranscript, unpublishedVoiceTurns, voiceTurns } from './voice-transcript';
 
@@ -87,4 +89,52 @@ it('keeps separate agent turns when wire frames have no turn ID', () => {
     { text: 'Go ahead.', interim: false },
   ]);
   expect(new Set(turns.map(({ id }) => id)).size).toBe(turns.length);
+});
+
+it("shows spoken replies without the voice directions, and the creator's own words as they said them", () => {
+  const agent = { v: 1, type: 'agent_text', final: true } as const;
+  const said = '[ ] a lamp, [x] a gate, like [this map](https://example.com)';
+  const transcript = [
+    { v: 1, type: 'transcript', kind: 'final', text: said } as const,
+    { ...agent, turn_id: 'bridge', text: '[excited] Here is the bridge. [fast] It falls next.' },
+    { ...agent, turn_id: 'silence', text: '[concerned]' },
+  ].reduce(reduceVoiceTranscript, emptyVoiceTranscript);
+  expect(voiceTurns(transcript).map(({ text }) => text)).toEqual([said, 'Here is the bridge. It falls next.']);
+});
+
+it('never shows half a voice direction, as a reply arrives in pieces or once it is interrupted', () => {
+  const piece = { v: 1, type: 'agent_text', turn_id: 'reply', final: false } as const;
+  const shown: string[] = [];
+  let transcript = emptyVoiceTranscript;
+  for (const frame of [
+    { ...piece, text: '[conc' },
+    { ...piece, text: 'erned] It seems' },
+    { ...piece, text: ' you left. [so' },
+    { ...piece, text: 'ft] Hello? [lau' },
+    { v: 1, type: 'interrupted', turn_id: 'reply' } as const,
+  ]) {
+    transcript = reduceVoiceTranscript(transcript, frame);
+    shown.push(voiceTurns(transcript)[0]?.text ?? '');
+  }
+  const whole = 'It seems you left. Hello?';
+  expect(shown).toEqual(['', 'It seems', 'It seems you left.', whole, whole]);
+});
+
+it("shows the brackets in the game agent's written reply, which are words and masks and not directions", () => {
+  const reply = 'Press [E] by the sign that says [quiet]. I sent it to [hidden].';
+  const voice = {} as VoiceClient;
+  let transcript = emptyVoiceTranscript;
+  composerGameVoice({
+    target: { kind: 'game_conversation', game_id: 'g_1', branch_id: 'main', creator_id: 'owner', session_id: 's_1' },
+    open: (_sessionId, { onReply }) => {
+      onReply('request-1', reply);
+      return { transcript: () => true, opening: () => Promise.resolve(), close() {} };
+    },
+    voice,
+    voiceRef: { current: voice },
+    updateTranscript: (frame) => (transcript = reduceVoiceTranscript(transcript, frame)),
+    setVoiceStatus: vi.fn(),
+    showVoiceError: vi.fn(),
+  });
+  expect(voiceTurns(transcript).map(({ text }) => text)).toEqual([reply]);
 });

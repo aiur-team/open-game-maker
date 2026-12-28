@@ -1,6 +1,7 @@
 import {
   RoomServerMessageSchema,
   RoomStateSchema,
+  RoomStateV2Schema,
   type RoomServerMessage,
   type RoomState,
   type ServerMessage,
@@ -38,6 +39,11 @@ export function roomStateV1From(raw: unknown): RoomState | undefined {
   for (const key of V2_ONLY_KEYS) delete copy[key];
   const projected = RoomStateSchema.safeParse(copy);
   return projected.success ? projected.data : undefined;
+}
+
+/** The match that runs in the room. The v1 view leaves it out. */
+export function epochOf(raw: unknown): string | undefined {
+  return RoomStateV2Schema.safeParse(raw).data?.epoch;
 }
 
 /** Parses one server frame from either protocol and returns the v1 message the editor understands. */

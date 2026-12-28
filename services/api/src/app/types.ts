@@ -19,6 +19,8 @@ export interface AppDeps {
   reviewPlayGate?: (url: string, userId: string) => import('../review-rounds/play-gate.js').ReviewPlayStatus;
   reviewLiveVersion?: (game: import('../games/games.js').GameRow, ticket: string) => Promise<string>;
   config: {
+    /** Set by scanRoutes. Prod has no build folders, so it shows the cards that the studio made (#3723). */
+    production?: boolean;
     internalToken: string;
     // One bearer for prod's /internal/sync (#3322) and /internal/promotions (#3321); the studio sends it to prodApiUrl.
     promotionToken?: string;
@@ -40,8 +42,11 @@ export interface AppDeps {
     roomsInternalSecret: string;
     roomGrantSecret: string;
     gamesOrigin: string;
-    commitInternalUrl: string;
-    commitServiceToken: string;
+    /** Studio: the games Worker, for the pictures and trailers of the games list. */
+    gamesCdnOrigin?: string;
+    // Both unset in the prod role, which reaches no commit service.
+    commitInternalUrl?: string;
+    commitServiceToken?: string;
     gameTemplateRef: string;
     // The main instance repository, parsed from OGM_INSTANCE_REPO.
     instanceRepo: { owner: string; name: string };
@@ -67,6 +72,8 @@ export interface AppDeps {
     gameConversationEnabled?: boolean;
     // Answered conversation turns one user may have in any 24 hours; unset is no cap.
     gameConversationDailyTurns?: number;
+    // The editor's chat may change a game's declared settings at once (#4480); unset, every request is work.
+    gameConversationChanges?: boolean;
     // An owner's chat proposal on main files its creator-edit ticket at once; off until the work seam (#3432) owns it.
     chatFilesEdits?: boolean;
     // The Executor's inbox file the aiur-off Executor thread appends handed-off messages to (#3431); unset writes none.
@@ -96,8 +103,6 @@ export interface AppDeps {
     intakeDir?: string;
     reportBundleMaxBytes: number;
     blobPutMaxBytes: number;
-    // Prod promotions (#3321): the CDN URL every promoted manifest and object must sit under.
-    assetCdnRoot?: string;
   };
   /** Override the review feed log destination for an isolated host. */
   reviewLogPath?: string;

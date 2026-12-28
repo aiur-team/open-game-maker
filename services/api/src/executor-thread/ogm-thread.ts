@@ -1,11 +1,10 @@
-import { appendFile } from 'node:fs/promises';
-
 import { and, asc, desc, eq, gt, gte, isNotNull, isNull, like, lt, sql } from 'drizzle-orm';
 
 import { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
 import { PASSED_ON, type ExecutorAnswer } from './answer.js';
+import { addInboxLine } from './inbox.js';
 
 // The Executor thread while aiur is off (#3431): the owner's messages live in `executor_messages`, each is answered
 // at once through the app's tool-free model call, and what needs the Executor itself lands in its inbox file as
@@ -92,22 +91,14 @@ function oneLine(text: string): string {
   return text.replace(/\s+/gu, ' ').trim();
 }
 
-// One line in the Executor's inbox, the format its watcher already reads.
-async function deliver(deps: AppDeps, row: Row, contextLine: string | null): Promise<boolean> {
-  const inbox = deps.config.executorInbox;
-  if (!inbox) return false;
+function deliver(deps: AppDeps, row: Row, contextLine: string | null): boolean {
   const media = (JSON.parse(row.attachmentsJson) as StoredMedia[]).map((item) => item.hash);
   const line = [
-    `${now().slice(0, 16)}Z chat ${row.pos} ${oneLine(row.text)}`,
+    `chat ${row.pos} ${oneLine(row.text)}`,
     ...(contextLine ? [oneLine(contextLine)] : []),
     ...(media.length ? [`[attachments: ${media.join(' ')}]`] : []),
   ].join(' ');
-  try {
-    await appendFile(inbox, `${line}\n`);
-  } catch (error) {
-    deps.log({ event: 'executor_inbox_failed', error: (error as Error).name });
-    return false;
-  }
+  if (!addInboxLine(deps, line)) return false;
   deps.db
     .update(schema.executorMessages)
     .set({ deliveredAt: now() })
@@ -169,9 +160,9 @@ async function modelAnswer(deps: AppDeps, row: Row, contextLine: string | null) 
 
 async function answerMessage(deps: AppDeps, row: Row, input: SendInput): Promise<void> {
   // A pointed element is always a comment for the Executor: it goes to the inbox before any model runs.
-  let delivered = input.pointed ? await deliver(deps, row, input.contextLine) : false;
+  let delivered = input.pointed ? deliver(deps, row, input.contextLine) : false;
   const { answer, usage } = await modelAnswer(deps, row, input.contextLine);
-  if (answer.handoff && !input.pointed) delivered = await deliver(deps, row, input.contextLine);
+  if (answer.handoff && !input.pointed) delivered = deliver(deps, row, input.contextLine);
   const handedOff = input.pointed || answer.handoff;
   let reply = answer.reply;
   if (handedOff && !delivered) reply = NOT_DELIVERED;
@@ -272,7 +263,7 @@ export async function recoverUnanswered(deps: AppDeps): Promise<void> {
   for (const row of rows) {
     if (answering?.has(row.pos)) continue;
     const { line } = JSON.parse(row.contextJson ?? '{}') as { line?: string | null };
-    const delivered = row.deliveredAt !== null || (await deliver(deps, row, line ?? null));
+    const delivered = row.deliveredAt !== null || deliver(deps, row, line ?? null);
     addExecutorMessage(deps, row.userId, delivered ? PASSED_ON : NOT_DELIVERED, row.pos);
   }
 }

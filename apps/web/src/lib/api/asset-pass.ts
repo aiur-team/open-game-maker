@@ -14,6 +14,12 @@ export function assetPassQuery(): string {
   return current ? `ogm_pass=${encodeURIComponent(current.token)}` : '';
 }
 
+/** The request for a pass that is on its way, if any. An old pass is asked for anew. */
+export function pendingAssetPass(): Promise<void> | null {
+  assetPassQuery();
+  return pending;
+}
+
 /** Fetch a pass for the signed-in session through the same-site /api proxy; signed out leaves none. */
 export function refreshAssetPass(): Promise<void> {
   if (!import.meta.env?.VITE_ASSET_ORIGIN) return Promise.resolve();

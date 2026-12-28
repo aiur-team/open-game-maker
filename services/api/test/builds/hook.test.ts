@@ -20,7 +20,7 @@ import { dirname, join } from 'node:path';
 import { env } from 'node:process';
 
 import { serve } from '@hono/node-server';
-import { beforeRemove, beforeRun } from './hook-script-fixture.js';
+import { beforeRemove, beforeRun, writeRepoSettings } from './hook-script-fixture.js';
 import { StableIdSchema } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
@@ -63,7 +63,7 @@ function workspace(build = COPY_WEB, test = "node -e \"require('fs').accessSync(
       scripts: { build: 'node build.mjs', test },
     }),
   );
-  writeFileSync(join(dir, '.gitignore'), 'dist/\n.gm/\n.test-bin/\n');
+  writeRepoSettings(dir);
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
   git('init', '-q', '-b', 'aiur/12');
   git('add', '-A');

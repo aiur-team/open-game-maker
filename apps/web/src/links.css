@@ -1,0 +1,5 @@
+/* The boards' links (glass.css `.g a`): blue, no underline. Zero weight, so any link with its own look keeps it. */
+:where(a) {
+  color: var(--blue-b);
+  text-decoration: none;
+}

@@ -45,29 +45,30 @@ vi.mock('../../components/asset-browser/AssetBrowser', () => ({
     initialPath,
     onOpenAsset,
     onSelectionChange,
-    onSoundRate,
-    soundReviewsLocked,
+    draft,
   }: {
     initialPath: string[];
     onOpenAsset(asset: { id: string }): void;
     onSelectionChange(items: { id: string; name: string }[]): void;
-    onSoundRate?(
-      items: { id: string; name: string; categoryPath?: string[] }[],
-      vote: 'want' | 'avoid',
-      note?: string,
-    ): boolean;
-    soundReviewsLocked?: boolean;
+    draft?: {
+      onRate(
+        items: { id: string; name: string; categoryPath?: string[] }[],
+        vote: 'want' | 'avoid',
+        note?: string,
+      ): boolean;
+      locked?: boolean;
+    };
   }) => (
     <>
       <output aria-label="Browser location">{initialPath.join('/')}</output>
-      {onSoundRate && (
+      {draft && (
         <>
-          <output aria-label="Sound reviews locked">{String(!!soundReviewsLocked)}</output>
-          <button onClick={() => onSoundRate([{ id: 'hum', name: 'Hum' }], 'avoid', 'Too sharp')}>Dislike hum</button>
-          <button onClick={() => onSoundRate([{ id: 'hum', name: 'Hum' }], 'want')}>Like hum</button>
+          <output aria-label="Sound reviews locked">{String(!!draft.locked)}</output>
+          <button onClick={() => draft.onRate([{ id: 'hum', name: 'Hum' }], 'avoid', 'Too sharp')}>Dislike hum</button>
+          <button onClick={() => draft.onRate([{ id: 'hum', name: 'Hum' }], 'want')}>Like hum</button>
           <button
             onClick={() =>
-              onSoundRate([{ id: 'category:visual/trees', name: 'Trees', categoryPath: ['visual', 'trees'] }], 'avoid')
+              draft.onRate([{ id: 'category:visual/trees', name: 'Trees', categoryPath: ['visual', 'trees'] }], 'avoid')
             }
           >
             Dislike trees

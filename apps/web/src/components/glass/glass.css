@@ -419,8 +419,6 @@
   height: var(--ogm-pill-md);
   padding: 0 16px;
   border: 1px solid var(--ogm-ink-rule);
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  box-shadow: var(--ogm-component-shadow-soft);
   border-radius: var(--ogm-radius-md);
   color: var(--ogm-ink-ink);
   background: var(--ogm-component-field-fill);
@@ -429,7 +427,8 @@
 .ogm-glass-input.ogm-input-flat {
   border: 0;
   box-shadow: none;
-  background: var(--ogm-component-field-flat-fill);
+  /* The one field fill, which each theme sets to suit its ink (issue 3913). */
+  background: var(--ogm-component-field-fill);
 }
 textarea.ogm-glass-input {
   height: auto;
@@ -1261,8 +1260,7 @@ div.ogm-choice-picture {
 .ogm-choice-picture:disabled {
   cursor: default;
 }
-.ogm-choice-picture::before,
-.ogm-glass-note-field::before {
+.ogm-choice-picture::before {
   position: absolute;
   inset: 0;
   content: '';
@@ -1320,6 +1318,7 @@ div.ogm-choice-picture {
   padding: 8px;
   border-radius: var(--ogm-radius-lg);
   background: var(--ogm-component-field-fill);
+  box-shadow: inset 0 0 0 1px var(--ogm-ink-rule);
 }
 .ogm-note-text {
   display: grid;
@@ -1364,15 +1363,13 @@ div.ogm-choice-picture {
  * met in a hard diagonal at the corners. Change the look in tokens.json (`component.rim`), never per screen.
  */
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot),
-.ogm-glass-orb,
-.ogm-glass-select {
+.ogm-glass-orb {
   border-color: transparent;
 }
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost, .ogm-shape-screenshot)::after,
 .ogm-glass-orb::after,
 .ogm-glass-row.ogm-row-card::after,
 .ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons)::after,
-.ogm-glass-select::after,
 .ogm-work-card-illustrated::after,
 .ogm-work-card-activity::after,
 .ogm-work-card-board::after,
@@ -1404,18 +1401,18 @@ div.ogm-choice-picture {
   background: var(--ogm-role-chat);
 }
 
+/* A picker is an input box, and as flat as the others (issue 3913; SettingsModels2158.dc.html `select.input`). */
 .ogm-glass-select {
   position: relative;
   display: inline-flex;
   width: 100%;
-  border: 1px solid transparent;
+  border: 1px solid var(--ogm-ink-rule);
   border-radius: var(--ogm-radius-md);
   background: var(--ogm-component-field-fill);
-  box-shadow: var(--ogm-component-shadow-soft);
 }
 .ogm-glass-select > select {
   flex: 1;
-  height: var(--ogm-pill-md);
+  height: calc(var(--ogm-pill-md) - 2px); /* with its edge, as tall as every other field */
   padding: 0 40px 0 16px;
   border: 0;
   border-radius: inherit;
@@ -1431,7 +1428,6 @@ div.ogm-choice-picture {
 .ogm-glass-select.ogm-select-with-avatar {
   box-sizing: border-box;
   height: var(--ogm-pill-md);
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
 }
 .ogm-glass-select.ogm-select-with-avatar > select {
   min-width: 0;

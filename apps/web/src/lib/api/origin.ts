@@ -54,6 +54,16 @@ export function apiUrl(path: string): string {
   return `${apiOrigin}${path}`;
 }
 
+/** The same addresses with the pass of now, in place of an older one or none. Takes a `srcset` too. */
+export function renewAssetPass(addresses: string): string {
+  return addresses.replace(/[^\s,]+/gu, (address) => {
+    if (!assetOrigin || !address.startsWith(`${assetOrigin}/`)) return address;
+    const url = new URL(address);
+    url.searchParams.delete('ogm_pass');
+    return passPath.test(url.pathname) ? apiUrl(url.pathname + url.search) : address;
+  });
+}
+
 const apiResourcePath = /^\/(?:api|auth|blobs)(?:\/|$)/u;
 
 /** Older API responses and Games cache entries can still point at the app proxy. */

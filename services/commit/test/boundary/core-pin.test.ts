@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 
 import { BoundaryChecker } from '../../src/boundary/checker.js';
-import { withVerifiedCore } from '../../src/boundary/core-pin.js';
+import { withVerifiedPins } from '../../src/boundary/vendored-pins.js';
 import { checkLocalBoundary } from '../../src/boundary/local.js';
 import { RealBoundaryGate } from '../../src/publish-gate/gate.js';
 import { contextWith } from '../helpers.js';
@@ -321,7 +321,7 @@ describe.each<Layout>(['root', 'overlay'])('a standalone game with a vendored co
     game.registryFetch.mockRejectedValue(new Error('offline'));
     await pending(/npm registry unavailable/u, 'RegistryUnavailableError');
     chmodSync(join(game.corePins, readdirSync(game.corePins)[0]!), 0o644);
-    await pending(/mode 0600/u, 'CorePinRecordError');
+    await pending(/mode 0600/u, 'HostPinRecordError');
   });
 });
 
@@ -342,9 +342,9 @@ it('reads host evidence only for a standalone game', async () => {
     sha256: createHash('sha256').update(content).digest('hex'),
     binary: false,
   }));
-  const input = { files, mode: 'tree' } as unknown as Parameters<typeof withVerifiedCore>[0];
-  expect(withVerifiedCore({ ...input, gamePath: '' }, game.corePins).verifiedCoreFiles?.size).toBe(files.length);
-  expect(withVerifiedCore({ ...input, gamePath: 'games/alpha' }, game.corePins).verifiedCoreFiles).toBeUndefined();
+  const input = { files, mode: 'tree' } as unknown as Parameters<typeof withVerifiedPins>[0];
+  expect(withVerifiedPins({ ...input, gamePath: '' }, game).verifiedPinFiles?.size).toBe(files.length);
+  expect(withVerifiedPins({ ...input, gamePath: 'games/alpha' }, game).verifiedPinFiles).toBeUndefined();
 });
 
 it('refuses a vendored core in a service write, which carries no host evidence', async () => {

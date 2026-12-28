@@ -7,18 +7,24 @@ import { queryClient } from '../../app/query';
 import { api, ApiError, type ApiInit } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
+import { isTransientAdminError } from '../../routes/admin/AdminError';
 import { useAdminMe } from '../../routes/admin/api';
+import { hasOwnerRights } from '../../routes/admin/guard';
+import { untilAnswered } from '../../routes/admin/last-answer';
 import { subscribeNotification } from '../../lib/notify';
+import { readList } from '../../lib/api/read-list';
 
 type GameSummary = {
   id: string;
   ownerId: string;
+  canManageAccess?: boolean;
   title?: string;
   slug?: string | null;
   live?: boolean;
   coverUrl?: string | null;
 };
-type JobsData = { jobs: MemberJob[]; games: GameSummary[] };
+/** `incomplete`: a game's list got no answer, so it is asked for again (#3890). */
+type JobsData = { jobs: MemberJob[]; games: GameSummary[]; incomplete?: boolean };
 const EMPTY_JOBS: MemberJob[] = [];
 const EMPTY_GAMES: GameSummary[] = [];
 
@@ -39,9 +45,11 @@ export function useMyJobs(enabled = true) {
   const query = useQuery({
     queryKey: [...myJobsQueryKey, creatorId, session?.session?.id],
     enabled: permitted,
-    queryFn: () => fetchMyJobs(creatorId!, session?.session?.id),
-    refetchInterval: ({ state }) =>
-      (state.data as JobsData | undefined)?.jobs.some((job) => !isTerminal(job.state)) ? 30_000 : false,
+    queryFn: ({ client, queryKey }) =>
+      fetchMyJobs(creatorId!, session?.session?.id, client.getQueryData<JobsData>(queryKey)),
+    refetchInterval: (query) =>
+      untilAnswered(query) ||
+      (query.state.data?.incomplete || query.state.data?.jobs.some((job) => !isTerminal(job.state)) ? 30_000 : false),
   });
 
   useEffect(() => subscribeNotification(refreshJobsForNotification), []);
@@ -98,13 +106,14 @@ export function refreshJobsForNotification(
   }
 }
 
-export async function fetchMyJobs(creatorId: string, sessionId?: string): Promise<JobsData> {
-  const { games } = await api<{ games: GameSummary[] }>('/games');
-  const owned = games.filter((game) => game.ownerId === creatorId);
+/** `known` is the answer before this one: a game whose list gets no answer keeps its tasks, and an open chat (#3825). */
+export async function fetchMyJobs(creatorId: string, sessionId?: string, known?: JobsData): Promise<JobsData> {
+  const { games } = await readList<{ games: GameSummary[] }>('/games');
+  const owned = games.filter((game) => hasOwnerRights(game, creatorId));
   const results = await Promise.allSettled(
     owned.map(({ id }) => {
       const path = `/jobs?gameId=${encodeURIComponent(id)}`;
-      return pollWithAccess(sessionId, path, () => api<JobsData>(path));
+      return pollWithAccess(sessionId, path, () => readList<JobsData>(path));
     }),
   );
   const pages = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
@@ -115,12 +124,17 @@ export async function fetchMyJobs(creatorId: string, sessionId?: string): Promis
     );
     if (failed) throw failed.reason;
   }
+  const unanswered = owned.filter((_, index) => {
+    const result = results[index]!;
+    return result.status === 'rejected' && isTransientAdminError(result.reason);
+  });
+  const kept = known?.jobs.filter((job) => unanswered.some(({ id }) => id === job.gameId)) ?? [];
   return {
     games,
-    jobs: pages
-      .flatMap(({ jobs }) => jobs)
+    jobs: [...pages.flatMap(({ jobs }) => jobs), ...kept]
       .filter((job) => job.creatorId === creatorId)
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
+    ...(unanswered.length > 0 && { incomplete: true }),
   };
 }
 

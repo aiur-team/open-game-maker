@@ -318,7 +318,7 @@ describe('LoadingLayer', () => {
       expect(sourceFor(view.container, media, 'image/avif')).toHaveAttribute('srcset', `/${name}.avif 320w`);
       expect(sourceFor(view.container, media, 'image/png')).toHaveAttribute('srcset', `/${name}.png 320w`);
     }
-    expect(view.container.querySelector('.game-loading-art img')).toHaveAttribute('src', '/phone-portrait.png');
+    expect(view.container.querySelector('.game-loading-art img')).toHaveAttribute('src', '/phone-portrait.webp');
   });
 
   it('fills shapes a build did not stage from its portrait/landscape pair', () => {
@@ -363,7 +363,7 @@ describe('LoadingLayer', () => {
       },
     };
     const view = render(<LoadingLayer game={{ ...game, slotImages: { loading: { desktop: variant } } }} />);
-    expect(view.container.querySelector('.game-loading-art img')).toHaveAttribute('src', '/desktop.png');
+    expect(view.container.querySelector('.game-loading-art img')).toHaveAttribute('src', '/desktop.webp');
     expect(view.container.querySelector('.game-loading-layer')).toHaveClass('is-neutral');
     fireEvent.load(view.container.querySelector('.game-loading-art img')!);
     expect(view.container.querySelector('.game-loading-layer')).not.toHaveClass('is-neutral');

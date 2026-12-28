@@ -9,12 +9,36 @@ export const GAME_BUILD_MAX_ARCHIVE_ENTRIES = 20_000;
 /* Manifest labels are rendered as text by consumers (A4 §4 rule 3); the cap keeps them bounded. */
 export const manifestLabelSchema = z.string().min(1).max(200);
 
+/** A game's own credits, one line each ("Levels by Ada Example"). Its credits page shows them before the packs. */
+export const gameCreditsSchema = z.array(z.string().trim().min(1).max(80)).max(40);
+
+/** Ignore unsupported values for fields that were previously loose in pinned builds. */
+export function compatibleManifestField<T extends z.ZodType>(schema: T) {
+  const field = z.unknown().transform((value) => schema.safeParse(value).data);
+  field._zod.toJSONSchema = () => ({});
+  return field.optional();
+}
+
 /** Menu, pause and countdown screens a trailer must not show, besides elements marked `data-gm-menu`. */
 export const gameMenusSchema = z.strictObject({
   /** CSS selectors of menu elements; a visible match marks the frame as a menu. */
   selectors: z.array(z.string().min(1).max(256)).max(32).optional(),
   /** `location.pathname` or `location.hash` values that are menu screens. */
   routes: z.array(z.string().min(1).max(256)).max(32).optional(),
+});
+
+/**
+ * Coming back to a game (OGM owns the rule; a game only names its run). `run` lists the top-level save fields that
+ * make up a game in progress. A start hands them over only while the save is younger than `validFor` (`10m`, `2h`,
+ * `1d`; default 10 minutes); an older save starts without them, so the game opens at its title with every score and
+ * setting kept. Without this block the host keeps a game's save whole.
+ */
+export const gameComeBackSchema = z.strictObject({
+  run: z.array(z.string().min(1).max(64)).min(1).max(16),
+  validFor: z
+    .string()
+    .regex(/^[1-9][0-9]{0,3}[mhd]$/u)
+    .optional(),
 });
 
 /** A scenario's name: `wave-3`, or grouped as `town/lantern-dusk`. It travels in a URL as `?scenario=`. */
@@ -111,6 +135,33 @@ export const gameModesSchema = z
   .max(12)
   .refine((modes) => new Set(modes.map((mode) => mode.id)).size === modes.length, 'Mode IDs must be unique');
 
+/* An on-screen control is not the game's own button; `host:done` only takes a text. */
+const START_STEP = /^(?!host:(?!done$)).+$/u;
+const stepsOf = (path: string) => path.split('>').map((step) => step.trim());
+
+/**
+ * How a player starts the game from its title, which the input check of every release plays (#4531). `tap` is what a
+ * finger or a mouse presses on the game's own picture: the text on a button, on a canvas `hit:<name>` (the rectangle that
+ * the game's `__gmHitAreas[name]()` gives, null while it is not shown) or `@x,y` (fractions of the canvas),
+ * `type:<name>` where the game asks for text, `host:done` to take it. `then` goes on into play and may use the
+ * on-screen controls (`host:<action>`). `keys` (key codes) and `pad` (button names) are the same start without a
+ * pointer; left out, each step is Enter, or the button at the bottom of the controller.
+ */
+export const gameStartSchema = z.looseObject({
+  tap: z
+    .string()
+    .min(1)
+    .max(200)
+    .refine(
+      (path) => stepsOf(path).every((step) => START_STEP.test(step)),
+      'A start step is on the game itself, not on an on-screen control',
+    ),
+  then: z.string().min(1).max(300).optional(),
+  keys: z.string().min(1).max(200).optional(),
+  pad: z.string().min(1).max(200).optional(),
+});
+export type GameStart = z.infer<typeof gameStartSchema>;
+
 export const gameScreensSchema = z
   .array(
     z.looseObject({
@@ -129,6 +180,17 @@ export const gameScreensSchema = z
     (screens) => new Set(screens.map((screen) => screen.id)).size === screens.length,
     'Screen IDs must be unique',
   );
+
+/** How a player gets into the game, and to its other screens. */
+export const gameWaysManifestFields = {
+  /** How a player starts the game; without it the first mode's or the play area's tap path counts. */
+  start: gameStartSchema.optional(),
+  /**
+   * Screens other than the title and live play that no mode path passes through (an online lobby, settings, results),
+   * each with the game text tapped from the title to reach it. The Back check walks them.
+   */
+  screens: gameScreensSchema.optional(),
+};
 
 /**
  * The screens that must show Back: every step a mode's tap path passes through before play, and each declared screen.

@@ -4,22 +4,34 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
+const appWorker = fileURLToPath(new URL('..', import.meta.url));
+
+/** Serve a build of the app with its Worker. */
+export const startLocalWorker = (options: { assets: string; apiOrigin: string; script?: string }) =>
+  runWorker(appWorker, [
+    ...(options.script ? [options.script] : []),
+    ...['--assets', options.assets, '--var', `API_ORIGIN:${options.apiOrigin}`],
+  ]);
 
 /**
- * Serve a build with the real wrangler.toml in the local Workers runtime. It needs no account and no network. It speaks
- * TLS with a throwaway certificate, as the edge does; over plain HTTP `wrangler dev` rewrites Origin and Location.
+ * Run the Worker in `root` with its real wrangler.toml in the local Workers runtime. It needs no account and no network.
+ * It speaks TLS with a throwaway certificate, as the edge does; over plain HTTP `wrangler dev` rewrites Origin and
+ * Location. `prepare` gets the scratch folder first: its `.dev.vars` holds secrets, and `v3/` what the bindings store.
  */
-export async function startLocalWorker(options: { assets: string; apiOrigin: string; script?: string }) {
-  const scratch = mkdtempSync(join(tmpdir(), 'ogm-app-worker-'));
+export async function runWorker(
+  root: string,
+  extra: string[],
+  prepare: (scratch: string, config: string) => Promise<void> = async () => undefined,
+) {
+  const scratch = mkdtempSync(join(tmpdir(), 'ogm-worker-'));
   // wrangler writes scratch files beside its config or in its folder. A copy keeps them out of the checkout.
   const config = join(scratch, 'wrangler.toml');
   writeFileSync(config, readFileSync(join(root, 'wrangler.toml'), 'utf8').replace('main = "', `main = "${root}`));
-  const args = ['dev', ...(options.script ? [options.script] : []), '--config', config];
-  args.push('--assets', options.assets, '--var', `API_ORIGIN:${options.apiOrigin}`, '--persist-to', scratch);
+  await prepare(scratch, config);
+  const args = ['dev', ...extra, '--config', config, '--persist-to', scratch];
   args.push('--ip', '127.0.0.1', '--port', '0', '--inspector-port', '0', '--show-interactive-dev-session=false');
   args.push('--local-protocol', 'https', '--upstream-protocol', 'https');
-  const child = spawn(join(root, 'node_modules/.bin/wrangler'), args, {
+  const child = spawn(join(appWorker, 'node_modules/.bin/wrangler'), args, {
     cwd: scratch,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {

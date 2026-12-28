@@ -2,7 +2,7 @@
 // visible tab touched in the last two minutes. It is TanStack Query's focus state, so every `refetchInterval` pauses
 // with it and stale queries are read again on wake; the hand-rolled timers and streams follow it through the helpers
 // below.
-import { focusManager, type Query } from '@tanstack/react-query';
+import { focusManager } from '@tanstack/react-query';
 
 export const IDLE_AFTER_MS = 120_000;
 const ACTIVITY = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll', 'focus'] as const;
@@ -35,8 +35,14 @@ export function poke(): void {
  * after an idle spell reads only the polled ones: nobody left the page, so what loads once (the game's design, its
  * grants) must not reload under the player.
  */
-export function refetchOnWake(query: Query): boolean {
-  return !wokeFromIdle || query.observers.some((observer) => Boolean(observer.options.refetchInterval));
+export function refetchOnWake(query: { observers: readonly { options: { refetchInterval?: unknown } }[] }): boolean {
+  if (!wokeFromIdle) return true;
+  // A function says for itself whether it is polling now (#3705): the game's design stops once there is a build.
+  return query.observers.some(({ options: { refetchInterval } }) =>
+    Boolean(
+      typeof refetchInterval === 'function' ? (refetchInterval as (asked: unknown) => unknown)(query) : refetchInterval,
+    ),
+  );
 }
 
 /** Stays awake, while visible, until released: a hands-free voice call has no input to watch. */

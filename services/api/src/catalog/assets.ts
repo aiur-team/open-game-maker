@@ -25,7 +25,7 @@ import type { CatalogSource } from './cache.js';
 import { parseAssetListQuery } from './asset-list-query.js';
 import { assetResponse, audioCover, editorTileAsset, packCover, tileAsset } from './asset-response.js';
 import { browsePlayback } from './browse-media.js';
-import { catalogueUsageCount } from './usage.js';
+import { catalogueUsageCount, listedUsage, type ListedUsage } from './usage.js';
 import { audioRole, type waveformCache } from './waveforms.js';
 
 const browserId = z.string().min(1).max(500);
@@ -105,10 +105,10 @@ export function catalogAssetRoutes(
     }
     return assets.get(id);
   };
-  const browserTile = async (asset: CatalogAsset, catalog: CatalogSource, includeWaveforms = true) => {
+  const browserTile = async (asset: CatalogAsset, catalog: CatalogSource, listed: ListedUsage, waves = true) => {
     const audio = audioRole(asset);
-    const waveform = includeWaveforms ? (await withWaveform(asset, catalog)).waveform : undefined;
-    const tile = tileAsset(asset);
+    const waveform = waves ? (await withWaveform(asset, catalog)).waveform : undefined;
+    const tile = listed(tileAsset(asset));
     const image = audio ? (audioCover(asset) ?? packCover(catalog, asset.pack.id)) : tile.previews.thumb;
     return {
       ...tile,
@@ -133,6 +133,7 @@ export function catalogAssetRoutes(
       },
       bodyLimit({ maxSize: 4 * 1024 * 1024 }),
       async (c) => {
+        const listed = listedUsage(c);
         const body = await parseBody(c, browserRequest);
         if (body.cursor && !decodeCatalogCursor(body.cursor)) return c.json({ error: 'invalid_cursor' }, 400);
         if ((body.editorRig || body.editorStyle) && !body.editorKind)
@@ -164,17 +165,16 @@ export function catalogAssetRoutes(
           const { cursor, limit } = body;
           // Counting reads every match. A caller that sets a limit only wants the first ones.
           const includeFacets = !cursor && !limit;
-          const page = source.snapshot
+          const { assets, nextCursor, facets, browser } = source.snapshot
             ? await source.snapshot.search(query, limit ?? 48, cursor, includeFacets)
             : searchCatalogPage(source, query, limit ?? 48, cursor, includeFacets);
-          const { assets, nextCursor, facets, browser } = page;
           const categories =
             body.results || body.facetsOnly
               ? []
               : await Promise.all(
                   (browser?.categories ?? []).map(async ({ samples, ...category }) => ({
                     ...category,
-                    samples: await Promise.all(samples.map((asset) => browserTile(asset, source))),
+                    samples: await Promise.all(samples.map((asset) => browserTile(asset, source, listed))),
                   })),
                 );
           return c.json({
@@ -188,7 +188,7 @@ export function catalogAssetRoutes(
                 ? []
                 : await Promise.all(
                     assets.map(async (asset) => {
-                      const tile = await browserTile(asset, source, body.includeWaveforms !== false);
+                      const tile = await browserTile(asset, source, listed, body.includeWaveforms !== false);
                       if (!body.editorKind) return tile;
                       const editorTile = editorTileAsset(asset);
                       return { ...editorTile, ...tile, previews: { ...editorTile.previews, ...tile.previews } };
@@ -223,7 +223,7 @@ export function catalogAssetRoutes(
       return c.json({ count: catalogueUsageCount(source, new Set(packs), ai !== 'false') });
     })
     .get('/assets', async (c) => {
-      requirePrincipal(c, ['user']);
+      const listed = listedUsage(c);
       const filters = parseAssetListQuery(c.req);
       if ('error' in filters) return c.json({ error: filters.error }, 400);
       const { query, limit, view, editorKind } = filters;
@@ -241,11 +241,11 @@ export function catalogAssetRoutes(
         if (view !== 'tile')
           return c.json({
             ...page,
-            assets: await Promise.all(page.assets.map((asset) => withWaveform(asset, source))),
+            assets: await Promise.all(page.assets.map(async (asset) => listed(await withWaveform(asset, source)))),
             ...(editorKind ? { editorFilterApplied: true } : {}),
           });
         const body = JSON.stringify({
-          assets: page.assets.map((asset) => (editorKind ? editorTileAsset(asset) : tileAsset(asset))),
+          assets: page.assets.map((asset) => listed(editorKind ? editorTileAsset(asset) : tileAsset(asset))),
           facets: { license: page.facets.license },
           nextCursor: page.nextCursor,
           ...(editorKind ? { editorFilterApplied: true } : {}),
@@ -277,11 +277,11 @@ export function catalogAssetRoutes(
       return c.json(result, 'pending' in result ? 202 : 200);
     })
     .get('/assets/:id', async (c) => {
-      requirePrincipal(c, ['user']);
+      const listed = listedUsage(c);
       const source = await index();
       if (!source) return c.json({ error: 'catalog_unavailable' }, 503);
       const asset = catalogAssetDetail(source, c.req.param('id'));
-      return asset ? c.json(await withWaveform(asset, source)) : c.json({ error: 'not_found' }, 404);
+      return asset ? c.json(listed(await withWaveform(asset, source))) : c.json({ error: 'not_found' }, 404);
     })
     .get('/packs', async (c) => {
       requirePrincipal(c, ['user']);

@@ -184,7 +184,7 @@ it('registers a fixture through gm and finds it with publish dry-run', async () 
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const { vi } = await import('vitest');
-  const { run } = await import('../../../../packages/gm-cli/src/cli.js');
+  const { run } = await import('./gm-commands/run.js');
   const { app, deps } = await seededApp();
   deps.config.instanceOwnerId = X.owner.userId;
   const home = mkdtempSync(join(tmpdir(), 'operator-register-'));
@@ -241,7 +241,7 @@ it('registers a game in a private repository so its private-audience assets pass
   const { join } = await import('node:path');
   const { vi } = await import('vitest');
   const { FsBlobStore } = await import('@ogm/blob-store');
-  const { run } = await import('../../../../packages/gm-cli/src/cli.js');
+  const { run } = await import('./gm-commands/run.js');
   const { legacyBlobGrants, stagePublishAssets } = await import('../../../../packages/gm-cli/src/publish-assets.js');
   const { app, deps } = await seededApp();
   const home = mkdtempSync(join(tmpdir(), 'operator-register-private-'));

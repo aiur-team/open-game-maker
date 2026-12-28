@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { BrowserCategoryCard } from './AssetBrowserCards';
+import { emptyBrowser } from './browser.testing';
 import { GlassAssetBrowser } from './GlassAssetBrowser';
 
 // Kevin 2026-12-11 (#2538): "I want there to always be the sound wave."
@@ -8,13 +9,10 @@ it('loads the wave of an audio category that came without one', async () => {
   const loadWaveform = vi.fn().mockResolvedValue({ peaks: [0.2, 0.7, 0.5] });
   render(
     <GlassAssetBrowser
-      breadcrumbs={[{ id: 'audio', label: 'Audio', onClick: vi.fn() }]}
+      {...emptyBrowser}
       categories={[
         { id: 'jazz', label: 'Jazz', count: 46, audio: { waveformUrl: '/jazz-peaks.json' }, onClick: vi.fn() },
       ]}
-      selected={[]}
-      onToggle={vi.fn()}
-      onClear={vi.fn()}
       loadWaveform={loadWaveform}
     />,
   );

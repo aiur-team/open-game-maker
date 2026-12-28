@@ -54,6 +54,8 @@ async function holdPlainArtUntilLiveList(page: Page) {
   page.on('request', (request) => isGames(request) && asked.add(request));
   page.on('response', (response) => asked.delete(response.request()));
   page.on('requestfailed', (request) => asked.delete(request));
+  // What the page before a reload still asked is never answered, and no event says so.
+  page.on('domcontentloaded', () => asked.clear());
   await page.route('https://example.test/cover.png', async (route) => {
     await Promise.all([...asked].map((request) => request.response().catch(() => null)));
     await route.fulfill({ contentType: 'image/png', body: pixel }).catch(() => undefined);
@@ -137,11 +139,13 @@ test('fails when art the stored list keeps is not shown before the live list', a
 });
 
 // #3511: on a slow runner the reload used up a release clock started before it, so the check looked at no cached card
-// and passed. Here the revisit's session answers 8 s late, after that old clock, before any card can draw.
+// and passed. Here the revisit's session answers 8 s late, after that old clock, before any card can draw. The old page
+// also asks for the games once more as it goes away, like a retry that comes due just then (#3652).
 test('still looks at the cached cards when the reload is slow', async ({ page, baseURL }) => {
   test.setTimeout(180_000);
   const games = await openCards(page, baseURL!);
   await holdPlainArtUntilLiveList(page);
+  await page.addInitScript(() => addEventListener('beforeunload', () => void fetch('/api/v1/games')));
   let visits = 0;
   page.on('framenavigated', (frame) => frame === page.mainFrame() && visits++);
   await page.route('**/auth/get-session', async (route) => {

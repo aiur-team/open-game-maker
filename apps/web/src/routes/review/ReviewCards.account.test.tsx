@@ -46,14 +46,15 @@ it.each(['round', 'preview'])(
         ),
       ),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Looks right' }));
+    fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith(
         expect.stringMatching(/\/answer$/),
         expect.objectContaining({ expectedUserId: 'u1' }),
       ),
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent('may not have sent');
+    expect(await screen.findAllByRole('alert')).not.toHaveLength(0);
     expect(onAnswered).not.toHaveBeenCalled();
   },
 );

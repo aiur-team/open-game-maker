@@ -35,7 +35,7 @@ describe('game workers', () => {
     );
     const { result, unmount } = renderHook(() => useWorkers([{ id: 'one' }], undefined, 'owner', true), { wrapper });
     await waitFor(() => expect(result.current.activity).toHaveLength(1));
-    expect(api).toHaveBeenCalledWith('/games/one/workers?activity=1');
+    expect(api).toHaveBeenCalledWith('/games/one/workers?activity=1', { signal: expect.any(AbortSignal) });
     expect(result.current.activity[0]?.worker.state).toBe('todo');
     unmount();
     client.clear();
@@ -50,7 +50,7 @@ describe('game workers', () => {
       wrapper,
     });
     await waitFor(() => expect(result.current.workers).toHaveLength(1));
-    expect(api).toHaveBeenCalledWith('/games/two/workers');
+    expect(api).toHaveBeenCalledWith('/games/two/workers', { signal: expect.any(AbortSignal) });
     expect(api).toHaveBeenCalledTimes(1);
     expect(result.current.workers[0]?.ticket).toBe('two:12');
     unmount();

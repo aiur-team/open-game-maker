@@ -7,7 +7,7 @@ import { postRound } from '../../src/review-rounds/store.js';
 import { recordReview } from '../../src/reviews/store.js';
 import { markReviewAnswered, observeReviewState } from '../../src/review-rounds/answer-guard.js';
 import { describe, expect, it, vi } from 'vitest';
-import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
+import { asUser, installUsers, makeApp, makeDeps, lookupIn } from '../helpers.js';
 import { plain } from './plain-conversation.js';
 
 const user = 'u_60000000-0000-4000-8000-000000000001';
@@ -214,7 +214,7 @@ describe('worker progress route', () => {
             ],
           },
     );
-    deps.registry.trackerTickets = tracker;
+    Object.assign(deps.registry, { trackerTickets: tracker, trackerTicket: lookupIn(tracker) });
     const deniedHistory = await app.request(`/api/v1/games/${game}/tickets/completed`, { headers: asUser(outsider) });
     expect(deniedHistory.status).toBeGreaterThanOrEqual(400);
     expect(tracker).not.toHaveBeenCalled();
@@ -283,6 +283,7 @@ describe('worker progress route', () => {
     expect(plain(await reviewedConversation.json()).messages).toContainEqual({
       text: 'Liked Option A: Favorite\nMore contrast',
       actor: 'creator',
+      decision: { id: expect.any(String), notes: 'Favorite\nMore contrast' },
     });
     deps.db.delete(schema.commandReviews).where(eq(schema.commandReviews.gameId, game)).run();
     deps.db
@@ -530,7 +531,6 @@ describe('worker progress route', () => {
       .run();
     expect((await app.request(missing, { method: 'POST', headers: asUser(user) })).status).toBe(409);
     expect(message).toHaveBeenCalledOnce();
-    // Restore the tracker snapshot for the unavailable-daemon check below.
     tracker.mockImplementation(async () => ({
       stale: false,
       tickets: [

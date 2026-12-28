@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { testTempDir } from '../../../../scripts/test/temp-directories.js';
 import { createGameRow } from '../../src/games/games.js';
@@ -16,6 +16,8 @@ const inventory = new URL('../../../../ops/bin/game-health-inventory.ts', import
 const roles = ['player', 'maker', 'admin'] as const;
 const fixed = (role: string) => `qa-health-${role}@app.example.test`;
 const at = '2026-12-22T10:00:00.000Z';
+
+afterEach(() => vi.unstubAllEnvs());
 
 /** Which accounts the check opens each game with, read from a copy of the database as on the host. */
 function checkedRoles(dir: string, database: Uint8Array): Record<string, string[]> {
@@ -138,6 +140,7 @@ it('opens each game with exactly the accounts that the API lets in', async () =>
     shared: build(game('Shared for play')),
     edited: build(game('Shared for editing')),
     hidden: build(game('Invited, then hidden')),
+    member: build(game('Open to every signed-in account')),
   };
   invite(games.invited, 'player');
   deps.db
@@ -148,6 +151,7 @@ it('opens each game with exactly the accounts that the API lets in', async () =>
   share(games.edited, 'maker', 'edit');
   invite(games.hidden, 'player');
   share(games.hidden, 'player', 'hide');
+  vi.stubEnv('OGM_MEMBER_GAMES', `${games.member}, ${games.hidden}`);
   const opened = checked();
   expect(Object.fromEntries(Object.entries(games).map(([name, id]) => [name, opened[id]]))).toEqual({
     listed: ['player', 'maker', 'admin'],
@@ -156,7 +160,8 @@ it('opens each game with exactly the accounts that the API lets in', async () =>
     early: ['maker', 'admin'],
     shared: ['player', 'admin'],
     edited: ['maker', 'admin'],
-    hidden: ['admin'],
+    hidden: ['maker', 'admin'],
+    member: ['player', 'maker', 'admin'],
   });
   for (const [name, id] of Object.entries(games)) expect(await letIn(id), name).toEqual(opened[id]);
 }, 60_000);

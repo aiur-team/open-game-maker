@@ -1,4 +1,7 @@
+import { join } from 'node:path';
+
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { sharedDirectory, sharedFolder } from '../../layers.js';
 import { recordedSet } from '../../skills/game-lock.js';
 import { locateSkillPack, syncSkillPack } from '../../skills/pack.js';
 
@@ -13,10 +16,13 @@ export const command: GmCommand = {
   },
   async run(ctx, args, flags) {
     if (args.length > 0) throw new UsageError('gm skills sync takes no arguments', 'gm help skills sync');
+    sharedFolder(ctx, 'skills');
+    const shared = sharedDirectory(ctx);
     const result = syncSkillPack({
       repoDir: ctx.cwd,
       packDir: locateSkillPack(ctx.cwd, ctx.skillsDir),
       set: recordedSet(ctx.cwd),
+      shared: shared && join(shared, 'skills'),
       checkOnly: flags.check === true,
       force: flags.force === true,
     });

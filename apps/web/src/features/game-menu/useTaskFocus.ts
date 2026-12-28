@@ -26,3 +26,13 @@ export function useTaskFocus(
       : undefined;
   };
 }
+
+/** The inline expansion temporarily unmounts its opener. Focus after React has restored the row. */
+export function restoreRequestFocus(page: HTMLElement | null, key: string, fallback: HTMLElement | null) {
+  requestAnimationFrame(() => {
+    const row = [...(page?.querySelectorAll<HTMLElement>('[data-task-row-key]') ?? [])].find(
+      (element) => element.dataset.taskRowKey === key,
+    );
+    (row?.querySelector<HTMLButtonElement>('.task-open') ?? fallback)?.focus();
+  });
+}

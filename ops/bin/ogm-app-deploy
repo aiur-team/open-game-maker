@@ -42,6 +42,8 @@ usage() {
 }
 # shellcheck source=deploy-checks.sh
 source "$bin_dir/deploy-checks.sh"
+# shellcheck source=worker-versions.sh
+source "$bin_dir/worker-versions.sh"
 
 [[ $# -ge 1 && $# -le 2 ]] || usage
 mode=deploy
@@ -59,7 +61,6 @@ mkdir -p "$state" || finish 65
 exec 9> "$state/.lock"
 flock -n 9 || { say 'another app deploy is running'; finish 3; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/ogm-app-deploy.XXXXXX") || finish 1
-dev_pid=
 cleanup() {
   [[ -z $dev_pid ]] || kill -- "-$dev_pid" 2> /dev/null
   rm -rf -- "$work"
@@ -67,75 +68,14 @@ cleanup() {
 trap cleanup EXIT
 
 checkout=$state/checkout
+name=ogm-app
 worker=$checkout/services/app-worker
-token=
-account=$(value "$env_dir/web.env" OGM_CLOUDFLARE_ACCOUNT_ID)
-if [[ $mode != dry-run ]]; then
-  [[ -r $token_file ]] && token=$(tr -d '[:space:]' < "$token_file")
-  [[ -n $token ]] || { say "no Cloudflare token in $token_file"; finish 65; }
-  # Whoever reads it can replace the app.
-  [[ $(stat -c %a "$token_file") == [0-7]00 ]] || { say "others can read the token: chmod 600 $token_file"; finish 65; }
-  [[ $account =~ ^[0-9a-f]{32}$ ]] || { say "set OGM_CLOUDFLARE_ACCOUNT_ID in $env_dir/web.env"; finish 65; }
-fi
-
-# wr <command...>: wrangler for this Worker, without prompts or usage reports. It writes scratch files beside its config,
-# and a checkout with new files does not build again, so it gets a copy.
-wr() {
-  [[ -e $work/wrangler.toml ]] || sed "s#^main = \"#&$worker/#" "$worker/wrangler.toml" > "$work/wrangler.toml"
-  CLOUDFLARE_API_TOKEN=$token CLOUDFLARE_ACCOUNT_ID=$account CI=1 FORCE_COLOR=0 \
-    WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false CLOUDFLARE_CF_FETCH_ENABLED=false \
-    WRANGLER_OUTPUT_FILE_PATH=$work/wrangler.ndjson \
-    "$worker/node_modules/.bin/wrangler" "$@" --config "$work/wrangler.toml" < /dev/null 9>&-
-}
-
-# Read what Cloudflare serves now into live_id and live_sha (the version's tag). Status 1: this Worker does not exist yet.
-live_id= live_sha=
-read_live() {
-  live_id= live_sha=
-  if ! wr deployments status --json > "$work/status.json" 2> "$work/status.err"; then
-    grep -q 'code: 10007' "$work/status.err" && return 1
-    grep -v '^[[:space:]]*$' "$work/status.err" | head -n 4
-    say 'Cloudflare did not say what is live; nothing changed'
-    return 2
-  fi
-  live_id=$(jq -r '.versions | if length == 1 then .[0].version_id else empty end' "$work/status.json" 2> /dev/null)
-  [[ -n $live_id ]] || { say 'players are split between two versions; finish that in the Cloudflare dashboard first'; return 2; }
-  wr versions view "$live_id" --json > "$work/live.json" 2> /dev/null || { say "could not read version $live_id"; return 2; }
-  live_sha=$(jq -r '.annotations["workers/tag"] // empty' "$work/live.json" 2> /dev/null)
-}
-
-# switch_to <version id> <message>: send every player to a version, and confirm it with Cloudflare.
-switch_to() {
-  wr versions deploy "$1@100%" --message "$2" -y > "$work/switch.log" 2>&1 || tail -n 5 "$work/switch.log"
-  read_live && [[ $live_id == "$1" ]]
-}
-
-# note <live|back> <new id> <new sha>: one line per switch, written before it, so that a run that stops half way can
-# still be undone: `<kind> <old id> <old sha> <new id> <new sha> <time>`.
-note() { printf '%s %s %s %s %s %s\n' "$1" "${live_id:--}" "${live_sha:--}" "$2" "$3" "$(date -u +%FT%TZ)" >> "$state/switches"; }
-
-# go_back: to the version that the live one replaced. After going back once it stays there.
-go_back() {
-  local kind to to_sha id='' sha=''
-  read -r kind _ _ to to_sha _ < <(tail -n 1 "$state/switches" 2> /dev/null)
-  if [[ $kind == back && $to == "$live_id" ]]; then
-    say "already back on $to_sha (version $to)"
-    return 0
-  fi
-  read -r id sha < <(awk -v live="$live_id" '$1 == "live" && $4 == live { print $2, $3 }' "$state/switches" 2> /dev/null | tail -n 1)
-  [[ -n $id && $id != - ]] || { say 'no version before this one is noted here; choose one in the dashboard'; return 1; }
-  note back "$id" "$sha"
-  if switch_to "$id" "back to $sha"; then
-    say "players are back on $sha (version $id)"
-    return 0
-  fi
-  say "FAILED to go back to version $id; choose it in the dashboard: Workers & Pages > ogm-app > Deployments"
-  return 1
-}
-
+wrangler=$worker/node_modules/.bin/wrangler
+[[ $mode == dry-run ]] || cloudflare_login
 if [[ $mode == rollback ]]; then
   # The live checkout's wrangler: a stopped build can leave the other one half installed.
   worker=$repo/services/app-worker
+  wrangler=$worker/node_modules/.bin/wrangler
   read_live || finish 2
   go_back && finish 0
   finish 2
@@ -162,18 +102,7 @@ fi
 "$bin_dir/ogm-web-preview" checkout "$repo" "$checkout" "$sha" > "$work/checkout.log" 2>&1 ||
   { tail -n 20 "$work/checkout.log"; say 'could not prepare the build checkout'; finish 1; }
 
-first=0
-if [[ $mode == deploy ]]; then
-  read_live
-  case $? in
-    1) first=1 ;;
-    2) finish 2 ;;
-  esac
-  if [[ $live_sha == "$short" ]]; then
-    say "$short is already live (version $live_id)"
-    finish 0
-  fi
-fi
+[[ $mode == dry-run ]] || stop_if_live
 
 "$checkout/apps/web/tools/deploy.sh" --worker "$work/site" || { say 'the build failed'; finish 1; }
 grep -Fq -- "\"$sha\"" "$work/site/ogm-build.json" || { say 'the build is not the requested commit'; finish 1; }
@@ -188,54 +117,16 @@ check() {
 if [[ $mode == dry-run ]]; then
   wr versions upload "${bundle[@]}" --dry-run --outdir "$work/bundle" > "$work/upload.log" 2>&1 ||
     { tail -n 20 "$work/upload.log"; say 'wrangler refused the Worker'; finish 1; }
-  set -m
-  wr dev "${bundle[@]}" --ip 127.0.0.1 --port 0 --inspector-port 0 --local-protocol https --upstream-protocol https \
-    --persist-to "$work/runtime" --show-interactive-dev-session=false > "$work/dev.log" 2>&1 &
-  dev_pid=$!
-  set +m
-  local_origin=
-  for _ in {1..120}; do
-    local_origin=$(sed -n 's#.*Ready on \(https://127\.0\.0\.1:[0-9]*\).*#\1#p' "$work/dev.log" | head -n 1)
-    [[ -z $local_origin ]] || break
-    sleep 0.5
-  done
-  [[ -n $local_origin ]] || { tail -n 20 "$work/dev.log"; say 'the local Workers runtime did not start'; finish 1; }
+  run_local "${bundle[@]}"
   check "$local_origin" || { say "[dry-run] $short is not ready"; finish 1; }
   say "[dry-run] $short works in the local Workers runtime; a real run uploads it, checks it again and switches to it"
   finish 0
 fi
 
-if ((first)); then
-  # Cloudflare takes a new version only for a Worker that exists. No domain points at it yet, and it has no tag, so an
-  # interrupted first run never counts as deployed.
-  wr deploy "${bundle[@]}" --message "create, from $sha" > "$work/create.log" 2>&1 ||
-    { tail -n 20 "$work/create.log"; say 'could not create the Worker'; finish 1; }
-  say 'created the Worker ogm-app'
-fi
-
-: > "$work/wrangler.ndjson"
-wr versions upload "${bundle[@]}" --tag "$short" --message "main $sha" > "$work/upload.log" 2>&1 ||
-  { tail -n 20 "$work/upload.log"; say 'the upload failed; players still have the version before'; finish 1; }
-grep '"type":"version-upload"' "$work/wrangler.ndjson" | tail -n 1 > "$work/upload.json"
-new_id=$(jq -r '.version_id // empty' "$work/upload.json" 2> /dev/null)
-url=$(jq -r '.preview_url // empty' "$work/upload.json" 2> /dev/null)
-[[ -n $new_id && $url == https://* ]] || {
-  say 'the new version has no address of its own to check; open Workers & Pages in the dashboard once, so that the'
-  say 'account gets a workers.dev name. Players still have the version before'
-  finish 1
-}
-say "uploaded $short as version $new_id"
+upload_version "${bundle[@]}"
 check "$url" || { say "$short is not ready; players still have the version before"; finish 1; }
 
-# Read it again: the build took minutes. The version that only created the Worker is nothing to go back to.
-read_live || finish 2
-[[ -n $live_sha ]] || live_id=
-note live "$new_id" "$short"
-if ! switch_to "$new_id" "main $sha"; then
-  say "Cloudflare did not confirm the switch; it reports version ${live_id:-unknown} (${live_sha:-no tag}) as live"
-  finish 2
-fi
-say "players now get $short"
+go_live
 
 # Before the domain switch the public address is still Netlify's, and there is nothing to check there.
 marker() { curl --silent --max-time 10 --dump-header "$work/marker.head" -H 'Cache-Control: no-cache' "${app_origin%/}/ogm-build.json"; }

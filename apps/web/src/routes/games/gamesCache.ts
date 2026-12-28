@@ -1,5 +1,4 @@
 import type { GameSummary } from './types';
-import { preloadDisplayImage } from './DisplayImage';
 
 const prefix = 'ogm.games.v2.';
 const deniedPrefix = 'ogm.games.denied.';
@@ -86,18 +85,6 @@ function withoutMediaGrants(game: GameSummary): GameSummary {
     ...(hasGrant(game.logoImage) ? { logoImage: null } : {}),
     ...(slotImages ? { slotImages } : {}),
   };
-}
-
-export function preloadGames(userId: string | undefined): void {
-  for (const game of readGames(userId) ?? []) {
-    preloadDisplayImage(
-      game.coverImage,
-      game.coverUrl,
-      '(max-width: 600px) 45vw, (max-width: 1000px) 25vw, 240px',
-      game.slotImages?.tile,
-    );
-    preloadDisplayImage(game.logoImage, game.logoUrl, '(max-width: 600px) 80vw, 560px');
-  }
 }
 
 function isCachedGame(value: unknown): value is GameSummary {

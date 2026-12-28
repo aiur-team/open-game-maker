@@ -53,7 +53,21 @@ export const OGM_AUTH_ENV_NAMES: readonly EnvName[] = [
     prod: true,
     doc: 'smtp(s)://user:pass@host:port (optional; admin inbox when unset)',
   },
-  { name: 'SMTP_FROM', unit: 'api', kind: 'string', prod: true, doc: 'From address for SMTP mail (optional)' },
+  {
+    name: 'SMTP_FROM',
+    unit: 'api',
+    kind: 'string',
+    prod: true,
+    doc: 'From address for mail (optional; needed with RESEND_API_KEY)',
+  },
+  {
+    name: 'RESEND_API_KEY',
+    unit: 'api',
+    // Not a `secret`: ogm-env-init makes up a value for those, and any value turns this sender on.
+    kind: 'string',
+    prod: true,
+    doc: 'sends mail over HTTPS with Resend instead of SMTP_URL, for a host that blocks SMTP (optional)',
+  },
   {
     name: 'OGM_QA_EMAILS',
     unit: 'api',

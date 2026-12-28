@@ -1,8 +1,10 @@
-import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { expect, test, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 
 import type { GameCommand } from '@ogm/contracts';
 
 import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
+import { artifactShot } from './support/artifact-shot';
 
 // The review deck's first real decks (A3): the Blobs' six voice samples (Open-Games #53) and the 3x3 image-mock matrix
 // (Open-Games games/blobs/review/mock-matrix). Each Command opens as one link on a phone and judges its cards one at a
@@ -134,61 +136,33 @@ test.beforeEach(() => {
   draftBodies.length = 0;
 });
 
-test('judges the 6-card voice deck and answers once every card has a vote', async ({ page }, testInfo) => {
+test('judges six voice samples and sends the explicit answer', async ({ page }, testInfo) => {
   testInfo.setTimeout(120_000);
   await openDeck(page, voiceCommand().review_number!, { dropAnswered: true });
 
-  const deck = page.getByRole('region', { name: 'Review Pick the Blobs voices' });
+  const deck = page.getByRole('article', { name: voiceCommand().question });
   await expect(deck).toBeVisible();
-  await expect(page.locator('.review-deck-progress')).toHaveText('1 of 6');
-  // No Send: the votes are the only controls, undo first, then thumbs down, then thumbs up.
-  expect(
-    await deck.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label'))),
-  ).toEqual(['Undo the last swipe', 'Dislike', 'Like']);
-
-  // The audio card plays as it appears.
-  const audio = deck.locator('audio');
+  await expect(deck.locator('audio')).toHaveCount(6);
+  const audio = deck.getByLabel('Voice 1 audio');
   await expect(audio).toHaveAttribute('src', 'https://media.example.test/voices/v1.wav');
-  // The card says how long the sample runs, so a long take can be judged without playing all of it.
-  await expect(page.locator('.review-deck-length').first()).toHaveText('0:02');
-  // The sample really loaded and really played.
-  await expect.poll(() => audio.evaluate((element) => element.duration)).toBeGreaterThan(0.5);
-  await expect.poll(() => audio.evaluate((element) => element.currentTime)).toBeGreaterThan(0);
-  // The card is the width of the phone it is judged on, not a thumbnail in a list.
-  const card = await deck.locator('.review-deck-card').boundingBox();
-  expect(card!.width).toBeGreaterThan(280);
+  await expect.poll(() => audio.evaluate((element) => (element as HTMLAudioElement).duration)).toBeGreaterThan(0.5);
+  await expect(deck.getByRole('button', { name: 'Send review' })).toHaveCount(0);
   await capture(page, testInfo, 'voice-deck-card-1');
 
-  // A tap on the card plays the sample again, and never opens the full-screen viewer a still opens.
-  await audio.evaluate((element) => (element as HTMLAudioElement).pause());
-  await audio.evaluate((element) => {
-    element.addEventListener('play', () => element.setAttribute('data-replayed', 'true'), { once: true });
-  });
-  await deck
-    .locator('.review-deck-card')
-    .first()
-    .click({ position: { x: 40, y: 40 } });
-  await expect(audio).toHaveAttribute('data-replayed', 'true');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-
-  // Like the first, dislike the second with the creator's words, then judge the rest.
-  await judgeCard(page, 'like');
-  await expect(page.locator('.review-deck-progress')).toHaveText('2 of 6');
-  // The next card's voice is already playing: it started inside the vote.
-  await expect(audio).toHaveAttribute('src', 'https://media.example.test/voices/v2.wav');
-  await judgeCard(page, 'dislike', 'Too robotic; the sibilants hiss');
-  await expect(page.locator('.review-deck-progress')).toHaveText('3 of 6');
-  await judgeCard(page, 'like');
-  await judgeCard(page, 'dislike');
-  await judgeCard(page, 'like');
+  await pick(deck, 'A');
+  await dislike(page, deck, 'B', 'Voice 2', 'Too robotic; the sibilants hiss');
+  await pick(deck, 'C');
+  await dislike(page, deck, 'D', 'Voice 4');
+  await pick(deck, 'E');
+  await pick(deck, 'F');
+  await expect.poll(() => draftBodies.at(-1)?.cards.length).toBe(6);
   expect(answerBodies).toEqual([]);
-  await judgeCard(page, 'like');
-
-  // The last vote answers the Command with the whole map.
+  await deck.getByRole('button', { name: 'Send review' }).click();
   await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
   expect(answerBodies).toEqual([
     {
       option_id: 'v1',
+      expected_version: 2,
       review: {
         likes: ['v1', 'v3', 'v5', 'v6'],
         dislikes: [{ option_id: 'v2', reason: 'Too robotic; the sibilants hiss' }, { option_id: 'v4' }],
@@ -196,14 +170,10 @@ test('judges the 6-card voice deck and answers once every card has a vote', asyn
       },
     },
   ]);
-  // Each vote was saved as a draft on the way.
-  await expect.poll(() => draftBodies.at(-1)?.cards.length).toBe(6);
   await capture(page, testInfo, 'voice-deck-sent');
-
-  // A saved answer can be corrected (#597): Change reopens a fresh deck for the same decision.
   await page.getByRole('button', { name: 'Change' }).click();
   await expect(deck).toBeVisible();
-  await expect(page.locator('.review-deck-progress')).toHaveText('1 of 6');
+  await expect(deck.getByRole('button', { name: 'Send review' })).toHaveCount(0);
 });
 
 // An agent's pushed scene opens from its review on a phone (#1212): the link lands in the map maker on that scene, at
@@ -230,7 +200,7 @@ test('offers voice about the decision without covering the cards or the options'
   const voice = page.getByRole('button', { name: 'Talk about this decision' });
   await expect(voice).toBeVisible({ timeout: 30_000 });
   const button = (await voice.boundingBox())!;
-  const covered = [page.locator('.review-deck-card'), page.locator('.review-deck-actions')];
+  const covered = [page.locator('.rv-ab'), page.locator('.rv-row')];
   for (const target of covered) {
     const box = (await target.boundingBox())!;
     const overlaps =
@@ -245,66 +215,45 @@ test('offers voice about the decision without covering the cards or the options'
   await capture(page, testInfo, 'decision-voice-button');
 });
 
-test('judges the 9-card image deck with the arrow keys and answers on the last vote', async ({ page }, testInfo) => {
+test('judges nine image options with the keyboard and sends once', async ({ page }, testInfo) => {
   testInfo.setTimeout(120_000);
   await openDeck(page, imageCommand().review_number!);
-
-  const deck = page.getByRole('region', { name: 'Review Pick the Blobs look' });
-  await expect(deck).toBeVisible();
-  await expect(page.locator('.review-deck-progress')).toHaveText('1 of 9');
-  const firstCard = page.locator('.review-deck-card img').first();
-  await expect(firstCard).toHaveAttribute('src', 'https://media.example.test/matrix/m1.svg');
-  // The still drew: a broken image would report a zero natural size.
-  await expect.poll(() => firstCard.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  // The whole still shows, not a cropped preview: the box takes the sample's own 1:1 shape and contains the image
-  // (clamped to the viewport height, so the image is letterboxed rather than cut).
-  await expect(firstCard).toHaveCSS('object-fit', 'contain');
+  const deck = page.getByRole('article', { name: imageCommand().question });
+  await expect(deck.locator('.choice img')).toHaveCount(9);
+  const first = deck.getByRole('button', { name: 'Open A: Mock 1' });
   await expect
-    .poll(() =>
-      firstCard.evaluate((image) => {
-        const element = image as HTMLImageElement;
-        return element.naturalWidth === element.naturalHeight && element.naturalWidth > 0;
-      }),
-    )
-    .toBe(true);
-  const stillBox = (await firstCard.boundingBox())!;
-  const cardBox = (await page.locator('.review-deck-card').first().boundingBox())!;
-  // The still spans the card's full width instead of sitting in a thumbnail-sized frame.
-  expect(stillBox.width).toBeGreaterThan(cardBox.width - 4);
-  expect(stillBox.width).toBeGreaterThan(280);
+    .poll(() => first.locator('img').evaluate((image) => (image as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
   await capture(page, testInfo, 'image-deck-card-1');
-
-  // Tapping the still opens it at the phone's full size, and Close returns to the same card.
-  await page.locator('.review-deck-card').first().click();
+  await first.click();
   const viewer = page.getByRole('dialog', { name: 'Mock 1' });
-  await expect(viewer).toBeVisible();
   await expect(viewer.locator('img')).toHaveAttribute('src', 'https://media.example.test/matrix/m1.svg');
-  await expect(page.locator('.review-deck-progress')).toHaveText('1 of 9');
+  await expect(viewer.locator('img')).toHaveCSS('object-fit', 'contain');
   await capture(page, testInfo, 'image-deck-fullscreen');
   await viewer.getByRole('button', { name: 'Close' }).click();
   await expect(viewer).toHaveCount(0);
-  await expect(page.locator('.review-deck-progress')).toHaveText('1 of 9');
-
-  // The arrow keys are the same two actions as the thumbs buttons, so the deck judges without a pointer.
-  await deck.focus();
-  for (let card = 1; card <= 4; card += 1) await page.keyboard.press('ArrowRight');
-  await expect(page.locator('.review-deck-progress')).toHaveText('5 of 9');
-
-  // Undo takes the last judgement back and leaves the creator on that card.
-  await page.getByRole('button', { name: 'Undo the last swipe' }).click();
-  await expect(page.locator('.review-deck-progress')).toHaveText('4 of 9');
-  await judgeCard(page, 'like');
-
-  await judgeCard(page, 'dislike', 'The ears read as horns');
-  for (let card = 6; card <= 8; card += 1) await judgeCard(page, 'like');
-  await judgeCard(page, 'dislike');
-
-  // A Command that asks for many answers with the likes and dislikes as soon as the last card has its vote.
+  /* On a narrow phone the pictures are small, and a tap on the middle of one still opens it instead of voting. */
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 740 });
+  await first.click();
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await page.setViewportSize(size);
+  for (const letter of ['A', 'B', 'C', 'D']) {
+    await deck.getByRole('button', { name: `${letter}, thumbs up` }).press('Enter');
+  }
+  await pick(deck, 'D');
+  await expect(deck.getByRole('button', { name: 'D, thumbs up' })).toHaveAttribute('aria-pressed', 'false');
+  await pick(deck, 'D');
+  await dislike(page, deck, 'E', 'Mock 5', 'The ears read as horns');
+  for (const letter of ['F', 'G', 'H']) await pick(deck, letter);
+  await dislike(page, deck, 'I', 'Mock 9');
+  expect(answerBodies).toEqual([]);
+  await deck.getByRole('button', { name: 'Send review' }).click();
   await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
   expect(answerBodies).toEqual([
     {
       option_id: 'm1',
+      expected_version: 3,
       review: {
         likes: ['m1', 'm2', 'm3', 'm4', 'm6', 'm7', 'm8'],
         dislikes: [{ option_id: 'm5', reason: 'The ears read as horns' }, { option_id: 'm9' }],
@@ -318,7 +267,7 @@ test('judges the 9-card image deck with the arrow keys and answers on the last v
 test('heads a long-question review with a short title, an X and nothing over the deck', async ({ page }, testInfo) => {
   testInfo.setTimeout(120_000);
   await openDeck(page, longCommand().review_number!);
-  await page.getByRole('button', { name: 'Like', exact: true }).waitFor();
+  await page.getByRole('article', { name: LONG_QUESTION }).waitFor();
   await capture(page, testInfo, 'long-question');
 
   // The title is a few words of the question, never the question itself.
@@ -326,19 +275,8 @@ test('heads a long-question review with a short title, an X and nothing over the
   await expect(heading).toHaveText('Which of these two voices…');
   await expect(page.getByRole('button', { name: 'Back to the game' })).toHaveCount(0);
 
-  // The whole question waits in a collapsed line under the options and opens with a tap.
-  const body = page.locator('.review-screen-question');
-  const deckBottom = await page.locator('.review-deck').evaluate((element) => element.getBoundingClientRect().bottom);
-  const bodyTop = await body.evaluate((element) => element.getBoundingClientRect().top);
-  expect(bodyTop).toBeGreaterThanOrEqual(deckBottom);
-  await expect(body).toHaveJSProperty('open', false);
-  const closedHeight = (await body.boundingBox())!.height;
-  await body.getByText(LONG_QUESTION, { exact: true }).click();
-  await expect(body).toHaveJSProperty('open', true);
-  expect((await body.boundingBox())!.height).toBeGreaterThan(closedHeight * 2);
-  await body.scrollIntoViewIfNeeded();
-  await capture(page, testInfo, 'long-question-open');
-
+  // The full question is the shared review card's heading.
+  await expect(page.getByRole('article', { name: LONG_QUESTION })).toBeVisible();
   // The screen is the deck's alone: no app menu, logo or chat dock floats over it. Checked by style, not visibility, so
   // an empty dock cannot pass for a hidden one.
   for (const chrome of ['.studio-menu-control', '.studio-logo', '#chat-dock-slot']) {
@@ -363,7 +301,7 @@ test('heads a long-question review with a short title, an X and nothing over the
 
 // The inbox as rows: every open question with its first sample, a short title and its state. A tap opens a deck, each
 // question keeps its own draft, and swiping the last card answers it.
-test('opens questions from the rows, keeps each draft and answers one by swipe', async ({ page }, testInfo) => {
+test('opens questions from the rows, keeps each draft and sends a selected request', async ({ page }, testInfo) => {
   testInfo.setTimeout(120_000);
   await installAuthRoutes(page, { signedIn: true });
   await installReviewApi(page);
@@ -379,34 +317,27 @@ test('opens questions from the rows, keeps each draft and answers one by swipe',
   await expect(page.locator('.review-screen .canvas-glow-backdrop span')).toHaveCount(4);
   await capture(page, testInfo, 'rows-open');
 
-  // Open the look and judge two of its cards.
   await rows.getByRole('link', { name: 'Pick the Blobs look, open' }).click();
   await expect(page).toHaveURL(/\/blobs\/review\/2$/);
-  // The URL moves before the deck replaces the rows, and the rows hold a Like per option of this 9-card look (#1893):
-  // wait for the deck itself before judging.
-  await expect(page.locator('.review-deck-progress')).toHaveText('1 of 9');
-  await judgeCard(page, 'like');
-  await judgeCard(page, 'like');
-  await expect(page.locator('.review-deck-progress')).toHaveText('3 of 9');
-  // A card shows its letter, not a sentence.
-  await expect(page.locator('.review-deck-label')).toHaveText('C');
+  const look = page.getByRole('article', { name: imageCommand().question });
+  await pick(look, 'A');
+  await pick(look, 'B');
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(rows.getByRole('link', { name: 'Pick the Blobs look, draft' })).toBeVisible();
 
-  // Answer the third question by swiping: right likes A, left dislikes B, and that last vote answers it.
   await rows.getByRole('link', { name: 'Which of these two voices…, open' }).click();
   await expect(page).toHaveURL(/\/blobs\/review\/3$/);
-  await expect(page.locator('.review-deck-progress')).toHaveText('1 of 2');
-  await swipe(page, 'right');
-  await expect(page.locator('.review-deck-progress')).toHaveText('2 of 2');
-  await swipe(page, 'left');
-  await page
-    .getByRole('dialog', { name: /^Why did you dislike/ })
-    .getByRole('button', { name: 'Skip' })
-    .click();
+  const voices = page.getByRole('article', { name: LONG_QUESTION });
+  await pick(voices, 'A');
+  await dislike(page, voices, 'B', 'Voice 2');
+  await voices.getByRole('button', { name: 'Send review' }).click();
   await expect(page.getByRole('heading', { name: 'Saved' })).toBeVisible();
   expect(answerBodies).toEqual([
-    { option_id: 'v1', review: { likes: ['v1'], dislikes: [{ option_id: 'v2' }], reReview: false } },
+    {
+      option_id: 'v1',
+      expected_version: 2,
+      review: { likes: ['v1'], dislikes: [{ option_id: 'v2' }], reReview: false },
+    },
   ]);
 
   // Back on the rows: the swiped question is sent and the look is still a draft.
@@ -422,29 +353,20 @@ test('opens questions from the rows, keeps each draft and answers one by swipe',
 test('ticks Re-review inside the note field and sends it with the answer', async ({ page }, testInfo) => {
   testInfo.setTimeout(120_000);
   await openDeck(page, longCommand().review_number!);
-  const box = page.locator('.ogm-glass-note-field').getByRole('checkbox', { name: 'Re-review' });
-  await expect(box).not.toBeChecked();
+  const card = page.getByRole('article', { name: LONG_QUESTION });
+  const toggle = card.getByRole('button', { name: 'Ask for another round' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await capture(page, testInfo, 're-review-unticked');
-  await page.getByLabel('Note (optional)').fill('Make the second voice warmer');
-  await box.check();
+  await card.getByLabel('Review note').fill('Make the second voice warmer');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await capture(page, testInfo, 're-review-ticked');
-  await judgeCard(page, 'like');
-  await judgeCard(page, 'dislike');
+  await pick(card, 'A');
+  await dislike(page, card, 'B', 'Voice 2');
+  await card.getByRole('button', { name: 'Send review' }).click();
   await expect.poll(() => answerBodies.length).toBe(1);
   expect(JSON.stringify(answerBodies[0])).toContain('"reReview":true');
 });
-
-async function swipe(page: Page, direction: 'left' | 'right') {
-  // Start below the letter, where a drag moves the card.
-  const box = (await page.locator('.review-deck-card').first().boundingBox())!;
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height * 0.2;
-  const dx = direction === 'right' ? 240 : -240;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  for (let step = 1; step <= 8; step += 1) await page.mouse.move(x + (dx * step) / 8, y);
-  await page.mouse.up();
-}
 
 // The short link the Executor pushes (#591): the game's slug and the Command's number inside the game.
 async function openDeck(page: Page, reviewNumber: number, options: ReviewApiOptions = {}) {
@@ -545,20 +467,16 @@ async function installReviewApi(page: Page, options: ReviewApiOptions = {}) {
   });
 }
 
-// One judgement on the card on screen. A dislike opens its reason sheet in the same tap, so the test closes it with the
-// creator's words or with Skip.
-async function judgeCard(page: Page, kind: 'like' | 'dislike', reason?: string) {
-  await page.getByRole('button', { name: kind === 'like' ? 'Like' : 'Dislike', exact: true }).click();
-  if (kind === 'like') return;
-  const sheet = page.getByRole('dialog', { name: /^Why did you dislike/ });
-  await expect(sheet).toBeVisible();
-  if (reason === undefined) {
-    await sheet.getByRole('button', { name: 'Skip' }).click();
-  } else {
-    await sheet.getByLabel(/^Reason for disliking/).fill(reason);
-    await sheet.getByRole('button', { name: 'Add the reason' }).click();
-  }
-  await expect(sheet).toHaveCount(0);
+async function pick(card: Locator, letter: string) {
+  await card.getByRole('button', { name: `${letter}, thumbs up` }).click();
+}
+
+async function dislike(page: Page, card: Locator, letter: string, label: string, reason?: string) {
+  await card.getByRole('button', { name: `Open ${letter}: ${label}` }).click();
+  const viewer = page.getByRole('dialog', { name: label });
+  await viewer.getByRole('button', { name: `${letter}, thumbs down` }).click();
+  if (reason) await viewer.getByLabel(`Note on ${letter}`).fill(reason);
+  await viewer.getByRole('button', { name: 'Close' }).click();
 }
 
 // A still per visible step, attached to the run so the desktop and phone evidence sits beside the clip Playwright
@@ -566,8 +484,8 @@ async function judgeCard(page: Page, kind: 'like' | 'dislike', reason?: string) 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   await page.waitForTimeout(150);
   const path = testInfo.outputPath(`${name}-${testInfo.project.name}.png`);
-  await page.screenshot({ path });
-  await testInfo.attach(`${name}-${testInfo.project.name}`, { path, contentType: 'image/png' });
+  await artifactShot(page, { path });
+  if (existsSync(path)) await testInfo.attach(`${name}-${testInfo.project.name}`, { path, contentType: 'image/png' });
 }
 
 async function json(route: Route, body: unknown, status = 200) {

@@ -186,7 +186,7 @@ it('promotes an approved creator edit through merge, CDN publish and prod, and t
 
   expect(gm.mock.calls.map(([args]) => args)).toEqual([
     ['publish', 'demo', '--sha', 'c'.repeat(40), '--json'],
-    ['promote', 'demo', '--version', '1.1.0', '--ticket', '12', '--json'],
+    ['promote', 'demo', '--ticket', '12', '--json'],
   ]);
   expect(events.map(({ stage, ref }) => [stage, ref])).toEqual([
     ['merged', 'c'.repeat(40)],

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AgreedScope, ScopeChoices } from '@ogm/contracts';
 
-import { reduceMessagesInArrivalOrder, type StreamedChatMessage } from '../build-chat/stream';
+import { reduceMessages, type StreamedChatMessage } from '../build-chat/stream';
 import { latestWins } from './latest-wins';
 import { scopeTurn, type ScopeTurn } from './scope-transcript';
 import { describeScopeFailure, isDraftFinished, isTransient } from './scope-errors';
@@ -36,7 +36,7 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
   const refreshRef = useRef<() => Promise<void>>(async () => undefined);
   const choicesKey = JSON.stringify(choices);
   const addMessage = useCallback(
-    (message: StreamedChatMessage) => setMessages((existing) => reduceMessagesInArrivalOrder(existing, message)),
+    (message: StreamedChatMessage) => setMessages((existing) => reduceMessages(existing, message)),
     [],
   );
   const removeMessage = useCallback(
@@ -190,13 +190,8 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
       });
   }, [addMessage, frozen, jobId, queued, queueError, status, transport]);
 
-  // Keep stream order when multiple messages share a timestamp.
-  const orderedMessages = useMemo(
-    () => [...messages].sort((first, second) => Date.parse(first.at) - Date.parse(second.at)),
-    [messages],
-  );
-  const transcript = useMemo(() => orderedMessages.flatMap(scopeTurn), [orderedMessages]);
-  const lastActor = orderedMessages.filter((message) => message.actor !== 'system').at(-1)?.actor;
+  const transcript = useMemo(() => messages.flatMap(scopeTurn), [messages]);
+  const lastActor = messages.filter((message) => message.actor !== 'system').at(-1)?.actor;
   const thinking =
     !frozen &&
     !queueError &&

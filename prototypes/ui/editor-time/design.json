@@ -1,0 +1,113 @@
+{
+  "approval": null,
+  "code": [
+    "prototype.html",
+    "asset-browser.css",
+    "board.css",
+    "catalogue.css",
+    "chat.css",
+    "editor-v2.css",
+    "glass.css",
+    "shell.js",
+    "assets/cat-gc-arena.jpg",
+    "assets/cat-gc-map.jpg",
+    "assets/gas.svg",
+    "assets/gc-desktop.jpg",
+    "assets/minerals.svg",
+    "assets/scene-390x844.jpg",
+    "assets/scene-844x390.jpg"
+  ],
+  "pages": [
+    {
+      "name": "normal",
+      "shows": "Full speed: Pause, speed, Again",
+      "at": "?state=normal",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "paused",
+      "shows": "Paused: one step appears",
+      "at": "?state=paused",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "quarter",
+      "shows": "Quarter speed",
+      "at": "?state=quarter",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "folded",
+      "shows": "Folded: Pause stays in reach",
+      "at": "?state=folded",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "folded-paused",
+      "shows": "Folded and paused",
+      "at": "?state=folded-paused",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "moments",
+      "shows": "Go to: the moments the game names",
+      "at": "?state=moments",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844",
+        "1440x900"
+      ]
+    },
+    {
+      "name": "end",
+      "shows": "The last rows, with Go to",
+      "at": "?state=normal&end",
+      "sizes": [
+        "844x390"
+      ]
+    },
+    {
+      "name": "long",
+      "shows": "A long German name",
+      "at": "?state=moments&long",
+      "sizes": [
+        "1180x820",
+        "844x390",
+        "390x844"
+      ]
+    }
+  ],
+  "title": "Editor: time while playing",
+  "ticket": 4438,
+  "source": {
+    "url": "https://github.com/aiur-team/open-game-maker/issues/4438"
+  },
+  "date": "2026-12-27",
+  "version": "447b2b0fe58a"
+}

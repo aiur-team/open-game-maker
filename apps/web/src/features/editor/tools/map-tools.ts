@@ -5,7 +5,7 @@ import type { MapPointer } from '../map/MapCanvas';
 import { pagePoint, useOpenMap, type MapPresses } from '../map/open-map';
 import type { Inset } from '../map/opening-view';
 import { useEditorShell, type EditorSize } from '../shell';
-import { DRAG_PX, followed, useStopped, type Drag, type Press } from './press';
+import { crowded, DRAG_PX, followed, useCrowded, useStopped, type By, type Drag, type Press } from './press';
 
 /** A cell is wide enough for a finger, and at most as wide as V2SceneCrypt draws it. */
 const cell = [44, 96] as const;
@@ -17,7 +17,7 @@ const INSET: Record<EditorSize, Inset> = {
 };
 
 /** Gives the tools the presses on the open map. Two fingers move and zoom it as ever, and one where nothing is dragged. */
-export function useMapTools(active: boolean, begin: (at: PagePoint) => Press): void {
+export function useMapTools(active: boolean, begin: (at: PagePoint, by?: By, adds?: boolean) => Press): void {
   const { category, settings, size } = useEditorShell();
   const latest = useRef(begin);
   latest.current = begin;
@@ -28,6 +28,7 @@ export function useMapTools(active: boolean, begin: (at: PagePoint) => Press): v
     press?.cancel();
   };
   useStopped(going, stop);
+  useCrowded(stop);
   /* A category's settings, and one without a canvas, change the game and not the scene. */
   const undoes = category?.canvas !== undefined && settings !== 'category';
   useLayoutEffect(() => {
@@ -35,7 +36,9 @@ export function useMapTools(active: boolean, begin: (at: PagePoint) => Press): v
     const onPage = ({ point }: MapPointer) => pagePoint(useOpenMap.getState().map!, point);
     const presses: MapPresses = {
       onPress(at) {
-        const press = latest.current(onPage(at));
+        /* A second finger, also one that is on a handle: only the map moves. */
+        if (at.by === 'finger' && crowded()) return 'pan';
+        const press = latest.current(onPage(at), at.by, at.adds);
         if (!press.drag && !press.tap) return 'pan';
         going.current = followed(press, onPage(at), DRAG_PX.touch);
         return press.drag ? 'drag' : 'tap';

@@ -124,11 +124,14 @@ test('reviews one asset with its picture and a selection in one window from the 
   await shot('thumbs down with a note');
   await review.getByRole('button', { name: 'Done' }).click();
 
-  for (const name of ['Druid', 'Mage', 'Ranger']) await drawer.getByRole('button', { name: `Select ${name}` }).click();
+  for (const name of ['Druid', 'Mage', 'Ranger'])
+    await drawer.getByRole('checkbox', { name: `Select ${name}` }).click();
   await expect(drawer.locator('.catalogue-licence')).toHaveCount(0);
   const bar = drawer.getByRole('group', { name: 'Asset selection' });
-  await expect(bar.getByRole('button')).toHaveCount(2);
-  await expect(bar.getByRole('button', { name: 'Clear the selection' })).toBeVisible();
+  // The same bar as on every other screen.
+  for (const name of ['Clear', 'Thumbs up on', 'Thumbs down on', 'Add a note to'])
+    await expect(bar.getByRole('button', { name: `${name} the selection` })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Attach to chat' })).toBeVisible();
   await shot('several selected');
 
   await bar.getByRole('button', { name: 'Add a note to the selection' }).click();
@@ -142,7 +145,7 @@ test('reviews one asset with its picture and a selection in one window from the 
   await expect(drawer.getByRole('status', { name: '4 thumbs up, 1 thumbs down, 4 notes' })).toBeVisible();
   await shot('selection in the totals');
 
-  await drawer.getByRole('button', { name: 'Select Engineer' }).click();
+  await drawer.getByRole('checkbox', { name: 'Select Engineer' }).click();
   await bar.getByRole('button', { name: 'Add a note to the selection' }).click();
   await page.getByRole('dialog', { name: '1 selected' }).getByRole('button', { name: 'Done' }).click();
   await expect(drawer).toBeHidden();

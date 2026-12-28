@@ -126,3 +126,19 @@ describe('UI library gate', () => {
     });
   });
 });
+
+describe('UI library gate: Play and Resume', () => {
+  it('fails a button whose visible label is the word Play or Resume, not an aria-label', () => {
+    const word = (tag: string) => `export const A = () => <${tag}>\n  Play\n</${tag}>;\n`;
+    const root = repo({
+      'apps/web/src/a.tsx': `${word('GlassButton')}export const B = () => <GlassButton>Resume</GlassButton>;\n`,
+      'apps/web/src/b.tsx': 'export const C = () => <GlassPlayButton wide label="Play" />;\n',
+      'apps/web/src/ok.tsx':
+        'export const D = () => <GlassButton aria-label="Play"><GlassPlayIcon /></GlassButton>;\nexport const E = () => <b>Play as guest</b>;\n',
+    });
+    const rules = tally(scan(root));
+    expect(rules['apps/web/src/a.tsx']).toEqual({ 'play-word': 2 });
+    expect(rules['apps/web/src/b.tsx']).toEqual({ 'play-word': 1 });
+    expect(rules['apps/web/src/ok.tsx']).toBeUndefined();
+  });
+});

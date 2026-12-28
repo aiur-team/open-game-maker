@@ -26,19 +26,20 @@ const members: Record<string, Membership> = {
   guest: { userId: 'guest', name: 'Sam', role: 'player', playerIndex: 1, connected: true, sessions: ['t'] },
 };
 
-it('draws the invite as a glass orb with an icon, not a text glyph', () => {
+it('draws the invite as a menu row with an icon, not a text glyph', () => {
   const { container } = render(<InviteButton branchId="main" buildId="build" gameId="game" />);
   const invite = screen.getByRole('button', { name: 'Invite' });
-  expect(invite).toHaveClass('ogm-glass-orb');
-  expect(invite.textContent).toBe('');
-  expect(invite.querySelector('.icon svg')).not.toBeNull();
+  expect(invite).toHaveClass('ogm-glass-menu-item');
+  expect(invite).toHaveTextContent(/^Invite$/);
+  expect(invite.querySelector('.mf-tint .icon svg')).not.toBeNull();
   expectOnlyLibraryButtons(container);
 });
 
-it('opens the member list as a glass sheet from a glass orb badge', () => {
+it('opens the member list as a glass sheet from its menu row', () => {
   const { container } = render(<RoomBadge members={members} onEnd={vi.fn()} onKick={vi.fn()} owner />);
   const badge = screen.getByRole('button', { name: '2 room members' });
-  expect(badge).toHaveClass('ogm-glass-orb');
+  expect(badge).toHaveClass('ogm-glass-menu-item');
+  expect(badge).toHaveTextContent('2 in room');
   fireEvent.click(badge);
   expect(screen.getByRole('dialog', { name: 'Room members' })).toHaveClass('ogm-glass-sheet');
   expect(screen.getByRole('button', { name: 'Kick Sam' })).toHaveClass('ogm-glass-button', 'ogm-size-sm');

@@ -39,4 +39,5 @@ uses it. `fixtures/live-builds/` holds the `dist/manifest.json` of each game's
 live build and one bridge handshake per pinned `SDK_PROTOCOL`;
 `test/live-builds.test.ts` fails when the host rejects any of them. To retire a
 field, keep accepting the old form (an explicit `.or()` or a default) until no live or
-pinned build uses it. A fixture changes only when its game's pin moves.
+pinned build uses it. A fixture changes only when its game's pin moves. Leave the
+manifest's `credits` out of it: they name people, and this repository is public.

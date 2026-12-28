@@ -15,6 +15,7 @@ export function frameCapabilities(capabilities: string[]): string[] {
       ...capabilities,
       'haptics',
       'host.textEntry',
+      'textEntry.touch',
       'host.inputModality',
       POINTER_CONTROLS_CAPABILITY,
       TOUCH_CONTROLS_CAPABILITY,

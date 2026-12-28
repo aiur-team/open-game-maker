@@ -7,8 +7,8 @@ description: Load when changing the Open Game Maker web app itself (apps/web): s
 
 ## Source of truth
 
-The screen's board in `docs/design/ux-canvas/project/` (the ticket's `Design:` line) wins over everything below; port
-it by copying its code and pass the full-screen compare ([design-port.md](../gm-core/references/design-port.md)).
+The screen's design in `prototypes/ui/<screen>/`, or its board in `docs/design/ux-canvas/project/` when it has no folder
+(the ticket's `Design:` line), wins over everything below, the older `prototypes/ogm-glass/` included; port it by copying its code and pass the full-screen compare ([design-port.md](../gm-core/references/design-port.md)).
 Open `prototypes/ogm-glass/index.html` (serve the repo root with `python3 -m http.server 8000 --bind 127.0.0.1`, stop it
 when done) and inspect the artboard of the screen you change, at 390×844, 844×390 and desktop. Read
 `docs/design/ogm-glass/README.md` (navigation principles), `tokens.json`, `components.md`, `screens.md` and `glass.css`
@@ -60,7 +60,9 @@ carries it to the canvas and the export. Building from an exported design is [gm
   detail preview.
 - Every asset view is the shared `AssetBrowser` and follows Kevin's 2026-12-21 rules: rows fill the width, never a fixed
   column count (`asset-view-columns`); filter and sort are separate controls with the same choices at every size
-  (`asset-filter-sort`); one control selects a whole album, category or filtered list (`asset-select-all`); colour marks
+  (`asset-filter-sort`); a picture goes into a category or opens an asset, the corner button reviews either, and bulk
+  select turns the corners into checkboxes that work across categories (`asset-open-review-bulk`); in it, one control
+  selects a whole album, category or filtered list (`asset-select-all`); colour marks
   only a chosen thumb (`asset-selection-thumbs`); the rating totals open a list to edit them (`asset-ratings-list`);
   audio without a cover gets a varied gradient design (`asset-audio-art`).
 - Icons in circle buttons are always centred (Kevin, 2026-12-08), by construction: use `GlassOrb` (or a class listed in

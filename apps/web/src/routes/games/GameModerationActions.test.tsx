@@ -12,7 +12,7 @@ import { rememberModerationGame } from './useModerationDirectory';
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'moderator' }, session: { id: 'session' } } }),
 }));
-vi.mock('../../features/commands-inbox/CommandsInbox', () => ({ CommandsInbox: () => null }));
+vi.mock('./RequestButton', () => ({ RequestButton: () => null }));
 vi.mock('../../lib/sound', () => ({ set: vi.fn(), getVolume: () => 1, status: () => 'on', onChange: () => () => {} }));
 
 const game: GameSummary = {
@@ -420,8 +420,8 @@ it.each([
 ])('shows the staff directory published version %s in the selected game Settings', async (publishedVersion, label) => {
   openGames('admin', { ...game, ownerId: 'moderator' }, [], { publishedVersion });
   await openSettings();
-  expect(await screen.findByText('Published version')).toBeVisible();
-  expect(screen.getByText(label)).toBeVisible();
+  const rows = within(await screen.findByRole('group', { name: 'Settings' })); // one list, not a card each
+  expect([rows.getByText('Published version'), rows.getByText(label), rows.getByText('Delist')]).toHaveLength(3);
 
   act(() => setViewAs('moderator', 'creator'));
   expect(screen.queryByText('Published version')).not.toBeInTheDocument();

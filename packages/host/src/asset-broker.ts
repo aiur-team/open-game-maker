@@ -1,12 +1,15 @@
 /** Serve an opaque frame's asset requests using the signed-in app's session. */
 import { artifactBytePath } from './asset-endpoint.js';
-import { frameHashStore, PLAN_PATH, type StoreClaim } from './asset-cas.js';
+import { frameHashStore, PLAN_PATH, type FetchFile, type FrameStore, type StoreClaim } from './asset-cas.js';
+import { createOpening, type ReportBytes } from './asset-opening.js';
 
 const MAX_ACTIVE = 4;
 const MAX_PENDING = 256;
 const MAX_BYTES = 128 * 1024 * 1024;
 const MAX_BUFFERED_BYTES = 256 * 1024 * 1024;
-const IDLE_TIMEOUT_MS = 30_000;
+const IDLE_TIMEOUT_MS = 60_000; // the app's LOAD_SILENCE_MS: a stalled file restarts the frame instead of failing
+/** How often the frame hears how much of a file has arrived. */
+const PROGRESS_MS = 100;
 
 type AssetRequest = { id: string; path: string; limit: number; method: 'GET' | 'HEAD'; range?: string };
 class AssetTooLarge extends Error {}
@@ -50,7 +53,7 @@ function requestPath(path: string): string | null {
 async function boundedBody(
   response: Response,
   reserve: (bytes: number) => void,
-  progress: (receivedBytes?: boolean) => void,
+  progress: ReportBytes,
   aborted: Promise<never>,
   maxBytes: number,
 ): Promise<ArrayBuffer> {
@@ -60,6 +63,7 @@ async function boundedBody(
     throw new AssetTooLarge();
   }
   if (!response.body) return new ArrayBuffer(0);
+  const whole = response.headers.has('content-encoding') ? 0 : length;
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -67,8 +71,8 @@ async function boundedBody(
     while (true) {
       const { done, value } = await Promise.race([reader.read(), aborted]);
       if (done) break;
-      progress(value.byteLength > 0);
       size += value.byteLength;
+      progress(size, whole);
       if (size > maxBytes) throw new AssetTooLarge();
       reserve(value.byteLength);
       chunks.push(value.slice());
@@ -87,7 +91,7 @@ async function boundedBody(
   return output.buffer;
 }
 
-/** A port belongs to one frame and can fetch only the selected build. */
+/** A port belongs to one frame and can fetch only the selected build. The API gives what `files` leaves unanswered. */
 export function serveAssetPort(
   port: MessagePort,
   gameId: string,
@@ -96,13 +100,13 @@ export function serveAssetPort(
     maxAssetBytes?: number;
     maxBufferedBytes?: number;
     idleTimeoutMs?: number;
-    onProgress?: () => void;
+    onProgress?: (opening: number) => void;
     previewTicket?: string;
     liveTicket?: string;
     snapshotId?: string;
     frameBinding?: boolean;
     assetApiUrl?: (path: string) => string;
-  } & { cdnRoot?: string; cdnToken?: () => string | undefined } = {},
+  } & { cdnRoot?: string; files?: FrameStore } = {},
 ): () => void {
   if (!/^[A-Za-z0-9_-]+$/u.test(gameId) || !/^[A-Za-z0-9_-]+$/u.test(buildId)) throw new TypeError('invalid build');
   if (
@@ -140,12 +144,9 @@ export function serveAssetPort(
   const activeRequests = new Map<string, { controller: AbortController; canceled: boolean; waitingAck: boolean }>();
   const acknowledgements = new Map<string, { nonce: string; resolve: () => void }>();
   const controller = new AbortController();
-  const bindingController = new AbortController();
-  controller.signal.addEventListener('abort', () => bindingController.abort(), { once: true });
   const frameId = limits.frameBinding
     ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
     : undefined;
-  const bindingTimer = frameId ? setTimeout(() => bindingController.abort(), idleTimeoutMs) : undefined;
   type FrameBinding = { token: string; refreshAt: number };
   const readBinding = async (response: Response): Promise<FrameBinding | null> => {
     if (response.status !== 200) return null;
@@ -169,10 +170,10 @@ export function serveAssetPort(
       ...(limits.snapshotId !== undefined ? { snapshotId: limits.snapshotId } : {}),
     });
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      if (bindingController.signal.aborted) return null;
+      if (controller.signal.aborted) return null;
       const request = new AbortController();
       const cancel = () => request.abort();
-      bindingController.signal.addEventListener('abort', cancel, { once: true });
+      controller.signal.addEventListener('abort', cancel, { once: true });
       const timer = setTimeout(cancel, Math.max(1, Math.floor(idleTimeoutMs / 2)));
       const stopped = new Promise<never>((_resolve, reject) =>
         request.signal.addEventListener('abort', () => reject(new Error('frame registration stopped')), { once: true }),
@@ -195,22 +196,20 @@ export function serveAssetPort(
         }
         return await Promise.race([readBinding(response), stopped]);
       } catch {
-        if (bindingController.signal.aborted || attempt === 1) return null;
+        if (controller.signal.aborted || attempt === 1) return null;
       } finally {
         clearTimeout(timer);
-        bindingController.signal.removeEventListener('abort', cancel);
+        controller.signal.removeEventListener('abort', cancel);
       }
     }
     return null;
   };
-  let binding = frameId
-    ? Promise.resolve()
-        .then(registerBinding)
-        .finally(() => clearTimeout(bindingTimer))
-    : Promise.resolve(null);
+  let binding = frameId && !limits.files ? Promise.resolve().then(registerBinding) : undefined;
   let renewal: Promise<FrameBinding | null> | undefined;
   const activeBinding = async (force = false): Promise<FrameBinding | null> => {
-    const current = await binding;
+    const current = await (binding ??= registerBinding());
+    // One that failed, for example without a connection, must not stand for the rest of the game.
+    if (!current) binding = undefined;
     if (!current || controller.signal.aborted) return null;
     if (!force && current.refreshAt > performance.now()) return current;
     if (!renewal) {
@@ -240,7 +239,13 @@ export function serveAssetPort(
     }
     return renewal;
   };
+  const bind = async (headers: Headers): Promise<void> => {
+    const current = await activeBinding();
+    if (!current) throw new Error('frame binding unavailable');
+    headers.set('x-ogm-frame-binding', current.token);
+  };
   const fetchAsset = async (path: string, method: string, headers: Headers, signal: AbortSignal, renew = true) => {
+    if (limits.files) await bind(headers);
     const once = () =>
       fetch(prefix + path, { method, credentials: 'include', cache: 'no-store', headers, signal, redirect: 'error' });
     const response = await once();
@@ -251,25 +256,16 @@ export function serveAssetPort(
     headers.set('x-ogm-frame-binding', current.token);
     return once();
   };
-  const scope = { ...limits, gameId, buildId, maxBytes: maxAssetBytes, waiting: queue };
-  const hashStore = frameHashStore(scope, (path, headers, signal) =>
-    fetchAsset(path, 'GET', headers, signal ?? controller.signal, path !== PLAN_PATH),
-  );
+  const fetchFile: FetchFile = (path, headers, signal = controller.signal) =>
+    fetchAsset(path, 'GET', headers, signal, path !== PLAN_PATH);
+  const opening = createOpening(limits.onProgress);
+  if (limits.files?.index) opening.plan(limits.files.index);
+  const scope = { ...limits, gameId, buildId, maxBytes: maxAssetBytes, waiting: queue, onPlan: opening.plan };
+  const hashStore = limits.files ?? frameHashStore(scope, fetchFile);
   let active = 0;
   let admitted = 0;
   let buffered = 0;
   let closed = false;
-  let nextProgressReport = 0;
-  const reportProgress = () => {
-    const now = Date.now();
-    if (now < nextProgressReport) return;
-    nextProgressReport = now + 1_000;
-    try {
-      limits.onProgress?.();
-    } catch {
-      // Progress observers must not change asset delivery.
-    }
-  };
   const send = (data: object, transfer: Transferable[] = []) => {
     if (closed) return;
     try {
@@ -294,13 +290,13 @@ export function serveAssetPort(
         controller.signal.addEventListener('abort', stopRequest, { once: true });
         let timer: ReturnType<typeof setTimeout> | undefined;
         let lastProgress = Date.now();
-        const progress = (receivedBytes = false) => {
+        const progress: ReportBytes = (received = 0, size = 0) => {
           clearTimeout(timer);
           timer = setTimeout(stopRequest, idleTimeoutMs);
-          if (receivedBytes) reportProgress();
-          if (Date.now() - lastProgress >= 10_000) {
+          if (received) opening.report(request.path, received);
+          if (Date.now() - lastProgress >= (received ? PROGRESS_MS : 10_000)) {
             lastProgress = Date.now();
-            send({ type: 'progress', id: request.id });
+            send({ type: 'progress', id: request.id, ...opening.counts(request, received, size) });
           }
         };
         let rejectAbort!: (reason: Error) => void;
@@ -314,13 +310,9 @@ export function serveAssetPort(
         try {
           const headers = new Headers({ 'x-ogm-artifact-request': '1' });
           if (request.range) headers.set('range', request.range);
-          if (frameId) {
-            const current = await Promise.race([activeBinding(), aborted]);
-            if (!current) throw new Error('frame binding unavailable');
-            headers.set('x-ogm-frame-binding', current.token);
-          }
+          if (frameId && !limits.files) await Promise.race([bind(headers), aborted]);
           const found =
-            hashStore && request.method === 'GET'
+            hashStore && (request.method === 'GET' || limits.files)
               ? await Promise.race([hashStore(request, headers, requestController.signal, progress), aborted])
               : {};
           claim = found.claim;
@@ -342,7 +334,7 @@ export function serveAssetPort(
             responseHeaders['x-ogm-transformed-integrity'] = 'invalid';
           if (!response.ok || request.method === 'HEAD') {
             void response.body?.cancel().catch(() => undefined);
-            if (response.ok) reportProgress();
+            if (response.ok) opening.report(request.path);
             const retryAfter = response.headers.get('retry-after');
             send({
               id: request.id,
@@ -366,7 +358,7 @@ export function serveAssetPort(
           );
           if (response.status === 200 && responseHeaders['x-ogm-transformed-integrity'] === 'identity')
             claim?.save(body, response.headers.get('x-ogm-asset-content-type') ?? '');
-          reportProgress();
+          opening.report(request.path, body.byteLength);
           const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
             byte.toString(16).padStart(2, '0'),
           ).join('');

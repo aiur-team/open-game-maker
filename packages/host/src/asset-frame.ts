@@ -27,13 +27,13 @@ export function bindAssetFrame(
     createChannel?: () => MessageChannel;
     startBroker?: typeof serveAssetPort;
     timeoutMs?: number;
-    onProgress?: () => void;
+    onProgress?: (opening: number) => void;
     previewTicket?: string;
     liveTicket?: string;
     snapshotId?: string;
     frameBinding?: boolean;
     assetApiUrl?: (path: string) => string;
-  } & { cdnRoot?: string; cdnToken?: () => string | undefined } = {},
+  } & { cdnRoot?: string } = {},
 ): { proof: string; ready: Promise<boolean>; connected: Promise<boolean>; arm(): void; dispose(): void } {
   if (!/^[A-Za-z0-9_-]+$/u.test(gameId) || !/^[A-Za-z0-9_-]+$/u.test(buildId)) throw new TypeError('invalid build');
   const sandboxed = () => frame.sandbox.contains('allow-scripts') && !frame.sandbox.contains('allow-same-origin');
@@ -70,8 +70,7 @@ export function bindAssetFrame(
       resolveReady(true);
       return;
     }
-    if (!armed) return dispose();
-    if (loaded || !sandboxed() || !frame.contentWindow) return dispose();
+    if (!armed || loaded || !sandboxed() || !frame.contentWindow) return dispose();
     loaded = true;
     try {
       channel = createChannel();

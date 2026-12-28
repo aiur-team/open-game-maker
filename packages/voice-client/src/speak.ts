@@ -37,6 +37,11 @@ export function speak(text: string, options: SpeakOptions = {}): SpeakHandle {
   let cancelled = false;
   let index = 0;
 
+  // WebKit on Linux never finishes a sentence that starts inside the last one's end event, and the call waits for it.
+  const advance = () => {
+    index += 1;
+    setTimeout(next);
+  };
   const next = () => {
     if (cancelled) return;
     const sentence = sentences[index];
@@ -49,15 +54,11 @@ export function speak(text: string, options: SpeakOptions = {}): SpeakHandle {
     const utterance = new SpeechSynthesisUtterance(sentence);
     if (options.lang) utterance.lang = options.lang;
     if (options.rate !== undefined) utterance.rate = options.rate;
-    utterance.onend = () => {
-      index += 1;
-      next();
-    };
+    utterance.onend = advance;
     utterance.onerror = ({ error }) => {
       if (cancelled) return;
       options.onError?.(error);
-      index += 1;
-      next();
+      advance();
     };
     speechSynthesis.speak(utterance);
   };

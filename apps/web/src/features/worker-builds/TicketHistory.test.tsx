@@ -4,8 +4,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TicketConversation } from './TicketConversation';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 
-vi.mock('./CommandReviewCard', () => ({ CommandReviewCard: () => null }));
-
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -22,13 +20,14 @@ const line = (n: number, kind?: 'step') => ({
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
 
 it('shows steps as done steps and loads earlier lines when the reader scrolls to the top', async () => {
-  const fetcher = vi.fn(async (url: RequestInfo | URL) =>
-    json(
+  const fetcher = vi.fn(async (url: RequestInfo | URL) => {
+    if (String(url).includes('/auth/get-session')) return json(null);
+    return json(
       String(url).includes('before=page-1')
         ? { messages: [line(1, 'step'), line(2)], workerUnavailable: false }
         : { messages: [line(3, 'step'), line(4)], older: 'page-1', workerUnavailable: false },
-    ),
-  );
+    );
+  });
   vi.stubGlobal('fetch', fetcher);
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -98,6 +97,20 @@ it('shows a route without ids whole, and starts over for another ticket', () => 
   });
   expect(result.current.messages.map(({ text }) => text)).toEqual(['Message 5']);
   expect(result.current.hasOlder).toBe(true);
+});
+
+it('shows the first page in the render that brings it', () => {
+  const seen: string[] = [];
+  const { rerender } = renderHook(
+    ({ latest }: { latest?: TicketConversationPage }) => {
+      const { messages, hasOlder } = useTicketHistory('/games/game/tickets/12/conversation', latest);
+      seen.push(`${messages.map(({ text }) => text).join()} ${hasOlder}`);
+    },
+    { initialProps: {} },
+  );
+  rerender({ latest: { messages: [line(1), line(2)], older: 'page-1', workerUnavailable: false } });
+  // An empty list in between would say "No messages yet." about a chat that has some.
+  expect(new Set(seen.slice(1))).toEqual(new Set(['Message 1,Message 2 true']));
 });
 
 it('waits before reading an earlier page again after a failed read', async () => {

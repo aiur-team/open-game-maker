@@ -10,6 +10,7 @@ import {
 } from '@ogm/contracts/browser';
 
 import type { DesignBridge, WatcherSync } from './watcher-sync';
+import { missedEnd } from './missed-end';
 import { isRoomRequest } from './room-requests';
 import type { RoomStore, RoomStoreApi } from './room-store';
 
@@ -41,6 +42,7 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
     envelopeSequence += 1;
     bridge.send({ v: 1, id: `room-net-${envelopeSequence}`, t, payload });
   };
+  const missed = missedEnd(sendBridge);
   const warnOnce = (type: 'input' | 'snapshot' | 'event') => {
     if (warned.has(type)) return;
     warned.add(type);
@@ -58,6 +60,7 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
       }
       return;
     }
+    missed.entered(next, previous);
     if (next.role !== undefined && next.role !== previous?.role) sendBridge('net.role', { role: next.role });
     if (next.phase !== undefined && next.phase !== previous?.phase) {
       sendBridge('phase', { phase: next.phase });
@@ -103,6 +106,7 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
     }
   });
   const removeNetMessages = client.subscribeNet?.((message) => {
+    missed.heard(message);
     switch (message.t) {
       case 'net.start.cancel':
       case 'net.epoch.end':
@@ -116,11 +120,7 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
       case 'net.checksum':
       case 'net.timing':
       case 'net.recovery':
-      case 'net.recovery.request': {
-        const { t, ...payload } = message;
-        sendBridge(t, payload);
-        return;
-      }
+      case 'net.recovery.request':
       case 'net.event': {
         const { t, ...payload } = message;
         sendBridge(t, payload);

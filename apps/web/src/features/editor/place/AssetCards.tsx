@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 
 import { CatalogueIcon, CatalogueSearch, GlassBoardButton } from '../../../components/glass';
-import { CatalogueTileImage } from '../../../components/glass/Catalogue';
 import '../../../components/glass/glass-editor-place.css';
+import { CardPicture } from '../cards/CardPicture';
 import { useOpenMap } from '../map/open-map';
 import { EditorIcon, PanelChips, PanelTools, useEditorShell, type EditorPanelProps } from '../shell';
 import { useApprovedAssets, useItemPictures } from './approved-assets';
@@ -12,6 +12,9 @@ import { MoreAssets } from './MoreAssets';
 import { usePlacing } from './placing';
 import { usePlaceTarget } from './target';
 import { useCardDrag } from './use-card-drag';
+
+/** The list may be scrolled down, and stays where it is when something comes in above. */
+const show = (notice: HTMLElement | null) => notice?.scrollIntoView?.({ block: 'nearest' });
 
 /**
  * The cards of one chip (V2CellarArena, V2PlaceDrag): the game's own items, its approved assets, and the way to the rest
@@ -25,7 +28,7 @@ export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>
   const [search, setSearch] = useState<string>();
   const words = useSettled(search?.trim() ?? '');
   const approved = useApprovedAssets(gameId, subcategory.catalogue, words);
-  const pictures = useItemPictures(subcategory.items);
+  const pictures = useItemPictures(gameId, subcategory.items);
   const cards = usePlaceCards(category, subcategory, pictures, approved.assets, words);
   const picked = target?.card;
 
@@ -57,6 +60,16 @@ export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>
       {target?.error ? (
         <div className="set">
           <p role="alert">{target.error}</p>
+        </div>
+      ) : null}
+      {target?.openScenes ? (
+        <div ref={show} className="set">
+          <p role="alert">
+            Open a scene first.{' '}
+            <GlassBoardButton className="gb" onClick={target.openScenes}>
+              Open scenes
+            </GlassBoardButton>
+          </p>
         </div>
       ) : null}
       <div ref={drag.cards} className={size === 'desktop' ? 'tiles grid3' : 'tiles tray'}>
@@ -133,8 +146,6 @@ function AssetCard({
   onPress(event: PointerEvent): void;
   onClick(event: MouseEvent): void;
 }) {
-  const { image, imageMode } = attachment;
-  const [broken, setBroken] = useState<string>();
   return (
     <div className="ab-cell">
       <GlassBoardButton
@@ -145,20 +156,7 @@ function AssetCard({
         onPointerDown={onPress}
         onClick={onClick}
       >
-        <span className="im">
-          {image && image !== broken ? (
-            <CatalogueTileImage
-              key={image}
-              src={image}
-              className={imageMode === 'pixel' ? 'px' : 'mdl'}
-              onError={() => setBroken(image)}
-            />
-          ) : (
-            <span className="more">
-              <EditorIcon name={icon} size={28} />
-            </span>
-          )}
-        </span>
+        <CardPicture image={attachment.image} imageMode={attachment.imageMode} icon={icon} />
         <span className="nm">{label}</span>
       </GlassBoardButton>
     </div>

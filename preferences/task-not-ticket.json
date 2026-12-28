@@ -1,0 +1,15 @@
+{
+  "id": "task-not-ticket",
+  "date": "2026-12-22",
+  "quote": "rename Ticket -> Task anywhere mentioned",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7933650007",
+  "scope": "role:ui",
+  "topic": "task-not-ticket",
+  "value": "say-task-never-ticket-in-visible-text",
+  "owner_ticket": 2956,
+  "check": {
+    "kind": "review-only",
+    "reason": "Whether a word is visible to people or is a code name, an agent instruction or a GitHub term needs reading; review labels, tabs, messages and accessible names on every screen."
+  },
+  "status": "active"
+}

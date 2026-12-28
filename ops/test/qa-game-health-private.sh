@@ -150,11 +150,17 @@ health
 assert_eq 1 "$rc" 'a private game that an invited player cannot open fails the run'
 sql "delete from game_access;"
 
+# A private game that never had a build is still being made. A request for it by name says so instead of ending in an
+# error, which would keep an activation's check in the queue for good.
+sql "insert into games values ('g_unbuilt', 'unbuilt', 'u_kevin', 'private', 0, null, 'released', null);"
 deploy
-health --game leftover
-assert_eq 0 "$rc" 'a request for a test game ends'
-assert_grep 'test game: health check skipped' "$scratch/out"
-assert_eq '' "$(cat "$CALLS" "$OGM_QA_ATTENTION")" 'a test game is not opened or reported'
+health
+assert_eq 0 "$rc" 'a private game without a build does not fail a deploy'
+assert_not_grep 'unbuilt' "$scratch/out"
+deploy
+health --game unbuilt
+assert_eq 1 "$rc" 'a request for a private game without a build is answered'
+sql "delete from games where id = 'g_unbuilt';"
 
 # Its owner can make a game private while the player's browser is on its way.
 deploy

@@ -1,3 +1,4 @@
+import { withDeadline } from '../../lib/api/deadline';
 import { awakeInterval, onAwakeChange } from '../../lib/awake';
 import type { Lease, LeaseResult } from './api';
 
@@ -6,7 +7,7 @@ const INITIAL_ACQUIRE_RETRY_MS = 250;
 
 type LeaseApi = {
   acquire(): Promise<LeaseResult>;
-  heartbeat(token: number): Promise<LeaseResult>;
+  heartbeat(token: number, signal: AbortSignal): Promise<LeaseResult>;
   release(token: number): Promise<LeaseResult>;
 };
 
@@ -22,7 +23,7 @@ export class LeaseController {
   private lease: Lease | undefined;
   private stopTimer: (() => void) | undefined;
   private stopped = true;
-  private heartbeatInFlight = false;
+  private beating: Promise<LeaseResult | undefined> | undefined;
   private generation = 0;
 
   constructor(private readonly options: LeaseControllerOptions) {}
@@ -71,7 +72,7 @@ export class LeaseController {
 
   /* No heartbeats while the tab sleeps; one at once on wake takes the lease back if nobody else has it. */
   private startHeartbeats(): () => void {
-    const beat = () => void this.heartbeat();
+    const beat = () => void this.renew();
     const stopInterval = awakeInterval(beat, this.options.heartbeatMs ?? 15_000);
     const stopWake = onAwakeChange((awake) => {
       if (awake) beat();
@@ -87,25 +88,38 @@ export class LeaseController {
     this.stopTimer = undefined;
   }
 
-  private async heartbeat(): Promise<void> {
+  /** Asks for the lease again now. Nothing when it has ended. */
+  renew(): Promise<LeaseResult | undefined> {
+    this.beating ??= this.heartbeat().finally(() => (this.beating = undefined));
+    return this.beating;
+  }
+
+  private async heartbeat(): Promise<LeaseResult | undefined> {
     const token = this.lease?.token;
-    if (this.stopped || token === undefined || this.heartbeatInFlight) return;
-    this.heartbeatInFlight = true;
+    if (this.stopped || token === undefined) return;
+    const result = await this.beat(token);
+    if (result.ok) {
+      this.lease = result.lease;
+      this.options.onRecovered?.();
+      return result;
+    }
+    this.report(result);
+    if (result.kind === 'lease-lost') {
+      this.stopped = true;
+      this.lease = undefined;
+      this.clearHeartbeats();
+    }
+    return result;
+  }
+
+  /** On a connection that died without a word, a request can hang for minutes, and the lease would run out. */
+  private async beat(token: number): Promise<LeaseResult> {
     try {
-      const result = await this.options.api.heartbeat(token);
-      if (result.ok) {
-        this.lease = result.lease;
-        this.options.onRecovered?.();
-        return;
-      }
-      this.report(result);
-      if (result.kind === 'lease-lost') {
-        this.stopped = true;
-        this.lease = undefined;
-        this.clearHeartbeats();
-      }
-    } finally {
-      this.heartbeatInFlight = false;
+      const result = await withDeadline(undefined, (signal) => this.options.api.heartbeat(token, signal));
+      if (result.ok && result.lease?.token !== token) throw new Error('Not an answer of the lease API');
+      return result;
+    } catch (error) {
+      return { ok: false, kind: 'retryable', message: error instanceof Error ? error.message : 'network error' };
     }
   }
 

@@ -1,18 +1,22 @@
 import { Component, type ReactNode } from 'react';
-import { useLocation, useParams } from 'react-router';
+import { isRouteErrorResponse, useLocation, useParams, useRouteError } from 'react-router';
 
-import { GlassButton } from '../components/glass/Glass';
 import { captureError } from '../features/bug-report';
+import { route as notFound } from '../routes/not-found/route';
+import { DeadEnd } from '../routes/play/DeadEnd';
+import { StudioBackdrop } from './StudioChrome';
 
 type BoundaryProps = {
   children: ReactNode;
   context: { route: string; gameId?: string };
+  /** The history entry on screen. */
+  entry: string;
 };
 
 type BoundaryState = { crashed: boolean };
 
-/** Resources opens over a game's editor (`routes/game/GameResources`), which stays as it was behind it. */
-const screenOf = (pathname: string) => pathname.replace(/^(\/g\/[^/]+)\/resources$/u, '$1');
+/** Resources and the game's assets open over its editor (`routes/game`), which stays as it was behind them. */
+const screenOf = (pathname: string) => pathname.replace(/^(\/g\/[^/]+)\/(?:resources|assets(?:\/scope)?)$/u, '$1');
 
 export function ScreenErrorBoundary({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -24,6 +28,7 @@ export function ScreenErrorBoundary({ children }: { children: ReactNode }) {
     <Boundary
       key={`${screenOf(location.pathname)}:${location.pathname === '/all' ? '' : (gameId ?? '')}`}
       context={{ route: location.pathname, gameId }}
+      entry={location.key}
     >
       {children}
     </Boundary>
@@ -37,11 +42,9 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
     return { crashed: true };
   }
 
-  componentDidUpdate(previous: BoundaryProps): void {
-    const { route, gameId } = previous.context;
-    if (this.state.crashed && (route !== this.props.context.route || gameId !== this.props.context.gameId)) {
-      this.setState({ crashed: false });
-    }
+  /* Navigating away from a crash gives the screen another go, so "Your games" also works on the Games screen. */
+  componentDidUpdate(previous: BoundaryProps, { crashed }: BoundaryState): void {
+    if (crashed && previous.entry !== this.props.entry) this.setState({ crashed: false });
   }
 
   componentDidCatch(error: Error): void {
@@ -49,16 +52,23 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
   }
 
   render() {
-    if (this.state.crashed) {
-      return (
-        <div className="screen-error" role="alert">
-          <GlassButton tone="go" size="lg" onClick={() => this.setState({ crashed: false })}>
-            Try again
-          </GlassButton>
-        </div>
-      );
-    }
-
+    if (this.state.crashed) return <Crashed onRetry={() => this.setState({ crashed: false })} />;
     return this.props.children;
   }
+}
+
+function Crashed({ onRetry }: { onRetry(): void }) {
+  return <DeadEnd onRetry={onRetry}>Something went wrong.</DeadEnd>;
+}
+
+/** A crash no boundary above caught: a bare screen, or the app chrome itself, so none of the chrome is here (#3652). */
+export function RouteCrash() {
+  // The router's own 404, for an address the catch-all route can't match: one with a line break in it.
+  const unknown = isRouteErrorResponse(useRouteError());
+  return (
+    <div className="app-chrome">
+      <StudioBackdrop />
+      <main>{unknown ? notFound.element : <Crashed onRetry={() => window.location.reload()} />}</main>
+    </div>
+  );
 }

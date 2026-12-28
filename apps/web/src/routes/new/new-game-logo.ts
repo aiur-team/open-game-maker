@@ -1,8 +1,18 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef } from 'react';
 import { useQueries, type UseQueryOptions } from '@tanstack/react-query';
 
+import { ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
-import { inFlight, logoBatch, logoTurnError, needsFreshSignIn, type LogoBatch, type LogoImage } from './logo-response';
+import {
+  inFlight,
+  logoBatch,
+  logoTurnError,
+  needsFreshSignIn,
+  PhotoLost,
+  type LogoBatch,
+  type LogoImage,
+} from './logo-response';
+import { newDefaultRequest, useLogoThread, type ImageChoice, type Request } from './logo-thread';
 
 export { logoImage, type LogoImage } from './logo-response';
 
@@ -11,32 +21,12 @@ export type LogoLook = { lookId?: string; vibe?: string; kind?: 'logo' | 'backgr
 export type LogoContext = Partial<Record<'genre' | 'world' | 'players' | 'sound', string>> & {
   assets?: { id: string; name: string }[];
 };
-type ImageChoice = { requestId: string; index: number };
 type LogoFallback = {
   fallbackRequestId?: string;
   fallbackRequestIds?: string[];
   background?: string;
 };
 export type LogoSelection = ({ requestId: string; index?: number } | { requestKey: string }) & LogoFallback;
-type Request = {
-  id: number;
-  requestKey: string;
-  messages: string[];
-  text?: string;
-  image?: LogoImage;
-  /** The image on screen when this message was sent, which it edits, and a background's logo layer. */
-  base?: ImageChoice;
-  logo?: ImageChoice;
-  refresh?: boolean;
-};
-/** A tapped thumbnail shows until a newer image arrives (`ready` counts the finished images when it was tapped). */
-type Pick = ImageChoice & { explicit: boolean; ready?: number };
-type Thread = {
-  key: string;
-  requests: Request[];
-  pick?: Pick;
-  confirmed?: { turnId: number; index?: number; fallbackRequestIds: string[] };
-};
 
 export const LOGO_MESSAGE_LIMIT = 500;
 const LOGO_FALLBACK_LIMIT = 6;
@@ -64,6 +54,19 @@ function postLogoRequest(title: string, look: LogoLook, request: Request, signal
   });
 }
 
+const readLogoRequest = (id: string, signal: AbortSignal) =>
+  logoBatch(`/new-game/logos/${encodeURIComponent(id)}`, { signal });
+
+/** Sent again without its photo, a message would make another image, so only what the service already has counts. */
+async function sendLogoRequest(title: string, look: LogoLook, request: Request, signal: AbortSignal) {
+  if (!request.photoDropped) return postLogoRequest(title, look, request, signal);
+  try {
+    return await readLogoRequest(request.requestKey, signal);
+  } catch (error) {
+    throw error instanceof ApiError && error.status === 404 ? new PhotoLost() : error;
+  }
+}
+
 async function queueLogoForFinish(
   title: string,
   look: LogoLook,
@@ -73,31 +76,23 @@ async function queueLogoForFinish(
 ): Promise<LogoSelection> {
   try {
     const { id, status } = await withDeadline(AbortSignal.timeout(2500), (signal) =>
-      postLogoRequest(title, look, request, signal),
+      sendLogoRequest(title, look, request, signal),
     );
     if (status === 'failed') onFailed?.();
     return { requestId: id, ...(status === 'ready' ? {} : fallback) };
-  } catch {
+  } catch (error) {
+    // Nothing was made of a message whose photo is gone, so an earlier image stands in, or the caller makes one.
+    if (error instanceof PhotoLost && !Object.keys(fallback).length) throw error;
     // Game creation can still link a request the server reserved before the connection was lost.
     return { requestKey: request.requestKey, ...fallback };
   }
-}
-
-function newThread(key: string): Thread {
-  return { key, requests: [newDefaultRequest()] };
-}
-
-function newDefaultRequest(): Request {
-  return { id: 0, requestKey: crypto.randomUUID(), messages: [] };
 }
 
 export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) {
   const wizard = useId();
   const key = JSON.stringify([title, look.lookId, look.vibe]);
   const finishDefaults = useRef(new Map<string, Request>());
-  const [saved, setThread] = useState(() => newThread(key));
-  const thread = saved.key === key ? saved : newThread(key);
-  if (saved !== thread) setThread(thread);
+  const [thread, setThread] = useLogoThread(look.kind ?? 'logo', key);
   const post = useQueries<[LogoBatch, Error][]>({
     queries: thread.requests.map((request): UseQueryOptions<LogoBatch> => ({
       queryKey: ['new-game-logos', wizard, key, request.id, request.requestKey],
@@ -107,17 +102,14 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       retry: false,
       refetchOnWindowFocus: (query) => needsFreshSignIn(query.state.error),
       queryFn: ({ signal }) =>
-        withDeadline(signal, (requestSignal) => postLogoRequest(title, look, request, requestSignal)),
+        withDeadline(signal, (requestSignal) => sendLogoRequest(title, look, request, requestSignal)),
     })),
   });
   const progress = useQueries<[LogoBatch, Error][]>({
     queries: post.map(({ data: batch }, position): UseQueryOptions<LogoBatch> => ({
       queryKey: ['new-game-logo-progress', wizard, key, position, batch?.id],
       enabled: enabled && batch?.status === 'pending',
-      queryFn: ({ signal }) =>
-        withDeadline(signal, (requestSignal) =>
-          logoBatch(`/new-game/logos/${encodeURIComponent(batch!.id)}`, { signal: requestSignal }),
-        ),
+      queryFn: ({ signal }) => withDeadline(signal, (requestSignal) => readLogoRequest(batch!.id, requestSignal)),
       refetchInterval: (query) =>
         query.state.data?.status === 'pending' && !needsFreshSignIn(query.state.error) ? 1500 : false,
       refetchOnWindowFocus: (query) => needsFreshSignIn(query.state.error),
@@ -220,17 +212,21 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
         },
       }));
     },
-    finishSelection: (agreedTitle: string): Promise<LogoSelection> => {
+    finishSelection: async (agreedTitle: string): Promise<LogoSelection> => {
       if (agreedTitle === title) {
         if (confirmedBatch && (confirmedBatch.status !== 'failed' || fallbackRequestIds.length > 0)) {
-          return Promise.resolve({
+          return {
             requestId: confirmedBatch.id,
             ...(thread.confirmed?.index !== undefined ? { index: thread.confirmed.index } : {}),
             ...fallback,
-          });
+          };
         }
         if (confirmedRequest && !confirmedBatch) {
-          return queueLogoForFinish(title, look, confirmedRequest, fallback);
+          try {
+            return await queueLogoForFinish(title, look, confirmedRequest, fallback);
+          } catch {
+            // Its photo is gone: the words alone make a logo below, under a key of its own.
+          }
         }
       }
       // Regenerate the lettering for a title agreed in Talk, keeping the confirmed art direction.

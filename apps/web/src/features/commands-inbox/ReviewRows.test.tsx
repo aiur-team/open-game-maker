@@ -209,7 +209,7 @@ describe('ReviewRows', () => {
   });
 });
 
-it('carries the checkbox and note with a text-only needs-work verdict', () => {
+it('carries the another-round toggle and note with a text-only needs-work verdict', () => {
   const answer = vi.fn();
   render(
     <CommandOptions
@@ -218,12 +218,12 @@ it('carries the checkbox and note with a text-only needs-work verdict', () => {
       onAnswer={answer}
     />,
   );
-  expect(screen.getByRole('checkbox', { name: 'Re-review' })).not.toBeChecked();
-  expect(screen.getByLabelText('Note (optional)').closest('.ogm-glass-note-field')).toContainElement(
-    screen.getByRole('checkbox', { name: 'Re-review' }),
-  );
+  const again = screen.getByRole('button', { name: 'Ask for another round' });
+  expect(again).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByLabelText('Note (optional)').closest('.ogm-glass-note-field')).toContainElement(again);
   expect(screen.getByRole('button', { name: 'Needs changes' })).toHaveClass('ogm-choice-picture');
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Re-review' }));
+  fireEvent.click(again);
+  expect(again).toHaveAttribute('aria-pressed', 'true');
   fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'More contrast' } });
   fireEvent.click(screen.getByRole('button', { name: 'Needs changes' }));
   expect(answer).toHaveBeenCalledWith('needs_work', {
@@ -296,7 +296,7 @@ it.each([false, true])('carries an approval note with re-review %s', (checked) =
     />,
   );
   fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: 'Adjust the color' } });
-  if (checked) fireEvent.click(screen.getByRole('checkbox', { name: 'Re-review' }));
+  if (checked) fireEvent.click(screen.getByRole('button', { name: 'Ask for another round' }));
   fireEvent.click(screen.getByRole('button', { name: 'Looks right' }));
   expect(answer).toHaveBeenCalledWith('approved', {
     likes: ['approved'],
@@ -320,7 +320,7 @@ it('carries a checked re-review even when an approval has no note', () => {
       onAnswer={answer}
     />,
   );
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Re-review' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ask for another round' }));
   fireEvent.click(screen.getByRole('button', { name: 'Looks right' }));
   expect(answer).toHaveBeenCalledWith('approved', { likes: ['approved'], dislikes: [], reReview: true });
 });

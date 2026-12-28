@@ -9,7 +9,7 @@ import {
 } from '@ogm/contracts/browser';
 import { actionIcon, actionLabel } from '@ogm/contracts/touch-icons';
 
-import { BASE, type Design, type DesignControl, type Frame, type Zone } from './design-model';
+import { BASE, baseSize, type Design, type DesignControl, type Frame, type Zone } from './design-model';
 
 type Inputs = GameManifest['inputs'];
 type ControlSet = NonNullable<Inputs['controls']>[string];
@@ -46,8 +46,8 @@ export function layoutFromDesign(design: Design, source: string, inputs: Inputs)
   const [first, second] = sticks;
   const declared = (action: string) => own?.buttons.find((button) => button.action === action);
   const set: ControlSet = {
-    layout: second ? 'two-stick' : first ? 'stick' : 'tap',
-    ...(first && { stick: first.action, stickMode: first.float ? 'floating' : 'fixed' }),
+    layout: second ? 'two-stick' : first?.dpad ? 'dpad' : first ? 'stick' : 'tap',
+    ...(first && { stick: first.action, ...(!first.dpad && { stickMode: first.float ? 'floating' : 'fixed' }) }),
     ...(second && {
       secondStick: second.action,
       secondStickMode: second.float ? 'floating' : 'fixed',
@@ -104,6 +104,7 @@ export function savedDesign(layout: ControllerLayout | undefined): { design: Des
 export type DrawnControl = {
   type: DesignControl['type'];
   action: string;
+  dpad?: boolean;
   icon?: string;
   /** Centre and diameter in pixels from the layer's top left. */
   x: number;
@@ -130,7 +131,8 @@ export function designFromDrawn(drawn: DrawnControl[], frame: Frame, keep: boole
     return {
       id: `c${index + 1}`,
       type: control.type,
-      size: Math.round(between((control.width / BASE[control.type]) * 100, 60, 160) / 5) * 5,
+      ...(control.dpad && { dpad: true }),
+      size: Math.round(between((control.width / baseSize(control)) * 100, 60, 160) / 5) * 5,
       x: fraction(control.x, frame.width),
       y: fraction(control.y, frame.height),
       ...(keep && { action: control.action }),
@@ -146,12 +148,11 @@ export function designFromDrawn(drawn: DrawnControl[], frame: Frame, keep: boole
  * overlay is drawn once off screen and measured, so the editor starts from exactly what play shows.
  */
 /**
- * Whether the designer can draw this game's gameplay controls: a pointer set or a D-pad has no place in a design of
- * sticks and buttons, so saving one would replace the game's own touch input.
+ * Whether the designer can draw this game's gameplay controls: a pointer set has no place in a design of sticks and
+ * buttons, so saving one would replace the game's own touch input.
  */
 export function designerFits(inputs: Inputs): boolean {
-  const gameplay = inputs.controls?.gameplay;
-  return gameplay?.kind !== 'pointer' && gameplay?.layout !== 'dpad';
+  return inputs.controls?.gameplay?.kind !== 'pointer';
 }
 
 export function designFromHost(
@@ -203,6 +204,7 @@ export function designFromHost(
       drawn.push({
         type,
         action,
+        ...(child.dataset.dpad !== undefined && { dpad: true }),
         icon: child.querySelector<HTMLElement>('[data-icon]')?.dataset.icon,
         x: box.left - origin.left + box.width / 2,
         y: box.top - origin.top + box.height / 2,

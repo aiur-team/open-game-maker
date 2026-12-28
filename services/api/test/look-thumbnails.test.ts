@@ -51,7 +51,8 @@ describe('approved look thumbnails', () => {
     ] as const;
     for (const [id, file] of approved) writeFileSync(join(root, cardFolder, file), id);
     const app = appWith(root);
-    const families = (await (await app.request(`${prefix}/style-families`)).json()) as {
+    const response = await app.request(`${prefix}/style-families`, { headers: asUser(CREATOR.userId) });
+    const families = (await response.json()) as {
       id: string;
       label: string;
       packs: unknown[];

@@ -15,6 +15,7 @@ import { withDeadline } from '../../lib/api/deadline';
 import { useSession } from '../../lib/api/session';
 import { applyViewAs, useViewAs } from '../../lib/api/view-as';
 import { adminAccountChanged, isTransientAdminError } from './AdminError';
+import { useCheckStands } from './last-answer';
 import type {
   AdminAllowedUser,
   AdminBudget,
@@ -58,7 +59,9 @@ export async function adminRequest<T>(path: string, init?: ApiInit): Promise<T> 
       reauthenticate: init?.reauthenticate ?? Boolean(init?.method && init.method.toUpperCase() !== 'GET'),
     });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 403) {
+    // A refused `/me` must not ask for itself: every refusal would start the next request, without a pause or an end, and
+    // no screen would ever hear of it.
+    if (error instanceof ApiError && error.status === 403 && path !== '/me') {
       void queryClient.invalidateQueries({ queryKey: adminKeys.me() });
     }
     throw error;
@@ -121,10 +124,11 @@ export function useAdminMe(enabled = true) {
     window.addEventListener('ogm:access-state', onAccessState);
     return () => window.removeEventListener('ogm:access-state', onAccessState);
   }, [client, enabled, userId, sessionId]);
-  return {
-    ...query,
-    attested: Boolean(userId && query.isFetchedAfterMount && !query.isError && query.data?.user.id === userId),
-  };
+  const answered = Boolean(userId && query.isFetchedAfterMount && query.isSuccess && query.data.user.id === userId);
+  // A check without an answer leaves the role as it was, so an open chat keeps its text and its call (#3825). Only
+  // `error` still names the gap.
+  const attested = useCheckStands(JSON.stringify([userId, sessionId]), query, answered);
+  return { ...query, isError: query.isError && !attested, attested };
 }
 
 /* A stalled page can spend the whole request deadline, so one transient failure must not strand the screen. */

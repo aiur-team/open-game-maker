@@ -5,6 +5,10 @@ export type Toast = {
   id: number;
   text: string;
   play?: { gameId: string; title: string };
+  /** It leaves with what it says, not by itself. */
+  stays?: boolean;
+  /** Buttons that each take the toast away and do one thing. */
+  choices?: Array<{ label: string; choose(): void }>;
 };
 export type AssetUpdate = { noticeId: string; text: string; storeUrl: string };
 export const ASSET_UPDATES_READ = 'ogm:asset-updates-read';
@@ -39,7 +43,21 @@ export const setDenied = (denied: boolean) => write({ denied });
 export function pushToast(text: string, play?: Toast['play']): void {
   const { toasts } = read();
   if (play && toasts.some((toast) => toast.play?.gameId === play.gameId)) return;
+  // The same words never stack: a repeat while the first is still showing adds nothing.
+  if (!play && toasts.some((toast) => !toast.play && toast.text === text)) return;
   write({ toasts: [...toasts, { id: nextId++, text, ...(play && { play }) }] });
+}
+/** Shows a toast for as long as it is true. Call the result to take it away. */
+export function holdToast(text: string): () => void {
+  const id = nextId++;
+  write({ toasts: [...read().toasts, { id, text, stays: true }] });
+  return () => dismissToast(id);
+}
+/** Stays until the player picks one of `choices`. Call the result to take it away. */
+export function askToast(text: string, choices: NonNullable<Toast['choices']>): () => void {
+  const id = nextId++;
+  write({ toasts: [...read().toasts, { id, text, stays: true, choices }] });
+  return () => dismissToast(id);
 }
 export function dismissToast(id: number): void {
   write({ toasts: read().toasts.filter((t) => t.id !== id) });

@@ -1,3 +1,4 @@
+import type { AssetBrowserItem } from '../../components/glass/asset-browser/types';
 import { api, type ApiInit } from '../../lib/api/client';
 
 // "Useful for a game" (#1524): the creator's note about a catalogue asset reaches the game's agent through the
@@ -7,13 +8,13 @@ import { api, type ApiInit } from '../../lib/api/client';
 type Request = <T>(path: string, init?: ApiInit) => Promise<T>;
 type Worker = { ticket: string; running?: boolean };
 
-export type FlaggedAsset = { id: string; title: string; pack: string };
+type FlaggedAsset = Pick<AssetBrowserItem, 'id' | 'name' | 'pack'>;
 export type FlagDelivery = { via: 'ticket'; ticket: string } | { via: 'executor' };
 
 export function flagText(asset: FlaggedAsset, game: string, note: string, origin: string): string {
   const link = `${origin}/all/catalogue/asset/${encodeURIComponent(asset.id)}`;
   return [
-    `Useful for ${game}: ${asset.title} (${asset.pack})`,
+    `Useful for ${game}: ${asset.name} (${asset.pack})`,
     `Asset id: ${asset.id}`,
     `Preview: ${link}`,
     '',

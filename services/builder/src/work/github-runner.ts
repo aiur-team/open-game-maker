@@ -1,6 +1,7 @@
 import { request as octokitRequest } from '@octokit/request';
 import type { WorkEventKind, WorkFacts, WorkLogEntry, WorkReceipt, WorkRef, WorkRunner } from '@ogm/contracts';
 
+import { closeAsNotPlanned } from '../github/close-issue.js';
 import { OutcomeUnknownError, type GitHubRequest, type GitHubResponse, type IssuesClient } from '../github/issues.js';
 import type { WorkEvent } from './events.js';
 import type { WorkEventLog } from './events.js';
@@ -51,6 +52,8 @@ function issueView(data: unknown): IssueView {
   return {
     state: issue.state === 'closed' ? 'closed' : 'open',
     stateReason: typeof issue.state_reason === 'string' ? issue.state_reason : null,
+    ...(typeof issue.closed_at === 'string' ? { closedAt: issue.closed_at } : {}),
+    ...(typeof issue.title === 'string' ? { title: issue.title } : {}),
     labels: labelNames(issue.labels),
     updatedAt: typeof issue.updated_at === 'string' ? issue.updated_at : new Date(0).toISOString(),
     openBlockers: Number(record(issue.issue_dependencies_summary).blocked_by) || 0,
@@ -91,15 +94,6 @@ async function commentOnce(request: GitHubRequest, ref: WorkRef, body: string, m
     ...split(ref),
     issue_number: ref.issue,
     body: `${body}\n\n${marker}`,
-  });
-}
-
-async function closeAsNotPlanned(request: GitHubRequest, ref: WorkRef): Promise<void> {
-  await request('PATCH /repos/{owner}/{repo}/issues/{issue_number}', {
-    ...split(ref),
-    issue_number: ref.issue,
-    state: 'closed',
-    state_reason: 'not_planned',
   });
 }
 
@@ -200,7 +194,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
           if (view.state === 'closed') return false;
           await commentOnce(deps.request, ref, reason, messageMarker(`cancel-${key}`));
           await deps.issues.setStateLabel(ref.repo, ref.issue, 'cancelled', 'agent');
-          await closeAsNotPlanned(deps.request, ref);
+          await closeAsNotPlanned(deps.request, ref.repo, ref.issue);
           // After the close, so the launcher cannot start the ticket again.
           await deps.stopWorker?.(ref);
           return true;
@@ -225,7 +219,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
       const facts = open.state === 'open' ? open : workFacts(view, await linkedPr(deps.request, ref));
       const etag = response.headers.etag;
       if (typeof etag === 'string') cache.set(id, { etag, facts });
-      await track(deps.events, ref, facts, deps.workerStartedAt);
+      await track(deps.events, ref, facts, deps.workerStartedAt, view.closedAt);
       return facts;
     },
   };

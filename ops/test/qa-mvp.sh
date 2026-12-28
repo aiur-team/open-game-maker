@@ -40,6 +40,7 @@ case $* in
   *blobs*) printf "blobs player/iphone: check incomplete\n"; exit 2 ;;
   *goblin-cellar*) printf "P0 game health failed: goblin-cellar admin/iphone: HTTP 401 https://host.tailnet.test:8444/api/v1/me; frame wss://host.tailnet.test:8443/x; dns node.tail0.ts.net\n"; exit 1 ;;
 esac'
+fake "$OGM_QA_MVP_BIN/ogm-qa-blobs-online.ts" 'printf "online %s\n" "$*" >> "$OGM_TEST_CALLS"; printf "machine too slow\n"; exit 75'
 fake "$scratch/gm" '
 printf "gm %s\n" "$*" >> "$OGM_TEST_CALLS"
 [[ ${OGM_QA_BROWSER_CACHE:-} == 1 ]] || exit 64
@@ -60,6 +61,7 @@ fake "$OGM_QA_MVP_BIN/ogm-qa-review-hook" '
 printf "hook %s\n" "$*" >> "$OGM_TEST_CALLS"
 [[ $3 == --preview && $4 == --repo && -z ${OGM_QA_ALLOW_PUBLIC:-} && $OGM_QA_APP_ORIGIN == https://host.tailnet.test:8444 ]] || exit 64
 printf "exit=0 qa-phone-performance\nexit=1 qa-paid-apis\nexit=0 qa-app-routes\nexit=0 qa-test-games\n"
+printf "unchecked qa-executor-notify: the aiur service is not running\n"
 if git -C "$5" diff --name-only "$1" "$2" -- services/api/src/review-rounds | grep -q .; then
     printf "exit=0 qa-review-creator-e2e\n"
 else
@@ -92,19 +94,25 @@ assert_grep 'skip qa-phone-performance: preview superseded' "$OGM_QA_ROOT/mvp/${
 if "$mvp" "$sha" --repo "$checkout" > "$scratch/run.out"; then fail 'failed and unchecked items must not exit 0'; fi
 report=$OGM_QA_ROOT/mvp/${sha:0:12}/report.md
 for line in '- pass session' '- unchecked catalogue: qa catalogue-check: deployment identity unavailable' '- unchecked blobs' '- fail goblin-cellar' '- pass chat-executor' \
-  '- pass chat-editor' '- unchecked chat-ticket: set OGM_QA_MVP_CHAT_TICKET' '- pass voice-chromium' \
+  '- pass chat-editor' '- pass chat-game' '- pass chat-delayed-reply' '- pass chat-finished-task' '- pass chat-new-game' \
+  '- unchecked chat-ticket: set OGM_QA_MVP_CHAT_TICKET' '- pass voice-chromium' \
   '- pass voice-webkit' '- fail new-game: qa new-game-e2e: set OGM_INSTANCE_REPO' '- unchecked create-edit-play' \
-  '- pass voice-executor' '- unchecked chat-delayed-reply' '- unchecked blobs-online' '- unchecked first-playable' \
+  '- pass voice-executor' "- unchecked chat-open-task: by hand: ops/bin/ogm-qa-chat-session && gm qa chat-e2e ticket --sha $sha --open-job latest" '- unchecked blobs-online: machine too slow' '- unchecked first-playable' \
+  '- unchecked executor-notify: the aiur service is not running' 'unchecked qa-executor-notify:' \
   '- fail post-deploy' 'exit=0 qa-phone-performance' 'exit=1 qa-paid-apis' 'exit=0 qa-app-routes' \
   'exit=0 qa-test-games' 'exit=0 qa-review-creator-e2e'; do
   assert_grep "$line" "$report"
 done
 assert_grep 'gm qa voice-e2e --browser webkit --origin https://host.tailnet.test:8444 --sha '"$sha" "$OGM_TEST_CALLS"
-assert_grep "gm qa chat-e2e editor --sha $sha --game g_qa" "$OGM_TEST_CALLS"
+for chat in "editor --sha $sha --game g_qa" "game --sha $sha --game g_qa" "editor --slow-reply --sha $sha --game g_qa" \
+  "ticket --terminal-job latest --sha $sha --game g_qa" "new-game --sha $sha"; do
+  assert_grep "gm qa chat-e2e $chat" "$OGM_TEST_CALLS"
+done
 assert_grep 'chat-session ' "$OGM_TEST_CALLS"
 assert_grep "gm qa new-game-e2e --preflight --sha $sha" "$OGM_TEST_CALLS"
 assert_grep "gm qa voice-e2e --target executor --origin https://host.tailnet.test:8444 --sha $sha" "$OGM_TEST_CALLS"
 assert_grep 'health-sessions ' "$OGM_TEST_CALLS"
+assert_eq 'online ' "$(grep '^online' "$OGM_TEST_CALLS")" 'the online match runs once, never with --public'
 assert_grep '- pass session: renewed <account>' "$report"
 assert_grep 'health --repo '"$checkout"' --game goblin-cellar' "$OGM_TEST_CALLS"
 assert_grep "hook $(git hash-object -t tree /dev/null) $sha --preview --repo $checkout" "$OGM_TEST_CALLS"

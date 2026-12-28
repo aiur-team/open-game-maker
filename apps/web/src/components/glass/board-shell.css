@@ -67,7 +67,7 @@
   outline-offset: 2px;
 }
 /* Not on the boards: light and prism themes keep the themed button fill, as glass-catalogue-button.css does. */
-:root:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .cat .gb:not(.acc) {
+:root:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .cat .gb:not(.acc, [data-ogm-theme='dark'] *) {
   background-color: var(--ogm-component-button-fill);
 }
 /* Not on the boards: the app disables Back while finishing and Next until the summary is ready. The Fonts

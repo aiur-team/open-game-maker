@@ -375,7 +375,7 @@ describe('manifest sdk', () => {
 
   it('records the installed core release when the game declares "*" or nothing', () => {
     expect(built('*', '0.0.0-core.ae5d36c8bf50')).toBe('0.0.0-core.ae5d36c8bf50');
-    expect(built(undefined, '0.0.0-core.ae5d36c8bf50')).toBe('0.0.0-core.ae5d36c8bf50');
+    expect(built(undefined, '0.0.0-core.g004297766747')).toBe('0.0.0-core.g004297766747');
     expect(built('*', '1.2.3-beta.1.core.ae5d36c8bf50')).toBe('1.2.3-beta.1.core.ae5d36c8bf50');
   });
 

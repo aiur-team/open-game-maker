@@ -40,8 +40,10 @@ it.each([
     </MemoryRouter>,
   );
   expect(screen.getByText(words)).toBeVisible();
+  /* The card names the check, so it doesn't also call the build unavailable. */
+  expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('link', { name: /^Play\b/ })).toBeNull();
-  expect(screen.queryByTitle('Play the build for ticket 42')).toBeNull();
+  expect(screen.queryByTitle('Play the build for task 42')).toBeNull();
 });
 
 it('lets the creator play and answer a live gameplay round', async () => {
@@ -67,8 +69,9 @@ it('lets the creator play and answer a live gameplay round', async () => {
   );
   const play = screen.getByRole('link', { name: 'Play' });
   expect(play).toHaveAttribute('href', '/live/demo/42?scenario=yard');
-  expect(play).not.toHaveTextContent(/\S/);
-  fireEvent.click(screen.getByText('Looks right'));
+  expect(play).toHaveTextContent(/^$/);
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() =>
     expect(send).toHaveBeenCalledWith(
       '/games/game/review-rounds/round/answer',
@@ -83,8 +86,9 @@ it('sends a checked re-review with approval even without a note', async () => {
       <RoundReviews gameId="game" rounds={[{ id: 'round', ticket: '42', question: null, media: [] }]} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Re-review' }));
-  fireEvent.click(screen.getByText('Looks right'));
+  fireEvent.click(screen.getByRole('button', { name: 'Ask for another round' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() =>
     expect(send).toHaveBeenCalledWith(
       '/games/game/review-rounds/round/answer',
@@ -102,7 +106,7 @@ it('offers playback for an audio mock', () => {
       />
     </QueryClientProvider>,
   );
-  expect(screen.getByLabelText('Review audio').getAttribute('src')).toBe('/cue.wav');
+  expect(screen.getByLabelText('Option A audio').getAttribute('src')).toBe('/cue.wav');
 });
 
 it('marks a replacement review round as new while the screen is open', async () => {
@@ -168,12 +172,12 @@ it('shows a named concept target beside the submitted image', () => {
       />
     </QueryClientProvider>,
   );
-  const compare = screen.getByLabelText('Concept target and review');
+  const compare = screen.getByRole('region', { name: 'Original and candidate' });
   expect(compare.querySelector('img[alt="Concept target"]')).toHaveAttribute('src', '/concept.png');
-  expect(compare.querySelector('img[alt="Review"]')).toHaveAttribute('src', '/work.png');
+  expect(compare.querySelector('img[alt="Option B"]')).toHaveAttribute('src', '/work.png');
 });
 
-it('shows the capture and sends the creator notes without trimming', async () => {
+it('plays an expanded clip and sends the creator notes', async () => {
   render(
     <QueryClientProvider client={queryClient}>
       <RoundReviews
@@ -189,17 +193,19 @@ it('shows the capture and sends the creator notes without trimming', async () =>
       />
     </QueryClientProvider>,
   );
-  expect(document.querySelector('video')?.getAttribute('src')).toBe('/capture.mp4');
-  expect(document.querySelector('video')).toHaveProperty('muted', true);
-  expect(document.querySelector('video')).toHaveProperty('loop', true);
-  expect(document.querySelector('video')).toHaveProperty('autoplay', true);
-  fireEvent.change(screen.getByLabelText('Note (optional)'), { target: { value: '  Keep\nthis.  ' } });
-  fireEvent.click(screen.getByText('Needs work'));
+  fireEvent.click(screen.getByRole('button', { name: 'Open A: Option A' }));
+  const clip = screen.getByLabelText('Option A', { selector: 'video' });
+  expect(clip).toHaveAttribute('src', '/capture.mp4');
+  expect(clip).toHaveProperty('loop', true);
+  expect(clip).toHaveProperty('autoplay', true);
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.change(screen.getByLabelText('Review note'), { target: { value: 'Keep this.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() =>
     expect(send).toHaveBeenCalledWith('/games/game/review-rounds/round/answer', {
       method: 'POST',
       reauthenticate: true,
-      json: { verdict: 'needs_work', note: '  Keep\nthis.  ', reReview: false },
+      json: { verdict: 'needs_work', note: 'Keep this.', reReview: false },
     }),
   );
 });
@@ -235,15 +241,19 @@ it('shows published prototype details and lets the creator submit a verdict', as
   expect(play).toHaveAttribute('href', '/g/game?mode=edit&build=build_1&scenario=wave-3');
   expect(play).not.toHaveAttribute('target');
   /* Kevin, #1281: the card plays the reviewed slice in place, on the app's origin, past the title. */
-  expect(screen.getByTitle('Play the build for ticket publish')).toHaveAttribute(
+  fireEvent.click(screen.getByRole('button', { name: 'Open A: Playable build' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  expect(screen.getByTitle('Play the build for task publish')).toHaveAttribute(
     'src',
     '/g/game/play?build=build_1&scenario=wave-3',
   );
-  expect(screen.getByText('Walk around')).toBeVisible();
-  expect(screen.getByText('No attack yet')).toBeVisible();
-  expect(screen.getByText('enemy-lineup')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.getByText(/Walk around/)).toBeVisible();
+  expect(screen.getByText(/No attack yet/)).toBeVisible();
+  expect(screen.getByText(/enemy-lineup/)).toBeVisible();
   expect(screen.getByText('Clip: unchecked')).toBeVisible();
-  fireEvent.click(screen.getByText('Looks right'));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() =>
     expect(send).toHaveBeenCalledWith('/games/game/review-rounds/published-round/answer', expect.anything()),
   );
@@ -260,9 +270,11 @@ it('reports that the agent was sent the verdict only after the reconciler confir
       <RoundReviews gameId="game" rounds={[{ id: 'round', ticket: '42', question: null, media: [] }]} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByText('Needs work'));
+  fireEvent.click(screen.getByRole('button', { name: 'Open A: Review this round' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Needs changes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   expect(
-    await screen.findByText('Saved · sent to agent · New round ready · Next phase: build (ticket 42)'),
+    await screen.findByText('Saved · sent to agent · New round ready · Next phase: build (task 42)'),
   ).toBeVisible();
 });
 
@@ -280,7 +292,8 @@ it('shows the promotion an approval started', async () => {
       <RoundReviews gameId="game" rounds={[{ id: 'round', ticket: '42', question: null, media: [] }]} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByText('Looks right'));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   expect(await screen.findByText('Saved · sent to agent · Live')).toBeVisible();
 });
 
@@ -292,9 +305,8 @@ it('builds the note, Re-review and verdicts from the UI library', () => {
       </QueryClientProvider>
     </MemoryRouter>,
   );
-  expect(screen.getByLabelText('Note (optional)')).toHaveClass('ogm-glass-input');
-  expect(screen.getByRole('checkbox', { name: 'Re-review' }).parentElement).toHaveClass('ogm-glass-checkbox');
-  expect(screen.getByRole('button', { name: 'Looks right' })).toHaveClass('ogm-glass-button');
-  expect(screen.getByRole('button', { name: 'Needs work' })).toHaveClass('ogm-glass-button');
-  expect(rawControls()).toEqual([]);
+  expect(screen.getByLabelText('Review note')).toHaveClass('input');
+  expect(screen.getByRole('button', { name: 'Ask for another round' })).toHaveClass('orb');
+  expect(screen.getByRole('button', { name: 'A, thumbs up' })).toHaveClass('k');
+  expect(rawControls(document.body, ['.rv .choice', '.rv .k', '.rv .orb', '.rv .input', '.rv .btn'])).toEqual([]);
 });

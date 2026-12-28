@@ -34,14 +34,25 @@ type Options = {
   verify(save: SaveData<unknown>, allowMigration?: boolean): Promise<void>;
   listCloud(query: SaveListQuery, recovery: boolean): Promise<OptionalCapability<{ slots: SaveSlot[] }>>;
   readCloud(revision: number): Promise<SaveData<unknown>>;
+  /** Undefined for an imported game, whose loaded copies stay apart from the cloud. */
+  replaceCloud?(): ReplaceCloud | undefined;
 };
+
+type ReplaceCloud = {
+  read(revision: number): Promise<SaveData<unknown>>;
+  /** Store a save on top of a cloud revision. */
+  write(save: SaveData<unknown>, headRevision: number): Promise<unknown>;
+};
+
+/** What a chosen save takes the place of, or joins if it is the cloud's newest itself. */
+type CloudHead = { revision: number; replaced?: { save: SaveData<unknown>; createdAt: number } };
 
 export class PlayerSaveRecovery implements SaveRecoveryApi {
   private readonly reviews = new WeakMap<
     ReviewedRecoveryFile,
     { save: SaveData<unknown>; key: string; createdAt: number }
   >();
-  private selection?: { source: SaveRecoverySource; save: SaveData<unknown> };
+  private selection?: { source: SaveRecoverySource; save: SaveData<unknown>; head?: CloudHead };
   private generation = 0;
   private sessionCopyKey?: string;
   private lastCheckpoint?: { key: string; pending: Promise<void> };
@@ -51,14 +62,13 @@ export class PlayerSaveRecovery implements SaveRecoveryApi {
   async snapshot(): Promise<RecoverySnapshot> {
     const client = await this.options.client();
     const query = this.options.query();
-    const [listed, local, legacy] = await Promise.all([
-      this.options.listCloud({ ...query, historyFor: 'auto' }, true).catch((error: unknown) => {
-        if (error instanceof ApiError && error.status < 500) throw error;
-        return undefined;
-      }),
-      client.recoveryCopies('auto'),
-      client.legacyCopies('auto'),
-    ]);
+    const listed = await this.options.listCloud({ ...query, historyFor: 'auto' }, true).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status < 500) throw error;
+      return undefined;
+    });
+    const cloud = listed?.available ? listed.value.slots.find((slot) => slot.slotId === 'auto') : undefined;
+    await client.keepWaiting('auto');
+    const [local, legacy] = await Promise.all([client.recoveryCopies('auto'), client.legacyCopies('auto')]);
     function status(copy: { saveSchemaVersion?: number }): SaveSlot['status'] {
       const { saveSchemaVersion: schema } = copy;
       if (schema === undefined || query.schema === undefined || schema === query.schema) return 'ok';
@@ -66,7 +76,7 @@ export class PlayerSaveRecovery implements SaveRecoveryApi {
       return schema > query.schema ? 'incompatible_after_rollback' : 'unsupported_old';
     }
     return {
-      cloud: listed?.available ? listed.value.slots.find((slot) => slot.slotId === 'auto') : undefined,
+      cloud,
       local: local.reverse().map((copy) => ({ ...copy, status: status(copy) })),
       legacy: legacy.reverse().map((copy) => ({ ...copy, status: status(copy) })),
     };
@@ -78,9 +88,46 @@ export class PlayerSaveRecovery implements SaveRecoveryApi {
     const save =
       source.kind === 'cloud' ? await this.options.readCloud(source.revision) : await this.readLocal(source.key);
     await this.options.verify(save);
+    /* Before the game restarts: without the cloud, the chosen save could not be stored. */
+    const head = await this.headFor(source);
     this.requireGeneration(generation);
-    this.selection = { source, save };
+    this.selection = { source, save, head };
     return save;
+  }
+
+  private async headFor(source: SaveRecoverySource): Promise<CloudHead | undefined> {
+    const cloud = this.options.replaceCloud?.();
+    if (!cloud) return undefined;
+    const slot = await this.cloudHead();
+    if (!slot?.headRevision) throw new Error('no save in the cloud');
+    const { headRevision: revision, savedAt } = slot;
+    if (source.kind === 'cloud' && source.revision === revision) return { revision };
+    return {
+      revision,
+      replaced: { save: await cloud.read(revision), createdAt: Date.parse(savedAt ?? '') || Date.now() },
+    };
+  }
+
+  private async cloudHead(): Promise<SaveSlot | undefined> {
+    const listed = await this.options.listCloud(this.options.query(), false);
+    return listed.available ? listed.value.slots.find((slot) => slot.slotId === 'auto') : undefined;
+  }
+
+  /** An ordinary game has one progress: the chosen save takes its place, and the others stay here as copies. */
+  private async adopt(save: SaveData<unknown>, { revision, replaced }: CloudHead): Promise<void> {
+    const generation = this.generation;
+    const client = await this.options.client();
+    this.requireGeneration(generation);
+    /* The cloud forgets an older version after a few saves. */
+    if (replaced) await client.keepRecoveryCopy('auto', replaced.save, { createdAt: replaced.createdAt });
+    if (!(await this.accept(client, save, revision))) throw new Error('a newer save is waiting');
+    if (replaced) await this.options.replaceCloud?.()?.write(save, revision);
+  }
+
+  /** The game may have saved again behind the open page. That save becomes a copy too, and blocks no choice. */
+  private async accept(client: SaveClient<unknown>, save: SaveData<unknown>, revision: number): Promise<boolean> {
+    await client.keepWaiting('auto');
+    return client.acceptRecoveryCloud('auto', save, revision);
   }
 
   async confirmCloud(save: SaveData<unknown>, revision: number): Promise<void> {
@@ -89,14 +136,14 @@ export class PlayerSaveRecovery implements SaveRecoveryApi {
     if (selected?.source.kind !== 'cloud' || selected.source.revision !== revision || selected.save !== save)
       throw new Error('save selection changed');
     this.selection = undefined;
-    const listed = await this.options.listCloud(this.options.query(), false).catch((error: unknown) => {
+    if (selected.head) return this.adopt(save, selected.head);
+    const head = await this.cloudHead().catch((error: unknown) => {
       if (error instanceof ApiError && error.status < 500) throw error;
       return undefined;
     });
-    const head = listed?.available ? listed.value.slots.find((slot) => slot.slotId === 'auto') : undefined;
     const client = await this.options.client();
     this.requireGeneration(generation);
-    const accepted = head?.headRevision === revision && (await client.acceptRecoveryCloud('auto', save, revision));
+    const accepted = head?.headRevision === revision && (await this.accept(client, save, revision));
     this.requireGeneration(generation);
     this.sessionCopyKey = accepted ? undefined : crypto.randomUUID();
   }
@@ -107,6 +154,7 @@ export class PlayerSaveRecovery implements SaveRecoveryApi {
     if (selected?.source.kind !== 'local' || selected.source.key !== key || selected.save !== save)
       throw new Error('save selection changed');
     this.selection = undefined;
+    if (selected.head) return this.adopt(save, selected.head);
     await this.options.client();
     this.requireGeneration(generation);
     // A new copy receives future checkpoints, while the selected original remains available.

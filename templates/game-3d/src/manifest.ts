@@ -41,7 +41,8 @@ export const manifest: GameManifest = {
       gameplay: {
         layout: 'stick',
         stick: 'move',
-        buttons: [{ action: 'jump', icon: 'jump', label: 'Jump', behavior: 'tap' }],
+        buttonLayout: 'diamond',
+        buttons: [{ action: 'jump', icon: 'jump', label: 'Jump', behavior: 'tap', slot: 'bottom' }],
       },
     },
   },

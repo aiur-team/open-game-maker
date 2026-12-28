@@ -5,7 +5,8 @@ import { CANVAS_ICONS } from './canvas-icons';
 // They draw in currentColor; the soft fill is the duotone layer.
 import { NEW_GAME_ICON_BODIES } from './icons-new-game';
 
-const svg = (body: string) => `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${body}</svg>`;
+const svg = (body: string, viewBox = '0 0 256 256') =>
+  `<svg viewBox="${viewBox}" fill="currentColor" aria-hidden="true">${body}</svg>`;
 const line = (body: string) =>
   `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>`;
 
@@ -38,6 +39,14 @@ const artwork: Record<string, string> = {
   ),
   menuAdmin: newGame('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/>'),
   menuSignOut: newGame('<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>'),
+  // GameMore.dc.html.
+  menuControls: newGame(
+    '<path d="M7 8h10a5 5 0 0 1 4.9 6l-.6 3a2.5 2.5 0 0 1-4.3 1.1L15 16H9l-2 2.1A2.5 2.5 0 0 1 2.7 17l-.6-3A5 5 0 0 1 7 8z"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".9" fill="currentColor"/><circle cx="18" cy="13.5" r=".9" fill="currentColor"/>',
+  ),
+  menuSaves: newGame(
+    '<path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5"/><path d="M12 11v8M9 14l3-3 3 3"/>',
+  ),
+  menuCredits: newGame('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'),
   toastReady: line('<g transform="scale(10.667)" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></g>'),
   toastPlay: svg('<path d="M69.33 58.67v138.66L186.67 128z"/>'),
   activityList: mock(
@@ -51,6 +60,9 @@ const artwork: Record<string, string> = {
   activityTimeline: mock('<path d="M4 4v16M8 7h7M10 12h10M8 17h6"/>', 2),
   games: line(
     '<rect x="40" y="40" width="72" height="72" rx="12"/><rect x="144" y="40" width="72" height="72" rx="12"/><rect x="40" y="144" width="72" height="72" rx="12"/><rect x="144" y="144" width="72" height="72" rx="12"/>',
+  ),
+  assets: newGame(
+    '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
   ),
   edit: mock('<path d="M3.5 15.5 15.5 3.5 20.5 8.5 8.5 20.5h-5zM12 7l5 5"/>', 2.5),
   credits: line(
@@ -280,9 +292,8 @@ const artwork: Record<string, string> = {
   decisions: line(
     '<path d="M44 56h168v112H120l-48 40v-40H44Z"/><path d="M108 96a20 20 0 1 1 28 18c-6 3-8 7-8 14M128 148v2"/>',
   ),
-  reviews: line(
-    '<rect x="32" y="75" width="139" height="149" rx="27"/><path d="M85 37h112a27 27 0 0 1 27 27v117M69 149l27 27 43-53"/>',
-  ),
+  /* What waits for the creator's answer, wherever it stands: the warning triangle (Kevin 2026-12-22). */
+  request: mock('<path d="M12 3.6 21.4 20H2.6Z"/><path d="M12 9.8v4.4M12 17v.01"/>', 2.2),
   chat: line(
     '<path d="M44 56h168v112H120l-48 40v-40H44Z"/><path d="M92 112h.01M128 112h.01M164 112h.01" stroke-width="24"/>',
   ),
@@ -299,12 +310,15 @@ const artwork: Record<string, string> = {
   caretLeft: line('<path d="M160 208 80 128l80-80"/>'),
   caretRight: line('<path d="m96 48 80 80-80 80"/>'),
   caretUp: line('<path d="M48 160 128 80l80 80"/>'),
+  caretDown: line('<path d="m48 96 80 80 80-80"/>'),
   send: line('<path d="M224 32 112 144M224 32l-72 192-40-80-80-40Z"/>'),
   thumbsUp: svg(
     '<path d="M234,80.12A24,24,0,0,0,216,72H160V56a40,40,0,0,0-40-40,8,8,0,0,0-7.16,4.42L75.06,96H32a16,16,0,0,0-16,16v88a16,16,0,0,0,16,16H204a24,24,0,0,0,23.82-21l12-96A24,24,0,0,0,234,80.12ZM32,112H72v88H32ZM223.94,97l-12,96a8,8,0,0,1-7.94,7H88V105.89l36.71-73.43A24,24,0,0,1,144,56V80a8,8,0,0,0,8,8h64a8,8,0,0,1,7.94,9Z"/>',
+    '0 -12 256 256',
   ),
   thumbsDown: svg(
     '<path d="M239.82,157l-12-96A24,24,0,0,0,204,40H32A16,16,0,0,0,16,56v88a16,16,0,0,0,16,16H75.06l37.78,75.58A8,8,0,0,0,120,240a40,40,0,0,0,40-40V184h56a24,24,0,0,0,23.82-27ZM72,144H32V56H72Zm150,21.29a7.88,7.88,0,0,1-6,2.71H152a8,8,0,0,0-8,8v24a24,24,0,0,1-19.29,23.54L88,150.11V56H204a8,8,0,0,1,7.94,7l12,96A7.87,7.87,0,0,1,222,165.29Z"/>',
+    '0 12 256 256',
   ),
   link: svg(
     '<path d="M122.66,194.34a8,8,0,0,1,0,11.32l-16,16a56,56,0,0,1-79.2-79.2l40-40a56,56,0,0,1,79.2,0,8,8,0,0,1-11.32,11.32,40,40,0,0,0-56.56,0l-40,40a40,40,0,0,0,56.56,56.56l16-16A8,8,0,0,1,122.66,194.34Z"/><path d="M240,88a56,56,0,0,1-16.4,39.6l-40,40a56,56,0,0,1-79.2,0,8,8,0,0,1,11.32-11.32,40,40,0,0,0,56.56,0l40-40a40,40,0,0,0-56.56-56.56l-16,16a8,8,0,0,1-11.32-11.32l16-16A56,56,0,0,1,240,88Z"/>',
@@ -363,6 +377,10 @@ const artwork: Record<string, string> = {
   eyeOff: line(
     '<path d="M128 56C48 56 16 128 16 128s32 72 112 72 112-72 112-72-32-72-112-72Z"/><circle cx="128" cy="128" r="40"/><path d="M40 40l176 176"/>',
   ),
+  fullscreen: newGame(
+    '<path d="M15 4h5v5M20 4l-5.5 5.5M9 4H4v5M4 4l5.5 5.5M15 20h5v-5M20 20l-5.5-5.5M9 20H4v-5M4 20l5.5-5.5"/>',
+  ),
+  fullscreenExit: newGame('<path d="M4 9h5V4M9 9 4 4M20 9h-5V4M15 9l5-5M4 15h5v5M9 15l-5 5M20 15h-5v5M15 15l5 5"/>'),
   haptics: newGame('<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 8v8M20 8v8"/>'),
 };
 
@@ -381,6 +399,8 @@ const CENTRE: Record<string, [number, number]> = {
   rollback: [2, 23],
   play: [16, 0],
   menuSignOut: [5, 0],
+  menuControls: [0, 16],
+  menuSaves: [4, -4],
   toastReady: [0, 3],
   replay: [-2, 23],
   rpg: [-4, 4],
@@ -420,6 +440,7 @@ const CENTRE: Record<string, [number, number]> = {
   caretLeft: [-8, 0],
   caretRight: [8, 0],
   caretUp: [0, -8],
+  caretDown: [0, 8],
   thumbsUp: [0, -12],
   thumbsDown: [0, 12],
   link: [-3, 7],

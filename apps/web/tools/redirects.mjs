@@ -18,7 +18,8 @@ export const BYTE_ROUTES = [
   '/api/v1/artifacts/preview-bytes/*',
   '/api/v1/artifacts/media/*',
   '/api/v1/artifacts/blob/*',
-  '/blobs/*',
+  // Not '/blobs/*': Netlify applies that to '/blobs' too, and a game's short address may be exactly that (#3969).
+  '/blobs/sha256/*',
 ];
 const PROXIED = ['/api', '/auth'];
 

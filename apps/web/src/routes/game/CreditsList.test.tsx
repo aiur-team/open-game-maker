@@ -41,9 +41,9 @@ const lock = {
   ],
 };
 
-// The roll is the game's lock, not a hand-written list: every pack in the lock gets one entry with the lock's link,
+// The packs are the game's lock, not a hand-written list: every pack in the lock gets one entry with the lock's link,
 // licence and what it gave the game, so the credits cannot drift from what the game ships.
-it('rolls one credit per pack in the lock with its contribution, link and licence', () => {
+it('rolls one credit per pack in the lock with its contribution, link and public licence', () => {
   render(<CreditsList packs={creditsFromLock(lock).packs} />);
 
   const items = screen.getAllByRole('listitem');
@@ -53,12 +53,11 @@ it('rolls one credit per pack in the lock with its contribution, link and licenc
   expect(within(kit).getByRole('link', { name: 'Dungeon Kit' })).toHaveAttribute('href', dungeon.source.url);
   expect(kit).toHaveTextContent('3D models');
   expect(kit).toHaveTextContent('Tile Maker');
-  expect(kit).toHaveTextContent('CC0-1.0');
+  expect(within(kit).getByText('CC0')).toBeVisible();
 
   const music = items.find((item) => item.textContent?.includes('music'))!;
   expect(within(music).getByRole('heading')).toHaveTextContent('Tune Co Ambient');
-  expect(music).toHaveTextContent('LicenseRef-royalty-free');
-  expect(music).not.toHaveTextContent('none required');
+  expect(music).toHaveTextContent(/^musicTune Co Ambient$/);
 });
 
 // Film credits name a role once over everyone in it, rather than repeating it on every line.

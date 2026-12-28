@@ -1,5 +1,6 @@
 import type { Decision } from '@ogm/aiur-client';
 import type { GameCommand } from '@ogm/contracts';
+import { aiurOff } from '../app/aiur-switch.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { reviewMediaUrl } from '../blobs/review-url.js';
@@ -18,6 +19,7 @@ export type CoreEntry = {
 export type CoreCommand = GameCommand & { source: 'core'; daemon: 'core' | 'pc' };
 
 export function coreEntries(deps: AppDeps): CoreEntry[] {
+  if (aiurOff(deps)) return [];
   return deps.registry.coreAiurClients.length
     ? deps.registry.coreAiurClients
     : deps.registry.coreAiurClient
@@ -37,7 +39,8 @@ export function openCoreDecision(decision: Decision): boolean {
 export async function listCoreCommands(deps: AppDeps, entries: CoreEntry[], origin?: string, allowPartial = false) {
   const hasCore = entries.some(({ id }) => id === 'core');
   if (!hasCore && !allowPartial) throw new HttpError(503, 'core_daemon_unavailable');
-  let unavailable = !hasCore;
+  /* Switched off, aiur has no tasks. Nothing failed to load, so the list is complete without them. */
+  let unavailable = !hasCore && !aiurOff(deps);
   const requests = entries.map(async ({ id, client, repo }) => {
     let allowed: (ticket: string) => boolean;
     try {

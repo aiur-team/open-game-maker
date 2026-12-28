@@ -1,0 +1,15 @@
+{
+  "id": "asset-browser-shared",
+  "date": "2026-12-21",
+  "quote": "make sure the new game, catalogue, editor asset selection UI / UX is all shared code and works exactly the same",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3620",
+  "scope": "role:ui",
+  "topic": "asset-browser-shared",
+  "value": "one-browser-and-one-rating-control",
+  "owner_ticket": 3620,
+  "check": {
+    "kind": "review-only",
+    "reason": "#3620 adds a test that fails when another asset grid or rating control appears, and one that selects and rates in the same way on every screen. Review what is added to the first one's exceptions, and any new place that shows assets."
+  },
+  "status": "active"
+}

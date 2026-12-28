@@ -40,6 +40,12 @@ export function sessionEmail(game: string, role: HealthRole): string | undefined
   return readEnv(file).OGM_QA_SESSION_EMAIL?.toLowerCase();
 }
 
+/** Private games that every signed-in account may play, as the API reads them (services/api/src/games/member-games.ts). */
+export function memberGames(): string[] {
+  const ids = process.env.OGM_MEMBER_GAMES ?? readEnv('api.env').OGM_MEMBER_GAMES ?? '';
+  return ids.split(/[\s,]+/u).filter(Boolean);
+}
+
 export function healthHolds(): string[] {
   const holds = (process.env.OGM_QA_HEALTH_HOLDS ?? readEnv('qa-hook.env').OGM_QA_HEALTH_HOLDS ?? '')
     .split(/[\s,]+/u)
@@ -187,7 +193,8 @@ export class HealthState {
     renameSync(temporary, path);
   }
 
-  result(key: HealthKey): HealthResult | undefined {
+  /** The saved result, unless the game has to be opened again. A pass from before `since` does not count. */
+  result(key: HealthKey, since = 0): HealthResult | undefined {
     const result = this.read<HealthResult>(this.path('pair', key));
     if (
       !result ||
@@ -200,6 +207,7 @@ export class HealthState {
     if (result.status === 'failed' && typeof result.details !== 'string') return undefined;
     if (result.status !== 'failed' && (Date.now() < result.checkedAt || Date.now() - result.checkedAt >= 86_400_000))
       return undefined;
+    if (result.status !== 'failed' && result.checkedAt < since) return undefined;
     if (result.status !== 'failed' && result.provisioned !== sessionFiles(key.game, key.role)) return undefined;
     return result;
   }

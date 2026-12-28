@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Compares every published design with its copy in prototypes/ui or its canvas folder, fetches what is newer, and tells
+# CI the live versions (core #3945, scripts/design/reconcile.mjs). Started by ogm-design-sync.timer.
+# It works in its own worktree of main, so the publish hook there is always the current one. OGM_DESIGN_CLONE is a
+# checkout that the Claude login in CLAUDE_CONFIG_DIR trusts; both are set in ~/.config/ogm/env/design-sync.env.
+set -euo pipefail
+clone=${OGM_DESIGN_CLONE:?set OGM_DESIGN_CLONE in ~/.config/ogm/env/design-sync.env}
+tree=${OGM_DESIGN_TREE:-$HOME/.cache/ogm-design-sync}
+exec 9> "$tree.lock"
+flock -n 9 || { echo 'design-sync: another run is still going'; exit 0; }
+timeout 120 git -C "$clone" fetch -q origin +refs/heads/main:refs/remotes/origin/main
+if [[ -d $tree ]]; then
+  git -C "$tree" checkout -q --detach origin/main
+else
+  git -C "$clone" worktree add -q --detach "$tree" origin/main
+fi
+cd "$tree"
+unset OGM_DESIGN_ROOT
+code=0
+node scripts/design/reconcile.mjs || code=$?
+echo "exit=$code design-sync"
+if [[ $code != 0 ]]; then
+  attention=${HS_ATTENTION:-${OGM_QA_ATTENTION:-}}
+  [[ -z $attention ]] || echo "HS_ATTENTION design-sync: a published design is not in the repository (journalctl --user -u ogm-design-sync)" >> "$attention"
+fi
+exit "$code"

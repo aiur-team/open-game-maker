@@ -135,6 +135,22 @@ test('half saturates the opened spotlight logo', async ({ page }, testInfo) => {
   await expect(spotlight.locator('.game-new-badge')).toHaveCSS('filter', 'none');
 });
 
+for (const theme of ['dark', 'light'])
+  test(`Coming soon has its own tag colour, never New's, in ${theme}`, async ({ page }, testInfo) => {
+    await page.addInitScript((value) => localStorage.setItem('ogm.theme', value), theme);
+    await setupList(page, testInfo);
+    const colour = (tag: Locator) => tag.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const soon = page.getByRole('button', { name: 'Soon Goblin: Coming soon' });
+    const quiet = await colour(soon.locator('.game-new-badge'));
+    expect(quiet).not.toBe(await colour(page.getByRole('button', { name: 'Released Goblin' }).getByText('New')));
+    await snapshot(page, testInfo, `tags-${theme}`);
+    await soon.click();
+    const opened = page.locator('.games-spotlight .game-new-badge');
+    await expect(opened).toHaveText('Coming soon');
+    expect(await colour(opened)).toBe(quiet);
+    await snapshot(page, testInfo, `tags-opened-${theme}`);
+  });
+
 test('half saturates the separate detail heading logo', async ({ page }, testInfo) => {
   await setupList(page, testInfo);
   await page.getByRole('button', { name: 'Painted Goblin: Coming soon' }).click();
