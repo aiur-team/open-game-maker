@@ -10,7 +10,7 @@ import { creator, ids, other, setup as setupDesign } from './design-route-fixtur
 import { asUser } from './helpers.js';
 
 const path = `/api/v1/games/${ids.game}/conversation/messages`;
-const context = { v: 1, rev: 0, build: ids.build, mode: 'edit' } as const;
+const context = { v: 1, rev: 0, build: ids.build, mode: 'edit', panel: 'hero/moves' } as const;
 const slider = { kind: 'slider', min: 0, max: 5, step: 0.5 };
 const controls = [
   ...Array.from({ length: 70 }, (_, index) => ({ id: `other.n${index}`, label: `Other ${index}`, default: 1 })),
@@ -34,7 +34,7 @@ async function setup(reply: object = { reply: 'A bit faster.', change: faster })
   const file = join(deps.config.gamesRoot, ids.game, ids.build, 'manifest.json');
   const categories = [
     {
-      ...{ id: 'hero', label: 'Hero', icon: 'sword' },
+      ...{ id: 'hero', label: 'Hero', icon: 'swords-crossed' },
       subcategories: [{ id: 'moves', label: 'Moves', kind: 'controls', controls: ['hero.speed', 'evil.label'] }],
     },
   ];
@@ -122,12 +122,23 @@ it('offers no settings where the person could not start work, or the page could 
   expect((await send({ requestId: 'g' }, 'branch=main', other.userId)).status).toBe(403);
 });
 
-// A member who may edit has no agent of their own; nor may they write in the owner's thread.
+// Someone who may edit has no agent of their own; nor may they write in the owner's thread.
 it('takes a report from the owner of the thread only, for the settings of that turn, once', async () => {
-  const { send, report } = await setup();
+  const { deps, send, report } = await setup();
+  const at = new Date();
+  const { userId, email } = other;
+  deps.db
+    .insert(schema.user)
+    .values({ id: userId, email, name: 'O', emailVerified: true, createdAt: at, updatedAt: at })
+    .run();
+  deps.db
+    .insert(schema.gameAccess)
+    .values({ gameId: ids.game, email, access: 'edit', updatedBy: ids.creator, updatedAt: '2026-12-01' })
+    .run();
   const { id } = await (await send()).json();
   const changed = [{ control: 'hero.speed', from: 3, to: 3.5 }];
-  expect((await report(id, { changed }, other.userId)).status).toBe(403);
+  const refused = await report(id, { changed }, userId);
+  expect([refused.status, await refused.json()]).toEqual([403, { error: 'conversation_owner_only' }]);
   expect((await report('nobody', { changed })).status).toBe(404);
   expect((await report(id, { changed: [{ ...changed[0], control: 'evil.label' }] })).status).toBe(409);
   expect(await (await report(id, { changed })).json()).toMatchObject({ changed });
@@ -137,7 +148,7 @@ it('takes a report from the owner of the thread only, for the settings of that t
 
 it('puts the game’s words between markers, escaped, with the open panel first', async () => {
   const { run, send } = await setup();
-  await send({ context: { ...context, panel: 'hero/moves' } });
+  await send();
   const prompt = run.mock.calls[0]![0];
   const lines = prompt.split('<<<SETTINGS\n')[1]!.split('\nSETTINGS>>>')[0]!.split('\n');
   expect(lines).toHaveLength(60);
@@ -155,7 +166,13 @@ it('says nothing of a change where no settings are offered', () => {
   expect(buildPrompt(input, { title: 'Example' })).not.toMatch(/"change"|setting/u);
 });
 
-it('starts the work of a wish that no setting does, beside the change of one that does', async () => {
+it('keeps both the change and the work of a message that asks for both', async () => {
+  const { deps, send } = await setup({ reply: 'Faster. The dragon takes a while.', change: faster, proposal });
+  deps.db.update(schema.games).set({ githubOwner: 'example', githubRepo: 'forest', slug: 'forest' }).run();
+  expect(await (await send()).json()).toMatchObject({ change: faster, proposal, jobId: expect.any(String) });
+});
+
+it('starts the work of a wish that no setting does, and logs that none did', async () => {
   const { deps, log, send } = await setup({ reply: 'On it.', proposal });
   deps.db.update(schema.games).set({ githubOwner: 'example', githubRepo: 'forest', slug: 'forest' }).run();
   const task = await (await send()).json();
@@ -176,4 +193,17 @@ it('makes a task of the same words on a press, once and without another model ca
   expect((await two!.json()).jobId).toBe(task.jobId);
   expect(deps.db.select().from(schema.jobs).all()).toHaveLength(1);
   expect(run).toHaveBeenCalledOnce();
+});
+
+it('asks for a fresh sign-in before a press starts work', async () => {
+  const { deps, send, report } = await setup();
+  const { id } = await (await send()).json();
+  const resolve = deps.registry.principalResolvers[0]!;
+  deps.registry.principalResolvers[0] = async (c) => {
+    const principal = await resolve(c);
+    c.set('agentAuthenticated', false);
+    return principal;
+  };
+  expect((await report(id, { task: true })).status).toBe(401);
+  expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
 });

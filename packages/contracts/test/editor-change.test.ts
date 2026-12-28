@@ -32,12 +32,23 @@ describe('a value stays one the setting may have', () => {
   });
 
   // "A bit faster" that rounds back to the same number would look as if the chat did nothing.
-  it('moves by one step at least, also from nothing and below it', () => {
+  it('moves by one step at least, also from nothing', () => {
     expect(next(speed, 3, { times: 1.05 })).toBe(3.5);
     expect(next(speed, 0, { times: 1.15 })).toBe(0.5);
-    expect(next({ kind: 'slider', min: -20, max: 0, step: 1 }, -10, { times: 1.2 })).toBe(-12);
     expect(next({ kind: 'count', min: 1, max: 9, semantics: 'param' }, 2, { times: 1.15 })).toBe(3);
     expect(next({ kind: 'slider', min: 0, max: 1 }, 0, { times: 2 })).toBe(0.01);
+  });
+
+  it('adds exactly what was said where there are no steps', () => {
+    expect(next({ kind: 'slider', min: 0, max: 100_000 }, 10_000, { add: 1 })).toBe(10_001);
+    expect(next({ kind: 'slider', min: 0, max: 5000 }, 1234, { add: 1 })).toBe(1235);
+  });
+
+  // 1.15 times -10 dB is quieter, and 1.15 times a gravity of -10 is stronger.
+  it('does not guess what more means below zero', () => {
+    const volume: Widget = { kind: 'slider', min: -40, max: 0, step: 1 };
+    expect(next(volume, -10, { times: 1.15 })).toBeUndefined();
+    expect(next(volume, -10, { add: 3 })).toBe(-7);
   });
 
   it('never leaves the range', () => {

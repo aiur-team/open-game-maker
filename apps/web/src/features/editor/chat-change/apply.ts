@@ -42,13 +42,15 @@ export async function applyChange(
 const labels = ({ controls }: ChangeEditor, values: readonly { control: string }[]) =>
   values.map(({ control }) => controls.find(({ id }) => id === control)?.label ?? control).join(', ');
 
-/** The step in the editor's history that made these values. None after a reload. */
-function stepOf(steps: readonly EditStep[], values: readonly ChangedValue[]) {
+/** The step in the editor's history that made these values out of the ones before. None after a reload. */
+function stepOf(controls: readonly ControlDecl[], steps: readonly EditStep[], values: readonly ChangedValue[]) {
   const moved = values.filter(({ from, to }) => from !== to);
   return [...steps].reverse().find(
     ({ how, entry }) =>
       how !== 'undo' &&
       !isLocal(entry) &&
+      entry.beforeDoc !== undefined &&
+      valuesNow(controls, entry.beforeDoc, moved).every((value, index) => value === moved[index]!.from) &&
       entry.commands.length === moved.length &&
       moved.every(({ control, to }, index) => {
         const command = entry.commands[index]!;
@@ -62,9 +64,9 @@ function stepOf(steps: readonly EditStep[], values: readonly ChangedValue[]) {
  * new step, which the top bar can undo in its turn: the later ones stay as they are.
  */
 export async function undoChange(editor: ChangeEditor, values: readonly ChangedValue[]): Promise<void> {
-  const { sessionStore } = editor;
+  const { controls, sessionStore } = editor;
   const { steps = [], saved, canUndo, undo, edit } = sessionStore.getState();
-  const step = stepOf(steps, values);
+  const step = stepOf(controls, steps, values);
   /* A later change that is still being saved is no step yet, and must not be the one that goes. */
   if (step && step === steps.at(-1) && canUndo && saved !== 'saving') return undo();
   await edit?.((doc) => {

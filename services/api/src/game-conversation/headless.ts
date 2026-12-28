@@ -62,7 +62,7 @@ function scopeRules(input: Input): string[] {
       ? [
           'The settings listed below change at once, without any work. When the new message clearly asks for what one of ' +
             'them does, add a "change": for each setting its "control" and exactly one of "to" (the new value), "times" ' +
-            'or "add" (for more or less than now; "a bit" is about "times": 1.15 or 0.85). The app makes the change and ' +
+            'or "add" (for more or less than now; "a bit" is about "times": 1.15 or 0.85; never "times" where it is below 0 now). The app makes the change and ' +
             'shows the values, so the reply only says in a few words what changes, without numbers. Everything else they ' +
             'ask for goes in a "proposal", never the same wish in both. A question, a remark, or a wish you are not sure ' +
             'about never has a "change", also when it names a setting: answer it.',

@@ -57,15 +57,23 @@ export function planChange(
 export const isUnmoved = (change: readonly OfferedStep[], controls: readonly ControlDecl[], doc: DesignDoc) =>
   valuesNow(controls, doc, change).every((value, index) => same(value, change[index]!.from));
 
+const ASKS_THE_CHAT = /^(?:please,? |hey,? |ok,? |so,? )?(?:can|could|would|will) (?:you|we)\b/iu;
+const TO_TELL = /^\W*(?:please )?(?:tell|say|explain|describe|show|know|think|remember|see|list|check)\b/iu;
+const ASKING = /^(?:what|how|why|which|who|is|are|does|did|was|were|am)\b(?! about\b)/iu;
+
 /**
- * Whether the words only ask. The model is told that a question changes nothing; where it thinks otherwise, the person
- * decides with a press. "Can you make it faster?" is no question.
+ * Whether the words ask something. The model is told that a question changes nothing; where it thinks otherwise, the
+ * person decides with a press. "Can you make it faster?" asks for a change, "Can you tell me how fast it is?" does not.
  */
 export function onlyAsks(message: string): boolean {
-  const words = message.trim().split('\n').at(-1)!.trim();
-  return (
-    /[?？]["')\]]*$/u.test(words) && !/^(?:please,? |hey,? |ok,? )?(?:can|could|would|will) (?:you|we)\b/iu.test(words)
-  );
+  const sentences = message.split(/(?<=[.!?？])\s+|\n+/u).map((sentence) => sentence.trim());
+  return sentences.some((sentence) => {
+    // What the message replies to.
+    if (sentence.startsWith('>')) return false;
+    const asked = ASKS_THE_CHAT.exec(sentence);
+    if (asked) return TO_TELL.test(sentence.slice(asked[0].length));
+    return ASKING.test(sentence) || /[?？][\s!?？"')\]]*$/u.test(sentence);
+  });
 }
 
 function said(control: ControlDecl | undefined, value: Settable): string {
@@ -91,13 +99,34 @@ function partsOf(
 const isColour = (control: ControlDecl | undefined, value: Settable) =>
   control?.widget.kind === 'color' ? String(value) : undefined;
 
+/**
+ * What the change did. The report of the page that made it can be late or lost: where the design has just what the change
+ * makes of the first values, it was made.
+ */
+export function madeChange(
+  { change, changed }: TurnChange,
+  editor?: { controls: readonly ControlDecl[]; doc: DesignDoc },
+): readonly ChangedValue[] | undefined {
+  if (changed || !editor) return changed ?? undefined;
+  const made = change.flatMap((step) => {
+    const control = find(editor.controls, step.control);
+    const to = control && nextValue(control.widget, step.from, step);
+    return to === undefined ? [] : [{ control: step.control, from: step.from, to }];
+  });
+  const now = valuesNow(editor.controls, editor.doc, made);
+  const isMade = made.some(({ from, to }) => from !== to) && now.every((value, index) => value === made[index]!.to);
+  return isMade && made.length === change.length ? made : undefined;
+}
+
 /** What the line under a reply says now. Without the open editor it can only repeat what was reported. */
 export function changeLine(
-  { change, changed }: TurnChange,
+  turn: TurnChange,
   editor?: { controls: readonly ControlDecl[]; doc: DesignDoc },
 ): ChangeLine {
   const { controls = [], doc } = editor ?? {};
+  const { change } = turn;
   if (!change.length) return { is: 'unfit' };
+  const changed = madeChange(turn, editor);
   if (!changed) {
     const plan = doc && planChange(change, controls, doc);
     if (!plan) return doc ? { is: 'unfit' } : { is: 'waiting', parts: [] };

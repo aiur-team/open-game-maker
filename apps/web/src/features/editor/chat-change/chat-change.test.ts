@@ -19,8 +19,8 @@ const controls = [
 const shipped: DesignDoc = { schemaVersion: 1, globals: {}, entities: {} };
 const faster: OfferedStep = { control: 'hero.speed', label: 'Speed', from: 3, times: 1.15 };
 
-function open() {
-  const server = designServer(shipped);
+function open(doc = shipped) {
+  const server = designServer(doc);
   const editor = { controls, sessionStore: server.store };
   const state = () => server.store.getState();
   return {
@@ -60,11 +60,11 @@ describe('a change the chat makes', () => {
   it('leaves a setting alone that was moved since, and says what a press would do', async () => {
     const { editor, speed, line, byHand } = open();
     const more: OfferedStep = { control: 'hero.speed', label: 'Speed', from: 3, add: 1 };
-    await byHand('hero.speed', 4);
+    await byHand('hero.speed', 2);
     expect(await applyChange(editor, [more])).toBeUndefined();
-    expect(speed()).toBe(4);
-    expect(line([more])).toEqual({ is: 'waiting', parts: [{ label: 'Speed', from: '4', to: '5' }] });
-    expect(await applyChange(editor, [more], true)).toEqual([{ control: 'hero.speed', from: 4, to: 5 }]);
+    expect(speed()).toBe(2);
+    expect(line([more])).toEqual({ is: 'waiting', parts: [{ label: 'Speed', from: '2', to: '3' }] });
+    expect(await applyChange(editor, [more], true)).toEqual([{ control: 'hero.speed', from: 2, to: 3 }]);
   });
 
   it('sees an edit by hand that is still being saved', async () => {
@@ -134,11 +134,20 @@ describe('Undo beside a reply', () => {
     expect(state().doc.globals).toEqual({ 'world.gravity': 4 });
   });
 
+  it('goes back to the value before the chat, not to one the person passed on the way', async () => {
+    const { editor, speed, byHand } = open();
+    const changed = (await applyChange(editor, [faster]))!;
+    await byHand('hero.speed', 4.5);
+    await byHand('hero.speed', 3.5);
+    await undoChange(editor, changed);
+    expect(speed()).toBe(3);
+  });
+
   it('works after a reload, and not over a newer value', async () => {
     const changed = [{ control: 'hero.speed', from: 3, to: 3.5 }];
-    const { editor, speed, line, byHand } = open();
-    await byHand('hero.speed', 3.5);
-    await undoChange({ ...editor }, changed);
+    const { editor, state, speed, line, byHand } = open({ ...shipped, globals: { 'hero.speed': 3.5 } });
+    expect(state().steps).toBeUndefined();
+    await undoChange(editor, changed);
     expect(speed()).toBe(3);
     await byHand('hero.speed', 4.5);
     expect(line([faster], changed)).toMatchObject({ is: 'later' });
@@ -147,10 +156,25 @@ describe('Undo beside a reply', () => {
   });
 });
 
+// The report of a change can be lost. A line that denies it would offer the same step again.
+it('knows a change that was made but never reported', async () => {
+  const { line, byHand } = open({ ...shipped, globals: { 'hero.speed': 3.5 } });
+  expect(line([faster])).toEqual({ is: 'changed', parts: [{ label: 'Speed', from: '3', to: '3.5' }] });
+  await byHand('hero.speed', 3);
+  expect(line([faster])).toMatchObject({ is: 'waiting' });
+});
+
 it('waits for a press where the words only ask', () => {
-  for (const asks of ['How fast am I?', 'Is it faster now?', 'Asset IDs: ["a"]\n\nWas that 3?', '速い？'])
+  for (const asks of [
+    ...['How fast am I?', 'Is it faster now?', 'Asset IDs: ["a"]\n\nWas that 3?', '速い？', 'How fast is it?!'],
+    ...['what is the speed', 'What does speed do? Thanks', 'What does speed do?\nI forgot.', 'Faster now?'],
+    ...['Can you tell me how fast I am?', 'Would you say the speed is too low?'],
+  ])
     expect(onlyAsks(asks), asks).toBe(true);
-  for (const wish of ['A bit faster', 'Can you make me faster?', 'Please, could you slow it down?'])
+  for (const wish of [
+    ...['A bit faster', 'Can you make me faster?', 'Please, could you slow it down?', 'How about a bit faster'],
+    ...['Reply to [1]\n> Which one?\n\nMake it faster', 'It is so slow. Make it faster!'],
+  ])
     expect(onlyAsks(wish), wish).toBe(false);
 });
 

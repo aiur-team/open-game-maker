@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { ControlDecl, DesignDoc, EditorContext } from '@ogm/contracts/browser';
 
-import type { ApiInit } from '../../lib/api/client';
+import { ApiError, type ApiInit } from '../../lib/api/client';
 import { designServer } from '../editor/session-test-fixtures';
 import { createIntent } from '../editor/transactions';
 import { editorAssetDraftKey } from './asset-draft';
@@ -20,7 +20,6 @@ vi.mock('../../lib/api/client', async (original) => ({
   api,
 }));
 
-const messages = '/games/g_1/conversation/messages';
 const at = '2026-12-27T21:00:00.000Z';
 const shipped: DesignDoc = { schemaVersion: 1, globals: {}, entities: {} };
 const speed = {
@@ -183,4 +182,34 @@ it('tells only a server that changes settings that this page can', async () => {
   await say('a bit faster');
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).not.toHaveProperty('changes');
+});
+
+it('says when the task could not start, and lets the person try again', async () => {
+  const { say, press } = openChat({ answers: [{ ...faster, change: [] }] });
+  await say('more sparkle');
+  await waitFor(() => expect(did()).toContain('Make it a task'));
+  api.mockRejectedValueOnce(new ApiError(503, {}));
+  await press('Make it a task');
+  expect(await screen.findByText("I couldn't start that change.")).toBeVisible();
+  await press('Make it a task');
+  await screen.findByRole('button', { name: /This needs building/u });
+  expect(screen.queryByText("I couldn't start that change.")).toBeNull();
+});
+
+// "Faster, and add a dragon": the dragon's line alone would let "faster" pass as done.
+it('does not hide the part that no setting could do behind the task of the other', async () => {
+  const { say } = openChat({ answers: [{ ...dragon, change: [] }] });
+  await say('faster, and add a dragon');
+  await screen.findByRole('button', { name: /This needs building/u });
+  expect(did()).toBe('Not changed yet');
+});
+
+// Retry of a message whose answer was there all along must not make its change now.
+it('makes no change when a stored answer is sent for again', async () => {
+  const waiting = { ...faster, ...dragon, change: faster.change, jobId: null };
+  const { press, now, sent } = openChat({ stored: [waiting], answers: [{ ...waiting, jobId: 'j_1' }] });
+  await press('Retry message');
+  await waitFor(() => expect(sent).toHaveLength(1));
+  await screen.findByRole('button', { name: /This needs building/u });
+  expect(now()).toBe(3);
 });

@@ -6,9 +6,12 @@ import type { DesignDoc } from '@ogm/contracts/browser';
 import { CatalogueIcon, GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import type { ChangeEditor } from '../editor/chat-change/apply';
 import { changeLine, type LinePart } from '../editor/chat-change/decide';
+import { refusalLine } from './chat-work';
+import { chatLimitLine } from './composer-errors';
 import { useChangeEditor } from './context-draft';
 import type { GameConversationTurn } from './game-conversation-turns';
 import type { settingsChanges } from './settings-change';
+import { needsChatConfirmation } from './useChatConfirmation';
 
 type Changes = ReturnType<typeof settingsChanges>;
 type DidProps = {
@@ -22,8 +25,7 @@ type DidProps = {
 export function ChatDid({ settingsKey, ...props }: DidProps & { settingsKey: string | undefined }) {
   const editor = useChangeEditor(settingsKey);
   const { turn } = props;
-  /* Where nothing fits but work has started, the work's own line says so. */
-  if (!turn.change || turn.changing || (!turn.change.length && turn.proposal)) return null;
+  if (!turn.change || turn.changing) return null;
   return editor ? <LiveDid {...props} editor={editor} /> : <Did {...props} />;
 }
 
@@ -41,13 +43,23 @@ function Did({
   readOnly = false,
 }: DidProps & { open?: { controls: ChangeEditor['controls']; doc: DesignDoc }; readOnly?: boolean }) {
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string>();
   const line = changeLine({ change: turn.change!, changed: turn.changed }, open);
   const run = (work: () => Promise<void>) => () => {
     setBusy(true);
+    setFailure(undefined);
     void work()
-      .catch(() => {})
+      .catch((error: unknown) => {
+        /* The person closed the sign-in. */
+        if (!needsChatConfirmation(error)) setFailure(chatLimitLine(error) ?? refusalLine('start_failed'));
+      })
       .finally(() => setBusy(false));
   };
+  const failed = failure && (
+    <GlassChatMessage tone="agent" role="alert">
+      {failure}
+    </GlassChatMessage>
+  );
   const task = turn.proposal ? null : (
     <GlassButton size="sm" disabled={busy} onClick={run(() => start(() => changes.makeTask(turn)))}>
       Make it a task
@@ -55,15 +67,18 @@ function Did({
   );
   if (line.is === 'waiting' || line.is === 'unfit')
     return (
-      <div className="build-chat-did">
-        <GlassChatMessage tone="system">Not changed yet</GlassChatMessage>
-        {line.is === 'unfit' ? task : null}
-        {line.is === 'waiting' && line.parts.length > 0 && (
-          <GlassButton size="sm" disabled={busy || readOnly} onClick={run(() => changes.press(turn))}>
-            <Parts parts={line.parts.map((part) => ({ ...part, from: undefined }))} />
-          </GlassButton>
-        )}
-      </div>
+      <>
+        <div className="build-chat-did">
+          <GlassChatMessage tone="system">Not changed yet</GlassChatMessage>
+          {line.is === 'unfit' ? task : null}
+          {line.is === 'waiting' && line.parts.length > 0 && (
+            <GlassButton size="sm" disabled={busy || readOnly} onClick={run(() => changes.press(turn))}>
+              <Parts parts={line.parts.map((part) => ({ ...part, from: undefined }))} />
+            </GlassButton>
+          )}
+        </div>
+        {failed}
+      </>
     );
   if (line.is === 'end')
     return (
@@ -74,18 +89,21 @@ function Did({
       </div>
     );
   return (
-    <div className="build-chat-did">
-      <GlassChatStep state="done">
-        <span>{line.is === 'undone' ? 'Undone' : <Parts parts={line.parts} />}</span>
-      </GlassChatStep>
-      {line.is === 'undone' && task}
-      {line.is === 'changed' && (
-        <GlassButton size="sm" disabled={busy || readOnly} onClick={run(() => changes.undo(turn))}>
-          Undo
-        </GlassButton>
-      )}
-      {line.is === 'later' && open && <span className="build-chat-did-later">Changed since</span>}
-    </div>
+    <>
+      <div className="build-chat-did">
+        <GlassChatStep state="done">
+          <span>{line.is === 'undone' ? 'Undone' : <Parts parts={line.parts} />}</span>
+        </GlassChatStep>
+        {line.is === 'undone' && task}
+        {line.is === 'changed' && (
+          <GlassButton size="sm" disabled={busy || readOnly} onClick={run(() => changes.undo(turn))}>
+            Undo
+          </GlassButton>
+        )}
+        {line.is === 'later' && open && <span className="build-chat-did-later">Changed since</span>}
+      </div>
+      {failed}
+    </>
   );
 }
 

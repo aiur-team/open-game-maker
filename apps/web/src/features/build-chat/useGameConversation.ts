@@ -249,7 +249,8 @@ async function deliverTurn(
       signal: AbortSignal.timeout(90_000),
     });
     acceptTurn(delivery, answered);
-    await changes.makeNow(answered);
+    // An answer that was there before this send is no longer new.
+    if (!current.reply) await changes.makeNow(answered);
   } catch (error) {
     // A 422 rolls back the server's turn; retry the files with fresh upload IDs.
     if (!uploading && refusedWith(error, 'attachment_not_found'))

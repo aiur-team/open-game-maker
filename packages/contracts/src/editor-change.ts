@@ -51,6 +51,7 @@ function onScale({ min, max, step }: Scale, wanted: number): number {
 
 /** More or less than `now`, by at least one step: "a bit faster" must be seen. At its end the value stays. */
 function moved(scale: Scale, now: number, { times = 1, add = 0 }: ChatStep): number {
+  if (scale.step === undefined && add) return onScale(scale, now + add);
   const wanted = now * times + add;
   const direction = Math.sign(wanted - now) || Math.sign(times - 1);
   const isFurther = (value: number) => (value - now) * direction > 0;
@@ -71,7 +72,9 @@ export function nextValue(widget: Widget, now: unknown, step: ChatStep): Settabl
     case 'count': {
       const scale = widget.kind === 'count' ? { min: widget.min, max: widget.max, step: 1 } : widget;
       if (to !== undefined) return typeof to === 'number' ? onScale(scale, to) : undefined;
-      return typeof now === 'number' ? moved(scale, now, step) : undefined;
+      if (typeof now !== 'number') return undefined;
+      // Below zero "more" can mean louder or deeper. Only a value or a difference says which.
+      return step.times !== undefined && now < 0 ? undefined : moved(scale, now, step);
     }
     case 'toggle':
       return typeof to === 'boolean' ? to : undefined;
