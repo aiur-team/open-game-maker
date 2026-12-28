@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import { gameFacts } from './facts.js';
 import { createExecutorConversation } from '../executor-thread/answer.js';
 import { createHeadlessDraftConversation } from '../new-game/draft-conversation.js';
+import { ownClaude } from './claude-copy.js';
 import { conversationCodexHome } from './codex-home.js';
 import { createHeadlessConversation } from './headless.js';
 import { chargeTurn } from './store.js';
@@ -45,7 +46,10 @@ export function configureGameConversation(deps: AppDeps, source?: Record<string,
   deps.config.gameConversationEnabled = true;
   deps.config.gameConversationDailyTurns = env.OGM_GAME_CONVERSATION_DAILY_TURNS;
   deps.config.gameConversationChanges = changes === 'on';
-  const transports = backends.map(transportFor);
+  const claude = ownClaude();
+  // The first message should not wait for the copy. A test, which gives its own environment, makes none.
+  if (!source && backends.some(({ kind }) => kind === 'claude')) void claude();
+  const transports = backends.map((backend) => transportFor(backend, claude));
   const identity = backends.flatMap(loginIdentity);
   deps.gameConversation = createHeadlessConversation({
     transports,
