@@ -104,8 +104,8 @@ export async function listWorkers(client: WorkerClient, options: ListOptions = {
           ? entry.title
           : typeof entry.short_summary === 'string'
             ? entry.short_summary
-            : `Ticket #${ticket}`;
-      const title = rawTitle.trim() || `Ticket #${ticket}`;
+            : `Task #${ticket}`;
+      const title = rawTitle.trim() || `Task #${ticket}`;
       const startedAt =
         typeof entry.started_at === 'string' && Number.isFinite(Date.parse(entry.started_at))
           ? entry.started_at

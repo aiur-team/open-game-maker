@@ -422,6 +422,10 @@ describe('design reapply service', () => {
     const { deps, branch, source } = setup();
     const entityId = 'e_01K8Z6Y7X8P9Q0R1S2T3V4W5XG';
     const laterBuild = 'build_01K8Z6Y7X8P9Q0R1S2T3V4W5XH';
+    const levelWithAnchor: DesignDoc['entities'] = {
+      e_anchor: { id: 'e_anchor', prefab: 'anchor', level: 'level_removed', origin: 'build', props: {} },
+    };
+    source.set(ids.game, ids.from, { ...design(1), entities: levelWithAnchor }, manifest());
     appendTransaction(deps.sqlite, {
       gameId: ids.game,
       branchId: branch.id,
@@ -452,18 +456,7 @@ describe('design reapply service', () => {
       sessionId: 'browser-one',
       token: lease.token,
     });
-    source.set(
-      ids.game,
-      laterBuild,
-      {
-        schemaVersion: 1,
-        globals: { 'world.gravity': 1 },
-        entities: {
-          e_anchor: { id: 'e_anchor', prefab: 'anchor', level: 'level_removed', origin: 'build', props: {} },
-        },
-      },
-      manifest(),
-    );
+    source.set(ids.game, laterBuild, { ...design(1), entities: levelWithAnchor }, manifest());
 
     const report = await computeReport(deps.sqlite, source, branch.id, laterBuild);
     expect(report.rebased.entityOps).not.toHaveProperty(entityId);

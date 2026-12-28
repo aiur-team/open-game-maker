@@ -31,19 +31,22 @@ function renderSignIn(entry = '/signin?next=%2Fgames') {
 }
 
 const listeners = new Set<() => void>();
+const listen = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
 let session: { user: { id: string } } | null = null;
-function useLiveSession() {
-  const data = useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-    () => session,
-  );
-  return { data, isPending: false };
-}
+let asking = false;
+const useLiveSession = () => ({
+  data: useSyncExternalStore(listen, () => session),
+  isPending: useSyncExternalStore(listen, () => asking),
+});
 const signedIn = () => {
   session = { user: { id: 'u1' } };
+  listeners.forEach((listener) => listener());
+};
+const askAgain = (now: boolean) => {
+  asking = now;
   listeners.forEach((listener) => listener());
 };
 const enablePasskeys = () =>
@@ -69,6 +72,7 @@ beforeEach(() => {
   auth.authClient.useListPasskeys.mockReturnValue({ data: [], isPending: false });
   auth.getAuthCapabilities.mockResolvedValue({ providers: ['magic-link', 'passkey'] });
   session = null;
+  asking = false;
   auth.useSession.mockImplementation(useLiveSession);
 });
 
@@ -161,6 +165,25 @@ describe('emailed sign-in code', () => {
     expect(await screen.findByLabelText('Email')).toBeVisible();
     expect(localStorage.length).toBe(0);
   });
+});
+
+// #3912: a look at the email and back asks again who is signed in, and on mobile data the answer takes a while.
+it('keeps the typed digits while the session is asked again', async () => {
+  renderSignIn();
+  await sendLink();
+  fireEvent.change(screen.getByLabelText('Enter code'), { target: { value: '123' } });
+
+  act(() => askAgain(true));
+  expect(screen.getByLabelText('Enter code')).toHaveValue('123');
+  act(() => askAgain(false));
+  expect(screen.getByLabelText('Enter code')).toHaveValue('123');
+});
+
+it('shows nothing until the first answer, so a signed-in person never sees the form', async () => {
+  asking = true;
+  const { container } = renderSignIn();
+  await act(async () => undefined);
+  expect(container).toBeEmptyDOMElement();
 });
 
 describe('a sign-in code or link that failed', () => {

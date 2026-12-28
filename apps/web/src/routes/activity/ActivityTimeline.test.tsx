@@ -49,7 +49,6 @@ function showOrder(document: ReturnType<typeof activityOrder>) {
 it('uses the scheduled task alias for the timeline row, dependencies and conversation', () => {
   showOrder(activityOrder());
   const openTicket = vi.fn();
-  const onPlan = vi.fn();
   render(
     <ActivityTimeline
       games={[{ id: 'game', title: 'Game' }]}
@@ -57,16 +56,14 @@ it('uses the scheduled task alias for the timeline row, dependencies and convers
       entries={[]}
       media={new Map()}
       openTicket={openTicket}
-      onPlan={onPlan}
     />,
   );
   const phase = within(screen.getByRole('region', { name: 'Phase 1' }));
   expect(phase.getAllByRole('button')).toHaveLength(2);
-  /* BuildOrderDesktop.dc.html has no side panel: a row opens its ticket, which lists its neighbours. */
+  /* BuildOrderDesktop.dc.html has no side panel: a row opens its task, which lists its neighbours. */
   expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   fireEvent.click(phase.getByRole('button', { name: /Pave road.*waits on Lay foundation/ }));
   expect(openTicket).toHaveBeenCalledWith('game', '42', 'Pave road');
-  expect(onPlan).toHaveBeenCalledWith({ gameId: 'game', order: expect.objectContaining({ title: 'Roads' }) });
 });
 
 it('shows the current run in its planned phase and preserves Play for a previous completion', () => {
@@ -88,7 +85,6 @@ it('shows the current run in its planned phase and preserves Play for a previous
         entries={[current, { ...current, key: 'game:42:completed', bucket: 'closed', status: 'Done', canPlay: true }]}
         media={new Map()}
         openTicket={vi.fn()}
-        onPlan={vi.fn()}
       />
     </MemoryRouter>,
   );
@@ -97,6 +93,35 @@ it('shows the current run in its planned phase and preserves Play for a previous
   const history = within(screen.getByRole('region', { name: 'Unscheduled' }));
   expect(history.getByRole('button', { name: /^Pave road, Done/ })).toBeVisible();
   expect(history.getByRole('link', { name: 'Play Pave road' })).toHaveAttribute('href', '/g/game');
+});
+
+it.each([
+  ['25%', '25', { percent: 50 }],
+  ['N/A', '0', { percentUnread: true }],
+])('a phase always has its bar and percent, with what waits at 0%%: %s', (text, filled, reported) => {
+  showOrder(activityOrder());
+  const task = (ticket: string, title: string, entry: Partial<ActivityEntry>): ActivityEntry => ({
+    key: `game:${ticket}`,
+    gameId: 'game',
+    ticket,
+    title,
+    bucket: 'work',
+    status: 'Working',
+    open: vi.fn(),
+    ...entry,
+  });
+  render(
+    <ActivityTimeline
+      games={[{ id: 'game', title: 'Game' }]}
+      creatorId="owner"
+      entries={[task('42', 'Pave road', reported), task('41', 'Lay foundation', { bucket: 'next', status: 'Queued' })]}
+      media={new Map()}
+      openTicket={vi.fn()}
+    />,
+  );
+  const phase = within(screen.getByRole('region', { name: 'Phase 1' }));
+  expect(phase.getByRole('progressbar', { name: 'Phase 1 progress' })).toHaveAttribute('aria-valuenow', filled);
+  expect(phase.getByText(text)).toBeVisible();
 });
 
 it.each(['List', 'Timeline'])('falls back to live rows when the %s working count is invalid', (view) => {
@@ -124,7 +149,6 @@ it.each(['List', 'Timeline'])('falls back to live rows when the %s working count
         entries={entries}
         media={new Map()}
         openTicket={vi.fn()}
-        onPlan={vi.fn()}
       />,
     );
     const summary = screen.getByText('Working', { selector: '.activity-caption' });

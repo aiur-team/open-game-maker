@@ -1,10 +1,10 @@
 import type { Card } from './cards.ts';
 import type { FeedCard } from './feeds.ts';
-import { publishedPlayLink, releasedPlayLink } from './published-play-link.ts';
+import { BUILD_LINK, publishedPlayLink, releasedPlayLink } from './published-play-link.ts';
 import type { Run, Source } from './sources.ts';
 
 function isDraftPlay(url: URL | null): boolean {
-  return !!url && (url.pathname.startsWith('/live/') || url.searchParams.has('build'));
+  return !!url && (url.pathname.startsWith('/live/') || BUILD_LINK.test(url.pathname) || url.searchParams.has('build'));
 }
 
 /** Apply the private Play map and enforce published links for merged game rounds. */

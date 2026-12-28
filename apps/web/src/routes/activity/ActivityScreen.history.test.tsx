@@ -55,6 +55,23 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
 });
 
+// The work runner calls a task that waits `queued`, aiur calls it `todo` (#3759).
+it.each(['queued', 'todo'])('lists a task that is %s as waiting, not as working', async (state) => {
+  await open([{ ...running, state }], async () => ({ tickets: [] }));
+  expect(screen.getByRole('heading', { name: /^Next/u })).toBeVisible();
+  expect(screen.getByText('Queued')).toBeVisible();
+  expect(screen.queryByText('Working')).toBeNull();
+});
+
+// Kevin on #2598: "always show progress bars and percent. N/A if an error occurred".
+it.each([
+  ['nobody has reported', 'unknown', '0%'],
+  ['could not be read', 'failed', 'N/A'],
+])('shows a running task whose percent %s', async (_, source, shown) => {
+  await open([{ ...running, source }], async () => ({ tickets: [] }));
+  expect(screen.getByRole('button', { name: /Running task/ })).toHaveTextContent(`Running task${shown}Working`);
+});
+
 describe('Activity while finished tasks are missing', () => {
   it.each([
     ['late', never],

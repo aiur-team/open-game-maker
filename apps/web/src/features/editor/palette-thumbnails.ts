@@ -1,5 +1,5 @@
 import { apiUrl } from '../../lib/api/origin';
-import type { GameManifest } from '@ogm/contracts/browser';
+import type { EditorItem, EditorSubcategory, GameManifest } from '@ogm/contracts/browser';
 
 /** Resolve the build's palette and editor category images through the app's session-checked media endpoint. */
 export function resolvePaletteThumbnails(
@@ -59,21 +59,30 @@ export function resolvePaletteThumbnails(
       return undefined;
     }
   };
+  /** An entry whose picture cannot be shown has none. */
+  const pictured = <T extends { thumbnail?: string }>(entry: T): T => {
+    const { thumbnail, ...rest } = entry;
+    if (!thumbnail) return entry;
+    const url = picture(thumbnail);
+    return (url ? { ...entry, thumbnail: url } : rest) as T;
+  };
+  const withItems = <T extends { items?: EditorItem[] }>(chip: T): T =>
+    chip.items ? { ...chip, items: chip.items.map(pictured) } : chip;
+  const chip = (entry: EditorSubcategory): EditorSubcategory => {
+    if (entry.kind === 'group') return { ...entry, subcategories: entry.subcategories.map(withItems) };
+    return entry.kind === 'assets' || entry.kind === 'test' ? withItems(entry) : entry;
+  };
   return {
     ...manifest,
-    palette: {
-      ...manifest.palette,
-      items: manifest.palette.items.map((item) => {
-        if (!item.thumbnail) return item;
-        const { thumbnail, ...withoutThumbnail } = item;
-        const url = picture(thumbnail);
-        return url ? { ...item, thumbnail: url } : withoutThumbnail;
-      }),
-    },
+    palette: { ...manifest.palette, items: manifest.palette.items.map(pictured) },
     ...(manifest.editorCategories && {
       editorCategories: manifest.editorCategories.map(({ screenshot, ...category }) => {
         const url = screenshot && picture(screenshot);
-        return url ? { ...category, screenshot: url } : category;
+        return {
+          ...category,
+          ...(url && { screenshot: url }),
+          subcategories: category.subcategories.map(chip),
+        };
       }),
     }),
   };

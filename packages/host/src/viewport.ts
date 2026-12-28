@@ -23,6 +23,9 @@ export class ViewportTracker {
   private readonly visualViewport: VisualViewport | null;
   private readonly unobserve: () => void;
   private scheduled: number | undefined;
+  private held = false;
+  /** How much of the page was in view before the host's own field opened. */
+  private uncovered: number | undefined;
 
   constructor(private readonly options: ViewportTrackerOptions) {
     this.raf = options.raf ?? window.requestAnimationFrame.bind(window);
@@ -31,11 +34,12 @@ export class ViewportTracker {
     this.dpr = options.dpr ?? (() => devicePixelRatio);
     this.visualViewport = options.visualViewport === undefined ? window.visualViewport : options.visualViewport;
     this.probe = document.createElement('div');
+    /* The page can lay its own bar over the game: `--game-cover-top` on the container is how far down that reaches. */
     Object.assign(this.probe.style, {
       position: 'fixed',
       visibility: 'hidden',
       pointerEvents: 'none',
-      paddingTop: 'env(safe-area-inset-top)',
+      paddingTop: 'calc(env(safe-area-inset-top, 0px) + var(--game-cover-top, 0px))',
       paddingRight: 'env(safe-area-inset-right)',
       paddingBottom: 'env(safe-area-inset-bottom)',
       paddingLeft: 'env(safe-area-inset-left)',
@@ -43,23 +47,32 @@ export class ViewportTracker {
     options.container.append(this.probe);
     const observe = options.observe ?? this.defaultObserver;
     this.unobserve = observe(options.container, () => this.schedule());
-    this.visualViewport?.addEventListener('resize', this.schedule);
-    this.visualViewport?.addEventListener('scroll', this.schedule);
+    this.visualViewport?.addEventListener('resize', this.scheduleVisual);
+    this.visualViewport?.addEventListener('scroll', this.scheduleVisual);
     this.schedule();
+  }
+
+  /** The host's own field is open. A phone's keyboard then covers the game, which keeps its size until that is gone. */
+  hold(held: boolean): void {
+    this.held = held;
+    // The keyboard of the last field can still be there when the next one opens.
+    if (held) this.uncovered ??= this.visualViewport?.height;
+    else this.scheduleVisual();
   }
 
   sendNow(): void {
     const bounds = this.options.container.getBoundingClientRect();
-    const visual = this.visualViewport;
-    const width = visual?.width ? Math.min(bounds.width, visual.width) : bounds.width;
-    const height = visual?.height ? Math.min(bounds.height, visual.height) : bounds.height;
-    const style = this.readStyle(this.probe);
-    const safe: Insets = {
-      top: this.pixels(style.paddingTop),
-      right: this.pixels(style.paddingRight),
-      bottom: this.pixels(style.paddingBottom),
-      left: this.pixels(style.paddingLeft),
-    };
+    const safe = this.insets();
+    const visual = this.uncovered === undefined ? this.visualViewport : undefined;
+    // Installed phone apps can report visualViewport shorter by the safe-area inset; keep the full frame height.
+    const width =
+      visual?.width && bounds.width - visual.width > safe.left + safe.right
+        ? Math.min(bounds.width, visual.width)
+        : bounds.width;
+    const height =
+      visual?.height && bounds.height - visual.height > this.shortfall(safe)
+        ? Math.min(bounds.height, visual.height)
+        : bounds.height;
     this.options.send({
       w: Math.max(0, Math.round(width)),
       h: Math.max(0, Math.round(height)),
@@ -72,8 +85,8 @@ export class ViewportTracker {
   dispose(): void {
     if (this.scheduled !== undefined) this.cancelRaf(this.scheduled);
     this.unobserve();
-    this.visualViewport?.removeEventListener('resize', this.schedule);
-    this.visualViewport?.removeEventListener('scroll', this.schedule);
+    this.visualViewport?.removeEventListener('resize', this.scheduleVisual);
+    this.visualViewport?.removeEventListener('scroll', this.scheduleVisual);
     this.probe.remove();
   }
 
@@ -85,10 +98,41 @@ export class ViewportTracker {
     });
   };
 
+  private readonly scheduleVisual = (): void => {
+    if (this.uncovered !== undefined && (this.held || this.covered())) return;
+    this.uncovered = undefined;
+    this.schedule();
+  };
+
+  /** After a turn of the phone, the container tells how much there is to see. */
+  private covered(): boolean {
+    const { height } = this.options.container.getBoundingClientRect();
+    const whole = Math.min(this.uncovered ?? 0, height - this.shortfall(this.insets()));
+    return (this.visualViewport?.height ?? height) + 1 < whole;
+  }
+
+  /** By how much an installed app's visualViewport can be short with no keyboard. A phone that lies sideways has the
+   * inset of its status bar at the sides. */
+  private shortfall({ top, right, bottom, left }: Insets): number {
+    return Math.max(top, left, right) + bottom;
+  }
+
+  private insets(): Insets {
+    const style = this.readStyle(this.probe);
+    return {
+      top: this.pixels(style.paddingTop),
+      right: this.pixels(style.paddingRight),
+      bottom: this.pixels(style.paddingBottom),
+      left: this.pixels(style.paddingLeft),
+    };
+  }
+
   private readonly defaultObserver = (element: Element, callback: () => void): (() => void) => {
     if (typeof ResizeObserver === 'undefined') return () => undefined;
     const observer = new ResizeObserver(callback);
     observer.observe(element);
+    /* Its padding is the insets, which can change while the container stays as it is. */
+    observer.observe(this.probe, { box: 'border-box' });
     return () => observer.disconnect();
   };
 

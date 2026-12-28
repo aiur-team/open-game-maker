@@ -1,8 +1,11 @@
-import type { DesignDoc, Patch } from '@ogm/contracts/browser';
+import type { DesignDoc, GameFault, Patch } from '@ogm/contracts/browser';
+
+import type { GameFrameController } from './frame';
 
 /** Hears why the game refused a design. The game is back on `kept`, the last design it accepted, and runs on. */
 export type DesignRefused = (reason: string, kept: DesignDoc) => void;
 type FrameDesign = { rev: number; doc: DesignDoc };
+type SentDesign = Parameters<GameFrameController['applyDesign']>;
 type DesignApply = FrameDesign & { patches: Patch[] };
 type DesignFrame = {
   send(type: 'design.apply', payload: DesignApply): void;
@@ -16,7 +19,10 @@ export class FrameDesigns {
   private accepted: FrameDesign | undefined;
   private waiting: { design: FrameDesign; id?: string; refused?: DesignRefused }[] = [];
 
-  constructor(private readonly frame: () => DesignFrame) {}
+  constructor(
+    private readonly frame: () => DesignFrame,
+    private readonly report?: (fault: GameFault) => void,
+  ) {}
 
   send(rev: number, doc: DesignDoc, patches: readonly Patch[], refused?: DesignRefused): void {
     const frame = this.frame();
@@ -46,6 +52,11 @@ export class FrameDesigns {
   /** Whether the game runs on: it has a design to go back to, and the sender of the refused one takes the news. */
   refuse(message: string, replyTo?: string): boolean {
     const index = this.waiting.findIndex(({ id }) => id === replyTo);
+    if (index < 0 && replyTo) {
+      // Not sent here but by a room. The game keeps the design it has, so this is only reported.
+      this.report?.({ kind: 'error', message: `apply_failed: ${message}`.slice(0, 500) });
+      return true;
+    }
     const refused = this.waiting[index]?.refused;
     if (!this.accepted || !refused) return false;
     this.waiting.splice(0, index + 1);
@@ -61,6 +72,15 @@ export class FrameDesigns {
   /** The design the game shows, once it has answered every one sent. */
   get confirmed(): FrameDesign | undefined {
     return this.waiting.length > 0 ? undefined : this.accepted;
+  }
+}
+
+/** Shows the running game a design. A game that is starting again cannot take it, and gets it when it opens. */
+export function showDesign(frame: Pick<GameFrameController, 'applyDesign'> | undefined, ...design: SentDesign): void {
+  try {
+    frame?.applyDesign(...design);
+  } catch {
+    /* Not sent. */
   }
 }
 

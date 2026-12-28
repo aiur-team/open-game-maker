@@ -1,7 +1,7 @@
 # Worker stills
 
-A worker saves pictures of its work in progress, and the request's Ticket tab shows them under **Visual updates**,
-newest first, with the capture time, age and lane (#2955). Aiur is not involved.
+A worker saves pictures of its work in progress, and the task's window shows them under **Visual updates**, newest
+first, with the capture time, age and lane (#2955). Aiur is not involved.
 
 ## Where a worker saves one
 

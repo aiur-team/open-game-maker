@@ -1,7 +1,8 @@
 /* Tasks screen, ported from docs/design/ux-canvas/project/AppTaskScopes.dc.html (CSS 23-74, markup 75-109, in-app
    mode) and the glass.css rules it uses (17-41, 45-49, 53, 56-59, 66-67, 70-75, 87-90, 123-125, 132-140).
    Raw colours, shadows and masks live in tokens.css (--task-art-*; most reuse shared tokens), as the UI lint requires. */
-.task-screen {
+.task-screen,
+.task-screen:where([data-ogm-theme]):not(html) {
   --night: var(--access-art-6);
   --night-2: var(--access-art-7);
   --ink: var(--access-art-9);
@@ -47,6 +48,12 @@
 .task-screen.g textarea,
 .task-screen.g select {
   font: inherit;
+}
+/* The chosen part of a segmented control keeps its own dark ink on its light fill. */
+.task-screen.g button:where(:not(.ogm-glass-segmented > [aria-pressed='true'])),
+.task-screen.g input,
+.task-screen.g textarea,
+.task-screen.g select {
   color: inherit;
 }
 .task-screen.g button {
@@ -185,6 +192,7 @@
 }
 .task-screen .dot {
   position: absolute;
+  z-index: 1;
   top: -3px;
   right: -3px;
   min-width: 20px;
@@ -245,6 +253,13 @@
 .task-screen .pill.done {
   background: var(--green);
 }
+.task-screen .pill.fail {
+  background: var(--ogm-role-danger);
+}
+.task-screen .pill.wait {
+  background: var(--ogm-component-status-wait);
+  color: var(--ink);
+}
 .task-screen .cnt {
   display: inline-grid;
   place-items: center;
@@ -256,6 +271,14 @@
   color: var(--ink);
   font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0;
+}
+/* The requests a task waits on, beside its title. */
+.task-screen .cnt.ask {
+  margin-left: 4px;
+  background: var(--orange);
+  color: var(--dark);
+  text-shadow: none;
+  vertical-align: 2px;
 }
 
 /* glass.css 123-125 */

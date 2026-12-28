@@ -230,7 +230,7 @@ describe('match pause', () => {
     expect(room.state.matchPausedBy).toBe('p1');
   });
 
-  it('forfeits a disconnected pauser after the configured window and starts the countdown', async () => {
+  it('gives up a disconnected pauser after the configured window and starts the countdown', async () => {
     const room = await newRoom(harness.testServer, {
       protocol: 2,
       maxPlayers: 2,
@@ -243,7 +243,7 @@ describe('match pause', () => {
     peer.send('match.pause.request', {});
     await waitFor(() => room.state.matchPausedBy === 'p1', 'manual pause');
     await peer.leave(false);
-    await waitFor(() => room.state.seats[1].forfeited, 'forfeit', 2_000);
+    await waitFor(() => room.state.seats[1].userId === '', 'seat emptied', 2_000);
     expect(room.state.matchPausedBy).toBe('p1');
     expect(room.state.matchResumeAt).toBeGreaterThan(Date.now());
   });
@@ -492,7 +492,7 @@ describe('match pause', () => {
     await waitFor(() => room.state.matchResumeAt > 0, 'countdown with the rejoined seat');
   });
 
-  it('gives a seat joining the resume countdown the clock every other seat resumes on', async () => {
+  it('gives a page joining the resume countdown the clock every other seat resumes on', async () => {
     const room = await newRoom(harness.testServer, { protocol: 2, mode: 'per-seat', maxPlayers: 3, startLeadMs: 500 });
     const owner = await connect(harness.testServer, room, 'owner', 'owner');
     const peer = await connect(harness.testServer, room, 'p1', 'player');
@@ -523,7 +523,7 @@ describe('match pause', () => {
     try {
       owner.send('match.resume.request', {});
       await waitFor(() => room.state.matchResumeAt > Date.now(), 'countdown');
-      const late = await connect(harness.testServer, room, 'p2', 'player');
+      const late = await connect(harness.testServer, room, 'p1', 'player');
       const starts = vi.fn();
       late.onMessage('net.start', starts);
       pendingJoinCallbacks.forEach((callback) => callback());
@@ -594,7 +594,7 @@ describe('match pause', () => {
     delayJoinMessages.mockRestore();
   });
 
-  it('keeps a late per-seat client out until the rejoin window forfeits it', async () => {
+  it('forfeits a late per-seat client and keeps it out', async () => {
     const room = await newRoom(harness.testServer, {
       protocol: 2,
       mode: 'per-seat',
@@ -613,10 +613,9 @@ describe('match pause', () => {
     const target = await prepare;
     peer.send('net.pause.late', target);
     await waitFor(() => !room.state.seats[1].connected, 'late player offline');
-    expect(room.state.seats[1].forfeited).toBe(false);
     expect(
       await rejectionCode(harness.testServer.sdk.joinById(room.roomId, await joinOptions(room, 'p1', 'player'))),
-    ).toBe('SEAT_TAKEN');
+    ).toBe('ROOM_FULL');
     await waitFor(() => room.state.seats[1].forfeited, 'late player forfeited', 2_000);
   });
 

@@ -191,6 +191,16 @@ it('serves a build without a plan from the network after one probe, storing noth
   stop();
 });
 
+it('asks for a plan again when the connection was lost, and keeps the files that follow', async () => {
+  memoryCaches();
+  const fetched = serveBuilds({ v1: { 'a.png': 'a', 'b.png': 'b' } });
+  vi.stubGlobal('fetch', vi.fn(globalThis.fetch).mockRejectedValueOnce(new TypeError('offline')));
+  await load('v1', ['a.png', 'b.png']);
+  fetched.length = 0;
+  expect(await load('v1', ['a.png', 'b.png'])).toEqual({ 'a.png': 'a', 'b.png': 'b' });
+  expect(fetched).toEqual([]);
+});
+
 it('refetches a corrupt entry, never stores transformed bytes, and skips the store for previews', async () => {
   const store = memoryCaches();
   const files = { 'assets/big.bin': 'big', 'scoped.js': 'rewritten' };
@@ -347,16 +357,6 @@ it('stops asking the CDN for the rest of a frame after one failure', async () =>
   expect(await load('v1', [first!, second!], { cdnRoot: CDN })).toEqual({ [first!]: 'first', [second!]: 'second' });
   expect(cdn).toEqual([`${first!.slice(2)} omit`]);
   expect(fetched).toEqual(['v1/assets/cache-plan.json', `v1/${first}`, `v1/${second}`]);
-});
-
-// #3324: a private build's blobs need the play token the games Worker checks.
-it('adds the play token to each CDN read', async () => {
-  memoryCaches();
-  const tex = `a/${sha('texture')}.png`;
-  serveBuilds({ v1: { [tex]: 'texture' } });
-  const cdn = serveCdn({ [`${tex.slice(2)}?t=tok%2Fen`]: 'texture' });
-  expect(await load('v1', [tex], { cdnRoot: CDN, cdnToken: () => 'tok/en' })).toEqual({ [tex]: 'texture' });
-  expect(cdn).toEqual([`${tex.slice(2)}?t=tok%2Fen omit`]);
 });
 
 it('refuses a CDN root that is not an https directory', () => {

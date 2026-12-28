@@ -157,6 +157,8 @@ def codex_usage(thread, im):
             'tokens': {'input': t.get('input_tokens'), 'cached': cached, 'output': out},
             'codex_week_pct': [pct[0] if pct else None, pct[-1] if pct else None]}
 
+CONTENT_RULE = 'Nothing sexually explicit in the picture.'  # IMAGE_CONTENT_RULE in packages/contracts/src/content-rule.ts
+
 SIZES = {'9:16': '1024x1536', '2:3': '1024x1536', '16:9': '1536x1024', '3:2': '1536x1024', '1:1': '1024x1024'}
 
 def generate(req, refs):
@@ -167,7 +169,7 @@ def generate(req, refs):
     d = tempfile.mkdtemp(prefix='mock-codex-', dir=os.path.expanduser('~/.cache'))
     prompt = (req['prompt'] + '\n\nThe attached images are the real assets and approved direction: keep them exactly. Aspect ratio '
               + req.get('aspect', '9:16') + ' (' + SIZES.get(req.get('aspect', '9:16'), '1024x1536') + '). Use your native image '
-              'generation tool to make ONE image: the game screen only, no text outside the game UI, no watermark.')
+              'generation tool to make ONE image: the game screen only, no text outside the game UI, no watermark. ' + CONTENT_RULE)
     im = image_model()
     cmd = [CODEX_BIN, 'exec', '--skip-git-repo-check', '--json', '-c', 'features.image_generation=true',
            '-m', im['model'], '-c', 'model_reasoning_effort="%s"' % im['effort'], '-c', 'web_search="disabled"']
@@ -212,7 +214,7 @@ def generate_logos(req, refs, timeout, publish):
     return None, 0.0, 'codex-cli', 'codex image_gen'
 
 def generate_openrouter(req, refs):
-    content = [{'type': 'text', 'text': req['prompt'] + '\n\nAspect ratio ' + req.get('aspect', '9:16') + '. One image, the game screen only, no text outside the game UI, no watermark.'}]
+    content = [{'type': 'text', 'text': req['prompt'] + '\n\nAspect ratio ' + req.get('aspect', '9:16') + '. One image, the game screen only, no text outside the game UI, no watermark. ' + CONTENT_RULE}]
     for p in refs:
         mime = 'image/png' if p.lower().endswith('.png') else 'image/jpeg'
         content.append({'type': 'image_url', 'image_url': {'url': 'data:%s;base64,%s' % (mime, base64.b64encode(open(p, 'rb').read()).decode())}})

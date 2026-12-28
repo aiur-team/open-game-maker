@@ -1,0 +1,15 @@
+{
+  "id": "actionable-requests-glow",
+  "date": "2026-12-22",
+  "quote": "Let's use the line item component card styling when there are multiple tickets in the list or requests in the list. Let's make sure to keep the back of the full list highlighted with that orange, and let's add the orange glow drop shadow that we've used in other areas to indicate a CTA or some important thing. We really want to make sure that it's clear that the orange ticket list is actionable to the user.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7933650007",
+  "scope": "role:ui",
+  "topic": "actionable-requests-glow",
+  "value": "one-orange-card-with-line-items-and-orange-glow",
+  "owner_ticket": 2956,
+  "check": {
+    "kind": "review-only",
+    "reason": "The library gives the glow only to a list that waits on the creator; compare the all-games list, editor, chat and task window at each viewport."
+  },
+  "status": "active"
+}

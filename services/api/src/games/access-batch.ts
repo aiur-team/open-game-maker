@@ -1,6 +1,8 @@
 import { schema, type Db } from '@ogm/db';
 import { eq, sql } from 'drizzle-orm';
 
+import { memberGames } from './member-games.js';
+
 /** Read the current viewer's access once per request, rather than querying SQLite for every game card. */
 export function gameAccesses(db: Db, userId: string): Map<string, 'hide' | 'play' | 'edit'> {
   const rows = db
@@ -23,5 +25,5 @@ export function playGrants(db: Db, userId: string): Set<string> {
     .from(schema.gameEarlyAccess)
     .where(eq(schema.gameEarlyAccess.userId, userId))
     .all();
-  return new Set([...grants, ...early].map(({ gameId }) => gameId));
+  return new Set([...grants, ...early].map(({ gameId }) => gameId).concat(memberGames()));
 }

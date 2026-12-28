@@ -14,10 +14,6 @@ it('joins a ticket’s rounds in newest-first order without joining another tick
       card('old', '1', '2026-01-01'),
       card('other', '2', '2026-01-02'),
       card('new', '1', '2026-01-03'),
-    ]).map(({ card: item, position }) => [item.key, position]),
-  ).toEqual([
-    ['new', 'first'],
-    ['old', 'last'],
-    ['other', undefined],
-  ]);
+    ]).map(({ key }) => key),
+  ).toEqual(['new', 'old', 'other']);
 });

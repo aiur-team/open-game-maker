@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import type { ScopeChoices } from '@ogm/contracts';
-import { GENRE_SUGGESTED_TAGS, suggestedTagsFor } from '@ogm/contracts/browser';
+import { GENRE_SUGGESTED_TAGS, suggestedTagsFor, type ScopeChoices } from '@ogm/contracts/browser';
 
 import { registerTestApi } from '../../app/testHook';
 import { GlassButton, GlassPickCapacity } from '../../components/glass';
@@ -29,6 +28,7 @@ import { useNewGameAssetChoices } from './useNewGameAssetChoices';
 import { useNewGameFinish } from './useNewGameFinish';
 import { TalkStep, talkScopeChoices } from './TalkStep';
 import { WizardScopeSession } from '../../features/scope-chat';
+import { useKept } from '../../features/scope-chat/wizard-memory';
 import { NewGameAssetStep } from './NewGameAssetStep';
 import './new-wizard-header.css';
 
@@ -56,10 +56,10 @@ export function NewGameScreen({
 }) {
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
-  const [choices, setChoices] = useState<NewGameChoices>({});
-  const [camera, setCamera] = useState<string>();
-  const [lookPickerFamilyId, setLookPickerFamilyId] = useState<string>();
-  const [fonts, setFonts] = useState<NonNullable<ScopeChoices['fonts']>>({});
+  const [choices, setChoices] = useKept<NewGameChoices>('choices', {});
+  const [camera, setCamera] = useKept<string | undefined>('camera', undefined);
+  const [lookPickerFamilyId, setLookPickerFamilyId] = useKept<string | undefined>('lookPickerFamilyId', undefined);
+  const [fonts, setFonts] = useKept<NonNullable<ScopeChoices['fonts']>>('fonts', {});
   const assets = useNewGameAssetChoices();
   const [assetPath, setAssetPath] = useState<readonly string[]>();
   const [soundPath, setSoundPath] = useState<readonly string[]>(['audio']);

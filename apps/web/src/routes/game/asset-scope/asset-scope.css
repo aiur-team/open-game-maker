@@ -38,18 +38,6 @@
   padding: 14px max(14px, var(--safe-r)) calc(var(--safe-b) + 96px) max(14px, var(--safe-l));
   scrollbar-width: none;
 }
-.scope-choice-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  align-content: start;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.scope-choice-grid > li {
-  min-width: 0;
-}
 @media (min-width: 760px) {
   .scope-toolbar {
     grid-template-areas: 'back title tabs save';
@@ -62,10 +50,6 @@
   .scope-body {
     padding-top: 10px;
   }
-  .scope-choice-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 12px;
-  }
 }
 .scope-body h2 {
   display: flex;
@@ -74,60 +58,10 @@
   margin: 0 0 10px;
   font: 600 calc(18px * var(--ogm-text-scale, 1))/1.1 var(--display);
 }
-.scope-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.scope-chips .catalogue-chip {
-  flex: none;
-}
-.scope-chips .catalogue-chip.is-excluded {
-  text-decoration: line-through;
-  color: var(--muted);
-}
 .scope-count {
   font: 700 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   color: var(--muted);
 }
 .scope-body .catalogue-search {
   margin-bottom: 10px;
-}
-.scope-packs {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 10px;
-}
-.scope-card {
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.scope-pack {
-  opacity: 0.62;
-}
-.scope-pack.is-in {
-  opacity: 1;
-}
-.scope-pack-row img,
-.scope-pack-row > svg:first-child {
-  flex: none;
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-  object-fit: cover;
-}
-.scope-pack-row[aria-pressed='true'] > svg:last-child {
-  color: var(--blue-b);
-}
-.scope-pack-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

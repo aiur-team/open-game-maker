@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { GlassDevAction, GlassDevControlGroup, GlassDevPanelActions } from '../../../components/glass';
 import { useTrackPlayer } from '../../../components/glass/asset-browser/track-player';
-import { isSoundSlot, slotPicks, soundKind, withoutPick } from '../asset-slots';
+import { isSoundSlot, ownName, slotPicks, soundKind, withoutPick } from '../asset-slots';
 import { DevPanelControls } from '../DevPanelControls';
 import type { ControlContext } from '../Inspector';
 import { SearchAssets } from '../SearchAssets';
 import { useEditorControls, useEditorShell, type EditorPanelProps } from '../shell';
-import { SlotBrowser } from './sound/SlotBrowser';
+import { SlotBrowser } from '../SlotBrowser';
 import { SoundCard, type SoundRow } from './sound/SoundCard';
 import { useTracks } from './sound/tracks';
 
@@ -31,11 +31,21 @@ export default function Sound({ subcategory: { controls, actions = [] } }: Edito
 
   const tracks = useTracks(slots.flatMap((slot) => slotPicks(slot).map(({ id }) => id)));
   const rowsOf = (slot: ControlContext): SoundRow[] =>
-    slotPicks(slot).map(({ id }) => ({ ...tracks.track(id), id: `${slot.control.id} ${id}`, asset: id }));
+    slotPicks(slot).map(({ id }) => {
+      const track = tracks.track(id);
+      const name = ownName(slot.control, id) ?? track.name;
+      return { ...track, name, id: `${slot.control.id} ${id}`, asset: id };
+    });
   const player = useTrackPlayer(slots.flatMap(rowsOf));
+  /* A page over the editor has no button to stop a track with. */
+  useEffect(() => {
+    if (editor.suspendEditorPortals) player.stop();
+  }, [editor.suspendEditorPortals]);
 
   const [picking, setPicking] = useState<{ slot: string; opener: HTMLButtonElement }>();
   const target = slots.find(({ control }) => control.id === picking?.slot);
+  // Without edit access the browser closes, and stays closed when that comes back.
+  if (picking && readOnly) setPicking(undefined);
   const set = ({ control, targets }: ControlContext, value: unknown) =>
     editor.onCommand({ op: 'set', control: control.id, targets, value });
 
@@ -62,7 +72,7 @@ export default function Sound({ subcategory: { controls, actions = [] } }: Edito
           />
         ))}
       </div>
-      {target && picking && !readOnly && !editor.suspendEditorPortals ? (
+      {target && picking && !editor.suspendEditorPortals ? (
         <SlotBrowser
           key={picking.slot}
           slot={target}

@@ -33,7 +33,8 @@ export function composerGameVoice({
     setVoiceStatus('listening');
   };
   return open(target.session_id, {
-    onReply: (id, text) => updateTranscript({ v: 1, type: 'agent_text', turn_id: id, text, final: true }),
+    onReply: (id, text) =>
+      updateTranscript({ v: 1, type: 'agent_text', turn_id: id, text, final: true, written: true }),
     onSpeaking: () => {
       if (current()) setVoiceStatus('speaking');
     },

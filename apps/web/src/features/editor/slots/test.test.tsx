@@ -1,18 +1,22 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { EditorCategory } from '@ogm/contracts/browser';
 
-import { api } from '../../../lib/api/client';
+import { stubAudio } from '../../../components/glass/asset-browser/audio.testing';
+import { cornerRole } from '../../../components/glass/asset-browser/browser.testing';
 import type { ArenaControls } from '../arena';
+import { asset, stubAssets } from '../place/place.testing';
 import { renderEditor } from '../shell/shell.testing';
 import TestPanel from './test';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
-vi.mock('../../../lib/api/client', async (actual) => ({ ...(await actual<object>()), api: vi.fn() }));
 vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  stubAssets();
+});
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
@@ -30,7 +34,7 @@ const duels: EditorCategory = {
       kind: 'test',
       items: [
         { id: 'slime', label: 'Slime' },
-        { id: 'goblin', label: 'Goblin', asset: 'pack/goblin', data: { health: 18, song: 'war' } },
+        { id: 'goblin', label: 'Goblin', asset: 't3:loki/model/goblin', data: { health: 18, song: 'war' } },
       ],
       fields: [
         { id: 'health', label: 'Health', kind: 'slider', min: 1, max: 200, default: 12 },
@@ -126,27 +130,12 @@ describe('testing a card', () => {
 });
 
 it('gives a card its own catalogue pick back when the creator takes theirs away', async () => {
-  const sound = (id: string, title: string) => ({
-    id,
-    asset: {
-      id,
-      title,
-      kind: 'sfx',
-      pack: { title: 'Pack' },
-      license: 'CC0',
-      previews: { source: `/api/catalog/${id}` },
-    },
-  });
-  vi.mocked(api).mockResolvedValue({ assets: [sound('slash', 'Slash'), sound('roar', 'Roar')] });
-  /* The picker previews what it lists; there is nothing to hear here. */
-  vi.stubGlobal(
-    'AudioContext',
-    class {
-      close = async () => {};
-    },
-  );
-  vi.stubGlobal('fetch', async () => new Response(null, { status: 404 }));
-  const attack = { id: 'slash' };
+  const [slash, roar] = ['slash', 'roar'].map((name) => `t1:pack/${name}@1`);
+  const sound = { kind: 'sfx', previews: { source: '/api/catalog/media/sound.ogg' } };
+  stubAssets({ approved: [slash!, roar!], assets: [asset(slash!, 'Slash', sound), asset(roar!, 'Roar', sound)] });
+  stubAudio();
+  onTestFinished(() => void vi.restoreAllMocks());
+  const attack = { id: slash };
   const category: EditorCategory = {
     ...duels,
     subcategories: [
@@ -160,16 +149,10 @@ it('gives a card its own catalogue pick back when the creator takes theirs away'
     ],
   };
   const { arena } = renderPanel({ categories: [category] });
-  const inPicker = async (opener: string, ...names: (string | RegExp)[]) => {
-    fireEvent.click(await screen.findByRole('button', { name: opener }));
-    const picker = within(await screen.findByRole('group', { name: 'Attack' }));
-    for (const name of names) {
-      fireEvent.click(picker.getByRole('button', { name }));
-      await act(async () => {});
-    }
-  };
-  await inPicker('Attack: Slash', /Roar/, 'Swap to Roar');
-  await inPicker('Attack: Roar', 'Undo');
+  for (const name of ['Attack: Slash', 'Select Roar', 'Use for Attack', 'Remove Roar']) {
+    fireEvent.click(await screen.findByRole(cornerRole(name), { name }));
+    await act(async () => {});
+  }
   expect(button('Attack: Slash')).toBeVisible();
   press('Test');
   expect(arena.test).toHaveBeenCalledExactlyOnceWith(placement('king', { attack }));
@@ -207,12 +190,14 @@ describe('the running game', () => {
   });
 });
 
-it('draws a card’s catalogue picture, and line art without one', async () => {
-  const goblin = { id: 'pack/goblin', previews: { thumb: '/api/catalog/thumbs/goblin.webp' } };
-  vi.mocked(api).mockResolvedValue({ assets: [{ id: goblin.id, asset: goblin }] });
+it('draws a card’s picture, and line art where there is none or it does not load', async () => {
+  const [mine, original] = ['t3:loki/model/goblin', 't1:pack/goblin@1'];
+  stubAssets({ assets: [asset(original, 'goblin')], originals: { [mine]: [original] } });
   renderPanel();
   const picture = () => button('Goblin').querySelector('img');
-  await waitFor(() => expect(picture()?.src).toContain('/api/catalog/thumbs/goblin.webp'));
+  await waitFor(() => expect(picture()?.src).toContain('/api/catalog/media/goblin.webp'));
   expect(button('Goblin').querySelector('svg')).toBeNull();
   expect(button('Slime').querySelector('svg')).not.toBeNull();
+  fireEvent.error(picture()!);
+  expect(button('Goblin').querySelector('svg')).not.toBeNull();
 });

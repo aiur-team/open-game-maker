@@ -38,14 +38,15 @@ import {
   answerReport,
   BuildNotTested,
   getReport,
+  invalidManifest,
   ManifestInvalid,
   switchBranchBuild,
   effectiveTransactions,
 } from './reapply.js';
 import { addedSlotAssets, containsCatalogueId, createSlotAssetLocker, type SlotAssetLocker } from './slot-assets.js';
 import { snapshotAt } from './snapshot.js';
-import { inverseCommandsForControls } from './inverse-commands.js';
-import { publishedSnapshotForPlay, publishedSnapshotWithRelease } from './published-snapshot.js';
+import { answerAgain, inverseCommandsAt } from './repeats.js';
+import { publishedSnapshotForPlay, publishedSnapshotWithRelease, roomHeldDesign } from './published-snapshot.js';
 import { capturedSnapshotDesign, isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
 import { issueSnapshotPermit } from '../snapshots/permit.js';
 import {
@@ -124,10 +125,6 @@ function stableRouteParam(c: Parameters<typeof requirePrincipal>[0], name: strin
   const parsed = StableIdSchema.safeParse(routeParam(c, name));
   if (!parsed.success) throw new HttpError(400, 'invalid_request', undefined, parsed.error.issues);
   return parsed.data;
-}
-
-function invalidManifest(error: ManifestInvalid): HttpError {
-  return new HttpError(422, 'build_manifest_invalid', undefined, { buildId: error.buildId });
 }
 
 function ownedGame(c: Parameters<typeof requirePrincipal>[0]): {
@@ -479,21 +476,14 @@ const routes = new Hono<ApiBindings>()
       }
       return c.json({ holder: 'read-only mode; reload to continue' }, 423);
     }
-    if (branch.headRev !== body.baseRev) return c.json({ headRev: branch.headRev }, 409);
     const runtime = getDesignRuntime(deps);
+    const stale = async (headRev: number) => {
+      const answer = await answerAgain(deps.sqlite, runtime.source, branch, body);
+      return answer ? c.json(answer) : c.json({ headRev }, 409);
+    };
+    if (branch.headRev !== body.baseRev) return stale(branch.headRev);
     const { controls, doc } = await validateTransaction(deps, runtime, branch, body, inspectPatches);
-    let inverseCommands;
-    if (branch.latestBuildId && body.commands.length && body.commands.every((command) => command.op !== 'invoke')) {
-      const baseDoc = await runtime.source.load(gameId, branch.latestBuildId);
-      const prior = reduce({
-        gameId,
-        branchId: branch.id,
-        buildId: branch.latestBuildId,
-        baseDoc,
-        txs: effectiveTransactions(readChain(deps.sqlite, branch.id)),
-      });
-      inverseCommands = inverseCommandsForControls(body.commands, prior);
-    }
+    const inverseCommands = await inverseCommandsAt(deps.sqlite, runtime.source, branch, body);
 
     let slotIds: string[] = [];
     if (doc && branch.latestBuildId && controls.some((control) => control.widget.kind === 'asset')) {
@@ -567,7 +557,7 @@ const routes = new Hono<ApiBindings>()
       ) {
         deps.log({ event: 'design.slot_assets_not_attached', gameId, ids: slotIds, reason: error.name });
       }
-      if (error instanceof StaleBaseRev) return c.json({ headRev: error.headRev }, 409);
+      if (error instanceof StaleBaseRev) return stale(error.headRev);
       if (error instanceof LeaseMismatch) return c.json({ holder: 'other-session' }, 423);
       if (error instanceof BranchArchived) return c.json({ error: 'branch_archived' }, 409);
       throw error;
@@ -662,6 +652,8 @@ const routes = new Hono<ApiBindings>()
       if (!canAccessDraft(deps, game, principal)) throw new HttpError(404, 'build_not_found');
       return c.json(await withBuildWasmRuntime(source, game.id, design));
     }
+    const held = await roomHeldDesign(deps, source, game.id, buildId, principal.userId, release);
+    if (held) return c.json(held, 200, { 'Cache-Control': 'private, no-store' });
     if (release !== undefined) {
       const { design, branchId, releaseId } = await publishedSnapshotForPlay(deps, source, game, buildId, release);
       return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));

@@ -1,3 +1,5 @@
+import { posix } from 'node:path';
+
 /** Rewrite root-relative URL values without altering absolute URLs containing the same path. */
 export function rewriteRootReferences(
   text: string,
@@ -67,4 +69,35 @@ export function rewriteRootReferences(
     cursor = offset + whole.length;
   }
   return result + text.slice(cursor);
+}
+
+/** Make a build's own absolute addresses relative, so a frame asks for them through its own channel. */
+export function scopeLegacyAssets(
+  text: string,
+  gameId: string,
+  buildId: string,
+  file: string,
+  source?: { gameId: string; buildId: string },
+  css = false,
+): string {
+  const old = `/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
+  const sourcePath = source ? `/g/${encodeURIComponent(source.gameId)}/${encodeURIComponent(source.buildId)}/` : old;
+  const relativeFile = (target: string) => {
+    const path = posix.relative(posix.dirname(file), target);
+    return path.startsWith('.') ? path : `./${path}`;
+  };
+  return rewriteRootReferences(
+    text,
+    (value, moduleRelative) => {
+      if (value.startsWith(old) || value.startsWith(sourcePath)) {
+        const target = value.slice(value.startsWith(old) ? old.length : sourcePath.length);
+        return css || moduleRelative ? relativeFile(target) : `./${target}`;
+      }
+      return value.replace(/^\/a\/([0-9a-f]{64}\.[a-z0-9]{1,12})(?=$|[?#])/u, (_match, name: string) =>
+        css || moduleRelative ? relativeFile(`a/${name}`) : `./a/${name}`,
+      );
+    },
+    css,
+    /\.(?:html|svg)$/u.test(file),
+  );
 }

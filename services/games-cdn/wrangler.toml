@@ -1,9 +1,13 @@
-# The prod games Worker (#3324) on a makeopen.games subdomain, in front of the private R2 asset bucket (#3378).
-# Code only: the account, route, bucket binding and secret are set by the operator. Nothing here deploys.
-#   wrangler secret put PLAY_TOKEN_SECRET   # the API's OGM_PLAY_TOKEN_SECRET
+# The games Worker (#3324): published games from the private R2 asset bucket (#3378), for whoever has the API's play
+# token. ops/bin/ogm-games-cdn-deploy uploads it and fills in the bucket and the secret; the domain is attached by hand
+# (docs/ops/asset-cdn.md), so no command here can move it.
 name = "ogm-games-cdn"
-main = "dist/index.js"
+main = "src/index.ts"
 compatibility_date = "2026-12-01"
+send_metrics = false
+# No standing workers.dev address. Each uploaded version still gets its own, which the deploy checks before the switch.
+workers_dev = false
+preview_urls = true
 
 [vars]
 # Space-separated app origins that may frame a game (frame-ancestors). The bare domain is the marketing site.
@@ -11,4 +15,12 @@ APP_ORIGINS = "https://weaver.makeopen.games"
 
 [[r2_buckets]]
 binding = "BUCKET"
-bucket_name = "REPLACE_WITH_OGM_ASSET_CDN_R2_BUCKET"
+bucket_name = "set-by-ogm-games-cdn-deploy"
+
+# The API's OGM_PLAY_TOKEN_SECRET. It goes up with each version, so the check before the switch proves that it fits.
+[secrets]
+required = ["PLAY_TOKEN_SECRET"]
+
+# Logs would keep play tokens, because they are in the address.
+[observability]
+enabled = false

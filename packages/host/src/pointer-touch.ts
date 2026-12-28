@@ -78,12 +78,18 @@ export class PointerTouch {
   /** Send a touch that another control took and let go as a short tap. */
   tap({ pointerId: id, clientX, clientY }: PointerEvent): void {
     this.endTap(id);
-    if (this.contacts.has(id) || this.contacts.size >= MAX_TOUCH_CONTACTS) return;
+    if (this.contacts.has(id) || this.contacts.size >= MAX_TOUCH_CONTACTS || !this.starts(clientX, clientY)) return;
     const position = normalizePointer(clientX, clientY, this.rect());
     this.contacts.set(id, position);
     this.enqueue({ kind: 'start', id, position });
     const timer = setTimeout(() => this.endTap(id), TAP_PULSE_MS);
     this.taps.set(id, timer);
+  }
+
+  /** Whether a touch may start here: on the game's picture, so never in the bars beside it. */
+  private starts(x: number, y: number): boolean {
+    const { left, top, width, height } = this.rect();
+    return x >= left && x <= left + width && y >= top && y <= top + height;
   }
 
   /** Browsers may reuse the id of a finger that has lifted, so its tap ends before another touch takes that id. */
@@ -111,6 +117,7 @@ export class PointerTouch {
     if (event.type === 'pointerdown') {
       this.endTap(id);
       if (this.contacts.has(id) || this.contacts.size >= MAX_TOUCH_CONTACTS) return;
+      if (!this.starts(event.clientX, event.clientY)) return;
       if (!this.contacts.size) {
         this.begin();
         this.surface.focus({ preventScroll: true });

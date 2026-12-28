@@ -1,8 +1,7 @@
+import { withoutVoiceDirections } from '@ogm/contracts/voice-directions';
 import type { ServerFrame } from '@ogm/voice-client';
 import type { StreamedChatMessage } from './stream';
 
-const VOICE_TAG =
-  /\[(?:(?:warm|curious|excited|sad|angry|sarcastic|surprised|soft|mischievous|annoyed|appalled|thoughtful|nervous|frustrated|calm|flat|playful|cheerful|bright|apologetic|amused|delighted|serious|sincere|hopeful|proud|relieved|impressed|intrigued|interested|enthusiastic|energetic|confident|kind|dramatic|emphatic|eager|patient|quiet|loud|sympathetic|empathetic|tender|joyful|gleeful|wistful|amazed|smug|teasing|determined|hesitant|exasperated|skeptical|pleased|focused|resigned)(?:ally|ly)?(?: tone)?|gentle|gently|happy|happily|friendly|encouraging|reassuring|upbeat|deadpan|satisfied|whispers?|whispering|laughs?(?: softly)?|laughing|chuckles?|chuckling|giggles?|giggling|sighs?|sighing|crying|shouts?|shouting|clears throat|short pause|long pause|pauses?|exhales(?: sharply)?|inhales(?: deeply)?|gasps?|hesitates?|stammers?|smiles?|smiling|grins?|grinning|snorts?)\]/gi;
 const ANONYMOUS_BUILDER_PREFIX = 'anonymous-builder-';
 
 type VoiceTranscript = readonly VoiceTurn[];
@@ -15,18 +14,13 @@ export interface VoiceTurn {
   text: string;
   interim: boolean;
   interimFrom?: number;
-}
-
-function cleanAgentText(text: string): string {
-  return text
-    .replace(VOICE_TAG, '')
-    .replace(/\s+([.,!?])/g, '$1')
-    .trim();
+  /** The game's agent wrote this reply, so its brackets are words, not voice directions. */
+  written?: boolean;
 }
 
 export function voiceTurns(transcript: VoiceTranscript): VoiceTurn[] {
   return transcript.flatMap((turn) => {
-    const text = turn.speaker === 'assistant' ? cleanAgentText(turn.text) : turn.text;
+    const text = turn.speaker === 'assistant' && !turn.written ? withoutVoiceDirections(turn.text) : turn.text;
     return text ? [{ ...turn, text }] : [];
   });
 }
@@ -69,13 +63,16 @@ export function reduceVoiceTranscript(state: VoiceTranscript, frame: ServerFrame
   // The wire sends deltas for partials and the complete (possibly corrected) turn on final.
   const preceding = previous?.text ?? '';
   const text = frame.final ? frame.text : preceding + frame.text;
-  const visiblePrefix = cleanAgentText(preceding);
+  const visiblePrefix = withoutVoiceDirections(preceding);
   return storeTurn(state, previous, {
     id,
     speaker: 'assistant',
     text,
     interim: !frame.final,
-    ...(!frame.final && cleanAgentText(text).startsWith(visiblePrefix) ? { interimFrom: visiblePrefix.length } : {}),
+    ...(frame.written ? { written: true } : {}),
+    ...(!frame.final && withoutVoiceDirections(text).startsWith(visiblePrefix)
+      ? { interimFrom: visiblePrefix.length }
+      : {}),
   });
 }
 

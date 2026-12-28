@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { GameDetail } from './GameDetail';
 import type { GameSummary } from './types';
 
-vi.mock('../../features/commands-inbox/CommandsInbox', () => ({ CommandsInbox: () => null }));
+vi.mock('./RequestButton', () => ({ RequestButton: () => null }));
 vi.mock('../../features/game-menu/family/useActivity', () => ({ useActivity: () => ({ rows: [] }) }));
 
 afterEach(() => {

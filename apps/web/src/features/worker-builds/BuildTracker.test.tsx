@@ -2,39 +2,24 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { MemberJob } from '@ogm/contracts';
 import { BuildPanel } from './BuildTracker';
 import { rawControls } from '../../test/library-controls';
 import { pushUpdate, setUpdateOwner } from '../../lib/notify/slice';
 
 vi.mock('./BuildOrder', () => ({ BuildOrder: () => <div>Build order screen</div> }));
 vi.mock('./MissingMedia', () => ({ MissingMedia: ({ path }: { path: string }) => <span>{path}</span> }));
-vi.mock('./TicketDetail', () => ({
-  TicketDetail: ({
-    title,
+vi.mock('./TicketConversation', () => ({
+  TicketConversation: ({
     ticket,
-    gameId,
-    onConversation,
+    initialTab,
   }: {
-    title: string;
-    ticket: string;
-    gameId: string;
-    onConversation?(): void;
+    ticket: { gameId: string; ticket: string; title: string };
+    initialTab?: string;
   }) => (
     <div>
-      Detail: {title} {gameId}/{ticket}
-      {onConversation && (
-        <button type="button" onClick={onConversation}>
-          Conversation
-        </button>
-      )}
+      Task window: {ticket.title} {ticket.gameId}/{ticket.ticket} on {initialTab}
     </div>
   ),
-}));
-const openConversation = vi.hoisted(() => vi.fn());
-vi.mock('../build-chat/conversation', () => ({ openConversation }));
-vi.mock('./TicketConversation', () => ({
-  TicketConversation: ({ ticket }: { ticket: { title: string } }) => <div>Conversation: {ticket.title}</div>,
 }));
 afterEach(() => {
   cleanup();
@@ -139,49 +124,16 @@ describe('build tracker', () => {
         .map((item) => item.textContent),
     ).toEqual(['Newer · Completed', 'Older · Cancelled']);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Newer · Completed' }));
-    expect(screen.getByText('Detail: Newer g/2')).toBeVisible();
+    expect(screen.getByText('Task window: Newer g/2 on ticket')).toBeVisible();
   });
-  // From a detail, Conversation goes to the job's build chat when a job filed the ticket, else to the ticket's own
-  // creator-visible discussion: an Executor-filed running ticket has no job but must still open a chat (#1110).
-  it('hands a detail over to the right conversation', () => {
-    const past = {
-      gameId: 'g',
-      ticket: '7',
-      title: 'Closed',
-      outcome: 'Completed',
-      closedAt: '2026-02-01',
-      url: 'https://github.com/owner/game/issues/7',
-    };
-    const job = { id: 'j_1', gameId: 'g', aiurIssueNumber: 7 } as unknown as MemberJob;
-    const openPast = () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Closed · Completed' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Conversation' }));
-    };
-    render(<BuildPanel id="builds" workers={[]} past={[past]} jobs={[job]} />);
-    openPast();
-    expect(openConversation).toHaveBeenCalledWith('j_1');
-    cleanup();
-    render(<BuildPanel id="builds" workers={[]} past={[past]} />);
-    openPast();
-    expect(screen.getByText('Conversation: Closed')).toBeVisible();
-    cleanup();
-    render(<BuildPanel id="builds" workers={[{ ticket: 'g:12', title: 'Running', percent: 5, etaSeconds: null }]} />);
-    fireEvent.click(screen.getByRole('button', { name: /Running/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-    expect(screen.getByText('Detail: Running g/12')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Conversation' }));
-    expect(screen.getByText('Conversation: Running')).toBeVisible();
-  });
-
   it('opens progress for a worker without a game identifier', () => {
     render(<BuildPanel id="builds" workers={[{ ticket: '12', title: 'Orphan', percent: 5, etaSeconds: null }]} />);
     fireEvent.click(screen.getByRole('button', { name: /Orphan/ }));
     expect(screen.getByText('5% complete')).toBeVisible();
   });
 
-  // A running build opens the same detail as a finished one (#873); its row carries the game it belongs to.
-  it('opens a running build’s detail from its row', () => {
+  // A running build opens the same task window as a finished one (#873); its row carries the game it belongs to.
+  it('opens a running build’s task from its row', () => {
     render(
       <BuildPanel
         id="builds"
@@ -190,7 +142,7 @@ describe('build tracker', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Forest backdrop/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-    expect(screen.getByText('Detail: Forest backdrop g_1/12')).toBeVisible();
+    expect(screen.getByText('Task window: Forest backdrop g_1/12 on ticket')).toBeVisible();
   });
 });
 

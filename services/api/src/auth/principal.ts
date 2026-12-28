@@ -41,8 +41,9 @@ export function sessionResolver(
     if (sqlite.prepare(`SELECT 1 FROM game_access WHERE ${generated} LIMIT 1`).get(email)) {
       sqlite.prepare(`DELETE FROM game_access WHERE ${generated}`).run(email);
     }
+    // An administrator who is also a maintainer stays an administrator: that role allows more, on every game.
     const platformRole: Extract<Principal, { kind: 'user' }>['platformRole'] =
-      role === 'qa' ? 'qa' : maintainers.has(email) ? 'maintainer' : role === 'admin' ? 'admin' : 'none';
+      role === 'qa' ? 'qa' : role === 'admin' ? 'admin' : maintainers.has(email) ? 'maintainer' : 'none';
     return {
       kind: 'user',
       userId: session.user.id,

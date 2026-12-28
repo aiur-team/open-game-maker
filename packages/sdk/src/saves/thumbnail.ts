@@ -47,8 +47,8 @@ function visibleOpacity(element: Element, allowClipped = false): number {
       if (solidBackground && Number(style.opacity || 1) < 1) return -1;
       // A CSS-sized canvas can paint a background even with no bitmap to sample.
       if (solidBackground && (node.width === 0 || node.height === 0)) return -1;
-      if ((style.outlineStyle && style.outlineStyle !== 'none') || (style.boxShadow && style.boxShadow !== 'none'))
-        return -1;
+      // `auto` is the browser's focus ring: after any key press it circles the game's canvas and hides none of it.
+      if (!/^(none|auto)?$/u.test(style.outlineStyle ?? '') || !/^(none)?$/u.test(style.boxShadow ?? '')) return -1;
       if (
         [
           style.paddingTop,

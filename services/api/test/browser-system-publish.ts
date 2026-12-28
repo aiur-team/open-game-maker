@@ -1,12 +1,28 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { FsCdnTarget } from '@ogm/asset-cdn';
 import { schema } from '@ogm/db';
 import { sha256Canonical } from '@ogm/design-log';
 
 import type { AppDeps } from '../src/app/types.js';
+import { uploadBuildObjects } from '../src/builds/publish-failure.js';
 import { ensureMainBranch } from '../src/design/store.js';
 
+const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
+const buildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+
+export const frameRuntime = () =>
+  readFileSync(new URL('../../../packages/host/dist/frame-runtime.bundle.js', import.meta.url), 'utf8');
+
+/** Put what publish uploads for the build into the `store` folder, and give the API the games Worker's secret (#3324). */
+export async function uploadBrowserSystemBuild(deps: AppDeps, store: string, playTokenSecret: string) {
+  deps.config.playTokenSecret = playTokenSecret;
+  const upload = { ...deps, assetCdn: new FsCdnTarget(store), frameRuntimeSource: frameRuntime() };
+  await uploadBuildObjects(upload, join(deps.config.gamesRoot, gameId, buildId), gameId, buildId);
+}
+
 export function publishBrowserSystemBuild(deps: AppDeps, owner: string): void {
-  const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
-  const buildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
   const branch = ensureMainBranch(deps.sqlite, gameId);
   const publishedAt = new Date().toISOString();
   deps.db

@@ -1,10 +1,10 @@
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassInput, GlassOrb, GlassRow } from '../Glass';
 import { GlassMenu } from '../GlassChrome';
 import { GlassDialog } from '../GlassDialog';
-import { BrowserImage, itemArtKey, itemImage } from './AssetBrowserCards';
+import { AssetBrowserArt } from './AssetBrowserArt';
 import { AssetBrowserVoteButtons } from './AssetBrowserVoteButtons';
 import './asset-browser-ratings.css';
 import type { AssetBrowserItem, AssetBrowserRating, AssetBrowserRatings, AssetBrowserVote } from './types';
@@ -29,7 +29,8 @@ export function AssetBrowserRatingsDialog({
     const row = button.closest('.asset-browser-rating');
     const neighbour = row?.nextElementSibling ?? row?.previousElementSibling;
     neighbour?.querySelector<HTMLElement>('.asset-browser-rating-remove')?.focus();
-    ratings.onChange(item, null, '');
+    // A row that already lost its rating only goes away.
+    if (entries.has(item.id)) ratings.onRemove(item);
     const rest = items.filter(({ id }) => id !== item.id);
     if (rest.length) setItems(rest);
     else onClose();
@@ -57,6 +58,7 @@ export function AssetBrowserRatingsDialog({
               key={item.id}
               rating={{ ...entries.get(item.id), item }}
               readOnly={ratings.readOnly}
+              noteOnDislike={ratings.noteOnDislike}
               onChange={(vote, note) => ratings.onChange(item, vote, note)}
               onRemove={(button) => remove(item, button)}
             />
@@ -70,23 +72,25 @@ export function AssetBrowserRatingsDialog({
 function RatingRow({
   rating: { item, vote, note = '' },
   readOnly,
+  noteOnDislike,
   onChange,
   onRemove,
 }: {
   rating: AssetBrowserRating;
   readOnly?: boolean;
+  noteOnDislike?: boolean;
   onChange(vote: AssetBrowserVote | null | undefined, note?: string): void;
   onRemove(button: HTMLElement): void;
 }) {
   const [draft, setDraft] = useState(note);
+  // A thumbs-up can drop the note.
+  useEffect(() => setDraft(note), [note]);
   const save = () => {
     if (draft.trim() !== note) onChange(undefined, draft.trim());
   };
   return (
     <GlassRow className="asset-browser-rating">
-      <span className="asset-browser-rating-art">
-        <BrowserImage image={itemImage(item)} icon={item.kind} artKey={itemArtKey(item)} />
-      </span>
+      <AssetBrowserArt item={item} />
       <span className="asset-browser-rating-text">
         <span className="asset-browser-rating-name">
           {item.name.split(/(?<=_)/).map((part, index) => (
@@ -102,6 +106,7 @@ function RatingRow({
           placeholder="Note"
           value={draft}
           maxLength={500}
+          disabled={noteOnDislike && vote !== 'avoid'}
           readOnly={readOnly}
           onChange={(event) => setDraft(event.target.value)}
           onBlur={save}

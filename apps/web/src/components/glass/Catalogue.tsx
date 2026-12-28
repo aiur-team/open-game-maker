@@ -1,6 +1,4 @@
 import { useId, useLayoutEffect, useMemo, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { GlassOrb } from './Glass';
-import { PreviewIcon } from './catalogue/PreviewIcon';
 import { CatalogueIcon } from './CatalogueIcon';
 import './catalogue.css';
 
@@ -25,13 +23,12 @@ export function LicenceBadge({ kind, className = 'catalogue-licence' }: { kind: 
   );
 }
 
-export function UsedInBadge({ count, unit = 'game' }: { count: number; unit?: 'game' | 'place' | 'pack' }) {
-  if (count <= 0 && unit !== 'pack') return null;
-  const label = `${count} ${unit}${count === 1 ? '' : 's'}`;
+export function UsedInBadge({ count, unit = 'game' }: { count: number; unit?: 'game' | 'place' }) {
+  if (count <= 0) return null;
   return (
     <span
       className={`catalogue-used${unit === 'place' ? ' is-place' : ''}`}
-      aria-label={unit === 'pack' ? label : `Used in ${label}`}
+      aria-label={`Used in ${count} ${unit}${count === 1 ? '' : 's'}`}
     >
       {unit === 'place' && <CatalogueIcon name="layers" size={12} />}
       {count}
@@ -69,82 +66,28 @@ export function CatalogueTileFrame({
   subtitle,
   media,
   className,
+  opens,
   ...button
-}: ButtonHTMLAttributes<HTMLButtonElement> & { title: string; subtitle?: string; media: ReactNode }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  title: string;
+  subtitle?: string;
+  media: ReactNode;
+  /** Set where a tap leads to more tiles. */
+  opens?: boolean;
+}) {
   return (
     <button {...button} type="button" className={['catalogue-tile', className].filter(Boolean).join(' ')}>
       <span className="catalogue-image">{media}</span>
-      <span className="catalogue-name">{title}</span>
+      {opens ? (
+        <span className="catalogue-name catalogue-name-opens">
+          <span>{title}</span>
+          <CatalogueIcon name="chevronRight" size={12} />
+        </span>
+      ) : (
+        <span className="catalogue-name">{title}</span>
+      )}
       {subtitle !== undefined && <span className="catalogue-pack">{subtitle}</span>}
     </button>
-  );
-}
-
-export function AssetTile({
-  title,
-  pack,
-  image,
-  kind,
-  licence,
-  usedInCount,
-  usedInUnit,
-  selectionMarker,
-  waveform,
-  selected,
-  ...button
-}: {
-  title: string;
-  pack: string;
-  image?: string;
-  kind?: string | null;
-  licence: LicenceKind;
-  usedInCount?: number;
-  usedInUnit?: 'game' | 'place' | 'pack';
-  selectionMarker?: 'allowed' | 'selected' | 'empty';
-  selected?: boolean;
-  waveform?: { peaks: readonly number[]; progress: number };
-} & ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <CatalogueTileFrame
-      {...button}
-      className={selected ? 'is-selected' : undefined}
-      data-kind={kind ?? undefined}
-      aria-pressed={selected}
-      aria-label={`${title}, ${pack}`}
-      title={title}
-      subtitle={pack}
-      media={
-        <>
-          {waveform ? (
-            <CatalogueWaveform peaks={waveform.peaks} progress={waveform.progress} />
-          ) : image ? (
-            <CatalogueTileImage key={image} src={image} />
-          ) : (
-            kind && (
-              <span className="catalogue-image-fallback">
-                <CatalogueIcon name={kind} size={40} />
-              </span>
-            )
-          )}
-          <LicenceBadge kind={licence} />
-          {usedInCount !== undefined && <UsedInBadge count={usedInCount} unit={usedInUnit} />}
-          {selectionMarker && (
-            <span
-              className={`catalogue-selection is-${selectionMarker}`}
-              aria-label={
-                selectionMarker === 'allowed'
-                  ? 'Already allowed'
-                  : selectionMarker === 'selected'
-                    ? 'Selected'
-                    : undefined
-              }
-            >
-              {selectionMarker !== 'empty' && <CatalogueIcon name="check" size={16} />}
-            </span>
-          )}
-        </>
-      }
-    />
   );
 }
 
@@ -187,35 +130,6 @@ export function CatalogueWaveform({
       <path d={waveformPath} className="catalogue-waveform-base" />
       <path d={waveformPath} clipPath={`url(#${clipId})`} />
     </svg>
-  );
-}
-
-/** The card's separate play control preserves the tile's open action and keyboard focus. */
-export function AudioAssetTile({
-  peaks,
-  progress = 0,
-  playing = false,
-  onPlay,
-  ...tile
-}: {
-  peaks: readonly number[];
-  progress?: number;
-  playing?: boolean;
-  onPlay?: () => void;
-} & Parameters<typeof AssetTile>[0]) {
-  return (
-    <div className="catalogue-audio-tile">
-      <AssetTile {...tile} waveform={{ peaks, progress }} />
-      <GlassOrb
-        className="catalogue-audio-play"
-        aria-label={`${playing ? 'Pause' : 'Play'} ${tile.title}`}
-        aria-pressed={playing}
-        disabled={!onPlay}
-        onClick={onPlay}
-      >
-        <PreviewIcon name={playing ? 'pause' : 'play'} />
-      </GlassOrb>
-    </div>
   );
 }
 

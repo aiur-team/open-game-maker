@@ -1,4 +1,4 @@
-import type { ActionFrame, PlayerSettings, Viewport } from '@ogm/contracts';
+import type { ActionFrame, HostApi, PlayerSettings, Viewport } from '@ogm/contracts';
 import type { ExternalTextInputRequest } from '@ogm/contracts/external-game';
 
 import type { ExternalMemfs, ExternalStorage } from '../external/storage.js';
@@ -7,7 +7,7 @@ import type { ShimHostV1 } from '../shim-core/index.js';
 import { beginWasmStartup } from '../shim-core/startup.js';
 import { observeFirstFrame } from '../shim-core/web/first-frame.js';
 import { createKeyInput } from '../shim-core/web/keys.js';
-import { createTextInput } from '../shim-core/web/text-input.js';
+import { answerTextRequests, createTextInput } from '../shim-core/web/text-input.js';
 import { emscriptenFiles, PREBUILT_MAX_PAYLOAD_BYTES, type EmscriptenPrebuiltConfigV1 } from './config.js';
 import { capturePrebuiltAudio } from './prebuilt-audio.js';
 import { heldKeys, isPress, prebuiltKeys } from './prebuilt-keys.js';
@@ -15,6 +15,7 @@ import { loadPrebuiltFactory, readBoundedPayload } from './prebuilt-loader.js';
 import { preparePrebuiltMemfs } from './prebuilt-storage.js';
 import type { EmscriptenRuntimeV1 } from './runtime.js';
 import { fitEmscriptenViewport } from './viewport.js';
+import { applyVolumes, type SetVolumes } from './volumes.js';
 
 type InputFrame = Pick<ActionFrame, 'actions' | 'playerIndex' | 'cancelPending'>;
 export type PrebuiltModule = {
@@ -26,6 +27,7 @@ export type PrebuiltModule = {
   Browser?: { mainLoop?: { pause(): void; resume(): void } };
   ogmPause?(): void;
   ogmResetFrameTime?(): void;
+  ogmSetVolumes?: SetVolumes;
   ogmPrepareDispose?(): void;
   ogmDispose?(): void;
   callMain?(args: readonly string[]): number | void;
@@ -47,6 +49,10 @@ export interface PrebuiltBootOptions {
   /** Subscribe to the preset's validated text-input activation requests. */
   listenTextInput?(receive: (request: ExternalTextInputRequest) => void): () => void;
   onTextInputActive?(active: boolean): void;
+  /** The host's text entry for a declared field. A host without one leaves the game its own field. */
+  hostTextEntry?(): HostApi['textEntry'];
+  /** Whether the player's last press came from a controller, which needs letters to pick. */
+  usesPad?(): boolean;
   fitViewport?(view: Viewport): ReturnType<typeof fitEmscriptenViewport>;
   /** Invoke main explicitly after initialization and verify its status. */
   manualMain?: boolean;
@@ -123,6 +129,8 @@ class PrebuiltSession {
   private disposed = false;
   private rejectStartup: ((error: Error) => void) | undefined;
 
+  private settings: PlayerSettings = { volume: 1, mute: false, textScale: 1, reduceMotion: false };
+
   constructor(
     private readonly config: EmscriptenPrebuiltConfigV1,
     private readonly host: ShimHostV1<never>,
@@ -143,20 +151,16 @@ class PrebuiltSession {
       this.unsubs.push(maskGamepads());
       canvas.setAttribute(canvasMarker, '');
       this.updateViewport(host.viewport.current());
-      this.audio.setVolume({ volume: 1, mute: false, textScale: 1, reduceMotion: false });
+      this.setVolume(this.settings);
       this.audio.setPaused(false);
       this.input.setPaused(false);
       if (options.listenTextInput) {
         const textInput = createTextInput(window, this.input, options.onTextInputActive, canvas);
+        const receive = answerTextRequests(textInput, () => options.hostTextEntry?.(), this.input);
         this.textInput = textInput;
         this.unsubs.push(() => textInput.dispose());
         this.unsubs.push(
-          options.listenTextInput((request) =>
-            this.guard(() => {
-              if (request.enabled) textInput.request(request.rect);
-              else textInput.release();
-            }),
-          ),
+          options.listenTextInput((request) => this.guard(() => receive(request, options.usesPad?.() ?? false))),
         );
       }
       this.unsubs.push(host.viewport.onChange((view) => this.guard(() => this.updateViewport(view))));
@@ -261,7 +265,8 @@ class PrebuiltSession {
   }
 
   setVolume(settings: PlayerSettings) {
-    this.audio.setVolume(settings);
+    this.settings = settings;
+    applyVolumes(settings, this.audio, this.module?.ogmSetVolumes);
   }
 
   prepareSaveCapture() {
@@ -456,6 +461,7 @@ class PrebuiltSession {
     if (!pauseValid || typeof module.ogmResetFrameTime !== 'function' || typeof module.ogmDispose !== 'function') {
       throw new Error('Missing prebuilt pause, clock reset or dispose hook');
     }
+    this.setVolume(this.settings);
     const save = this.config.save;
     this.storageHandle = preparePrebuiltMemfs(
       module.FS,

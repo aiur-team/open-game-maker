@@ -410,9 +410,9 @@ for (const viewport of [
       .click();
     await drag(page, at.strip as [number, number][]);
     await still(page, `${viewport.name}-3-painted`, testInfo);
-    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.locator('.map-topbar').getByRole('button', { name: 'Undo' }).click();
     await still(page, `${viewport.name}-4-undone`, testInfo);
-    await page.getByRole('button', { name: 'Redo' }).click();
+    await page.locator('.map-topbar').getByRole('button', { name: 'Redo' }).click();
 
     // Save.
     await page.getByRole('button', { name: 'Save' }).click();
@@ -434,7 +434,7 @@ for (const viewport of [
     // Reload: the saved head opens, with the chest where Kevin left it.
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
-    await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await expect(page.locator('.map-topbar').getByRole('button', { name: 'Undo' })).toBeDisabled();
     await tap(page, ...(at.to as [number, number]));
     await expect(page.getByRole('toolbar', { name: 'Selected piece' })).toBeVisible();
     await still(page, `${viewport.name}-5-reloaded`, testInfo);

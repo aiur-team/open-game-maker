@@ -8,7 +8,8 @@ import { inventoryStamp, inventoryStampsCurrent, sameStamp, type InventoryStamp 
 import { inventoryCard } from './inventory-snapshot-card.js';
 import { inventoryPathHash } from './inventory-snapshot-path.js';
 import type { InventoryRecord } from './inventory-snapshot-records.js';
-import { validateCatalogue } from './vendored-inventory.js';
+import { packOf } from './families.js';
+import { inPack, validateCatalogue } from './vendored-inventory.js';
 import { verifiedAssetSources, type Source } from './verified-sources.js';
 
 const tops = [
@@ -144,7 +145,8 @@ async function directory(scan: Scan, path: string, optional = false): Promise<vo
       throw new Error('library changed during inventory scan');
   } catch (error) {
     if (optional && (error as NodeJS.ErrnoException).code === 'ENOENT') return;
-    throw error;
+    const [top, pack] = path.split('/');
+    throw inPack(error, ['packs', 'sets', 'inspiration'].includes(top!) ? pack : undefined);
   }
 }
 
@@ -179,11 +181,15 @@ async function blocklistFeed(scan: Scan): Promise<void> {
   }
 }
 
+/** The packs that hold these assets. A game's check covers those: another pack's stale record must not block it. */
+export const packsOf = (ids: Iterable<string>) => new Set([...ids].flatMap((id) => packOf(id) ?? []));
+
 /** Capture hashes only; no asset bytes or host metadata are serialized. */
 export async function scanInventory(
   root: string,
   sourceIds: readonly string[],
   prior: readonly InventoryStamp[] = [],
+  assetIds?: readonly string[],
 ): Promise<{
   records: InventoryRecord[];
   sources: Source[];
@@ -197,7 +203,9 @@ export async function scanInventory(
     prior: new Map(prior.map((stamp) => [stamp.path, stamp])),
   };
   await remember(scan, '');
-  await validateCatalogue(root);
+  // Without the game's assets, as in every verification, the whole library has to be complete.
+  const used = assetIds && packsOf([...sourceIds, ...assetIds]);
+  await validateCatalogue(root, used);
   await file(scan, 'catalog.json');
   try {
     await remember(scan, 'private');
@@ -209,6 +217,9 @@ export async function scanInventory(
   const sources = [...(await verifiedAssetSources(root, sourceIds)).values()].sort((a, b) =>
     a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
   );
+  // Recorded ancestors are part of the game too, and only the cards say which packs they are in.
+  const ancestors = used ? [...packsOf(sources.map(({ id }) => id))].filter((pack) => !used.has(pack)) : [];
+  if (ancestors.length) await validateCatalogue(root, new Set(ancestors));
   const stamps = [...scan.stamps.values()];
   if (!(await inventoryStampsCurrent(root, stamps))) throw new Error('library changed during inventory scan');
   const records = [...scan.records.values()].sort((a, b) => {

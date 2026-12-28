@@ -1,5 +1,4 @@
 import { currentBuild } from '../../app/app-version';
-import { gameRootMode } from '../../app/screen';
 import type { Pointed } from '../executor-thread/thread';
 import { cropAround } from './point-capture';
 
@@ -20,15 +19,10 @@ const NAMED = new Map([
   ['ogm-choice-picture', 'GlassPictureChoice'],
   ['ogm-asset-flag', 'GlassAssetFlag'],
   ['ogm-slider-field', 'GlassSlider'],
-  ['ogm-want-buttons', 'GlassWantButtons'],
-  ['ogm-adjust-tile', 'GlassAdjustTile'],
-  ['ogm-drill-tally', 'GlassDrillTally'],
   ['ogm-selection-dots', 'GlassSelectionDots'],
   ['qt', 'GlassBoardOption'],
   ['new-dots', 'GlassStepDots'],
-  ['ogm-summary-row', 'GlassSummaryRow'],
   ['new-font-preview', 'GlassFontPreview'],
-  ['new-font-tile', 'GlassFontTile'],
   ['ogm-dev-panel', 'GlassDevPanel'],
   ['ogm-dev-panel-actions', 'GlassDevPanelActions'],
   ['ogm-dev-control-group', 'GlassDevControlGroup'],
@@ -38,14 +32,13 @@ const NAMED = new Map([
   ['ogm-editor-picks', 'GlassEditorPicks'],
   ['ogm-editor-pick', 'GlassEditorPick'],
   ['glass-asset-browser', 'GlassAssetBrowser'],
-  ['catalogue-scope-tile', 'CatalogueScopeTile'],
-  ['catalogue-audio-tile', 'AudioAssetTile'],
+  ['catalogue-scope-tile', 'CatalogueScopeTiles'],
+  ['catalogue-scope-pack', 'CatalogueScopePacks'],
   ['catalogue-chip', 'CatalogueChip'],
   ['catalogue-licence', 'LicenceBadge'],
   ['catalogue-used', 'UsedInBadge'],
   ['catalogue-search', 'CatalogueSearch'],
   ['ogm-catalogue-detail', 'CatalogueDetail'],
-  ['ogm-editor-picker', 'EditorPicker'],
   ['ogm-animation-preview', 'AnimationPreview'],
   ['ogm-audio-preview', 'AudioPreview'],
   ['ogm-map-preview', 'MapPreview'],
@@ -72,7 +65,6 @@ function glassName(element: Element): string | undefined {
     const component = NAMED.get(name);
     if (component) return component;
   }
-  if (classes.includes('catalogue-tile')) return 'AssetTile';
   const glass = classes.filter((name) => !COMPONENT_PARTS.has(name) && /^ogm-glass-[a-z-]+$/u.test(name));
   const match = glass.find((name) => name !== 'ogm-glass-pane' && name !== 'ogm-glass-row') ?? glass[0];
   if (!match) return undefined;
@@ -146,20 +138,6 @@ export async function boundedCapture(
   }
 }
 
-function pointRoute({ pathname, search }: Location): string {
-  if (gameRootMode(pathname, search) !== 'edit') return clean(pathname, 300);
-  const source = new URLSearchParams(search);
-  const params = new URLSearchParams({ mode: 'edit' });
-  for (const key of ['v', 'scene', 'build']) {
-    const value = source.get(key);
-    if (!value) continue;
-    params.set(key, value);
-    if (pathname.length + 1 + params.toString().length > 300) params.delete(key);
-  }
-  const query = `?${params}`;
-  return `${clean(pathname, 300 - query.length)}${query}`;
-}
-
 export async function describePoint(
   element: Element,
   component: string,
@@ -168,7 +146,7 @@ export async function describePoint(
 ): Promise<Pointed> {
   const label = pointLabel(element);
   const url = location.href;
-  const route = pointRoute(location);
+  const route = clean(location.pathname, 300);
   const dimensions = viewport();
   const crop = await boundedCapture((signal) => cropAround(element, skip, signal), cancellation);
   return {

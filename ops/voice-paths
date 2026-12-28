@@ -6,11 +6,15 @@ apps/web/src/features/build-chat/voice.ts
 apps/web/src/features/build-chat/Chat.tsx
 apps/web/src/features/build-chat/AiurComposer.tsx
 apps/web/src/features/build-chat/composer-voice-controls.ts
+apps/web/src/features/build-chat/composer-dictation.ts
+apps/web/src/features/build-chat/composer-live-events.ts
+apps/web/src/features/build-chat/stop-composer-voice.ts
 apps/web/src/features/executor-thread/voice-session.ts
 apps/web/src/features/scope-chat/
 apps/web/src/features/commands-inbox/decision-voice.tsx
 apps/web/src/features/commands-inbox/QuestionSession.tsx
 packages/gm-cli/src/qa-voice-e2e.ts
+packages/gm-cli/src/qa-voice-reply.ts
 packages/gm-cli/src/qa-executor-voice.ts
 packages/gm-cli/src/commands/qa/voice-e2e.ts
 services/api/src/qa/voice.ts

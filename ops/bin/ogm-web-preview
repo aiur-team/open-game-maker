@@ -35,9 +35,16 @@ tunnel_origin() {
   printf '%s' "$tunnel"
 }
 
+marker_sha() {
+  local marker
+  [[ -f $1 ]] || return 1
+  marker=$(< "$1")
+  [[ $marker =~ ^\{\"sha\":\"([0-9a-f]{40})\"(,.*)?\}$ ]] || return 1
+  printf '%s' "${BASH_REMATCH[1]}"
+}
+
 has_build() {
-  [[ -s $state/current/index.html ]] &&
-    grep -Fxq -- "{\"sha\":\"$1\"}" "$state/current/ogm-build.json" 2> /dev/null
+  [[ -s $state/current/index.html && $(marker_sha "$state/current/ogm-build.json" 2> /dev/null || true) == "$1" ]]
 }
 
 prepare_checkout() {
@@ -125,11 +132,7 @@ case "$1" in
     exec {build_lock}> "$state/.publish.lock"
     flock -w 3600 "$build_lock"
     if [[ $1 == ensure ]] && has_build "$sha"; then exit 0; fi
-    have=
-    if [[ -f $state/current/ogm-build.json ]]; then
-      previous=$(< "$state/current/ogm-build.json")
-      [[ ! $previous =~ ^\{\"sha\":\"([0-9a-f]{40})\"\}$ ]] || have=${BASH_REMATCH[1]}
-    fi
+    have=$(marker_sha "$state/current/ogm-build.json" 2> /dev/null || true)
     find "$state" -mindepth 1 -maxdepth 1 -type d -name '.pending.*' -exec rm -rf -- {} +
     if [[ $1 == ensure ]]; then
       live=$checkout
@@ -147,7 +150,7 @@ case "$1" in
     trap cleanup EXIT
     OGM_ENV_DIR="$env_dir" VITE_WEB_PREVIEW=1 "$checkout/apps/web/tools/deploy.sh" --stage "$stage"
     if [[ $(git -C "$checkout" rev-parse --verify HEAD) != "$sha" || ! -s $stage/index.html ]] ||
-      ! grep -Fxq -- "{\"sha\":\"$sha\"}" "$stage/ogm-build.json"; then
+      [[ $(marker_sha "$stage/ogm-build.json" 2> /dev/null || true) != "$sha" ]]; then
       printf 'ogm-web-preview: staging did not produce the requested build\n' >&2
       exit 1
     fi

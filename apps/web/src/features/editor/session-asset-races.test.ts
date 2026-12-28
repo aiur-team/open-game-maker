@@ -244,9 +244,9 @@ describe('asset transaction races', () => {
           { op: 'remove', path: ['globals', 'music'] },
         ),
       );
+    await vi.waitFor(() => expect(store.getState()).toMatchObject({ readOnly: false, saved: 'saved' }));
     expect(postTransaction).toHaveBeenCalledTimes(2);
     expect(postTransaction.mock.calls[0]).toHaveLength(1);
-    expect(store.getState()).toMatchObject({ readOnly: false, saved: 'saved' });
   });
 
   it('keeps a backdrop assetId failure on the ordinary edit path', async () => {
@@ -265,7 +265,7 @@ describe('asset transaction races', () => {
       );
     expect(postTransaction).toHaveBeenCalledOnce();
     expect(postTransaction.mock.calls[0]).toHaveLength(1);
-    expect(store.getState()).toMatchObject({ readOnly: false, saved: 'not-saved', error: 'invalid backdrop' });
+    expect(store.getState()).toMatchObject({ readOnly: false, saved: 'saved', doc: before });
   });
 
   it('keeps an unchanged catalogue ID in a root replacement on the ordinary edit path', async () => {
@@ -286,7 +286,7 @@ describe('asset transaction races', () => {
       );
     expect(postTransaction).toHaveBeenCalledOnce();
     expect(postTransaction.mock.calls[0]).toHaveLength(1);
-    expect(store.getState()).toMatchObject({ readOnly: false, saved: 'not-saved', error: 'invalid setting' });
+    expect(store.getState()).toMatchObject({ readOnly: false, saved: 'saved', doc: before });
   });
 
   it('fences a root replacement that changes a nested catalogue ID', async () => {
@@ -365,7 +365,7 @@ describe('asset transaction races', () => {
       );
     expect(postTransaction).toHaveBeenCalledOnce();
     expect(postTransaction.mock.calls[0]).toHaveLength(1);
-    expect(store.getState()).toMatchObject({ readOnly: false, saved: 'not-saved', error: 'invalid setting' });
+    expect(store.getState()).toMatchObject({ readOnly: false, saved: 'saved', doc: before });
   });
 
   it('retries and undoes an ordinary edit even when the document contains a catalogue asset', async () => {
@@ -378,9 +378,9 @@ describe('asset transaction races', () => {
     store.setState({ doc: before });
     await store.getState().submit(intent(before, 5));
     await store.getState().undo();
+    await vi.waitFor(() => expect(store.getState()).toMatchObject({ readOnly: false, saved: 'saved', doc: before }));
     expect(postTransaction).toHaveBeenCalledTimes(3);
     expect(postTransaction.mock.calls.every((call) => call.length === 1)).toBe(true);
-    expect(store.getState()).toMatchObject({ readOnly: false, saved: 'saved', doc: before });
   });
 
   it('rebases a stroke started before asset recovery and completed after it', async () => {

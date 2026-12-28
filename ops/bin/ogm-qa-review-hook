@@ -4,7 +4,8 @@
 # Executor when a run fails. New Game preflight runs for template, games API or commit-service changes and on the daily timer.
 # Deploys that touch a player's boot path (the shell, the bridge, the SDK, the games host, publishing) also play every
 # published game in the production shell (ops/bin/ogm-qa-game-play, #1272); a game publish plays that game.
-# Room changes run the two-account production room journey.
+# Room changes run the two-account production room journey. They, every app upload and a Blobs publish also play a whole
+# online Blobs match with two accounts (ops/bin/ogm-qa-blobs-online.ts); on a preview deploy the MVP check plays it.
 # Ticket-chat changes check creator message delivery (`gm qa ticket-chat --creator-only`, #1417).
 # Owner verdicts are unchecked here; the full owner checks remain separate.
 # Every deploy also checks the QA account's Activity, Resources and review screens, and that paid APIs stay refused
@@ -123,6 +124,24 @@ only_inconclusive() {
   grep -q ': inconclusive-host' "$1" && ! grep 'not a game failure' "$1" | grep -vq ': inconclusive-host'
 }
 
+# Exit 75 from the online match means that it could not tell (a slow machine, no room invitation left): no pass, no
+# failure. A publish or deploy keeps this machine busy, so it plays once more later. The limit is ten minutes for a free
+# browser slot and six for the match, with room to close.
+online_match() {
+  local log=$1 rc
+  timeout --kill-after=30 1200 "${OGM_QA_BLOBS_ONLINE:-$repo/ops/bin/ogm-qa-blobs-online.ts}" >> "$log" 2>&1
+  rc=$?
+  ((rc == 75)) || return "$rc"
+  host_retry_wait
+  timeout --kill-after=30 1200 "${OGM_QA_BLOBS_ONLINE:-$repo/ops/bin/ogm-qa-blobs-online.ts}" >> "$log" 2>&1
+}
+
+online_attention() {
+  local rc=$1 where=$2 log=$3 what='failed'
+  ((rc != 75)) || what='inconclusive, so not a pass,'
+  [[ -z $attention ]] || printf '%s qa-blobs-online %s %s (exit %s): %s\n' "$(date -u +%FT%TZ)" "$what" "$where" "$rc" "$log" >> "$attention"
+}
+
 host_retry_wait() {
   sleep "${OGM_QA_HOST_RETRY_SEC:-300}"
 }
@@ -147,10 +166,15 @@ preview_has_voice_frontend() {
     case $path in apps/web/* | packages/voice-client/*) frontend_paths+=("$path") ;; esac
   done
   (("${#frontend_paths[@]}" > 0)) || return 0
-  mapfile -d '' -t changed_frontend < <(
-    git -C "$repo" diff --no-renames --name-only -z "$have" "$want" -- "${frontend_paths[@]}"
-  )
-  wait "$!" || return 1
+  # A file, not <(...) with `wait $!`: bash 5.2 sometimes returns -1 from that wait though git succeeded.
+  local list
+  list=$(mktemp) || return 1
+  if ! git -C "$repo" diff --no-renames --name-only -z "$have" "$want" -- "${frontend_paths[@]}" > "$list"; then
+    rm -f -- "$list"
+    return 1
+  fi
+  mapfile -d '' -t changed_frontend < "$list"
+  rm -f -- "$list"
   (("${#changed_frontend[@]}" == 0)) ||
     git --literal-pathspecs -C "$repo" diff --quiet "$voice_sha" "$want" -- "${changed_frontend[@]}" 2> /dev/null
 }
@@ -256,6 +280,17 @@ if ((${#game_publish[@]})); then
     printf '%s qa-game-play failed after publishing %s (exit %s): %s\n' "$(date -u +%FT%TZ)" "$slug" "$play_rc" "$play_log" >> "$attention"
   fi
   printf 'exit=%s qa-game-play\n' "$play_rc" | tee -a "$play_log"
+  if [[ $slug == blobs ]]; then
+    online_log=$log_dir/$build_id.online.log
+    : > "$online_log"
+    online_match "$online_log"
+    online_rc=$?
+    if ((online_rc != 0)); then
+      worst=1
+      online_attention "$online_rc" "after publishing $slug" "$online_log"
+    fi
+    printf 'exit=%s qa-blobs-online\n' "$online_rc"
+  fi
   exit "$worst"
 fi
 
@@ -336,6 +371,11 @@ rooms='^(apps/web/src/(app/StudioMenu|features/room/|net/room-|routes/(game/|joi
 rooms+='|packages/(contracts/src/(bridge|room)|iframe-bridge/|room-protocol/|sdk/src/net/)|services/(api/src/(invites|rooms)/|rooms/)'
 rooms+='|ops/bin/ogm-qa-rooms\.ts$)'
 select_changed "$rooms" rooms
+if ((preview)); then
+  skip_check blobs-online 'MVP owns the online match'
+elif ((web)) || grep -qE "$rooms|^ops/bin/(ogm-qa-)?blobs-online" <<< "$changed"; then
+  runs+=(blobs-online)
+fi
 select_changed '^(services/api/src/executor-thread/notify\.ts|services/api/src/main\.ts|ops/bin/ogm-qa-executor-notify(\.ts)?)$' executor-notify
 # Free and fast, and the gate can regress from any path: it runs on every deploy (#1221).
 ((preview)) || runs+=(phone-performance paid-apis app-routes test-games)
@@ -422,6 +462,8 @@ for kind in "${runs[@]}"; do
       fi
     elif [[ $kind == rooms ]]; then
       timeout --kill-after=30 "$limit" "${OGM_QA_ROOMS:-$repo/ops/bin/ogm-qa-rooms.ts}" >> "$log" 2>&1
+    elif [[ $kind == blobs-online ]]; then
+      online_match "$log"
     elif [[ $kind == game-play ]]; then
       play=(${OGM_QA_GAME_PLAY:-$repo/ops/bin/ogm-qa-game-play} --repo "$repo")
       if ((preview)); then
@@ -468,6 +510,13 @@ for kind in "${runs[@]}"; do
   if [[ $kind == game-play ]] && ((rc == 75 && session_rc == 0)); then
     worst=1
     [[ -n $attention ]] && ! only_inconclusive "$log" && printf '%s qa-game-play incomplete on %s: check/host problem, not a game failure (exit 75): %s\n' "$(date -u +%FT%TZ)" "$sha" "$log" >> "$attention"
+  elif ((preview && rc == 3 && session_rc == 0)) && [[ $kind == executor-notify ]]; then
+    # The MVP report lists it as unchecked, and a deploy then needs a check by hand.
+    printf 'unchecked %s: the aiur service is not running\n' "$name"
+    continue
+  elif [[ $kind == blobs-online ]] && ((rc != 0 && session_rc == 0)); then
+    worst=1
+    online_attention "$rc" "on $run_sha" "$log"
   elif ((rc != 0)); then
     worst=1
     # A game that failed to play wrote its own line, with its trace and stills (exit 1); anything else did not.

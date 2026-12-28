@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 
 import type { AuthorityMode } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
-import { Icon } from '../../components/Icon';
+import { GlassButton, GlassDialog } from '../../components/glass';
 import { pushToast } from '../../lib/notify/slice';
+import { MENU_LOOKS, MenuRow } from '../game-menu/family/MenuRow';
 import { shareInvite } from './share';
 import { isRoomInviteHandoff } from './invite-scope';
 import { prepareRoomInvite, type PendingRoomInvite, type RoomCreated, type RoomInvite } from './invite-attempt';
@@ -16,6 +16,8 @@ type InviteButtonProps = {
   gameId: string;
   maxPlayers?: number;
   authorityMode?: AuthorityMode;
+  minPlayers?: number;
+  pauseOnDisconnect?: boolean;
   onRoomCreated?: RoomCreated;
   identityScope?: string;
   pendingRoom?: RefObject<PendingRoomInvite | undefined>;
@@ -29,6 +31,8 @@ export function InviteButton({
   gameId,
   maxPlayers = 4,
   authorityMode,
+  minPlayers,
+  pauseOnDisconnect,
   onRoomCreated,
   identityScope,
   pendingRoom,
@@ -36,23 +40,35 @@ export function InviteButton({
   initialPhase = 'playing',
 }: InviteButtonProps) {
   const activeRef = useRef(true);
-  const previousRoom = useRef(roomId);
   const localPendingRoom = useRef<PendingRoomInvite | undefined>(undefined);
   const pending = pendingRoom ?? localPendingRoom;
   const scope = identityScope
-    ? JSON.stringify([identityScope, gameId, branchId, buildId, maxPlayers, authorityMode, initialPhase, roomId])
+    ? JSON.stringify([
+        identityScope,
+        gameId,
+        branchId,
+        buildId,
+        maxPlayers,
+        minPlayers,
+        pauseOnDisconnect,
+        authorityMode,
+        initialPhase,
+        roomId,
+      ])
     : undefined;
   const token = useMemo(() => (scope === undefined ? undefined : { scope }), [scope]);
   const activeToken = useRef<typeof token>(undefined);
   const [busyToken, setBusyToken] = useState<typeof token>(undefined);
   const busy = token !== undefined && busyToken === token;
   const [confirmation, setConfirmation] = useState<string>();
-  const [storedInvitation, setInvitation] = useState<{ scope: string; invitation: RoomInvite }>();
-  const invitation = storedInvitation && storedInvitation.scope === scope ? storedInvitation.invitation : undefined;
+  // Belongs to the account and the page's address, which names the room. `scope` also changes when the page connects to
+  // that room or loses it for a moment, and neither may close the window with the link (#3897).
+  const [storedInvitation, setInvitation] = useState<{ identityScope: string | undefined; invitation: RoomInvite }>();
+  const invitation = storedInvitation?.identityScope === identityScope ? storedInvitation?.invitation : undefined;
   useLayoutEffect(() => {
     activeToken.current = token;
     if (isRoomInviteHandoff(pending.current, identityScope) && pending.current?.invitation && scope) {
-      setInvitation({ scope, invitation: pending.current.invitation });
+      setInvitation({ identityScope, invitation: pending.current.invitation });
       pending.current = undefined;
     } else if (pending.current?.scope !== scope) pending.current = undefined;
     return () => {
@@ -60,10 +76,6 @@ export function InviteButton({
     };
   }, [identityScope, pending, scope, token]);
 
-  useEffect(() => {
-    if (previousRoom.current !== undefined && previousRoom.current !== roomId) setInvitation(undefined);
-    previousRoom.current = roomId;
-  }, [roomId]);
   useEffect(() => {
     activeRef.current = true;
     return () => {
@@ -83,6 +95,8 @@ export function InviteButton({
         buildId,
         maxPlayers,
         authorityMode,
+        minPlayers,
+        pauseOnDisconnect,
         initialPhase,
         roomId,
         scope: token.scope,
@@ -90,7 +104,7 @@ export function InviteButton({
         isCurrent,
         onRoomCreated,
       });
-      if (result && isCurrent()) setInvitation({ scope: token.scope, invitation: result });
+      if (result && isCurrent()) setInvitation({ identityScope, invitation: result });
     } catch {
       if (isCurrent()) pushToast('Could not share invite');
     } finally {
@@ -111,19 +125,19 @@ export function InviteButton({
 
   return (
     <span className="room-invite-control">
-      <GlassOrb className="room-invite" aria-label="Invite" disabled={busy || !token} onClick={invite}>
-        <Icon name="link" />
-      </GlassOrb>
+      <MenuRow {...MENU_LOOKS.invite} label="Invite" disabled={busy || !token} onClick={invite} />
       {invitation ? (
         <GlassDialog title="Invite" onClose={() => setInvitation(undefined)} closeOnBackdrop>
-          <p>
+          <p style={{ marginInline: 'var(--ogm-space-4)' }}>
             Room code <strong>{invitation.code}</strong>
           </p>
-          <GlassButton tone="go" onClick={() => void share(invitation.url)}>
-            Share link
-          </GlassButton>
-          <GlassButton onClick={() => setInvitation(undefined)}>Close</GlassButton>
-          {confirmation ? <output aria-live="polite">{confirmation}</output> : null}
+          <div style={{ display: 'grid', gap: 'var(--ogm-space-2)', marginInline: 'var(--ogm-space-4)' }}>
+            <GlassButton tone="go" onClick={() => void share(invitation.url)}>
+              Share link
+            </GlassButton>
+            <GlassButton onClick={() => setInvitation(undefined)}>Close</GlassButton>
+            {confirmation ? <output aria-live="polite">{confirmation}</output> : null}
+          </div>
         </GlassDialog>
       ) : null}
     </span>

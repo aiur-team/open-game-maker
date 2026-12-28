@@ -7,10 +7,11 @@ import { canonicalStyleFamily, type Use } from '@ogm/contracts';
 import { GENRES, MOODS, PACK_USE_TAGS, type Genre, type Mood } from '@ogm/contracts/vocabulary';
 
 import { UsageError, type FlagSpec } from './command.js';
+import { assetFolders } from './asset-game-paths.js';
 
 /** The game's style family and compatibility sets inferred from `./assets.lock.json`. */
 export function lockContext(cwd: string): { family: string; sets: string[]; packs: string[] } | undefined {
-  const file = join(cwd, 'assets.lock.json');
+  const file = join(assetFolders(cwd).metadata, 'assets.lock.json');
   if (!existsSync(file)) return undefined;
   let lock: { family?: unknown; assets?: unknown };
   try {

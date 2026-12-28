@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useAnsweredReviews, type AnsweredScope } from './useAnsweredReviews';
+import { rememberScopedAnswer, useAnsweredReviews, type AnsweredScope } from './useAnsweredReviews';
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/api/client', () => ({ api }));
 afterEach(() => {
@@ -20,6 +20,8 @@ it('persists embedded answers per account while showing only the current scope',
   );
   const all: AnsweredScope = { scope: 'all', games: ['g1'], creatorId: 'u1', sessionId: 's1', includeLedger: true };
   const first = renderHook(() => useAnsweredReviews([], [], all), { wrapper });
+  const history = renderHook(() => useAnsweredReviews([], [], all), { wrapper });
+  const otherSession = renderHook(() => useAnsweredReviews([], [], { ...all, sessionId: 's2' }), { wrapper });
   expect(first.result.current.sessionAnsweredCommands).toEqual([]);
   const core = {
     source: 'core' as const,
@@ -61,6 +63,19 @@ it('persists embedded answers per account while showing only the current scope',
     first.result.current.rememberCommand(core);
     first.result.current.rememberCommand(gameCommand);
   });
+  expect(history.result.current.sessionAnsweredCommands.map(({ command }) => command.decision_id)).toEqual(['d', 'g']);
+  expect(otherSession.result.current.sessionAnsweredCommands).toEqual([]);
+  act(() => rememberScopedAnswer('u1', 's1', core, { likes: ['a'], dislikes: [], choice: 'Picked A' }));
+  expect(
+    history.result.current.sessionAnsweredCommands.find(({ command }) => command.decision_id === 'd')?.review,
+  ).toMatchObject({
+    choice: 'Picked A',
+  });
+  // A later update in the writer still reads the current scoped answer set.
+  act(() => first.result.current.rememberCommand(gameCommand));
+  expect(history.result.current.sessionAnsweredCommands).toHaveLength(2);
+  history.unmount();
+  otherSession.unmount();
   first.unmount();
   const reopened = renderHook(() => useAnsweredReviews([], [], all), { wrapper });
   expect(reopened.result.current.sessionAnsweredCommands.map(({ command }) => command.decision_id)).toEqual(['d', 'g']);

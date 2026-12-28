@@ -42,7 +42,6 @@ export function MoreAssets({
           initialPath={path}
           initialPacks={packs}
           initialScope="all"
-          grab
           readOnly={editor.session.readOnly}
           onAttach={
             onAttach &&

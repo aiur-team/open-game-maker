@@ -6,10 +6,16 @@ import { vi } from 'vitest';
 import { NewGameAssetStep } from '../../routes/new/NewGameAssetStep';
 import { useNewGameAssetChoices } from '../../routes/new/useNewGameAssetChoices';
 import { GlassButton } from '../glass';
+import { cornerRole } from '../glass/asset-browser/browser.testing';
 import type { BrowseParams } from './data';
 
 /** Numbered assets of one pack, as the catalogue lists them. */
-export const packAssets = (title: string, kind: 'music' | 'sprite', count: number, thumb?: string) =>
+export const packAssets = (
+  title: string,
+  kind: 'music' | 'sprite',
+  count: number,
+  previews: { thumb?: string; source?: string } = {},
+) =>
   Array.from({ length: count }, (_, index) => ({
     id: `${title.toLowerCase()}-${index + 1}`,
     title: `${title} ${index + 1}`,
@@ -17,7 +23,7 @@ export const packAssets = (title: string, kind: 'music' | 'sprite', count: numbe
     pack: { id: title.toLowerCase(), title },
     license: 'CC0-1.0',
     rights: { uses: ['in-game'], attribution: null },
-    previews: thumb ? { thumb } : {},
+    previews,
     usedIn: [],
   }));
 
@@ -38,6 +44,7 @@ export function stubCatalogue(
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith('/assets/allowlist') && !init?.body) return Response.json({ assets: [], dislikes: [] });
       if (url.endsWith('/packs')) return Response.json({ packs: assets.map(({ pack }) => pack) });
+      if (url.endsWith('/games/game')) return Response.json({ id: 'game', title: 'Goblin Cellar' });
       if (!init?.body) return Response.json([]);
       const body = JSON.parse(String(init.body)) as (typeof pages)[number];
       if (!url.endsWith('/browser')) {
@@ -46,7 +53,11 @@ export function stubCatalogue(
       }
       pages.push(body);
       if (body.limit && whole.status) return new Response(null, { status: whole.status });
-      const matches = assets.filter(({ pack }) => !body.packs?.length || body.packs.includes(pack.id));
+      const matches = assets.filter(
+        ({ id, pack }) =>
+          (!body.packs?.length || body.packs.includes(pack.id)) &&
+          (!body.allowed?.ids.length || body.allowed.ids.includes(id) || body.allowed.packs.includes(pack.id)),
+      );
       const start = Number(body.cursor ?? 0);
       const end = start + (body.limit ?? 48);
       const packs: Record<string, number> = {};
@@ -58,6 +69,7 @@ export function stubCatalogue(
         packs,
         assets: matches.slice(start, end),
         nextCursor: end < matches.length ? String(end) : null,
+        editorFilterApplied: !!body.editorKind,
         ...(body.limit ? whole : {}),
       });
     }),
@@ -107,5 +119,5 @@ export const choices = () =>
   );
 
 export const press = async (name: string | RegExp) =>
-  fireEvent.click(await screen.findByRole('button', { name }, { timeout: 5000 }));
+  fireEvent.click(await screen.findByRole(cornerRole(name), { name }, { timeout: 5000 }));
 export const selectionBar = () => within(screen.getByRole('group', { name: 'Asset selection' }));

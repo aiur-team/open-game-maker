@@ -1,0 +1,15 @@
+{
+  "id": "one-task-window",
+  "date": "2026-12-22",
+  "quote": "These should be a single component so that any time a ticket is clicked on within any context, the same message, chat, and the same ticket information with requests embedded, all of that exists in all locations.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7934003874",
+  "scope": "role:ui",
+  "topic": "one-task-window",
+  "value": "one-component-with-chat-details-and-requests-wherever-a-task-opens",
+  "owner_ticket": 2956,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review that every entry point (chat, editor, menu, all-games list, Activity) opens TicketConversation, and compare the window across them at each viewport."
+  },
+  "status": "active"
+}

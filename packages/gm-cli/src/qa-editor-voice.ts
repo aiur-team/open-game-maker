@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   chatSendPath,
+  gameChatScope,
   matchesChatScope,
   openChatSurface,
   revealChatSurface,
@@ -91,7 +92,7 @@ async function reloadVoiceTurn(page: Page, origin: string, target: ChatTarget, t
     ),
     (async () => {
       const reloaded = await page.reload({ waitUntil: 'domcontentloaded', timeout: TIMEOUT });
-      if (!reloaded?.ok()) throw new Error('editor did not reload after the call');
+      if (!reloaded?.ok()) throw new Error('the chat page did not reload after the call');
       return revealChatSurface(page, target);
     })(),
   ]);
@@ -106,13 +107,14 @@ async function reloadVoiceTurn(page: Page, origin: string, target: ChatTarget, t
   ]);
 }
 
+/** One live turn in a private game chat: the editor, the chat opened while playing or a finished task. */
 export async function checkEditorVoice(
   page: Page,
   config: { origin: string; target: ChatTarget },
   arm: () => void,
   still: (name: string) => Promise<void>,
 ): Promise<number> {
-  if (config.target.surface !== 'editor') throw new Error('live voice check requires the editor');
+  if (!gameChatScope(config.target)) throw new Error('live voice check requires a private game chat');
   const path = chatSendPath(config.target);
   const frames: string[] = [];
   page.on('websocket', (socket) => {

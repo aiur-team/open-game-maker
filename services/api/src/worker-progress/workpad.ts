@@ -1,14 +1,20 @@
-type Repository = { owner: string; name: string };
-type CacheEntry = { body: string; expires: number };
+import { TrackerError } from './tracker.js';
+import { withTimeout } from './work-view.js';
 
-// Only the checklist-derived count leaves the API. Comment text never reaches the player.
+type Repository = { owner: string; name: string };
+type CacheEntry = { body: string; expires: number; updatedAt?: string | null };
+
+// A long ticket takes several requests, and its percent only adds to a row: a poll waits this long for it.
+const LATE_MS = 3_000;
+
+// Only the checklist-derived count leaves the API. Comment text never reaches the player. GitHub moves a ticket's
+// `updatedAt` when a comment is written or edited, so with it a ticket is only read again once it has changed.
 export function createWorkpadReader(defaultRepo: Repository, token: string, fetcher: typeof fetch = globalThis.fetch) {
   const cache = new Map<string, CacheEntry>();
-  return async (ticket: string, repo: Repository = defaultRepo): Promise<string> => {
-    if (!/^[1-9]\d*$/.test(ticket)) return '';
-    const key = `${repo.owner}/${repo.name}#${ticket}`;
-    const cached = cache.get(key);
-    if (cached && cached.expires > Date.now()) return cached.body;
+  // A refused ticket is only asked for again when GitHub says so, or after half a minute.
+  const refusals = new Map<string, { error: TrackerError; until: number }>();
+  const running = new Map<string, Promise<string>>();
+  const request = async (key: string, ticket: string, repo: Repository, updatedAt?: string | null) => {
     const path = `https://api.github.com/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/issues/${ticket}/comments`;
     let found = '';
     for (let page = 1; ; page += 1) {
@@ -20,7 +26,11 @@ export function createWorkpadReader(defaultRepo: Repository, token: string, fetc
         },
         signal: AbortSignal.timeout(15_000),
       });
-      if (!response.ok) throw new Error(`Workpad request failed (${response.status})`);
+      if (!response.ok) {
+        const error = new TrackerError(response.status, response.headers);
+        refusals.set(key, { error, until: error.retryAt ?? Date.now() + 30_000 });
+        throw error;
+      }
       const comments: unknown = await response.json();
       if (!Array.isArray(comments)) throw new Error('Invalid workpad response');
       for (const comment of comments) {
@@ -29,8 +39,25 @@ export function createWorkpadReader(defaultRepo: Repository, token: string, fetc
       if (found || comments.length < 100) break;
     }
     if (cache.size >= 200 && !cache.has(key)) cache.delete(cache.keys().next().value!);
-    cache.set(key, { body: found, expires: Date.now() + 30_000 });
+    cache.set(key, { body: found, expires: Date.now() + 30_000, updatedAt });
     return found;
+  };
+  return async (ticket: string, repo: Repository = defaultRepo, updatedAt?: string | null): Promise<string> => {
+    if (!/^[1-9]\d*$/.test(ticket)) return '';
+    const key = `${repo.owner}/${repo.name}#${ticket}`;
+    const cached = cache.get(key);
+    if (cached && (updatedAt ? cached.updatedAt === updatedAt : cached.expires > Date.now())) return cached.body;
+    const refusal = refusals.get(key);
+    if (refusal && refusal.until > Date.now()) throw refusal.error;
+    refusals.delete(key);
+    const read = running.get(key) ?? request(key, ticket, repo, updatedAt).finally(() => running.delete(key));
+    running.set(key, read);
+    if (!updatedAt) return read;
+    // The last known checklist stands while a newer one is late, which counts as soon as it has arrived.
+    return withTimeout(read, LATE_MS).catch((error: unknown) => {
+      if (cached && error instanceof Error && error.name === 'TimeoutError') return cached.body;
+      throw error;
+    });
   };
 }
 

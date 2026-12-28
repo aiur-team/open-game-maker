@@ -18,6 +18,7 @@
     "kind": "review-only",
     "reason": "GameDetail and Glass unit tests and the games e2e specs hold the opened card (filled-triangle Play pill that drops its word when it cannot fit, yellow Edit circle). Review other launch surfaces and Edit buttons until ticket 3406 lands its shared rules."
   },
-  "status": "active",
-  "supersedes": ["play-triangle"]
+  "status": "superseded",
+  "supersedes": ["play-triangle"],
+  "superseded_by": "play-resume-triangle-only"
 }

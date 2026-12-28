@@ -1,15 +1,16 @@
 import type { LockEntry } from '@ogm/contracts';
 
-import { buildPackIndex } from './build.js';
+import { packCardFiles } from './build.js';
 import { cardById } from './atlas.js';
 import { packOf } from './families.js';
+import { findCards, type FindCards } from './find-cards.js';
 import { rightsForCard } from './lock-entry.js';
 import type { CardIndex, ResolvedCard } from './types.js';
 
 export type Source = Pick<LockEntry, 'id' | 'license' | 'rights' | 'derived_from' | 'meta'>;
 const issuedSources = new WeakSet<object>();
 
-export type IndexCache = Map<string, Promise<CardIndex>>;
+export type IndexCache = Map<string, Promise<FindCards>>;
 
 /** The current card for a t1/t2 id when it and its collection are valid, unique and not quarantined or rejected. */
 export async function loadVerifiedCard(
@@ -21,10 +22,10 @@ export async function loadVerifiedCard(
   if (!pack || !/^t[12]:/.test(id)) return undefined;
   let load = indexes.get(pack);
   if (!load) {
-    load = buildPackIndex(root, [pack], { includeInspiration: true });
+    load = packCardFiles(root, [pack]).then((files) => findCards(root, files));
     indexes.set(pack, load);
   }
-  const index = await load;
+  const index = await (await load)([id]);
   const matches = index.cards.filter((card) => card.id === id);
   if (matches.length > 1) return undefined;
   const card = matches[0] ?? cardById(root, index, id);

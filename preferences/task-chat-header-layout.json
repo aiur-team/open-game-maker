@@ -1,0 +1,15 @@
+{
+  "id": "task-chat-header-layout",
+  "date": "2026-12-22",
+  "quote": "center the task title and add discussed thumbnail options cascade that defaults to game logo+thum to background of nav when no relevant screenshot exists for the convo. replace message button with menu top right.",
+  "source": "https://github.com/its-everdred/open-game-maker/pull/3247#issuecomment-7970195817",
+  "scope": "role:ui",
+  "topic": "task-chat-header-layout",
+  "value": "centred-task-title-over-the-newest-task-picture-or-the-game-cover-and-logo-menu-top-right",
+  "owner_ticket": 2956,
+  "check": {
+    "kind": "review-only",
+    "reason": "Whether the title stands in the middle and the picture behind it shows the work needs a look; compare chats with a screenshot, with only the game's cover and with a separate logo at each viewport."
+  },
+  "status": "active"
+}

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { resetLocalReviewDrafts } from '../../components/asset-browser/local-reviews';
 import { editorAssetDraftKey, readChatAssets, resetChatAssetDrafts } from '../../features/build-chat/asset-draft';
 import { useDock } from '../../features/build-chat/dock';
 import { CatalogueScreen } from './CatalogueScreen';
@@ -9,6 +10,7 @@ import { CatalogueScreen } from './CatalogueScreen';
 afterEach(() => {
   vi.unstubAllGlobals();
   resetChatAssetDrafts();
+  resetLocalReviewDrafts();
   useDock.getState().reset();
 });
 
@@ -302,9 +304,9 @@ function browseFromEditorVersion(branch: { id: string; name: string }, ownerId?:
 
 it('attaches assets to the main draft when the editor uses the main branch ID', async () => {
   browseFromEditorVersion({ id: 'b_main', name: 'main' });
-  fireEvent.click(await screen.findByRole('button', { name: 'Select Orc' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Add a note to the selection' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select several' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Orc' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Attach to chat' }));
   expect(screen.getByText('/g/game?mode=edit&v=b_main')).toBeVisible();
   expect(readChatAssets(editorAssetDraftKey('game', 'main'))).toEqual([expect.objectContaining({ id: 'orc' })]);
   expect(useDock.getState().draft).toMatchObject({ gameId: 'game', branchId: 'main' });
@@ -314,20 +316,22 @@ it("offers no way to the private chat of somebody else's game (#3791)", async ()
   vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
   onTestFinished(() => void vi.unstubAllEnvs());
   browseFromEditorVersion({ id: 'b_main', name: 'main' }, 'someone-else');
-  fireEvent.click(await screen.findByRole('button', { name: 'Select Orc' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select several' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Orc' }));
   expect(screen.getByRole('button', { name: 'Thumbs up on the selection' })).toBeVisible();
-  // A review of one asset and a note on several both go to the chat.
-  expect(screen.queryByRole('button', { name: /^Review Orc/ })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Add a note to the selection' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
+  // The game keeps a rating and its note, so the asset opens as it does everywhere else.
+  expect(screen.getByRole('button', { name: /^Review Orc/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Add a note to the selection' })).toBeVisible();
 });
 
 it('keeps manual asset actions and returns to the copy without opening chat', async () => {
   const { client } = browseFromEditorVersion({ id: 'v2', name: 'Preview' });
-  const tile = await screen.findByRole('button', { name: 'Select Orc' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Select several' }));
+  const tile = await screen.findByRole('checkbox', { name: 'Select Orc' });
   await waitFor(() => expect(client.getQueryState(['games', 'game', 'branches'])?.status).toBe('success'));
   fireEvent.click(tile);
   expect(screen.getByRole('button', { name: 'Thumbs up on the selection' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Add a note to the selection' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByText('/g/game?mode=edit&v=v2')).toBeVisible();

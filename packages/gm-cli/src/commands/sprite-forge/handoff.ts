@@ -1,4 +1,5 @@
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { assetFolders } from '../../asset-game-paths.js';
 import { printJson } from '../../context.js';
 import { readLock } from '../../lock.js';
 import { handoffRefusals, inputSpec, pinInputs } from './lineage/inputs.js';
@@ -35,7 +36,7 @@ export const command: GmCommand = {
       for (const refusal of refusals) ctx.err(refusal);
       return EXIT.failed;
     }
-    const { inputs } = await pinInputs(ctx, specs, await readLock(ctx.cwd));
+    const { inputs } = await pinInputs(ctx, specs, await readLock(assetFolders(ctx.cwd).metadata));
     if (ctx.json) printJson(ctx, { inputs });
     else for (const input of inputs) ctx.out(JSON.stringify(input));
     return EXIT.ok;

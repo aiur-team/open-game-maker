@@ -38,3 +38,13 @@ export function withoutType(message: Extract<RoomClientMessage, { t: 'snapshot' 
     ? { seq: message.seq, tick: message.tick, data: message.data }
     : { seq: message.seq, data: message.data };
 }
+
+/** Whether a draft's address belongs to the origin that serves the games. */
+export function isGamesUrl(value: string, gamesOrigin: string): boolean {
+  try {
+    const sameOrigin = new URL(value).origin === new URL(gamesOrigin).origin;
+    return sameOrigin && value.startsWith(gamesOrigin.replace(/\/$/, ''));
+  } catch {
+    return false;
+  }
+}

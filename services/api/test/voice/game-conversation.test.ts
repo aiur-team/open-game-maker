@@ -7,7 +7,7 @@ import { createBranch } from '../../src/branches/service.js';
 import { createGameRow } from '../../src/games/games.js';
 import { voiceActor } from '../../src/voice/access.js';
 import { buildBriefing, jobFor } from '../../src/voice/briefing-push.js';
-import { ids, ZONE } from '../budget/fixture.js';
+import { ids, insertJob, ZONE } from '../budget/fixture.js';
 import { asUser, demoteToPlayer, makeApp } from '../helpers.js';
 import { worked } from './access-fixture.js';
 
@@ -100,13 +100,8 @@ it('enforces owner, fresh sign-in, expected account and branch scope before mint
     .run();
   for (const mode of ['token', 'dictation-token'] as const) {
     await expectError(await token(mode, target, asUser(ids.other)), 403, 'not_target_creator');
-    for (const userId of [ids.other, ids.admin]) {
-      await expectError(
-        await token(mode, { ...target, creator_id: userId }, asUser(userId)),
-        403,
-        'conversation_owner_only',
-      );
-    }
+    const other = { ...target, creator_id: ids.other };
+    await expectError(await token(mode, other, asUser(ids.other)), 403, 'conversation_owner_only');
     await expectError(
       await token(mode, target, { ...asUser(ids.creator), 'x-ogm-expected-user-id': ids.other }),
       409,
@@ -129,6 +124,20 @@ it('enforces owner, fresh sign-in, expected account and branch scope before mint
   };
   await expectError(await token('token'), 401, 'fresh_sign_in_required');
   await expectError(await token('dictation-token'), 401, 'fresh_sign_in_required');
+});
+
+it('keeps voice for a finished task whose version was deleted, as its text chat does', async () => {
+  const { deps, token } = await setup();
+  const deleted = { ...target, branch_id: 'deleted-version' };
+  await expectError(await token('token', deleted), 404, 'branch_not_found');
+  insertJob(deps, { id: 'j_old', branchId: deleted.branch_id, state: 'done' });
+  await expectToken(await token('token', deleted), 'converse', deleted);
+  expect(voiceActor(deps.db, deleted)).not.toBeNull();
+  // Another game's work on the same branch ID gives no access here.
+  const otherGame = createGameRow(deps.db, { ownerId: ids.creator, title: 'Other', repoVisibility: 'private' });
+  insertJob(deps, { id: 'j_foreign', gameId: otherGame.id, branchId: 'foreign-version', state: 'done' });
+  await expectError(await token('token', { ...target, branch_id: 'foreign-version' }), 404, 'branch_not_found');
+  expect(voiceActor(deps.db, { ...target, branch_id: 'foreign-version' })).toBeNull();
 });
 
 it('preserves the metered gameplay boundary and refuses an unavailable conversation adapter', async () => {
@@ -185,4 +194,18 @@ it('refuses all legacy host callbacks and rechecks access for briefing delivery'
   deps.db.update(schema.games).set({ ownerId: ids.creator }).where(eq(schema.games.id, ids.game)).run();
   demoteToPlayer(deps, 'c@example.test');
   expect(voiceActor(deps.db, target)).toBeNull();
+});
+
+it('gives an administrator the voice of a game somebody else owns, and an editor none', async () => {
+  const { deps, token } = await setup();
+  const mine = (creator_id: string) => ({ ...target, creator_id });
+  const minted = await token('token', mine(ids.admin), asUser(ids.admin));
+  expect(minted.status, await minted.clone().text()).toBe(200);
+  expect(voiceActor(deps.db, mine(ids.admin))).toMatchObject({ userId: ids.admin, platformRole: 'admin' });
+  deps.db
+    .insert(schema.gameAccess)
+    .values({ gameId: ids.game, email: 'o@example.test', access: 'edit', updatedBy: ids.creator, updatedAt: '2026' })
+    .run();
+  await expectError(await token('token', mine(ids.other), asUser(ids.other)), 403, 'conversation_owner_only');
+  expect(voiceActor(deps.db, mine(ids.other))).toBeNull();
 });

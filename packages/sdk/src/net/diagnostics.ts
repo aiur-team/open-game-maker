@@ -1,7 +1,53 @@
+import type { AuthorityMode } from '@ogm/contracts';
+
+import type { PerSeatDiagnostics } from './modes/per-seat-support.js';
+
 /**
  * The two diagnostics N6 adds to `NetDiagnostics` (netcode platform §8.1, research #499 §4.2). Everything else the
  * per-seat table reports already exists in N2's set or comes from the room state and the transport.
  */
+
+export interface NetDiagnostics extends PerSeatDiagnostics {
+  mode: AuthorityMode;
+  dropped: number;
+  eventGaps: number;
+  outOfOrderSnapshots: number;
+  oversized: number;
+  /** How long the last event that arrived from the room waited before the game was handed it. 0 before the first. */
+  eventDelayMs: number;
+  /** Nearest-rank p95 of the last {@link EVENT_DELAY_SAMPLES} deliveries; 0 while the ring is empty. */
+  eventDelayP95Ms: number;
+  /** Bytes the codec refused, as well as the `oversized` count of refusals. */
+  droppedBytes: number;
+}
+
+export function zeroDiagnostics(mode: AuthorityMode): NetDiagnostics {
+  return {
+    mode,
+    epoch: '',
+    tick: 0,
+    lateStartTicks: 0,
+    inputDelayTicks: 0,
+    inputGaps: 0,
+    lateInputs: 0,
+    localResponseMs: 0,
+    remoteUpdateMs: 0,
+    clockOffsetMs: 0,
+    clockResyncs: 0,
+    desyncs: 0,
+    recoveries: 0,
+    hardResyncs: 0,
+    desynced: false,
+    dropped: 0,
+    eventGaps: 0,
+    outOfOrderSnapshots: 0,
+    stalls: 0,
+    oversized: 0,
+    eventDelayMs: 0,
+    eventDelayP95Ms: 0,
+    droppedBytes: 0,
+  };
+}
 
 /** How many deliveries the event-delay p95 looks back over: 120 samples is ~2 s at the room's event rate. */
 export const EVENT_DELAY_SAMPLES = 120;

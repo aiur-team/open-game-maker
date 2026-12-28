@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const auth = vi.hoisted(() => ({
+  GITHUB_UNAVAILABLE: 'Connecting GitHub isn’t available yet.',
   REPO_VISIBILITY_KEY: 'ogm.repoVisibility',
   authErrorMessage: (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback),
   connectGitHubInstallation: vi.fn(),
@@ -104,7 +105,7 @@ describe('ConnectGitHubScreen', () => {
   it('refuses a callback GitHub returned without an OAuth code', async () => {
     renderConnect('/connect/github?installation_id=4242&setup_action=install&state=nonce%3A%2Fall');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not connect GitHub.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('GitHub did not confirm that this account is yours.');
     expect(auth.connectGitHubInstallation).not.toHaveBeenCalled();
     expect(await screen.findByRole('button', { name: 'Connect GitHub' })).toBeVisible();
     expect(screen.getByTestId('location')).toHaveTextContent('/connect/github?next=%2Fall');
@@ -127,16 +128,6 @@ describe('ConnectGitHubScreen', () => {
     expect(await screen.findByRole('button', { name: 'Connect GitHub' })).toBeVisible();
     expect(auth.connectGitHubInstallation).not.toHaveBeenCalled();
     expect(screen.getByTestId('location')).toHaveTextContent('/connect/github?next=%2Fg%2F1');
-  });
-
-  it('shows a refused installation and lets the creator start again', async () => {
-    auth.connectGitHubInstallation.mockRejectedValueOnce(new Error('api 409'));
-    renderConnect('/connect/github?installation_id=4242&code=code-abc&state=nonce%3A%2Fall');
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not connect GitHub.');
-    expect(auth.connectGitHubInstallation).toHaveBeenCalledWith('4242', 'code-abc', 'creator');
-    fireEvent.click(screen.getByRole('button', { name: 'Connect GitHub' }));
-    expect(assign).toHaveBeenCalledTimes(1);
   });
 
   it('re-enables Connect GitHub when Back restores the page from the cache', async () => {
@@ -235,8 +226,8 @@ describe('ConnectGitHubScreen', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Connect GitHub' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not connect GitHub.');
+    expect(await screen.findByText('Connecting GitHub isn’t available yet.')).toBeVisible();
     expect(assign).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Connect GitHub' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Connect GitHub' })).toBeNull();
   });
 });

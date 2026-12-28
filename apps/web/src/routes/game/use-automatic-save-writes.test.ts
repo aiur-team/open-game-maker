@@ -119,3 +119,48 @@ it('ignores a late callback from a retired frame', async () => {
   await queue.current;
   expect(write).not.toHaveBeenCalled();
 });
+
+it.each([
+  ['an autosave waiting for the player to choose a save', 'save conflict', undefined, []],
+  ['any other failed autosave', 'save invalid', undefined, [['Save failed']]],
+  [
+    'a save the player asked for while two saves wait',
+    'save conflict',
+    { kind: 'write', slotId: 'auto', phase: 'capturing' },
+    [['Save failed']],
+  ],
+])('says what it should for %s', async (_case, message, action, said) => {
+  let receive!: (value: { saveSchemaVersion: number; data: unknown }) => void;
+  const queue = { current: Promise.resolve() as Promise<unknown> };
+  const toast = vi.fn();
+  const options = {
+    frame: {
+      onSaveWrite: (callback: typeof receive) => {
+        receive = callback;
+        return () => {};
+      },
+    },
+    gameId: 'game',
+    saves: true,
+    savesAvailable: true,
+    saveWritesDisabled: false,
+    saveApi: {
+      localFirst: true,
+      write: vi.fn().mockRejectedValue(new Error(message)),
+      list: vi.fn().mockResolvedValue({ available: true, value: { slots: [] } }),
+    },
+    saveQueueRef: queue,
+    saveContextRef: { current: {} },
+    saveAction: { current: action },
+    manualRestoreFrame: { current: undefined },
+    slotsRef: { current: undefined },
+    listGeneration: { current: 0 },
+    setSlots: vi.fn(),
+    toast,
+  } as unknown as Parameters<typeof useAutomaticSaveWrites>[0];
+  const view = renderHook(() => useAutomaticSaveWrites(options));
+  for (const data of ['first', 'second']) receive({ saveSchemaVersion: 1, data });
+  await queue.current;
+  expect(toast.mock.calls).toEqual([...said, ...said]);
+  view.unmount();
+});

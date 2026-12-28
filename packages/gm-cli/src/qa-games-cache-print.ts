@@ -29,6 +29,9 @@ export function printGamesCacheReport(ctx: GmContext, report: GamesCacheReport |
     ctx.out(
       `games-list API: ${report.gamesListApi ? `${report.gamesListApi.duration.toFixed(1)} ms (HTTP ${report.gamesListApi.status ?? 'unknown'})` : 'not found'}`,
     );
+    for (const art of report.listArt?.notKept ?? []) ctx.out(`list art without an address of its own: ${art}`);
+    for (const { file, bytes } of report.listArt?.again ?? [])
+      ctx.out(`list picture downloaded again: ${file} ${bytes} bytes`);
     const load = report.gameLoad;
     ctx.out(
       load

@@ -87,6 +87,41 @@ A physical keyboard types on the focused canvas, so `love.textinput` works as on
 actions bound to them. Ctrl, Alt and Meta combinations are never typed. An IME and pasted text are not supported on a
 physical keyboard.
 
+With `textInput`, `setTextInput(true)` on a touchscreen or with a controller opens the host's own text entry: the phone's
+keyboard, or letters to pick. Its answer replaces what the field held and ends with Return; after a cancel the field stays
+as it was. A game with several fields passes a function to `bootLoveGame` that answers by the field's rectangle. A field
+without an answer, and every field on a host without a text entry, keeps the input in the frame described below.
+
+## Playing online
+
+A game may take part in OGM's rooms. Its manifest then says so; `whenPlayerAway: 'play-on'` means that a match goes on
+while a player is in the menu, away or gone, because the game itself replaces him:
+
+```json
+"net": { "authority": "host", "maxSeats": 4, "whenPlayerAway": "play-on" },
+"maxPlayers": 4,
+"lobbyInGame": true
+```
+
+The app has the invitation, the friends list and the room. The game gets `love.ogm.online`:
+
+| Lua | What it does |
+| --- | --- |
+| `online.receive()` | Call it once in each `love.update`. Refreshes `online.room` and returns the new messages, `{ from = seat, text = text }` |
+| `online.room` | `nil` outside a room, else `seat` (this player's), `seats` (who is connected: `seat`, `name`), `first` (whose request starts a match), `match`, `seed`, `missed`, `beats` |
+| `online.send(text, seat)` | To one seat, or without it to everybody else. UTF-8 text without NUL, at most 16 KB, and 30 messages a second. The room drops more than that, so join what one moment brings |
+| `online.ready(true)`, `online.start()`, `online.finish()` | A match begins once everybody is ready and `first` asks for it; `first` ends it |
+| `online.invite()` | Opens the page of OGM's menu with Invite and Join: for a button on the title, while `online.room` is nil |
+| `online.leave()` | Leaves the room |
+
+Messages of one player arrive in order. Some can be lost: while a connection is broken, over the limit, or on their way
+when a match begins or ends. `missed` goes up when this device comes back into the match it was in, and when its page was
+hidden for so long that messages were thrown away. The other losses are not reported. So a game repeats what the lobby
+needs, numbers its messages if it sends only changes, and asks for a whole copy when one is missing. A player whose page is
+hidden stays connected, but his game sends nothing. `beats` goes
+up once a second during a match while this player's own connection is alive. The room stamps `from`; what the text says is not
+checked by anybody, so the game checks it. Nothing decides who leads: that is the game's own rule.
+
 ## Runtime patches and guards
 
 Patches use unique exact anchors and staging fails if an anchor is absent or repeated:
@@ -115,6 +150,10 @@ Patches use unique exact anchors and staging fails if an anchor is absent or rep
   removes the input. While the touch input is active, layouts that forward touches temporarily yield the game area so a
   trusted tap can focus the input on mobile browsers. The latest requested control layout is restored afterwards.
   Owned-data frames do not forward the host requests.
+- Return only Emscripten's `GL.lastError` from `_emscripten_glGetError` without calling `GLctx.getError()`, and cache
+  only `GL_FRAMEBUFFER_COMPLETE` (`36053`) in `_emscripten_glCheckFramebufferStatus` per combination of tracked 2D
+  texture and renderbuffer formats (falling back to `GLctx.checkFramebufferStatus` whenever any attachment is unknown or
+  unsupported).
 - Web Audio constructors are captured by the existing prebuilt audio controller, which applies host volume, mute and
   pause policies. No additional audio implementation is installed by this preset. Sound starts with the first tap, click
   or key press in the game frame. A press the host passes on (its buttons, its touch layer, a controller) starts it too

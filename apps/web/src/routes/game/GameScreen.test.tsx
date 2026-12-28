@@ -10,6 +10,7 @@ import {
   searchHistory,
   renderGame,
   readyPlayFrame,
+  press,
   mockPublishedBuild,
   mockAchievementWrites,
   GameMenuProbe,
@@ -64,7 +65,7 @@ it('loads the scene selected from the real editor chips into the mounted game', 
 
   expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   await act(async () => finishRead({ doc, rev: 2, author: 'owner', sprites: {} }));
-  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 2 }));
+  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 2 }, expect.any(AbortSignal)));
   expect(editorApi.getEditorScene).toHaveBeenCalledExactlyOnceWith('game', 'new-room', expect.any(AbortSignal));
   expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   await act(async () => finishLoad());
@@ -101,7 +102,7 @@ it('loads ordinary Play in a fresh frame if a scene preview fails', async () => 
   host.controller.loadScene.mockRejectedValueOnce(new Error('scene unavailable'));
   renderGame('/g/game?mode=edit&scene=unavailable-room&rev=1');
   await readyPlayFrame(undefined, false, [], false, true);
-  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 1 }));
+  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 1 }, expect.any(AbortSignal)));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
   const query = new URLSearchParams(screen.getByTestId('location-search').textContent ?? '');
@@ -129,7 +130,7 @@ async function openScenePlaytest() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   renderGame('/g/game?mode=edit&scene=saved-room&rev=2', client);
   await readyPlayFrame(undefined, true, [], false, true);
-  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith(head));
+  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith(head, expect.any(AbortSignal)));
   return { client, head };
 }
 
@@ -182,7 +183,7 @@ it.each(['read', 'load'] as const)('retries a failed scene %s by selecting the s
 
   await waitFor(() => expect(editorApi.getEditorScene).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledTimes(failure === 'read' ? 1 : 2));
-  expect(host.controller.loadScene).toHaveBeenLastCalledWith(head);
+  expect(host.controller.loadScene).toHaveBeenLastCalledWith(head, expect.any(AbortSignal));
 });
 
 it('clears the scene selection when Back returns a scene playtest to the ordinary title', async () => {
@@ -266,14 +267,14 @@ it('loads the already-read head when a saved scene replaces its same-ID scenario
   renderGame('/g/game?mode=edit&scene=room&scenario=room');
   await readyPlayFrame(undefined, false, ['select'], false, true);
   fireEvent.click(await screen.findByLabelText('Game editor'));
-  fireEvent.click(await screen.findByRole('button', { name: 'select' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }));
   expect(host.controller.loadScene).not.toHaveBeenCalled();
 
   fireEvent.click(await screen.findByRole('button', { name: 'Scenes' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Room, changed by you, revision 2' }));
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(2));
   await readyPlayFrame(undefined, false, ['select'], false, true);
-  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 2 }));
+  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 2 }, expect.any(AbortSignal)));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Play' }));
   expect(screen.getByTestId('location-search')).toHaveTextContent('mode=play');
@@ -389,7 +390,7 @@ describe('GameScreen', () => {
   });
   it('offers retry when account verification fails in the editor catalogue', async () => {
     session.meError = true;
-    renderGame('/g/game/assets?mode=edit&add=1');
+    renderGame('/g/game/assets?mode=edit');
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
     expect(screen.queryByTestId('catalogue-child')).toBeNull();
   });
@@ -434,13 +435,13 @@ describe('GameScreen', () => {
     expect(recordPlay).not.toHaveBeenCalled();
   });
 
-  it('keeps play-only users out of edit mode and disables edit actions', async () => {
+  it('keeps play-only users out of edit mode', async () => {
     editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', canEdit: false });
     renderGame('/g/game?mode=edit');
     await readyPlayFrame();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('button', { name: 'Leave game' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ask for a change' })).toBeDisabled();
     expect(host.controller.setMode).not.toHaveBeenCalledWith('edit');
   });
   it('plays the published build and ignores a draft link for a player', async () => {
@@ -459,7 +460,7 @@ describe('GameScreen', () => {
     let finishSceneGrant!: (value: { grant: string }) => void;
     editorApi.requestSceneGrant.mockReturnValueOnce(new Promise((resolve) => (finishSceneGrant = resolve)));
     renderGame('/g/game?build=draft');
-    await waitFor(() => expect(editorApi.getBuildDesign).toHaveBeenCalledWith('game', 'published'));
+    await waitFor(() => expect(editorApi.getBuildDesign.mock.lastCall?.[1]).toMatchObject({ id: 'release' }));
     await waitFor(() => expect(editorApi.requestSceneGrant).toHaveBeenCalledWith('game', 'published'));
     expect(host.mountGameFrame).not.toHaveBeenCalled();
     await act(async () => finishSceneGrant({ grant: 'scene-grant' }));
@@ -479,7 +480,7 @@ describe('GameScreen', () => {
     editorApi.getOptionalPublished
       .mockResolvedValueOnce({ available: true, modified: true, value: { buildId: 'old' } })
       .mockResolvedValue({ available: true, modified: true, value: { buildId: 'new' } });
-    editorApi.getBuildDesign.mockImplementation(async (_game: string, buildId: string) => ({
+    editorApi.getBuildDesign.mockImplementation(async (_game: string, { buildId }: { buildId: string }) => ({
       rev: 0,
       buildId,
       doc: { schemaVersion: 1, globals: {}, entities: {} },
@@ -502,7 +503,7 @@ describe('GameScreen', () => {
     editorApi.getOptionalPublished
       .mockResolvedValueOnce({ available: true, modified: true, value: { buildId: 'old' } })
       .mockImplementationOnce(() => new Promise((resolve) => (finishRefresh = resolve)));
-    editorApi.getBuildDesign.mockImplementation(async (_game: string, buildId: string) => ({
+    editorApi.getBuildDesign.mockImplementation(async (_game: string, { buildId }: { buildId: string }) => ({
       rev: 0,
       buildId,
       doc: { schemaVersion: 1, globals: {}, entities: {} },
@@ -523,7 +524,7 @@ describe('GameScreen', () => {
     });
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ buildId: 'new' })));
     await act(async () => finishRefresh({ available: true, modified: true, value: { buildId: 'stale' } }));
-    await waitFor(() => expect(editorApi.getBuildDesign).toHaveBeenCalledWith('game', 'stale'));
+    await waitFor(() => expect(editorApi.getBuildDesign).toHaveBeenCalledWith('game', { buildId: 'stale' }));
     expect(client.getQueryData<{ snapshot: { buildId: string } }>(key)?.snapshot.buildId).toBe('new');
   });
 
@@ -607,7 +608,7 @@ describe('GameScreen', () => {
     editorApi.getOptionalPublished
       .mockResolvedValueOnce({ available: true, modified: true, value: { buildId: 'old' } })
       .mockImplementationOnce(() => new Promise((resolve) => (finishRefresh = resolve)));
-    editorApi.getBuildDesign.mockImplementation(async (_game: string, buildId: string) => ({
+    editorApi.getBuildDesign.mockImplementation(async (_game: string, { buildId }: { buildId: string }) => ({
       rev: 0,
       buildId,
       doc: { schemaVersion: 1, globals: {}, entities: {} },
@@ -692,7 +693,7 @@ describe('GameScreen', () => {
       doc: { schemaVersion: 1, globals: {}, entities: {} },
     });
     renderGame('/g/game?mode=play&build=draft&slice=1');
-    await waitFor(() => expect(editorApi.getBuildDesign).toHaveBeenCalledWith('game', 'published'));
+    await waitFor(() => expect(editorApi.getBuildDesign.mock.lastCall?.[1]).toMatchObject({ id: 'release' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible());
     expect(screen.getByRole('button', { name: 'Try again' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
     expect(host.mountGameFrame).not.toHaveBeenCalled();
@@ -964,8 +965,8 @@ describe('GameScreen', () => {
       await readyPublishedPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
       fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Screenshot now', pressed: true }));
-      fireEvent.click(screen.getByRole('button', { name: 'Screenshot 5 seconds ago', pressed: true }));
+      const included = await screen.findAllByRole('button', { name: /^Screenshot /, pressed: true });
+      for (const still of included) fireEvent.click(still);
       fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
         target: { value: 'The door is stuck' },
       });
@@ -1078,7 +1079,7 @@ describe('GameScreen', () => {
       vi.fn(async (url: string, init: RequestInit) => {
         if (url !== '/api/v1/reports') return Response.json({});
         reportBodies.push(JSON.parse(String(init.body)));
-        return Response.json({ reportId: 'r1', capturesStored: 2 }, { status: 201 });
+        return Response.json({ reportId: 'r1', capturesStored: 4 }, { status: 201 });
       }),
     );
     const still = { image: 'data:image/webp;base64,UklGRg==' };
@@ -1215,7 +1216,7 @@ describe('GameScreen', () => {
     mockPublishedBuild();
     editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'another-player' });
     const image = 'data:image/webp;base64,UklGRg==';
-    const fetchSpy = vi.fn<typeof fetch>(async () => Response.json({ reportId: 'r1', capturesStored: 3 }));
+    const fetchSpy = vi.fn<typeof fetch>(async () => Response.json({ reportId: 'r1', capturesStored: 4 }));
     vi.stubGlobal('fetch', fetchSpy);
     Object.assign(host.controller, { captureStill: vi.fn(async () => ({ image })) });
     const newDesign = { rev: 5, buildId: 'new-build', doc: { schemaVersion: 1, globals: {}, entities: {} } };
@@ -1248,7 +1249,7 @@ describe('GameScreen', () => {
 
       const report = fetchSpy.mock.calls.find(([url]) => url === '/api/v1/reports')?.[1];
       const body = JSON.parse(String(report?.body));
-      expect(body).toMatchObject({ buildHash: 'build', captures: expect.arrayContaining([{ label: 'Now', image }]) });
+      expect(body).toMatchObject({ buildHash: 'build', captures: [{ label: 'Now', image }, {}, {}, { image }] });
       expect(body.text).toContain('\nbuild build\n');
       expect(replacement.captureSave).not.toHaveBeenCalled();
     } finally {
@@ -1327,7 +1328,7 @@ describe('GameScreen', () => {
       expect(reports).toHaveLength(2);
       expect(reports[1]).toEqual(reports[0]);
       const [first, retry] = fallbackAdmission.admitJob.mock.calls;
-      expect(first?.[0].plan.summary).toContain('snapshot=snap_first');
+      expect(first?.[0].plan.scope.included.at(-1)).toContain('snapshot=snap_first');
       expect(retry).toEqual(first);
     } finally {
       Reflect.deleteProperty(host.controller, 'captureSave');
@@ -1480,9 +1481,10 @@ describe('GameScreen', () => {
     renderGame('/g/game?build=build&snapshot=snap_3');
     await readyPlayFrame();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
 
+    expect(screen.getByRole('button', { name: 'Controls' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Invite' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Versions' })).toBeVisible();
   });
 
   it.each([
@@ -1783,8 +1785,7 @@ describe('GameScreen', () => {
         await waitFor(() =>
           expect(role === 'player' ? editorApi.getBuildDesign : editorApi.getDesignSnapshot).toHaveBeenCalled(),
         );
-        fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-        fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+        press('Menu', 'More', 'Share this moment');
         await waitFor(() =>
           expect(editorApi.createPlaySnapshot).toHaveBeenCalledWith(
             'game',
@@ -1824,8 +1825,7 @@ describe('GameScreen', () => {
       });
       await waitFor(() => expect(issued).toBe(2));
       expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
-      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+      press('Menu', 'More', 'Share this moment');
       await waitFor(() =>
         expect(editorApi.createPlaySnapshot).toHaveBeenCalledWith(
           'game',
@@ -1856,8 +1856,7 @@ describe('GameScreen', () => {
     try {
       renderGame('/g/game');
       await readyPlayFrame();
-      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+      press('Menu', 'More', 'Share this moment');
       await waitFor(() => expect(captureSave).toHaveBeenCalled());
       designVersion += 1;
       await act(async () => {
@@ -1886,8 +1885,7 @@ describe('GameScreen', () => {
     try {
       renderGame('/g/game?build=build&snapshot=snap_old');
       await readyPlayFrame();
-      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+      press('Menu', 'More', 'Share this moment');
       await waitFor(() =>
         expect(editorApi.createPlaySnapshot).toHaveBeenCalledWith(
           'game',
@@ -1934,16 +1932,9 @@ describe('GameScreen', () => {
     expect(container.querySelector('.game-stage .game-frame')).not.toBeNull();
   });
 
-  it('restores a returned asset picker and consumes only its navigation parameters', async () => {
+  it('keeps the editor as it was while another page of the game covers it', async () => {
     mockPublishedBuild();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: string | URL | Request) => {
-        if (String(input).endsWith('/assets/allowlist')) return Response.json({ assets: [] });
-        return Response.json({});
-      }),
-    );
-    renderGame('/g/game?mode=edit&v=main&scene=map&assetPicker=scene.music');
+    renderGame('/g/game?mode=edit&v=main&scene=map');
     await waitFor(() =>
       expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'published' })),
     );
@@ -1985,23 +1976,10 @@ describe('GameScreen', () => {
           gizmos: {},
           saves: false,
           overrides: { aliases: {}, retired: [] },
-          controls: [
-            {
-              id: 'scene.music',
-              label: 'Music',
-              scope: 'global',
-              path: '/globals/scene.music',
-              widget: { kind: 'asset', assetKind: 'music' },
-              default: { id: 't3:game/default' },
-            },
-          ],
         },
       });
     });
-    await waitFor(() => expect(document.querySelector('.ogm-editor-picker[aria-label="Music"]')).not.toBeNull());
-    expect(screen.getByTestId('location-search')).toHaveTextContent('?mode=edit&v=main&scene=map');
-    expect(screen.getByTestId('location-search')).not.toHaveTextContent('assetPicker');
-    fireEvent.click(screen.getByRole('button', { name: 'Lighting' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Lighting' }));
     const lightingDraft = screen.getByRole('slider', { name: 'Brightness' });
     fireEvent.change(lightingDraft, { target: { value: '0.6' } });
     const mapDraft = screen.getByRole('textbox', { name: 'Map draft' });
@@ -2013,14 +1991,11 @@ describe('GameScreen', () => {
     host.controller.resume.mockClear();
     const editorUnderlay = document.querySelector('[data-game-underlay]')!;
     expect(editorUnderlay).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open catalogue' }));
     expect(await screen.findByTestId('catalogue-child')).toBeVisible();
-    expect(document.querySelector('.editor-asset-picker')).toBeNull();
     expect(document.querySelector('[data-game-underlay]')).toHaveAttribute('inert');
     expect(editorUnderlay).not.toBeVisible();
     expect(document.querySelector('.game-screen.is-editing')).not.toBeNull();
-    expect(screen.getByTestId('location-search')).toHaveTextContent('mode=edit');
-    expect(screen.getByTestId('location-search')).toHaveTextContent('v=main');
     expect(lightingDraft).toHaveValue('0.6');
     expect(mapDraft).toHaveValue('unsaved map');
     expect(host.controller.setMode).toHaveBeenLastCalledWith('edit');
@@ -2044,14 +2019,8 @@ describe('GameScreen', () => {
     await waitFor(() => expect(container.querySelector('.game-screen.is-playing')).toBeInTheDocument());
     await readyPlayFrame();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(screen.getAllByRole('button', { name: 'Leave game' })[0]).toBeVisible();
-    if (capability === 'player') {
-      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Ask for a change' })).toBeNull();
-    } else {
-      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-      expect(screen.getByRole('button', { name: 'Ask for a change' })).toBeDisabled();
-    }
+    expect(screen.getByRole('button', { name: 'Leave game' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(container.querySelector('.edit-workspace-chat')).toBeNull();
   });
 
@@ -2239,7 +2208,7 @@ describe('GameScreen', () => {
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
     expect(container.querySelector('.game-screen.is-playing')).toBeVisible();
     expect(container.querySelector('.play-bar')).not.toBeInTheDocument();
-    expect(screen.getByText('Goblin Cellar').closest('.game-loading-cover')).toBeInTheDocument();
+    expect(screen.getByText('Goblin Cellar').closest('.game-loading-logo-area')).toBeInTheDocument();
     expect(screen.queryByText('Draft')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Leave game' })).not.toBeInTheDocument();
 
@@ -2247,7 +2216,7 @@ describe('GameScreen', () => {
 
     expect(screen.getByRole('button', { name: 'Leave game' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Ask for a change' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     expect(screen.getByRole('button', { name: 'Invite' })).toBeVisible();
     await waitFor(() =>
       expect(host.mountGameFrame).toHaveBeenCalledWith(
@@ -2279,7 +2248,7 @@ describe('GameScreen', () => {
   });
 
   it('asks for a change in the build chat for this game and branch', async () => {
-    renderGame();
+    renderGame('/g/game?mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ask for a change' }));
@@ -2297,7 +2266,7 @@ describe('GameScreen', () => {
       { id: 'b_main', name: 'main' },
       { id: 'b_side', name: 'side' },
     ];
-    renderGame('/g/game?v=b_main');
+    renderGame('/g/game?v=b_main&mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
 
@@ -2668,7 +2637,7 @@ describe('GameScreen', () => {
     );
   });
 
-  it.each(['ready-timeout', 'first-frame-stalled'])(
+  it.each(['ready-timeout', 'first-frame-stalled', 'load-no-progress'])(
     'reloads a frame after %s once before showing Try again',
     async (code) => {
       // On a busy host the entry module can outlast the ready timeout once; Kevin saw Try again before the title.
@@ -2685,7 +2654,7 @@ describe('GameScreen', () => {
       expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 
       act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.(timeout));
-      expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
+      expect(await screen.findByRole('alert')).toHaveTextContent('The game took too long to start.Try again');
       expect(host.mountGameFrame).toHaveBeenCalledTimes(2);
     },
   );
@@ -2930,7 +2899,7 @@ describe('GameScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
     await waitFor(() => expect(host.controller.resume).toHaveBeenCalledOnce());
     expect(host.controller.menuResume).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('group', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Paused' })).not.toBeInTheDocument();
     focus.mockRestore();
   });
 
@@ -3049,7 +3018,7 @@ describe('GameScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(await screen.findByLabelText('Game editor'));
-    fireEvent.click(await screen.findByRole('button', { name: 'select' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Select' }));
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
 
     expect(host.controller.menuResume).toHaveBeenCalledOnce();
@@ -3103,7 +3072,7 @@ describe('GameScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
 
-    expect(screen.getByRole('group', { name: 'Menu' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Game menu' })).toBeVisible();
     expect(host.controller.pause).not.toHaveBeenCalled();
   });
 
@@ -3247,11 +3216,6 @@ describe('GameScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
-    const ask = screen.getByRole('button', { name: 'Ask for a change' });
-    expect(ask).toBeDisabled();
-    fireEvent.click(ask);
-
-    expect(useDock.getState().draft).toBeUndefined();
   }, 10_000);
 
   it('drives watcher revisions and modes through the fake room hook', async () => {
@@ -3368,6 +3332,8 @@ describe('GameScreen', () => {
 
   it.each(['main', 'b_side'])('editor actions on %s', { timeout: 15000 }, async (branch) => {
     branchList.value = [{ id: 'b_side', name: 'side' }];
+    const doc = { schemaVersion: 1, globals: { 'hero.speed': 1 }, entities: {} };
+    editorApi.getEditorBaseline.mockResolvedValue({ rev: 4, buildId: 'build', doc, overrides: [], released: true });
     host.mountGameFrame.mockImplementationOnce(() => host.controller);
     editorApi.getDesignSnapshot.mockResolvedValue({
       rev: 4,
@@ -3435,23 +3401,12 @@ describe('GameScreen', () => {
     const after = modeOrders.findIndex((order) => order > actionOrder);
     expect(modeCalls[before]).toEqual(['edit']);
     expect(modeCalls[after]).toEqual(['play']);
-    const save = screen.getByRole('button', { name: 'Save as default' });
     if (branch === 'main') {
-      fireEvent.click(save);
-      await waitFor(() =>
-        expect(fallbackAdmission.admitJob).toHaveBeenCalledWith(
-          expect.objectContaining({
-            branchId: 'main',
-            plan: expect.objectContaining({ summary: expect.stringContaining('hero.speed') }),
-          }),
-        ),
-      );
-    } else {
-      expect(save).toBeDisabled();
-      expect(save).toHaveAccessibleDescription('Agent edits are only available on the main version.');
-      fireEvent.click(save);
-      expect(fallbackAdmission.admitJob).not.toHaveBeenCalled();
-    }
+      fireEvent.click(screen.getByRole('button', { name: 'Save as default' }));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    } else expect(screen.queryByRole('button', { name: 'Save as default' })).toBeNull();
+    // It used to ask a coding agent.
+    expect(fallbackAdmission.admitJob).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
     await waitFor(() =>
       expect(editorApi.postTransaction).toHaveBeenCalledWith(
@@ -3460,7 +3415,7 @@ describe('GameScreen', () => {
         expect.objectContaining({
           commands: [expect.objectContaining({ op: 'reset', control: 'hero.speed' })],
         }),
-        undefined,
+        expect.any(AbortSignal),
       ),
     );
   });

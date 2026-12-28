@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { Icon } from '../../components/Icon';
-import { GlassOrb, GlassToast } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassToast } from '../../components/glass';
 import { activateGlassOnEnter } from '../../components/glass/activation';
 
 import { dismissToast, useNotify, type Toast } from './slice';
@@ -33,10 +33,10 @@ function ToastLine({ toast, playActions }: { toast: Toast; playActions: boolean 
   const [focused, setFocused] = useState(false);
   const play = playActions ? toast.play : undefined;
   useEffect(() => {
-    if (play && (hovered || focused)) return;
+    if (toast.stays || (play && (hovered || focused))) return;
     const timer = setTimeout(() => dismissToast(toast.id), SHOW_MS);
     return () => clearTimeout(timer);
-  }, [toast.id, play, hovered, focused]);
+  }, [toast.id, toast.stays, play, hovered, focused]);
   return play ? (
     <GlassToast
       announce={false}
@@ -50,8 +50,29 @@ function ToastLine({ toast, playActions }: { toast: Toast; playActions: boolean 
     >
       {toast.text}
     </GlassToast>
+  ) : toast.choices ? (
+    <GlassToast
+      announce={false}
+      className="notify-stays notify-choices"
+      action={toast.choices.map(({ label, choose }) => (
+        <GlassButton
+          key={label}
+          size="sm"
+          onClick={() => {
+            dismissToast(toast.id);
+            choose();
+          }}
+        >
+          {label}
+        </GlassButton>
+      ))}
+    >
+      {toast.text}
+    </GlassToast>
   ) : (
-    <GlassToast announce={false}>{toast.text}</GlassToast>
+    <GlassToast announce={false} className={toast.stays ? 'notify-stays' : undefined}>
+      {toast.text}
+    </GlassToast>
   );
 }
 

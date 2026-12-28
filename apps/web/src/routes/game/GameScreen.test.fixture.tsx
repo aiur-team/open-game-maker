@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { GameFault } from '@ogm/contracts/browser';
@@ -8,6 +9,7 @@ import type { GameFault } from '@ogm/contracts/browser';
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import type { GameFrameController } from '../../features/editor/frame';
 import { MenuBugReportSheet } from '../../features/game-menu/BugReportSheet';
+import type { RoomSessionSnapshot } from '../../features/room/session';
 import { readyPlayFrame as readyFrame } from './play-frame.testing';
 import type { SaveRecoveryApi } from './save-recovery';
 
@@ -22,6 +24,7 @@ type MockFrameState = {
   firstFrame?: boolean;
   sceneLoading?: boolean;
   back?: { enabled: boolean; label?: string };
+  runOptions?: { title: string; options: string[] };
   manifest?: unknown;
   editorPanels?: Record<string, { visible: boolean; values?: Record<string, unknown> }>;
   hd2d?: { doc: unknown; weather?: string };
@@ -78,6 +81,7 @@ const editorApi = vi.hoisted(() => ({
   heartbeatLease: vi.fn(),
   listJobs: vi.fn(),
   openTransactionStream: vi.fn(),
+  parseTransactionEvent: (event: { data: string }) => JSON.parse(event.data) as unknown,
   postTransaction: vi.fn(),
   postAnalyticsEvent: vi.fn(),
   putSave: vi.fn(),
@@ -90,7 +94,7 @@ const capability = vi.hoisted(() => ({ creator: true }));
 const mapEditor = vi.hoisted(() => ({ real: false }));
 vi.mock('../../lib/api/capability', () => ({
   useCreatorCapability: () => capability.creator && session.capability === 'creator',
-  useCapability: () => ({ data: { requireGameGrants: false } }),
+  useCapability: () => ({ data: { requireGameGrants: false }, isSuccess: true }),
 }));
 
 const host = vi.hoisted(() => {
@@ -173,6 +177,7 @@ vi.mock('./player-saves', async (importOriginal) => ({
       return playerSave.recovery;
     }
     local = async () => undefined;
+    protectUnversioned = async () => undefined;
     cloudList = (query: unknown) => editorApi.getOptionalSaves(this.scope.gameId, query, this.scope.userId);
     list = (_game: string, query: unknown) => this.cloudList(query);
     read = (_game: string, slot: string, revision?: number) =>
@@ -204,6 +209,8 @@ const session = vi.hoisted(() => ({
   platformRole: 'none' as 'none' | 'qa' | 'admin',
   attested: true,
   meError: false,
+  meErrorValue: undefined as unknown,
+  askMe: vi.fn(),
 }));
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: session.userId, email: 'player@example.test' } } }),
@@ -212,9 +219,10 @@ vi.mock('../admin/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../admin/api')>()),
   useAdminMe: () => ({
     data: { user: { id: session.userId }, capability: session.capability, platformRole: session.platformRole },
-    attested: session.attested,
+    attested: session.attested && !session.meError,
     isError: session.meError,
-    refetch: vi.fn(),
+    error: session.meError ? (session.meErrorValue ?? new TypeError('Failed to fetch')) : null,
+    refetch: session.askMe,
   }),
 }));
 const branchList = vi.hoisted(() => ({ value: undefined as Array<{ id: string; name: string }> | undefined }));
@@ -223,6 +231,8 @@ const roomOverride = vi.hoisted(() => ({
   update: (paused: boolean): void => void paused,
   cancel: (): void => undefined,
   setConnected: (connected: boolean): void => void connected,
+  /** What the page knows of the room besides, such as its players. */
+  setRoom: (more: Partial<RoomSessionSnapshot>): void => void more,
   session: { send: vi.fn() },
   handleGameMessage: vi.fn(),
 }));
@@ -236,16 +246,19 @@ vi.mock('../../features/room/useRoomRuntime', async (importOriginal) => {
       roomOverride.cancel = () => options.cancelRoom?.();
       const [paused, setPaused] = React.useState(false);
       const [connected, setConnected] = React.useState(true);
+      const [more, setRoom] = React.useState<Partial<RoomSessionSnapshot>>({});
       roomOverride.update = setPaused;
       roomOverride.setConnected = setConnected;
+      roomOverride.setRoom = setRoom;
       const snapshot = React.useMemo(
         () => ({
           status: connected ? 'connected' : 'connecting',
           phase: 'playing',
           members: {},
           ...(paused ? { matchPause: { by: 'owner', name: 'Owner' } } : {}),
+          ...more,
         }),
-        [paused, connected],
+        [paused, connected, more],
       );
       return {
         session: roomOverride.session,
@@ -263,10 +276,11 @@ vi.mock('../../features/editor/frame', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../features/editor/frame')>()),
   ...host,
 }));
-const music = vi.hoisted(() => ({ set: vi.fn() }));
+const music = vi.hoisted(() => ({ set: vi.fn(), release: vi.fn(), hold: vi.fn() }));
 vi.mock('../../lib/sound', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/sound')>()),
   set: music.set,
+  holdAppMusic: () => (music.hold(), music.release),
 }));
 const preview = vi.hoisted(() => ({ mountSceneryPreview: vi.fn() }));
 vi.mock('../../features/editor/scenery-preview', () => preview);
@@ -279,8 +293,9 @@ import { useDock } from '../../features/build-chat/dock';
 import { GameScreen } from './GameScreen';
 
 export function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }) {
-  const { controls, open, setOpen, globalOpen, setGlobalOpen } = useGameMenu();
+  const { controls, open, setOpen, globalOpen, setGlobalOpen, hostsPlayMenu, moreHost } = useGameMenu();
   const navigate = useNavigate();
+  const { search } = useLocation();
   return (
     <aside data-testid="game-menu-probe">
       {controls ? <span data-testid="menu-controls">{Object.keys(controls).join(',')}</span> : null}
@@ -291,8 +306,9 @@ export function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }
       {showBugComposer && globalOpen && controls?.bug ? (
         <MenuBugReportSheet bug={controls.bug} onBack={() => setGlobalOpen(false)} />
       ) : null}
-      <button type="button" aria-label="Open catalogue" onClick={() => navigate('/g/game/assets?mode=edit')} />
-      {open && controls ? (
+      <button type="button" aria-label="Open catalogue" onClick={() => navigate(`/g/game/assets${search}`)} />
+      {moreHost && controls ? createPortal(controls.extras, moreHost) : null}
+      {open && controls && !hostsPlayMenu ? (
         <div role="group" aria-label="Menu">
           {controls.actions.map((action) => (
             <button
@@ -329,6 +345,11 @@ function CatalogueProbe() {
       <button onClick={() => navigate(-1)}>Return to editor</button>
     </div>
   );
+}
+
+/** The rows of the pause menu, one after the other. */
+export function press(...names: string[]) {
+  for (const name of names) fireEvent.click(screen.getByRole('button', { name }));
 }
 
 export function renderGame(
@@ -381,6 +402,7 @@ beforeEach(() => {
   session.capability = 'creator';
   session.attested = true;
   session.meError = false;
+  session.meErrorValue = undefined;
   playerSave.recovery = undefined;
   editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'owner', canEdit: true });
   editorApi.requestArtifactAccess.mockResolvedValue({ allowed: true });

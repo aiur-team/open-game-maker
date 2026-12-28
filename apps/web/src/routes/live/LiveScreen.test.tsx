@@ -316,7 +316,7 @@ it.each(['keep waiting', 'cancel'])(
     await waitFor(() => expect(mounts).toHaveLength(1));
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
-    await waitFor(() => expect(frame.captureStill).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(frame.captureStill.mock.calls).toEqual([[0], [5_000], [10_000], [15_000]]));
     fireEvent.click(await screen.findByRole('button', { name: 'Screenshot now', pressed: true }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), { target: { value: 'Stuck' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));

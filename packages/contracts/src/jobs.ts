@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { Id, IsoTime, MicroUsd } from './api.js';
+import { EditorContext } from './editor-context.js';
 
 export const JobKind = z.enum(['new_game', 'feature', 'repair', 'scope']);
 export const JobState = z.enum([
@@ -32,6 +33,8 @@ export const JobPlan = z.object({
     )
     .min(1)
     .max(12),
+  /** What the creator had open in the editor when asking. The server adds it; a model never writes it. */
+  context: EditorContext.optional(),
 });
 export const Reservation = z.object({ amountMicroUsd: MicroUsd, sizeClass: SizeClass, confidence: Confidence });
 // Members (anyone without admin.budget.set) see the instance's friendly unit, never micro-dollars (core#2323).
@@ -115,6 +118,7 @@ export const Job = z.object({
   stageText: z.string().optional(),
   phase: z.enum(['brainstorm', 'plan', 'work', 'review']).optional(),
   progressPercent: z.number().int().min(0).max(100).optional(),
+  progressOld: z.boolean().optional(),
   openRequestCount: z.number().int().nonnegative().optional(),
   position: z.number().int().positive().optional(),
 });

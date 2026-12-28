@@ -1,32 +1,28 @@
 import type { SaveClient } from '@gm/sdk/saves';
-import { expect, it, vi } from 'vitest';
+import type { SaveSlot } from '@ogm/contracts/browser';
+import { describe, expect, it, vi } from 'vitest';
 import { PlayerSaveRecovery } from './save-recovery';
 
 const scope = { gameId: 'game_one', branch: 'main' };
 const selected = { saveSchemaVersion: 1, data: { level: 2 } };
 const played = { saveSchemaVersion: 1, data: { level: 3 } };
 
-function fixture() {
+function fixture(options: Partial<ConstructorParameters<typeof PlayerSaveRecovery>[0]> = {}) {
   const client = {
     loadLocal: vi.fn(async () => ({ save: selected })),
     keepRecoveryCopy: vi.fn<SaveClient<unknown>['keepRecoveryCopy']>().mockResolvedValue(undefined),
+    keepWaiting: vi.fn(async () => undefined),
     acceptRecoveryCloud: vi.fn(async () => true),
   };
-  const listCloud = vi.fn(async () => ({
-    available: true as const,
-    value: {
-      slots: [
-        {
-          userId: 'player',
-          ...scope,
-          slotId: 'auto' as const,
-          kind: 'auto' as const,
-          headRevision: 4,
-          status: 'ok' as const,
-        },
-      ],
-    },
-  }));
+  const slot: SaveSlot = {
+    userId: 'player',
+    gameId: scope.gameId,
+    slotId: 'auto',
+    kind: 'auto',
+    headRevision: 4,
+    status: 'ok',
+  };
+  const listCloud = vi.fn(async () => ({ available: true as const, value: { slots: [slot] } }));
   const recovery = new PlayerSaveRecovery({
     scope,
     client: async () => client as unknown as SaveClient<unknown>,
@@ -34,8 +30,9 @@ function fixture() {
     verify: async () => undefined,
     listCloud,
     readCloud: async () => selected,
+    ...options,
   });
-  return { recovery, client };
+  return { recovery, client, listCloud };
 }
 
 it('keeps later checkpoints in a distinct copy after loading local progress', async () => {
@@ -67,6 +64,47 @@ it('keeps play local after a historical restore and adopts only a confirmed curr
   await recovery.confirmCloud(current, 4);
   expect(client.acceptRecoveryCloud).toHaveBeenCalledWith('auto', current, 4);
   expect(recovery.checkpoint(played)).toBeUndefined();
+});
+
+describe('an ordinary game', () => {
+  const inCloud = { saveSchemaVersion: 1, data: { level: 4 } };
+  function ordinary() {
+    const cloud = { read: vi.fn(async () => inCloud), write: vi.fn(async () => undefined) };
+    return { ...fixture({ replaceCloud: () => cloud }), cloud };
+  }
+
+  it('stores a chosen copy on top of the cloud, whose save it keeps on the device first', async () => {
+    const { recovery, client, cloud } = ordinary();
+    await recovery.confirmLocal(await recovery.read({ kind: 'local', key: 'copy' }), 'copy');
+    expect(client.keepRecoveryCopy).toHaveBeenCalledWith('auto', inCloud, { createdAt: expect.any(Number) });
+    expect(client.acceptRecoveryCloud).toHaveBeenCalledWith('auto', selected, 4);
+    expect(cloud.write).toHaveBeenCalledWith(selected, 4);
+    expect(client.keepRecoveryCopy).toHaveBeenCalledBefore(client.acceptRecoveryCloud);
+    expect(client.acceptRecoveryCloud).toHaveBeenCalledBefore(cloud.write);
+    expect(recovery.checkpoint(played)).toBeUndefined();
+  });
+
+  it('stores nothing when the player loads what the cloud already has', async () => {
+    const { recovery, client, cloud } = ordinary();
+    await recovery.confirmCloud(await recovery.read({ kind: 'cloud', revision: 4 }), 4);
+    expect(client.acceptRecoveryCloud).toHaveBeenCalledWith('auto', selected, 4);
+    expect(client.keepRecoveryCopy).not.toHaveBeenCalled();
+    expect(cloud.write).not.toHaveBeenCalled();
+  });
+
+  it('writes over nothing while a newer save of this device waits', async () => {
+    const { recovery, client, cloud } = ordinary();
+    client.acceptRecoveryCloud.mockResolvedValue(false);
+    const save = await recovery.read({ kind: 'local', key: 'copy' });
+    await expect(recovery.confirmLocal(save, 'copy')).rejects.toThrow('a newer save is waiting');
+    expect(cloud.write).not.toHaveBeenCalled();
+  });
+
+  it('refuses a choice before the game restarts when the cloud has no save', async () => {
+    const { recovery, listCloud } = ordinary();
+    listCloud.mockResolvedValue({ available: true, value: { slots: [] } });
+    await expect(recovery.read({ kind: 'local', key: 'copy' })).rejects.toThrow('no save in the cloud');
+  });
 });
 
 it('does not assign a recovery write target after an ordinary frame replaces the selection', async () => {

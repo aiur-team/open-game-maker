@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import { MAX_EXECUTOR_THREAD_ATTACHMENTS, type ChatAttachment, type CreatorCommand } from '@ogm/contracts/browser';
 
@@ -21,6 +22,7 @@ import {
   closeThread,
   clearPointed,
   sendThreadMessage,
+  setThreadDraft,
   shownText,
   threadMessages,
   uploadThreadFile,
@@ -80,6 +82,19 @@ export function ExecutorThread({
   const cropUpload = useRef<{ crop: Blob; attachment: Promise<ScreenshotAttachment> }>(undefined);
   const messages = threadMessages({ journal, queued, local });
   const confirmation = useChatConfirmation(creatorId, String(open));
+  const composerRef = useRef<ComposerElement>(null);
+  const initialDraft = useMemo(() => {
+    const state = useThreadStore.getState();
+    return open && state.owner === creatorId ? state.draft : '';
+  }, [creatorId, open]);
+  // Read before passive effect cleanup clears draftRef so an unsent draft survives collapsing the dialog.
+  useLayoutEffect(() => {
+    if (!open) return;
+    return () => {
+      const box = composerRef.current;
+      if (box) setThreadDraft(creatorId, box.value);
+    };
+  }, [creatorId, open]);
 
   if (!open) return null;
 
@@ -170,6 +185,7 @@ export function ExecutorThread({
     const attempt = retry.current;
     const voice = activeVoice.current;
     const receipt = await sendThreadMessage(creatorId, body, sendContext, attachments, attempt.id);
+    setThreadDraft(creatorId, '');
     voice?.sent(receipt, attempt.after);
     if (retry.current === attempt) retry.current = undefined;
     consumePoint(pointed);
@@ -217,6 +233,8 @@ export function ExecutorThread({
           }
           composer={{
             jobId: 'executor-thread',
+            draftRef: composerRef,
+            initialDraft,
             assetDraftKey: executorAssetDraftKey,
             assetGame: context.game_id ? { id: context.game_id, name: title } : undefined,
             taggedMessageLimit: MAX_THREAD_TEXT,

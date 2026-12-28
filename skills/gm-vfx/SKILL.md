@@ -103,5 +103,5 @@ particles under 80. Measure before raising it (gm-performance).
   `vendor/threejs/threejs-materials` (additive and transparent materials), `vendor/threejs/threejs-textures`.
 
 ## Other skills and tools
-This skill's tools, preferred first: [external-resources.md § In-game UI and HUD skins](../gm-core/references/external-resources.md#in-game-ui-and-hud-skins).
+This skill's tools, preferred first: [external-resources.md § VFX](../gm-core/references/external-resources.md#vfx).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm look shell`, `gm run`; scripts: `scripts/effects.py`, `scripts/effekseer.sh`, `scripts/efkgen.py`, `scripts/fx-sheet.mjs`.

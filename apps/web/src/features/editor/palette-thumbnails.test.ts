@@ -161,3 +161,36 @@ it('maps the editor category pictures the same way, and leaves a category its ic
     undefined,
   ]);
 });
+
+it('maps the pictures of an editor category’s cards the same way, under every kind of chip', () => {
+  const item = (id: string, thumbnail?: string) => ({
+    id,
+    label: id,
+    data: { hp: 7 },
+    ...(thumbnail && { thumbnail }),
+  });
+  const chips = (picture: (id: string) => string) => [
+    { id: 'monsters', label: 'Monsters', kind: 'assets', items: [item('scout', picture('scout')), item('rat')] },
+    {
+      ...{ id: 'dressing', label: 'Dressing', kind: 'group' },
+      subcategories: [
+        { id: 'cave', label: 'Cave', kind: 'assets', items: [item('rocks', picture('rocks'))] },
+        { id: 'more', label: 'More', kind: 'assets', catalogue: {} },
+      ],
+    },
+    { id: 'fights', label: 'Fights', kind: 'test', items: [item('boss', picture('boss'))] },
+    { id: 'rules', label: 'Rules', kind: 'controls', controls: [] },
+  ];
+  const input = (picture: (id: string) => string) =>
+    ({
+      ...manifest([]),
+      editorCategories: [{ id: 'arena', label: 'Arena', icon: 'dice', subcategories: chips(picture) }],
+    }) as unknown as GameManifest;
+  const resolve = (doc: GameManifest) =>
+    resolvePaletteThumbnails(doc, 'https://games.example.test', 'game', 'build', false).editorCategories![0]!
+      .subcategories;
+  expect(resolve(input((id) => `media/editor/${id}.webp`))).toEqual(
+    chips((id) => `/api/v1/artifacts/media/d/game/build/media/editor/${id}.webp`),
+  );
+  expect(resolve(input((id) => `https://elsewhere.example/${id}.webp`))).toEqual(chips(() => ''));
+});

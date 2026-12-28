@@ -4,12 +4,7 @@ import { useState } from 'react';
 import { asBrowserItem, browserPage } from '../../../../components/asset-browser/data';
 import type { AssetBrowserItem } from '../../../../components/glass';
 import { useSession } from '../../../../lib/api/session';
-
-/** `t1:pack/dark-whispers@1` as "Dark whispers", for a track the catalogue has not named (yet). */
-function nameOf(id: string): string {
-  const file = id.slice(id.lastIndexOf('/') + 1).split('@')[0]!;
-  return file.replaceAll(/[-_.]+/gu, ' ').replace(/^./u, (initial) => initial.toUpperCase());
-}
+import { nameFromId } from '../../asset-slots';
 
 async function catalogueTracks(ids: string[], signal: AbortSignal): Promise<AssetBrowserItem[]> {
   const found: AssetBrowserItem[] = [];
@@ -39,7 +34,7 @@ export function useTracks(ids: readonly string[]) {
   const [picked, remember] = useState<readonly AssetBrowserItem[]>([]);
   const known = new Map([...picked, ...(query.data ?? [])].map((item) => [item.id, item]));
   return {
-    track: (id: string): AssetBrowserItem => known.get(id) ?? { id, name: nameOf(id) },
+    track: (id: string): AssetBrowserItem => known.get(id) ?? { id, name: nameFromId(id) },
     remember: (items: readonly AssetBrowserItem[]) => remember((before) => [...before, ...items]),
     failed: query.isError,
   };

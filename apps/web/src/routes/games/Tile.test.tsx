@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ICONS } from '../../icons';
+import { GameCell } from './GameCell';
 import { mergeShowcase } from './showcase';
 import records from './showcase-data.json';
 import { Tile } from './Tile';
@@ -309,4 +310,51 @@ it('keeps a new game accessible while its logo is pending or unavailable', () =>
   rerender(<Tile game={{ ...game, coverUrl: '/cover.png', logoUrl: '/selected.png' }} {...props} />);
   expect(container.querySelector('img.game-logo')).toHaveAttribute('src', '/selected.png');
   expect(screen.queryByText('Lantern Bay')).toBeNull();
+});
+
+it('falls back to the game title when a card logo or cover picture cannot load', () => {
+  const props = { selected: false, tabIndex: 0, onClick: vi.fn(), onFocus: vi.fn() };
+  const base = { id: 'g', ownerId: 'o', repo: null, title: 'Dusk Helm', createdAt: '' };
+  const { container, rerender } = render(
+    <Tile game={{ ...base, coverUrl: '/cover.png', logoUrl: '/missing-logo.png' }} {...props} />,
+  );
+  expect(screen.queryByText('Dusk Helm')).toBeNull();
+  fireEvent.error(container.querySelector('img.game-logo')!);
+  expect(container.querySelector('img.game-logo')).toBeNull();
+  expect(screen.getAllByText('Dusk Helm')).toHaveLength(1);
+
+  fireEvent.error(container.querySelector('img.game-cover-image')!);
+  expect(container.querySelector('img.game-cover-image')).toBeNull();
+  expect(container.querySelector('.game-cover-placeholder')).toHaveTextContent('Dusk Helm');
+  expect(screen.getAllByText('Dusk Helm')).toHaveLength(1);
+
+  rerender(<Tile game={{ ...base, coverUrl: '/missing-art.png', logoInArt: true }} {...props} />);
+  expect(screen.queryByText('Dusk Helm')).toBeNull();
+  fireEvent.error(container.querySelector('img.game-cover-image')!);
+  expect(container.querySelector('img.game-cover-image')).toBeNull();
+  expect(screen.getAllByText('Dusk Helm')).toHaveLength(1);
+});
+
+it('shows the title once inside a shared-cover cell when both pictures fail to load', () => {
+  const game = {
+    id: 'g-cell',
+    ownerId: 'o',
+    repo: null,
+    title: 'Cloud Spire',
+    createdAt: '',
+    coverUrl: '/missing-cover.png',
+    logoUrl: '/missing-logo.png',
+  };
+  const { container } = render(
+    <GameCell
+      game={game}
+      selected={false}
+      tile={<Tile game={game} sharedCover selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />}
+      spotlight={null}
+    />,
+  );
+  fireEvent.error(container.querySelector('img.game-cover-image')!);
+  fireEvent.error(container.querySelector('img.game-logo')!);
+  expect(container.querySelector('img')).toBeNull();
+  expect(screen.getAllByText('Cloud Spire')).toHaveLength(1);
 });

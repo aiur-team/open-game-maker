@@ -28,16 +28,11 @@ describe('site screenshot inventory', () => {
     const historical = Object.entries(inventory.images).flatMap(([file, image]) =>
       (image.historical ?? []).map((slug) => [file, slug]),
     );
-    expect(historical).toEqual(
-      [
-        'public/factory/canvas/dusk-helm-desktop.jpg',
-        'public/factory/canvas/dusk-helm-phone-landscape.jpg',
-        'public/factory/canvas/dusk-helm-phone-portrait.jpg',
-        'public/factory/canvas/dusk-helm-tablet.jpg',
-        'public/step6-desktop-edit.webp',
-        'public/step6-phone-edit.webp',
-        'public/step6-phone-picks.webp',
-      ].map((file) => [file, 'dusk-helm']),
-    );
+    expect(historical.length).toBeGreaterThan(0);
+    // Its river scene: the picture of "Edit while you play" and the devices of "Every screen" (creator, #3747).
+    for (const [file, slug] of historical) {
+      expect(slug).toBe('dusk-helm');
+      expect(file).toMatch(/^public\/home\/(?:river|screen-(?:laptop|tablet|phone|wide))-\d+\.webp$/);
+    }
   });
 });

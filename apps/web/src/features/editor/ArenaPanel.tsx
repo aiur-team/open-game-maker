@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ComponentProps } from 'react';
 
-import { GlassButton } from '../../components/glass';
+import { GlassButton, GlassPlayIcon } from '../../components/glass';
 import { GlassDevControlGroup } from '../../components/glass/GlassDevPanel';
 import { useFocusable } from '../../lib/input';
 import type { ArenaControls, Enemy } from './arena';
@@ -79,9 +79,10 @@ export function ArenaPanel({
             arena.pending > 0 ||
             arena.recoveryRequired
           }
+          aria-label="Play"
           onClick={() => arena.play()}
         >
-          Play
+          <GlassPlayIcon />
         </ArenaButton>
         <GlassButton {...resetFocus} size="sm" disabled={resetDisabled} onClick={arena.reset}>
           Reset

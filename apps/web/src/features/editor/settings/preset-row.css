@@ -1,0 +1,49 @@
+/* Presets above a settings list (prototypes/ui/editor-presets): flat in one rail, so they never read as a second row of
+   the panel's chips. They scroll; + and the pencil stay. */
+.ev .presets {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 26px;
+  background: var(--ogm-component-segment-fill);
+  outline: 1px solid var(--rule);
+  outline-offset: -1px;
+}
+.ev .presets .rail {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 22px;
+}
+.ev .presets .fb {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  background: transparent;
+}
+.ev .presets .fb.ic {
+  width: 44px;
+  padding: 0;
+}
+.ev .presets .fb[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--acc) 26%, var(--catalogue-control-fill));
+  color: var(--ogm-component-white);
+  outline: 2px solid var(--acc);
+  outline-offset: -2px;
+}
+.ev .presets .fb:disabled {
+  opacity: 0.4;
+}
+.ev .presets .fb.gone {
+  gap: 6px;
+  padding-left: 10px;
+  color: var(--muted);
+}
+.ev .presets .fb.go-away {
+  padding-left: 10px;
+  color: var(--red-ink);
+}

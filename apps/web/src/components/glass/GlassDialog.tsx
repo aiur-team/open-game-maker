@@ -25,6 +25,7 @@ export function GlassDialog({
   heading,
   inline,
   part,
+  theme,
   children,
 }: {
   inert?: boolean;
@@ -42,6 +43,7 @@ export function GlassDialog({
   heading?(titleId: string): ReactNode;
   inline?: boolean;
   part?: string;
+  theme?: 'dark';
   children?: ReactNode;
 }) {
   return (
@@ -69,6 +71,7 @@ export function GlassDialog({
       heading={heading}
       inline={inline}
       part={part}
+      theme={theme}
     >
       {children}
     </Dialog>

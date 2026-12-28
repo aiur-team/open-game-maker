@@ -1,9 +1,12 @@
-/** Present the reconstructed document lifecycle to game scripts. */
+import { installCanvasWebp } from './canvas-webp.js';
+
+/** Present the reconstructed document lifecycle to game scripts, and the canvas they expect, before the first runs. */
 export function installAssetReadyState(doc: Document): {
   interactive(): void;
   complete(): void;
   dispose(): void;
 } {
+  installCanvasWebp();
   const previous = Object.getOwnPropertyDescriptor(doc, 'readyState');
   let state: DocumentReadyState = 'loading';
   let disposed = false;

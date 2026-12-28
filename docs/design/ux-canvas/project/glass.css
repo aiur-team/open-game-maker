@@ -235,11 +235,11 @@
   --gloss:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 45%,rgba(255,255,255,0) 80%,rgba(255,255,255,.05));
   --lt:rgba(255,255,255,.55);--dk:rgba(0,0,0,.22)}
 .rim .pane::before,.rim .opt::before,.rim .seg::before{background:var(--rim-grad)}
-.rim .btn:not(.ghost):not(.glassy),.rim .orb,.rim .res,.rim .row,.rim .seg,.rim .input{border-color:transparent}
+.rim .btn:not(.ghost):not(.glassy),.rim .orb,.rim .res,.rim .row,.rim .seg{border-color:transparent}
 .rim .row,.rim .seg,.rim .field{position:relative}
 .rim .btn:not(.ghost):not(.glassy)::after,.rim .orb::after,.rim .res::after,.rim .row::after,.rim .seg::before{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.rim .input{border-color:rgba(255,255,255,.38) rgba(0,0,0,.28);box-shadow:0 2px 8px rgba(0,0,0,.16)}
+/* Every input box is flat, also under .rim (Kevin 2026-12-22): .input's own fill and line, no rim, no shadow. */
 .rim .row{background:var(--card-gloss),var(--card-fill)}
 .cat.rim .gb::before,.cat.rim .gf::before,.cat.rim .ngames::before,.cat.rim .qt::before,.cat.rim .fprev::before{background:var(--rim-grad)}
 .cat.rim .gb{background-image:var(--gloss)}.cat.rim .qt{background-image:var(--card-gloss)}

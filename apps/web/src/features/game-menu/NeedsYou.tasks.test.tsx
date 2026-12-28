@@ -25,7 +25,6 @@ it('shows a question’s ticket without exposing its Command id and opens its vo
     taskQuestionSession: session,
   };
   const onQuestions = vi.fn();
-  const onDecision = vi.fn();
   render(
     <NeedsYou
       workers={[]}
@@ -39,16 +38,14 @@ it('shows a question’s ticket without exposing its Command id and opens its vo
       readOnlyReviewGames={[]}
       error={false}
       incomplete={false}
-      onDecision={onDecision}
       onQuestions={onQuestions}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
-  const row = screen.getByRole('button', { name: /Which palette\?.*ticket 42/i });
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
+  const row = screen.getByRole('button', { name: /Which palette\?.*task 42/i });
   expect(row).toHaveTextContent('2 options');
   expect(row).not.toHaveTextContent(command.decision_id);
   expect(row).not.toHaveAccessibleName(new RegExp(command.decision_id));
   fireEvent.click(row);
   expect(onQuestions).toHaveBeenCalledWith(session);
-  expect(onDecision).not.toHaveBeenCalled();
 });

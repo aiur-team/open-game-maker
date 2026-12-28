@@ -15,6 +15,7 @@ import { resolveBranch, StaleBaseRev } from '../design/store.js';
 import { isTerminal } from '../jobs/state.js';
 import { markTerminal } from '../jobs/spend-cap.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
+import { checkAfterRefusal } from '../releases/refused-release.js';
 import { RightsCheckUnavailable } from '../releases/rights.js';
 import { publish, registerBuild, ReleaseError, updateBuild } from '../releases/service.js';
 import {
@@ -25,8 +26,10 @@ import {
 } from '../releases/release-check-store.js';
 import { withArtifactMutation } from './artifact-lock.js';
 import { BuildCacheError, completeBuildCache } from './cache-plan.js';
+import { buildListing, carryManifestTitle } from './build-listing.js';
 import { BadArchive, untarGz } from './untar.js';
-import { makeDisplayImages, type DisplayImage } from './display-images.js';
+import { makeDisplayImages, writePendingDisplay, type DisplayImage } from './display-images.js';
+import { arrivedLate, recordLateBuild } from './newer-build.js';
 import {
   LegacyAssetRightsFailure,
   legacyAssetRightsFailure,
@@ -34,7 +37,7 @@ import {
   readJson,
 } from './build-validation.js';
 import { readStagedRelease } from './release-notes.js';
-import { PublishFailure, uploadBuildObjects } from './publish-failure.js';
+import { PublishFailure, uploadOrServeLocally } from './publish-failure.js';
 
 // Jobs whose merged PR must become a playable build before the job is done; a scope job ships no build.
 export const BUILD_KINDS = ['new_game', 'feature', 'repair'] as const;
@@ -155,6 +158,8 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
   let target: string | undefined;
   let switched = false;
   const checkId = await readFile(join(stagedDir(deps, jobId), 'check-id'), 'utf8').catch(() => '');
+  const noteCheck = (values: Partial<typeof schema.publishChecks.$inferInsert>) =>
+    checkId && deps.db.update(schema.publishChecks).set(values).where(eq(schema.publishChecks.id, checkId)).run();
   try {
     if (deps.config.gameReleaseCheck && !deps.config.artifactReleaseGate)
       throw new PublishFailure('artifact_release_gate_required');
@@ -167,9 +172,12 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       const refusal = checkId && legacyAssetRightsFailure(deps, job, branch.name, files, releaseNotes);
       if (refusal) throw refusal;
       const previousBuildId = branch.latestBuildId;
+      const gitSha = (await readFile(join(staged, 'git-sha'), 'utf8')).trim();
+      if (previousBuildId && (await arrivedLate(deps, job, previousBuildId, gitSha)))
+        return { supersededBy: previousBuildId };
       const build = registerBuild(deps, release, job.gameId, {
         branchId: branch.id,
-        gitSha: (await readFile(join(staged, 'git-sha'), 'utf8')).trim(),
+        gitSha,
         jobId,
         sdkVersion: manifest.sdk,
         saveSchemaVersion: Number.isSafeInteger(saveSchemaVersion) ? (saveSchemaVersion as number) : 0,
@@ -193,21 +201,8 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         privateAssets: true,
         uiLibrary: manifest.uiLibrary,
       });
-      await uploadBuildObjects(deps, files, job.gameId, build.id).then(() => rename(files, buildTarget));
-      await writeFile(
-        join(buildTarget, '.ogm-display.json'),
-        JSON.stringify({
-          logo: manifest.logo,
-          logoInArt: manifest.logoInArt,
-          loading: manifest.loading,
-          images: manifest.images,
-          uiLibrary: manifest.uiLibrary,
-          genres: manifest.genres,
-          description: manifest.description,
-          tags: manifest.tags,
-          pending: true,
-        }),
-      );
+      await uploadOrServeLocally(deps, files, job.gameId, build.id).then(() => rename(files, buildTarget));
+      await writePendingDisplay(buildTarget, manifest);
       await mkdir(displayQueue(deps), { recursive: true });
       await writeFile(displayMarker(deps, build.id), JSON.stringify({ gameId: job.gameId, buildId: build.id }));
       await markComplete(buildTarget);
@@ -215,12 +210,13 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       switched = true;
       return { branchId: branch.id, branchName: branch.name, buildId: build.id, switchTx };
     });
-    if (checkId)
-      deps.db
-        .update(schema.publishChecks)
-        .set({ buildId: published.buildId })
-        .where(eq(schema.publishChecks.id, checkId))
-        .run();
+    if (published.supersededBy !== undefined) {
+      noteCheck({ publishResult: 'skipped' });
+      recordLateBuild(deps, job, published.supersededBy);
+      settle(deps, jobId, 'done');
+      return { state: 'done', buildId: published.supersededBy };
+    }
+    noteCheck({ buildId: published.buildId });
     const displayTarget = buildDir(deps.config.gamesRoot, job.gameId, published.buildId);
     // A listing change during build preparation can change who may play this legacy build.
     const refusal = checkId && legacyAssetRightsFailure(deps, job, published.branchName, displayTarget, releaseNotes);
@@ -235,16 +231,8 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     design.stream.publish(published.branchId, published.switchTx.transaction);
     // Old hooks can preserve an editor build without making it playable.
     await updateBuild(deps, release, published.buildId, checkId ? 'tested' : 'failed');
-    const game = deps.db
-      .select({ visibility: schema.games.visibility, releaseState: schema.games.releaseState })
-      .from(schema.games)
-      .where(eq(schema.games.id, job.gameId))
-      .get();
-    const branch = deps.db
-      .select({ name: schema.branches.name })
-      .from(schema.branches)
-      .where(eq(schema.branches.id, published.branchId))
-      .get();
+    const { game, branch } = buildListing(deps, job.gameId, published.branchId);
+    if (checkId && branch?.name === 'main') carryManifestTitle(deps, job.gameId, manifest.title);
     let publishResult: 'pending' | 'published' | 'skipped' | 'skipped_private' | 'failed' =
       checkId &&
       game?.visibility === 'private' &&
@@ -294,9 +282,9 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         });
       }
     }
-    if (checkId)
-      deps.db.update(schema.publishChecks).set({ publishResult }).where(eq(schema.publishChecks.id, checkId)).run();
+    noteCheck({ publishResult });
     if (publishResult === 'pending') skipSupersededCandidates(deps, published.branchId);
+    else if (publishResult !== 'published') checkAfterRefusal(deps, job.gameId, published.branchId);
 
     if (publishResult === 'failed') {
       settle(deps, jobId, 'failed', errors);
@@ -309,12 +297,8 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
   } catch (error) {
     const validationError = error instanceof PublishFailure || error instanceof BuildCacheError;
     const reason = validationError ? error.message : errorName(error);
-    if (checkId)
-      deps.db
-        .update(schema.publishChecks)
-        .set({ publishResult: 'failed' })
-        .where(eq(schema.publishChecks.id, checkId))
-        .run();
+    noteCheck({ publishResult: 'failed' });
+    checkAfterRefusal(deps, job.gameId, job.branchId);
     if (switched && buildId && !(error instanceof LegacyAssetRightsFailure)) {
       settle(deps, jobId, 'done');
       deps.log({ event: 'build_publish_incomplete', jobId, gameId: job.gameId, buildId, reason });
@@ -411,11 +395,10 @@ async function writeDisplayImages(target: string, manifest: DisplayManifest): Pr
     current && typeof current === 'object' && 'partial' in current && current.partial === true && 'images' in current
       ? (current.images as Record<string, DisplayImage>)
       : undefined;
-  if (!cards) {
-    cards = await publishDisplayImages(target, manifest, {}, await makeDisplayImages(target, manifest.logo), true);
-  }
+  const build = { kept: target };
+  cards ??= await publishDisplayImages(target, manifest, {}, await makeDisplayImages(build, manifest.logo), true);
   const rest = await makeDisplayImages(
-    target,
+    build,
     manifest.logo,
     manifest.loading
       ? [...(manifest.loading.portrait ? [manifest.loading.portrait] : []), manifest.loading.landscape]

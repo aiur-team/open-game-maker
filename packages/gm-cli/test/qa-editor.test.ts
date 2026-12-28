@@ -18,6 +18,7 @@ import {
 } from '../src/qa-editor-plan.js';
 import { dropDraft, landed, NotCovered, picture, plainReason } from '../src/qa-editor-run.js';
 import { scenePieces, takesScenes } from '../src/qa-editor-scene.js';
+import { operable } from '../src/qa-editor-walk.js';
 
 const track = { kind: 'asset', assetKind: 'music', list: true };
 const manifest = {
@@ -78,7 +79,7 @@ describe('what the check walks', () => {
       { file: 'sound-wide', title: 'Goblin Cellar · Sound, desktop', w: 1440, h: 900 },
       { file: 'gear', title: 'Settings · Map, no scene open', w: 390, h: 844 },
     ];
-    const [phone, sideways, desktop] = EDITOR_SIZES;
+    const [phone, sideways, , desktop] = EDITOR_SIZES;
     const file = (index: number, size: (typeof EDITOR_SIZES)[number], game = title) =>
       boardFor(boards, game, places[index]!, size)?.file;
     expect(file(2, phone)).toBe('sound');
@@ -283,4 +284,10 @@ describe('cards on a map scene', () => {
     await dropDraft(run as never);
     expect(calls).toEqual([['PATCH', '/editor/scenes/scene-4', { deleted: true }]]);
   });
+});
+
+it('works a basic control before an advanced one, which a long list hides at first', () => {
+  const control = (id: string, kind: string, tier?: string) => ({ id, tier, widget: { kind } }) as never;
+  const controls = [control('still', 'toggle', 'advanced'), control('speed', 'slider'), control('hue', 'color')];
+  expect(operable(controls).map(({ id }) => id)).toEqual(['speed', 'still']);
 });

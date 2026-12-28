@@ -88,9 +88,7 @@ export OGM_QA_PHONE_PERFORMANCE=$scratch/phone OGM_TEST_PHONE=$scratch/phone-cal
 printf '#!/usr/bin/env bash\necho app-routes >> "$OGM_TEST_ROUTES"\nexit "${OGM_TEST_RC_ROUTES:-0}"\n' > "$scratch/app-routes"
 chmod +x "$scratch/app-routes"
 export OGM_QA_APP_ROUTES=$scratch/app-routes OGM_TEST_ROUTES=$scratch/routes-calls
-printf '#!/usr/bin/env bash\necho rooms >> "$OGM_TEST_CALLS"\nexit "${OGM_TEST_RC_ROOMS:-0}"\n' > "$scratch/rooms"
-chmod +x "$scratch/rooms"
-export OGM_QA_ROOMS=$scratch/rooms
+source "$test_dir/fixtures/qa-review-hook/online-match.sh" # the fake rooms and online match (#3379)
 attention=$scratch/attention
 export OGM_QA_APP_ORIGIN=https://preview.example.test OGM_TEST_PREVIEW_SHA=1234567890123456789012345678901234567890
 printf '%s\n' '#!/usr/bin/env bash' '[[ ${!#} == "$OGM_QA_APP_ORIGIN/ogm-build.json" ]] || exit 1' \
@@ -163,6 +161,8 @@ set -e
 assert_eq 1 "$rc" 'a failed rooms journey fails the deploy hook'
 assert_grep 'qa-rooms-e2e failed on' "$attention"
 rm -f "$attention"
+
+online_match_cases
 
 # Each New Game dependency triggers preflight, and the daily run does so without a change.
 for path in templates/game-2d/src/main.ts packages/game-repo-template/src/repo.ts services/api/src/games/routes.ts services/commit/src/server.ts; do

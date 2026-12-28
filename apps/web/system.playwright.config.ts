@@ -13,6 +13,7 @@ env.GOOGLE_CLIENT_ID = '';
 env.GOOGLE_CLIENT_SECRET = '';
 env.SMTP_URL = '';
 env.SMTP_FROM = '';
+env.RESEND_API_KEY = '';
 
 export default defineConfig({
   testDir: './e2e',

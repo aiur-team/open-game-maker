@@ -1,34 +1,22 @@
-/* While the pause panel is up, the studio tray never floats over it; More shows the game's extras inside it. */
-body:has(.platform-pause-dialog) .studio-menu-control .studio-menu-tray {
+/*
+ * While the pause panel is up, the page's own tray never floats over it; More shows the game's extras inside it. The menu
+ * over a task's window stays: the chat under it is inert, so hiding it would leave nothing to tap.
+ */
+body:has(.platform-pause-dialog) .studio-menu-control:not([data-menu='window']) .studio-menu-tray {
   display: none;
 }
 
-.platform-pause-dialog .menu-circle {
-  border: 0;
-  border-radius: 50%;
-  background: var(--night-3);
-  color: var(--cream);
-}
-
-.platform-pause-dialog .pause-more-host .studio-menu-tray {
-  position: static;
-  align-items: stretch;
-  width: auto;
-  max-height: none;
-  pointer-events: auto;
-}
-
-.platform-pause-dialog .pause-more-host .studio-menu-tray .studio-menu-row {
-  flex-flow: row wrap;
-  justify-content: center;
-  width: 100%;
-  max-width: 100%;
-  max-height: none;
-  margin: 0;
-  overflow: visible;
-}
-
-/* A game extra with nothing to show (room members outside a room) leaves no gap in the row. */
-.platform-pause-dialog .pause-more-host .studio-menu-slot:empty {
-  display: none;
+/*
+ * No button stands beside the pause menu's title, so a long name has the whole width before it wraps. The buttons below
+ * need their place too, with the largest text on a phone on its side, so three lines are the most. The tails of g and y
+ * reach below the line; the padding keeps them.
+ */
+.platform-pause-dialog .mf-head:not(.is-sub) h2 {
+  display: -webkit-box;
+  grid-column: 1 / -1;
+  margin-block: -0.1em;
+  padding-block: 0.1em;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }

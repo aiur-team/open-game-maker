@@ -17,7 +17,7 @@ it('typechecks every package once and runs each package test script in exactly o
   const all = (script: string) =>
     packages.filter(({ name, scripts }) => name !== '@ogm/voice-host' && scripts?.[script]).map(({ name }) => name);
   const selected = (script: string) =>
-    ['workspace', 'workspace_apps', 'ops'].flatMap((job) =>
+    ['workspace', 'workspace_apps', 'workspace_web', 'ops'].flatMap((job) =>
       (jobs[job].steps as Step[])
         .filter((step) => step.run?.endsWith(` run ${script}`))
         .flatMap((step) => {

@@ -12,6 +12,7 @@ vi.mock('../../worker-builds/useWorkers', () => ({
       { ticket: 'g1:41', title: 'Forest road', percent: 55, etaSeconds: null, state: 'in-progress' },
       { ticket: 'g1:73', title: 'Boss door', percent: 20, etaSeconds: null, state: 'parked' },
       { ticket: 'g1:16', title: 'UI kit', percent: null, etaSeconds: null, state: 'human-review' },
+      { ticket: 'g1:52', title: 'Cave entrance', percent: null, etaSeconds: null, state: 'queued' },
     ],
     loading: false,
     error: false,
@@ -165,17 +166,20 @@ function renderCog(game: Partial<ToolGame> = {}) {
   return { fetcher, onEscape, path: () => path };
 }
 
-// Ticket 2155: Activity used to launch the game and Versions left the list; both now expand where the cog is.
-it('opens Activity and Versions in place, with Back and Escape returning', () => {
+// Ticket 2155: Activity expands where the cog is. #3956: Versions opens in a window over the list.
+it('opens Activity in place and Versions in a window, with Back and Escape returning', () => {
   const { onEscape, path } = renderCog();
   fireEvent.click(screen.getByRole('button', { name: /^Activity/ }));
   expect(screen.getByRole('button', { name: /Forest road/ })).toHaveTextContent('Working');
   expect(screen.getByRole('button', { name: /UI kit/ })).toHaveTextContent('Needs you');
   // An open decision stops even a parked ticket: it must read as waiting, not hide in Build order.
   expect(screen.getByRole('button', { name: /Boss door/ })).toHaveTextContent('Needs you');
+  // A task that waits is not being worked on (#3759).
+  fireEvent.click(screen.getByRole('button', { name: /^Build order\s*1 next/ }));
+  expect(screen.getByRole('button', { name: /Cave entrance/ })).toHaveTextContent('Next');
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
-  expect(screen.getByRole('heading', { name: 'Versions' })).toBeVisible();
+  expect(screen.getByRole('dialog', { name: 'Versions' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /^Other versions/ }));
   expect(screen.getByRole('link', { name: /^Manage versions/ })).toHaveAttribute('href', '/g/g1/versions');
   fireEvent.keyDown(screen.getByRole('button', { name: 'Back' }), { key: 'Escape' });
@@ -246,6 +250,13 @@ it('groups game access by owner, users and invites while keeping the access cont
   fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
   const members = await screen.findByRole('list', { name: 'Users' });
   const maker = within(members).getByRole('group', { name: 'Alexis access' });
+  // Access.dc.html, approved in #2583: the choices are words, and the chosen one takes the info blue.
+  expect(
+    within(maker)
+      .getAllByRole('button')
+      .map(({ textContent }) => textContent),
+  ).toEqual(['Hide', 'Play', 'Edit']);
+  expect(maker).toHaveAttribute('data-tone', 'info');
   expect(within(members).getByText('Maker')).toBeVisible();
   expect(within(screen.getByRole('list', { name: 'Owner' })).queryByRole('group')).toBeNull();
   const invited = screen.getByRole('list', { name: 'Invited' });
@@ -333,7 +344,7 @@ it('lists releases newest first and offers roll back only for older ones', async
   expect(screen.queryByRole('button', { name: /^Roll back/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /^v1/ }));
   expect(screen.getByRole('button', { name: /^Roll back to v1/ })).toBeVisible();
-  const play = screen.getByRole('link', { name: 'Play' });
+  const play = screen.getByRole('link', { name: 'Play v1' });
   expect(play).toHaveAttribute('href', '/g/g1?build=b1');
   expect(play).not.toHaveTextContent(/\S/);
 });
@@ -387,10 +398,10 @@ it('keeps Escape inside the rollback dialog', async () => {
   fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
   fireEvent.click(await screen.findByRole('button', { name: /^v1/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Roll back to v1/ }));
-  const dialog = screen.getByRole('dialog');
+  const window = screen.getByRole('dialog', { name: 'Versions' });
+  const dialog = screen.getAllByRole('dialog').find((each) => each !== window)!;
   fireEvent.keyDown(within(dialog).getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('heading', { name: 'Versions' })).toBeVisible();
+  expect(screen.getByRole('dialog')).toBe(window);
   expect(onEscape).not.toHaveBeenCalled();
 });
 

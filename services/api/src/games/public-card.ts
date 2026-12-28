@@ -11,6 +11,7 @@ import { mapImagePaths, type DisplayImage } from '../builds/display-images.js';
 import { findGame, findVisibleGame, mayReachTestGame } from './games.js';
 import { restrictedAssets } from './listing.js';
 import { gameMedia, gameMediaBuilds } from './media.js';
+import { isCardUrl } from './published-card.js';
 
 type Media = {
   logoUrl?: string;
@@ -62,6 +63,7 @@ function testedTrailerUrl(
   tested?: TestedBuilds,
 ): string | undefined {
   const rawUrl = media?.trailerUrl;
+  if (rawUrl && isCardUrl(rawUrl)) return rawUrl;
   const url =
     deps.config.publicApiOrigin && rawUrl?.startsWith(`${deps.config.publicApiOrigin}/api/`)
       ? rawUrl.slice(deps.config.publicApiOrigin.length)
@@ -158,7 +160,7 @@ export async function isSelectedCardImage(
 /** Expose only card artwork; build files and all other game media still require host authorization. */
 export function publicCardMedia(gameId: string, media: Media | undefined, apiOrigin = ''): Media | undefined {
   if (!media) return undefined;
-  const browserPath = (url: string) => apiOrigin + cardPath(gameId, url);
+  const browserPath = (url: string) => (isCardUrl(url) ? url : apiOrigin + cardPath(gameId, url));
   const safe = (url: string | undefined) =>
     url && /\.(?:png|webp|avif)$/u.test(new URL(url).pathname) ? browserPath(url) : undefined;
   const image = (value: Media['logoImage']) => value && mapImagePaths(value, browserPath);

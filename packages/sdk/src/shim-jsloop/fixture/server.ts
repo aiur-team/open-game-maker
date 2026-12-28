@@ -92,7 +92,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       const source = `${gamesOrigin}${gamePath}${mirrored ? '?audioOutput=host' : ''}`;
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end(
-        `<!doctype html><title>Signal Drift fixture host</title><script type="module" src="/host.js"></script>${button}<iframe title="Signal Drift" data-src="${source}" sandbox="allow-scripts allow-pointer-lock" style="position:fixed; inset:0; border:none; width:100%; height:100%"></iframe>`,
+        `<!doctype html><title>Signal Drift fixture host</title><script type="module" src="/host.js"></script>${button}<iframe title="Signal Drift" data-src="${source}" sandbox="allow-scripts allow-pointer-lock" allow="autoplay *" style="position:fixed; inset:0; border:none; width:100%; height:100%"></iframe>`,
       );
       return;
     }

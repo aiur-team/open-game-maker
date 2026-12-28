@@ -9,7 +9,7 @@
  * Nodes made by a context's create*() methods are mirrored; anything the host cannot rebuild (script processors,
  * worklets, media elements) passes its input through or stays silent. Without the query parameter it does nothing.
  */
-export const AUDIO_OUTPUT_FILE = '__ogm_audio_output_v2.js';
+export const AUDIO_OUTPUT_FILE = '__ogm_audio_output_v4.js';
 
 export const AUDIO_OUTPUT = `(() => {
   const Ctx = window.AudioContext;
@@ -28,6 +28,9 @@ export const AUDIO_OUTPUT = `(() => {
   const ids = new WeakMap();
   const objects = new Map();
   const params = new WeakMap();
+  /* WebKit drops a param's object when nothing holds it, and the next node.gain is a new one that params does not know:
+     every later volume change was lost. So each node holds its own. */
+  const held = new WeakMap();
   const buffers = new WeakMap();
   const encoded = new WeakMap();
   const contexts = new Map();
@@ -55,7 +58,14 @@ export const AUDIO_OUTPUT = `(() => {
     }
     return entry;
   };
-  const hostTime = () => clock.state === 'running' ? clock.time + (performance.now() - clock.at) / 1000 : clock.time;
+  /* A page that comes back from the background has heard no tick for a while, though the host's sound stood still. Without
+     a limit the game's clock runs ahead and then jumps back at the next tick, and an engine that measures how far a
+     sound has played gets a negative offset, on which start() throws and the game stops. So: guess at most a little past the last tick, never go back. */
+  let shown = 0;
+  const hostTime = () => {
+    const past = clock.state === 'running' ? Math.min((performance.now() - clock.at) / 1000, 0.5) : 0;
+    return (shown = Math.max(shown, clock.time + past));
+  };
   const stateOf = (entry) => entry.closed ? 'closed' : !port || entry.suspended ? 'suspended' : clock.state;
   const announce = () => {
     for (const [context, entry] of contexts) {
@@ -78,10 +88,19 @@ export const AUDIO_OUTPUT = `(() => {
   const register = (node, method, args) => {
     const id = nextId++;
     ids.set(node, id);
-    if (Scheduled ? node instanceof Scheduled : typeof node.start === 'function') objects.set(id, new WeakRef(node));
+    if (Scheduled ? node instanceof Scheduled : typeof node.start === 'function') {
+      objects.set(id, new WeakRef(node));
+      /* The frame's own context can run (Chromium after a tap) and end a sound on its own clock, before the host plays
+         it; a game that disconnects in onended then cut the host's copy. Only the host's report counts. */
+      node.addEventListener('ended', (event) => { if (event.isTrusted) event.stopImmediatePropagation(); }, true);
+    }
     freed && freed.register(node, id);
     send(['node', id, contextId(node.context).id, method, args]);
-    for (const name of paramNames(node)) params.set(node[name], [id, name]);
+    held.set(node, paramNames(node).map((name) => {
+      const param = node[name];
+      params.set(param, [id, name]);
+      return param;
+    }));
     return id;
   };
   const clone = (value) => {
@@ -118,10 +137,11 @@ export const AUDIO_OUTPUT = `(() => {
     if (value instanceof AudioNode) return ids.has(value) ? { node: ids.get(value) } : null;
     return value;
   };
-  const wrap = (proto, name, after) => {
+  const wrap = (proto, name, after, before) => {
     const original = proto && proto[name];
     if (typeof original !== 'function') return;
     proto[name] = function (...args) {
+      if (before) before(this, args);
       const result = original.apply(this, args);
       try { after(this, args, result); } catch {}
       return result;
@@ -178,8 +198,12 @@ export const AUDIO_OUTPUT = `(() => {
     if (to instanceof AudioDestinationNode && realtime(to.context)) args[0] = silence(to.context);
     try { return disconnect.apply(this, args); } catch (error) { if (args[0] !== to) return; throw error; }
   };
+  /* A time in the past means now; the browser refuses a negative one. */
   const call = (proto, name) => wrap(proto, name, (node, args) => {
     if (ids.has(node)) send(['call', ids.get(node), name, args.map(clone)]);
+  }, (_node, args) => {
+    if (name !== 'start' && name !== 'stop') return;
+    for (let i = 0; i < args.length; i++) if (typeof args[i] === 'number' && !(args[i] >= 0)) args[i] = 0;
   });
   /* AudioBufferSourceNode declares its own start(), shadowing AudioScheduledSourceNode's, so wrap every owner. */
   for (const name of ['start', 'stop'])
@@ -193,8 +217,15 @@ export const AUDIO_OUTPUT = `(() => {
       const descriptor = Object.getOwnPropertyDescriptor(proto, name);
       if (!descriptor || !descriptor.set || /^on/.test(name)) continue;
       Object.defineProperty(proto, name, { ...descriptor, set(value) {
-        descriptor.set.call(this, value);
-        try { if (ids.has(this)) send(['set', ids.get(this), name, clone(value)]); } catch {}
+        /* A piece of streamed music plays once, and only in the app: this node gets a silent one, and nobody asks for
+           the piece again. */
+        const once = name === 'buffer' && value && value.ogmPlaysOnce === true && ids.has(this);
+        descriptor.set.call(this, once ? this.context.createBuffer(1, 1, value.sampleRate) : value);
+        try {
+          /* once: the host plays a late piece from where the clock has reached, so it meets the next one exactly. */
+          if (ids.has(this)) send(['set', ids.get(this), name, once ? { ...clone(value), once: true } : clone(value)]);
+          if (once) send(['free', bufferId(value)]);
+        } catch {}
       } });
     }
   }
@@ -230,6 +261,11 @@ export const AUDIO_OUTPUT = `(() => {
   lifecycle('resume', (entry) => { entry.suspended = false; });
   lifecycle('suspend', (entry) => { entry.suspended = true; });
   lifecycle('close', (entry) => { entry.closed = true; });
+  /* Taps in the game never reach the app page, so tell the host when the player taps while its sound is stopped. */
+  const gesture = (event) => {
+    if (port && !event.repeat && clock.state !== 'running') port.postMessage({ gesture: true });
+  };
+  for (const type of ['pointerup', 'touchend', 'keydown']) window.addEventListener(type, gesture, true);
   window.addEventListener('message', (event) => {
     if (event.source !== window.parent || port || !event.ports[0]) return;
     if (!event.data || event.data.ogmAudioOutput !== 'host') return;

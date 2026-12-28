@@ -1,0 +1,15 @@
+{
+  "id": "flaky-test-root-cause",
+  "date": "2026-12-23",
+  "quote": "Generally, if you find any flaky tests, I'd like you to find the root cause and eliminate the source of issues.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3638",
+  "scope": "all",
+  "topic": "flaky-tests",
+  "value": "find-root-cause-and-remove-it",
+  "owner_ticket": 3638,
+  "check": {
+    "kind": "review-only",
+    "reason": "Whether a repair removes the cause of an unreliable test, or only hides it, is the reviewer's judgment."
+  },
+  "status": "active"
+}

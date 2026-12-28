@@ -27,18 +27,11 @@ describe('pointing at an element', () => {
     ['ogm-glass-pane ogm-glass-toast', 'GlassToast'],
     ['ogm-glass-choice ogm-choice-picture', 'GlassPictureChoice'],
     ['glass-asset-browser', 'GlassAssetBrowser'],
-    ['catalogue-tile is-selected', 'AssetTile'],
-    ['catalogue-tile catalogue-scope-tile', 'CatalogueScopeTile'],
-    ['catalogue-audio-tile', 'AudioAssetTile'],
-    ['ogm-glass-pane ogm-editor-picker', 'EditorPicker'],
+    ['catalogue-tile catalogue-scope-tile', 'CatalogueScopeTiles'],
+    ['ogm-glass-pane catalogue-scope-pack', 'CatalogueScopePacks'],
     ['ogm-slider-field', 'GlassSlider'],
-    ['ogm-want-buttons', 'GlassWantButtons'],
-    ['ogm-adjust-tile', 'GlassAdjustTile'],
-    ['ogm-drill-tally', 'GlassDrillTally'],
     ['new-dots', 'GlassStepDots'],
-    ['ogm-glass-button ogm-summary-row', 'GlassSummaryRow'],
     ['new-font-preview', 'GlassFontPreview'],
-    ['new-font-tile', 'GlassFontTile'],
     ['ogm-glass-pane ogm-dev-panel', 'GlassDevPanel'],
     ['ogm-dev-panel-actions', 'GlassDevPanelActions'],
     ['ogm-dev-control-group', 'GlassDevControlGroup'],
@@ -109,10 +102,6 @@ describe('pointing at an element', () => {
 
   it.each([
     ['/admin/ui?filter=example#buttons', '/admin/ui'],
-    [
-      '/g/game-1?scene=moon+base&mode=edit&v=feature%2Fmoon&build=build-2&test=private#tools',
-      '/g/game-1?mode=edit&v=feature%2Fmoon&scene=moon+base&build=build-2',
-    ],
     ['/g/game-1/assets/scope?mode=edit#tools', '/g/game-1/assets/scope'],
   ])('captures the point route for %s', async (path, route) => {
     const original = location.href;
@@ -126,11 +115,11 @@ describe('pointing at an element', () => {
     }
   });
 
-  it.each(['/g/game-1', '/g/game-1?mode=edit&v=another-branch', '/g/game-1?mode=edit&v=moon#tools'])(
-    'discards a crop if the editor location changes to %s during capture',
+  it.each(['/all/catalogue', '/admin/ui?filter=another', '/admin/ui?filter=example#tools'])(
+    'discards a crop if the location changes to %s during capture',
     async (next) => {
       const original = location.href;
-      history.replaceState(null, '', '/g/game-1?mode=edit&v=moon');
+      history.replaceState(null, '', '/admin/ui?filter=example');
       const capture = vi.spyOn(pointCapture, 'cropAround').mockImplementation(async () => {
         history.replaceState(null, '', next);
         return new Blob(['crop'], { type: 'image/webp' });
@@ -139,7 +128,7 @@ describe('pointing at an element', () => {
         const element = document.createElement('button');
         const pointed = await describePoint(element, 'GlassButton', null, new AbortController().signal);
         expect(pointed.crop).toBeUndefined();
-        expect(pointed.route).toBe('/g/game-1?mode=edit&v=moon');
+        expect(pointed.route).toBe('/admin/ui');
       } finally {
         capture.mockRestore();
         history.replaceState(null, '', original);

@@ -29,7 +29,8 @@
   font-weight: 800;
 }
 
-.ogm-message-text a {
+/* A board's own link colour is the blue of the creator's bubble, so it must not reach a link inside one. */
+.ogm-message-text a[href] {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;

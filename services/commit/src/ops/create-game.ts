@@ -8,6 +8,7 @@ import { excludedFromCopy, gameFolderExists, readGameFolder } from './game-folde
 import { createCommit, createTree, createTreeFromFiles, type TreeEntry } from './git-data.js';
 import { instanceGameFiles } from './instance-game-files.js';
 import type { ExtractCommitOp } from './operation-types.js';
+import { storedCommit } from './stored-commit.js';
 
 type CommitData = { tree: { sha: string } };
 type Pull = { number: number; title: string };
@@ -153,10 +154,11 @@ async function copiedEntries(
   const destinationGitHub = sameRepository(sourceRepository, destination)
     ? sourceGitHub
     : await context.app.forOwner(destination.owner);
+  const { sha } = await storedCommit(context, sourceGitHub.request, source.gameId, sourceRepository, source.sha);
   const { entries, truncated } = await readGameFolder({
     request: sourceGitHub.request,
     repository: sourceRepository,
-    sha: source.sha,
+    sha,
     gamePath: sourceRepository.path,
   });
   if (truncated) return refused('size', 'source game folder is too large to fork');

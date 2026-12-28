@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { GlassBoardButton, GlassBoardInput } from '../../components/glass';
+import { isInvitePath } from '../../features/room/invite-reference';
 import { refreshAssetPass } from '../../lib/api/asset-pass';
 import { authClient, authErrorMessage, getAuthCapabilities, safeNext, useSession } from '../../lib/api/auth';
 import { CheckEmail, readSentEmail, storeSentEmail } from './CheckEmail';
+import { InviteSignIn } from './InviteSignIn';
 import { PasskeyOffer } from './PasskeyOffer';
 import './signin.css';
 import './signin-board.css';
@@ -17,12 +19,16 @@ export function SignInScreen() {
   // Google callbacks belong to the production origin. Preview magic links, codes and passkeys use this page's origin.
   const preview = import.meta.env.VITE_WEB_PREVIEW === '1';
   const next = safeNext(params.get('next'), '/all');
-  const fromInvite = next.startsWith('/join/') || next.startsWith('/welcome');
+  const fromInvite = isInvitePath(next) || next.startsWith('/welcome');
   const magicCompleted = params.get('magic') === '1' && !params.has('error');
   const reauth = params.get('reauth') === '1';
   // An expired invite link also returns here with `error`, but with `magic=1`.
   const googleFailed = params.has('error') && params.get('magic') !== '1';
-  const { data: session, isPending: sessionPending } = useSession();
+  const { data: session, isPending } = useSession();
+  // Coming back from the mail app asks who is signed in again. That must not take the typed digits away (#3912).
+  const answered = useRef(false);
+  if (!isPending) answered.current = true;
+  const sessionPending = isPending && !answered.current;
   const [email, setEmail] = useState('');
   // Null until the API says which methods it has; the email form is the fallback while Google is off.
   const [googleAvailable, setGoogleAvailable] = useState<boolean | null>(preview ? false : null);
@@ -154,28 +160,25 @@ export function SignInScreen() {
     );
   }
 
-  const passkeyButton = passkeyAvailable && (
-    <GlassBoardButton
-      className="btn lg block light"
-      type="button"
-      disabled={pending !== null}
-      onClick={() =>
-        void run('passkey', async () => {
-          const result = await authClient.signIn.passkey();
-          if (reauth && !result.error) finish();
-          return result;
-        })
-      }
-    >
-      {pending === 'passkey' ? 'Opening passkey…' : 'Use a passkey'}
-    </GlassBoardButton>
-  );
-  const passkeyChoice = passkeyButton && (
+  const signInWithPasskey = () =>
+    void run('passkey', async () => {
+      const result = await authClient.signIn.passkey();
+      if (reauth && !result.error) finish();
+      return result;
+    });
+  const passkeyChoice = passkeyAvailable && (
     <>
       <div className="si-or" aria-hidden="true">
         or
       </div>
-      {passkeyButton}
+      <GlassBoardButton
+        className="btn lg block light"
+        type="button"
+        disabled={pending !== null}
+        onClick={signInWithPasskey}
+      >
+        {pending === 'passkey' ? 'Opening passkey…' : 'Use a passkey'}
+      </GlassBoardButton>
     </>
   );
   const errorMessage = error || (googleFailed ? 'Could not sign in with Google.' : '');
@@ -184,6 +187,20 @@ export function SignInScreen() {
       {errorMessage}
     </p>
   );
+
+  if (fromInvite && !reauth) {
+    return (
+      <InviteSignIn
+        role="player"
+        email={email}
+        pending={pending}
+        error={errorMessage}
+        onEmail={setEmail}
+        onSubmit={sendMagicLink}
+        onPasskey={passkeyAvailable ? signInWithPasskey : undefined}
+      />
+    );
+  }
 
   // SignIn.dc.html:27-40: the default theme is this board; Sunrise and Prism swap its tokens (signin-board.css).
   if (googleAvailable && !fromInvite && !reauth) {

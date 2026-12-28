@@ -1,6 +1,5 @@
-import { useState } from 'react';
-
 import type { AssetBrowserItem } from '../../components/glass/asset-browser/types';
+import { useKept } from '../../features/scope-chat/wizard-memory';
 import { useNewGameLogo, type LogoContext, type LogoImage, type LogoLook, type LogoSelection } from './new-game-logo';
 import { audioDirectionFrom, choiceLabels, type NewGameChoices } from './options';
 
@@ -30,7 +29,7 @@ export function newGameLogoLook(choices: NewGameChoices, assetPicks: readonly As
 export function useNewGameImages(enabled: boolean, title: string, look: LogoLook) {
   const logo = useNewGameLogo(enabled, title, look);
   const background = useNewGameLogo(enabled, title, { ...look, kind: 'background' });
-  const [chosenBackground, setChosenBackground] = useState<string>();
+  const [chosenBackground, setChosenBackground] = useKept<string | undefined>('chosenBackground', undefined);
   const layer = logo.selected && { requestId: logo.selected.requestId, index: logo.selected.index };
   return {
     ...logo,

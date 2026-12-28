@@ -87,7 +87,7 @@ it('switches scope panes, cycles tiles and saves catalogue IDs', async () => {
   expect(screen.getByRole('group', { name: 'Scope by' })).toHaveClass('ogm-glass-segmented');
   expect(screen.getByRole('button', { name: 'Artists' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('region', { name: 'Styles' })).not.toBeInTheDocument();
-  expect(kenney).toHaveClass('catalogue-scope-tile');
+  expect(kenney.closest('.catalogue-scope-tiles')).toHaveClass('asset-browser-grid');
   expect(kenney.querySelector('.asset-browser-mosaic')).toHaveAttribute('data-size', '2');
   expect(kenney.querySelectorAll('img')[0]).toHaveAttribute('src', '/api/catalog/assets/kit/media/thumb');
   expect(kenney.querySelectorAll('img')[1]).toHaveAttribute('src', '/api/catalog/assets/village/media/sheet');
@@ -122,7 +122,7 @@ it('switches scope panes, cycles tiles and saves catalogue IDs', async () => {
   expect(screen.queryByRole('region', { name: 'Styles' })).not.toBeInTheDocument();
   const castle = screen.getByRole('button', { name: 'Castle Kit, 20 assets, in scope' });
   expect(castle).toHaveClass('ogm-glass-menu-item');
-  expect(castle.closest('.scope-pack')).toHaveClass('ogm-glass-pane', 'is-in');
+  expect(castle.closest('.catalogue-scope-pack')).toHaveAttribute('data-in-scope');
   expect(castle.querySelector('img')).toHaveAttribute('src', '/api/catalog/assets/kit/media/thumb');
   expect(screen.getByRole('button', { name: 'walls, 4 assets' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Tiny Dungeon, 10 assets' })).toBeInTheDocument();

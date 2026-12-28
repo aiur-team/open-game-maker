@@ -10,6 +10,7 @@ vi.mock('../../lib/api/client', async (original) => ({
   ...(await original<typeof import('../../lib/api/client')>()),
   api,
 }));
+vi.mock('./TicketConversation', () => ({ TicketConversation: () => null }));
 afterEach(() => {
   cleanup();
   queryClient.clear();
@@ -58,7 +59,8 @@ it.each([
     </QueryClientProvider>,
   );
   vi.useFakeTimers();
-  fireEvent.click(screen.getByRole('button', { name: 'Looks good' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5000);
   });
@@ -66,4 +68,32 @@ it.each([
     `/games/g/commands/${next.decision_id}/answer`,
     expect.objectContaining({ json: expect.objectContaining({ version: next.version, option_id: 'approved' }) }),
   );
+});
+
+it.each([
+  { label: 'another request failed', error: true, before: [] },
+  { label: 'another review comes first', error: false, before: ['first'] },
+])('gives a task opened before its review had loaded its own preview when $label', ({ error, before }) => {
+  const props = { creatorId: 'creator', error, onClose: () => {} };
+  const question = { ...command, text_only: true };
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <ReviewInbox {...props} reviews={[]} commands={[question]} initialCommand={question} />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('article', { name: 'How is it?' })).toBeInTheDocument();
+  const others = before.map((id) => ({ kind: 'round' as const, gameId: 'g', round: { ...round, id, ticket: '41' } }));
+  const loaded = {
+    kind: 'preview' as const,
+    gameId: 'g',
+    round: { ...round, buildId: 'build' },
+    preview: { ticket: '42', buildId: 'build', createdAt: '2026-12-16T00:00:00Z' },
+    taskCommand: question,
+  };
+  view.rerender(
+    <QueryClientProvider client={queryClient}>
+      <ReviewInbox {...props} reviews={[...others, loaded]} commands={[]} />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('region', { name: 'Preview for task 42' })).toBeInTheDocument();
 });

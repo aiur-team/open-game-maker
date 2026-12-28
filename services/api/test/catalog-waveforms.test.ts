@@ -372,14 +372,9 @@ it('returns a flat fallback for files over the decoding size limit', async () =>
 it('returns promptly while a slow waveform is generated and serves the completed result', async () => {
   const { root, asset, catalog } = await library();
   try {
-    let finish!: (peaks: number[]) => void;
-    const cache = waveformCache(
-      root,
-      () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    );
+    const decoded = Promise.withResolvers<number[]>();
+    const cache = waveformCache(root, () => decoded.promise);
+    const work = vi.spyOn(cache, 'get');
     const deps = makeDeps();
     installUsers(deps, [
       {
@@ -400,9 +395,11 @@ it('returns promptly while a slow waveform is generated and serves the completed
     const pending = await app.request(url, { headers: asUser('wave') });
     expect(pending.status).toBe(202);
     expect(await pending.json()).toEqual({ pending: true });
-    finish(Array(WAVEFORM_BUCKETS).fill(0.6));
+    decoded.resolve(Array(WAVEFORM_BUCKETS).fill(0.6));
     const complete = await app.request(url, { headers: asUser('wave') });
     expect(await complete.json()).toEqual({ peaks: Array(WAVEFORM_BUCKETS).fill(0.6) });
+    // That came from memory. The first request still writes its file, which must not meet the deleting of the folder.
+    await work.mock.results[0]!.value;
   } finally {
     await rm(root, { recursive: true, force: true });
   }

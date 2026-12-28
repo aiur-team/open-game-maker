@@ -25,18 +25,20 @@ The role table updates generated game-daemon configuration; the Executor refresh
 - Each run sends one invite, and an account may send 10 a day. Prefer one run with both options to three runs.
 
 Blobs VS Blocks has two journeys. `blobs-menu.mjs` seats both players through the game's own Online menu, types the
-room's code and plays Blobs. `blobs.mjs` uses the app's Invite and link, where the game deals every player Blocks. In
-both, two bots play with real keys until garbage has landed on both boards, then one fades so that the host wins the
-first match and the guest the next.
+room's code and plays Blobs. `blobs.mjs` uses the app's Invite and link, and plays what the game deals. It readies up in
+the game's own lobby if the game shows one there (`lobbyInGame`), otherwise in the app's room panel. In both journeys, two
+bots play with real keys until garbage has landed on both boards, then one fades so that the host wins the first match and
+the guest the next.
 
 Each run creates a private directory with `report.json` and, for each match, both players' last stills, a side-by-side
 clip (`match.mp4`, then `rematch.mp4`) and each player's own phone screen (`player-1.webm`, 780x1688 at 60 fps). Only a
-match's own play is recorded, never a lobby or an invite, and a match that fails keeps no clips. A pass requires the fixed
-maker and player accounts, one shared room, both ready, Start on its first press, garbage on both boards that both
-clients saw, the same rounds and winner on both end screens, no board that went back to an older copy, no browser console
-errors, and the recordings. The report also gives the build, each browser's median frame rate, this machine's load and
-how many shared checksums differed. Under about 50 fps it says little about timing. Review the stills and clips; one PC
-does not prove a physical phone, WAN latency, or sound.
+match's own play is recorded, never a lobby or an invite. A match that fails keeps the raw clips as
+`failed-player-1.webm`: never publish those, because one may end in a lobby that shows the room's code. A pass requires
+the fixed accounts, one shared room, both ready, Start on its first press, garbage on both boards that both clients saw,
+the same rounds and winner on both end screens, no board that went back to an older copy, no browser console errors, and
+the recordings. The report also gives the build, each browser's median frame rate, this machine's load and how many
+shared checksums differed. Under about 50 fps it says little about timing. Review the stills and clips; one PC does not
+prove a physical phone, WAN latency, or sound.
 
 ## Players on another machine
 

@@ -365,13 +365,15 @@ describe('both screens while GitHub is slow or failing', () => {
     deps.registry.trackerTickets = never;
     const [detail, plan] = await afterWaiting(get);
     // That list only has its title and lane.
-    const started = { title: 'Ticket #62', status: 'working', plan: { excluded: ['A second level'] } };
+    const started = { title: 'Task #62', status: 'working', plan: { excluded: ['A second level'] } };
     expect(detail).toMatchObject({ status: 200, body: started });
-    expect(plan.body.tickets).toMatchObject([{ title: 'Ticket #62', status: 'running' }]);
+    expect(plan.body.tickets).toMatchObject([{ title: 'Task #62', status: 'running' }]);
   });
 
   it('keeps a step it cannot read, and counts nothing it does not know', async () => {
-    const { get, read } = await setup([...PLANNED, NEXT]);
+    const { get, read, deps } = await setup([...PLANNED, NEXT]);
+    const log = vi.fn();
+    deps.log = log;
     const facts = read.getMockImplementation()!;
     read.mockImplementation(async (ref) => {
       if (ref.issue === 62) throw new Error('GitHub 502');
@@ -386,6 +388,11 @@ describe('both screens while GitHub is slow or failing', () => {
     ]);
     // The unread step may well be done, so "0% complete, 2 open" would be a guess.
     expect(parsed.document.progress).toMatchObject({ total: 2, done: null, open: null, percent: null });
+    // The app shows N/A for it. The log says which step and why, once.
+    await get('/build-order/plan');
+    expect(log.mock.calls.flat().filter(({ event }) => event === 'game_plan_incomplete')).toEqual([
+      { event: 'game_plan_incomplete', gameId: ids.game, work: { 62: 'Error' } },
+    ]);
   });
 
   it('names a finished step without waiting for the list of everything that ever closed', async () => {
@@ -401,7 +408,7 @@ describe('both screens while GitHub is slow or failing', () => {
     expect((await get('/tickets/62/detail')).body).toMatchObject(finished);
     // A closed step's state needs no labels, so without its row only the title is lost.
     failTracker(deps);
-    expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ title: 'Ticket #62', status: 'done' }]);
+    expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ title: 'Task #62', status: 'done' }]);
   });
 
   it('does not call a step planned when its labels could not be read', async () => {

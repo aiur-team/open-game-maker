@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { tapGameStep } from '../src/qa-tap-path.js';
+import { tapGameStep } from '@ogm/gm-verify';
 
 describe('game title tap path', () => {
   it('taps a host control through the shell page', async () => {
@@ -20,7 +20,7 @@ describe('game title tap path', () => {
     };
     const frame = { locator: () => locator } as unknown as Parameters<typeof tapGameStep>[1];
     await tapGameStep({} as Parameters<typeof tapGameStep>[0], frame, '@0.5,0.8', 3000);
-    expect(tap).toHaveBeenCalledWith({ position: { x: 100, y: 80 }, timeout: 3000 });
+    expect(tap).toHaveBeenCalledWith({ position: { x: 100, y: 80 }, force: true, timeout: 3000 });
   });
 
   it('rejects coordinates outside the canvas', async () => {

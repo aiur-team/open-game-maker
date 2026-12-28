@@ -1,5 +1,8 @@
 # makeopen.games site canvas export
 
+This is the page as approved on 2026-12-11. The home page has since moved to the canvas page "Home page v3" (#3747),
+whose boards are generated from `apps/site/factory/index.html` and `apps/site/public/home/`; those files are its source.
+
 Approved design for the marketing splash at `/` (core #1362). Source: Claude Design canvas "makeopen.games website",
 version `1797044355-11d6 + round-4 fixes (Executor, 2026-12-11)` (Kevin approved round 3 on 2026-12-11 and asked to ship it after the round-4 fixes in this export).
 Workers cannot open Claude artifacts: this folder is the canvas, byte for byte, with its blobs saved as files.

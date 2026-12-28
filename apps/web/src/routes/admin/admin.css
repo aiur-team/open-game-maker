@@ -82,8 +82,10 @@
   gap: 16px;
 }
 
-.admin-tool-links .ogm-glass-row > span:nth-child(2) {
+/* Admin.dc.html lines 49-51: each tool row's title is the board's `.t` at 16px. */
+.admin-tool-links .ogm-glass-row > :nth-child(2) {
   flex: 1;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
 }
 
 .admin-tool-links a:not(.glass-users-agents) .icon {

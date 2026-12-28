@@ -70,6 +70,7 @@ function openSettings({
     defaults: { schemaVersion: 1, globals: {}, entities } as never,
     frame,
     onCommand,
+    onPanelSave: vi.fn(),
     ...props,
   });
   if (category.settings) fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -153,6 +154,32 @@ describe('the settings of a category', () => {
     await wait(100);
     expect(slider('Speed').value).toBe('3');
     act(() => sessionStore.setState({ saved: 'saved' }));
+    update();
+    await wait(100);
+    expect(slider('Speed').value).toBe('1');
+  });
+
+  it('follows an Undo while the change waits for the server', async () => {
+    const { sessionStore, update, onCommand } = openSettings();
+    move('Speed', 3);
+    fireEvent.blur(slider('Speed'));
+    expect(onCommand).toHaveBeenCalledOnce();
+    act(() => sessionStore.setState({ saved: 'retrying' }));
+    update();
+    await wait(100);
+    expect(slider('Speed').value).toBe('3');
+    act(() => sessionStore.setState({ doc: { ...sessionStore.getState().doc, globals: {} } }));
+    update();
+    expect(slider('Speed').value).toBe('1');
+  });
+
+  it('goes back when the change is refused while others wait for the server', async () => {
+    const { sessionStore, update } = openSettings({ onCommand: vi.fn(), session: { saved: 'retrying' } });
+    move('Speed', 3);
+    fireEvent.blur(slider('Speed'));
+    await wait(100);
+    expect(slider('Speed').value).toBe('3');
+    act(() => sessionStore.setState({ error: 'Could not apply this change. Please try again.' }));
     update();
     await wait(100);
     expect(slider('Speed').value).toBe('1');
@@ -256,7 +283,13 @@ describe('the buttons under the settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
     expect(ids(onPanelRevert)).toEqual(['game.speed', 'game.floors']);
     fireEvent.click(screen.getByRole('button', { name: 'Save as default' }));
-    expect(ids(onPanelSave)).toEqual(['game.speed', 'game.floors']);
+    expect(onPanelSave).toHaveBeenCalledOnce();
+  });
+
+  it('has no Save as default where players have no version to replace', () => {
+    openSettings({ globals: { 'game.speed': 3 }, onPanelSave: undefined });
+    expect(screen.getByRole('button', { name: 'Revert' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Save as default' })).toBeNull();
   });
 
   it('has nothing to revert or save while nothing is changed', () => {
@@ -284,15 +317,18 @@ describe('the buttons under the settings', () => {
     expect(arena.reset).toHaveBeenCalled();
   });
 
-  it('moves between Revert and Save as default with Left and Right', () => {
+  it('moves between Revert, Compare and Save as default with Left and Right', () => {
     openSettings({ globals: { 'game.speed': 3 } });
     const revert = screen.getByRole('button', { name: 'Revert' });
     const save = screen.getByRole('button', { name: 'Save as default' });
     act(() => save.focus());
+    const compare = screen.getByRole('button', { name: 'Compare' });
     fireEvent.keyDown(save, { key: 'ArrowLeft' });
+    expect(compare).toHaveFocus();
+    fireEvent.keyDown(compare, { key: 'ArrowLeft' });
     expect(revert).toHaveFocus();
     fireEvent.keyDown(revert, { key: 'ArrowRight' });
-    expect(save).toHaveFocus();
+    expect(compare).toHaveFocus();
   });
 });
 

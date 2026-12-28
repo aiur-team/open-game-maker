@@ -1,146 +1,210 @@
 {
   "captureGames": ["house-of-loki"],
   "images": {
-    "public/captures/blobs-versus-p1.mp4": {
-      "sha256": "c6801d57684ff26e558a57b2091974ed2b4d7d2b345654160c56cd9d1d829199",
+    "public/home/editor-1320.webp": {
+      "sha256": "1b6da12e75c373c365190043913da99eb25a2e4f18d2a9ddda854b2d75364df7",
       "builds": {
-        "blobs": "build_01M9JV20T7B12AWBDRBT076WJQ"
+        "goblin-cellar": null
       }
     },
-    "public/captures/blobs-versus-p2.mp4": {
-      "sha256": "5d209f1b53cf565749b16ea43aabd9d79a6c0fdecabdad287324b98b39d7c9ae",
+    "public/home/editor-2000.webp": {
+      "sha256": "3e4fc345a276195d39dd55182288184869805f86a03f20d017304d42978e1581",
       "builds": {
-        "blobs": "build_01M9JV20T7B12AWBDRBT076WJQ"
+        "goblin-cellar": null
       }
     },
-    "public/factory/canvas/blobs-player-one.jpg": {
-      "sha256": "97095f421778ce12c4987e8aca24cda45335956546ae3f0c2e0bf1cf5f6e43df",
+    "public/home/editor-720.webp": {
+      "sha256": "d9cd415fe904d695c02e638217b983cf00ef5293668ed4caf86b116e19d5d517",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/games-320.webp": {
+      "sha256": "5062be8a4dd30f419b76dee3a4a9281c99adfb6cc031f818a66689b7bf91fc47",
+      "builds": {
+        "house-of-loki": "build_01MAFF3861RSNA3X6ZA8MSMMZT",
+        "goblin-cellar": "build_01MAFSJJESAYX9CVGY9M83Q2PV",
+        "blobs": "build_01MAFDQXYGM3F76NJ053A81BHJ",
+        "restorebound": "build_01MAFRF34STC100VW3BQMDB1ST"
+      }
+    },
+    "public/home/games-640.webp": {
+      "sha256": "cadc7cbe041f9418f87dfb41db049b6d24a3acaf0fe49f7b9556a9d9ec877c93",
+      "builds": {
+        "house-of-loki": "build_01MAFF3861RSNA3X6ZA8MSMMZT",
+        "goblin-cellar": "build_01MAFSJJESAYX9CVGY9M83Q2PV",
+        "blobs": "build_01MAFDQXYGM3F76NJ053A81BHJ",
+        "restorebound": "build_01MAFRF34STC100VW3BQMDB1ST"
+      }
+    },
+    "public/home/games-816.webp": {
+      "sha256": "eeacc948902a796438fa6408e05276ffe0017ef2becb241d74a9c9968d87e57f",
+      "builds": {
+        "house-of-loki": "build_01MAFF3861RSNA3X6ZA8MSMMZT",
+        "goblin-cellar": "build_01MAFSJJESAYX9CVGY9M83Q2PV",
+        "blobs": "build_01MAFDQXYGM3F76NJ053A81BHJ",
+        "restorebound": "build_01MAFRF34STC100VW3BQMDB1ST"
+      }
+    },
+    "public/home/match-1-352.webp": {
+      "sha256": "05425031c21a2ab40028d07c1937a84ef3d635f35c5062c8d6dfd722f9420254",
       "builds": {
         "blobs": null
       }
     },
-    "public/factory/canvas/blobs-player-two.jpg": {
-      "sha256": "4d1a8dee3866c52232670790004fc1b0de9ec7cee7b2a26723313ce3a38cabf6",
+    "public/home/match-2-352.webp": {
+      "sha256": "d4492fe0ee9c3d2fb29bd57be128579eb7dad85b43e563d34215f27760941487",
       "builds": {
         "blobs": null
       }
     },
-    "public/factory/canvas/dusk-helm-desktop.jpg": {
-      "sha256": "637fff2a7ab1c679ecc74b237d06223cb7887073d68e29e935374f1313eba2ee",
-      "historical": ["dusk-helm"],
+    "public/home/match-3-352.webp": {
+      "sha256": "0b785ab6a56ab240e01841364da85575066e7e9f1b7e326cb6a89564b120c340",
       "builds": {
-        "dusk-helm": null
+        "blobs": null
       }
     },
-    "public/factory/canvas/dusk-helm-phone-landscape.jpg": {
-      "sha256": "d6438b282bbdc14dcd6f0b4a0820aa23e43cbe7338d9e6420dabb86da30c147f",
-      "historical": ["dusk-helm"],
+    "public/home/match-4-352.webp": {
+      "sha256": "3109889e44db843e87439167e5730cac8a7bfb9b5463d205cdfa64c499e8d31f",
       "builds": {
-        "dusk-helm": null
+        "blobs": null
       }
     },
-    "public/factory/canvas/dusk-helm-phone-portrait.jpg": {
-      "sha256": "af707b47aba4d23d78604f0038bccab528f1f02f95f1e46c601132ec2029f64b",
-      "historical": ["dusk-helm"],
+    "public/home/match-loop.mp4": {
+      "sha256": "411452c5a453c8c396dff3fb1ed966ab7b07bf6e6520dc5af97b270a4769948d",
       "builds": {
-        "dusk-helm": null
+        "blobs": null
       }
     },
-    "public/factory/canvas/dusk-helm-tablet.jpg": {
-      "sha256": "44679999ddee7b289a8cba890364ee087d3a163f1ee897b80cf6ccc6ba48af2c",
-      "historical": ["dusk-helm"],
-      "builds": {
-        "dusk-helm": null
-      }
-    },
-    "public/factory/canvas/games-landscape.webp": {
-      "sha256": "43aa6e729560a186e0b6a245b7d8fde3f4123a18a9cdf6226a56e987659bd737",
-      "builds": {
-        "blobs": "build_01M9PKNJXPCQV6A0HHEHVP3JSM"
-      },
-      "buildShas": {
-        "blobs": "5b978ce168e1b9fc0775826c92bb9de589545876"
-      },
-      "releaseIds": {
-        "blobs": "rel_01M9PKQVYBZETK027BHRMZV7T0"
-      }
-    },
-    "public/factory/canvas/games-phone.webp": {
-      "sha256": "f5b631458fdb0c60ccf09c50119731a4f34731787e57c264513a40ced62a6999",
-      "builds": {
-        "blobs": "build_01M9PKNJXPCQV6A0HHEHVP3JSM",
-        "goblin-cellar": "build_01M9Q82FKF612YG6WVTT8RKBAW"
-      },
-      "buildShas": {
-        "blobs": "5b978ce168e1b9fc0775826c92bb9de589545876",
-        "goblin-cellar": "cf02d1e45ceebfe3ade1cf33a93dca450c6c90fa"
-      },
-      "releaseIds": {
-        "blobs": "rel_01M9PKQVYBZETK027BHRMZV7T0",
-        "goblin-cellar": "rel_01M9Q830FEF2HPH40ND07CVM36"
-      }
-    },
-    "public/factory/review/mine-hall-landscape.webp": {
-      "sha256": "377bedb172832cf71d7cafb50583b3c43e539c7f776fa52db6a192d4a5736037",
+    "public/home/option-a-480.webp": {
+      "sha256": "5a132de6f77b861f57db565deeb83422cf920522b9171155a19f5dc54dbc83e5",
       "builds": {
         "goblin-cellar": null
       }
     },
-    "public/factory/review/mine-hall-portrait.webp": {
-      "sha256": "a46b5c5088b7608cb7f5fc10e421ead24fa1641c54b6ef6e96bb38aad27abde6",
+    "public/home/option-a-800.webp": {
+      "sha256": "f18d665232b9e68f18702b0001b730c6ac0349c62c063809eaf1dcfc439caa79",
       "builds": {
         "goblin-cellar": null
       }
     },
-    "public/factory/review/pit-crossing-landscape.webp": {
-      "sha256": "3d3241311ee7aed3ba948a34a82512daf030a8b93bd4aefaf5bb757d858a2afa",
+    "public/home/option-a-tall-320.webp": {
+      "sha256": "f573df37096f66a5548dee1f6e84963db05c03e3ca91d0576b102d37d409c7fa",
       "builds": {
         "goblin-cellar": null
       }
     },
-    "public/factory/review/pit-crossing-portrait.webp": {
-      "sha256": "8e119c9e9412d0a61b1cef439167e65488f7d6bd04d79f6776ca6c330d121c2b",
+    "public/home/option-b-480.webp": {
+      "sha256": "22baeb38370279f463e4a19ac1927276eab2eef2bd10abadbb74e8120f910219",
       "builds": {
         "goblin-cellar": null
       }
     },
-    "public/factory/review/room-props-landscape.webp": {
-      "sha256": "fa3d24628875cb1cfa2f0dd5a3392e664a16153f371f3c50bc5a724750de09e1",
+    "public/home/option-b-800.webp": {
+      "sha256": "5d92d99628df77b470fbd7e0f2f51fa497a4bec2e77a453167db60257117324c",
       "builds": {
         "goblin-cellar": null
       }
     },
-    "public/factory/review/room-props-portrait.webp": {
-      "sha256": "8f48afe972fb65e61bc20330cafaaaf6704c1f81abe7ca4db84bbdd2ffd7c92b",
+    "public/home/option-b-tall-320.webp": {
+      "sha256": "909866144d453d9b17b8138852f462afdf24a0d27b842437ab140d34f47698c3",
       "builds": {
         "goblin-cellar": null
       }
     },
-    "public/factory/assets/editor-reference.png": {
-      "sha256": "caab94adecb8257911412305955d153222a02e57556f70bd778303955db30737",
+    "public/home/option-c-480.webp": {
+      "sha256": "3242bcb38465c5dfc58fb830af2bc0fb436ad522916c28726c64a09e60bd2768",
       "builds": {
         "goblin-cellar": null
       }
     },
-    "public/step6-desktop-edit.webp": {
-      "sha256": "8b0c63af2b95fb35e160a9192bc5dc220fc7d9b7333a3166ec1f0c1766327e79",
+    "public/home/option-c-800.webp": {
+      "sha256": "b8d2ebe896a44d27ee2655feaa87e1fc72e9e9bf71dc735e0b86657c0ac1af3f",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/option-c-tall-320.webp": {
+      "sha256": "86040cb0beec1eff89e98712f9bf7f161ffc13167a3215725894d264c27e8459",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/river-1440.webp": {
+      "sha256": "2c1f4ce6df31c7396d9f1555525517ca7485e6c4e453bf573ca7044d965dad67",
       "historical": ["dusk-helm"],
       "builds": {
-        "dusk-helm": null
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
       }
     },
-    "public/step6-phone-edit.webp": {
-      "sha256": "3dc2fd9b94f72809c41f6134f2457f949c4189352f41047c3a07b03745cf3710",
+    "public/home/river-2048.webp": {
+      "sha256": "f930cf5a2a2615a5ad80f40bcf0d16c584595ebeea51205ba5a93ca5f6c0ba21",
       "historical": ["dusk-helm"],
       "builds": {
-        "dusk-helm": null
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
       }
     },
-    "public/step6-phone-picks.webp": {
-      "sha256": "0dea59817e9582e2daee0e689ad0e2b39bbbdc3fbe167bb03bee7096fcdcf00a",
+    "public/home/river-800.webp": {
+      "sha256": "dafa9a60790528d539a022ea52698c9185dcfb3bfb125b6760a449f58e72a444",
       "historical": ["dusk-helm"],
       "builds": {
-        "dusk-helm": null
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
+      }
+    },
+    "public/home/screen-laptop-1100.webp": {
+      "sha256": "75f96a23735080eca8f3468e4b902bc222fad5fc2e61903d162a001007d31f7d",
+      "historical": ["dusk-helm"],
+      "builds": {
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
+      }
+    },
+    "public/home/screen-laptop-640.webp": {
+      "sha256": "5f801752722fc650866464c33af03808933bcef6f6e5345aff97a0d0cadeb072",
+      "historical": ["dusk-helm"],
+      "builds": {
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
+      }
+    },
+    "public/home/screen-phone-180.webp": {
+      "sha256": "c9baf51602bed9b5abfffc7559bd7a8ed408186d589ec0f814ec878effe934c3",
+      "historical": ["dusk-helm"],
+      "builds": {
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
+      }
+    },
+    "public/home/screen-phone-320.webp": {
+      "sha256": "171cd4f3251a28333358300b6315ebf086d98434e91a5b444a9f18cdc9cfcfaa",
+      "historical": ["dusk-helm"],
+      "builds": {
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
+      }
+    },
+    "public/home/screen-tablet-320.webp": {
+      "sha256": "be96943a8df2f6bb86c77570fa1b851dc7ce81d197e8550a6ec181113f175edc",
+      "historical": ["dusk-helm"],
+      "builds": {
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
+      }
+    },
+    "public/home/screen-tablet-440.webp": {
+      "sha256": "244a040825e56cf1dbd69542bf5337893cd7411997754534515921f4b5b2e298",
+      "historical": ["dusk-helm"],
+      "builds": {
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
+      }
+    },
+    "public/home/screen-wide-440.webp": {
+      "sha256": "d40d5e3d441970e4b012ae436fcad6edb40edf8782d20e5b6a32dce7feda7eeb",
+      "historical": ["dusk-helm"],
+      "builds": {
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
+      }
+    },
+    "public/home/screen-wide-640.webp": {
+      "sha256": "ee879fd886b2d22fa16f198993a975d95b4457885f159c9c5258ae837eaea473",
+      "historical": ["dusk-helm"],
+      "builds": {
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
       }
     }
   },
@@ -165,15 +229,16 @@
     "public/factory/assets/kk-sword_a.webp",
     "public/factory/assets/kk-tower.webp",
     "public/factory/assets/px-demon.png",
-    "public/factory/assets/px-ghost.png",
     "public/factory/assets/px-knight.png",
     "public/factory/assets/px-wizard.png",
-    "public/factory/canvas/catalogue-audio.webp",
-    "public/factory/canvas/catalogue-desktop.webp",
-    "public/factory/canvas/catalogue-model.webp",
-    "public/factory/canvas/controller.svg",
     "public/hero/logo.webp",
     "public/hero/poster-landscape.webp",
-    "public/hero/poster-portrait.webp"
+    "public/hero/poster-portrait.webp",
+    "public/home/catalogue-1320.webp",
+    "public/home/catalogue-2000.webp",
+    "public/home/catalogue-720.webp",
+    "public/home/talk-320.webp",
+    "public/home/talk-640.webp",
+    "public/home/talk-816.webp"
   ]
 }

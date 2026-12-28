@@ -1,8 +1,8 @@
-import { Link, Navigate, useLocation, useParams } from 'react-router';
+import { Navigate, useLocation, useParams } from 'react-router';
 
 import { usePlayLink, playLinkDenial, playTarget, type PlayLinkDenial } from './api';
 import { ApiError } from '../../lib/api/client';
-import '../games/games.css';
+import { DeadEnd } from './DeadEnd';
 
 // A shared `/play/<ref>` link. A signed-out visitor is sent to sign-in first and comes back here, so a share works for
 // someone opening it cold (#513).
@@ -27,11 +27,5 @@ const COPY: Record<PlayLinkDenial, string> = {
 };
 
 export function PlayLinkMessage({ denial }: { denial: PlayLinkDenial }) {
-  return (
-    <div className="games-screen">
-      <p className="games-status" role="status">
-        {COPY[denial]} <Link to="/all">Your games</Link>
-      </p>
-    </div>
-  );
+  return <DeadEnd>{COPY[denial]}</DeadEnd>;
 }

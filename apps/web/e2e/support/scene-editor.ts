@@ -78,7 +78,10 @@ async function sceneRoutes(models: readonly string[]) {
       headers: { ...asUser(ids.creator), 'content-type': 'application/json' },
       ...(body ? { body } : {}),
     });
-    return { status: response.status, body: (await response.text()).replaceAll(ids.game, 'game') };
+    const headers = Object.fromEntries(response.headers);
+    /* One account signs every answer: these routes' creator is the `u1` of the other mocks (mock-game-api.ts). */
+    if (headers['x-ogm-user-id']) headers['x-ogm-user-id'] = 'u1';
+    return { status: response.status, headers, body: (await response.text()).replaceAll(ids.game, 'game') };
   };
 }
 
@@ -151,6 +154,7 @@ export async function openNewScene(page: Page, models: readonly string[], manife
   await expect(canvas).toHaveAttribute('data-view', /./u);
   await button('Floors & walls').click();
   return {
+    call,
     /** The middle of a cell on the page, of 128 by 64 pixels of the map. A phone shows those around 8, 8. */
     async cell(x: number, y: number): Promise<Point> {
       const view = (await canvas.getAttribute('data-view'))!.split(' ').map(Number);

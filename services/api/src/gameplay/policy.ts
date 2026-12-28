@@ -42,9 +42,11 @@ export function isGameplayRequest(c: Context<ApiBindings>): boolean {
   }
 }
 
+export function allowsMeteredDispatch(c: Context<ApiBindings>): boolean {
+  return !isGameplayRequest(c) || paidApisDuringGameplay(c.get('deps').db);
+}
+
 // The metered-service boundary: every route that can dispatch to a paid provider calls this before it dispatches.
 export function requireMeteredDispatch(c: Context<ApiBindings>): void {
-  if (isGameplayRequest(c) && !paidApisDuringGameplay(c.get('deps').db)) {
-    throw new HttpError(403, 'paid_apis_off_during_gameplay');
-  }
+  if (!allowsMeteredDispatch(c)) throw new HttpError(403, 'paid_apis_off_during_gameplay');
 }

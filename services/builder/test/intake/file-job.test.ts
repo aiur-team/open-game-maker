@@ -233,10 +233,10 @@ describe('fileJob', () => {
     const running = await input.fleet.ensureDaemon();
     input.fleet.ensureDaemon.mockResolvedValue({ ...running, labelPrefix: 'game' });
     try {
-      await expect(input.intake.fileJob('j_1')).resolves.toEqual({
-        failed: 'preflight',
-        reasons: ['standalone daemon tracker label prefix must not be game'],
-      });
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ deferred: 'capacity' });
+      expect(input.alerts).toEqual([
+        expect.objectContaining({ reasons: ['standalone daemon tracker label prefix must not be game'] }),
+      ]);
       expect(input.issues.create).not.toHaveBeenCalled();
       expect(input.aiur.setSpendCap).not.toHaveBeenCalled();
       expect(input.aiur.refresh).not.toHaveBeenCalled();
@@ -954,23 +954,21 @@ describe('fileJob', () => {
     close(input);
   });
 
-  it('marks a stopped preflight failed with its reasons and files nothing', async () => {
+  it('keeps a request queued while no worker can take it, alerts once, and files it by itself later', async () => {
     const input = harness();
-    input.fleet.ensureDaemon.mockResolvedValueOnce({
-      status: 'stopped',
-      reasons: ['config drift: tracker.github.allowed_users'],
-    });
-    await expect(input.intake.fileJob('j_1')).resolves.toEqual({
-      failed: 'preflight',
-      reasons: ['config drift: tracker.github.allowed_users'],
-    });
-    const row = input.db.select().from(schema.jobs).get();
-    expect(row).toMatchObject({ state: 'failed', failureReasons: '["preflight_studio_not_ready"]' });
-    expect(input.failJob).toHaveBeenCalledWith('j_1');
+    const stopped = { status: 'stopped' as const, reasons: ['config drift: tracker.github.allowed_users'] };
+    input.fleet.ensureDaemon.mockResolvedValueOnce(stopped).mockResolvedValueOnce(stopped);
+    await expect(input.intake.fileJob('j_1')).resolves.toEqual({ deferred: 'capacity' });
+    await expect(input.intake.fileJob('j_1')).resolves.toEqual({ deferred: 'capacity' });
+    const row = () => input.db.select().from(schema.jobs).get();
+    expect(row()).toMatchObject({ state: 'admitted', failureReasons: '["preflight_studio_not_ready"]' });
+    expect(input.failJob).not.toHaveBeenCalled();
     expect(input.issues.ensureLabel).not.toHaveBeenCalled();
     expect(input.alerts).toEqual([
       expect.objectContaining({ code: 'preflight_failed', reasons: ['config drift: tracker.github.allowed_users'] }),
     ]);
+    await expect(input.intake.fileJob('j_1')).resolves.toMatchObject({ filed: true });
+    expect(row()).toMatchObject({ state: 'filed', failureReasons: null });
     close(input);
   });
 

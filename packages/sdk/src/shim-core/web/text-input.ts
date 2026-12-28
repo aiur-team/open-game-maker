@@ -1,3 +1,4 @@
+import type { HostApi, TextEntryOptions } from '@ogm/contracts';
 import type { ExternalTextInputRequest } from '@ogm/contracts/external-game';
 
 type TextKey = 'Enter' | 'Backspace';
@@ -258,6 +259,7 @@ export function createTextInput(
   touch?.addEventListener?.('change', sync);
   const stopKeyboard = canvas && listenToKeyboard(page, canvas, sink, () => (paused ? undefined : !!requested));
   return {
+    touchscreen: () => Boolean(touch?.matches),
     // Keep the input low in the viewport even when the requested game rect is high.
     request(rect: ExternalTextInputRequest['rect']) {
       requested = rect;
@@ -277,5 +279,49 @@ export function createTextInput(
       touch?.removeEventListener?.('change', sync);
       sync();
     },
+  };
+}
+
+/**
+ * The host's own entry for a field the game declared: it types the name and ends it with Enter, as a keyboard would.
+ * Cancelling leaves the game's field as it was. One entry is open at a time. Answers whether the host has an entry.
+ */
+export function askHostText(hostEntry: () => HostApi['textEntry'], sink: TextSink) {
+  let asking = false;
+  return (options: TextEntryOptions): boolean => {
+    if (asking) return true;
+    const entry = hostEntry();
+    if (!entry) return false;
+    asking = true;
+    void entry
+      .open(options)
+      .then((value) => {
+        if (value === null) return;
+        // The game never said what its field holds, and the answer takes its place.
+        for (let left = options.maxLength; left > 0; left--) sink.tapKey('Backspace');
+        sink.text(value);
+        sink.tapKey('Enter');
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        asking = false;
+      });
+    return true;
+  };
+}
+
+/**
+ * Takes a game's text requests. A declared field goes to the host's entry on a touchscreen, as the frame gets no tap
+ * there (#4014), and with a controller, which has no letters of its own. Every other field gets the input in the frame.
+ */
+export function answerTextRequests(
+  textInput: ReturnType<typeof createTextInput>,
+  hostEntry: () => HostApi['textEntry'],
+  sink: TextSink,
+) {
+  const ask = askHostText(hostEntry, sink);
+  return ({ enabled, rect, options }: ExternalTextInputRequest, usesPad: boolean): void => {
+    if (!enabled) textInput.release();
+    else if (!options || !(textInput.touchscreen() || usesPad) || !ask(options)) textInput.request(rect);
   };
 }

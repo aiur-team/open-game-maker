@@ -1,6 +1,6 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import {
   GlassButton,
@@ -22,18 +22,20 @@ import { ActivityTool } from './ActivityTool';
 import { useActivity } from './useActivity';
 import { ForksTool } from './ForksTool';
 import { VersionsTool } from './VersionsTool';
+import { VersionsWindow } from './VersionsWindow';
 import { PreviewsTool } from './PreviewsFold';
 import { usePreviews } from '../../../routes/review/PreviewReviews';
 import './access-tool.css';
 import './menu-family.css';
 
-export type ToolName = 'activity' | 'versions' | 'forks' | 'access' | 'settings' | 'download' | 'source';
+export type ToolName = 'activity' | 'versions' | 'forks' | 'access' | 'assets' | 'settings' | 'download' | 'source';
 
 export type ToolGame = {
   id: string;
   ownerId: string;
   version?: string;
   canManageAccess?: boolean;
+  canEdit?: boolean;
 };
 
 const TOOLS: Record<ToolName, { label: string; icon: string; color: string }> = {
@@ -41,6 +43,7 @@ const TOOLS: Record<ToolName, { label: string; icon: string; color: string }> = 
   versions: { label: 'Versions', icon: 'versions', color: 'var(--green-b)' },
   forks: { label: 'Forks', icon: 'fork', color: 'var(--orange-b)' },
   access: { label: 'Access', icon: 'person', color: 'var(--blue-b)' },
+  assets: { label: 'Assets', icon: 'assets', color: 'var(--yellow-b)' },
   settings: { label: 'Settings', icon: 'settings', color: 'var(--yellow-b)' },
   download: { label: 'Download', icon: 'download', color: 'var(--green-b)' },
   source: { label: 'Source & updates', icon: 'fork', color: 'var(--blue-b)' },
@@ -57,12 +60,15 @@ export const gameAccessKey = (gameId: string) => ['game-access', gameId] as cons
 const useAccess = (gameId: string, enabled: boolean) =>
   useQuery({
     queryKey: gameAccessKey(gameId),
-    queryFn: () => api<{ users: User[] }>(accessPath(gameId)),
+    queryFn: () => api<{ users: User[]; invited?: string[] }>(accessPath(gameId)),
     retry: false,
     enabled,
   });
 
-/** Activity, Versions, Forks, Access and (where the caller has them) Settings, as tiles with their current state. */
+/**
+ * Activity, Versions, Forks, Access, Assets and (where the caller has them) Settings, as tiles with their current state.
+ * Assets is a page of its own: its Back returns here and opens this grid again.
+ */
 export function GameToolTiles({
   game,
   tools,
@@ -72,6 +78,13 @@ export function GameToolTiles({
   tools: readonly ToolName[];
   onOpen(tool: ToolName): void;
 }) {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const openAssets = () => {
+    // The editor stays loaded behind the page while its own search stays on the address.
+    const gameSearch = pathname.startsWith('/g/') ? search : '';
+    navigate(`/g/${encodeURIComponent(game.id)}/assets${gameSearch}`, { state: { from: `${pathname}${search}` } });
+  };
   const activity = useActivity(game.id, tools.includes('activity'));
   const access = useAccess(game.id, game.canManageAccess === true);
   const working = activity.rows.filter((row) => row.state === 'work').length;
@@ -84,7 +97,12 @@ export function GameToolTiles({
   return (
     <div className="mf-tiles">
       {tools.map((tool) => (
-        <GlassMenuItem key={tool} className="mf-tile" onClick={() => onOpen(tool)}>
+        <GlassMenuItem
+          key={tool}
+          data-menu-tool={tool}
+          className="mf-tile"
+          onClick={() => (tool === 'assets' ? openAssets() : onOpen(tool))}
+        >
           <span className="mf-tint" style={{ '--k': TOOLS[tool].color } as React.CSSProperties}>
             <Icon name={TOOLS[tool].icon} />
           </span>
@@ -101,9 +119,9 @@ export function GameToolTiles({
 export const toolLabel = (tool: ToolName) => TOOLS[tool].label;
 
 const ACCESS = [
-  { value: 'hide', icon: 'eyeOff', label: 'Hide' },
-  { value: 'play', icon: 'play', label: 'Play' },
-  { value: 'edit', icon: 'edit', label: 'Edit' },
+  { value: 'hide', label: 'Hide' },
+  { value: 'play', label: 'Play' },
+  { value: 'edit', label: 'Edit' },
 ] as const;
 const ROLE_LABELS: Record<User['role'], string> = { admin: 'Admin', maker: 'Maker', player: 'Player' };
 
@@ -119,6 +137,7 @@ function InviteByEmail({ gameId }: { gameId: string }) {
     onSuccess: () => {
       setOpen(false);
       void queryClient.invalidateQueries({ queryKey: adminKeys.invites() });
+      void queryClient.invalidateQueries({ queryKey: gameAccessKey(gameId) });
     },
   });
 
@@ -189,6 +208,8 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
   const owner = people.find((user) => user.userId === ownerId);
   const members = people.filter((user) => user.userId !== null && user.userId !== ownerId);
   const invited = people.filter((user) => user.userId === null);
+  /* Their email waits unopened: nobody has an account or access to change yet (#3967). */
+  const unopened = users.data?.invited ?? [];
 
   function accessRow(user: User) {
     const name = user.name || user.email;
@@ -199,20 +220,23 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
         role={user.userId === null ? 'invited' : user.role}
         detail={ROLE_LABELS[user.role]}
         action={
-          <div className="mf-seg">
-            <GlassSegmented
-              label={`${name} access`}
-              value={user.access}
-              disabled={pending}
-              options={ACCESS.map((option) => ({
-                value: option.value,
-                label: <Icon name={option.icon} />,
-                ariaLabel: option.label,
-                disabled: option.value === 'edit' && user.role === 'player',
-              }))}
-              onValueChange={(access) => update.mutate({ email: user.email, access: access as User['access'] })}
-            />
-          </div>
+          /* An administrator has every right on every game: there is nothing to set. */
+          user.role === 'admin' ? undefined : (
+            <div className="mf-seg">
+              <GlassSegmented
+                label={`${name} access`}
+                tone="info"
+                variant="flat"
+                value={user.access}
+                disabled={pending}
+                options={ACCESS.map((option) => ({
+                  ...option,
+                  disabled: option.value === 'edit' && user.role === 'player',
+                }))}
+                onValueChange={(access) => update.mutate({ email: user.email, access: access as User['access'] })}
+              />
+            </div>
+          )
         }
       />
     );
@@ -236,12 +260,17 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
           <GlassUserList label="Users">{members.map(accessRow)}</GlassUserList>
         </section>
       ) : null}
-      {invited.length > 0 ? (
+      {invited.length + unopened.length > 0 ? (
         <section>
           <div className="mf-access-section">
-            Invited <GlassTag>{invited.length}</GlassTag>
+            Invited <GlassTag>{invited.length + unopened.length}</GlassTag>
           </div>
-          <GlassUserList label="Invited">{invited.map(accessRow)}</GlassUserList>
+          <GlassUserList label="Invited">
+            {invited.map(accessRow)}
+            {unopened.map((email) => (
+              <GlassUserRow key={email} name={email} role="invited" detail="Invited · Player" />
+            ))}
+          </GlassUserList>
         </section>
       ) : null}
       {users.isSuccess ? <InviteByEmail key={gameId} gameId={gameId} /> : null}
@@ -276,7 +305,10 @@ export function GameTool({
   return <>{settings}</>;
 }
 
-/** The cog's expansion under a selected game: tiles, then the opened tool with Back, all in place. */
+/**
+ * The cog's expansion under a selected game: tiles, then the opened tool with Back in place. Versions opens in a window
+ * over the list (#3956).
+ */
 export function CogTools({
   game,
   onEscape,
@@ -301,7 +333,7 @@ export function CogTools({
       api<{ imported: boolean }>(`/games/${encodeURIComponent(game.id)}/external-source`, {
         expectedUserId: session?.user.id,
       }),
-    enabled: managementTools && game.canManageAccess === true && game.ownerId === session?.user.id,
+    enabled: managementTools && game.canManageAccess === true,
     retry: false,
   });
   const root = useRef<HTMLDivElement>(null);
@@ -313,13 +345,28 @@ export function CogTools({
       ? [...(playerPreviews > 0 ? (['versions'] as const) : []), 'forks']
       : [];
   if (managementTools && game.canManageAccess) tools.push('access');
+  if (game.canEdit) tools.push('assets');
   if (settings) tools.push('settings');
   if (onDownload) tools.push('download');
   if (managementTools && game.canManageAccess && (source.isError || (source.isSuccess && source.data.imported)))
     tools.push('source');
   const activeTool = tool && tools.includes(tool) ? tool : undefined;
+  const windowWasOpen = useRef(false);
   useEffect(() => {
     if (tool && !activeTool) setTool(undefined);
+    /* The window lies over the list, so neither opening nor closing it scrolls the page. */
+    if (activeTool === 'versions') {
+      windowWasOpen.current = true;
+      return;
+    }
+    if (windowWasOpen.current) {
+      windowWasOpen.current = false;
+      const tile = root.current?.querySelector<HTMLElement>('[data-menu-tool="versions"]');
+      if (tile) {
+        tile.focus({ preventScroll: true });
+        return;
+      }
+    }
     if (activeTool !== 'forks') root.current?.querySelector('button')?.focus({ preventScroll: true });
     root.current?.scrollIntoView?.({ block: 'nearest' });
   }, [tool, activeTool]);
@@ -336,7 +383,7 @@ export function CogTools({
         else onEscape();
       }}
     >
-      {activeTool ? (
+      {activeTool && activeTool !== 'versions' ? (
         <>
           <div className="mf-tool-head">
             <GlassOrb size="sm" aria-label="Back" onClick={() => setTool(undefined)}>
@@ -365,6 +412,11 @@ export function CogTools({
           }
         />
       )}
+      {activeTool === 'versions' ? (
+        <VersionsWindow onClose={() => setTool(undefined)}>
+          <GameTool tool="versions" game={game} previewsOnly={!managementTools} onNavigate={() => setTool(undefined)} />
+        </VersionsWindow>
+      ) : null}
     </div>
   );
 }

@@ -239,6 +239,7 @@ it('publishes a bound standalone build from its trusted offline cache and indepe
         OGM_QA_GM: 'true',
         OGM_QA_GAME_BOOT: 'true',
         OGM_QA_GAME_PLAY: 'true',
+        OGM_QA_BLOBS_ONLINE: 'true',
         OGM_QA_GAME_HEALTH_QUEUE: 'true',
       },
     };

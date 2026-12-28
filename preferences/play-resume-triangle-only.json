@@ -1,0 +1,23 @@
+{
+  "id": "play-resume-triangle-only",
+  "date": "2026-12-24",
+  "quote": "i already asked for this a while back but anywhere there is a Play or Resume button, use triangle instead of the word, across all menus",
+  "source": "https://github.com/aiur-team/open-game-maker/issues/4101",
+  "scope": "role:ui",
+  "topic": "ui-library-only.play-button",
+  "value": "triangle-only-never-the-word",
+  "owner_ticket": 4101,
+  "compatible_with": [
+    "ui-library-only",
+    "canvas-library-parity",
+    "circle-button-icon-centring",
+    "approved-design-parity",
+    "edit-pencil-weight"
+  ],
+  "check": {
+    "kind": "review-only",
+    "reason": "The UI library gate (apps/web/tools/ui-lint.mjs, rule play-word) fails a button whose visible label is just Play or Resume; the word stays as the aria-label. Buttons that need another word (Play as guest, Watch trailer, Replay, Play again, Rematch) are not Play buttons. The yellow Edit circle of the superseded entry still stands."
+  },
+  "status": "active",
+  "supersedes": ["play-pill-yellow-edit"]
+}

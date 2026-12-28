@@ -1,0 +1,10 @@
+{
+  "0d5eaafa-dcd2-4b92-bc25-5eec8d726be9": {
+    "title": "OGM app: full UX",
+    "url": "https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr",
+    "canvas": "docs/design/ux-canvas",
+    "skip": ["project/prod/"],
+    "version": "1797339637-e9db"
+  },
+  "7ffdb532-d542-43de-a06b-1e93ce636884": { "title": "Review page", "design": false }
+}

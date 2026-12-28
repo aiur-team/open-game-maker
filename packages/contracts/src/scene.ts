@@ -155,7 +155,12 @@ export const SceneEntrySchema = SceneRefSchema.extend({ fields });
 export type SceneEntry = z.infer<typeof SceneEntrySchema>;
 
 /** A scene the editor opens in the running game, or with `try` starts a run that holds it. */
-export const SceneOpeningSchema = SceneHeadSchema.extend({ fields, try: z.literal(true).optional() });
+export const SceneOpeningSchema = SceneHeadSchema.extend({
+  fields,
+  try: z.literal(true).optional(),
+  /** With `try`: the cell the player starts at. Only for a build that lists `scene.from`. */
+  from: z.strictObject({ x: z.number().finite(), y: z.number().finite() }).optional(),
+});
 export type SceneOpening = z.infer<typeof SceneOpeningSchema>;
 
 /** The scene heads a game explicitly includes in a published build for players. */

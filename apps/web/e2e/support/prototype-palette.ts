@@ -95,7 +95,7 @@ export const prototypePaletteNormalizationCss = `
     color: var(--ink) !important;
     box-shadow: 0 4px 0 rgba(58, 42, 32, 0.25) !important;
   }
-  .editor-tools button[aria-pressed='true'], .choice-segment button[aria-pressed='true'] {
+  .choice-segment button[aria-pressed='true'] {
     background: #9fd3f2 !important;
     color: var(--ink) !important;
   }

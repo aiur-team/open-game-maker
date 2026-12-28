@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
-import { catalogRoot, mandatoryFor, readCatalog, rolesFor } from '../../skills/catalog.js';
+import { layeredCatalog, mandatoryFor, rolesFor } from '../../skills/catalog.js';
 
 export const command: GmCommand = {
   name: 'skills show',
@@ -12,7 +12,7 @@ export const command: GmCommand = {
   async run(ctx, args) {
     if (args.length !== 1) throw new UsageError('gm skills show takes one skill name', 'gm help skills show');
     const name = args[0]!;
-    const entry = readCatalog(catalogRoot(ctx.cwd, ctx.skillsDir)).find((candidate) => candidate.name === name);
+    const entry = layeredCatalog(ctx).find((candidate) => candidate.name === name);
     if (!entry) throw new UsageError(`no skill named ${name}`, `gm skills search ${name}`);
     const roles = mandatoryFor(rolesFor(ctx.cwd, ctx.skillsDir), name);
     const text = readFileSync(entry.file, 'utf8');

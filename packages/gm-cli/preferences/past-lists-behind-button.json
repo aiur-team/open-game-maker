@@ -1,0 +1,15 @@
+{
+  "id": "past-lists-behind-button",
+  "date": "2026-12-22",
+  "quote": "Keep only the active requests and the active test tasks open, but give the user a button. Maybe it makes sense underneath the requests and tasks list. I'm not sure. Use your judgment, but give them a button so that they can expand the list to include finished tasks. That way, we can just keep only the active ones open so that there's room for them on screen.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2956#issuecomment-7933650007",
+  "scope": "role:ui",
+  "topic": "past-lists-behind-button",
+  "value": "only-active-requests-and-tasks-open-finished-behind-a-past-button",
+  "owner_ticket": 2956,
+  "check": {
+    "kind": "review-only",
+    "reason": "Component tests check that Past Requests and Past Tasks start closed and open under the active list; review that every new request or task list uses the shared GlassTaskSection."
+  },
+  "status": "active"
+}

@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render as renderUi, screen, waitFor } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
@@ -8,6 +8,7 @@ import { ApiError, type ApiInit } from '../../lib/api/client';
 import { queryClient } from '../../app/query';
 import { agentsStartText } from '../energy/LimitReached';
 import { resetChatAssetDrafts } from './asset-draft';
+import type { ComposerAssetDrawer } from './ComposerAssetDrawer';
 import { GameConversation } from './GameConversation';
 import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { enterComposerText } from './composer.testing';
@@ -19,8 +20,9 @@ vi.mock('../../lib/api/client', async (importOriginal) => ({
   api,
 }));
 vi.mock('./ComposerAssetDrawer', () => ({
-  ComposerAssetDrawer: ({ onAttach }: { onAttach(items: { id: string; name: string }[]): void }) => (
-    <button onClick={() => onAttach([{ id: 't1:ssi/pine@1.0', name: 'Pine' }])}>Pick Pine</button>
+  // It needs the game, or the thumbs that are given there would not be saved with it.
+  ComposerAssetDrawer: ({ game, onAttach }: ComponentProps<typeof ComposerAssetDrawer>) => (
+    <button onClick={() => onAttach([{ id: 't1:ssi/pine@1.0', name: 'Pine' }])}>Pick Pine for {game?.id}</button>
   ),
 }));
 
@@ -55,7 +57,7 @@ const answer: GameConversationTurn = {
 
 function tagPine(composer: ComposerElement) {
   fireEvent.click(composer.shadowRoot!.querySelector('[part="attach"]')!);
-  fireEvent.click(screen.getByRole('button', { name: 'Pick Pine' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Pick Pine for g_1' }));
   expect(screen.getByLabelText('Tagged assets')).toHaveTextContent('Pine');
 }
 

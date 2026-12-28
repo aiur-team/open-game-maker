@@ -1,6 +1,6 @@
 import { apiUrl } from '../../lib/api/origin';
 import { Outbox, SaveClient } from '@gm/sdk/saves';
-import { isSaveBytes, savesPath, type SaveData, type SaveListQuery, type SaveSlot } from '@ogm/contracts/browser';
+import { isSaveBytes, type SaveData, type SaveListQuery, type SaveSlot } from '@ogm/contracts/browser';
 
 import {
   getOptionalSaves,
@@ -12,6 +12,7 @@ import {
   type SaveContext,
 } from '../../features/editor/api';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
+import { UnreadableSave } from '../../features/editor/save-api';
 import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
 import {
@@ -20,25 +21,24 @@ import {
   boundedRead,
   IMPORTED_SAVE_READ_TIMEOUT_MS,
   listImportedSaveSlots,
+  olderFormatRevision,
+  readCloudRevision,
   readImportedCloudRevision,
+  saveOrder,
   type SaveManifest,
 } from './save-read';
+import { inUse, leasedFetch, onDeviceUse, SAVE_ELSEWHERE } from './save-lease';
 import { PlayerSaveRecovery, type SaveRecoveryApi } from './save-recovery';
 
 export { assertImportedSaveCompatible, assertRecoverableSave } from './save-read';
 
-type SaveOrder = { stream: string; sequence: number };
 export type SaveWriteOrdering = Pick<
   PlayerSaves,
   'writeGeneration' | 'waitForCheckpoint' | 'isSuperseded' | 'registerFrame' | 'writeForFrame'
 >;
 
-function saveOrder(save: SaveData<unknown>): SaveOrder | undefined {
-  const order = (save as SaveData<unknown> & { _ogmOrder?: SaveOrder })._ogmOrder;
-  return order && typeof order.stream === 'string' && Number.isSafeInteger(order.sequence) && order.sequence > 0
-    ? order
-    : undefined;
-}
+/** Said at every start and failed upload until the player chooses. */
+export const SAVE_CONFLICT = 'Device and cloud saves differ. Choose one: Menu > More > Saves';
 
 /** The player's account-bound outbox. Each upload reacquires the ordinary play lease before replay. */
 export class PlayerSaves {
@@ -57,7 +57,12 @@ export class PlayerSaves {
   private durableFrameRank = 0;
   private checkpointBarrier: Promise<void> = Promise.resolve();
   private notifiedOffline = false;
+  private notifiedElsewhere = false;
+  private stopWatchingUse?: () => void;
   private manifest?: SaveManifest;
+  private keepsCopies = false;
+  /** Start over from an older imported format: the revision the next save replaces, as a migration. */
+  private replaces?: number;
   private releaseId?: string;
   private readonly cloudHeads = new Map<SaveSlotId, number>();
   private readonly prepared = new Map<SaveSlotId, { save: SaveData<unknown>; revision?: number; local: boolean }>();
@@ -80,19 +85,31 @@ export class PlayerSaves {
         return recovery ? listImportedSaveSlots(this.scope, query) : this.cloudList(query);
       },
       readCloud: (revision) => readImportedCloudRevision(this.scope, this.requireRecoveryManifest(), revision),
+      replaceCloud: () =>
+        this.manifest?.importedSave
+          ? undefined
+          : { read: (revision) => readCloudRevision(this.scope, revision), write: this.replaceCloud },
     });
   }
 
+  /** Imported games always offer their copies. Others do while two saves need a choice or a copy of one is kept. */
   get recovery(): SaveRecoveryApi | undefined {
-    return this.manifest?.importedSave === undefined ? undefined : this.recoveryState;
+    return this.manifest && (this.manifest.importedSave || this.keepsCopies) ? this.recoveryState : undefined;
   }
+
+  private readonly replaceCloud = (save: SaveData<unknown>, headRevision: number) =>
+    this.write(this.scope.gameId, 'auto', save, headRevision, {
+      branch: this.scope.branch,
+      buildId: this.scope.buildId,
+      releaseId: this.releaseId,
+    });
 
   resetRecoverySession(): void {
     this.recoveryState.resetSession();
   }
 
   private requireRecoveryManifest(): SaveManifest {
-    if (this.closed || this.suspended || !this.manifest?.importedSave) throw new Error('save recovery unavailable');
+    if (this.closed || this.suspended || !this.manifest) throw new Error('save recovery unavailable');
     return this.manifest;
   }
 
@@ -111,37 +128,25 @@ export class PlayerSaves {
         branchId: this.scope.branch,
         buildId: this.scope.buildId,
         outbox,
-        fetch: this.fetchWithLease,
+        fetch: leasedFetch(this.scope, () => {
+          if (!this.notifiedElsewhere) pushToast(SAVE_ELSEWHERE);
+          this.notifiedElsewhere = true;
+        }),
         onState: (_slot, state) => {
           if (state === 'queued' && !this.notifiedOffline) {
             this.notifiedOffline = true;
             pushToast('Saved on this device; waiting to sync');
           } else if (state === 'saved_cloud') this.notifiedOffline = false;
           else if (state === 'quota') pushToast('Save storage is full');
-          else if (state === 'conflict') pushToast('A local save conflicts with the cloud copy');
+          else if (state === 'conflict') {
+            this.keepsCopies = true;
+            pushToast(SAVE_CONFLICT);
+          }
         },
       });
     });
     return this.clientPromise;
   }
-
-  private readonly fetchWithLease: typeof globalThis.fetch = async (path, init) => {
-    if (init?.method === 'PUT') {
-      const headers = new Headers(init.headers);
-      const key = headers.get('idempotency-key') ?? '';
-      const deviceId = key.slice(0, key.lastIndexOf(':'));
-      const lease = await fetch(apiUrl(`/api/v1${savesPath(this.scope.gameId)}/lease`), {
-        method: 'POST',
-        credentials: 'include',
-        signal: init.signal,
-        headers: { 'content-type': 'application/json', 'x-save-user': this.scope.userId },
-        body: JSON.stringify({ deviceId, tabId }),
-      });
-      if (lease.status === 409) return new Response(lease.body, { status: 423, headers: lease.headers });
-      if (!lease.ok) return lease;
-    }
-    return fetch(path, { ...init, credentials: 'include' });
-  };
 
   async start(): Promise<void> {
     if (this.closed) throw new Error('save client closed');
@@ -150,15 +155,35 @@ export class PlayerSaves {
     const client = await this.client();
     if (this.closed || this.suspended || activation !== this.activation) return;
     client.resume();
-    void client.lease(false).catch(() => undefined);
+    // The device the player opens, or comes back to, takes the save lease over from one left open elsewhere.
+    void client.lease(inUse()).catch(() => undefined);
+    this.stopWatchingUse ??= onDeviceUse(this.takeOver);
     await client.start();
   }
 
+  private readonly takeOver = () => {
+    if (this.closed || this.suspended) return;
+    void this.clientPromise?.then((client) => client.lease(true)).catch(() => undefined);
+  };
+
   async local(slotId: SaveSlotId) {
-    const local = await (await this.client()).loadLocal(slotId, undefined, false);
+    const client = await this.client();
+    const local = await client.loadLocal(slotId, undefined, false);
+    if (!this.manifest?.importedSave && (await client.recoveryCopies('auto')).length > 0) this.keepsCopies = true;
     if (local) this.prepared.set(slotId, { save: local.save, revision: local.headRevision, local: true });
     else this.prepared.delete(slotId);
     return local;
+  }
+
+  /** Start over: the server keeps the unreadable cloud save for good first; an unsynced one stays on this device. */
+  async keepUnreadable(revision?: number): Promise<void> {
+    const prepared = revision === undefined ? this.prepared.get('auto') : undefined;
+    this.prepared.delete('auto');
+    const client = await this.client();
+    await client.keepRevision('auto', revision ?? prepared?.revision ?? this.cloudHeads.get('auto'));
+    if (prepared?.local) await client.keepRecoveryCopy('auto', prepared.save);
+    this.replaces = await olderFormatRevision(prepared, this.manifest?.importedSave);
+    this.keepsCopies ||= prepared?.local === true;
   }
 
   async adoptEmpty(slotId: SaveSlotId): Promise<void> {
@@ -274,7 +299,7 @@ export class PlayerSaves {
         revision = result.revision;
         cloudFetched = true;
       } catch (error) {
-        if (!local || (error instanceof ApiError && error.status < 500)) throw error;
+        if (!local || error instanceof UnreadableSave || (error instanceof ApiError && error.status < 500)) throw error;
         save = local.save;
       }
     }
@@ -319,7 +344,9 @@ export class PlayerSaves {
         await localCheckpoint;
         return { state: 'saved_local' };
       }
-      const reason = saveReason(save);
+      const replaces = slotId === 'auto' ? this.replaces : undefined;
+      const reason = replaces === undefined ? saveReason(save) : 'migration';
+      const source = replaces ?? context.migratedFromRevision;
       const result = await (
         await this.client()
       ).put(
@@ -332,17 +359,14 @@ export class PlayerSaves {
           releaseId: context.releaseId ?? this.releaseId,
           ...(reason === 'hidden' ? { hidden: true } : {}),
           ...(isSaveBytes(save.data) ? { expectedCompatibility: this.manifest!.importedSave } : {}),
-          ...(reason === 'migration' && context.migratedFromRevision !== undefined
-            ? { migratedFromRevision: context.migratedFromRevision }
-            : {}),
+          ...(reason === 'migration' && source !== undefined ? { migratedFromRevision: source } : {}),
         },
       );
+      if (replaces !== undefined) this.replaces = undefined;
+      // `read_only` is not a failure: the save is queued on this device while another device holds the lease.
       if (
         !acceptDurableLocal &&
-        (result.state === 'conflict' ||
-          result.state === 'read_only' ||
-          result.state === 'quota' ||
-          result.state === 'invalid')
+        (result.state === 'conflict' || result.state === 'quota' || result.state === 'invalid')
       )
         throw new Error(`save ${result.state}`);
       return result;
@@ -465,6 +489,7 @@ export class PlayerSaves {
   dispose(): void {
     this.activation += 1;
     this.closed = true;
+    this.stopWatchingUse?.();
     queueMicrotask(() => this.closeIfIdle());
   }
 }

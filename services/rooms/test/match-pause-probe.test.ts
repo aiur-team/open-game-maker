@@ -45,4 +45,26 @@ describe('match pause probe', () => {
     expect(legacyPause).not.toHaveBeenCalled();
     expect(room.state.seats[1].connected).toBe(true);
   });
+
+  it('asks again after a late answer, so that the match stops close to where its games stand', async () => {
+    const room = await newRoom(harness.testServer, { protocol: 2, mode: 'per-seat', maxPlayers: 2, startLeadMs: 500 });
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    const phone = await connect(harness.testServer, room, 'p1', 'player');
+    owner.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '', 'epoch');
+    await sleep(600);
+    // Behind the pause card the games stand still from the first question on. The phone hangs for a moment, once.
+    let hangsMs = 1_200;
+    for (const page of [owner, phone]) {
+      page.onMessage('net.pause.probe', ({ epoch }: { epoch: string }) => {
+        const answer = () => page.send('net.pause.position', { epoch, tick: 30 });
+        if (page === owner || hangsMs === 0) return answer();
+        setTimeout(answer, hangsMs);
+        hangsMs = 0;
+      });
+    }
+    const prepared = owner.waitForMessage('net.pause.prepare', 4_000);
+    owner.send('match.pause.request', {});
+    expect((await prepared).tick).toBeLessThan(70);
+  });
 });

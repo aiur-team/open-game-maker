@@ -19,6 +19,10 @@
     "./live-files": {
       "types": "./dist/live-files.d.ts",
       "import": "./dist/live-files.js"
+    },
+    "./frame-files": {
+      "types": "./dist/frame-files.d.ts",
+      "import": "./dist/frame-files.js"
     }
   },
   "scripts": {

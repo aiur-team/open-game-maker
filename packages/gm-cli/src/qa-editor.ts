@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { compareWithBoard, openBoards, type Boards } from './qa-editor-boards.js';
 import { checkBack, checkChat, pickFromCatalogue } from './qa-editor-extras.js';
+import { checkPlay, PLAY } from './qa-editor-play.js';
 import {
   countRows,
   editorManifest,
@@ -74,6 +75,7 @@ async function walkSize(run: EditorRun, boards: Boards | undefined, only?: strin
   const asked = (label: string) => !only || label.toLowerCase().startsWith(only.toLowerCase());
   const places = all.filter(({ label }) => asked(label));
   const extras = Object.entries({
+    [PLAY]: () => checkPlay(run, manifest, all),
     Catalogue: () => pickFromCatalogue(run, all),
     Chat: () => checkChat(run),
     Back: () => checkBack(run),

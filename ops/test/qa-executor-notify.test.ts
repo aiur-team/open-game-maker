@@ -60,6 +60,28 @@ test('posts a unique notice with Aiur write headers and observes its row', async
   }
 });
 
+test('is unchecked when the aiur service is stopped, and fails when it refuses the notice', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ogm-notify-test-'));
+  const server = createServer((_req, res) => res.writeHead(500).end());
+  try {
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('no address');
+    writeFileSync(
+      join(dir, 'api.env'),
+      `AIUR_API_URL=http://127.0.0.1:${address.port}\nAIUR_API_TOKEN=test-token\nOGM_DATA_DIR=${dir}\n`,
+    );
+    assert.equal((await run(dir)).code, 1);
+    await new Promise((resolve) => server.close(resolve));
+    const stopped = await run(dir);
+    assert.equal(stopped.code, 3, stopped.output);
+    assert.match(stopped.output, /unchecked: the aiur service is not running/);
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('refuses a non-loopback daemon without exposing its token', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'ogm-notify-test-'));
   try {

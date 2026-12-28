@@ -191,6 +191,34 @@ describe('the review E2E checks what the creator sees', () => {
 });
 
 describe('opening the reviews list', () => {
+  it('opens a request into the shared inline card', async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    try {
+      await page.setContent(`<button aria-label="Menu">Menu</button>
+        <button aria-label="Requests, 1 open" hidden>Requests</button>
+        <div role="dialog" aria-label="Tasks" hidden>
+          <button class="task-open">Which castle?</button>
+          <article data-review-card hidden>Which castle?</article>
+        </div>
+        <script>
+          const menu = document.querySelector('[aria-label="Menu"]');
+          const entry = document.querySelector('[aria-label^="Requests,"]');
+          const list = document.querySelector('[aria-label="Tasks"]');
+          menu.addEventListener('click', () => { entry.hidden = false; });
+          entry.addEventListener('click', () => { list.hidden = false; });
+          list.querySelector('button').addEventListener('click', () => {
+            list.querySelector('button').hidden = true;
+            list.querySelector('article').hidden = false;
+          });
+        </script>`);
+      const card = await openReviewDeck(page, 5000, 'Which castle?');
+      expect(await card.getAttribute('data-review-card')).toBe('');
+    } finally {
+      await context.close();
+    }
+  });
+
   it('selects punctuated titles and counts only review items', async () => {
     const context = await browser.newContext();
     const page = await context.newPage();

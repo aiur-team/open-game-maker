@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { expect, it, vi } from 'vitest';
-import { makeDisplayImages } from '../../src/builds/display-images.js';
+import { ensureSocialImage, makeDisplayImages } from '../../src/builds/display-images.js';
 
 it('publishes sized and content-addressed images in all three formats', async () => {
   const root = await mkdtemp(join(tmpdir(), 'display-images-'));
@@ -77,6 +77,45 @@ it('never brings back a build that was removed while its pictures were being rea
     expect(existsSync(root)).toBe(false);
   } finally {
     vi.restoreAllMocks();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('cuts a 1200x630 JPEG social preview from thumbnail.png without stretching', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'display-social-'));
+  try {
+    await mkdir(join(root, 'media'));
+    // 1600x900 (16:9) with red top/bottom 100px bands and blue centre: a 1200x630 centre crop preserves aspect ratio
+    // and crops 30px from top and bottom (keeping 70px red top/bottom in 1600x900 space -> ~52px at 1200px wide),
+    // whereas a taller 1200x1200 square with a green middle stripe must keep its centre without squashing.
+    const band = Buffer.alloc(1600 * 900 * 3);
+    for (let y = 0; y < 900; y += 1) {
+      const topOrBottom = y < 30 || y >= 870;
+      for (let x = 0; x < 1600; x += 1) {
+        const offset = (y * 1600 + x) * 3;
+        band[offset] = topOrBottom ? 240 : 20;
+        band[offset + 1] = topOrBottom ? 20 : 120;
+        band[offset + 2] = topOrBottom ? 20 : 230;
+      }
+    }
+    await sharp(band, { raw: { width: 1600, height: 900, channels: 3 } })
+      .png()
+      .toFile(join(root, 'media', 'thumbnail.png'));
+
+    const images = await makeDisplayImages(root);
+    const social = images['media/thumbnail.png']?.social;
+    expect(social).toMatch(/^media\/ogm-variants\/[a-f0-9]{64}\.jpg$/u);
+    const bytes = await readFile(join(root, social!));
+    expect(social).toBe(`media/ogm-variants/${createHash('sha256').update(bytes).digest('hex')}.jpg`);
+    const meta = await sharp(bytes).metadata();
+    expect([meta.width, meta.height, meta.format]).toEqual([1200, 630, 'jpeg']);
+    // Top row of the cropped 1200x630 image must be blue (the 30px red top/bottom borders were cropped off, not squashed).
+    const { data } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
+    expect(data[0]!).toBeLessThan(60);
+    expect(data[2]!).toBeGreaterThan(180);
+    // ensureSocialImage returns the same content-addressed file for builds without a sidecar too.
+    expect(await ensureSocialImage(root)).toBe(social);
+  } finally {
     await rm(root, { recursive: true, force: true });
   }
 });

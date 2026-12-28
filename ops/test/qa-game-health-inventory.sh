@@ -66,6 +66,11 @@ assert.equal(row('bad-snapshot', true).build, null, 'the release gate requires a
 assert.equal(row('bad-snapshot', true).repairBuild, 'sold', 'a broken serving release retains its build for repair');
 assert.equal(healthRows(path, true, 'bad-snapshot', 'sold').rows[0].repairBuild, 'sold',
   'a targeted missing artifact is not treated as a superseded build');
+db.exec("alter table games add column test integer not null default 0; update games set test = 1 where id = 'private'");
+assert(!healthRows(path, false).rows.some(({ slug }) => slug === 'private'), 'a sweep skips a game marked test');
+assert(healthRows(path, false).rows.some(({ slug }) => slug === 'legacy'), 'a sweep keeps other private games');
+assert.equal(row('private').build, 'pnew', 'a game marked test can still be checked by name');
+db.exec('update games set test = 0');
 db.exec("update builds set artifact = 'missing' where id = 'pnew'");
 assert.equal(row('private').repairBuild, 'pnew', 'a private game reports its unavailable main build, not a stale release');
 db.exec("update builds set artifact = 'present' where id = 'pnew'");

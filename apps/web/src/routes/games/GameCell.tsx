@@ -8,6 +8,7 @@ import { GameTrailer } from './GameTrailer';
 import type { GameSummary } from './types';
 
 export const GameSpotlightActive = createContext(true);
+export const GameCoverFailed = createContext(false);
 
 // The cover stays mounted while its slot moves between the tile and the spotlight.
 export function GameCell({
@@ -16,6 +17,7 @@ export function GameCell({
   playTrailer = true,
   openId = null,
   eager = false,
+  spotlightHost = null,
   tile,
   spotlight,
 }: {
@@ -25,6 +27,8 @@ export function GameCell({
   /** The game that is open now, if any: a panel fading out waits for that game's art. */
   openId?: string | null;
   eager?: boolean;
+  /** In landscape, portals the fixed spotlight outside the scrolling rail so iOS Safari does not clip it. */
+  spotlightHost?: HTMLElement | null;
   tile: ReactNode;
   spotlight: ReactNode;
 }) {
@@ -33,9 +37,12 @@ export function GameCell({
     preloadDisplayImage(game.logoImage, game.logoUrl, '(max-width: 600px) 80vw, 560px');
   }
   const cell = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const lastSpotlight = useRef<ReactNode>(null);
   const [exiting, setExiting] = useState(false);
   const [coverReturning, setCoverReturning] = useState(false);
+  const [failedCover, setFailedCover] = useState<string | null>(null);
+  const coverFailed = Boolean(game.coverUrl && failedCover === game.coverUrl);
   const trailerActive = selected && playTrailer;
   const [showTrailer, setShowTrailer] = useState(trailerActive);
   const wasSelected = useRef(selected);
@@ -47,17 +54,18 @@ export function GameCell({
     if (selected && !wasSelected.current) setShowTrailer(false);
     if (selected) lastSpotlight.current = spotlight;
     const current = cell.current;
+    const activePanel = panel.current;
     // A closing spotlight stays mounted for its exit animation and may reopen before unmounting.
     if (selected && !wasSelected.current)
-      current?.querySelector<HTMLButtonElement>('.games-close')?.focus({ preventScroll: true });
-    const slot = current?.querySelector(
-      selected ? '.game-cell-spotlight [data-cover-slot]' : '.game-cell-tile [data-cover-slot]',
-    );
+      (activePanel ?? current)?.querySelector<HTMLButtonElement>('.games-close')?.focus({ preventScroll: true });
+    const slot = selected
+      ? activePanel?.querySelector('[data-cover-slot]')
+      : current?.querySelector('.game-cell-tile [data-cover-slot]');
     const leaving = wasSelected.current && !selected;
-    const layer = leaving ? current?.querySelector<HTMLElement>('.game-cell-exiting') : null;
+    const layer = leaving ? activePanel : null;
     // A panel still fixed in place is being replaced by the next game's panel, directly underneath it.
     const replaced = layer ? getComputedStyle(layer).position === 'fixed' : false;
-    if (selected) current?.querySelector('[data-cover-still]')?.remove();
+    if (selected) activePanel?.querySelector('[data-cover-still]')?.remove();
     slot?.appendChild(host);
     // A cover that never loaded has nothing to hold: the panel before it stays instead.
     const art = host.querySelector('img');
@@ -97,7 +105,7 @@ export function GameCell({
   }, [host, selected]);
   useEffect(() => {
     if (selected || !exiting) return;
-    const layer = cell.current?.querySelector<HTMLElement>('.game-cell-exiting');
+    const layer = panel.current;
     // Only a panel holding its art may sit over another open game, and only while a game is open.
     const held = Boolean(layer?.querySelector('[data-cover-still]'));
     if (held !== Boolean(openId) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -105,9 +113,10 @@ export function GameCell({
       return;
     }
     // The outgoing panel stays opaque until the open game's art has loaded, then fades.
+    const incomingRoot = spotlightHost ?? cell.current?.parentElement;
     const incoming = held
-      ? cell.current?.parentElement?.querySelector<HTMLImageElement>(
-          '.is-selected .game-cell-spotlight [data-cover-slot] img.game-cover-image:not(.is-held)',
+      ? incomingRoot?.querySelector<HTMLImageElement>(
+          '.game-cell-spotlight:not(.game-cell-exiting) [data-cover-slot] img.game-cover-image:not(.is-held)',
         )
       : null;
     let timer: number | undefined;
@@ -133,13 +142,24 @@ export function GameCell({
       incoming?.removeEventListener('error', fade);
       delete layer?.dataset.waiting;
     };
-  }, [selected, exiting, openId]);
+  }, [selected, exiting, openId, spotlightHost]);
   useEffect(() => {
     if (!game.trailerUrl) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timer = window.setTimeout(() => setShowTrailer(trailerActive), reduced ? 0 : 300);
     return () => window.clearTimeout(timer);
   }, [game.trailerUrl, trailerActive]);
+  const spotlightLayer = (selected || closing) && (
+    <div
+      ref={panel}
+      data-spotlight-game-id={game.id}
+      className={selected ? 'game-cell-spotlight' : 'game-cell-spotlight game-cell-exiting'}
+      aria-hidden={!selected || undefined}
+      inert={!selected}
+    >
+      <GameSpotlightActive value={selected}>{selected ? spotlight : lastSpotlight.current}</GameSpotlightActive>
+    </div>
+  );
   return (
     <div ref={cell} role="gridcell" data-game-id={game.id} className={selected ? 'is-selected' : undefined}>
       <GlassScrollParallax
@@ -149,20 +169,12 @@ export function GameCell({
         aria-hidden={selected || undefined}
         inert={selected}
       >
-        {tile}
+        <GameCoverFailed value={coverFailed}>{tile}</GameCoverFailed>
       </GlassScrollParallax>
-      {(selected || closing) && (
-        <div
-          className={selected ? 'game-cell-spotlight' : 'game-cell-spotlight game-cell-exiting'}
-          aria-hidden={!selected || undefined}
-          inert={!selected}
-        >
-          <GameSpotlightActive value={selected}>{selected ? spotlight : lastSpotlight.current}</GameSpotlightActive>
-        </div>
-      )}
+      {spotlightLayer && (spotlightHost ? createPortal(spotlightLayer, spotlightHost) : spotlightLayer)}
       {createPortal(
         <>
-          <Cover game={game} hero={selected} eager={eager} />
+          <Cover game={game} hero={selected} eager={eager} onError={() => setFailedCover(game.coverUrl ?? null)} />
           {game.trailerUrl && trailerActive && showTrailer && (
             <span className={`game-trailer-layer${selected ? '' : ' is-closing'}`}>
               <GameTrailer game={game} transparentPoster />

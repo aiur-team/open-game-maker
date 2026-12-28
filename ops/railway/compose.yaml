@@ -1,17 +1,19 @@
-# Two-container local test of the Railway images (#3320): ops/railway/compose-test.sh drives it.
-# The service names stand in for Railway private networking (api.railway.internal, rooms.railway.internal).
+# The two Railway services on this machine; ops/railway/compose-test.sh drives it and sets the two paths.
 name: ogm-railway-test
 services:
   api:
-    build: { context: ../.., dockerfile: services/api/Dockerfile }
+    build: { context: '${OGM_RAILWAY_UPLOAD:?}', dockerfile: services/api/Dockerfile }
     image: ogm-api:local
-    env_file: fixture.env
+    env_file: '${OGM_RAILWAY_VARS:?}/api.env'
     ports: ['127.0.0.1:18300:8080']
-    volumes: ['api-data:/data', './smoke-seed.mjs:/app/services/api/smoke-seed.mjs:ro']
+    volumes: ['api-data:/data']
+    # Railway's private network names a service this way.
+    networks: { default: { aliases: [api.railway.internal] } }
   rooms:
-    build: { context: ../.., dockerfile: services/rooms/Dockerfile }
+    build: { context: '${OGM_RAILWAY_UPLOAD:?}', dockerfile: services/rooms/Dockerfile }
     image: ogm-rooms:local
-    env_file: fixture.env
+    env_file: '${OGM_RAILWAY_VARS:?}/rooms.env'
     ports: ['127.0.0.1:18302:8080']
+    networks: { default: { aliases: [rooms.railway.internal] } }
 volumes:
   api-data: {}

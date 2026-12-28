@@ -1,0 +1,19 @@
+# The studio's way to prod's private API routes on Railway (#3723). Installed by ops/bin/ogm-host-setup.sh (replaces
+# @REPO@) but not enabled by it: once the API is on Railway, set OGM_PROD_API_URL=http://127.0.0.1:14300 in api.env and
+# run `systemctl --user enable --now ogm-prod-tunnel`.
+[Unit]
+Description=OGM tunnel to prod's private API routes
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Slice=ogm-prod.slice
+ExecStart=@REPO@/ops/bin/ogm-prod-tunnel
+Restart=always
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

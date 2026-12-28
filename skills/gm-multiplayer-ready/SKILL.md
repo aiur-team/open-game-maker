@@ -36,7 +36,7 @@ The room relays; it never simulates. Which client simulates is the manifest's ch
 A per-seat manifest must implement three more hooks (`capture`, `restore`, `digest`); declaring the mode without them
 refuses to boot with a mode-mismatch error rather than silently dropping back to host authority. Never describe the
 room or any service as the authority, and never put game rules in a service: if the primary seat leaves, the room
-pauses for it and then ends. Platform rules (server sandbox, netcode layer, seat views, edit mode): [platform-rules.md](references/platform-rules.md).
+pauses for it and then ends. Platform rules (server sandbox, netcode layer, seat views, edit mode, a game's own lobby): [platform-rules.md](references/platform-rules.md).
 
 ## What a seat may receive
 

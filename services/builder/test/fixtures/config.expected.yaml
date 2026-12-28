@@ -85,6 +85,7 @@ agent:
         - gm-playtest
       role:controls:
         - gm-core
+        - gm-controls
         - gm-input
         - gamedev-craft-controls
         - gm-game-feel

@@ -1,14 +1,23 @@
 import { Hono } from 'hono';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import { mediaProxy } from '../src/artifacts/media-proxy.js';
 import type { ApiBindings } from '../src/app/types.js';
 import { authorizedGrant } from '../src/artifacts/authorized-grant.js';
 import sharp from 'sharp';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 vi.mock('../src/artifacts/authorized-grant.js', () => ({ authorizedGrant: vi.fn() }));
 vi.mock('../src/artifacts/current-session.js', () => ({ currentArtifactSession: () => true }));
 vi.mock('../src/artifacts/session-grants.js', () => ({ artifactEpoch: () => 'unchanged' }));
 
+const pictureRoot = mkdtempSync(join(tmpdir(), 'media-proxy-'));
+afterAll(() => rmSync(pictureRoot, { recursive: true, force: true }));
+vi.mock('sharp', async (original) => {
+  const actual = (await original<{ default: typeof sharp }>()).default;
+  return { default: Object.assign(vi.fn(actual), actual) };
+});
 const app = new Hono<ApiBindings>();
 app.use('*', async (c, next) => {
   c.set('deps', {
@@ -17,6 +26,7 @@ app.use('*', async (c, next) => {
       publicApiOrigin: 'https://api.example.test',
       gamesOrigin: 'https://games.example.test',
       artifactProofSecret: 'fixture-proof',
+      gamesRoot: pictureRoot,
     },
   } as ApiBindings['Variables']['deps']);
   c.set('principal', {
@@ -32,6 +42,7 @@ app.on(['GET', 'HEAD'], '/api/v1/artifacts/media/*', mediaProxy);
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.resetAllMocks();
+  rmSync(join(pictureRoot, '.made-pictures'), { recursive: true, force: true });
 });
 
 it('streams game media through the configured host with a proof header and range intact', async () => {
@@ -173,14 +184,15 @@ it('bounds a legacy loading PNG without caching or forwarding a range', async ()
     headers: { range: 'bytes=0-100' },
   });
   expect(response.status).toBe(200);
-  expect(response.headers.get('content-type')).toBe('image/png');
+  expect(response.headers.get('content-type')).toBe('image/webp');
   expect(response.headers.get('cache-control')).toBe('private, max-age=3600');
   expect(response.headers.get('etag')).toBe('"build/media/loading.png?loadingPreview"');
   expect(fetch.mock.calls[0]![1].headers.has('range')).toBe(false);
   const output = Buffer.from(await response.arrayBuffer());
-  expect(output.length).toBeLessThanOrEqual(1_500_000);
+  expect(output.length).toBeLessThanOrEqual(300_000);
   const metadata = await sharp(output).metadata();
   expect(Math.max(metadata.width!, metadata.height!)).toBeLessThanOrEqual(960);
+  expect(metadata.format).toBe('webp');
 });
 
 it('queues simultaneous legacy loading-art conversions instead of dropping one', async () => {
@@ -196,4 +208,39 @@ it('queues simultaneous legacy loading-art conversions instead of dropping one',
     [1, 2, 3].map(() => app.request('/api/v1/artifacts/media/d/game/build/media/loading.png?loadingPreview=1')),
   );
   expect(responses.map(({ status }) => status)).toEqual([200, 200, 200]);
+});
+
+const loading = '/api/v1/artifacts/media/d/private-game/build/media/loading.png?loadingPreview=1';
+const square = (background: string) =>
+  sharp({ create: { width: 64, height: 64, channels: 3, background } })
+    .png()
+    .toBuffer();
+
+// #3900: the same loading picture was converted again for every player who opened the game.
+it('converts a loading picture once, and hands the copy only to who may read the original', async () => {
+  const [red, blue] = [await square('#ff0000'), await square('#0000ff')];
+  let original = red;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(new Uint8Array(original))),
+  );
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
+  const converted = vi.mocked(sharp);
+  converted.mockClear();
+  const together = await Promise.all([1, 2].map(() => app.request(loading)));
+  const later = await app.request(loading);
+  const bodies = await Promise.all([...together, later].map((response) => response.arrayBuffer()));
+  expect(new Set(bodies.map((body) => Buffer.from(body).toString('base64'))).size).toBe(1);
+  expect(converted).toHaveBeenCalledTimes(1);
+  expect(readdirSync(join(pictureRoot, '.made-pictures'))).toHaveLength(1);
+
+  // A kept copy changes nothing about who is let in: the original must be readable first.
+  vi.mocked(authorizedGrant).mockResolvedValue(false);
+  expect((await app.request(loading)).status).toBe(404);
+
+  // Another original at the same address is another picture, never the kept one.
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
+  original = blue;
+  const other = Buffer.from(await (await app.request(loading)).arrayBuffer());
+  expect((await sharp(other).stats()).channels[2]!.mean).toBe(255);
 });

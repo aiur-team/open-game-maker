@@ -422,6 +422,15 @@
 .ngf.cat .fprev::before {
   background: var(--board-rim-field);
 }
+/* The search box is flat, as every input box (glass.css .ogm-glass-input). */
+.ngf.cat .gf.search {
+  border-color: var(--ogm-ink-rule);
+  background: var(--ogm-component-field-fill);
+  box-shadow: none;
+}
+.ngf.cat .gf.search::before {
+  content: none;
+}
 /* NgFontsSearch.dc.html:19: the board's Clear glyph is drawn at stroke-width 2.2. */
 .ngf.cat .gf.search .fb[aria-label^='Clear'] svg {
   stroke-width: 2.2;

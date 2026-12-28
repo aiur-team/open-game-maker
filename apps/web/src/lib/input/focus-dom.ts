@@ -18,8 +18,8 @@ const FIELD =
 export const isTyping = (event: KeyboardEvent): boolean => Boolean(keyTarget(event)?.closest(FIELD));
 
 /** The dialogs on screen, the top one last. The page also holds closed ones. */
-export function openModals(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('[aria-modal="true"], dialog[open]')].filter(
+export function openModals(selector = '[aria-modal="true"], dialog[open]'): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>(selector)].filter(
     (element) => !element.closest('[hidden], [inert], [aria-hidden="true"]') && element.getClientRects().length > 0,
   );
 }

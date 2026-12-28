@@ -47,6 +47,7 @@ async function runAndroid(verifySoftwareGl: boolean) {
 it('passes the public DNS rule to Chromium and records the selected address', async () => {
   const report = await runAndroid(true);
   expect(mocks.launch).toHaveBeenCalledWith(true, false, true, [
+    '--disable-features=LocalNetworkAccessChecks',
     '--host-resolver-rules=MAP games.example.test 203.0.113.12',
   ]);
   expect(report.gamesHostMapping).toEqual({ hostname: 'games.example.test', address: '203.0.113.12' });
@@ -60,6 +61,7 @@ it('asks Chromium for the GPU through ANGLE on Vulkan unless software GL is conf
   expect(mocks.launch).toHaveBeenLastCalledWith(false, false, true, [
     '--use-angle=vulkan',
     '--enable-features=Vulkan',
+    '--disable-features=LocalNetworkAccessChecks',
     '--host-resolver-rules=MAP games.example.test 203.0.113.12',
   ]);
 });

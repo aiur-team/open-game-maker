@@ -137,7 +137,7 @@ it('retries a failed reply with the same turn receipt and protects the history f
   expect(await (await readNew()).json()).toMatchObject({ messages: [], answering: [id] });
   const stranger = await app.request(path, { headers: asUser(guest) });
   expect(stranger.status).toBe(200);
-  expect(await stranger.json()).toEqual({ messages: [], nextAfter: 0, answering: [] });
+  expect(await stranger.json()).toEqual({ messages: [], nextAfter: 0, answering: [], takes: ['context'] });
   fail(new Error('daemon unavailable'));
   expect((await pending).status).toBe(502);
   // A failed answer did not change the row, but an incremental read still reports that it is no longer in flight.
@@ -204,6 +204,21 @@ it('starts exactly one job for a change request, with no press, across resends a
   });
   expect(direct.status).toBe(403);
   expect(deps.db.select().from(schema.jobs).all()).toHaveLength(1);
+});
+
+// The worker builds from what was open, not from what the model made of it.
+it('gives the job what the editor had open, without its labels, and never a context the model wrote', async () => {
+  const context = {
+    ...{ v: 1, rev: 412, build: 'b_1', mode: 'edit', panel: 'arena/monsters' },
+    play: { canvas: 'arena', runs: 3, won: 0, lost: 3, lostTo: { chief: 3 } },
+  } as const;
+  const written = { ...proposal, plan: { ...proposal.plan, context: { ...context, rev: 1 } } };
+  const { deps, post } = await setup({ answer: vi.fn().mockResolvedValue({ reply: 'On it.', proposal: written }) });
+  const names = { chief: 'Goblin Chief' };
+  await post(editPath, editor, { ...request, context: { ...context, names } });
+  await post(editPath, editor, { ...request, requestId: 'without' });
+  const jobs = deps.db.select().from(schema.jobs).all();
+  expect(jobs.map(({ plan }) => JSON.parse(plan))).toEqual([{ ...proposal.plan, context }, proposal.plan]);
 });
 
 it('starts nothing for a greeting or a question, and nothing on a version other than main', async () => {
@@ -298,6 +313,21 @@ it('says in the turn when its work could not start for a reason other than a ref
   const sent = await (await post(editPath, editor, request)).json();
   expect(sent).toMatchObject({ reply: 'On it.', jobId: null, admissionError: 'start_failed' });
   expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
+});
+
+// Kevin's "remove this limitation" (#3791) was about messages. A started task costs far more, so this limit stays.
+it.each([
+  ['a maker', undefined],
+  ['the instance’s owner', editor],
+])('starts at most ten tasks an hour from the chat, also for %s', async (_name, instanceOwnerId) => {
+  const { deps, post } = await setup({ answer: vi.fn().mockResolvedValue({ reply: 'On it.', proposal }) });
+  Object.assign(deps.config, { instanceOwnerId, creatorJobLimit: 20 });
+  const change = async (requestId: string) =>
+    (await post(editPath, editor, { requestId, message: 'Widen the road' })).json();
+  for (let sent = 1; sent <= 10; sent += 1)
+    expect(await change(`change-${sent}`)).toMatchObject({ jobId: expect.any(String), admissionError: null });
+  expect(await change('change-11')).toMatchObject({ reply: 'On it.', jobId: null, admissionError: 'rate_limited' });
+  expect(deps.db.select().from(schema.jobs).all()).toHaveLength(10);
 });
 
 it('refuses a change before admission when the game is not provisioned', async () => {

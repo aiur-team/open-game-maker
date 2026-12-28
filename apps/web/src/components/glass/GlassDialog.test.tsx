@@ -46,6 +46,28 @@ it('keeps focus inside when controls appear after an initially empty dialog', ()
   expect(screen.getByRole('button', { name: 'First' })).toHaveFocus();
 }, 30_000);
 
+// A task's window folds its message bar away while a request is open, and the bar is its last control.
+it('keeps Tab inside when the first or last control is folded away', () => {
+  render(
+    <GlassDialog title="Task" onClose={() => undefined}>
+      <div inert>
+        <button>Folded first</button>
+      </div>
+      <button>Close</button>
+      <button>Send review</button>
+      <div inert>
+        <button>Record</button>
+      </div>
+    </GlassDialog>,
+  );
+  const [close, send] = [screen.getByRole('button', { name: 'Close' }), screen.getByRole('button', { name: /Send/ })];
+  expect(close).toHaveFocus();
+  fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+  expect(send).toHaveFocus();
+  fireEvent.keyDown(send, { key: 'Tab' });
+  expect(close).toHaveFocus();
+}, 30_000);
+
 it('prevents a blank inline scrim press from moving focus outside the dialog', () => {
   const close = vi.fn();
   render(

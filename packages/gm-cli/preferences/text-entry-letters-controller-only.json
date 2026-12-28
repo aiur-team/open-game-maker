@@ -1,0 +1,16 @@
+{
+  "id": "text-entry-letters-controller-only",
+  "date": "2026-12-22",
+  "quote": "this should only occur on controller, never when a real keyboard or OS mobile keyboard exists. but regardless the written text should be in a single input, the keyboard should stay pinned bottom",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3833#issuecomment-7963444801",
+  "scope": "all",
+  "topic": "text-entry.on-screen-letters",
+  "value": "the app's own letters show only while somebody uses a controller, pinned to the bottom; on a phone its own keyboard types, on a computer the real one; the text always stands in one input field",
+  "owner_ticket": 3833,
+  "check": {
+    "kind": "review-only",
+    "reason": "Tests can switch the last used input, but only a real phone shows whether its keyboard comes up and leaves the field visible."
+  },
+  "status": "active",
+  "compatible_with": ["single-text-field", "keyboard-never-covers"]
+}

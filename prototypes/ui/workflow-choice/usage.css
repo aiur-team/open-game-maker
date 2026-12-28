@@ -1,0 +1,88 @@
+/* Usage view (core #2158) + workflow sketch (#2159). Tokens only. */
+.rimg{width:30px;height:30px;object-fit:contain;flex:none}
+.utile{border:0;color:var(--m-ink);text-align:left;cursor:pointer}
+.utile .top .chev{margin-left:auto;width:16px;height:16px;color:var(--m-ink-2);transition:transform .2s var(--ease)}
+.utile .top .chev svg{width:100%;height:100%}
+.utile[aria-expanded=true]{background:var(--m-fill-on)}
+.utile[aria-expanded=true] .chev{transform:rotate(90deg)}
+.utile .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drill .ver{align-items:center}
+.drill .ver .pill{vertical-align:1px}
+.meter.unk{background:repeating-linear-gradient(90deg,var(--m-track) 0 6px,transparent 6px 10px)}
+.drill .amt{min-width:44px;text-align:right}
+.usd{font:700 22px/1 var(--display)}
+
+/* Review lanes: you (top) review where an eye sits; the agent (bottom) does every stage */
+.lanes{display:grid;grid-template-columns:34px repeat(4,1fr);gap:6px 4px;align-items:center;justify-items:center}
+.lanes .who{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 14px/1 var(--display);color:var(--dark);background:var(--k)}
+.lanes .who.ag{background:var(--m-fill-on);color:var(--m-ink)}
+.lanes .who .i{width:18px;height:18px}
+.cell{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;position:relative}
+.cell .i{width:20px;height:20px}
+.cell.you{background:var(--orange);color:var(--dark);box-shadow:0 0 0 3px color-mix(in srgb,var(--orange) 30%,transparent)}
+.cell.you.many::after{content:attr(data-n);position:absolute;top:-6px;right:-16px;padding:3px 5px;border-radius:8px;font:800 10px/1 var(--body);background:var(--m-ink);color:var(--night)}
+.cell.skip{border:2px dashed var(--m-dash)}
+.cell.none{visibility:hidden}
+.cell.ag{background:linear-gradient(var(--m-fill-on),var(--m-fill-on)),var(--night-2);color:var(--m-ink)}
+.lanes .track{grid-column:2/-1;grid-row:2;justify-self:stretch;height:2px;margin:0 12.5%;background:var(--m-edge)}
+.cell.ag{grid-row:2;z-index:1}
+.cell[role=button]{cursor:pointer}
+.lanes .lab{font:700 11px/1 var(--body);color:var(--m-ink-2)}
+.lanes.sm{grid-template-columns:26px repeat(4,1fr);gap:4px 2px}
+.lanes.sm .who{width:22px;height:22px;font-size:11px}.lanes.sm .who .i{width:14px;height:14px}
+.lanes.sm .cell{width:30px;height:30px}.lanes.sm .cell .i{width:15px;height:15px}
+.lanes.sm .lab{font-size:10px}
+
+/* Effort: model, then that model's own effort steps; pips = Minerals it draws */
+.vis button small{display:block;font:700 10px/1 var(--body);opacity:.7;margin-top:2px}
+.vis button:has(small){flex-direction:column;gap:2px}
+.vis.eff button{flex-direction:column;gap:4px;height:48px;text-transform:capitalize;font-size:14px}
+.pips{display:flex;gap:2px}
+.pips i{width:5px;height:5px;border-radius:50%;background:var(--blue)}
+
+/* entry points */
+.uchip{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font:700 15px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--m-ink-2);vertical-align:-3px}
+.uchip img{width:20px;height:20px;object-fit:contain}
+.uchip img+img,.uchip img:nth-of-type(2){margin-left:6px}
+.urow{--r:22px;min-height:48px;border-radius:22px;justify-content:center;gap:8px}
+.urow .uchip{margin:0;color:var(--m-ink);font-size:17px}
+.menu.wide .pb.root>.urow{grid-column:1/-1}
+
+/* per-request workflow sheet above the composer */
+.wfsheet{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:26px;margin-bottom:8px}
+.wfopt{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:18px;border:2px solid transparent;background:var(--m-fill-2);color:var(--m-ink);text-align:left}
+.wfopt[aria-pressed=true]{border-color:var(--m-ink);background:var(--m-fill-on)}
+.wft{font:600 16px/1.1 var(--display)}
+.wfchip{position:relative}
+.wfchip .n{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;font:800 11px/1 var(--body);background:var(--orange);color:var(--dark)}
+.chatbar .field.typed{color:var(--m-ink)}
+
+/* review-only overlay: what depends on aiur */
+.deps [data-dep]{position:relative;outline:2px dashed var(--yellow);outline-offset:3px}
+.deps [data-dep]::before{content:attr(data-dep-l);position:absolute;z-index:4;right:8px;top:-10px;padding:3px 8px;border-radius:8px;font:800 10px/1 var(--body);background:var(--yellow);color:var(--dark)}
+@media (orientation:landscape){
+  .wfsheet{flex-direction:row}
+  .wfopt{flex:1;min-width:0}
+}
+#scr-page .pg-body>.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+/* per-request workflow in chat (#2159, Kevin 12-08): indicator between thread and composer, opens diagram + toggle */
+.wfrow{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:0 0 8px 6px}
+.wfind{position:relative}
+.wfind.quick{color:var(--yellow)}
+.wfind.full{color:var(--blue)}
+.wfind[aria-expanded=true]{background:var(--m-fill-on)}
+.wfpanel{display:flex;flex-direction:column;gap:14px;padding:14px;border-radius:26px;align-self:stretch;margin-right:6px}
+.wfseg{align-self:stretch}
+.wfseg button{flex:1;width:auto;gap:6px;display:flex;align-items:center;justify-content:center;font:700 14px/1 var(--body)}
+.wfd .cell.off,.wfd .lab.off{opacity:.25}
+.wfd .cell.ag.off{background:transparent;border:2px dashed var(--m-dash)}
+.sysl{align-self:center;display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--r-pill);background:var(--m-track);color:var(--m-ink-2);font:700 13px/1 var(--body)}
+.sysl .i{width:16px;height:16px}
+.wfd2{display:grid;grid-template-columns:34px repeat(var(--n),1fr);grid-template-rows:auto auto auto;gap:6px 0;align-items:center;justify-items:center;position:relative}
+.wfd2 .who{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--purple);color:var(--dark)}
+.wfd2 .who.ag{background:var(--m-fill-on);color:var(--m-ink)}
+.wfd2 .who .i{width:18px;height:18px}
+.wfd2 .cell{width:40px;height:40px}
+.wfd2 .track{grid-row:2;grid-column:2/-1;justify-self:stretch;height:2px;background:var(--m-edge);margin:0 20px}
+.wfd2 .lab{font:700 11px/1 var(--body);color:var(--m-ink-2);white-space:nowrap}

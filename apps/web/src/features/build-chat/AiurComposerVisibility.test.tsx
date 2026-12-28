@@ -85,12 +85,16 @@ it('ends hidden dictation and lets the same draft start recording again', async 
   await waitFor(() => expect(composer).toHaveAttribute('data-recording'));
 });
 
-it('stops a filed job’s microphone when opening Ticket while preserving its draft', async () => {
+it('stops a filed job’s microphone when opening Task while preserving its draft', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: RequestInfo | URL) =>
-      Response.json(String(url).includes('/workflow') ? { workflow: null } : { timeline: [] }),
-    ),
+    vi.fn(async (url: RequestInfo | URL) => {
+      const path = String(url);
+      if (path.includes('/workflow')) return Response.json({ workflow: null });
+      if (path.includes('/conversation')) return Response.json({ messages: [] });
+      if (path.includes('/stills')) return Response.json({ stills: [], pending: 0 });
+      return Response.json({ title: 'Forest', status: 'working', media: [], timeline: [] });
+    }),
   );
   const target = { kind: 'ticket' as const, game_id: 'game', ticket: '57', creator_id: 'owner' };
   const job = buildChatJob();
@@ -106,7 +110,7 @@ it('stops a filed job’s microphone when opening Ticket while preserving its dr
   composer.value = 'Unsent';
   fireEvent.click(composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!);
   await waitFor(() => expect(composer).toHaveAttribute('data-recording'));
-  fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
   await waitFor(() => expect(composer).not.toHaveAttribute('data-recording'));
   expect(fake.cancel).toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));

@@ -1,3 +1,4 @@
+/** Runs its callback after a silence. It stays armed when it has fired, so `refresh` starts it again until `clear`. */
 export function startupTimer(isPaused: () => boolean) {
   let pending: { callback: () => void; timeout: number } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -9,15 +10,10 @@ export function startupTimer(isPaused: () => boolean) {
     stop();
     if (!pending || isPaused()) return;
     const { callback, timeout } = pending;
-    timer = setTimeout(() => {
-      timer = undefined;
-      pending = undefined;
-      callback();
-    }, timeout);
+    timer = setTimeout(callback, timeout);
   };
   return {
     refresh,
-    active: () => pending !== undefined,
     arm(callback: () => void, timeout: number) {
       pending = { callback, timeout };
       refresh();

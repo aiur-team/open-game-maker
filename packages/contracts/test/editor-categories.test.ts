@@ -88,7 +88,8 @@ describe('the five games', () => {
     const kinds = (schema: { options: { shape: { kind: { value: string } } }[] }) =>
       new Set(schema.options.map((option) => option.shape.kind.value));
     expect(new Set([...categories, ...subcategories].flatMap(({ icon }) => icon ?? []))).toEqual(new Set(EDITOR_ICONS));
-    expect(new Set(subcategories.map(({ kind }) => kind))).toEqual(kinds(editorSubcategorySchema));
+    /* The boards of `look` come with its panel (#4443). */
+    expect(new Set([...subcategories.map(({ kind }) => kind), 'look'])).toEqual(kinds(editorSubcategorySchema));
     expect(new Set(fields.map((field) => (field as { kind: string }).kind))).toEqual(kinds(editorFieldSchema));
     expect(new Set(categories.map(({ canvas }) => canvas))).toEqual(new Set(['arena', 'scene', undefined]));
   });
@@ -106,6 +107,10 @@ it.each([
 
 describe('refusals', () => {
   const monsters = arena().subcategories[0]!;
+  const withPicture = (thumbnail: string) => {
+    const items = [{ id: 'slime', label: 'Slime', thumbnail }];
+    return [{ ...arena(), subcategories: [{ ...monsters, items }] }];
+  };
   const withFields = (fields: unknown[]) => [{ ...arena(), subcategories: [{ ...monsters, fields }] }];
 
   it.each([
@@ -115,6 +120,7 @@ describe('refusals', () => {
     ['a default of the wrong type', withFields([{ id: 'x', label: 'X', kind: 'toggle', default: 1 }]), '0.default: '],
     ['an unknown subcategory kind', [{ ...arena(), subcategories: [{ ...monsters, kind: 'list' }] }], '0.kind: '],
     ['a screenshot outside the build', [{ ...arena(), screenshot: 'https://example.com/a.png' }], '0.screenshot: '],
+    ['a card’s picture outside the build', withPicture('/etc/slime.png'), 'items.0.thumbnail: '],
     ['a category with nothing in it', [{ ...arena(), subcategories: [] }], '0.subcategories: '],
     [
       'an unstable action id',

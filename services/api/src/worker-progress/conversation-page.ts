@@ -1,7 +1,14 @@
 import { HttpError } from '../app/errors.js';
 
 /** One conversation line: `id` is stable across reads, so a client merges pages and polls by it. */
-export type ConversationEntry = { id: string; text: string; at?: string; actor?: 'creator'; kind?: 'step' };
+export type ConversationEntry = {
+  id: string;
+  text: string;
+  at?: string;
+  actor?: 'creator';
+  kind?: 'step';
+  decision?: { id: string; notes?: string };
+};
 
 export const DEFAULT_PAGE = 60;
 export const MAX_PAGE = 200;

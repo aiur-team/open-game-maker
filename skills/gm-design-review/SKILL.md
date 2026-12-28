@@ -114,6 +114,8 @@ what OGM puts in it.
 - **Approve** moves the ticket up a step automatically (`gm-design-loop`, "The system moves the steps"). An approval
   that carries a note ("looks good, but add X") is a change request first: do X as the next round on this step.
 - [Record exactly what Kevin approved](references/approved-rounds.md#record-approval).
+- **Thumbs down** (verdict `kill`, or "Thumbs down" beside an option in the notes): he doesn't want that version. It
+  never ships and isn't reworked; needs changes means he wants it, fixed (Kevin, 2026-12-20).
 - **Needs changes with Re-review ticked:** another round on the same step.
 - **Needs changes without Re-review:** apply clear notes, record it with
   `gm review changed <ticket> <round-id> <sha> <pr>`, keep the PR limited to those notes and add

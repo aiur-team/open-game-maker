@@ -5,6 +5,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { listCreatorCommands } from '../commands/list.js';
 import { questionSnapshot } from '../commands/dismissals.js';
+import { readsNoDaemon } from '../commands/scope.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { belongsToGame, ticketScope } from '../worker-progress/scope.js';
 import { isTaskRetired, linkObservedReviewCommand } from '../review-rounds/task-links.js';
@@ -83,6 +84,8 @@ async function gameTasks(
   sessions: NonNullable<CreatorPage['question_sessions']>,
 ): Promise<TaskItem[]> {
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
+  /* A build's stored question can be confirmed and answered only through the game's daemon. */
+  if (game && readsNoDaemon(deps, game)) return [];
   if (!game?.slug || !game.githubOwner || !game.githubRepo || !deps.registry.trackerTickets)
     throw new Error('task_game_scope_unavailable');
   const daemon = daemonRowForGame(deps.db, gameId);

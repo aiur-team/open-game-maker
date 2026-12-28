@@ -51,6 +51,20 @@ describe('prepareInstanceTemplate', () => {
     expect(files[0]!.content).toContain('workspace:*');
   });
 
+  it('reads a pin of an all-digit commit id that starts with 0', () => {
+    const id = '004297766747';
+    const pin = (name: string) => ({
+      ...archive,
+      version: `0.0.0-core.g${id}`,
+      file: `vendor/core/${id}/${name}.tgz`,
+    });
+    const text = JSON.stringify({
+      v: 1,
+      core: { sha: id.padEnd(40, 'a'), packages: { '@gm/sdk': pin('gm-sdk'), '@ogm/contracts': pin('ogm-contracts') } },
+    });
+    expect(readInstanceCorePin(text).packages['@gm/sdk']?.version).toBe(`0.0.0-core.g${id}`);
+  });
+
   it('removes the references property when every reference targets core source', () => {
     const files = [
       {

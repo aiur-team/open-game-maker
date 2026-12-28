@@ -1,9 +1,15 @@
-import type { AssemblyPlacement } from './assembly-map.js';
-import { boundary, type BoundaryEdge, type CellEdge } from './boundary.js';
-import type { TileFacing } from './map.js';
-import { verticesForOpenings } from './openings.js';
-import { polylineEdges, type EdgePolyline } from './polyline-edges.js';
-import type { Cell } from './placement.js';
+import {
+  boundary,
+  polylineEdges,
+  verticesForOpenings,
+  type AssemblyPlacement,
+  type BoundaryEdge,
+  type CellEdge,
+  type EdgePolyline,
+  type TileFacing,
+} from '@gm/sdk/iso';
+import type { Cell } from '@gm/sdk/proc';
+
 import { fenceB1Edges, inspectedGatePost, wallC1Edges, wallF1Edges } from './structural-bounds.js';
 
 export type EdgeKind = 'fence' | 'stone' | 'timber';

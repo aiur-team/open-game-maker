@@ -5,7 +5,7 @@ import { CatalogueIcon } from '../CatalogueIcon';
 import { AudioPreviewEngine, waveform } from './audio-preview-engine';
 import { PreviewIcon } from './PreviewIcon';
 import './audio-preview.css';
-type Track = { url: string; title: string; pack: string; license: string; duration?: number; note?: string };
+type Track = { url: string; title: string; pack: string; license: string; duration?: number };
 export function AudioPreview({
   tracks,
   kind,
@@ -13,17 +13,14 @@ export function AudioPreview({
   candidates = [],
   onChoose,
   autoPlay = false,
-  compact = false,
 }: {
   tracks: readonly [] | readonly [Track] | readonly [Track, Track];
   kind?: 'music' | 'sfx' | 'voice';
   onKindChange?(kind: 'music' | 'sfx' | 'voice'): void;
   candidates?: readonly Track[];
   onChoose?(track: Track, trigger: HTMLButtonElement): void;
-  /** `true` starts the comparison track. Use `'first'` to start the primary track. */
-  autoPlay?: boolean | 'first';
-  /** The editor picker's layout (CatEditorMusic.html): A/B rows without panes, times or licences. */
-  compact?: boolean;
+  /** Starts the comparison track. */
+  autoPlay?: boolean;
 }) {
   const engine = useRef<AudioPreviewEngine | null>(null);
   const [buffers, setBuffers] = useState<readonly (AudioBuffer | undefined)[]>([]);
@@ -72,7 +69,7 @@ export function AudioPreview({
       }
     });
     const startPreview = async () => {
-      const preferred = autoPlay === true ? 1 : 0;
+      const preferred = autoPlay ? 1 : 0;
       const other = preferred === 0 ? 1 : 0;
       const preferredBuffer = await loads[preferred];
       const firstBuffer = preferredBuffer ?? (await loads[other]);
@@ -147,7 +144,7 @@ export function AudioPreview({
     }
   };
   return (
-    <div className={`ogm-audio-preview${compact ? ' compact' : ''}`}>
+    <div className="ogm-audio-preview">
       {kind && onKindChange && (
         <div className="ogm-audio-tabs" role="group" aria-label="Audio type">
           {(
@@ -168,23 +165,15 @@ export function AudioPreview({
         const buffer = buffers[index];
         const duration = buffer?.duration ?? 0;
         const position = duration ? (loop ? time % duration : Math.min(time, duration)) : 0;
-        const TrackBox = compact ? 'div' : GlassPane;
         return (
-          <TrackBox key={track.url} className={`ogm-audio-track${index === selected ? ' selected' : ''}`}>
+          <GlassPane key={track.url} className={`ogm-audio-track${index === selected ? ' selected' : ''}`}>
             <div className="ogm-audio-heading">
               <span className="ogm-audio-label">{index === 0 ? 'A' : 'B'}</span>
-              {compact ? (
-                <div>
-                  {track.title}
-                  {track.note && <small> · {track.note}</small>}
-                </div>
-              ) : (
-                <div>
-                  <strong>{track.title}</strong>
-                  <small>{track.pack}</small>
-                </div>
-              )}
-              {!compact && <span className="ogm-audio-license">{track.license}</span>}
+              <div>
+                <strong>{track.title}</strong>
+                <small>{track.pack}</small>
+              </div>
+              <span className="ogm-audio-license">{track.license}</span>
             </div>
             <div className="ogm-audio-scrub">
               <div className="ogm-audio-waveform" aria-hidden="true">
@@ -220,19 +209,16 @@ export function AudioPreview({
                 }}
               />
             </div>
-            {!compact && (
-              <div className="ogm-audio-times">
-                <span>{formatTime(position)}</span>
-                <span>{formatTime(duration)}</span>
-              </div>
-            )}
-          </TrackBox>
+            <div className="ogm-audio-times">
+              <span>{formatTime(position)}</span>
+              <span>{formatTime(duration)}</span>
+            </div>
+          </GlassPane>
         );
       })}
       {error && <p role="alert">Preview unavailable</p>}
       <div className="ogm-audio-controls">
         <GlassButton
-          embedded={compact}
           aria-label="Loop"
           aria-pressed={loop}
           disabled={!buffers.length}
@@ -244,17 +230,11 @@ export function AudioPreview({
         >
           <PreviewIcon name="loop" />
         </GlassButton>
-        <GlassButton
-          embedded={compact}
-          aria-label={playing ? 'Pause' : 'Play'}
-          disabled={!buffers.length}
-          onClick={() => void toggle()}
-        >
+        <GlassButton aria-label={playing ? 'Pause' : 'Play'} disabled={!buffers.length} onClick={() => void toggle()}>
           <PreviewIcon name={playing ? 'pause' : 'play'} />
         </GlassButton>
         {tracks.length > 1 && (
           <GlassButton
-            embedded={compact}
             aria-label="Switch A and B at the same time"
             disabled={!buffers[0] || !buffers[1]}
             onClick={() => {
@@ -274,7 +254,6 @@ export function AudioPreview({
             .map((candidate) => (
               <div className="ogm-audio-list-row" key={candidate.url}>
                 <GlassButton
-                  embedded={compact}
                   aria-label={`Play ${candidate.title}`}
                   onClick={(event) => onChoose(candidate, event.currentTarget)}
                 >

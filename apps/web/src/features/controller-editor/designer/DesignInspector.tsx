@@ -37,7 +37,7 @@ function IconGrid({ value, onChange }: { value?: TouchIcon; onChange(icon: Touch
 }
 
 /**
- * Settings of the tapped control: its type, icon, size and game action; a joystick adds Fixed or Floating, and a
+ * Settings of the tapped control: its type, icon (not on a D-pad), size and game action; a joystick adds Fixed or Floating, and a
  * floating one asks for its area on the canvas.
  */
 export function DesignInspector({
@@ -53,8 +53,8 @@ export function DesignInspector({
   inputs: GameManifest['inputs'];
   control: DesignControl;
   marking: boolean;
-  /** Whether it can become this kind within what the host draws (two joysticks, five buttons). */
-  canBe(type: DesignControl['type']): boolean;
+  /** Whether it can become this kind within what the host draws (two joysticks or one D-pad, five buttons). */
+  canBe(type: DesignControl['type'] | 'dpad'): boolean;
   /** Actions other controls already do; each action plays from one control. */
   takenActions: ReadonlySet<string>;
   onEdit(patch: Partial<Omit<DesignControl, 'id' | 'group'>>): void;
@@ -63,7 +63,7 @@ export function DesignInspector({
 }) {
   const sizeId = useId();
   const actionId = useId();
-  const stick = control.type === 'stick';
+  const stick = control.type === 'stick' && !control.dpad;
   const actions = Object.keys(inputs.actions).filter((action) => inputs.actions[action] === control.type);
   return (
     <div className="ogm-controller-rows" aria-label="Control settings" role="group">
@@ -72,12 +72,19 @@ export function DesignInspector({
         <GlassSegmented
           label="Type"
           block
-          value={control.type}
+          value={control.dpad ? 'dpad' : control.type}
           options={[
             { value: 'button', label: 'Button', disabled: !canBe('button') },
             { value: 'stick', label: 'Joystick', disabled: !canBe('stick') },
+            { value: 'dpad', label: 'D-pad', disabled: !canBe('dpad') },
           ]}
-          onValueChange={(type) => onEdit({ type: type as DesignControl['type'] })}
+          onValueChange={(type) =>
+            onEdit(
+              type === 'dpad'
+                ? { type: 'stick', dpad: true, float: undefined, zone: undefined, icon: undefined }
+                : { type: type as DesignControl['type'], dpad: undefined },
+            )
+          }
         />
       </GlassRow>
       {stick && (
@@ -111,7 +118,7 @@ export function DesignInspector({
           </GlassButton>
         </GlassRow>
       )}
-      <IconGrid value={control.icon} onChange={(icon) => onEdit({ icon })} />
+      {!control.dpad && <IconGrid value={control.icon} onChange={(icon) => onEdit({ icon })} />}
       <GlassRow className="ogm-controller-row">
         <label htmlFor={sizeId}>Size</label>
         <GlassSlider

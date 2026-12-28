@@ -17,6 +17,12 @@
   pointer-events: none;
 }
 
+/* The same band along the bottom edge: the list goes on below it (ticket 3833). */
+.ogm-pinned-nav.ogm-pinned-foot::before {
+  -webkit-mask-image: var(--ogm-pinned-foot-fade);
+  mask-image: var(--ogm-pinned-foot-fade);
+}
+
 .ogm-pinned-nav :is(h1, h2, h3) {
   text-shadow:
     0 1px 3px var(--ogm-ground-night),

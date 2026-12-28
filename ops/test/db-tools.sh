@@ -110,57 +110,92 @@ assert_eq 'after first sync' "$(sql "$scratch/from-replica/ogm.sqlite3" 'SELECT 
 expect_fail "$scratch/out" "$ogm_db" replica-restore --data-dir "$scratch/from-replica"
 assert_grep 'refusing to restore into non-empty' "$scratch/out"
 
-# Cutover: fake Railway and systemctl CLIs record each call. Like the real Railway CLI (5.71), the fake takes --volume
-# only before the `upload`/`download` subcommand; its download returns what was uploaded unless told to corrupt it.
-mkdir -p "$scratch/bin"
+# The database on Railway (#3308). The container is a folder: the fake relay runs each line with /data pointing there, and
+# a redeploy does what services/api/docker-start.sh does with an incoming database.
+mkdir -p "$scratch/bin" "$scratch/container"
+export RELAY_LOG=$scratch/relay.log CONTAINER=$scratch/container SYSTEMCTL_LOG=$scratch/systemctl.log
+export OGM_SYSTEMCTL=$scratch/bin/fake-systemctl OGM_RAILWAY_TOKEN_FILE=$scratch/railway.token
+export OGM_RAILWAY_LOAD_WAIT_SEC=3 OGM_RAILWAY_LOAD_POLL_SEC=0
+cat > "$scratch/bin/ssh" << 'FAKE'
+#!/usr/bin/env bash
+printf 'ssh %s\n' "${*: -2}" >> "$RELAY_LOG"
+sh -c "$(sed "s#/data#$CONTAINER#g" <<< "${*: -1}")"
+FAKE
+cat > "$scratch/bin/scp" << 'FAKE'
+#!/usr/bin/env bash
+printf 'scp %s\n' "${*: -1}" >> "$RELAY_LOG"
+to=${*: -1}
+cp -- "${*: -2:1}" "$CONTAINER${to#*:/data}"
+[[ -z ${RELAY_CORRUPT:-} ]] || printf x >> "$CONTAINER${to#*:/data}"
+FAKE
 cat > "$scratch/bin/railway" << 'FAKE'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >> "$RAILWAY_LOG"
-[[ "$1 $2 $3" == 'volume files --volume' ]] || { printf "error: unexpected argument '%s'\n" "$3" >&2; exit 2; }
-case "$5" in
-  upload) cp -- "${@: -2:1}" "$RAILWAY_VOLUME" ;;
-  download) cp -- "$RAILWAY_VOLUME" "${@: -1}"; [[ -z ${RAILWAY_CORRUPT:-} ]] || printf 'x' >> "${@: -1}" ;;
-  *) exit 2 ;;
-esac
+printf 'railway %s token=%s\n' "$*" "$RAILWAY_TOKEN" >> "$RELAY_LOG"
+[[ -n ${OLD_IMAGE:-} ]] || mv -- "$CONTAINER/incoming/ogm.sqlite3" "$CONTAINER/ogm.sqlite3"
+FAKE
+cat > "$scratch/bin/curl" << 'FAKE'
+#!/usr/bin/env bash
+printf '{"ok":true,"uptimeSec":%s}\n' "${UPTIME:-0}"
 FAKE
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$SYSTEMCTL_LOG"\n' > "$scratch/bin/fake-systemctl"
-chmod +x "$scratch/bin/railway" "$scratch/bin/fake-systemctl"
-export PATH=$scratch/bin:$PATH RAILWAY_LOG=$scratch/railway.log RAILWAY_VOLUME=$scratch/volume.sqlite3
-export OGM_SYSTEMCTL=$scratch/bin/fake-systemctl SYSTEMCTL_LOG=$scratch/systemctl.log
+chmod +x "$scratch"/bin/*
+export PATH=$scratch/bin:$PATH
+printf 'project-token-abc\n' > "$OGM_RAILWAY_TOKEN_FILE"
 : > "$SYSTEMCTL_LOG"
-: > "$RAILWAY_LOG"
+: > "$RELAY_LOG"
+
+expect_fail "$scratch/out" "$ogm_db" railway-load --dry-run
+assert_grep 'set OGM_RAILWAY_API_ORIGIN in' "$scratch/out"
+printf 'OGM_RAILWAY_API_ORIGIN=https://api.up.example\n' > "$OGM_ENV_DIR/railway.env"
+
+expect_fail "$scratch/out" "$ogm_db" cutover --dry-run
+assert_grep 'no Web Push key at' "$scratch/out"
+printf 'OGM_VAPID_KEY_FILE=%s/push.json\n' "$scratch" >> "$OGM_ENV_DIR/api.env"
+echo push-key > "$scratch/push.json"
 
 before=$(cd "$OGM_DATA_DIR" && find . -print0 | LC_ALL=C sort -z | xargs -0 stat -c '%n %s %Y')
-"$ogm_db" cutover --volume prod-data --dry-run > "$scratch/dry.out"
-for n in 1 2 3 4 5; do assert_grep "[dry-run] step $n:" "$scratch/dry.out"; done
-assert_grep 'railway volume files --volume prod-data upload --overwrite' "$scratch/dry.out"
+"$ogm_db" cutover --dry-run > "$scratch/dry.out"
+for n in 1 2 3 4 5 6; do assert_grep "[dry-run] step $n:" "$scratch/dry.out"; done
 assert_grep 'dry run: nothing was changed.' "$scratch/dry.out"
-assert_grep 'Rollback:' "$scratch/dry.out"
+assert_grep 'To go back:' "$scratch/dry.out"
 assert_eq "$before" "$(cd "$OGM_DATA_DIR" && find . -print0 | LC_ALL=C sort -z | xargs -0 stat -c '%n %s %Y')" \
   'a dry run changed the data dir'
 [[ ! -e $scratch/cutover ]] || fail 'a dry run wrote a snapshot'
-[[ ! -s $RAILWAY_LOG ]] || fail 'a dry run called railway'
-[[ ! -s $SYSTEMCTL_LOG ]] || fail 'a dry run stopped the API'
+[[ ! -s $RELAY_LOG && ! -s $SYSTEMCTL_LOG ]] || fail 'a dry run called Railway or stopped the API'
 
-# Without a flag: maintenance on, the API stopped and a snapshot taken; Railway is not called.
-"$ogm_db" cutover --volume prod-data --out "$scratch/cutover0" > "$scratch/snap-only.out"
-assert_grep 'Steps 4 and 5 were not run' "$scratch/snap-only.out"
-assert_eq on "$("$ogm_db" maintenance status)" 'snapshot-only cutover turns maintenance on'
-assert_grep '--user stop ogm-api.socket ogm-api-public.socket ogm-api.service' "$SYSTEMCTL_LOG"
-[[ -n $(find "$scratch/cutover0" -name 'ogm-*.sqlite3') ]] || fail 'snapshot-only cutover took no snapshot'
-[[ ! -s $RAILWAY_LOG ]] || fail 'snapshot-only cutover called railway'
-"$ogm_db" maintenance off > /dev/null
+# railway-load: the copy arrives under another name, is compared, then put in place by the restart. This host is left alone.
+before=$(sha256sum "$db" "$db-wal")
+"$ogm_db" railway-load --out "$scratch/load" > "$scratch/load.out"
+assert_eq 'ssh api.up.example@ssh.railway.com mkdir -p -m 0700 /data/incoming
+scp api.up.example@ssh.railway.com:/data/incoming/upload
+ssh api.up.example@ssh.railway.com sha256sum /data/incoming/upload
+ssh api.up.example@ssh.railway.com mv /data/incoming/upload /data/incoming/ogm.sqlite3
+railway redeploy --service api --yes token=project-token-abc
+ssh api.up.example@ssh.railway.com test ! -e /data/incoming/ogm.sqlite3' "$(cat "$RELAY_LOG")"
+assert_eq 'known row' "$(sql "$CONTAINER/ogm.sqlite3" 'SELECT label FROM drill WHERE n = 1')" 'Railway has the rows'
+assert_grep 'the Railway API runs on ogm-' "$scratch/load.out"
+assert_eq "$before" "$(sha256sum "$db" "$db-wal")" 'railway-load changed the database'
+assert_eq off "$("$ogm_db" maintenance status)" 'railway-load leaves maintenance off'
+[[ ! -s $SYSTEMCTL_LOG ]] || fail 'railway-load stopped the API'
+[[ ! -e $CONTAINER/ogm-api.vapid.json ]] || fail 'railway-load sent the push key: a rehearsal could notify people'
 
-"$ogm_db" cutover --volume prod-data --out "$scratch/cutover" --upload > "$scratch/up.out"
+# A damaged upload is never put in place; an old API still answering, or an image that ignores the copy, is not success.
+: > "$RELAY_LOG"
+expect_fail "$scratch/out" env RELAY_CORRUPT=1 "$ogm_db" railway-load --out "$scratch/load1"
+assert_grep 'Railway still has its old database' "$scratch/out"
+assert_not_grep 'redeploy' "$RELAY_LOG"
+expect_fail "$scratch/out" env UPTIME=99999 "$ogm_db" railway-load --out "$scratch/load2"
+assert_grep 'did not come back within 3 s' "$scratch/out"
+expect_fail "$scratch/out" env OLD_IMAGE=1 "$ogm_db" railway-load --out "$scratch/load3"
+assert_grep 'did not take the copy' "$scratch/out"
+
+# cutover: maintenance and the stop come first, and a failure says how to go back.
+"$ogm_db" cutover --out "$scratch/cutover" > "$scratch/cut.out"
 assert_eq on "$("$ogm_db" maintenance status)" 'cutover leaves maintenance on'
-assert_grep 'verified: the volume holds' "$scratch/up.out"
-assert_grep 'volume files --volume prod-data upload --overwrite' "$RAILWAY_LOG"
-assert_grep 'volume files --volume prod-data download /ogm.sqlite3' "$RAILWAY_LOG"
-assert_eq 'known row' "$(sql "$RAILWAY_VOLUME" 'SELECT label FROM drill WHERE n = 1')"
-
-"$ogm_db" maintenance off > /dev/null
-expect_fail "$scratch/bad.out" env RAILWAY_CORRUPT=1 "$ogm_db" cutover --volume prod-data --out "$scratch/cutover2" --upload
-assert_grep 'does not match the snapshot' "$scratch/bad.out"
-assert_grep 'Rollback:' "$scratch/bad.out"
+assert_grep '--user stop ogm-api.socket ogm-api-public.socket ogm-api.service' "$SYSTEMCTL_LOG"
+assert_grep 'the Railway API runs on ogm-' "$scratch/cut.out"
+assert_eq push-key "$(cat "$CONTAINER/ogm-api.vapid.json")" 'cutover brings the push key'
+expect_fail "$scratch/out" env RELAY_CORRUPT=1 "$ogm_db" cutover --out "$scratch/cutover2"
+assert_grep 'ogm-app-deploy rollback' "$scratch/out"
 
 printf 'PASS db-tools\n'

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { MemberJob } from '@ogm/contracts';
 
@@ -116,6 +116,8 @@ it('keeps the selected job when integration finishes', async () => {
   const client = openScreen(available);
   fireEvent.click(await screen.findByRole('button', { name: 'Integrate with an agent' }));
   await screen.findByText('State: running');
+  // The chat's cards are drawn for dark only, the source page follows the theme.
+  expect(screen.getByRole('main')).toHaveAttribute('data-ogm-theme', 'dark');
   fakeJobs[0] = { ...fakeJobs[0]!, state: 'done' };
   await act(async () => {
     await client.invalidateQueries({ queryKey: ['game-jobs', 'g1'] });
@@ -123,11 +125,41 @@ it('keeps the selected job when integration finishes', async () => {
   expect(screen.getByText('Conversation: job-1')).toBeVisible();
   expect(await screen.findByText('State: done')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByRole('main')).not.toHaveAttribute('data-ogm-theme');
   expect(screen.getByText('Integration finished; source not yet confirmed')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Integrate with an agent' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Review finished integration' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(screen.getByText(/^Key:/)).toHaveTextContent(':2:retry');
+});
+
+it('keeps the open chat, and how its task is doing, while its game gets no answer, until that is refused', async () => {
+  const client = openScreen(available);
+  fireEvent.click(await screen.findByRole('button', { name: 'Integrate with an agent' }));
+  await screen.findByText('State: running');
+  const others = fetch;
+  let game = () => Promise.reject<Response>(new TypeError('Failed to fetch'));
+  vi.stubGlobal('fetch', (input: string) => (input.endsWith('/external-source') ? game() : others(input)));
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const wait = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  void client.refetchQueries({ queryKey: ['external-source'] });
+  await wait();
+  expect(screen.getByText('Conversation: job-1')).toBeVisible();
+  fakeJobs[0] = { ...fakeJobs[0]!, state: 'done' };
+  void client.invalidateQueries({ queryKey: ['game-jobs', 'g1'] });
+  await wait();
+  expect(screen.getByText('State: done')).toBeVisible();
+
+  const lost = game;
+  game = async () => Response.json({ error: 'forbidden' }, { status: 403 });
+  await wait(31_000);
+  expect(screen.queryByText('Conversation: job-1')).toBeNull();
+  game = lost;
+  void client.refetchQueries({ queryKey: ['external-source'] });
+  await wait();
+  expect(screen.queryByText('Conversation: job-1')).toBeNull();
 });
 
 it('never carries a selected conversation into another game', async () => {

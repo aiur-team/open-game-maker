@@ -1,10 +1,17 @@
 # Helpers for deploy.sh: step timings, an input-hash cache for the slow asset builds, the CI typecheck lookup and
 # the post-upload attention line. Sourced, never run.
 
-# Write the public identity used to detect deployments during long QA runs.
+# Write the public identity used to detect deployments during long QA runs and check app abilities on publish.
 write_build_marker() {
   [[ $2 =~ ^[0-9a-f]{40}$ ]] || return 1
-  printf '{"sha":"%s"}\n' "$2" > "$1/ogm-build.json"
+  local repo
+  repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
+  node --no-warnings --input-type=module -e '
+    import { writeFileSync } from "node:fs";
+    import { pathToFileURL } from "node:url";
+    const { APP_ABILITIES } = await import(pathToFileURL(process.argv[1]).href);
+    writeFileSync(process.argv[2], `${JSON.stringify({ sha: process.argv[3], abilities: APP_ABILITIES })}\n`);
+  ' "$repo/packages/contracts/src/app-abilities-list.ts" "$1/ogm-build.json" "$2"
 }
 
 # Run one step and log its wall time: `timed <name> <command...>`.

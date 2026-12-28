@@ -75,7 +75,7 @@ describe('Play', () => {
 
   it('shows Play and Logs as buttons, and no Logs when the report has none', () => {
     const { rerender } = render(<ReportReview gameId="g1" command={command} onClose={vi.fn()} onAnswered={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Play the reported moment' })).toHaveTextContent('Play');
+    expect(screen.getByRole('button', { name: 'Play the reported moment' })).toHaveTextContent(/^$/);
     expect(screen.getByRole('button', { name: 'Logs' })).toHaveAttribute('aria-expanded', 'false');
     rerender(
       <ReportReview

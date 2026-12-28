@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { openShell } from './support/editor-shell';
+import { buildId } from './support/mock-game-api';
 import { bridgeState, gameFrame } from './support/visibility';
 
 test.use({ serviceWorkers: 'block' });
@@ -16,10 +17,11 @@ const damage = (page: Page) => page.getByRole('slider', { name: 'Damage', exact:
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 async function openSettings(page: Page) {
-  await openShell(page, 'Goblin Cellar');
+  const api = await openShell(page, 'Goblin Cellar');
   await expect.poll(() => bridgeState(page)).toBe('ready');
   await button(page, 'Settings').click();
   await expect(damage(page)).toHaveValue('1');
+  return api;
 }
 /** Keep the pointer down, as a thumb does, so what the game shows meanwhile can be asked. */
 async function drag(page: Page, to: number) {
@@ -86,20 +88,53 @@ test('Revert puts every setting of the category back', async ({ page }) => {
   await expect(button(page, 'Revert')).toBeDisabled();
 });
 
-test('Save as default asks for the changed settings to become the game’s own', async ({ page }) => {
-  await openSettings(page);
-  let asked = '';
-  await page.route('**/api/v1/jobs', async (route) => {
-    if (route.request().method() !== 'POST') return route.fallback();
-    asked = route.request().postData() ?? '';
-    await route.fulfill({ status: 201, json: { id: 'j_01BX5ZZKBKACTAV9WEVGEMMVRZ', state: 'queued' } });
+test('Save as default makes a version of what its list shows, without an agent job', async ({ page }) => {
+  const api = await openSettings(page);
+  const jobs: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/v1/jobs')) jobs.push(request.url());
+  });
+  let published: { buildId: string; rev: number } | undefined;
+  await page.route('**/api/v1/games/game/publish-preview*', (route) =>
+    route.fulfill({
+      json: {
+        version: '1.0.1',
+        rev: api.headRev,
+        changelog: { summary: 'Damage', items: [{ kind: 'change', text: 'Damage' }] },
+      },
+    }),
+  );
+  await page.route('**/api/v1/games/game/publish', async (route) => {
+    published = route.request().postDataJSON();
+    await route.fulfill({ status: 201, json: { id: 'rel_2', version: '1.0.1' } });
+  });
+  /* Once published, players have the value. */
+  await page.route('**/api/v1/games/game/branches/main/editor/baseline', (route) => {
+    const key = 'combat.damage@global';
+    const doc = (globals: object) => ({ schemaVersion: 1, globals, entities: {} });
+    const live = published && {
+      ...{ releaseId: 'rel_2', version: '1.0.1', keys: [key], doc: doc({ 'combat.damage': 2 }) },
+    };
+    return route.fulfill({
+      json: { rev: api.headRev, buildId, doc: doc({}), overrides: [key], released: true, live: live ?? null },
+    });
   });
   await damage(page).fill('2');
   await expect(button(page, 'Save as default')).toBeEnabled();
   await button(page, 'Save as default').click();
-  await expect.poll(() => asked).toContain('as game defaults');
-  expect(asked).toContain('combat.damage');
-  expect(asked).not.toContain('combat.hitstop');
+  const dialog = page.getByRole('dialog', { name: 'Publish 1.0.1' });
+  await expect(dialog.getByRole('textbox', { name: 'What changed' })).toHaveValue(/Damage/u);
+  await dialog.getByRole('button', { name: 'Publish 1.0.1' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(published).toMatchObject({ buildId, rev: api.headRev });
+  expect(jobs).toEqual([]);
+
+  await expect(button(page, 'Reset Damage')).toHaveCount(0);
+  await expect(button(page, 'Save as default')).toBeDisabled();
+  await damage(page).fill('3');
+  await button(page, 'Reset Damage').click();
+  await expect(damage(page)).toHaveValue('2');
+  await expect(button(page, 'Save as default')).toBeDisabled();
 });
 
 test('arrow keys and a controller step a slider and reach both buttons', async ({ page }) => {
@@ -113,9 +148,13 @@ test('arrow keys and a controller step a slider and reach both buttons', async (
 
   await button(page, 'Save as default').focus();
   await press(page, 'ArrowLeft');
+  await press(page, 'ArrowLeft');
   await expect(button(page, 'Revert')).toBeFocused();
   await press(page, 'ArrowRight');
+  await expect(button(page, 'Compare')).toBeFocused();
+  await press(page, 'ArrowRight');
   await expect(button(page, 'Save as default')).toBeFocused();
+  await press(page, 'ArrowLeft');
   await press(page, 'ArrowLeft');
   await page.keyboard.press('Enter');
   await expect(damage(page)).toHaveValue('1');

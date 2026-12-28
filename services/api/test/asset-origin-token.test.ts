@@ -17,6 +17,9 @@ const buildId = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 
 afterEach(() => vi.unstubAllGlobals());
 
+// Always changes the signature: a fixed ending like "AA" is the real one once in 1024 runs.
+const tampered = (token: string) => `${token.slice(0, -2)}${token.at(-2) === 'A' ? 'B' : 'A'}${token.at(-1)}`;
+
 async function fixture() {
   const { deps, source } = setup();
   insertBuild(deps, source, { id: buildId });
@@ -97,7 +100,7 @@ it('serves frame bytes on the asset origin from the frame binding alone, never a
   for (const headers of [
     { origin: appOrigin, 'sec-fetch-site': 'cross-site', 'x-ogm-artifact-request': '1', cookie: 'session=owner' },
     { ...broker, origin: 'https://evil.example.test' },
-    { ...broker, 'x-ogm-frame-binding': `${binding.slice(0, -2)}AA` },
+    { ...broker, 'x-ogm-frame-binding': tampered(binding) },
   ])
     expect((await app.request(url, { headers })).status).toBe(404);
 
@@ -117,7 +120,7 @@ it('serves blobs on the asset origin only with a live, unexpired asset pass', as
   await response.body?.cancel();
 
   expect((await app.request(blobUrl, { headers: { ...image, cookie: 'session=owner' } })).status).toBe(401);
-  expect((await app.request(`${withPass.slice(0, -2)}AA`, { headers: image })).status).toBe(401);
+  expect((await app.request(tampered(withPass), { headers: image })).status).toBe(401);
   // The pass is only honoured on the asset origin, not on any other host the API answers.
   const elsewhere = withPass.replace(assetOrigin, 'https://assets.example.test:8444');
   expect((await app.request(elsewhere, { headers: image })).status).toBe(401);
@@ -135,6 +138,31 @@ it('serves blobs on the asset origin only with a live, unexpired asset pass', as
   expect((await app.request(withPass, { headers: image })).status).toBe(200);
   deps.db.delete(schema.session).where(eq(schema.session.id, 'owner-session')).run();
   expect((await app.request(withPass, { headers: image })).status).toBe(401);
+});
+
+it('sends a file in parts on the asset origin, each only with a live pass', async () => {
+  const { deps, app, pass, blobUrl } = await fixture();
+  const embed = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' };
+  const withPass = `${blobUrl}?ogm_pass=${encodeURIComponent(pass)}`;
+  const first = await app.request(withPass, { headers: { ...embed, range: 'bytes=0-3' } });
+  expect(first.status).toBe(206);
+  expect(first.headers.get('content-range')).toBe('bytes 0-3/10');
+  // Without this the browser throws the part away: the app is another site.
+  expect(first.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+  expect(first.headers.get('vary')?.toLowerCase()).toContain('sec-fetch-dest');
+  expect(await first.text()).toBe('test');
+  // The app's own cards ask in CORS mode instead.
+  const card = { origin: appOrigin, 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'cors', range: 'bytes=5-' };
+  const rest = await app.request(withPass, { headers: card });
+  expect(rest.status).toBe(206);
+  expect(rest.headers.get('access-control-allow-origin')).toBe(appOrigin);
+  expect(await rest.text()).toBe('image');
+
+  expect((await app.request(blobUrl, { headers: { ...embed, range: 'bytes=5-' } })).status).toBe(401);
+  deps.db.delete(schema.session).where(eq(schema.session.id, 'owner-session')).run();
+  const next = await app.request(withPass, { headers: { ...embed, range: 'bytes=5-' } });
+  expect(next.status).toBe(401);
+  expect(next.headers.get('content-range')).toBeNull();
 });
 
 it('serves game media on the asset origin with the pass, embeddable by the app, and answers only its CORS preflight', async () => {

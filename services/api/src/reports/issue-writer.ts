@@ -1,8 +1,16 @@
 import { randomUUID } from 'node:crypto';
 
-import type { IssueWriter } from '@ogm/contracts';
+import type { IssueWriter, ReportError } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { isDaemonLabel } from '@ogm/game-repo-template';
+import { countDistinct, eq } from 'drizzle-orm';
+
+import type { AppDeps } from '../app/types.js';
+import { PLATFORM_ISSUE_LABELS } from './policy.js';
+import { frameKey, normaliseMessage } from './signature.js';
+import { claimPlatformFiling, releasePlatformFiling, setPlatformRef, type Intake } from './store.js';
+
+import { commitService } from '../app/commit-service.js';
 
 type IssueInput = Parameters<IssueWriter['file']>[0];
 
@@ -34,6 +42,45 @@ export class StoredIssueWriter implements IssueWriter {
       })
       .run();
     return { ref: `queue:${id}` };
+  }
+}
+
+// Only redacted, normalised error metadata; never the reporter's text or bundle.
+function platformIssue(deps: AppDeps, intake: Intake, error: ReportError) {
+  const games =
+    deps.db
+      .select({ n: countDistinct(schema.reports.gameId) })
+      .from(schema.reports)
+      .where(eq(schema.reports.platformSignature, intake.signature.signature))
+      .get()?.n ?? 1;
+  return {
+    title: `Platform ${error.type}: ${intake.signature.signature.slice(0, 8)}`,
+    body: [
+      `Signature ${intake.signature.signature}`,
+      `Type ${error.type}`,
+      `Message ${normaliseMessage(error.message)}`,
+      `Frames ${error.frames.slice(0, 3).map(frameKey).join(', ')}`,
+      `Games affected ${games}`,
+    ].join('\n'),
+    labels: [...PLATFORM_ISSUE_LABELS],
+  };
+}
+
+/** Files a platform error once per signature. A failure leaves it for the next report of the same error. */
+export async function filePlatformIssue(
+  deps: AppDeps,
+  writer: IssueWriter,
+  intake: Intake,
+  error: ReportError,
+): Promise<void> {
+  const { signature } = intake.signature;
+  if (!claimPlatformFiling(deps.db, signature)) return;
+  try {
+    const { ref } = await writer.file(platformIssue(deps, intake, error));
+    setPlatformRef(deps.db, signature, ref);
+  } catch (failure) {
+    releasePlatformFiling(deps.db, signature);
+    deps.log({ event: 'report-platform-issue-failed', reportId: intake.report.id, error: String(failure) });
   }
 }
 
@@ -71,4 +118,10 @@ export class CommitServiceIssueWriter implements IssueWriter {
     }
     return { ref: result.sha };
   }
+}
+
+/** Null without a commit service to file through; the caller then leaves its queue as it is. */
+export function commitIssueWriter(deps: AppDeps): IssueWriter | null {
+  const commit = commitService(deps);
+  return commit && new CommitServiceIssueWriter(commit);
 }

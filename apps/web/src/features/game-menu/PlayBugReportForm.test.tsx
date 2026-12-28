@@ -60,9 +60,7 @@ describe('Play bug report sheet', () => {
     expect(screen.getByText('Private issue')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Dictate' })).not.toBeInTheDocument();
     const current = await screen.findByRole('button', { name: 'Screenshot now', pressed: true });
-    const earlier = screen.getByRole('button', { name: 'Screenshot 10 seconds ago', pressed: false });
     fireEvent.click(current);
-    fireEvent.click(earlier);
     fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
       target: { value: 'Frozen goblin' },
     });

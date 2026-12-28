@@ -373,16 +373,26 @@ it('puts a picked card down with Escape, but not from the chat, whose message bo
   nothingPlaced(editor);
 });
 
-describe('what is in hand', () => {
-  const orc = asset('t1:dungeon/scout@1', 'Goblin scout', {
-    kind: 'model',
-    rigId: 'rig-1',
-    previews: { thumb: '/api/catalog/media/scout.webp', source: '/api/catalog/media/scout.glb' },
-  });
+const orc = asset('t1:dungeon/scout@1', 'Goblin scout', {
+  kind: 'model',
+  rigId: 'rig-1',
+  previews: { thumb: '/api/catalog/media/scout.webp', source: '/api/catalog/media/scout.glb' },
+});
 
-  it('is the model without its picture’s ground, in its idle clip', async () => {
-    const answers = { assets: [orc] };
-    stubAssets(answers);
+/** The arena whose Scout is declared like this. */
+const withScout = (scout: object) => {
+  const [arena] = arenaCategories;
+  const [monsters, ...chips] = arena!.subcategories;
+  const items = [{ id: 'scout', label: 'Scout', ...scout }];
+  return [{ ...arena!, subcategories: [{ ...monsters!, items } as typeof monsters & object, ...chips] }];
+};
+
+describe('what is in hand', () => {
+  it.each([
+    ['of the catalogue’s own', orc.id],
+    ['of what the game made its own from', 't3:cellar/model/scout'],
+  ])('is the model %s, without its picture’s ground, in its idle clip', async (_whose, id) => {
+    stubAssets({ assets: [orc], originals: { 't3:cellar/model/scout': [orc.id] } });
     const answer = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (input, init) =>
       String(input).includes('kind=animation')
@@ -403,7 +413,7 @@ describe('what is in hand', () => {
           })
         : answer(input, init),
     );
-    openEditor();
+    openEditor({ categories: withScout({ asset: id }) });
     await waitFor(() => expect(scout().querySelector('img')).not.toBeNull());
     const finger = await lift();
     finger.move(200, 283);
@@ -452,6 +462,19 @@ describe('what is in hand', () => {
     await waitFor(() => expect(held()!.querySelector('canvas.px')).not.toBeNull());
     // Frame 5 is the second of the second row: (1 + 18, 1 + 26), three times enlarged.
     expect(drawing.drawImage).toHaveBeenLastCalledWith(expect.anything(), 57, 81, 48, 72, 0, 0, 16, 24);
+  });
+
+  it('is the picture the game gives of it, not the model it was made from', async () => {
+    stubAssets({ assets: [orc], originals: { 't3:cellar/model/scout': [orc.id] } });
+    openEditor({ categories: withScout({ asset: 't3:cellar/model/scout', thumbnail: '/media/scout.webp' }) });
+    await lift();
+    await wait(100);
+    expect(held()!.querySelector('img')).toHaveAttribute('src', '/media/scout.webp');
+    expect(stage.load).not.toHaveBeenCalled();
+    // One that does not load leaves the icon in hand, as on its card.
+    fireEvent.error(held()!.querySelector('img')!);
+    expect(held()!.querySelector('img')).toBeNull();
+    expect(held()!.querySelector('svg')).not.toBeNull();
   });
 
   it('is the chip’s icon for a thing without a picture', async () => {

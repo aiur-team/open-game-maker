@@ -7,13 +7,29 @@ import type { SceneDoc, SceneEntry, ScenePool } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { sha256Canonical } from '@ogm/design-log';
 import { eq } from 'drizzle-orm';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
+import { record, redo, undo, type History } from '../../../../apps/web/src/features/editor/map/edit.js';
+import {
+  readScene,
+  saveScene,
+  sceneWork,
+  setSceneDrawing,
+} from '../../../../apps/web/src/features/editor/scenes/scene-work.js';
 import { publishStaged, stageArtifact } from '../../src/builds/publish.js';
 import { decideScene, recordSceneCheck, type SceneDecision } from '../../src/scenes/settings.js';
 import { blankScene, readSceneHead, writeScene } from '../../src/scenes/store.js';
 import { asUser, demoteToPlayer, installUsers, makeApp } from '../helpers.js';
+import { browserFetch } from '../saves-web-client.fixture.js';
 import { builtFiles, CHECK_ID, completeRun, ids, manifest, SHA, world } from './fixtures.js';
+
+// The map maker listens on the browser's window, and its sounds need a browser.
+vi.hoisted(() => vi.stubGlobal('window', new EventTarget()));
+vi.mock('../../../../apps/web/src/lib/sound', () => ({ cue: () => undefined }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const POOL = 'scene-pool.v1.json';
 const SLUG = 'castle-game';
@@ -75,6 +91,38 @@ it('puts only the scenes the game accepted at their current revision into the bu
   const { scenes } = await publishBuild(deps);
 
   expect(scenes).toEqual([{ ...readSceneHead(deps.db, ids.game, 'accepted'), fields }]);
+});
+
+it.each([
+  ['painted', ['0,0', '1,0', '2,0']],
+  ['moved', ['0,1', '1,0']],
+  ['erased', ['1,0']],
+])('puts a scene into the build as the map maker shows it after Undo and Redo: a tile %s', async (name, changed) => {
+  const painted = ['0,0', '1,0'];
+  const floor = (cells: string[]): SceneDoc['layers'] => ({
+    floor: { kind: 'tiles', order: 0, tiles: Object.fromEntries(cells.map((cell) => [cell, { asset: 'stone' }])) },
+  });
+  const paint = (history: History) => record(history, { ...history.present, layers: floor(changed) });
+  const steps = [paint, undo, redo, undo];
+  for (const count of steps.keys()) {
+    const { deps } = world();
+    vi.stubGlobal('fetch', browserFetch((await makeApp(deps)).app, ids.user));
+    const scene = `${name}-${count}`;
+    save(deps, scene, {}, { layers: floor(painted) });
+    await readScene(ids.game, scene);
+    for (const step of steps.slice(0, count + 1)) {
+      const drawing = sceneWork(ids.game, scene).drawing!;
+      setSceneDrawing(ids.game, scene, { ...drawing, history: step(drawing.history) });
+      expect(await saveScene(ids.game, scene)).toBe(true);
+    }
+    const { rev, history } = sceneWork(ids.game, scene).drawing!;
+    check(deps, scene, rev);
+
+    const { scenes } = await publishBuild(deps);
+
+    expect(scenes).toMatchObject([{ rev, doc: history.present }]);
+    expect(Object.keys(scenes![0]!.doc.layers.floor!.tiles!).sort()).toEqual(count % 2 ? painted : changed);
+  }
 });
 
 it('merges with the pool the build brings, scene by scene', async () => {

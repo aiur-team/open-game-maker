@@ -12,6 +12,7 @@ import { AssetsLockSchema, assetPhaseSchema } from '@ogm/contracts/assets';
 
 import { putBlob } from '../../blobs.js';
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
+import { assetFolders } from '../../asset-game-paths.js';
 import { requireAssetsRoot, resolveContainedPath } from '../../context.js';
 import { renderGameCredits } from '../../credits.js';
 import { derivedCredit, derivedLicense } from '../../license-metadata.js';
@@ -26,9 +27,13 @@ export function repeated(value: unknown): string[] {
   return typeof value === 'string' ? [value] : [];
 }
 
-async function safeRelativePath(cwd: string, input: string): Promise<{ absolute: string; relative: string }> {
-  const absolute = resolve(cwd, input);
-  const root = resolve(cwd);
+async function safeRelativePath(
+  from: string,
+  files: string,
+  input: string,
+): Promise<{ absolute: string; relative: string }> {
+  const absolute = resolve(from, input);
+  const root = resolve(files);
   if (isAbsolute(input) || (absolute !== root && !absolute.startsWith(`${root}${sep}`))) {
     throw new UsageError(
       'registered path must be relative and inside the game repo',
@@ -138,8 +143,9 @@ const loadReceipt = (cwd: string, receipt: ReceiptOptions) =>
  */
 async function alreadyRegistered(ctx: GmContext, path: string, receipt: ReceiptOptions | undefined, phase: unknown) {
   if (receipt === undefined) return undefined;
-  const lock = await readLock(ctx.cwd);
-  const local = relative(resolve(ctx.cwd), resolve(ctx.cwd, path)).replaceAll(sep, '/');
+  const { metadata, files, from } = assetFolders(ctx.cwd);
+  const lock = await readLock(metadata);
+  const local = relative(resolve(files), resolve(from, path)).replaceAll(sep, '/');
   const entry = lock?.assets.find((candidate) => candidate.path === local);
   if (entry?.provenance === undefined || entry.source !== 'blob') return undefined;
   const parsed = await loadReceipt(ctx.cwd, receipt);
@@ -172,16 +178,24 @@ export async function registerFile(
   if (!parsedPhase.success)
     throw new UsageError('invalid asset phase', 'gm assets register <path> --made-by-agent --phase lazy:<group>');
   const done = await alreadyRegistered(ctx, path, receipt, phase);
-  if (done !== undefined && !existsSync(resolve(ctx.cwd, path))) {
+  const { metadata, files, from: typedIn, prefix } = assetFolders(ctx.cwd);
+  if (done !== undefined && !existsSync(resolve(typedIn, path))) {
     ctx.out(`${done.id} is already registered from this receipt`);
     return done.id;
   }
-  const file = await safeRelativePath(ctx.cwd, path);
-  let lock = await readLock(ctx.cwd);
+  const file = await safeRelativePath(typedIn, files, path);
+  /* Blob registration removes the file, and a fork's own files are pinned where they are. */
+  if (!file.relative.startsWith(prefix) && receipt?.vendored !== true) {
+    throw new UsageError(
+      `${file.relative} belongs to the upstream project, so it stays in the repository`,
+      'gm assets register <path> --receipt <file> --vendored',
+    );
+  }
+  let lock = await readLock(metadata);
   if (lock === null)
     throw new UsageError('no assets.lock.json here', 'gm assets use <id> --family <family> --pov <pov>');
-  const gameName = await gameId(ctx.cwd, game);
-  const id = `t3:${gameName}/${idPath(file.relative)}`;
+  const gameName = await gameId(files, game);
+  const id = `t3:${gameName}/${idPath(file.relative.slice(file.relative.startsWith(prefix) ? prefix.length : 0))}`;
   const taken = lock.assets.find((entry) => entry.id === id && entry.path !== file.relative);
   if (taken) {
     throw new UsageError(
@@ -242,8 +256,8 @@ export async function registerFile(
     await putBlob(ctx, bytes, sha256, MIME[extname(file.relative).toLowerCase()] ?? 'application/octet-stream');
   lock = next;
   /* The lock is the commit point, so it is written last: a failed credits write leaves nothing registered. */
-  await writeGeneratedText(join(ctx.cwd, 'CREDITS.md'), renderGameCredits(ctx.cwd, lock));
-  await writeLock(ctx.cwd, lock);
+  await writeGeneratedText(join(metadata, 'CREDITS.md'), renderGameCredits(metadata, lock));
+  await writeLock(metadata, lock);
   if (!vendored) await unlink(file.absolute);
   ctx.emit('assets.register', { id, derived_from: projection.derived_from ?? [] });
   if (projection.derived_from?.some((source) => !source.startsWith('t3:'))) {

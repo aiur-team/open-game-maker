@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { GlassTaskKindTile, type GlassTaskKind } from '../../components/glass';
+import { markPortraitImage } from '../../components/glass/GlassWorkCard';
 import { apiMediaProps } from '../../lib/api/origin';
 import type { ReviewCard } from './model';
 import { taskImageForCard, type TaskImage } from './taskImages';
@@ -46,7 +47,16 @@ export function TaskThumbnail({
         onError={() => setFailedUrl(image)}
       />
     );
-  if (image) return <img {...apiMediaProps(image)} alt="" onError={() => setFailedUrl(image)} />;
+  if (image)
+    return (
+      <img
+        key={image}
+        {...apiMediaProps(image)}
+        alt=""
+        onLoad={markPortraitImage}
+        onError={() => setFailedUrl(image)}
+      />
+    );
   if (gameCover) return <img {...apiMediaProps(gameCover)} alt="" onError={() => setFailedCover(gameCover)} />;
   return <GlassTaskKindTile kind={kind} />;
 }

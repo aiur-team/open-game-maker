@@ -290,7 +290,7 @@ it('signals the first rendered frame after Mini guards the canvas and CSS global
     MutationObserver,
     innerWidth: 320,
     innerHeight: 240,
-    document: {},
+    document: { addEventListener: vi.fn() },
     addEventListener: vi.fn(),
     dispatchEvent,
     parent: { postMessage },

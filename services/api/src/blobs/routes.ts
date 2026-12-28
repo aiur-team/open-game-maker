@@ -21,9 +21,10 @@ export function blobRoutes(catalog: typeof isPublicCatalogThumbnail = isPublicCa
   return new Hono<ApiBindings>()
     .use('/sha256/*', async (c, next) => {
       await next();
-      c.header('Cache-Control', c.res.status === 200 ? 'private, max-age=31536000, immutable' : 'private, no-store');
+      const served = c.res.status === 200 || c.res.status === 206;
+      c.header('Cache-Control', served ? 'private, max-age=31536000, immutable' : 'private, no-store');
       const asset = c.get('assetAuthenticated') === true;
-      if (c.res.status !== 200 || (!asset && !isPublicApiRequest(c.get('deps').config, c.req.url))) return;
+      if (!served || (!asset && !isPublicApiRequest(c.get('deps').config, c.req.url))) return;
       const type = c.res.headers.get('Content-Type')?.split('/', 1)[0];
       const embed = (type === 'image' || type === 'audio' || type === 'video') && allowedPassiveMedia(c, type);
       c.header('Vary', 'Referer, Sec-Fetch-Site, Sec-Fetch-Mode, Sec-Fetch-Dest', { append: true });
@@ -37,7 +38,8 @@ export function blobRoutes(catalog: typeof isPublicCatalogThumbnail = isPublicCa
       if (!/^[0-9a-f]{64}$/u.test(hex)) return c.notFound();
       const hash = `sha256:${hex}` as BlobHash;
       if (!(await canReadBlob(c, hash, catalog))) return c.notFound();
-      const result = await serveAuthorizedBlob(blobStore, hash);
+      const range = c.req.method === 'GET' ? c.req.header('range') : undefined;
+      const result = await serveAuthorizedBlob(blobStore, hash, range);
       const body = result.stream ? (Readable.toWeb(result.stream as Readable) as ReadableStream) : null;
       return new Response(body, { status: result.status, headers: result.headers });
     })

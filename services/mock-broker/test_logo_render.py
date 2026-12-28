@@ -99,6 +99,14 @@ class LogoRender(unittest.TestCase):
         self.assertIn('The first attached image is the current logo', prompt)
         self.assertNotIn('current logo', lr.logo_prompt({'title': 'Lantern Bay', 'edit': 'yes'}, 'Lantern Bay'))
 
+    def test_every_prompt_carries_the_content_rule(self):
+        # Kevin, 2026-12-22 (#3974): no request, edit or background may be drawn without it.
+        edit = {'title': 'Lantern Bay', 'edit': True}
+        for prompt in (lr.logo_prompt({}, 'Lantern Bay'), lr.logo_prompt(edit, 'Lantern Bay'), lr.plate_prompt({}),
+                       lr.plate_prompt({'portrait': True})):
+            self.assertIn('Nothing sexually explicit in the picture.', prompt)
+            self.assertNotIn('%', prompt.replace('45% of', ''))
+
     def test_an_attached_image_is_an_idea_not_a_tracing(self):
         # Kevin, 2026-12-20: "An attached sketch/image is an idea to work from, not something to trace".
         for prompt in (lr.logo_prompt({'title': 'Lantern Bay'}, 'Lantern Bay'), lr.plate_prompt({})):

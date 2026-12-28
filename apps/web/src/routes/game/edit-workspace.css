@@ -172,6 +172,28 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   height: 24px;
 }
 
+/* Undo and Redo: beside the pencil, or beside Menu in the panel editor. */
+.editor-history {
+  --beside: calc(var(--edit-fixed-controls, 182px) + 48px);
+  position: fixed;
+  top: calc(var(--safe-t) + 17px);
+  right: var(--beside);
+  display: flex;
+  gap: 6px;
+}
+.editor-top > .editor-history {
+  --beside: calc(max(10px, var(--safe-r)) + 56px);
+  top: calc(var(--safe-t) + 14px);
+}
+/* The narrowest phones have no room left in the row, so there they stand under it. */
+@media (max-width: 374px) {
+  .editor-play-zone:not(.editor-top) > .editor-history {
+    top: calc(var(--safe-t) + 70px);
+    right: auto;
+    left: calc(max(10px, var(--safe-l)) + 62px);
+  }
+}
+
 /* Not positioned: the editor's chrome anchors to the workspace, not to this button. */
 .edit-workspace-editor {
   grid-area: game;
@@ -252,6 +274,11 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   min-height: 0;
   overflow-y: auto;
 }
+/* ChatA.dc.html's `.chat-thread`: bubbles stand 14px from the sides, the lines of a live call too once it is over.
+   A task's thread has its own sides in ticket-chat.css. */
+.edit-workspace-chat .build-chat-messages:not(.history-thread) {
+  padding-inline: 14px;
+}
 
 .edit-workspace-editor .editor-chrome {
   display: flex;
@@ -261,8 +288,7 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
 }
 
 .edit-workspace-editor .editor-rail,
-.edit-workspace-editor .editor-palette,
-.edit-workspace-editor .editor-inspector-stack {
+.edit-workspace-editor .editor-palette {
   max-width: 100%;
   max-height: 35vh;
   overflow: auto;
@@ -359,7 +385,8 @@ body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
 .ogm-glass-sheet.edit-workspace-chat.library-composer {
   left: 12px;
   right: 12px;
-  bottom: calc(var(--safe-b) + 14px);
+  /* Above the closed asset library (issue 3828), whose height the rise is; it already holds the safe area. */
+  bottom: calc(max(var(--safe-b), var(--edit-chat-rise, 0px)) + 14px);
   max-width: 720px;
   width: auto;
   height: auto;
@@ -374,14 +401,6 @@ body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
 }
 .library-composer .build-chat-chat {
   background: none;
-}
-/* chat.css .cbox.pane: the board composer's fill is glass.css --glass-fill. */
-.library-composer aiur-composer {
-  --aiur-composer-bg: var(--glass-fill);
-}
-/* chat.css line 27 (.crow .in::placeholder): the board's dark composer placeholder is 0.55, not the token's 0.5. */
-[data-ogm-theme='dark'] .library-composer aiur-composer {
-  --aiur-composer-muted: color-mix(in srgb, var(--ogm-ink-ink) 55%, transparent);
 }
 .library-composer
   :is(.edit-workspace-chat-handle, .build-chat-messages, .build-chat-tabs, .build-chat-edit-cost, .build-chat-paused) {
@@ -407,4 +426,11 @@ body:has(.dev-panel-host .ogm-dev-panel, [data-bubble-clear='open']) .edit-works
 .edit-workspace-chat:not(.library-composer) .build-chat-chat > p,
 .edit-workspace-chat:not(.library-composer) .build-chat-chat > div:not(.build-chat-messages) > p {
   margin: 4px 16px 8px;
+}
+
+/* A short screen lifts the open chat's button to Replay's height, so Replay moves in from under it. */
+@media (max-height: 500px) {
+  .edit-workspace:has(.edit-workspace-chat-bubble[aria-expanded='true']) .replay-viewer-toggle {
+    right: calc(var(--safe-r) + var(--edit-bubble-gap) + 56px);
+  }
 }

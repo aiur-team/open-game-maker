@@ -3,8 +3,8 @@ import { schema, type Db } from '@ogm/db';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 
 export interface WorkEventLog {
-  /** Appends one event and returns the time it was stored under. */
-  record(ref: WorkRef, kind: WorkEventKind, detail?: Record<string, unknown>): string;
+  /** Appends one event and returns the time it was stored under: `happened` when given, otherwise now. */
+  record(ref: WorkRef, kind: WorkEventKind, detail?: Record<string, unknown>, happened?: string): string;
   /** The newest of `kinds` recorded for `ref`, if any. */
   latest(ref: WorkRef, kinds: readonly WorkEventKind[]): WorkEventKind | undefined;
   /** The `kind` event recorded with this `key` for `ref`: the receipt a keyed write left behind. */
@@ -29,8 +29,9 @@ const LIFECYCLE_LABELS: Partial<Record<WorkEventKind, string>> = {
 export function createWorkEventLog(db: Db, now: () => Date = () => new Date()): WorkEventLog {
   const repoKey = (ref: WorkRef) => ref.repo.toLowerCase();
   return {
-    record(ref, kind, detail = {}) {
-      const at = now().toISOString();
+    record(ref, kind, detail = {}, happened) {
+      /* One format, because the timeline orders these as text. */
+      const at = (happened ? new Date(happened) : now()).toISOString();
       db.insert(schema.workEvents)
         .values({ repo: repoKey(ref), issue: ref.issue, kind, at, detail: JSON.stringify(detail) })
         .run();

@@ -32,6 +32,8 @@ export type IntakeDeps = {
     setSpendCap(id: string, usd: string): Promise<unknown>;
     refresh(): Promise<void>;
   }>;
+  /** The one repository whose tickets the launcher starts. A game that lives elsewhere gets its tickets there. */
+  queueRepo?: string;
   skillPack: SkillPack;
   plannerTicketLimit?: number;
   coreRepo?: string;

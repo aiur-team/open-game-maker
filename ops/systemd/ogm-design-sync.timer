@@ -1,0 +1,9 @@
+[Unit]
+Description=Compare the published designs with the repository every three hours
+
+[Timer]
+OnCalendar=*-*-* 00/3:20:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

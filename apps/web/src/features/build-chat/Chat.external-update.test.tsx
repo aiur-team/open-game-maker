@@ -52,9 +52,15 @@ const openingDraft = {
   idempotencyKey: 'edit:external-update:example',
 };
 
+/** Admission files a task, whose own thread then loads beside the chat. */
+const answerTask: typeof fetch = async (url) =>
+  Response.json(String(url).endsWith('/conversation') ? { messages: [] } : {}, {
+    headers: { 'x-ogm-user-id': 'creator' },
+  });
+
 it('sends an integration opening in the background and shows the agent reply in the existing chat', async () => {
   admit.mockResolvedValue({ kind: 'accepted', jobId: 'j_1' });
-  const fetcher = vi.fn<typeof fetch>(async () => Response.json({}, { headers: { 'x-ogm-user-id': 'creator' } }));
+  const fetcher = vi.fn<typeof fetch>(answerTask);
   vi.stubGlobal('fetch', fetcher);
   subscribe.mockImplementation((jobId, _, receive) => {
     const message = { job_id: jobId, at: '2026-12-20T12:00:00Z', kind: 'text' };
@@ -98,9 +104,10 @@ it('sends an integration opening in the background and shows the agent reply in 
     },
   });
   await send('/jobs', { method: 'POST', json: request });
-  expect(fetcher.mock.calls).toHaveLength(1);
-  expect(new Headers(fetcher.mock.calls[0]![1]?.headers).get('x-ogm-expected-user-id')).toBe('creator');
-  expect(fetcher.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal);
+  const posts = fetcher.mock.calls.filter(([, init]) => init?.method === 'POST');
+  expect(posts).toHaveLength(1);
+  expect(new Headers(posts[0]![1]?.headers).get('x-ogm-expected-user-id')).toBe('creator');
+  expect(posts[0]![1]?.signal).toBeInstanceOf(AbortSignal);
   expect((document.querySelector('aiur-composer') as ComposerElement).value).toBe('');
 });
 
@@ -258,9 +265,7 @@ it('keeps a failed attachment retry after admission without sending the opening 
   upload
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce({ id: 'a1', name: 'note.txt', kind: 'text', mime: 'text/plain', bytes: 1 });
-  const fetcher = vi
-    .fn<typeof fetch>()
-    .mockImplementation(async () => Response.json({}, { headers: { 'x-ogm-user-id': 'creator' } }));
+  const fetcher = vi.fn<typeof fetch>(answerTask);
   vi.stubGlobal('fetch', fetcher);
   function Harness() {
     const [job, setJob] = useState<MemberJob>();

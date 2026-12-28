@@ -1,13 +1,28 @@
-const glides = new Set<Animation>();
+const glides = new Map<Animation, number>();
+const GLIDE_TIMEOUT_MS = 450;
+
+function release(animation: Animation): void {
+  const timer = glides.get(animation);
+  if (timer !== undefined) window.clearTimeout(timer);
+  glides.delete(animation);
+}
 
 function track(animation: Animation): void {
   if (!animation?.finished) return;
-  glides.add(animation);
-  void animation.finished.catch(() => undefined).finally(() => glides.delete(animation));
+  const timer = window.setTimeout(() => {
+    if (!glides.has(animation) || animation.playState === 'paused') return;
+    animation.cancel?.();
+    glides.delete(animation);
+  }, GLIDE_TIMEOUT_MS);
+  glides.set(animation, timer);
+  void animation.finished.catch(() => undefined).finally(() => release(animation));
 }
 
 export function cancelGlides(): void {
-  for (const animation of glides) animation.cancel();
+  for (const [animation, timer] of glides) {
+    window.clearTimeout(timer);
+    animation.cancel?.();
+  }
   glides.clear();
 }
 
@@ -24,9 +39,30 @@ export function fitExitingLayers(container: HTMLElement): void {
 
 export type TileRects = Map<string, DOMRect>;
 
+export function findGameCell(container: HTMLElement | null, id: string): HTMLElement | null {
+  return (
+    [...(container?.querySelectorAll<HTMLElement>('[data-game-id]') ?? [])].find(
+      (item) => item.dataset.gameId === id,
+    ) ?? null
+  );
+}
+
+function findSpotlight(cell: Element): HTMLElement | null {
+  const inline = cell.querySelector<HTMLElement>(':scope > .game-cell-spotlight');
+  if (inline) return inline;
+  const id = (cell as HTMLElement).dataset?.gameId;
+  if (!id) return null;
+  const stage = cell.closest('.games-screen')?.querySelector('.games-spotlight-stage');
+  return (
+    [...(stage?.querySelectorAll<HTMLElement>(':scope > .game-cell-spotlight') ?? [])].find(
+      (panel) => panel.dataset.spotlightGameId === id,
+    ) ?? null
+  );
+}
+
 // In landscape the opened game's panel is fixed beside the rail; a transform on its cell would re-anchor it there.
 function hasFixedPanel(cell: Element): boolean {
-  const panel = cell.querySelector(':scope > .game-cell-spotlight');
+  const panel = findSpotlight(cell);
   return panel !== null && getComputedStyle(panel).position === 'fixed';
 }
 
@@ -34,6 +70,10 @@ function hasFixedPanel(cell: Element): boolean {
 function documentRect(element: Element): DOMRect {
   const rect = element.getBoundingClientRect();
   return new DOMRect(rect.left + window.scrollX, rect.top + window.scrollY, rect.width, rect.height);
+}
+
+function offScreen(rect: DOMRect): boolean {
+  return rect.bottom < window.scrollY || rect.top > window.scrollY + window.innerHeight;
 }
 
 export function measureTiles(container: HTMLElement | null): TileRects {
@@ -57,10 +97,11 @@ export function glideTiles(container: HTMLElement | null, before: TileRects): vo
     const sx = next.width ? old.width / next.width : 1;
     const sy = next.height ? old.height / next.height : 1;
     const phoneOpening = tile.classList.contains('is-selected') && window.matchMedia('(max-width: 600px)').matches;
+    // Its cover's glide counts on this cell moving, and the page may not have its scroll place back yet.
+    const closing = tile.querySelector(':scope > .game-cell-exiting') !== null;
     if (
       (dx === 0 && dy === 0 && sx === 1 && sy === 1) ||
-      (next.bottom < window.scrollY && old.bottom < window.scrollY) ||
-      (next.top > window.scrollY + window.innerHeight && old.top > window.scrollY + window.innerHeight) ||
+      (!closing && offScreen(old) && offScreen(next)) ||
       !tile.animate ||
       hasFixedPanel(tile)
     )
@@ -111,7 +152,10 @@ function coverInset(art: DOMRect, frame: DOMRect): string | undefined {
 export function measureCovers(container: HTMLElement | null): Map<string, CoverRect> {
   const covers = new Map<string, CoverRect>();
   for (const cell of container?.querySelectorAll<HTMLElement>('[data-game-id]') ?? []) {
-    const host = cell.querySelector<HTMLElement>('.game-cover-host');
+    const host =
+      cell.querySelector<HTMLElement>('.game-cover-host') ??
+      findSpotlight(cell)?.querySelector<HTMLElement>('.game-cover-host') ??
+      null;
     const id = cell.dataset.gameId;
     if (!host || !id) continue;
     const fixedScroll = hasFixedPanel(cell) ? { x: window.scrollX, y: window.scrollY } : undefined;
@@ -136,12 +180,14 @@ export function measureCovers(container: HTMLElement | null): Map<string, CoverR
 export function glideCover(container: HTMLElement, before: TileRects, cover: CoverRect | null): void {
   if (!cover || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   // One fixed panel replacing another cross-fades; a glide would leave the new panel's art empty underneath.
-  const exiting = [...container.querySelectorAll('.game-cell-exiting')];
+  const scope = container.closest('.games-screen') ?? container;
+  const exiting = [...scope.querySelectorAll('.game-cell-exiting')];
   if (exiting.some((layer) => getComputedStyle(layer).position === 'fixed')) return;
-  const cell = [...container.querySelectorAll<HTMLElement>('[data-game-id]')].find(
-    (item) => item.dataset.gameId === cover.id,
-  );
-  const host = cell?.querySelector<HTMLElement>('.game-cover-host');
+  const cell = findGameCell(container, cover.id);
+  const host =
+    cell?.querySelector<HTMLElement>('.game-cover-host') ??
+    (cell ? findSpotlight(cell)?.querySelector<HTMLElement>('.game-cover-host') : null) ??
+    null;
   const oldCell = before.get(cover.id);
   if (!cell || !host || !oldCell || !host.animate) return;
   // A fixed panel's cover glides from its old place on screen; it does not ride its cell.
@@ -169,19 +215,6 @@ export function glideCover(container: HTMLElement, before: TileRects, cover: Cov
   )
     return;
   const options: KeyframeAnimationOptions = { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' };
-  for (const ancestor of [host.closest('.game-cover'), host.closest('.games-spotlight-media')]) {
-    if (ancestor instanceof HTMLElement && ancestor.animate) {
-      track(
-        ancestor.animate(
-          [
-            { overflow: 'visible', clipPath: 'none', maskImage: 'none', WebkitMaskImage: 'none' },
-            { overflow: 'visible', clipPath: 'none', maskImage: 'none', WebkitMaskImage: 'none' },
-          ],
-          options,
-        ),
-      );
-    }
-  }
   let scrollX = window.scrollX;
   let scrollY = window.scrollY;
   let correctionX = fixedScroll ? (scrollX - fixedScroll.x) / sx : 0;

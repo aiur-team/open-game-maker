@@ -18,7 +18,7 @@ export function adminAccountChanged(error: unknown): boolean {
   return hasAdminError(error, 409, 'admin_account_changed');
 }
 
-function hasAdminError(error: unknown, status: number, code: string): boolean {
+export function hasAdminError(error: unknown, status: number, code: string): boolean {
   return (
     error instanceof ApiError &&
     error.status === status &&

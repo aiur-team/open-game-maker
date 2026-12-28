@@ -41,11 +41,11 @@ export async function assertRecoverableSave(
   allowMigration = true,
 ): Promise<void> {
   const schema = save.saveSchemaVersion;
+  const bytes = isSaveBytes(save.data);
   const migrates = allowMigration && schema !== manifest.saveSchema && schema === manifest.migratesFrom;
   if (
-    !manifest.importedSave ||
     (manifest.saveSchema !== undefined && schema !== manifest.saveSchema && !migrates) ||
-    (!isSaveBytes(save.data) && !migrates)
+    (manifest.importedSave ? !bytes && !migrates : bytes)
   )
     throw new Error('save incompatible');
   await assertImportedSaveCompatible(save, manifest, allowMigration);
@@ -89,6 +89,11 @@ export async function readImportedCloudRevision(
       ? slot
       : slot?.earlierRevisions?.find((candidate) => candidate.revision === requestedRevision);
   if (row?.status !== 'ok' && row?.status !== 'needs_migration') throw new Error('save revision unavailable');
+  return readCloudRevision(scope, requestedRevision);
+}
+
+/** One version as the cloud keeps it, also when this build cannot load it. */
+export async function readCloudRevision(scope: ReadScope, requestedRevision: number): Promise<SaveData<unknown>> {
   const { gameId, userId, branch } = scope;
   const { save, revision } = await boundedRead(
     (signal) =>
@@ -97,4 +102,26 @@ export async function readImportedCloudRevision(
   );
   if (revision !== requestedRevision) throw new Error('save revision changed');
   return save;
+}
+
+type SaveOrder = { stream: string; sequence: number };
+
+export function saveOrder(save: SaveData<unknown>): SaveOrder | undefined {
+  const order = (save as SaveData<unknown> & { _ogmOrder?: SaveOrder })._ogmOrder;
+  return order && typeof order.stream === 'string' && Number.isSafeInteger(order.sequence) && order.sequence > 0
+    ? order
+    : undefined;
+}
+
+/**
+ * The cloud revision of a save in an older imported format. Starting over from it writes the current format over it,
+ * which the server takes only as a migration.
+ */
+export async function olderFormatRevision(
+  prepared: { save: SaveData<unknown>; revision?: number; local: boolean } | undefined,
+  current: GameManifest['importedSave'],
+): Promise<number | undefined> {
+  if (!current || !prepared || prepared.local || !isSaveBytes(prepared.save.data)) return undefined;
+  const { compatibility } = await unpackImportedSave(prepared.save.data);
+  return sameImportedSaveCompatibility(compatibility, current) ? undefined : prepared.revision;
 }

@@ -1,17 +1,21 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { afterEach, expect, it, vi } from 'vitest';
 import { queryClient } from '../../app/query';
 import { ReviewInbox } from './ReviewInbox';
+import { clearHistorySending } from './useHistorySending';
 
 const api = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/api/session', () => ({
+  useSession: () => ({ data: { user: { id: 'creator' }, session: { id: 'session' } } }),
+}));
 vi.mock('../../lib/api/client', async (original) => ({
   ...(await original<typeof import('../../lib/api/client')>()),
   api,
 }));
 afterEach(() => {
   cleanup();
+  clearHistorySending();
   queryClient.clear();
   vi.clearAllMocks();
 });
@@ -24,7 +28,9 @@ it('sends the selected option and note together and opens its ticket conversatio
           workerState: 'running',
           workerUnavailable: false,
         }
-      : { status: 'answered', reviews: [] },
+      : path === '/me'
+        ? { user: { id: 'creator' }, capability: 'creator', platformRole: 'none' }
+        : { status: 'answered', reviews: [] },
   );
   const command = {
     game_id: 'g',
@@ -42,25 +48,30 @@ it('sends the selected option and note together and opens its ticket conversatio
   };
   render(
     <QueryClientProvider client={queryClient}>
-      <ReviewInbox reviews={[]} commands={[command]} creatorId="creator" onClose={() => {}} />
+      <ReviewInbox
+        reviews={[]}
+        commands={[command]}
+        creatorId="creator"
+        answerScope={{
+          scope: 'game',
+          context: { gameId: 'g' },
+          games: ['g'],
+          creatorId: 'creator',
+          sessionId: 'session',
+          includeLedger: true,
+        }}
+        onClose={() => {}}
+      />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Pick A: Blue' }));
-  const composer = document.querySelector('aiur-composer') as ComposerElement;
-  await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
-  const input = composer.shadowRoot!.querySelector('textarea')!;
-  input.value = 'First line';
-  input.setSelectionRange(input.value.length, input.value.length);
-  fireEvent.keyDown(input, { key: 'Enter', composed: true });
-  expect(input.value).toBe('First line\n');
+  expect(screen.queryByRole('button', { name: 'Send review' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
+  const input = screen.getByRole('textbox', { name: 'Review note' });
+  fireEvent.change(input, { target: { value: 'First line' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
   expect(api.mock.calls.some(([path]) => String(path).endsWith('/answer'))).toBe(false);
-  composer.value = '';
-  input.readOnly = true;
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
-  expect(api.mock.calls.some(([path]) => String(path).endsWith('/answer'))).toBe(false);
-  input.readOnly = false;
-  composer.value = 'More contrast';
-  fireEvent.click(screen.getByRole('button', { name: 'Send choice' }));
+  fireEvent.change(input, { target: { value: 'More contrast' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith(
       '/games/g/commands/d/answer',
@@ -72,7 +83,8 @@ it('sends the selected option and note together and opens its ticket conversatio
       }),
     ),
   );
-  expect(await screen.findByText(/More contrast/)).toBeVisible();
+  const picked = await screen.findByText('Blue', { selector: '.pill.done' });
+  expect(picked.closest('.past')).toHaveTextContent('Which?');
   // The PR 3149 ticket chat shows progress in its header; it has no separate Working line.
   expect(screen.queryByText('Working')).toBeNull();
   expect(screen.getByText('I will adjust it.')).toBeVisible();

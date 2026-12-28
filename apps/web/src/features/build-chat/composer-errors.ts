@@ -53,7 +53,7 @@ const UNAVAILABLE = new Set([
 function creatorText(action: ComposerErrorDetail['action'], code: string): string {
   if (code === 'mic_denied') return MIC_BLOCKED;
   if (code === 'starting') return 'Still starting. Try again in a moment.';
-  if (code === 'dictation_interrupted') return 'Dictation stopped when you left the app. Review the draft.';
+  if (code === 'dictation_interrupted') return 'Dictation stopped. Review the draft.';
   if (code === 'incomplete_transcript') return 'Review the dictation before continuing.';
   if (code === 'instruction_required') return 'Write a message to start the build.';
   if (code === 'point_in_voice') return 'End the call before sending this comment as text.';

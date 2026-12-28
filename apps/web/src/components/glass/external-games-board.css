@@ -37,7 +37,8 @@
   color: var(--ink);
   font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
 }
-.external-game.g button {
+/* The shared Chat in the agent view brings its own. */
+.external-game.g button:where(:not(.ex-chat *)) {
   font: inherit;
   color: inherit;
 }
@@ -365,7 +366,8 @@
   white-space: nowrap;
 }
 
-/* The agent view holds the shared Chat below the top bar. Wide screens keep the board's phone column centred. */
+/* The agent view holds the shared Chat below the top bar, dark in every theme as that chat's cards are. Wide screens
+   keep the board's phone column centred. */
 .external-game .ex-chat {
   position: absolute;
   inset: calc(var(--safe-t) + var(--ex-header-height) + 6px) max(12px, var(--safe-r)) max(18px, var(--safe-b))

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { emptyBrowser } from './browser.testing';
 import { GlassAssetBrowser } from './GlassAssetBrowser';
 import type { AssetBrowserPackFilter } from './types';
 
@@ -18,10 +19,7 @@ function Harness({ initial = [], ...filter }: Partial<AssetBrowserPackFilter> & 
   const [selected, setSelected] = useState(initial);
   return (
     <GlassAssetBrowser
-      breadcrumbs={[{ id: 'assets', label: 'Assets', onClick: vi.fn() }]}
-      selected={[]}
-      onToggle={vi.fn()}
-      onClear={vi.fn()}
+      {...emptyBrowser}
       packs={{
         label: 'Packs',
         options: options.map((option) => ({ ...option, selected: selected.includes(option.id) })),
@@ -140,10 +138,7 @@ it('offers the same neighbouring categories in the sheet as in the rail', () => 
   const open = vi.fn();
   render(
     <GlassAssetBrowser
-      breadcrumbs={[{ id: 'assets', label: 'Assets', onClick: vi.fn() }]}
-      selected={[]}
-      onToggle={vi.fn()}
-      onClear={vi.fn()}
+      {...emptyBrowser}
       siblings={{
         label: 'music',
         options: [

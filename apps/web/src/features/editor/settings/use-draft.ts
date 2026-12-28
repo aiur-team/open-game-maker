@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
+import type { EditorSessionState } from '../session';
 import { useEditorShell } from '../shell';
 import type { EditorIntent } from '../transactions';
 
@@ -9,6 +10,10 @@ type Preview = (value: unknown) => Pick<EditorIntent, 'doc' | 'patches'>;
 
 /** Longer than the wait before a held key or stick repeats, so holding one is a single change too. */
 const REST_MS = 600;
+
+/** A value that waits for the server is in the design already, unless it was refused. Then its row follows Undo again. */
+const isComing = ({ saved, error }: Pick<EditorSessionState, 'saved' | 'error'>, isInDesign: boolean) =>
+  saved === 'saving' || (saved === 'retrying' && !isInDesign && !error);
 
 /** Brings the running game to a value without saving it. The game may refuse it and play on. */
 function useShow(preview?: Preview) {
@@ -45,7 +50,7 @@ export function useDraft({
 }) {
   const { editor, sessionStore } = useEditorShell();
   const { frame, session } = editor;
-  const { doc, headRev, saved } = session;
+  const { doc, headRev, saved, error } = session;
   const [step, setStep] = useState<Value>();
   /** Saving. The row shows it until the design does, or has gone back to what it was. */
   const [sent, setSent] = useState<Value>();
@@ -89,14 +94,14 @@ export function useDraft({
   }, [step, frame, doc, headRev]);
 
   useEffect(() => {
-    if (!sent || saved === 'saving' || saved === 'retrying') return;
+    if (!sent || isComing({ saved, error }, latest.current.isSaved(sent.value))) return;
     const timer = setTimeout(() => {
       /* A session that has moved on since this render renders again, and that asks again. */
       const now = sessionStore.getState();
       if (now.doc === doc && now.saved === saved) setSent(undefined);
     });
     return () => clearTimeout(timer);
-  }, [sent, doc, saved, sessionStore]);
+  }, [sent, doc, saved, error, sessionStore]);
 
   return {
     /** What to show in place of the saved value. */

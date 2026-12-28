@@ -119,7 +119,7 @@ export async function gameCommandsFromAiur(
   game: GameRow,
   jobTickets: ReadonlySet<string>,
   sign: MediaSigner,
-  onUnavailable?: () => void,
+  onUnavailable?: (cause?: unknown) => void,
   linkedDecisions: ReadonlyMap<string, { version: number; ticket: string | null; hasPlay?: boolean }> = new Map(),
   onScopedDecision?: (decisionId: string) => void,
   onBlockedDecision?: (decisionId: string) => void,
@@ -138,7 +138,7 @@ export async function gameCommandsFromAiur(
       const hasTickets = await hasOpenGameTickets(deps, game).catch(() => true);
       if (!hasTickets) return [];
     }
-    onUnavailable?.();
+    onUnavailable?.(error);
     if (error instanceof HttpError) return [];
     if (error instanceof AiurHttpError) {
       deps.log({ event: 'game_commands_unavailable', gameId: game.id, status: error.status });
@@ -163,8 +163,8 @@ export async function gameCommandsFromAiur(
   let allowed: (ticket: string) => boolean;
   try {
     allowed = await gameTicketFilter(deps, game);
-  } catch {
-    onUnavailable?.();
+  } catch (error) {
+    onUnavailable?.(error);
     return [];
   }
   const scoped = candidates.filter((decision) => allowed(decision.ticket.identifier));

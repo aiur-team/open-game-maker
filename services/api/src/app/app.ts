@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { browserCors } from './browser-cors.js';
 import { notFound, onError } from './errors.js';
 import { maintenanceGate } from './maintenance.js';
-import { principalMiddleware } from './principal.js';
+import { makersOnly, principalMiddleware } from './principal.js';
 import type { ApiBindings, AppDeps } from './types.js';
 
 export { HttpError } from './errors.js';
@@ -32,7 +32,7 @@ export { parseBody, parseQuery } from './validate.js';
 export { WS_TOKEN_TTL_SEC, signWsToken, verifyWsToken, type WsTokenClaims } from '../auth/ws-token.js';
 
 const requestIdPattern = /^[A-Za-z0-9-]{1,64}$/;
-const invitePathSegment = /(\/api\/v1\/(?:invites|join|web-shell\/join)\/)[^/]+/gi;
+const invitePathSegment = /(\/api\/v1\/(?:invites|join|short-links|web-shell\/(?:[^/]+\/)?join)\/)[^/]+/gi;
 
 function requestLogPath(path: string): string {
   return path.replace(invitePathSegment, '$1:token');
@@ -60,6 +60,8 @@ export function createApp(deps: AppDeps): Hono<ApiBindings> {
     });
   });
   app.use(browserCors(), maintenanceGate(deps.sqlite), principalMiddleware());
+  // Here and not in each route, so a new catalogue route follows the same rule.
+  app.use('/api/catalog/*', makersOnly());
   app.onError(onError);
   app.notFound(notFound);
 

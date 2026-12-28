@@ -110,7 +110,7 @@ it.each([true, false])('measures authenticated frame transfers; current asset av
       emitRequest(`${base}a/${hash}.png`, 100, 'GET', 404);
     }),
     waitForFunction: vi.fn(),
-    waitForLoadState: vi.fn(),
+    ...{ on: () => page, off: () => page }, // no game-file events: each open settles 1 s after ready
   };
   const cdp = {
     send: vi.fn(),
