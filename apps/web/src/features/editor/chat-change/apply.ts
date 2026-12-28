@@ -51,9 +51,11 @@ export async function applyChange(
   const make = (doc: DesignDoc): EditorIntent | undefined => {
     if (!pressed && !isUnmoved(change, controls, doc)) return undefined;
     plan = planChange(change, controls, doc);
-    const moved = plan?.filter(({ from, to }) => from !== to) ?? [];
-    const asked = moved.map((value) => ({ ...value, to: askedFor(change, value.control, value.to) }));
-    const commands = asked.length ? setAll(controls, doc, asked) : [];
+    // All colours together, also one that stays: "all green, and the chief red" would take his red away with the rest.
+    const isWritten = ({ control, from, to }: ChangedValue) => from !== to || findSetting(controls, control)!.look;
+    const asked = plan?.filter(isWritten).map((value) => ({ ...value, to: askedFor(change, value.control, value.to) }));
+    const isMoved = plan?.some(({ from, to }) => from !== to);
+    const commands = asked && isMoved ? setAll(controls, doc, asked) : [];
     return commands.length ? createIntent(doc, commands, `Changed ${labels(editor, plan!)}`) : undefined;
   };
   await sessionStore.getState().edit?.(make);

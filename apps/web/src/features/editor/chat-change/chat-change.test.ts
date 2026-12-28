@@ -233,6 +233,22 @@ describe('the colours of figures', () => {
     expect(colours()).toEqual({});
   });
 
+  it('keeps the one that has the wished colour already', async () => {
+    const { editor, colours } = start({ 'group:enemy': { tint: '#d03030' } });
+    const change = [
+      { ...enemies, from: '#d03030' },
+      { ...chief, from: '#d03030' },
+    ];
+    expect(await applyChange(editor, change)).toHaveLength(2);
+    expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' }, 'kind:chief': { tint: '#d03030' } });
+  });
+
+  it('keeps the one that is to stay in his own colour', async () => {
+    const { editor, colours } = start();
+    expect(await applyChange(editor, [enemies, { ...chief, to: 'own' }])).toHaveLength(2);
+    expect(colours()).toEqual({ 'kind:scout': { tint: '#2f6bff' } });
+  });
+
   // The person gave one another colour while the model was thinking: it is another mixture.
   it('leaves a mixture alone that somebody changed since', async () => {
     const { editor, colours, store } = start({ 'kind:chief': { tint: '#d03030' } });
