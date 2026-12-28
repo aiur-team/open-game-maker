@@ -46,17 +46,49 @@ async function stillPicture(
 }
 
 /**
+ * How far `shots` are from every picture the idle scene showed: each shot's least change from any of `idles` but
+ * itself, at the place `rank` (0-1) of the sorted values, so all but that share of the shots changed at least as much.
+ * A full-screen flash that lands in a few shots, or in a few idle ones, does not move it; a sprite that walked away
+ * does, because no idle shot has it there (#4400).
+ */
+async function unlikeIdle(
+  shots: readonly Buffer[],
+  idles: readonly Buffer[],
+  exclude: readonly FrameRect[],
+  area: FrameRect,
+  rank: number,
+) {
+  const least: number[] = [];
+  for (const shot of shots) {
+    const others = idles.filter((idle) => idle !== shot);
+    least.push(Math.min(...(await Promise.all(others.map((idle) => changedShare(idle, shot, exclude, area))))));
+  }
+  return least.sort((a, b) => a - b)[Math.floor(least.length * rank)]!;
+}
+
+/**
  * The input's measures over `walk`, the shots taken while it is held: how much its first shot changed from `idle`,
  * how far a patch travelled, and whether the whole view kept scrolling where the idle burst did not (#4382).
+ *
+ * In a scene that flashes, one shot against one idle shot says only where the flashes fell, so the input and idle
+ * changes are both `unlikeIdle` there (#4400). A scene whose idle shots are all unlike each other scrolls by itself,
+ * it does not flash, and is measured as before.
  */
 export async function measureInput(
-  baseline: { idle: Buffer; area: FrameRect; idleSweep: number },
+  baseline: Pick<Awaited<ReturnType<typeof settledBaseline>>, 'idle' | 'idles' | 'area' | 'idlePeak' | 'idleSweep'>,
   walk: readonly Buffer[],
   exclude: readonly FrameRect[],
 ) {
-  const inputChange = await changedShare(baseline.idle, walk[0]!, exclude, baseline.area);
-  const { travel: inputTravel, sweep } = await burstTravel(walk, exclude, baseline.area);
-  return { inputChange, inputTravel, scrolled: sweep >= 0.5 && baseline.idleSweep < 0.5 };
+  const { idle, idles, area } = baseline;
+  const inputChange = await changedShare(idle, walk[0]!, exclude, area);
+  const { travel: inputTravel, sweep, peak } = await burstTravel(walk, exclude, area);
+  const measured = { inputChange, inputTravel, scrolled: sweep >= 0.5 && baseline.idleSweep < 0.5 };
+  if (Math.max(inputChange, peak, baseline.idlePeak) <= PATCH_MAX) return measured;
+  const idleChange = await unlikeIdle(idles, idles, exclude, area, 1 / 2);
+  if (idleChange > PATCH_MAX) return measured;
+  // Stricter than idle: a torch or a shake that by chance shows a new picture in half the shots is not a walk.
+  const held = await unlikeIdle(walk, idles, exclude, area, 1 / 3);
+  return { ...measured, inputChange: held, idleChange, idlePeak: idleChange, flashing: true };
 }
 
 /** `count` shots, each `gapMs` after the last, for `burstTravel`. */
@@ -141,7 +173,7 @@ export async function burstTravel(shots: readonly Buffer[], exclude: readonly Fr
  * watched for `peakWindows` more waits: `idlePeak` is the most any window changed, so a periodic change (a piece
  * dropping, an animation) one window missed is still counted (#2131). A last `burst` gives `idleTravel` and
  * `idleSweep` (see `burstTravel`) with no input: another character walking, a scene that scrolls by itself. `idle` is
- * its last shot, the one just before the input; `idleChange` is the last `waitMs` window.
+ * its last shot, the one just before the input, and `idles` all of them; `idleChange` is the last `waitMs` window.
  */
 export async function settledBaseline(
   shot: Shot,
@@ -151,6 +183,7 @@ export async function settledBaseline(
 ): Promise<{
   before: Buffer;
   idle: Buffer;
+  idles: Buffer[];
   area: FrameRect;
   idleChange: number;
   idlePeak: number;
@@ -165,7 +198,9 @@ export async function settledBaseline(
     await wait(waitMs);
     const idle = await shot();
     // One crop for the idle and input comparisons, so their shares are comparable.
-    const area = await drawnArea(before, exclude);
+    // The larger of the two: a flash can hide all but the HUD from one of them (#4400).
+    const [first, second] = await Promise.all([drawnArea(before, exclude), drawnArea(idle, exclude)]);
+    const area = second.width * second.height > first.width * first.height ? second : first;
     const idleChange = await changedShare(before, idle, exclude, area);
     const settled = idleChange < SETTLED_CHANGE;
     if (!settled && attempt < tries) {
@@ -173,12 +208,14 @@ export async function settledBaseline(
       continue;
     }
     let [last, lastChange, idlePeak] = [idle, idleChange, idleChange];
+    const waits = [before, idle];
     for (let window = 0; settled && window < peakWindows; window += 1) {
       await wait(waitMs);
       const next = await shot();
       lastChange = await changedShare(last, next, exclude, area);
       idlePeak = Math.max(idlePeak, lastChange);
       last = next;
+      waits.push(next);
     }
     const shots = await burst(shot, wait);
     const { travel: idleTravel, sweep: idleSweep, peak } = await burstTravel([last, ...shots], exclude, area);
@@ -188,6 +225,7 @@ export async function settledBaseline(
     return {
       before,
       idle: shots.at(-1)!,
+      idles: [...waits, ...shots],
       area,
       idleChange: lastChange,
       idlePeak,

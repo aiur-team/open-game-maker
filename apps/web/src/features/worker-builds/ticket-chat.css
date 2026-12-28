@@ -143,6 +143,12 @@
   object-fit: cover;
 }
 
+.ticket-chat .ogm-glass-message .build-chat-thumbnails img {
+  height: auto;
+  margin-top: 0;
+  border-radius: 0;
+}
+
 .ticket-chat .ogm-glass-composer {
   margin: 0 12px 18px;
 }

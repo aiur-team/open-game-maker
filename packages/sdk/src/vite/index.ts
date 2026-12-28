@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
 import { sceneryToDesign } from '../scenery/design.js';
 import { paintedSceneryControls } from '../scenery/painted-controls.js';
 import { manifestSource } from './manifest-source.js';
 import { assertNoGameMenu, type BundleFile } from './shell-menu.js';
+import { withStableChunkNames } from './stable-chunks.js';
 import {
   containsPath,
   exceedsBuildArchiveEntryLimit,
@@ -237,7 +237,7 @@ export function gmBuildArtifacts(options: {
   let publicDir: string | false | undefined;
   let isBuild = false;
   const preparedOutputs = new WeakSet<BuildStartContext['environment']>();
-  return {
+  return withStableChunkNames({
     name: 'gm-build-artifacts',
     /* After Vite emits the page, so the menu check also reads index.html. */
     enforce: 'post' as const,
@@ -428,5 +428,5 @@ export function gmBuildArtifacts(options: {
       if (scenery !== undefined) this.emitFile({ type: 'asset', fileName: SCENERY_FILE, source: scenery });
       this.emitFile({ type: 'asset', fileName: CREDITS_FILE, source: `${JSON.stringify(credits, null, 2)}\n` });
     },
-  };
+  });
 }

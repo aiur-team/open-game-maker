@@ -41,6 +41,20 @@ export function registerInstallationRoutes(
     return context.json({ available: installations?.canProveOwnership !== false }, 200);
   });
 
+  // Asked before a game moves to a repository, where the App must be installed to commit (#4569).
+  app.get('/internal/repositories/:owner/:name/installation', async (context) => {
+    const refused = refuseCaller(context);
+    if (refused !== undefined) return refused;
+    if (installations?.installedOn === undefined) return context.json({ error: 'installations unavailable' }, 503);
+    const { owner, name } = context.req.param();
+    try {
+      const installed = await installations.installedOn(owner, name, context.req.raw.signal);
+      return context.json({ installed }, 200);
+    } catch {
+      return context.json({ error: 'installation lookup failed' }, 502);
+    }
+  });
+
   /*
    * Revalidates an installation the API already stored for a creator, so a screen stops claiming "Connected" after
    * the App is uninstalled or access is revoked. This never grants a connection: the API only asks about ids it has
