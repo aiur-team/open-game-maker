@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { EditorContext } from '@ogm/contracts/browser';
 
 import type { AssetBrowserItem } from '../../components/glass';
+import type { ChangeEditor } from '../editor/chat-change/apply';
 import {
   editorAssetDraftKey,
   readChatAssets,
@@ -27,6 +28,8 @@ type Offer = {
   chips: readonly ContextChip[];
   /** The context as it is now, without some parts. */
   read(without: ReadonlySet<ContextPart>): EditorContext;
+  /** The editor whose settings the chat can change. */
+  editor?: ChangeEditor;
 };
 type Removed = Partial<Record<ContextPart, string>>;
 
@@ -55,6 +58,12 @@ export function offerContext(key: string, offer: Offer): () => void {
     if (offers.getState()[key] === offer) offers.setState({ [key]: undefined });
   };
 }
+
+/** The open editor of this chat, for a change of its settings. */
+export const changeEditor = (key: string | undefined) =>
+  key === undefined ? undefined : offers.getState()[key]?.editor;
+export const useChangeEditor = (key: string | undefined) =>
+  offers((state) => (key === undefined ? undefined : state[key]?.editor));
 
 /** This chat sends the context, until the returned function is called. */
 export function sendsContext(key: string): () => void {

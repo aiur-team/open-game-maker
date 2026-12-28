@@ -84,6 +84,14 @@ export function resultLine(job: MemberJob | null | undefined, title: string): st
   return preflightFailureLine(job) ?? `That didn't work: ${title}.`;
 }
 
+/** The work a turn has started, from its admission until it ends. */
+export function startedTitle(turn: GameConversationTurn, job: MemberJob | null | undefined): string | undefined {
+  if (!turn.proposal || awaitingWork(turn) || turn.admissionError) return undefined;
+  if (turn.jobId && (!job || isTerminal(job.state) || waitingForWorker(job))) return undefined;
+  if (!settledConversationReply(turn, job)) return undefined;
+  return turn.proposal.plan.title;
+}
+
 export type WorkingLine = { text: string; jobId?: string; title?: string };
 
 /** The line of a turn's started work while it runs; an unreadable job (null) has none. */

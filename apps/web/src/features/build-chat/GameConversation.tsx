@@ -8,14 +8,15 @@ import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/g
 import { decodeReply } from '../worker-builds/ticket-reply';
 import { QuotedReply } from '../worker-builds/TicketConversationMessages';
 import { claimChatAssets, editorAssetDraftKey, withChatAssetIds } from './asset-draft';
+import { ChatDid, TurnWork } from './ChatDid';
 import { ChatHead } from './ChatHead';
 import { sendsContext, takeDraft } from './context-draft';
 import {
   preflightFailureLine,
   refusalLine,
   resultLine,
-  runningLine,
   settledConversationReply,
+  startedTitle,
   useChatWork,
   workingLine,
   type WorkingLine,
@@ -86,6 +87,7 @@ export function GameConversation({
   const thread = useGameConversation({ gameId, branchId, taskJobId, viewerId, active });
   const { turns, loading, historyError, accessDenied, ownerOnly, takesContext, reload, send, sendDraft, observe } =
     thread;
+  const { changes } = thread;
   // The whole chat is the owner's: nothing to type here. A box that just got a refused message back stays usable.
   const closed = ownerOnly && accessDenied;
   useEffect(() => {
@@ -132,11 +134,9 @@ export function GameConversation({
     }
   };
   const openGameVoice: OpenGameVoice = (sessionId, callbacks) =>
-    startGameConversationVoice(sessionId, { send: sendVoice, observe }, callbacks, queries);
+    startGameConversationVoice(sessionId, { send: sendVoice, observe, spoken: changes.spoken }, callbacks, queries);
   const work = useChatWork(turns, viewerId);
   const working = workingLine(turns, work);
-  // Other work still running keeps a line of its own under the turn that started it, so each task opens.
-  const lastTurnOf = new Map(turns.map((turn) => [turn.jobId, turn]));
   const stepFor = (line: WorkingLine) => (
     <GlassChatStep
       state="working"
@@ -240,8 +240,6 @@ export function GameConversation({
       {turns.map((turn) => {
         const title = turn.proposal?.plan.title ?? '';
         const job = turn.jobId ? work.get(turn.jobId) : null;
-        const result = resultLine(job, title);
-        const running = turn === lastTurnOf.get(turn.jobId) ? runningLine(turns, turn, work) : undefined;
         // An admitted request may still fail its start checks. Wait for dispatch before promising work.
         const unsettled = awaitingWork(turn);
         const retryStart = unsettled && !turn.starting;
@@ -267,23 +265,20 @@ export function GameConversation({
             {showReply && (
               <GlassChatMessage tone="agent" className="build-chat-row text agent" text={turn.reply ?? undefined} />
             )}
+            {turn.reply && (
+              <ChatDid turn={turn} settingsKey={assetDraftKey} changes={changes} start={withConfirmation} />
+            )}
             {turn.admissionError && (
               <GlassChatMessage tone="agent" className="build-chat-row text agent" role="alert">
                 <p>{refusalLine(turn.admissionError)}</p>
               </GlassChatMessage>
             )}
-            {result &&
-              (job?.state === 'done' && onOpenJob ? (
-                /* Finished work opens from its line, as running work does. */
-                <GlassChatStep state="done" className="build-chat-row step" onOpen={() => onOpenJob(turn.jobId!)}>
-                  {result}
-                </GlassChatStep>
-              ) : (
-                <GlassChatMessage tone="agent" className="build-chat-row text agent">
-                  <p>{result}</p>
-                </GlassChatMessage>
-              ))}
-            {running && running.jobId !== working?.jobId && stepFor(running)}
+            <TurnWork
+              started={startedTitle(turn, job)}
+              result={resultLine(job, title)}
+              isDone={job?.state === 'done'}
+              onOpen={turn.jobId && onOpenJob ? () => onOpenJob(turn.jobId!) : undefined}
+            />
           </Fragment>
         );
       })}

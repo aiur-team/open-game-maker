@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ChangedValue, ControlDecl, DesignDoc, OfferedStep } from '@ogm/contracts/browser';
+
+import { designServer } from '../session-test-fixtures';
+import { createIntent } from '../transactions';
+import { applyChange, undoChange } from './apply';
+import { changeLine, onlyAsks, spokenLine } from './decide';
+
+const control = (id: string, label: string, widget: object, value: unknown) =>
+  ({ id, label, scope: 'global', path: `/globals/${id}`, widget, default: value }) as ControlDecl;
+const slider = { kind: 'slider', min: 0, max: 5, step: 0.5 };
+const controls = [
+  control('hero.speed', 'Speed', slider, 3),
+  control('world.gravity', 'Gravity', slider, 2),
+  control('sky.weather', 'Weather', { kind: 'choice', options: [{ value: 'r', label: 'Rain' }] }, 'sun'),
+  control('wall.colour', 'Walls', { kind: 'color' }, '#111111'),
+];
+const shipped: DesignDoc = { schemaVersion: 1, globals: {}, entities: {} };
+const faster: OfferedStep = { control: 'hero.speed', label: 'Speed', from: 3, times: 1.15 };
+
+function open() {
+  const server = designServer(shipped);
+  const editor = { controls, sessionStore: server.store };
+  const state = () => server.store.getState();
+  return {
+    ...{ ...server, editor, state },
+    speed: () => state().doc.globals['hero.speed'] ?? 3,
+    line: (change: OfferedStep[], changed?: ChangedValue[]) =>
+      changeLine({ change, changed }, { controls, doc: state().doc }),
+    byHand: (id: string, value: unknown) =>
+      state().submit(createIntent(state().doc, [{ op: 'set', control: id, targets: 'global', value }], id)),
+  };
+}
+
+describe('a change the chat makes', () => {
+  it('is one step of the editor, which its own Undo takes back', async () => {
+    const { editor, state, speed, line, postTransaction } = open();
+    const changed = (await applyChange(editor, [faster]))!;
+    expect(changed).toEqual([{ control: 'hero.speed', from: 3, to: 3.5 }]);
+    expect(speed()).toBe(3.5);
+    expect(postTransaction).toHaveBeenCalledOnce();
+    expect(line([faster], changed)).toEqual({ is: 'changed', parts: [{ label: 'Speed', from: '3', to: '3.5' }] });
+    await state().undo();
+    expect(state().doc).toEqual(shipped);
+    expect(state().canUndo).toBe(false);
+    expect(line([faster], changed)).toEqual({ is: 'undone' });
+  });
+
+  it('makes several settings one step', async () => {
+    const { editor, state } = open();
+    const gravity: OfferedStep = { control: 'world.gravity', label: 'Gravity', from: 2, to: 1 };
+    await applyChange(editor, [faster, gravity]);
+    expect(state().doc.globals).toEqual({ 'hero.speed': 3.5, 'world.gravity': 1 });
+    await state().undo();
+    expect(state().doc).toEqual(shipped);
+  });
+
+  // The person may have moved the slider while the model was thinking.
+  it('leaves a setting alone that was moved since, and says what a press would do', async () => {
+    const { editor, speed, line, byHand } = open();
+    const more: OfferedStep = { control: 'hero.speed', label: 'Speed', from: 3, add: 1 };
+    await byHand('hero.speed', 4);
+    expect(await applyChange(editor, [more])).toBeUndefined();
+    expect(speed()).toBe(4);
+    expect(line([more])).toEqual({ is: 'waiting', parts: [{ label: 'Speed', from: '4', to: '5' }] });
+    expect(await applyChange(editor, [more], true)).toEqual([{ control: 'hero.speed', from: 4, to: 5 }]);
+  });
+
+  it('sees an edit by hand that is still being saved', async () => {
+    const { editor, speed, byHand } = open();
+    const first = byHand('world.gravity', 1);
+    const second = byHand('hero.speed', 5);
+    expect(await applyChange(editor, [faster])).toBeUndefined();
+    await Promise.all([first, second]);
+    expect(speed()).toBe(5);
+  });
+
+  it('makes no step at the end of a range, and claims none', async () => {
+    const { editor, state, line, byHand } = open();
+    await byHand('hero.speed', 5);
+    const steps = state().steps?.length;
+    const change = [{ ...faster, from: 5 }];
+    const changed = (await applyChange(editor, change))!;
+    expect(state().steps).toHaveLength(steps!);
+    expect(line(change, changed)).toMatchObject({ is: 'end', parts: [{ label: 'Speed', to: '5' }] });
+  });
+
+  it('does nothing without the edit lease or when the server refuses it', async () => {
+    const locked = open();
+    locked.store.setState({ readOnly: true });
+    expect(await applyChange(locked.editor, [faster], true)).toBeUndefined();
+    expect(locked.speed()).toBe(3);
+    const refused = open();
+    refused.postTransaction.mockResolvedValueOnce({ ok: false, kind: 'invalid', message: 'no' } as never);
+    expect(await applyChange(refused.editor, [faster])).toBeUndefined();
+    expect(refused.speed()).toBe(3);
+  });
+
+  it('never writes a setting this build does not have', async () => {
+    const { editor, state, line } = open();
+    const gone: OfferedStep = { control: 'admin.x', label: 'X', from: 1, to: 2 };
+    expect(await applyChange(editor, [gone], true)).toBeUndefined();
+    expect(state().doc).toEqual(shipped);
+    expect(line([gone])).toEqual({ is: 'unfit' });
+  });
+});
+
+describe('Undo beside a reply', () => {
+  it('takes back an older change and leaves the later ones, which the top bar can still undo', async () => {
+    const { editor, state, speed, byHand } = open();
+    const changed = (await applyChange(editor, [faster]))!;
+    await byHand('world.gravity', 4);
+    await undoChange(editor, changed);
+    // The game's own value again, not a copy of it: a later build may ship another one.
+    expect(state().doc.globals).toEqual({ 'world.gravity': 4 });
+    await state().undo();
+    expect(speed()).toBe(3.5);
+    await state().redo();
+    expect(speed()).toBe(3);
+    await state().undo();
+    await state().undo();
+    expect(state().doc.globals).toEqual({ 'hero.speed': 3.5 });
+    expect(state().error).toBeUndefined();
+  });
+
+  it('does not take the change that the person has just made instead', async () => {
+    const { editor, state, byHand } = open();
+    const changed = (await applyChange(editor, [faster]))!;
+    const saving = byHand('world.gravity', 4);
+    await Promise.resolve();
+    await undoChange(editor, changed);
+    await saving;
+    expect(state().doc.globals).toEqual({ 'world.gravity': 4 });
+  });
+
+  it('works after a reload, and not over a newer value', async () => {
+    const changed = [{ control: 'hero.speed', from: 3, to: 3.5 }];
+    const { editor, speed, line, byHand } = open();
+    await byHand('hero.speed', 3.5);
+    await undoChange({ ...editor }, changed);
+    expect(speed()).toBe(3);
+    await byHand('hero.speed', 4.5);
+    expect(line([faster], changed)).toMatchObject({ is: 'later' });
+    await undoChange(editor, changed);
+    expect(speed()).toBe(4.5);
+  });
+});
+
+it('waits for a press where the words only ask', () => {
+  for (const asks of ['How fast am I?', 'Is it faster now?', 'Asset IDs: ["a"]\n\nWas that 3?', '速い？'])
+    expect(onlyAsks(asks), asks).toBe(true);
+  for (const wish of ['A bit faster', 'Can you make me faster?', 'Please, could you slow it down?'])
+    expect(onlyAsks(wish), wish).toBe(false);
+});
+
+it('says options and colours in the game’s words, and the line aloud', () => {
+  const change: OfferedStep[] = [
+    { control: 'sky.weather', label: 'Weather', from: 'sun', to: 'r' },
+    { control: 'wall.colour', label: 'Walls', from: '#111111', to: '#2f6bff' },
+  ];
+  const changed = change.map(({ control, from, to }) => ({ control, from, to: to! }));
+  const globals = { 'sky.weather': 'r', 'wall.colour': '#2f6bff' };
+  const line = changeLine({ change, changed }, { controls, doc: { ...shipped, globals } });
+  expect(line).toEqual({
+    is: 'changed',
+    parts: [
+      { label: 'Weather', to: 'Rain' },
+      { label: 'Walls', to: '#2f6bff', colour: '#2f6bff' },
+    ],
+  });
+  expect(spokenLine(line)).toBe('Weather: Rain, Walls changed.');
+  expect(spokenLine({ is: 'waiting', parts: [] })).toBe('Not changed yet.');
+});

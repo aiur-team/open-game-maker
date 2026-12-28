@@ -44,8 +44,9 @@ What to expose (Kevin 2026-11-04, spec v0.4):
 - Placing, moving, adding, removing and configuring elements works directly by touch and controller, not mouse drag only.
 - Overrides are keyed by stable control and object ids; after a new build, ask about an out-of-range saved value
   instead of clamping it silently.
-- Never build an agent that operates existing editor controls from natural language: voice and chat scope new features,
-  manual edits stay manual (spec v0.4).
+- The editor chat may change what the game declares (decision of 2026-12-27, spec v0.4). So declare it well: a stable id,
+  a plain label, a true range, and `look.things` for figures the SDK can recolour. What is not declared becomes a ticket.
+  Never build a second way in: the chat uses the same controls and the same Undo as the person.
 
 ## Apply editor changes
 

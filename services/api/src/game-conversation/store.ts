@@ -2,10 +2,10 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
-import { EditorContext, type ChatAttachment } from '@ogm/contracts';
+import { EditorContext, type ChangedValue, type ChatAttachment, type OfferedStep } from '@ogm/contracts';
 import type { z } from 'zod';
 
-import type { ConversationAnswer } from './adapter.js';
+import type { ConversationAnswer, WorkProposal } from './adapter.js';
 
 const turns = schema.gameConversationTurns;
 const changes = schema.gameConversationChanges;
@@ -64,12 +64,14 @@ export function saveAnswer(
   id: string,
   answer: z.output<typeof ConversationAnswer>,
   canStartWork: boolean,
+  change?: OfferedStep[],
 ): Turn {
   db.update(turns)
     .set({
       reply: answer.reply,
       repliedAt: new Date().toISOString(),
       proposalJson: answer.proposal && canStartWork ? JSON.stringify(answer.proposal) : null,
+      changeJson: change ? JSON.stringify(change) : null,
     })
     .where(and(inThread(thread), eq(turns.id, id), isNull(turns.reply)))
     .run();
@@ -168,6 +170,24 @@ export function chargeTurn(db: Db, id: string, microUsd: number): void {
     .run();
 }
 
+/** What the sending page made of the turn's change. The first report stays. */
+export function saveChanged(db: Db, thread: Thread, id: string, changed: ChangedValue[]): Turn {
+  db.update(turns)
+    .set({ changedJson: JSON.stringify(changed) })
+    .where(and(inThread(thread), eq(turns.id, id), isNotNull(turns.changeJson), isNull(turns.changedJson)))
+    .run();
+  return readTurn(db, thread, id)!;
+}
+
+/** Makes a turn that only asked for a change of settings ask for work. */
+export function saveProposal(db: Db, thread: Thread, id: string, proposal: z.output<typeof WorkProposal>): Turn {
+  db.update(turns)
+    .set({ proposalJson: JSON.stringify(proposal) })
+    .where(and(inThread(thread), eq(turns.id, id), isNotNull(turns.changeJson), isNull(turns.proposalJson)))
+    .run();
+  return readTurn(db, thread, id)!;
+}
+
 export function saveJob(db: Db, thread: Thread, id: string, jobId: string): Turn {
   db.update(turns)
     .set({ jobId, admissionError: null })
@@ -224,6 +244,8 @@ export function presentTurn(
     proposal: turn.proposalJson
       ? (JSON.parse(turn.proposalJson) as z.output<typeof ConversationAnswer>['proposal'])
       : null,
+    change: turn.changeJson ? (JSON.parse(turn.changeJson) as OfferedStep[]) : null,
+    changed: turn.changedJson ? (JSON.parse(turn.changedJson) as ChangedValue[]) : null,
     jobId: turn.jobId,
     admissionError: turn.admissionError,
     stopJobId: turn.stopJobId,

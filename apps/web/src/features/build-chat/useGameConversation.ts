@@ -1,9 +1,10 @@
-import type { ChatAttachment, EditorContext, JobPlan, MemberJob } from '@ogm/contracts';
+import type { ChatAttachment, EditorContext, MemberJob } from '@ogm/contracts';
 import { useEffect, useMemo } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 
 import { api, ApiError } from '../../lib/api/client';
 import { awakeInterval } from '../../lib/awake';
+import { editorAssetDraftKey } from './asset-draft';
 import { attachmentType } from './attachments';
 import { chatLimitLine } from './composer-errors';
 import { threadPaths } from './game-conversation-paths';
@@ -14,34 +15,21 @@ import {
   refusedUpload,
   refusedWith,
 } from './game-conversation-refusals';
+import {
+  awaitingWork,
+  mergeTurns,
+  OPTIMISTIC_SEQ,
+  optimisticTurn,
+  withDelivery,
+  type GameConversationTurn,
+  type ShownAttachment,
+} from './game-conversation-turns';
 import { keptMessages } from './kept-messages';
 import { cancelJob, isTerminal } from './jobs';
+import { settingsChanges } from './settings-change';
 import { needsChatConfirmation } from './useChatConfirmation';
 
-/** An image in the thread: the server's blob URL, or the local preview until the message is stored. */
-export type ShownAttachment = ChatAttachment & { url: string };
-
-export type GameConversationTurn = {
-  seq: number;
-  id: string;
-  requestId: string;
-  message: string;
-  sentAt: string;
-  reply: string | null;
-  repliedAt: string | null;
-  proposal: { kind: 'feature' | 'repair'; complexity: number; plan: JobPlan } | null;
-  jobId: string | null;
-  ticket?: { state: string; number: number | null; url: string | null } | null;
-  admissionError: string | null;
-  /** The chat-started job this message asked to stop. */
-  stopJobId: string | null;
-  attachments: ShownAttachment[];
-  delivery?: 'sending' | 'failed';
-  /** Why the failed row waits, when a limit refused it. */
-  limit?: string;
-  starting?: boolean;
-  uploading?: boolean;
-};
+export { awaitingWork, type GameConversationTurn, type ShownAttachment };
 
 type HistoryPage = {
   messages: GameConversationTurn[];
@@ -61,53 +49,11 @@ type ThreadState = {
   ownerOnly?: boolean;
   /** Unknown until the history was read. */
   takesContext?: boolean;
+  takesChanges?: boolean;
 };
 type PendingSends = Map<string, { message: string; promise: Promise<void> }>;
 const POLL_MS = 30_000;
 const ANSWERING_POLL_MS = 2_000;
-// An unsent echo sorts last until the server returns the stored turn.
-const OPTIMISTIC_SEQ = Number.MAX_SAFE_INTEGER;
-
-function mergeTurns(
-  current: GameConversationTurn[],
-  incoming: GameConversationTurn[],
-  sending: ReadonlyMap<string, unknown>,
-  answering?: ReadonlySet<string>,
-): GameConversationTurn[] {
-  const byRequest = new Map(current.map((turn) => [turn.requestId, turn]));
-  for (const turn of incoming) {
-    const previous = byRequest.get(turn.requestId);
-    // A history read can be in flight when a send finishes with the work it started.
-    if (previous?.jobId && !turn.jobId) continue;
-    if (previous?.admissionError && !turn.admissionError && !turn.jobId) continue;
-    if (previous?.ticket && previous.ticket.state !== 'filing' && (!turn.ticket || turn.ticket.state === 'filing'))
-      continue;
-    if (previous?.reply && !turn.reply) continue;
-    byRequest.set(turn.requestId, withDelivery(turn, sending, answering));
-  }
-  return [...byRequest.values()].sort((left, right) => left.seq - right.seq);
-}
-
-export function awaitingWork(turn: GameConversationTurn): boolean {
-  return Boolean(
-    turn.reply &&
-    turn.proposal &&
-    !turn.jobId &&
-    !turn.admissionError &&
-    (!turn.ticket || turn.ticket.state === 'filing'),
-  );
-}
-
-function withDelivery(
-  turn: GameConversationTurn,
-  sending: ReadonlyMap<string, unknown>,
-  answering?: ReadonlySet<string>,
-): GameConversationTurn {
-  const active = sending.has(turn.requestId) || answering?.has(turn.id);
-  const delivery = turn.reply ? undefined : active ? 'sending' : 'failed';
-  const starting = awaitingWork(turn) && active ? true : undefined;
-  return turn.delivery === delivery && turn.starting === starting ? turn : { ...turn, delivery, starting };
-}
 
 function historyReader(
   store: StoreApi<ThreadState>,
@@ -146,6 +92,7 @@ function historyReader(
             loading: false,
             historyError: false,
             takesContext: page.takes?.includes('context') ?? false,
+            takesChanges: page.takes?.includes('changes'),
           });
           return answering;
         }
@@ -166,24 +113,6 @@ function historyReader(
     (reading ??= read().finally(() => {
       reading = undefined;
     }));
-}
-
-function optimisticTurn(requestId: string, message: string, attachments: ShownAttachment[]): GameConversationTurn {
-  return {
-    seq: OPTIMISTIC_SEQ,
-    id: requestId,
-    requestId,
-    message,
-    sentAt: new Date().toISOString(),
-    reply: null,
-    repliedAt: null,
-    proposal: null,
-    jobId: null,
-    admissionError: null,
-    stopJobId: null,
-    attachments,
-    delivery: 'sending',
-  };
 }
 
 async function stopIfRunning(jobId: string, viewerId: string) {
@@ -272,9 +201,10 @@ type DeliveryContext = {
   viewerId: string;
   /** What the editor had open when each message was sent, which a retry says again. */
   contexts: Map<string, EditorContext>;
+  changes: ReturnType<typeof settingsChanges>;
 };
 
-function acceptTurn({ store, pending }: DeliveryContext, turn: GameConversationTurn) {
+function acceptTurn({ store, pending }: Pick<DeliveryContext, 'store' | 'pending'>, turn: GameConversationTurn) {
   store.setState((state) => (state.accessDenied ? state : { turns: mergeTurns(state.turns, [turn], pending) }));
 }
 
@@ -285,7 +215,7 @@ async function deliverTurn(
   draft: DraftImage[] | undefined,
   firstSend: FirstSend,
 ) {
-  const { store, pending, reload, paths, viewerId, contexts } = delivery;
+  const { store, pending, reload, paths, viewerId, contexts, changes } = delivery;
   const { requestId, message } = turn;
   let uploading = Boolean(draft);
   let answering: ReadonlySet<string> | undefined;
@@ -307,16 +237,19 @@ async function deliverTurn(
     store.setState(({ turns }) => ({
       turns: turns.map((row) => (row.requestId === requestId ? { ...row, uploading: undefined } : row)),
     }));
-    acceptTurn(
-      delivery,
-      await api<GameConversationTurn>(paths.send, {
-        method: 'POST',
-        expectedUserId: viewerId,
-        json: { requestId, message, context, ...(attachmentIds.length ? { attachments: attachmentIds } : {}) },
-        // Longer than the server's own turn budget (60 s) plus starting the work.
-        signal: AbortSignal.timeout(90_000),
-      }),
-    );
+    const more = {
+      ...(attachmentIds.length ? { attachments: attachmentIds } : {}),
+      ...(context && changes.canChange() ? { changes: true } : {}),
+    };
+    const answered = await api<GameConversationTurn>(paths.send, {
+      method: 'POST',
+      expectedUserId: viewerId,
+      json: { requestId, message, context, ...more },
+      // Longer than the server's own turn budget (60 s) plus starting the work.
+      signal: AbortSignal.timeout(90_000),
+    });
+    acceptTurn(delivery, answered);
+    await changes.makeNow(answered);
   } catch (error) {
     // A 422 rolls back the server's turn; retry the files with fresh upload IDs.
     if (!uploading && refusedWith(error, 'attachment_not_found'))
@@ -447,7 +380,13 @@ function gameThread({ gameId, branchId, taskJobId, viewerId }: ThreadScope) {
     }
   });
 
-  return { store, reload, ...conversationDelivery({ store, pending, reload, paths, viewerId, contexts }) };
+  const changes = settingsChanges({
+    ...{ store, paths, viewerId },
+    settingsKey: branchId && !taskJobId ? editorAssetDraftKey(gameId, branchId) : undefined,
+    accept: (turn) => acceptTurn({ store, pending }, turn),
+  });
+  const delivery = { store, pending, reload, paths, viewerId, contexts, changes };
+  return { store, reload, changes, ...conversationDelivery(delivery) };
 }
 
 export function useGameConversation({
@@ -487,6 +426,7 @@ export function useGameConversation({
     reload: thread.reload,
     send: thread.send,
     sendDraft: thread.sendDraft,
+    changes: thread.changes,
     observe: (listener: (turns: readonly GameConversationTurn[], accessDenied: boolean) => void) =>
       thread.store.subscribe(({ turns, accessDenied }) => listener(turns, accessDenied)),
   };

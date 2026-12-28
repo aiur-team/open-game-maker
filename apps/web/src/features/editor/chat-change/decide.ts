@@ -1,0 +1,128 @@
+import {
+  isChatSetting,
+  nextValue,
+  type ChangedValue,
+  type ControlDecl,
+  type DesignDoc,
+  type OfferedStep,
+  type Settable,
+} from '@ogm/contracts/browser';
+
+import { controlContext } from '../control-context';
+
+/** A turn's change: what the chat offered, and what this or another page made of it. */
+export type TurnChange = { change: readonly OfferedStep[]; changed?: readonly ChangedValue[] | null };
+
+/** One setting in the line under a reply. `from` is left out where only the new value matters. */
+export type LinePart = { label: string; from?: string; to: string; colour?: string };
+export type ChangeLine =
+  /** The game has it. `undo` while no later change stands in its way. */
+  | { is: 'changed' | 'later'; parts: LinePart[] }
+  | { is: 'undone' }
+  /** Nothing to change: the setting was at its end. */
+  | { is: 'end'; parts: LinePart[] }
+  /** Nothing has changed. A press makes it so. */
+  | { is: 'waiting'; parts: LinePart[] }
+  /** No setting can do it. */
+  | { is: 'unfit' };
+
+const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+const find = (controls: readonly ControlDecl[], id: string) =>
+  controls.find((control) => control.id === id && isChatSetting(control));
+const valueOf = (control: ControlDecl, doc: DesignDoc) => controlContext(control, doc, undefined)?.value;
+
+/** The values the design has now, for the settings of a change. */
+export const valuesNow = (controls: readonly ControlDecl[], doc: DesignDoc, ids: readonly { control: string }[]) =>
+  ids.map((step) => {
+    const control = find(controls, step.control);
+    return control && valueOf(control, doc);
+  });
+
+/** What the change would do to this design. Nothing when a setting is gone or no longer takes the step. */
+export function planChange(
+  change: readonly OfferedStep[],
+  controls: readonly ControlDecl[],
+  doc: DesignDoc,
+): ChangedValue[] | undefined {
+  const plan = change.flatMap((step) => {
+    const control = find(controls, step.control);
+    const from = control && (valueOf(control, doc) as Settable | undefined);
+    const to = control && nextValue(control.widget, from, step);
+    return from === undefined || to === undefined ? [] : [{ control: step.control, from, to }];
+  });
+  return plan.length === change.length && plan.length ? plan : undefined;
+}
+
+/** Whether nobody has moved these settings since the message was sent. */
+export const isUnmoved = (change: readonly OfferedStep[], controls: readonly ControlDecl[], doc: DesignDoc) =>
+  valuesNow(controls, doc, change).every((value, index) => same(value, change[index]!.from));
+
+/**
+ * Whether the words only ask. The model is told that a question changes nothing; where it thinks otherwise, the person
+ * decides with a press. "Can you make it faster?" is no question.
+ */
+export function onlyAsks(message: string): boolean {
+  const words = message.trim().split('\n').at(-1)!.trim();
+  return (
+    /[?？]["')\]]*$/u.test(words) && !/^(?:please,? |hey,? |ok,? )?(?:can|could|would|will) (?:you|we)\b/iu.test(words)
+  );
+}
+
+function said(control: ControlDecl | undefined, value: Settable): string {
+  const { widget } = control ?? {};
+  if (widget?.kind === 'choice') return widget.options.find((option) => option.value === value)?.label ?? String(value);
+  if (typeof value === 'boolean') return value ? 'on' : 'off';
+  return String(value);
+}
+
+function partsOf(
+  values: readonly ChangedValue[],
+  change: readonly OfferedStep[],
+  controls: readonly ControlDecl[],
+): LinePart[] {
+  return values.map(({ control: id, from, to }) => {
+    const control = find(controls, id);
+    const label = control?.label ?? change.find((step) => step.control === id)?.label ?? id;
+    if (typeof to !== 'number') return { label, to: said(control, to), colour: isColour(control, to) };
+    const unit = control?.widget.kind === 'slider' && control.widget.unit ? ` ${control.widget.unit}` : '';
+    return { label, from: said(control, from), to: `${said(control, to)}${unit}` };
+  });
+}
+const isColour = (control: ControlDecl | undefined, value: Settable) =>
+  control?.widget.kind === 'color' ? String(value) : undefined;
+
+/** What the line under a reply says now. Without the open editor it can only repeat what was reported. */
+export function changeLine(
+  { change, changed }: TurnChange,
+  editor?: { controls: readonly ControlDecl[]; doc: DesignDoc },
+): ChangeLine {
+  const { controls = [], doc } = editor ?? {};
+  if (!change.length) return { is: 'unfit' };
+  if (!changed) {
+    const plan = doc && planChange(change, controls, doc);
+    if (!plan) return doc ? { is: 'unfit' } : { is: 'waiting', parts: [] };
+    return { is: 'waiting', parts: partsOf(plan, change, controls) };
+  }
+  const moved = changed.filter(({ from, to }) => !same(from, to));
+  if (!moved.length) return { is: 'end', parts: partsOf(changed, change, controls) };
+  const parts = partsOf(moved, change, controls);
+  if (!doc) return { is: 'later', parts };
+  const now = valuesNow(controls, doc, moved);
+  if (now.every((value, index) => same(value, moved[index]!.to))) return { is: 'changed', parts };
+  if (now.every((value, index) => same(value, moved[index]!.from))) return { is: 'undone' };
+  return { is: 'later', parts };
+}
+
+/** The line in words, for a voice. */
+export function spokenLine(line: ChangeLine): string {
+  if (line.is === 'unfit' || line.is === 'waiting') return 'Not changed yet.';
+  if (line.is === 'undone') return 'Undone.';
+  const each = line.parts.map(({ label, from, to, colour }) =>
+    line.is === 'end'
+      ? `${label} is already ${to}`
+      : colour
+        ? `${label} changed`
+        : `${label}${from ? ` ${from} to` : ':'} ${to}`,
+  );
+  return `${each.join(', ')}.`;
+}
