@@ -17,6 +17,7 @@ export type GameExtraProps = {
   canViewVersions?: boolean;
   authorityMode?: AuthorityMode;
   minPlayers?: number;
+  pauseOnDisconnect?: boolean;
   onNavigate?: () => boolean | void | Promise<boolean | void>;
   onRoomCreated?: (room: CreatedRoom) => boolean | void | Promise<boolean | void>;
   pendingRoom?: RefObject<PendingRoomInvite | undefined>;
@@ -26,7 +27,7 @@ export type GameExtraProps = {
   roomSnapshot?: RoomSessionSnapshot;
 };
 
-export { frameRoomFacts } from '../../features/room/game-room-request';
+export { frameRoomFacts, playsOn } from '../../features/room/game-room-request';
 
 export type GameExtra = {
   id: string;

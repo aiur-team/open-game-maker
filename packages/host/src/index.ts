@@ -52,6 +52,7 @@ export {
   type SdlJoystickState,
 } from './input-profile.js';
 export { TouchOverlay, type TouchOverlayOptions } from './overlay.js';
+export { diamondPlaces } from './overlay-diamond.js';
 export { DPAD_ARM_PATH, DPAD_ARMS, DPAD_SIZE } from './overlay-dpad.js';
 export { controlKey } from './overlay-placement.js';
 export { createTextEntry, type TextEntryButton, type TextEntryEffect, type TextEntryOsk } from './text-entry.js';

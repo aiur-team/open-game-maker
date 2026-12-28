@@ -44,9 +44,10 @@ type Props = Partial<PlayMenuProps> & {
   room?: RoomSessionSnapshot;
   hosts?: boolean;
   admin?: boolean;
+  rooms?: boolean;
 };
 
-function Game({ running = false, hosts = true, admin = false, ...menu }: Props) {
+function Game({ running = false, hosts = true, admin = false, rooms = false, ...menu }: Props) {
   const { open, setOpen, setMoreHost } = useGameMenu();
   const loadingMenu = useLoadingMenu({ hosts, running, room: menu.room, frame });
   useGameMenuControls(
@@ -64,11 +65,13 @@ function Game({ running = false, hosts = true, admin = false, ...menu }: Props) 
           buildId: 'build',
           mode: 'play',
           canEdit: true,
+          canViewVersions: true,
+          ...(rooms ? { authorityMode: 'host' as const } : {}),
         }),
         editorGameId: 'game',
         bug,
       }),
-      [],
+      [rooms],
     ),
   );
   if (loadingMenu.shown)
@@ -148,6 +151,21 @@ describe('the menu while a game loads', () => {
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     expect(names(screen.getByRole('dialog', { name: 'More' }))).toEqual([
+      'Back',
+      'Share this moment',
+      'Accessibility',
+      'Settings',
+      'Sign out',
+    ]);
+  });
+
+  // Any player can host and any other can join. A page without the two rows leaves the game's own button leading nowhere.
+  it('lets somebody who only plays invite and join, in a game with rooms, and gives him nothing else', () => {
+    api.role = { platformRole: 'none', capability: 'player' };
+    renderGame({ playerOnly: true, rooms: true });
+    const rows = names(openMore());
+    expect(rows).toEqual(expect.arrayContaining(['Join', 'Invite']));
+    expect(rows.filter((name) => name !== 'Join' && name !== 'Invite')).toEqual([
       'Back',
       'Share this moment',
       'Accessibility',

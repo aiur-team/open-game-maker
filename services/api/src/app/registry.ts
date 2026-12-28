@@ -44,6 +44,8 @@ export type GitHubInstallationLookup = {
   revalidate(installationId: string): Promise<string | null>;
   // False when this host cannot connect any account, because the App has no OAuth client.
   available?(): Promise<boolean>;
+  // Whether the App is installed on this repository; throws when the commit service cannot say.
+  installedOn?(owner: string, name: string): Promise<boolean>;
 };
 export type MailSender = {
   send(message: { to: string; subject: string; text: string }): Promise<void>;
@@ -148,6 +150,10 @@ export interface Registry {
   fidelityWriter: Pick<import('../review-rounds/issues.js').ReviewIssues, 'setFidelity'> | null;
   // Sets the `model:` labels a creator picks for one ticket in its chat's Ticket tab (#2158).
   ticketModelWriter: import('../review-rounds/issues.js').ReviewIssues['setModel'] | null;
+  /** Whether the API's GitHub identity can read the repository's issues. */
+  reviewRepoReadable: ((repo: string) => Promise<boolean>) | null;
+  /** Whether the builder bot account may push to the repository. */
+  botCanWrite: ((repo: string) => Promise<boolean>) | null;
   reviewHold: ((repo: string, ticket: string) => Promise<boolean>) | null;
   reviewLabels: ((repo: string, ticket: string) => Promise<string[]>) | null;
   reviewProofRequired: ((repo: string, ticket: string) => Promise<boolean>) | null;
@@ -183,6 +189,8 @@ export function createRegistry(): Registry {
     workRunner: null,
     fidelityWriter: null,
     ticketModelWriter: null,
+    reviewRepoReadable: null,
+    botCanWrite: null,
     reviewHold: null,
     reviewLabels: null,
     reviewProofRequired: null,

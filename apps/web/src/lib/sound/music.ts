@@ -43,13 +43,21 @@ const READ_TIMEOUT_MS = 30_000;
 /**
  * A game's loading track plays while the game itself loads: on a slow line a whole 5 MB track would hold back the
  * game's own files. Fetched in ranges, it takes only what it plays (#4416). A server that ignores the range, or a
- * track that can't be cut, gets the whole fetch as before.
+ * track that can't be cut, gets the whole fetch as before. The app's own music under /art/ is read the same way (#4524),
+ * from the app itself, and a held download (`signal`) is cut until its first piece is in.
  */
-async function trackFromUrl(url: string, decode: (b: ArrayBuffer) => Promise<Sound>): Promise<Sound> {
-  const range = (from: number, to: number) => ({ headers: { Range: `bytes=${from}-${to - 1}` } });
-  const whole = async () => decode(await audioBytes(await fetchApiResource(url)));
+async function trackFromUrl(
+  url: string,
+  decode: (b: ArrayBuffer) => Promise<Sound>,
+  get: (url: string, init?: RequestInit) => Promise<Response> = fetchApiResource,
+  signal?: AbortSignal,
+): Promise<Sound> {
+  const range = (from: number, to: number) => ({ headers: { Range: `bytes=${from}-${to - 1}` }, signal });
+  const whole = async () => decode(await audioBytes(await get(url, signal && { signal })));
   // A browser that asks first whether it may send a range can be refused: then as before.
-  const head = await fetchApiResource(url, range(0, HEAD_BYTES)).catch(() => null);
+  const head = await get(url, range(0, HEAD_BYTES)).catch(() =>
+    signal?.aborted ? Promise.reject(signal.reason) : null,
+  );
   if (!head) return whole();
   const total = Number(/\/(\d+)$/u.exec(head.headers.get('content-range') ?? '')?.[1]);
   let first = await audioBytes(head);
@@ -57,7 +65,7 @@ async function trackFromUrl(url: string, decode: (b: ArrayBuffer) => Promise<Sou
   // The length is hidden from another origin unless the server shows it.
   if (!total) return whole();
   const read = async (from: number, to: number) => {
-    const part = await fetchApiResource(url, { ...range(from, to), signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    const part = await get(url, { ...range(from, to), signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
     if (part.status !== 206) throw new Error(`a range of the loading track came back as ${part.status}`);
     return part.arrayBuffer();
   };
@@ -88,14 +96,16 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<Sound | null> 
     if (download) downloads.set(key, download);
     const decode = async (b: ArrayBuffer): Promise<Sound> =>
       (dir === 'music' ? MusicStream.open(b) : null) ?? (await ctx.decodeAudioData(b));
+    /* Once its first bytes are here a track costs the line little more: a hold leaves it to play. */
+    const settled = () => download && downloads.get(key) === download && downloads.delete(key);
     file = (
-      url && dir === 'music'
-        ? trackFromUrl(name, decode)
-        : (url ? fetchApiResource(name) : fetch(`/art/${key}.mp3`, download && { signal: download.signal }))
-            .then(audioBytes)
-            /* Once its bytes are here a track costs the line nothing more: a hold leaves it to decode. */
-            .finally(() => download && downloads.get(key) === download && downloads.delete(key))
-            .then(decode)
+      dir === 'music'
+        ? url
+          ? trackFromUrl(name, decode)
+          : trackFromUrl(`/art/${key}.mp3`, decode, (asked, init) => fetch(asked, init), download?.signal).finally(
+              settled,
+            )
+        : (url ? fetchApiResource(name) : fetch(`/art/${key}.mp3`)).then(audioBytes).then(decode)
     ).catch((e: unknown) => {
       if (download?.signal.aborted) {
         /* A game opened: `holdAppMusic` fetches it again once the game shows. */
