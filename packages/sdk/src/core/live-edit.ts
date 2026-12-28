@@ -4,17 +4,9 @@ import type { SendEnvelope } from './host-api.js';
 import type { GameMode, RuntimeImpl } from './runtime.js';
 import { createLiveEditQueue } from './live-edit-queue.js';
 import { createLiveSceneApplier } from './live-scene.js';
+import { neutralActions } from './neutral-actions.js';
 
 type ModeRequest = Extract<HostToGame, { t: 'mode:edit' | 'mode:play' }>;
-
-function neutralActions(manifest: GameManifest) {
-  return Object.fromEntries(
-    Object.entries(manifest.inputs.actions).map(([name, kind]) => [
-      name,
-      kind === 'button' ? false : kind === 'axis' ? 0 : { x: 0, y: 0 },
-    ]),
-  );
-}
 
 /** Serializes live changes so Play cannot overtake a scene or entity edit. */
 export function createLiveEditSession<D, S>(options: {

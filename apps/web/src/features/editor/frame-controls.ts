@@ -14,6 +14,7 @@ export type FrameControlSource = {
   releaseThing?: GameFrame['releaseThing'];
   supports?: GameFrame['supports'];
   setTest?: GameFrame['setTest'];
+  setTime?: GameFrame['setTime'];
   on?: GameFrame['on'];
 };
 
@@ -33,6 +34,8 @@ export type FrameControls = {
   supports?: GameFrame['supports'];
   /** Every test value of the game. Starting a fight sends them too, with `play`. */
   setTest?: GameFrame['setTest'];
+  /** How fast the test runs. `step` runs single steps while it stands still. */
+  setTime?: GameFrame['setTime'];
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
@@ -49,6 +52,7 @@ export function frameControls(frame: FrameControlSource): FrameControls {
     releaseThing: (hold, end) => frame.releaseThing?.(hold, end),
     supports: frame.supports,
     setTest: frame.setTest,
+    setTime: frame.setTime,
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }

@@ -213,6 +213,23 @@ describe('time in a test', () => {
     runtime.dispose();
   });
 
+  it('lets go of what was held when it stopped, as nobody hears it let go', async () => {
+    let held = false;
+    const { runtime } = await start();
+    runtime.host.input.on('go', (value) => (held = value === true));
+    const press = (go: boolean) => send('input.frame', { playerIndex: 0, tick: 0, source: 'gamepad', actions: { go } });
+    press(true);
+    runtime.advance(50);
+    expect(held).toBe(true);
+    send('editor.time', { rate: 0 });
+    press(false);
+    send('editor.time', { rate: 0, step: 1 });
+    send('editor.time', { rate: 1 });
+    runtime.advance(50);
+    expect(held).toBe(false);
+    runtime.dispose();
+  });
+
   it('is handed to a game with a loop of its own', async () => {
     const setTime = vi.fn();
     const { runtime } = await start(() => ({ setTime }), { ownLoop: true });
