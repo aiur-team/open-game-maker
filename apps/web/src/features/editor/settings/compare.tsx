@@ -111,6 +111,8 @@ export function CompareButton({ compare }: { compare: ReturnType<typeof useCompa
       window.removeEventListener('pointercancel', off, true);
       window.removeEventListener('blur', off);
       document.removeEventListener('visibilitychange', hidden);
+      /* The button can go while it is held: the panel is folded, or a room opens. */
+      off();
     };
   }, [isOn, setOn]);
   const byKey = (on: boolean) => (event: KeyboardEvent) => {
