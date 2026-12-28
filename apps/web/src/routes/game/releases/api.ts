@@ -122,6 +122,8 @@ export async function refreshReleaseData(gameId: string): Promise<void> {
     queryClient.invalidateQueries(staffGames),
     queryClient.invalidateQueries({ queryKey: releaseKeys.releases(gameId) }),
     queryClient.invalidateQueries({ queryKey: releaseKeys.published(gameId) }),
+    /* The menu and the games list show the live version's number. */
+    queryClient.invalidateQueries({ queryKey: ['games'] }),
     queryClient.invalidateQueries({ queryKey: versionKeys.branches(gameId) }),
     queryClient.invalidateQueries({ queryKey: versionKeys.builds(gameId) }),
     queryClient.invalidateQueries({ queryKey: ['editor-baseline', gameId] }),

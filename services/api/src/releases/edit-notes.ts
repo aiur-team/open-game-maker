@@ -5,6 +5,7 @@ import {
   editorItems,
   type Build,
   type ChangeNote,
+  type ControlDecl,
   type Patch,
   type Transaction,
 } from '@ogm/contracts';
@@ -13,6 +14,15 @@ import { fold, reduce } from '@ogm/design-log';
 import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import { readTransactions } from '../design/store.js';
+
+/** A value as the editor shows it, or nothing where one line can't say it. */
+function valueText({ widget }: ControlDecl, value: unknown): string | undefined {
+  if (typeof value === 'number' && (widget.kind === 'slider' || widget.kind === 'count'))
+    return `${Number(value.toPrecision(10))}${('unit' in widget && widget.unit) || ''}`;
+  if (typeof value === 'boolean' && widget.kind === 'toggle') return value ? 'On' : 'Off';
+  if (widget.kind === 'choice') return widget.options.find((option) => option.value === value)?.label;
+  return undefined;
+}
 
 /**
  * What the edits after a released revision change for players, by the names the editor shows: the labels saved with them
@@ -44,11 +54,13 @@ export async function editNotes(
     ...manifest.palette.items.map(({ prefab, label }) => [prefab, label] as const),
     ...cards.map(({ id, label }) => [id, label] as const),
   ]);
-  /** The name of a setting whose value changed. A build may leave a setting to the game's own default. */
+  /** The name of a setting whose value changed, with the old and the new value. A build may leave a setting to the game's own default. */
   const setting = (id: string, was: Record<string, unknown>, is: Record<string, unknown>) => {
     const control = controls.get(id);
     const [old, now] = [was, is].map((values) => (values[id] === undefined ? control?.default : values[id]));
-    return isDeepStrictEqual(old, now) ? undefined : control?.label;
+    if (!control || isDeepStrictEqual(old, now)) return undefined;
+    const [from, to] = [old, now].map((value) => valueText(control, value));
+    return from === undefined || to === undefined ? control.label : `${control.label}: ${from} → ${to}`;
   };
   const textFor = ([root, id, , prop]: Patch['path']): string | undefined => {
     if (root === 'globals') return setting(String(id), before.globals, after.globals);

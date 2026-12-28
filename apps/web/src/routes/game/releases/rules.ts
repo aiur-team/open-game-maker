@@ -3,12 +3,22 @@ import type { ChangeNote } from '@ogm/contracts/browser';
 import { ApiError } from '../../../lib/api/client';
 import type { PublishPreview } from './api';
 
+/** The server sums a release up with its first note, which then reads as one line, not as two. */
+const isFirstNote = ({ summary, items }: { summary: string; items: readonly ChangeNote[] }) =>
+  items[0]?.text === summary;
+
 export function changelogText(changelog: { summary: string; items: readonly ChangeNote[] }): string {
-  return [changelog.summary, ...changelog.items.map(({ text }) => text)].filter(Boolean).join('\n\n');
+  const items = changelog.items.map(({ text }) => text);
+  return [isFirstNote(changelog) ? '' : changelog.summary, ...items].filter(Boolean).join('\n\n');
 }
 
 export function changelogFromText(text: string, original: { summary: string; items: readonly ChangeNote[] }) {
   if (text === changelogText(original)) return { summary: original.summary, items: [...original.items] };
+  if (isFirstNote(original)) {
+    const [first = ''] = text.trim().split(/\r?\n[ \t]*\r?\n/u);
+    const summary = first.replace(/^[-•]\s*/u, '');
+    return changelogFromText(`${summary}\n\n${text.trim()}`, { summary: '', items: original.items });
+  }
   const originalItems = original.items.map(({ text: item }) => item).join('\n\n');
   if (originalItems && text.endsWith(`\n\n${originalItems}`))
     return { summary: text.slice(0, -originalItems.length - 2).trim(), items: [...original.items] };
@@ -72,17 +82,16 @@ export function releaseErrorMessage(error: unknown, fallback = 'Release failed')
     if (typeof code === 'string' && messages[code]) return messages[code];
   }
   if (typeof error.body === 'string' && error.body !== '') return error.body;
-  if (error.body !== undefined) {
-    try {
-      return JSON.stringify(error.body);
-    } catch {
-      return fallback;
-    }
-  }
-  return fallback;
+  const reasons = [...new Set(gateReasons(error.body))];
+  const { rule } = (error.body ?? {}) as { rule?: unknown };
+  if (typeof rule === 'string') reasons.push(rule);
+  return reasons.length ? `${fallback}: ${reasons.join('; ').replace(/\.$/u, '')}.` : `${fallback}.`;
 }
 
 function gateReasons(body: unknown): string[] {
-  const { verdict } = (body ?? {}) as { verdict?: { reasons?: { detail: string }[] } };
-  return verdict?.reasons?.map(({ detail }) => detail) ?? [];
+  type Reasons = { detail: string; path?: string }[];
+  const { verdict, rights } = (body ?? {}) as { verdict?: { reasons?: Reasons }; rights?: Reasons };
+  return (verdict?.reasons ?? rights ?? []).map(({ detail, path }) =>
+    path && !detail.includes(path) ? `${detail} (${path})` : detail,
+  );
 }

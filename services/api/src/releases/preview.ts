@@ -242,8 +242,25 @@ export function requireRollbackTarget(deps: AppDeps, gameId: string, releaseId: 
   return { game, target, snapshot: { ...snapshot, foldSha }, build };
 }
 
-export async function affectedSaves(runtime: ReleaseRuntime, gameId: string, build: BuildRow): Promise<number | null> {
-  return runtime.countSavesAboveSchema(gameId, build.saveSchemaVersion);
+/** The saves that load in the live version and not in this build. A save that no longer loads today loses nothing. */
+export async function affectedSaves(
+  deps: AppDeps,
+  runtime: ReleaseRuntime,
+  gameId: string,
+  build: BuildRow,
+): Promise<number | null> {
+  const live = deps.db
+    .select({ schema: schema.builds.saveSchemaVersion })
+    .from(schema.games)
+    .innerJoin(schema.releases, eq(schema.releases.id, schema.games.publishedReleaseId))
+    .innerJoin(schema.builds, eq(schema.builds.id, schema.releases.buildId))
+    .where(eq(schema.games.id, gameId))
+    .get();
+  if (live && live.schema <= build.saveSchemaVersion) return 0;
+  const lost = await runtime.countSavesAboveSchema(gameId, build.saveSchemaVersion);
+  if (!live || !lost) return lost;
+  const already = await runtime.countSavesAboveSchema(gameId, live.schema);
+  return already === null ? null : lost - already;
 }
 
 export async function rollbackPreview(
@@ -252,5 +269,5 @@ export async function rollbackPreview(
   input: { gameId: string; releaseId: string },
 ) {
   const { build } = requireRollbackTarget(deps, input.gameId, input.releaseId);
-  return { affectedSaves: await affectedSaves(runtime, input.gameId, build) };
+  return { affectedSaves: await affectedSaves(deps, runtime, input.gameId, build) };
 }

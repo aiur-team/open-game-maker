@@ -101,7 +101,7 @@ it('lists a kept edit by its name in the editor, and neither an undone edit nor 
   set('world.gravity', 4);
   undo('world.gravity');
 
-  expect(await release()).toEqual({ summary: 'Goblins hit harder', texts: ['Goblins hit harder', 'Floor'] });
+  expect(await release()).toEqual({ summary: 'Goblins hit harder', texts: ['Goblins hit harder', 'Floor: 1 → 3'] });
 });
 
 /** Each step sets a value; one without a value is an undo. */
@@ -145,10 +145,35 @@ it('still releases a build whose names can’t be read', async () => {
 it('lists an edit that players already had once it is taken back, and only in that release', async () => {
   const { set, undo, release } = await editor();
   set('editor.floor', 3);
-  expect((await release()).texts).toEqual(['Floor']);
+  expect((await release()).texts).toEqual(['Floor: 1 → 3']);
   undo('editor.floor');
-  expect((await release()).texts).toEqual(['Floor']);
+  expect((await release()).texts).toEqual(['Floor: 3 → 1']);
   expect((await release()).texts).toEqual([]);
+});
+
+it('says the old and the new value as the editor shows them, once per setting', async () => {
+  const { source, set, release } = await editor();
+  const setting = (id: string, label: string, widget: ControlDecl['widget'], initial: unknown): ControlDecl => ({
+    ...floor,
+    ...{ id, label, path: `/globals/${id}`, widget, default: initial },
+  });
+  const options = [
+    { value: 'a', label: 'Easy' },
+    { value: 'b', label: 'Hard' },
+  ];
+  const controls = [
+    setting('x.speed', 'Speed', { kind: 'slider', min: 0, max: 9, step: 0.1, unit: '×' }, 1),
+    setting('x.fog', 'Fog', { kind: 'toggle' }, true),
+    setting('x.mode', 'Mode', { kind: 'choice', options }, 'a'),
+    setting('x.tint', 'Tint', { kind: 'color' }, '#ffffff'),
+  ];
+  source.set(ids.game, ids.build, designDoc(), { ...manifest, controls } as unknown as GameManifest);
+  set('x.speed', 2);
+  set('x.speed', 0.1 + 0.2);
+  set('x.fog', false);
+  set('x.mode', 'b');
+  set('x.tint', '#000000');
+  expect((await release()).texts).toEqual(['Speed: 1× → 0.3×', 'Fog: On → Off', 'Mode: Easy → Hard', 'Tint']);
 });
 
 it('names the things that were placed, moved and removed', async () => {
