@@ -26,6 +26,16 @@ export interface Preference {
   superseded_by?: string;
 }
 
+/** The answer each automatic check enforces. */
+const RULES: Record<string, { topic: string; value: string }> = {
+  'review-option-count': { topic: 'review-option-count', value: 'about-10' },
+  'mockup-options-max-3': { topic: 'mockup-option-count', value: 'at-most-3' },
+  'playable-gameplay-reviews': { topic: 'playable-gameplay-reviews', value: 'published-play-link' },
+  'back-on-every-screen': { topic: 'game-screen-back', value: 'back-on-every-screen' },
+  'every-way-of-playing': { topic: 'every-way-of-playing', value: 'every-way-of-playing' },
+  'image-distortion': { topic: 'image-distortion', value: 'preserve-aspect-ratio' },
+};
+
 export function validatePreferences(entries: Preference[]): { active: Preference[]; errors: string[] } {
   const errors: string[] = [];
   if (entries.length === 0) errors.push('preference registry is empty');
@@ -34,47 +44,15 @@ export function validatePreferences(entries: Preference[]): { active: Preference
     if (byId.has(entry.id)) errors.push(`duplicate preference id: ${entry.id}`);
     byId.set(entry.id, entry);
     if (entry.check.kind === 'rule') {
-      if (entry.check.id === 'review-option-count') {
-        if (
-          entry.id !== 'review-option-count' ||
-          entry.topic !== 'review-option-count' ||
-          entry.value !== 'about-10' ||
-          entry.scope !== 'all'
-        )
-          errors.push(`${entry.id}: review-option-count does not enforce this preference`);
-      } else if (entry.check.id === 'mockup-options-max-3') {
-        if (
-          entry.id !== 'mockup-options-max-3' ||
-          entry.topic !== 'mockup-option-count' ||
-          entry.value !== 'at-most-3' ||
-          entry.scope !== 'all'
-        )
-          errors.push(`${entry.id}: mockup-options-max-3 does not enforce this preference`);
-      } else if (entry.check.id === 'playable-gameplay-reviews') {
-        if (
-          entry.id !== 'playable-gameplay-reviews' ||
-          entry.topic !== entry.id ||
-          entry.value !== 'published-play-link' ||
-          entry.scope !== 'all'
-        )
-          errors.push(`${entry.id}: playable-gameplay-reviews does not enforce this preference`);
-      } else if (entry.check.id === 'back-on-every-screen') {
-        if (
-          entry.id !== 'back-on-every-screen' ||
-          entry.topic !== 'game-screen-back' ||
-          entry.value !== entry.id ||
-          entry.scope !== 'all'
-        )
-          errors.push(`${entry.id}: back-on-every-screen does not enforce this preference`);
-      } else if (entry.check.id !== 'image-distortion')
-        errors.push(`${entry.id}: unregistered gm check rule ${entry.check.id}`);
+      const rule = RULES[entry.check.id];
+      if (!rule) errors.push(`${entry.id}: unregistered gm check rule ${entry.check.id}`);
       else if (
-        entry.id !== 'image-distortion' ||
-        entry.topic !== 'image-distortion' ||
-        entry.value !== 'preserve-aspect-ratio' ||
+        entry.id !== entry.check.id ||
+        entry.topic !== rule.topic ||
+        entry.value !== rule.value ||
         entry.scope !== 'all'
       )
-        errors.push(`${entry.id}: image-distortion does not enforce this preference`);
+        errors.push(`${entry.id}: ${entry.check.id} does not enforce this preference`);
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || Number.isNaN(Date.parse(`${entry.date}T00:00:00Z`)))
       errors.push(`${entry.id}: invalid date`);
@@ -142,7 +120,7 @@ export function renderPreferenceSection(entries: Preference[]): string {
     ...active.map((entry) => {
       const check =
         entry.check.kind === 'rule'
-          ? `${['review-option-count', 'mockup-options-max-3', 'playable-gameplay-reviews'].includes(entry.check.id) ? 'gm command request and gm decisions raise' : entry.check.id === 'back-on-every-screen' ? 'gm qa play-check' : 'gm check'}: ${entry.check.id}${entry.check.id === 'review-option-count' ? ' (non-mock picks)' : entry.check.id === 'mockup-options-max-3' ? ' (phase mock image picks)' : ''}`
+          ? `${['review-option-count', 'mockup-options-max-3', 'playable-gameplay-reviews'].includes(entry.check.id) ? 'gm command request and gm decisions raise' : entry.check.id === 'back-on-every-screen' ? 'gm qa play-check' : entry.check.id === 'every-way-of-playing' ? 'gm qa inputs' : 'gm check'}: ${entry.check.id}${entry.check.id === 'review-option-count' ? ' (non-mock picks)' : entry.check.id === 'mockup-options-max-3' ? ' (phase mock image picks)' : ''}`
           : `review only: ${entry.check.reason}`;
       return `- [${entry.id}](${entry.source}) (${entry.date}, ${entry.scope}; owner #${entry.owner_ticket}; ${check}): “${entry.quote}”`;
     }),

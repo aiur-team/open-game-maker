@@ -122,6 +122,12 @@ spec's open questions with its default. The initial decision inventory is create
 finished; the Executor later expands it from the full plan and deep dives. Nothing you heard or assumed is decided
 silently.
 
+## Every way of playing
+
+A build that does not start and play with touch, mouse, keyboard and controller never reaches anybody but its builder.
+Put it in the acceptance criteria of the first playable ticket and of each new title or menu: the manifest's `start` and
+a pass of `gm qa inputs <built game dir>` ([the input check](https://github.com/aiur-team/open-game-maker/blob/main/docs/reference/input-check.md)).
+
 ## Finish
 
 When the player says it's ready, or the important decisions are answered or defaulted, complete the following in
