@@ -61,15 +61,16 @@ export function editorPlaces(categories: readonly EditorCategory[], controls: re
   const named = (ids: readonly string[]) => ids.flatMap((id) => controls.find((control) => control.id === id) ?? []);
   return categories.flatMap((category) => {
     const place = (chip: Chip, group?: string): EditorPlace => {
-      const own = chip.kind === 'controls' ? named(chip.controls) : [];
+      const list = chip.kind === 'controls' || chip.kind === 'look' ? chip : undefined;
+      const own = named(list?.controls ?? []);
       return {
         category,
         chips: [...(group ? [group] : []), chip.label],
         label: [category.label, group, chip.label].filter(Boolean).join(' > '),
-        kind: own.some(isSound) ? 'sound' : chip.kind,
+        kind: own.some(isSound) ? 'sound' : chip.kind === 'look' ? 'controls' : chip.kind,
         chip,
         controls: own,
-        actions: chip.kind === 'controls' ? (chip.actions ?? []).map(({ label }) => label) : [],
+        actions: (list?.actions ?? []).map(({ label }) => label),
       };
     };
     const chips = category.subcategories.flatMap((entry) =>

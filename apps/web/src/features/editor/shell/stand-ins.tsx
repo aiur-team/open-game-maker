@@ -100,7 +100,7 @@ function ControlList({ controls, actions = [] }: { controls: readonly string[]; 
   );
 }
 
-const Controls = ({ subcategory }: EditorPanelProps<'controls'>) => (
+const Controls = ({ subcategory }: EditorPanelProps<'controls'> | EditorPanelProps<'look'>) => (
   <ControlList controls={subcategory.controls} actions={subcategory.actions} />
 );
 const Settings = ({ category }: { category: EditorCategory }) => (
@@ -143,6 +143,7 @@ export const standIns = {
   test: Test,
   controls: Controls,
   sound: Controls,
+  look: Controls,
   settings: Settings,
   properties: Properties,
   canvas: Canvas,
