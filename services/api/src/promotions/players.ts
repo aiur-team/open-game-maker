@@ -6,6 +6,7 @@ import type { AppDeps } from '../app/types.js';
 import { noteAttention } from '../builds/attention.js';
 import { mayUseCdn } from '../builds/cdn-games.js';
 import { PublishFailure, uploadBuildObjects } from '../builds/publish-failure.js';
+import { cleared, playersHad } from '../input-checks/gate.js';
 import { FsBaseDocSource, type BaseDocSource } from '../design/base-doc.js';
 import { releaseCheck, releaseFailed } from '../releases/release-check-store.js';
 import { listReleases } from '../releases/release-response.js';
@@ -20,7 +21,7 @@ import { verifiedManifest } from './manifest.js';
  * failure leaves players on the version before.
  */
 
-type Reason = 'unreachable' | 'files' | 'refused' | 'unknown_version';
+type Reason = 'unreachable' | 'files' | 'refused' | 'unknown_version' | 'unchecked';
 /** Where the studio's live version of a game stands with players. `version` is the one they have, if that is known. */
 export type PlayersVersion = {
   version?: string;
@@ -102,6 +103,7 @@ async function ask(deps: AppDeps, path: string, init: RequestInit = {}): Promise
   const body = (await response.json().catch(() => ({}))) as { error?: string; message?: string };
   if (response.ok) return body;
   const detail = [response.status, body.error, body.message].filter(Boolean).join(' ');
+  if (body.error === 'input_check_required') throw new NotPromoted('unchecked', detail);
   if (body.error === 'build_not_verified') throw new NotPromoted('files', detail);
   throw new NotPromoted(response.status >= 500 ? 'unreachable' : 'refused', detail);
 }
@@ -163,6 +165,8 @@ async function bring(deps: AppDeps, source: BaseDocSource, state: Progress, game
   }
 
   const { buildId } = release;
+  if (!cleared(deps, buildId) && !playersHad(deps, gameId, buildId, release.id))
+    throw new NotPromoted('unchecked', 'input_check_required');
   // Another version went live, or the game went private, while this one was being prepared.
   const moved = () => releaseForPlayers(deps, gameId)?.id !== release.id;
   const send = async (manifestSha: string) => {
@@ -209,7 +213,8 @@ async function run(deps: AppDeps, source: BaseDocSource, state: Progress, gameId
     const reason = error instanceof NotPromoted ? error.reason : 'refused';
     const detail = (error as Error).message;
     // A version that players have stays "live" while production does not answer.
-    if (state.status.state !== 'live') state.status = { ...state.status, state: 'retrying', reason };
+    if (state.status.state !== 'live')
+      state.status = { ...state.status, state: reason === 'unchecked' ? 'held' : 'retrying', reason };
     state.nextAt = Date.now() + Math.min(RETRY_MS * 2 ** (state.failures - 1), LONGEST_RETRY_MS);
     deps.log({ event: 'promotion_failed', gameId, releaseId: state.releaseId, reason, detail });
     if (state.failures >= REPORT_AFTER && state.status.state !== 'live')

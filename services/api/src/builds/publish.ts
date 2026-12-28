@@ -17,6 +17,7 @@ import { markTerminal } from '../jobs/spend-cap.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
 import { checkAfterRefusal } from '../releases/refused-release.js';
 import { RightsCheckUnavailable } from '../releases/rights.js';
+import { gateErrors, refusedResult } from '../releases/gate-errors.js';
 import { publish, registerBuild, ReleaseError, updateBuild } from '../releases/service.js';
 import {
   recordReleaseCheck,
@@ -268,13 +269,10 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         });
         publishResult = 'published';
       } catch (error) {
-        publishResult =
-          error instanceof ReleaseError && ['game_unpublished', 'job_not_active'].includes(error.code)
-            ? 'skipped'
-            : 'failed';
-        errors = gateErrors(error);
+        publishResult = refusedResult(error);
+        if (publishResult !== 'pending') errors = gateErrors(error);
         deps.log({
-          event: 'build_auto_publish_failed',
+          event: publishResult === 'pending' ? 'build_waits_for_input_check' : 'build_auto_publish_failed',
           jobId,
           gameId: job.gameId,
           buildId: published.buildId,
@@ -549,15 +547,6 @@ function settle(deps: AppDeps, jobId: string, state: 'done' | 'failed', failureR
   } catch (error) {
     deps.log({ event: 'build_job_not_settled', jobId, state, reason: errorName(error) });
   }
-}
-
-// One line per refused item: `auto_publish_failed` alone hid restorebound's missing files for days (#1786).
-function gateErrors(error: unknown): string[] {
-  if (!(error instanceof ReleaseError))
-    return [error instanceof Error ? `${error.name}: ${error.message}` : errorName(error)];
-  const payload = error.payload;
-  const reasons = payload ? ('rights' in payload ? payload.rights : payload.verdict.reasons) : [];
-  return reasons.length ? reasons.map((r) => (r.path ? `${r.path}: ${r.detail}` : r.detail)) : [error.code];
 }
 
 function errorName(error: unknown): string {

@@ -101,6 +101,13 @@ export async function publishRelease(
   return release;
 }
 
+/**
+ * The owner's word that people may play a build that did not pass its input check. It stands on the version.
+ * `released`: a release was waiting for the check, and is out now.
+ */
+export const overrideInputs = (gameId: string, buildId: string, reason: string): Promise<{ released: boolean }> =>
+  api(`/games/${segment(gameId)}/builds/${segment(buildId)}/input-override`, { method: 'POST', json: { reason } });
+
 export function getRollbackPreview(gameId: string, releaseId: string): Promise<RollbackPreview> {
   return api(`/games/${segment(gameId)}/rollback-preview?releaseId=${segment(releaseId)}`);
 }

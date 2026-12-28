@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
+import { filesHash } from '../input-checks/record.js';
 import type { PromotionBundle } from './bundle.js';
 
 type PromotionRow = typeof schema.gamePromotions.$inferSelect;
@@ -74,6 +75,18 @@ export function earlierPromotion(
       .limit(1)
       .get(),
   );
+}
+
+/** Whether prod served this very build before, in whatever version. */
+export function servedBuild(db: Db, { game, build, manifest }: PromotionBundle): boolean {
+  const { gamePromotions: table } = schema;
+  const same = sql`json_extract(${table.manifestJson}, '$.build.id') = ${build.id}`;
+  const rows = db
+    .select({ manifestJson: table.manifestJson })
+    .from(table)
+    .where(and(eq(table.gameId, game.id), same))
+    .all();
+  return rows.some((row) => filesHash(bundleOf(row)!.manifest) === filesHash(manifest));
 }
 
 /** The live manifest, for the device manifest route. */

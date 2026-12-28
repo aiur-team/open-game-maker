@@ -15,6 +15,8 @@ import { createApp } from '../src/app/app.js';
 import { scanRoutes } from '../src/app/routes-scan.js';
 import { uploadBuildObjects } from '../src/builds/publish-failure.js';
 import type { GameMedia } from '../src/games/media.js';
+import { storeProof } from '../src/input-checks/gate.js';
+import { buildFilesHash, inputCheckPublicKey } from '../src/input-checks/record.js';
 import type { PromotionBundle } from '../src/promotions/bundle.js';
 import { asUser, installUsers, INTERNAL_TOKEN, makeApp, makeDeps, type TestUser } from './helpers.js';
 import { designDoc, ids, insertBuild, publish, setup } from './release-fixtures.js';
@@ -80,6 +82,8 @@ export async function world() {
   worlds += 1;
   const builds = [1, 2].map((n) => `${ids.build.slice(0, -3)}${worlds * 10 + n + 100}`);
   const { deps: studio, source } = setup();
+  delete studio.inputChecks;
+  studio.config.inputCheckKeyFile = join(testTempDir('ogm-promotions-key-'), 'key.pem');
   studio.sqlite.exec("UPDATE games SET visibility = 'listed'");
   for (const id of builds) {
     insertBuild(studio, source, { id });
@@ -101,6 +105,11 @@ export async function world() {
     await uploadBuildObjects({ ...studio, assetCdn: store, frameRuntimeSource }, folder, ids.game, id);
   }
   studio.assetCdn = store;
+  for (const buildId of builds)
+    storeProof(studio, {
+      ...{ kind: 'check', gameId: ids.game, buildId, at: 'today', passed: true },
+      files: buildFilesHash(studio, ids.game, buildId),
+    });
   const { app: studioApp } = await makeApp(studio);
   for (const id of builds) await publish(studioApp, id);
   const ask = async <T>(path: string) => {
@@ -113,6 +122,8 @@ export async function world() {
   const [v2, v1] = releases as [(typeof releases)[number], (typeof releases)[number]];
 
   const prod = makeDeps();
+  delete prod.inputChecks;
+  prod.config.inputCheckPublicKey = inputCheckPublicKey(studio);
   Object.assign(prod.config, { promotionToken: TOKEN, playTokenSecret: SECRET, gamesOrigin });
   Object.assign(prod.config, { gamesRoot: '/nonexistent', publicApiOrigin: 'http://localhost' });
   installUsers(prod, [player]);

@@ -54,6 +54,7 @@ const deps: AppDeps = {
     gamesRoot: env.OGM_GAMES_ROOT ?? join(env.OGM_DATA_DIR, '..', 'games'),
     newGameLogoWorkspace: env.OGM_NEW_GAME_LOGO_WORKSPACE,
     assetsRoot: env.OGM_ASSETS_ROOT,
+    inputCheckKeyFile: join(env.OGM_DATA_DIR, 'input-check.pem'),
     artifactReleaseGate: env.OGM_ARTIFACT_RELEASE_GATE === true,
     gameReleaseCheck: env.OGM_GAME_RELEASE_CHECK === true,
     requireGameGrants: env.OGM_REQUIRE_GAME_GRANTS !== false,

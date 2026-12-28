@@ -32,6 +32,8 @@ import {
   requireReleaseCheck,
   skipSupersededCandidates,
 } from './release-check-store.js';
+import { requireInputCheck } from '../input-checks/gate.js';
+import { requireChecks, requireReleaseJob } from './release-requirements.js';
 import { requireReleaseArtifact, requireWayBack, uploadReleaseArtifact } from './artifact.js';
 import {
   releaseGateFlags,
@@ -336,7 +338,7 @@ function appendRelease(
       if (build?.artifact !== 'present') throw new ReleaseError('artifact_missing', 409);
       if (build.status !== 'tested') throw new ReleaseError('not_tested', 409);
       if (input.mode === 'automatic' && build.jobId) requireReleaseJob(deps, input.gameId, build.jobId, true);
-      requireReleaseCheck(deps, input.buildId, input.mode === 'backfill' ? undefined : input.designRev);
+      requireChecks(deps, input);
       const snapshot = deps.sqlite
         .prepare<[string], { sha256: string }>('SELECT sha256 FROM override_snapshots WHERE id = ?')
         .get(input.snapshotId);
@@ -396,14 +398,6 @@ function appendRelease(
 
 export { requireReleasePolicy, requireSamePaidReleasePolicy } from './release-policy.js';
 
-function requireReleaseJob(deps: AppDeps, gameId: string, jobId: string, allowDone: boolean): void {
-  const job = deps.sqlite
-    .prepare<[string, string], { state: string }>('SELECT state FROM jobs WHERE id = ? AND game_id = ?')
-    .get(jobId, gameId);
-  if (!job || job.state === 'failed' || job.state === 'cancelled' || (!allowDone && job.state === 'done'))
-    throw new ReleaseError('job_not_active', 409);
-}
-
 export async function publish(
   deps: AppDeps,
   runtime: ReleaseRuntime,
@@ -449,6 +443,8 @@ export async function publish(
     }
     throw error;
   }
+  // Last, so that a build which breaks a rule for good is refused at once and not played first.
+  requireInputCheck(deps, build);
   await uploadReleaseArtifact(deps, build);
   return withPublishLock(deps, input.gameId, async () => {
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
@@ -506,6 +502,7 @@ export async function rollback(
   rejectFailedTarget();
   if (build.status !== 'tested') throw new ReleaseError('not_tested', 409);
   await requireWayBack(deps, build);
+  requireInputCheck(deps, build);
   /* Paid APIs may have been turned off, and the repo may have gone public, since the restored release was checked. */
   await requireReleasePolicy(deps, runtime, build, game).then(() => uploadReleaseArtifact(deps, build, true));
   const foldSha = snapshot.foldSha;

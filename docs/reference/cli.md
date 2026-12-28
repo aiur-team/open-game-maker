@@ -448,6 +448,8 @@ gm qa playtest <game dir> [--all-modes | --mode <id> | --scenario <name>] [--pro
 gm qa sound-resume <game dir> [--mode <id>] [--out <file>]
 gm qa two-devices <game dir> [--mode <id>] [--out <file>]
 gm qa inputs <built game dir> [--only <case,…>] [--out <dir>]
+gm qa inputs --game <slug> --build <id>
+gm qa inputs --exceptions
 gm qa reach <built game dir> [--by both|keyboard|touch] [--scenario <name>] [--seconds 60] [--out <dir>]
 gm qa drive --journey <file> [--app <play url> [--save-round-trip]] [--url <build>]
 gm design app-build

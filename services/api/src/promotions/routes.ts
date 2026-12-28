@@ -9,7 +9,7 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { authorizedGame } from '../games/authorize.js';
 import { playTokenSecret } from '../play-tokens/token.js';
-import { applyBundle, bundleFits, PromotionBundle } from './bundle.js';
+import { applyBundle, bundleCleared, bundleFits, PromotionBundle } from './bundle.js';
 import { applyListing, ListingBody } from './listing.js';
 import {
   earlierPromotion,
@@ -18,6 +18,7 @@ import {
   promotionHistory,
   promotionResponse,
   recordPromotion,
+  servedBuild,
 } from './store.js';
 import { checkedManifest, NotVerified, verifyOnWorker } from './verify.js';
 
@@ -26,8 +27,12 @@ export const prefix = '/';
 
 // Read here rather than in apiEnvSpec: set on prod (and the NUC until cutover); tests set deps.config directly.
 export function setup(deps: AppDeps): void {
-  const env = loadEnv('api', { OGM_PROMOTION_TOKEN: { kind: 'secret', required: false } });
+  const env = loadEnv('api', {
+    OGM_PROMOTION_TOKEN: { kind: 'secret', required: false },
+    OGM_INPUT_CHECK_PUBLIC_KEY: { kind: 'string', required: false },
+  });
   deps.config.promotionToken ??= env.OGM_PROMOTION_TOKEN;
+  deps.config.inputCheckPublicKey ??= env.OGM_INPUT_CHECK_PUBLIC_KEY;
 }
 
 const PromotionBody = z
@@ -75,6 +80,14 @@ export default new Hono<ApiBindings>()
       if (!(error instanceof NotVerified)) throw error;
       deps.log({ event: 'promotion_refused', gameId: body.gameId, version: body.version, reason: error.reason });
       throw new HttpError(409, 'build_not_verified', error.reason);
+    }
+    // A build that players had before goes in again, as an earlier version or with a new design. Any other brings the
+    // studio's proof that people can play it.
+    if (sent) {
+      const { inputCheckPublicKey } = deps.config;
+      const had = servedBuild(deps.db, sent);
+      if (!had && !inputCheckPublicKey) throw new HttpError(503, 'input_check_not_configured');
+      if (!had && !bundleCleared(inputCheckPublicKey!, sent)) throw new HttpError(409, 'input_check_required');
     }
     const now = new Date();
     const recorded = recordPromotion(deps.db, { ...body, bundle }, live?.seq ?? 0, now, (tx) =>

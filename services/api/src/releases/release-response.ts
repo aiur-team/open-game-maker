@@ -2,6 +2,7 @@ import type { Release } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
+import { proofOf } from '../input-checks/gate.js';
 import { releaseBackfills } from './changelog-backfill.js';
 import { sanitizeForRepo } from './changelog-policy.js';
 import { ReleaseError } from './errors.js';
@@ -42,7 +43,11 @@ export function listReleases(deps: AppDeps, gameId: string): Release[] {
     .where(eq(schema.releases.gameId, gameId))
     .orderBy(schema.releases.seq)
     .all()
-    .map((row) => releaseResponse(row, backfills.get(row.id), game));
+    .map((row) => {
+      const override = proofOf(deps, 'override', row.buildId);
+      const unchecked = override && { by: override.name ?? '', reason: override.reason ?? '', at: override.at };
+      return { ...releaseResponse(row, backfills.get(row.id), game), ...(unchecked ? { unchecked } : {}) };
+    });
 }
 
 export function published(deps: AppDeps, gameId: string) {

@@ -57,3 +57,34 @@ only a person can judge them.
 
 `"playArea": { "directToPlay": true }`. Then the first picture has to be play: moving changes at least a twentieth of it, and
 no start button is on it.
+
+## Nobody else plays a build before it passed
+
+The API asks for the proof wherever a build becomes playable for anybody but its builder: every release (published in the
+app, by `gm publish`, as a saved design, by a backfill or a roll back), a private game's newest build, and in production
+each version that `gm promote` or the studio brings. There is no setting that turns it off.
+
+- **The API plays the build itself**, from the files it serves, and signs what it found with a key that only it holds
+  (`input-check.pem` in its data folder). No route takes a result, so there is none to send. A proof names its build and
+  its files: for another build, after an edit, or from another key, it counts as none.
+- **By itself:** a new build is played as soon as it is uploaded; `gm publish` waits and prints what failed. A release
+  that waited is made when the build passed. Until then a private game's players keep the build before it, and the maker
+  has the new one.
+- **Again:** `gm qa inputs --game <slug> --build <id>`, on the API's host. Pictures of a failed check are in
+  `.input-checks/<build>` in the games folder.
+- **A changed design** on a build that passed needs no new check. **Going back** to a version that players had is never
+  stopped, whatever a later check said.
+- **A version without a pass is held:** it is not sent to production, and the Versions page says why. An admin or an
+  editor can open any tested build before that, at `/g/<game id>?build=<build id>&mode=play` on the app's preview.
+- **What people could play before this existed** goes on, and can be gone back to. `gm qa inputs --exceptions` lists the
+  games still on such a build, since when, and what would fail today. A game leaves the list with its next version.
+- **The owner of the instance**, and nobody else, may publish a build that did not pass: the publish dialog asks them for
+  a reason. Their name and the reason stay on the version.
+- **Not covered:** a build's preview (`gm preview`). Whoever may play the game can open it, as decided on 2026-12-17, and it
+  stays open until its review is answered or a newer preview takes its place.
+
+### Production
+
+Set `OGM_INPUT_CHECK_PUBLIC_KEY` on the production API to the key that `gm qa inputs --exceptions` prints on the studio.
+Without it production takes no new version (`input_check_not_configured`) and goes on serving what it has. A studio that
+takes over, or a restored database, needs the same `input-check.pem`: without it no record counts and nothing is released.

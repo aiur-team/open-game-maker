@@ -59,6 +59,10 @@ export interface AppDeps {
     assetsRoot?: string;
     // Off until #1505 ships private releases and their backfill: the game's tested main build is its playable build.
     artifactReleaseGate?: boolean;
+    /** Studio: the key that signs what the input check found (#4531), made on first use. */
+    inputCheckKeyFile?: string;
+    /** Prod: the public half of the studio's key; without it prod takes no version. */
+    inputCheckPublicKey?: string;
     gameReleaseCheck?: boolean;
     requireGameGrants?: boolean;
     instanceAudience?: 'public' | 'private';
@@ -104,6 +108,8 @@ export interface AppDeps {
     reportBundleMaxBytes: number;
     blobPutMaxBytes: number;
   };
+  /** Tests that are not about the input check (#4531) put this in its place; main.ts never does. */
+  inputChecks?: { cleared(buildId: string): boolean };
   /** Override the review feed log destination for an isolated host. */
   reviewLogPath?: string;
   blobStore: BlobStore;
