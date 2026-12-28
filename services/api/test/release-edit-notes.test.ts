@@ -101,7 +101,27 @@ it('lists a kept edit by its name in the editor, and neither an undone edit nor 
   set('world.gravity', 4);
   undo('world.gravity');
 
-  expect(await release()).toEqual({ summary: 'Goblins hit harder', texts: ['Goblins hit harder', 'Floor'] });
+  expect(await release()).toEqual({ summary: 'Goblins hit harder', texts: ['Goblins hit harder', 'Floor: 1 → 3'] });
+});
+
+it('says on and off, and the names of choices, but only names a value without a short form', async () => {
+  const { source, set, release } = await editor();
+  const control = (id: string, widget: object, initial: unknown) =>
+    ({ id, label: id, scope: 'global', path: `/globals/${id}`, widget, default: initial }) as ControlDecl;
+  const options = [
+    { value: 'e', label: 'Easy' },
+    { value: 'h', label: 'Hard' },
+  ];
+  const controls = [
+    control('fog', { kind: 'toggle' }, false),
+    control('level', { kind: 'choice', options }, 'e'),
+    control('ways', { kind: 'path' }, []),
+  ];
+  source.set(ids.game, ids.build, designDoc(), { ...manifest, controls } as GameManifest);
+  set('fog', true);
+  set('level', 'h');
+  set('ways', [[1, 2]]);
+  expect((await release()).texts).toEqual(['fog: off → on', 'level: Easy → Hard', 'ways']);
 });
 
 /** Each step sets a value; one without a value is an undo. */
@@ -145,9 +165,9 @@ it('still releases a build whose names can’t be read', async () => {
 it('lists an edit that players already had once it is taken back, and only in that release', async () => {
   const { set, undo, release } = await editor();
   set('editor.floor', 3);
-  expect((await release()).texts).toEqual(['Floor']);
+  expect((await release()).texts).toEqual(['Floor: 1 → 3']);
   undo('editor.floor');
-  expect((await release()).texts).toEqual(['Floor']);
+  expect((await release()).texts).toEqual(['Floor: 3 → 1']);
   expect((await release()).texts).toEqual([]);
 });
 

@@ -41,7 +41,7 @@ it('gives players a changed value on the same build, and writes it into the game
 
   const { release, listed } = await game.save();
 
-  expect(listed).toEqual(['Hearts']);
+  expect(listed).toEqual(['Hearts: 3 → 5']);
   expect(release).toMatchObject({ buildId: first.buildId, kind: 'publish' });
   expect(first.version.split('.').slice(0, 2)).toEqual(release.version.split('.').slice(0, 2));
   expect(release.version).not.toBe(first.version);
@@ -200,7 +200,7 @@ it('does not undo a rollback that came after the list', async () => {
   expect(await errorOf(response)).toBe('pointer_moved');
   expect(game.commit).not.toHaveBeenCalled();
   expect(heartsOf(await game.played())).toBe(3);
-  expect((await game.list()).changelog.items.map(({ text }) => text)).toEqual(['Hearts', 'Placed Bat']);
+  expect((await game.list()).changelog.items.map(({ text }) => text)).toEqual(['Hearts: 3 → 5', 'Placed Bat']);
 });
 
 it.each([
@@ -291,7 +291,7 @@ it('leaves the draft alone in a rollback, and saves again from there', async () 
   expect(await game.changed()).toEqual(['hero.hearts']);
 
   // The same change once more: listed again, and in the game's files again.
-  expect((await game.save()).listed).toEqual(['Hearts']);
+  expect((await game.save()).listed).toEqual(['Hearts: 3 → 5']);
   expect([heartsOf(await game.played()), heartsOf(game.file())]).toEqual([5, 5]);
 
   // Another one, right after a rollback. It used to be refused until the next build.
