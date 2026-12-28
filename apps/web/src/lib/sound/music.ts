@@ -93,6 +93,8 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<Sound | null> 
         ? trackFromUrl(name, decode)
         : (url ? fetchApiResource(name) : fetch(`/art/${key}.mp3`, download && { signal: download.signal }))
             .then(audioBytes)
+            /* Once its bytes are here a track costs the line nothing more: a hold leaves it to decode. */
+            .finally(() => download && downloads.get(key) === download && downloads.delete(key))
             .then(decode)
     ).catch((e: unknown) => {
       if (download?.signal.aborted) {
@@ -107,7 +109,6 @@ export function load(dir: 'music' | 'sfx', name: string): Promise<Sound | null> 
       }
       return null;
     });
-    if (download) void file.finally(() => downloads.get(key) === download && downloads.delete(key));
     files.set(key, file);
   }
   return file;
@@ -139,7 +140,8 @@ export function holdAppMusic(): () => void {
     if (held > 0) return;
     for (const key of cut) void load('music', key.slice('music/'.length));
     cut.clear();
-    set(want, 0.8, loadingTrack);
+    /* The loading screen is over once the game shows: its music is not started now. */
+    if (want !== 'loading') set(want, 0.8, loadingTrack);
   };
 }
 

@@ -34,3 +34,10 @@ it('lets them go when the player leaves a game that never showed', async () => {
   view.unmount();
   expect(music.release).toHaveBeenCalledTimes(1);
 });
+
+it('lets them go when the game fails to load', async () => {
+  renderGame();
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
+  act(() => host.mountGameFrame.mock.calls.at(-1)![0]!.onState!({ bridgeState: 'error', dropped: 0, error: 'boom' }));
+  await waitFor(() => expect(music.release).toHaveBeenCalledTimes(1));
+});

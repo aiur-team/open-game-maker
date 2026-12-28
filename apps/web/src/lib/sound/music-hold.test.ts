@@ -99,3 +99,15 @@ it('plays title music that had already arrived, while the game loads', async () 
   expect(urls()).toEqual(['/art/music/underground.mp3']);
   release();
 });
+
+it('starts no title music for a loading screen that is already over', async () => {
+  window.history.replaceState(null, '', '/g/cellar');
+  const { sound } = await loadSound();
+  sound.unlock();
+  const release = sound.holdAppMusic();
+  sound.set('loading', 0);
+  await flush();
+  release();
+  await flush();
+  expect(urls()).toEqual([]);
+});

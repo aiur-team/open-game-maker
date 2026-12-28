@@ -61,7 +61,8 @@ export function useLoadingAudio({
   const editing = mode === 'edit' && !(editorPlaying && gameShown);
   const carried = useCarriedMusic();
   /* A loading game has the line to itself: the app's own music downloads wait for its first frame (#4516). */
-  useEffect(() => (editing || gameShown ? undefined : holdAppMusic()), [editing, gameShown]);
+  const loadingGame = !editing && !gameShown && frameState.bridgeState !== 'error' && !(noBuild && !activeStage);
+  useEffect(() => (loadingGame ? holdAppMusic() : undefined), [loadingGame]);
   useEffect(() => {
     if (
       holdingList ||
