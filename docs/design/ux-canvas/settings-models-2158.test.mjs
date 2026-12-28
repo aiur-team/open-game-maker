@@ -59,6 +59,13 @@ describe('Model, class and effort by page (#2158)', () => {
     expect(root.querySelector('[data-part="summary"]').textContent).toContain('Codex gpt-6.1-terra · xhigh');
   });
 
+  it('Settings says task, not ticket, for new-work defaults', () => {
+    const root = preview('SettingsModels2158.dc.html');
+    expect(root.querySelector('[data-part="defaults"]').textContent).toContain('New tasks');
+    expect(root.querySelector('[data-part="summary"]').textContent).toContain('Your next task runs on');
+    expect(root.textContent).not.toMatch(/ticket/i);
+  });
+
   it('Settings has no light mode, no dollar toggle and a bar for every percentage', () => {
     for (const role of ['maker', 'admin']) {
       const root = preview('SettingsModels2158.dc.html', { role });
@@ -69,15 +76,29 @@ describe('Model, class and effort by page (#2158)', () => {
     }
   });
 
-  it.each(['', 'Desktop'])('the existing Ticket tab%s contains the ticket picker and workflow', (suffix) => {
+  it.each(['', 'Desktop'])('the existing Task tab%s contains the task picker and workflow', (suffix) => {
     const root = preview(`SettingsModels2158Ticket${suffix}.dc.html`);
     const picker = root.querySelector('[data-part="ticket-inline"]');
     expect(picker).not.toBeNull();
-    expect(picker.closest('[aria-label="Ticket details"]')).not.toBeNull();
+    const details = picker.closest('[aria-label="Task details"]');
+    expect(details).not.toBeNull();
     expect(root.querySelector('#view-ticket').checked).toBe(true);
+    expect(root.querySelector('label[for="view-ticket"]').textContent).toBe('Task');
+    expect(picker.textContent).toContain('This task');
     expect(root.querySelector('[aria-label="Workflow stages and reviews"]')).not.toBeNull();
-    expect(root.querySelector('[aria-label="Ticket timeline"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="Task timeline"]')).not.toBeNull();
     expect(root.querySelector('[aria-label="Visual updates"]')).not.toBeNull();
+    // Creator note: the task context card and its requests lead the tab; model settings sit at the bottom.
+    const visible = details.querySelector('.state-progress');
+    const first = visible.firstElementChild;
+    expect(first.getAttribute('aria-label')).toBe('Task context');
+    expect(first.nextElementSibling.getAttribute('aria-label')).toBe('Requests');
+    const sections = [...details.querySelectorAll(':scope > *')];
+    const pickerSection = sections.findIndex((section) => section.contains(picker));
+    expect(pickerSection).toBe(sections.length - 1);
+    expect(sections.findIndex((section) => section.getAttribute('aria-label') === 'Visual updates')).toBeLessThan(
+      pickerSection,
+    );
     expect(picker.querySelector('[aria-labelledby="tk-model"]')).not.toBeNull();
     expect(picker.querySelector('[aria-labelledby="tk-class"]')).not.toBeNull();
     expect(picker.querySelector('[aria-labelledby="tk-effort"]')).not.toBeNull();
@@ -103,24 +124,26 @@ describe('Model, class and effort by page (#2158)', () => {
     expect(root.querySelector('[role="dialog"], .sheet, .scrim')).toBeNull();
   });
 
-  it('Activity opens the existing chat; the picker stays in its Ticket tab', () => {
+  it('Activity opens the existing chat; the picker stays in its Task tab', () => {
     const activity = preview('Activity.dc.html');
     expect(activity.querySelector('a[href="TicketChat.dc.html"]')).not.toBeNull();
     const ticket = preview('TicketChat.dc.html');
     expect(ticket.querySelector('[data-part="ticket-inline"]')).toBeNull();
-    const progress = preview(ticket.querySelector('[aria-label="Chat pane view"] a').getAttribute('href'));
+    const tab = ticket.querySelector('[aria-label="Chat pane view"] a');
+    expect(tab.textContent).toBe('Task');
+    const progress = preview(tab.getAttribute('href'));
     expect(progress.querySelector('#view-ticket').checked).toBe(true);
-    expect(progress.querySelector('[aria-label="Ticket details"] [data-part="ticket-inline"]')).not.toBeNull();
+    expect(progress.querySelector('[aria-label="Task details"] [data-part="ticket-inline"]')).not.toBeNull();
     progress.querySelector('label[for="view-messages"]').click();
     expect(progress.querySelector('#view-messages').checked).toBe(true);
   });
 
-  it('keeps keyboard focus in the Ticket tab after changing the model and effort', async () => {
+  it('keeps keyboard focus in the Task tab after changing the model and effort', async () => {
     const root = preview('SettingsModels2158Ticket.dc.html', {}, document);
     choose(root, 'tk-model', 'Codex');
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.activeElement.textContent).toBe('Codex');
-    expect(document.activeElement.closest('[aria-label="Ticket details"]')).not.toBeNull();
+    expect(document.activeElement.closest('[aria-label="Task details"]')).not.toBeNull();
     choose(root, 'tk-model', 'Claude');
     choose(root, 'tk-effort', 'max');
     await new Promise((resolve) => setTimeout(resolve, 0));

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { useOptionalGameMenu } from '../../app/GameMenu';
+import { playerExtras, useOptionalGameMenu } from '../../app/GameMenu';
 import { Icon } from '../../components/Icon';
 import { MENU_LOOKS, MenuRow } from '../../features/game-menu/family/MenuRow';
 
@@ -53,7 +53,9 @@ export function PlayMore<Page extends string>({
             </MenuRow>
           ))}
       </div>
-      {!playerOnly && controls?.extras.length ? <div ref={onMoreHost} className="pause-more-host" /> : null}
+      {(playerOnly ? playerExtras(controls?.extras) : controls?.extras)?.length ? (
+        <div ref={onMoreHost} className="pause-more-host" />
+      ) : null}
       {children}
     </>
   );

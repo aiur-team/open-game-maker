@@ -17,7 +17,7 @@ export default defineConfig({
     command:
       // The harness loads game-3d as a test build (test/app/main.ts), so build it in vite's
       // test mode explicitly rather than through its published `build` script or a default build.
-      'pnpm --filter @gm/template-game-2d build && pnpm --filter @gm/template-game-3d exec vite build --mode test && pnpm exec tsx test/serve.ts',
+      'pnpm --filter @gm/template-game-2d build --base ./ && pnpm --filter @gm/template-game-3d exec vite build --mode test --base ./ && pnpm exec tsx test/serve.ts',
     url: 'http://127.0.0.1:4173/health',
     reuseExistingServer: false,
     timeout: 300_000,

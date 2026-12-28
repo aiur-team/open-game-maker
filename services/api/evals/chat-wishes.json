@@ -1,0 +1,732 @@
+{
+  "games": [
+    {
+      "title": "Blobs",
+      "settings": [
+        [
+          "drop.held",
+          "Held-down speed",
+          {
+            "kind": "slider",
+            "min": 1,
+            "max": 6,
+            "step": 1
+          },
+          2
+        ],
+        [
+          "slide.hold",
+          "Hold before sliding",
+          {
+            "kind": "slider",
+            "min": 1,
+            "max": 40,
+            "step": 1
+          },
+          12
+        ],
+        [
+          "slide.repeat",
+          "Time between slides",
+          {
+            "kind": "slider",
+            "min": 1,
+            "max": 20,
+            "step": 1
+          },
+          3
+        ],
+        [
+          "drop.landing",
+          "Time to slide after landing",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 30,
+            "step": 1
+          },
+          6
+        ],
+        [
+          "drop.time",
+          "Fall time at level 1",
+          {
+            "kind": "slider",
+            "min": 20,
+            "max": 240,
+            "step": 1
+          },
+          40
+        ],
+        [
+          "drop.levels",
+          "Faster each level by",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 40,
+            "step": 1
+          },
+          3
+        ],
+        [
+          "drop.fastest",
+          "Fastest fall time",
+          {
+            "kind": "slider",
+            "min": 2,
+            "max": 20,
+            "step": 1
+          },
+          8
+        ],
+        [
+          "blobs.colours",
+          "Colours",
+          {
+            "kind": "slider",
+            "min": 3,
+            "max": 6,
+            "step": 1
+          },
+          4
+        ],
+        [
+          "chain.step",
+          "Long chains grow by",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 64,
+            "step": 1
+          },
+          32
+        ],
+        [
+          "chain.max",
+          "Longest chains stop at",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 999,
+            "step": 1
+          },
+          512
+        ],
+        [
+          "garbage.need",
+          "Blobs needed per garbage",
+          {
+            "kind": "slider",
+            "min": 1,
+            "max": 999,
+            "step": 1
+          },
+          70
+        ],
+        [
+          "lines.one",
+          "Garbage for one line",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 40,
+            "step": 1
+          },
+          0
+        ],
+        [
+          "lines.two",
+          "Garbage for two lines",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 40,
+            "step": 1
+          },
+          1
+        ],
+        [
+          "lines.three",
+          "Garbage for three lines",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 40,
+            "step": 1
+          },
+          2
+        ],
+        [
+          "lines.four",
+          "Garbage for four lines",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 40,
+            "step": 1
+          },
+          4
+        ],
+        [
+          "lines.empty",
+          "Extra for an empty board",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 20,
+            "step": 1
+          },
+          4
+        ],
+        [
+          "lines.levels",
+          "More garbage at higher levels",
+          {
+            "kind": "toggle"
+          },
+          false
+        ],
+        [
+          "match.blocks",
+          "Blocks against Blobs",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 200,
+            "step": 10,
+            "unit": "%"
+          },
+          60
+        ],
+        [
+          "match.blobs",
+          "Blobs against Blocks",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 200,
+            "step": 10,
+            "unit": "%"
+          },
+          200
+        ],
+        [
+          "attack.all",
+          "Attacks go to",
+          {
+            "kind": "choice",
+            "options": [
+              {
+                "value": "rotate",
+                "label": "Each in turn"
+              },
+              {
+                "value": "split",
+                "label": "All, shared"
+              },
+              {
+                "value": "leader",
+                "label": "The fullest board"
+              },
+              {
+                "value": "reverse",
+                "label": "Whoever hit you last"
+              }
+            ]
+          },
+          "rotate"
+        ],
+        [
+          "attack.team",
+          "Team attacks go to",
+          {
+            "kind": "choice",
+            "options": [
+              {
+                "value": "rotate",
+                "label": "Each in turn"
+              },
+              {
+                "value": "split",
+                "label": "All, shared"
+              },
+              {
+                "value": "leader",
+                "label": "The fullest board"
+              },
+              {
+                "value": "reverse",
+                "label": "Whoever hit you last"
+              }
+            ]
+          },
+          "split"
+        ],
+        [
+          "attack.counter",
+          "Counters go to",
+          {
+            "kind": "choice",
+            "options": [
+              {
+                "value": "sender",
+                "label": "The sender"
+              },
+              {
+                "value": "targeting",
+                "label": "As above"
+              }
+            ]
+          },
+          "sender"
+        ],
+        [
+          "attack.arrive",
+          "Team attacks arrive",
+          {
+            "kind": "choice",
+            "options": [
+              {
+                "value": "direct",
+                "label": "At once"
+              },
+              {
+                "value": "pool",
+                "label": "Together"
+              }
+            ]
+          },
+          "pool"
+        ],
+        [
+          "attack.own",
+          "Hit your own team",
+          {
+            "kind": "toggle"
+          },
+          false
+        ]
+      ],
+      "wishes": [
+        {
+          "say": "make the blobs fall faster",
+          "change": {
+            "drop.time": "less"
+          }
+        },
+        {
+          "say": "one more colour please",
+          "change": {
+            "blobs.colours": 5
+          }
+        },
+        {
+          "say": "bigger garbage for four lines",
+          "change": {
+            "lines.four": "more"
+          }
+        },
+        {
+          "say": "let people hit their own team",
+          "change": {
+            "attack.own": true
+          }
+        },
+        {
+          "say": "five colours, and make long chains stronger",
+          "change": {
+            "blobs.colours": 5,
+            "chain.step": "more"
+          }
+        },
+        {
+          "say": "make the blobs fall slower",
+          "change": {
+            "drop.time": "more"
+          }
+        },
+        {
+          "say": "fewer colours",
+          "change": {
+            "blobs.colours": 3
+          }
+        },
+        {
+          "say": "blobs should slide sideways faster",
+          "change": {
+            "slide.repeat": "less"
+          }
+        },
+        {
+          "say": "more garbage for three lines",
+          "change": {
+            "lines.three": "more"
+          }
+        },
+        {
+          "say": "the blobs should speed up more with each level",
+          "change": {
+            "drop.levels": "more"
+          }
+        },
+        {
+          "say": "longest chains should stop at 900",
+          "change": {
+            "chain.max": 900
+          }
+        },
+        {
+          "say": "send attacks to everybody at once",
+          "change": {
+            "attack.all": "split"
+          }
+        },
+        {
+          "say": "no garbage for two lines any more",
+          "change": {
+            "lines.two": 0
+          }
+        },
+        {
+          "say": "make the start easier, keep the rest as it is",
+          "change": {
+            "drop.time": "more"
+          }
+        },
+        {
+          "say": "Blobs and Blocks should hit each other equally hard, both 100%",
+          "change": {
+            "match.blocks": 100,
+            "match.blobs": 100
+          }
+        },
+        {
+          "say": "clearing the whole board should pay much more",
+          "change": {
+            "lines.empty": "more"
+          }
+        },
+        {
+          "say": "attacks of a team should land right away",
+          "change": {
+            "attack.arrive": "direct"
+          }
+        },
+        {
+          "say": "make them fall faster, but leave the held-down speed alone",
+          "change": {
+            "drop.time": "less"
+          }
+        },
+        {
+          "say": "six colours and nothing else",
+          "change": {
+            "blobs.colours": 6
+          }
+        },
+        {
+          "say": "mach die Blobs langsamer",
+          "change": {
+            "drop.time": "more"
+          }
+        },
+        {
+          "say": "blobs fall slower, and make the music louder",
+          "change": {
+            "drop.time": "more"
+          },
+          "task": true
+        },
+        {
+          "say": "put the colours back to what they were",
+          "was": {
+            "blobs.colours": [5, 4]
+          },
+          "change": {
+            "blobs.colours": 4
+          }
+        },
+        {
+          "say": "speed",
+          "nothing": true
+        },
+        {
+          "say": "it feels a bit off",
+          "nothing": true
+        },
+        {
+          "say": "why is it so hard?",
+          "nothing": true
+        },
+        {
+          "say": "what does held-down speed do?",
+          "nothing": true
+        },
+        {
+          "say": "how many colours are there?",
+          "nothing": true
+        },
+        {
+          "say": "can you tell me how fast they fall?",
+          "nothing": true
+        },
+        {
+          "say": "is hitting your own team on?",
+          "nothing": true
+        },
+        {
+          "say": "would five colours be too hard?",
+          "nothing": true
+        },
+        {
+          "say": "I like the colours",
+          "nothing": true
+        },
+        {
+          "say": "make the blobs bigger",
+          "task": true
+        },
+        {
+          "say": "add a dragon that eats garbage",
+          "task": true
+        },
+        {
+          "say": "make the music louder",
+          "task": true
+        }
+      ]
+    },
+    {
+      "title": "Dungeon",
+      "settings": [
+        [
+          "look.things",
+          "Colours",
+          {
+            "kind": "looks",
+            "kinds": [
+              {
+                "id": "scout",
+                "label": "Goblin Scout",
+                "group": "enemy"
+              },
+              {
+                "id": "brute",
+                "label": "Goblin Brute",
+                "group": "enemy"
+              },
+              {
+                "id": "chief",
+                "label": "Goblin Chief",
+                "group": "enemy"
+              },
+              {
+                "id": "boss",
+                "label": "Warlord boss",
+                "group": "enemy"
+              },
+              {
+                "id": "hero",
+                "label": "Hero",
+                "group": "player"
+              }
+            ]
+          },
+          {}
+        ],
+        [
+          "scenes.chance",
+          "Your scenes",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 100,
+            "step": 10,
+            "unit": "%"
+          },
+          100
+        ],
+        [
+          "hero.speed",
+          "Hero speed",
+          {
+            "kind": "slider",
+            "min": 50,
+            "max": 200,
+            "step": 5,
+            "unit": "%"
+          },
+          100
+        ],
+        [
+          "enemies.speed",
+          "Enemy speed",
+          {
+            "kind": "slider",
+            "min": 50,
+            "max": 200,
+            "step": 5,
+            "unit": "%"
+          },
+          100
+        ],
+        [
+          "enemies.health",
+          "Enemy health",
+          {
+            "kind": "slider",
+            "min": 50,
+            "max": 300,
+            "step": 10,
+            "unit": "%"
+          },
+          100
+        ],
+        [
+          "volume.music",
+          "Music volume",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "unit": "%"
+          },
+          80
+        ],
+        [
+          "volume.sounds",
+          "Sound volume",
+          {
+            "kind": "slider",
+            "min": 0,
+            "max": 100,
+            "step": 5,
+            "unit": "%"
+          },
+          80
+        ]
+      ],
+      "wishes": [
+        {
+          "say": "make all of the enemies blue",
+          "change": {
+            "look.things@group:enemy": "blue"
+          }
+        },
+        {
+          "say": "make the chief red",
+          "change": {
+            "look.things@kind:chief": "red"
+          }
+        },
+        {
+          "say": "enemies back to their normal colours",
+          "was": {
+            "look.things": [
+              {
+                "group:enemy": {
+                  "tint": "#2f6bff"
+                }
+              },
+              {}
+            ]
+          },
+          "change": {
+            "look.things@group:enemy": "own"
+          }
+        },
+        {
+          "say": "turn the enemies green and the hero red",
+          "change": {
+            "look.things@group:enemy": "green",
+            "look.things@kind:hero": "red"
+          }
+        },
+        {
+          "say": "all enemies green, and the chief red",
+          "change": {
+            "look.things@group:enemy": "green",
+            "look.things@kind:chief": "red"
+          }
+        },
+        {
+          "say": "the chief can have his normal colour again",
+          "was": {
+            "look.things": [
+              {
+                "group:enemy": {
+                  "tint": "#2f6bff"
+                }
+              },
+              {}
+            ]
+          },
+          "change": {
+            "look.things@kind:chief": "own"
+          }
+        },
+        {
+          "say": "make the enemies blue and slower",
+          "change": {
+            "look.things@group:enemy": "blue",
+            "enemies.speed": "less"
+          }
+        },
+        {
+          "say": "make the hero faster",
+          "change": {
+            "hero.speed": "more"
+          }
+        },
+        {
+          "say": "make me faster",
+          "change": {
+            "hero.speed": "more"
+          }
+        },
+        {
+          "say": "goblins should be harder to kill",
+          "change": {
+            "enemies.health": "more"
+          }
+        },
+        {
+          "say": "turn the music down a bit",
+          "change": {
+            "volume.music": "less"
+          }
+        },
+        {
+          "say": "no music please",
+          "change": {
+            "volume.music": 0
+          }
+        },
+        {
+          "say": "make the sword sounds and all that louder",
+          "change": {
+            "volume.sounds": "more"
+          }
+        },
+        {
+          "say": "are the enemies blue?",
+          "nothing": true
+        },
+        {
+          "say": "which enemies are red?",
+          "nothing": true
+        },
+        {
+          "say": "only their hats blue",
+          "task": true
+        },
+        {
+          "say": "give the hero a hat",
+          "task": true
+        }
+      ]
+    }
+  ]
+}

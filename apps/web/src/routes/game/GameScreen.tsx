@@ -143,7 +143,7 @@ import { getRunningReleaseId } from './published-release';
 import { useReadyBuild } from './use-ready-build';
 import { UpdateIndicator } from './UpdateIndicator';
 import { PublishDialog } from './releases/PublishDialog';
-import { GameExtras, gameExtraElements, frameRoomFacts, type GameExtraProps } from './extras';
+import { GameExtras, gameExtraElements, frameRoomFacts, playsOn, type GameExtraProps } from './extras';
 import './game.css';
 import './game-prototype.css';
 import { useCreatorCapability } from '../../lib/api/capability';
@@ -998,7 +998,7 @@ export function GameScreen({
   /* The running game knows best; until it has loaded, the API says what its build declares. */
   const lobby = roomLobby(roomId, location.state, frameState.manifest ?? game.data);
   const { roomHeld, leaving, requestRoomPause, resumePlay, vote } = useRoomResume({
-    pause: { menuOpen: menuOpen || globalOpen, mode, lobby },
+    pause: { menuOpen: menuOpen || globalOpen, mode, lobby, playsOn: playsOn(frameState.manifest) },
     roomId,
     room,
     awayHold,
@@ -1169,10 +1169,10 @@ export function GameScreen({
             },
             canHandleGamepadStart: () => modeRef.current === 'play',
             isHostMenuOpen: () => editMenuOpenRef.current,
-            onPauseRequest: () => {
+            onPauseRequest: (page) => {
               if (editMenuOpenRef.current || roomPausedRef.current) return;
               editMenuOpenRef.current = true;
-              setMenuOpen(true);
+              setMenuOpen(true, page);
             },
             allowGamepadBack: () => !editMenuOpenRef.current && !roomPausedRef.current,
             onRootRequest: () => void returnToRootRef.current(),

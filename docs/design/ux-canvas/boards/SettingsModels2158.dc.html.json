@@ -9,7 +9,7 @@
     "y": 2300,
     "w": 390,
     "h": 900,
-    "title": "Settings: new-ticket model, class, effort (#2158)",
+    "title": "Settings: new-task model, class, effort (#2158)",
     "page": "settings",
     "radius": 38,
     "is_interactive": true
