@@ -23,6 +23,14 @@ const TOLERANCE = 1e-9;
 /** Test values every game means the same by. The host draws its own icons for them. */
 const FIXED_TESTS = ['test.safe', 'test.still', 'test.unseen'];
 
+/** Widgets whose value the host or the SDK looks up by its kind. */
+const ONE_PER_GAME = [
+  ['lines', 'lines-many'],
+  ['hd2d', 'looks-many'],
+] as const;
+/** Settings with a place of their own in the editor. */
+const UNLISTED = ['custom', 'looks', 'hd2d'];
+
 type Declared = {
   controls: readonly ControlDecl[];
   byId: ReadonlyMap<string, ControlDecl>;
@@ -73,8 +81,10 @@ function checkControls({ controls, byId, editor, report }: Declared): void {
     checkLength(control, path, byId, report);
     checkBelow(control, path, byId, report);
   });
-  const lines = controls.flatMap(({ widget }, index) => (widget.kind === 'lines' ? [index] : []));
-  if (lines.length > 1) report(`controls.${lines[1]}`, 'lines-many', 'A game has one control with the lines widget');
+  for (const [kind, code] of ONE_PER_GAME) {
+    const [, second] = controls.flatMap(({ widget }, index) => (widget.kind === kind ? [index] : []));
+    if (second !== undefined) report(`controls.${second}`, code, `A game has one control with the ${kind} widget`);
+  }
 }
 
 /** A default between two steps works, and the first drag puts it on one: untidy, and no reason to stop a build. */
@@ -269,7 +279,7 @@ function unusedControls(
   const used = new Set([...panels.flatMap((panel) => panel.controls), ...older, ...(editor.play ?? [])]);
   /* A setting of one thing or kind is among the properties of the selected thing. */
   return controls.flatMap(({ id, scope, widget }, index) =>
-    used.has(id) || scope !== 'global' || widget.kind === 'custom' || widget.kind === 'looks'
+    used.has(id) || scope !== 'global' || UNLISTED.includes(widget.kind)
       ? []
       : [{ level: 'warning', path: `controls.${index}`, code: 'unused-control', message: `No list shows ${id}` }],
   );

@@ -5,6 +5,7 @@ export { envelope, inputFrameSchema, type Envelope, type GameEventKind, type Inp
 
 import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
+import { hd2dReportSchema } from './hd2d-report.js';
 import { REPORT_CAPTURE_MAX_CHARS, REPORT_STILL_OFFSETS_MS } from './reports.js';
 export { REPORT_CAPTURE_MAX_CHARS, REPORT_CAPTURE_MAX_DIMENSION } from './reports.js';
 export { REPORT_STILL_OFFSETS_MS, type ReportStillOffset } from './reports.js';
@@ -378,18 +379,7 @@ export const gameToHostSchema = z
       }),
     ),
     ...gameToEditor,
-    /**
-     * The running scene's HD-2D document (`Hd2dSceneConfig`) and the biome and weather it is shown in; `doc: null`
-     * when the scene has none. Sent when the game creates or drops its HD-2D and after each `hd2d.apply`.
-     */
-    envelope(
-      'hd2d.scene',
-      z.looseObject({
-        doc: z.unknown(),
-        biome: z.string().max(64).optional(),
-        weather: z.string().max(64).optional(),
-      }),
-    ),
+    envelope('hd2d.scene', hd2dReportSchema),
     /** Hides the host Pause control while false (the game shows its own menu); a reload or exit shows it again. */
     envelope('host.pause.visible', z.looseObject({ visible: z.boolean() })),
     /** Ask the host to open its pause menu. */
