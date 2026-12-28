@@ -393,7 +393,7 @@ export const gameToHostSchema = z
     /** Hides the host Pause control while false (the game shows its own menu); a reload or exit shows it again. */
     envelope('host.pause.visible', z.looseObject({ visible: z.boolean() })),
     /** Ask the host to open its pause menu. */
-    envelope('host.pause', z.looseObject({})),
+    envelope('host.pause', z.looseObject({ page: z.string().max(32).optional() })),
     /**
      * A run is starting: the host shows these `gameOptions` (manifest ids) on a sheet titled `title` and answers with
      * `run.options.closed`. Hosts that show it advertise the `host.runOptions` capability.

@@ -175,6 +175,24 @@ and the files that the set-up commit added or changed (such as `package.json`) a
 dependency removed since then has to be repaired before the next build. Finish open review promotions before the move:
 their approved commits are not translated. The map is ignored while the game is registered at its old repository.
 
+### Point the registration at the new repository
+
+```text
+gm games rebind <slug> --repo <owner/repo> --folder <games/slug|.> --checkout <path> --json > preview.json
+gm games rebind <slug> --apply --plan preview.json [--allow-missing-access]
+```
+
+The first command changes nothing: it prints the move and checks what the new repository must give the platform:
+
+1. **Issues for the API's GitHub identity** (`OGM_INTAKE_GITHUB_TOKEN`), or review rounds wait.
+2. **Write access for the bot account** (`OGM_BUILDER_BOT_LOGIN`), which pushes branches and opens pull requests. An
+   invitation that the account has not accepted does not count.
+3. **The platform's GitHub App installed on the repository**, or commits and releases fail.
+
+The preview names each one that is missing, and `--json` carries all three in `access` as `ok`, `missing` or `unknown`
+(GitHub or the commit service did not answer). `--apply` checks again and refuses to move the game while any is
+`missing`, unless you pass `--allow-missing-access`. An `unknown` one only warns.
+
 ## Shared packages of an instance
 
 An instance can keep what its games share, such as pack adapters, in one private repository of its own: a pnpm workspace
@@ -432,8 +450,9 @@ gm qa games-cache [--origin <app origin>] [--game <id, slug or title>] [--browse
 gm check [--body <file>] [--base <ref>] [--work-bundle <file>] [--pr <number>] [--lane <creative|clone>] [--phase mock|prototype|build|polish] [--json]
 gm check static [--json]
 gm check hooks [--json]
-gm check controls [--json]
+gm check controls [--explain] [--json]
 gm check portable [--profile <profile>] [--json]
+gm check port [--json]
 gm verify profile <mini|handheld-linux|handheld-android|deck> [--game <slug>] [--dist <dir>] [--out <dir>] [--json]
 gm check images [--json]
 gm check manifests [--json]
@@ -449,6 +468,7 @@ gm sim <game dir> [--scenario <name>] [--seconds 60] [--seed <n>] [--probe <name
 gm qa playtest <game dir> [--all-modes | --mode <id> | --scenario <name>] [--probe feel] [--seconds 15] [--seed 1]
 gm qa sound-resume <game dir> [--mode <id>] [--out <file>]
 gm qa two-devices <game dir> [--mode <id>] [--out <file>]
+gm qa inputs <built game dir> [--only <case,…>] [--out <dir>]
 gm qa reach <built game dir> [--by both|keyboard|touch] [--scenario <name>] [--seconds 60] [--out <dir>]
 gm qa drive --journey <file> [--app <play url> [--save-round-trip]] [--url <build>]
 gm design app-build
@@ -537,11 +557,18 @@ inventory continue with a reported gate line.
 `gm check controls` validates the host control sets in `gm.manifest.json` and flags recognizable game-owned controller
 markup and lettered prompts. `gm check` runs it for games with a manifest. Source scanning cannot prove that arbitrary
 canvas drawing contains no controller; inspect the game as part of visual review.
+It also warns, without failing, about more than two different layouts, a confirm, back or main action that changes place
+between sets, and buttons outside the standard diamond. `--explain` prints each set and what differs from `gameplay`.
 
 `gm check portable` statically checks a game's declared portable targets. Use `--profile` to select `web`, `mini`,
 `handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
 source, saves, scores, and any available `gm build assets` budget reports. Errors exit 1. Use `--json` for the
 `ok`, `profiles`, and `findings` fields, including diagnostic codes and source locations.
+
+`gm check port` reads an imported game's `port.json` (`skills/gm-import-game/references/port-record.md`) and exits 1 while
+the stage it names, or one before it, is not finished. From stage `verticals` on, that includes every vertical that is
+neither done with evidence nor skipped with a reason. A pass also prints the verticals still open. `--json` gives `ok`,
+`stage`, `problems` and `open`.
 
 `gm verify profile deck --game blobs` runs `qa/journeys/profile-deck.json` from the local game checkout against its built
 `dist/`. Author a solo QA journey with gamepad input and assertions about what happens after the input. The profile

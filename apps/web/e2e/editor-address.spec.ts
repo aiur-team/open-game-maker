@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installBuildRoutes, json, messages, openBuildChat } from './support/build-chat-fixtures';
 import { installGameApi } from './support/mock-game-api';
+import { GAMES_PAGE } from './support/games-page';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -59,7 +60,7 @@ test('someone without access to a game reads the same on its long and its short 
     expect(button.y).toBeGreaterThan(screen.height / 3);
   }
   await page.getByRole('link', { name: 'Your games' }).click();
-  await expect(page).toHaveURL(/\/all$/u);
+  await expect(page).toHaveURL(GAMES_PAGE);
 });
 
 for (const [who, pages] of [

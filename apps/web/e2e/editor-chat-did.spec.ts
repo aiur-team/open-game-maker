@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { outlines } from '../../../packages/contracts/test/editor-outlines';
 import { job as fixture } from './support/build-chat-fixtures';
 import { openShell } from './support/editor-shell';
 
@@ -10,6 +11,15 @@ test.skip(({ isMobile }) => isMobile, 'each test sets its own viewport');
 // eslint-disable-next-line no-restricted-properties
 test.skip(process.env.VITE_PRIVATE_GAME_CONVERSATION !== '1', 'requires the private game conversation build');
 
+const kinds = ['Scout', 'Chief'].map((label) => ({
+  id: label.toLowerCase(),
+  label: `Goblin ${label}`,
+  group: 'enemy',
+}));
+const looks = {
+  ...{ id: 'look.things', label: 'Colours', scope: 'global', path: '/globals/look.things', default: {} },
+  widget: { kind: 'looks', kinds },
+};
 const headers = { 'x-ogm-user-id': 'u1' };
 const dragon = { ...fixture, id: 'j_1', gameId: 'game', plan: { ...fixture.plan, title: 'Gate dragon' } };
 const shield = { control: 'boss.shield', label: 'Shield window', from: 2 };
@@ -19,6 +29,14 @@ const answers: Record<string, object> = {
   'Shield a bit longer': { reply: 'A bit longer.', change: [{ ...shield, times: 1.15 }] },
   'How long is the shield?': { reply: 'Two seconds.' },
   'A shield of a minute': { reply: 'As long as this game allows.', change: [{ ...shield, to: 60 }] },
+  'All enemies blue, the chief red, and fewer of them': {
+    reply: 'Blue, with a red chief.',
+    change: [
+      { control: 'look.things@group:enemy', label: 'All enemies', from: 'own', to: '#2f6bff' },
+      { control: 'look.things@kind:chief', label: 'Goblin Chief', from: 'own', to: '#d03030' },
+      { control: 'enemies.quickspawn', label: 'Quick spawn', from: 3, to: 2 },
+    ],
+  },
   'Even longer': { reply: 'Longer.', change: [{ ...shield, from: 5, times: 1.5 }] },
   'More damage, and a dragon at the gate': {
     ...{ reply: 'More damage now. The dragon takes a while.', ...work },
@@ -35,7 +53,11 @@ for (const size of [
     await page.setViewportSize(size);
     const reports: unknown[] = [];
     let seq = 0;
+    const controls = outlines['Goblin Cellar'].controls.map((control) =>
+      control.id === 'enemies.quickspawn' ? { ...control, applies: 'next', next: 'Next floor' } : control,
+    );
     const api = await openShell(page, 'Goblin Cellar', {
+      manifest: { controls: [...controls, looks] },
       routes: async () => {
         await page.route(`**/api/v1/jobs/${dragon.id}`, (route) => route.fulfill({ headers, json: dragon }));
         await page.route('**/api/v1/games/game/conversation/messages**', (route, request) => {
@@ -101,5 +123,11 @@ for (const size of [
     await still('apply');
     await apply.click();
     await expect(chat.getByText('Shield window 2 → 3 s')).toBeVisible();
+
+    await say('All enemies blue, the chief red, and fewer of them');
+    await expect(chat.getByText('Quick spawn 3 → 2 (next floor)')).toBeVisible();
+    await expect(chat.getByRole('img', { name: '#2f6bff' })).toBeInViewport({ ratio: 1 });
+    await expect(undo.last()).toBeInViewport({ ratio: 1 });
+    await still('colours');
   });
 }
