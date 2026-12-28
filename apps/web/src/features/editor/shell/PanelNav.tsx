@@ -23,8 +23,10 @@ type PanelNavProps = {
   toolsRef: RefCallback<HTMLElement>;
   chipsRef: RefCallback<HTMLElement>;
   children: ReactNode;
-  /** Under the cards on desktop: the picked thing's properties. */
+  /** Under the cards on desktop: the picked thing's properties, or what Edit has without one. */
   section?: ReactNode;
+  /** Without a desktop's room, `children` are that section and take the cards' place. */
+  bare?: boolean;
 };
 
 /**
@@ -60,8 +62,7 @@ export function useSwipe(onSwipe: (down: boolean) => void) {
   };
 }
 
-function Drawer({ collapsed, onCollapse, children, ...panel }: PanelNavProps) {
-  const { thing } = useEditorShell();
+function Drawer({ collapsed, onCollapse, children, bare, ...panel }: PanelNavProps) {
   const swipe = useSwipe((down) => {
     if (down !== collapsed) onCollapse(down);
   });
@@ -84,31 +85,33 @@ function Drawer({ collapsed, onCollapse, children, ...panel }: PanelNavProps) {
     <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...swipe}>
       <div className="grab" aria-hidden="true" />
       <Header {...panel} onCollapse={() => onCollapse(true)} />
-      {thing ? null : <Chips {...panel} />}
+      {bare ? null : <Chips {...panel} />}
       <div className="scr">{children}</div>
     </section>
   );
 }
 
-function RightPanel({ onCollapse, children, section, ...panel }: PanelNavProps) {
+function RightPanel({ onCollapse, children, section, bare, ...panel }: PanelNavProps) {
   const { thing, openProperties } = useEditorShell();
   return (
     <section className="pane strong rp" data-editor-nav="right" aria-label="Catalogue">
       <Header {...panel} onCollapse={() => onCollapse(true)} />
-      {thing && !section ? null : <Chips {...panel} />}
+      {bare ? null : <Chips {...panel} />}
       <div className="scr">{children}</div>
-      {thing && section ? (
+      {section ? (
         <div className="sect">
-          <div className="hd">
-            <span className="h3">{thing.label}</span>
-            <GlassBoardButton
-              className="gb round"
-              aria-label="Close properties"
-              onClick={() => openProperties(undefined)}
-            >
-              <EditorIcon name="down" size={18} />
-            </GlassBoardButton>
-          </div>
+          {thing ? (
+            <div className="hd">
+              <span className="h3">{thing.label}</span>
+              <GlassBoardButton
+                className="gb round"
+                aria-label="Close properties"
+                onClick={() => openProperties(undefined)}
+              >
+                <EditorIcon name="down" size={18} />
+              </GlassBoardButton>
+            </div>
+          ) : null}
           <div className="scr">{section}</div>
         </div>
       ) : null}

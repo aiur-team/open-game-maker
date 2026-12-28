@@ -120,6 +120,9 @@ first screen that uses them.
   "Again" for that run. In a fight of the arena "Again" is a reset and a new `play`, in every build. After `editor.start`
   nothing is saved until a reload. "Go to" lists `editor.moments`, or else the build's scenarios, the first 12 until the
   creator asks for all. A moment starts the game over at its scenario, without a save, and stays in play.
+- **A spot.** The tool Edit offers "Play from here" while nothing is selected, in a category with `canvas: 'level'` and on an
+  open map scene; in the arena `editor.start` is refused. `playFrom` gets the point `screenToWorld` gives there: stand the
+  player on it, still, and refuse with a few words a creator understands. They are shown as they are.
 
 ## What the check says
 

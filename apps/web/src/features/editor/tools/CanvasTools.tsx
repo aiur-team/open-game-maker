@@ -22,6 +22,7 @@ import { MoveHandle, TurnHandle } from './Handles';
 import { useHand, useSpaceHand } from './hand';
 import { useMapTools } from './map-tools';
 import { sayLocked, usePlacedThings, type CanvasThings } from './placed-things';
+import { usePlayFrom } from './play-from';
 import { usePress, type By, type Drag, type Press } from './press';
 
 const overTrash = ({ x, y }: PagePoint) =>
@@ -148,8 +149,10 @@ function Surface({
   carry: ReturnType<typeof useCarry>;
   focusable: boolean;
 }) {
-  const { category, editor, size, tool } = useEditorShell();
+  const shell = useEditorShell();
+  const { category, editor, size, tool } = shell;
   const { arena, compareRoot, frame } = editor;
+  const from = usePlayFrom(shell);
   const { map, readOnly, select, selection } = things;
   const { ref } = useFocusable({ focusable });
   const hand = useHand(ref);
@@ -193,6 +196,7 @@ function Surface({
     if (tool === 'hand') return map ? {} : hand.press(at);
     /* Moves the view. An open map moves itself where a press has no drag. */
     const look = map ? undefined : hand.press(at).drag;
+    if (from?.picking) return { tap: () => from.at(at), drag: look };
     if (arena?.selected !== undefined) {
       const spot = framePoint(compareRoot, at);
       return { tap: () => void (spot && arena.place(spot)), drag: by === 'finger' ? look : undefined };

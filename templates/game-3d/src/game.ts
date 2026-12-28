@@ -6,6 +6,7 @@ import type { Runtime } from '@gm/sdk/core';
 
 import { createArena, type Arena, type Walker } from './arena.js';
 import { controls, manifest } from './manifest.js';
+import { playerReach, putPlayer } from './play-from.js';
 
 export interface SpawnEntity {
   id: string;
@@ -71,7 +72,7 @@ export const DEFAULT_DESIGN: LevelDesign = {
 
 const FIXED_DT = 1 / 60;
 const GRAVITY = -9.81;
-const PLAYER_GROUND_Y = 1;
+export const PLAYER_GROUND_Y = 1;
 
 export const levelDesignSchema: z.ZodType<LevelDesign> = z.object({
   schemaVersion: z.literal(1).default(1),
@@ -224,7 +225,7 @@ export function createGame(): {
           const player = state.players.player_0;
           if (!player) return;
           const speed = design.globals['player.speed'];
-          const half = design.globals['level.size'] / 2 - 0.5;
+          const half = playerReach(design);
           const vx = value.x * speed;
           const vz = value.y * speed;
           player.velocity = [vx, player.velocity[1], vz];
@@ -294,6 +295,7 @@ export function createGame(): {
         pick: (nx, ny) => scene?.pick(nx, ny) ?? [],
         screenToWorld: (nx, ny, prefab) => scene?.screenToWorld(nx, ny, selectedId, prefab) ?? null,
         worldToScreen: (id) => scene?.worldToScreen(id) ?? null,
+        playFrom: (position) => putPlayer(state.players.player_0, design, position),
         setSelection: (ids) => void (selectedId = ids[0]),
         setCamera(mode, target) {
           if (target !== undefined && !position(target)) throw new Error(`unknown camera target ${target}`);
@@ -330,9 +332,7 @@ export function createGame(): {
             if (body && physics) physics.world.removeRigidBody(body);
             bodyHandles.delete(playerId);
           },
-          snapshot() {
-            return { tick: state.tick, state: cloneSave(state) };
-          },
+          snapshot: () => ({ tick: state.tick, state: cloneSave(state) }),
           applySnapshot(snapshot) {
             state = cloneSave(snapshot.state as GameSave);
           },

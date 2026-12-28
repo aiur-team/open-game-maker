@@ -126,6 +126,17 @@ for (const name of ['game-2d', 'game-3d'])
     await mode(page, 'Edit').click();
     await category(page, 'Arena').click();
     await find();
+
+    /* Only the 3D one can start its player at a spot so far. */
+    await category(page, 'Level').click();
+    await choose(page, 'Edit');
+    await expect(button('Play from here')).toHaveCount(name === 'game-3d' ? 1 : 0);
+    if (name !== 'game-3d') return;
+    await button('Play from here').click();
+    await hand.tap(await stage(page, 0.2, 0.72));
+    await expect(page.locator('.ogm-glass-toast')).toHaveText('Outside the level');
+    await hand.tap(await stage(page, 0.62, 0.42));
+    await expect(button('Pause')).toBeVisible();
   });
 
 test('a new game-multiplayer opens with play and chat', async ({ page }) => {
