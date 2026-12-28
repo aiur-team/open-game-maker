@@ -39,6 +39,9 @@ export function useLoadingMenu({
     else if (!running) setKept(true);
     if (!open) setRunningPage(undefined);
   }, [open, running, handsOver]);
+  useLayoutEffect(() => {
+    if (open) setRunningPage(askedPage);
+  }, [open, askedPage]);
   const turnTo = (next: LoadingMenuPage) => {
     if (!running || (next !== 'pause' && next !== 'more')) return setPage(next);
     setRunningPage(next === 'more' ? next : undefined);
@@ -82,5 +85,5 @@ export function useLoadingMenu({
     if (plays && document.activeElement?.closest('.studio-menu-control')) frame?.focusGame?.();
   }, [plays, frame]);
 
-  return { shown, page, setPage: turnTo, runningPage: runningPage ?? (open ? askedPage : undefined) };
+  return { shown, page, setPage: turnTo, runningPage };
 }

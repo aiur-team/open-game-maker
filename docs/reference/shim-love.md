@@ -111,7 +111,7 @@ The app has the invitation, the friends list and the room. The game gets `love.o
 | `online.room` | `nil` outside a room, else `seat` (this player's), `seats` (who is connected: `seat`, `name`), `first` (whose request starts a match), `match`, `seed`, `missed`, `beats` |
 | `online.send(text, seat)` | To one seat, or without it to everybody else. UTF-8 text without NUL, at most 16 KB, and 30 messages a second. The room drops more than that, so join what one moment brings |
 | `online.ready(true)`, `online.start()`, `online.finish()` | A match begins once everybody is ready and `first` asks for it; `first` ends it |
-| `online.invite()` | Opens the page of OGM's menu with Invite and Join: for a button on the title |
+| `online.invite()` | Opens the page of OGM's menu with Invite and Join: for a button on the title, while `online.room` is nil |
 | `online.leave()` | Leaves the room |
 
 Messages of one player arrive in order. Some can be lost: while a connection is broken, over the limit, or on their way

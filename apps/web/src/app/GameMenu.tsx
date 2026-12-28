@@ -127,6 +127,16 @@ export function GameMenuProvider({ children }: { children: ReactNode }) {
   return <GameMenuContext.Provider value={value}>{children}</GameMenuContext.Provider>;
 }
 
+/**
+ * What somebody who only plays finds among the game's extras: inviting and joining, in a game that is played in rooms.
+ * Whoever may play a game may host it, and the API lets nobody join who may not play it.
+ */
+export function playerExtras(extras: readonly ReactElement[] = []): ReactElement[] {
+  return extras.filter(
+    ({ key, props }) => key?.startsWith('room-') && (props as { authorityMode?: string }).authorityMode,
+  );
+}
+
 export function useOptionalGameMenu(): GameMenuState | undefined {
   return useContext(GameMenuContext);
 }
