@@ -213,7 +213,8 @@ export class TouchOverlay {
 
   /** A mouse press in the play area brings the controls up, unless a pointer set has the game take the mouse (#4537). */
   noteMouseInput(): void {
-    if (Object.values(this.inputs.controls ?? {}).some((set) => set.kind === 'pointer')) this.noteKeyboardInput();
+    const pointerPlay = Object.values(this.inputs.controls ?? {}).some((set) => set.kind === 'pointer');
+    if (pointerPlay || this.coarsePointer()) this.noteKeyboardInput();
     else this.modality.noteMouse();
   }
 

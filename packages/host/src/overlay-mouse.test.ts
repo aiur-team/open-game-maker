@@ -26,7 +26,7 @@ const stickGame: GameManifest['inputs'] = {
 };
 
 /** A computer: a fine pointer, controls only after a mouse press in the play area. */
-function computer(inputs: GameManifest['inputs'] = stickGame) {
+function computer(inputs: GameManifest['inputs'] = stickGame, coarse = false) {
   const layer = document.createElement('div');
   document.body.append(layer);
   const onFrame = vi.fn();
@@ -36,7 +36,7 @@ function computer(inputs: GameManifest['inputs'] = stickGame) {
     touch: 'stick',
     playerIndex: 0,
     onFrame,
-    coarsePointer: () => false,
+    coarsePointer: () => coarse,
     now: () => Date.now(),
   });
   /* The games host's script in the frame marks a mouse press in the play area. */
@@ -137,6 +137,18 @@ it('takes a mouse hold on a button and a mouse drag on the stick like a finger',
       expect.objectContaining({ actions: expect.objectContaining({ move: { x: 0.6, y: 0 } }) }),
     );
     expect(layer.hidden).toBe(false);
+  } finally {
+    overlay.dispose();
+  }
+});
+
+/* A touch device keeps today's rule: a mouse or pen press there counts like a key and hides the controls. */
+it('leaves touch devices as they were', () => {
+  const { layer, overlay, pressInGame } = computer(stickGame, true);
+  try {
+    expect(layer.hidden).toBe(false);
+    pressInGame();
+    expect(layer.hidden).toBe(true);
   } finally {
     overlay.dispose();
   }
