@@ -25,8 +25,9 @@ const playable = INPUT_CASES.filter(({ browser }) => browser === 'chromium' || h
  * - `hangs` stops answering when it is asked for its button a second time, which is when that is being pressed.
  * - `menu` goes from New Game to a choice, whose highlight moves like a hero.
  * - `covered` shows the controls of play on its title, and its stick takes the taps on New Game.
+ * - `trap`: in play, Confirm opens a screen without the app's buttons, which only its own drawing would close.
  */
-type Fault = 'deaf' | 'menu' | 'covered' | 'hangs' | undefined;
+type Fault = 'deaf' | 'menu' | 'covered' | 'hangs' | 'trap' | undefined;
 const script = (fault: Fault) => `
 const root = document.getElementById('canvas');
 root.textContent = '';
@@ -85,7 +86,8 @@ setInterval(() => {
     const { actions = {} } = payload;
     const pushed = Math.abs(actions.move?.x ?? 0) > 0.3;
     if (!playing && actions.confirm === true && payload.source !== 'touch') start();
-    else if (playing && pushed && !held) walk();
+    else if (${fault === 'trap'} && playing && actions.confirm === true) controls('none');
+    else if (${fault !== 'trap'} && playing && pushed && !held) walk();
     if ('move' in actions) held = pushed;
   }
   read = fixture.messages.length;
@@ -162,6 +164,17 @@ it('does not take the menu after New Game for play', async () => {
 it('says when the on-screen controls lie over the start button', async () => {
   const results = await check('covered', 'covered', ['touch-tablet-chromium']);
   expect(results.at(-1)).toMatchObject({ verdict: 'fail', reason: expect.stringContaining('controls lie over it') });
+}, 600_000);
+
+/* A bag the game draws a close for: the hand cannot find that close, so the case proves nothing, and ends soon. */
+it('leaves a screen that a tap opened and no app button closes open, without blaming the game', async () => {
+  const started = Date.now();
+  const results = await check('trap', 'trap', ['touch-tablet-chromium']);
+  expect(results.at(-1)).toMatchObject({
+    verdict: 'inconclusive',
+    reason: expect.stringContaining('a tap on "confirm" opened the "none" screen'),
+  });
+  expect(Date.now() - started).toBeLessThan(300_000);
 }, 600_000);
 
 /*

@@ -28,6 +28,7 @@ import { exposeStandardPad } from '../src/qa/standard-pad';
 import { serveStatic } from '../src/server';
 import { sampleGrid } from './game-grid';
 import { waitForGameShown } from './game-shown';
+import { GameState } from './game-state';
 import { controlSet, InputHand, setOnScreen, shownControls, watchControlSet, webkitTouch } from './input-hands';
 import { openShell } from './open-shell';
 
@@ -61,6 +62,10 @@ const MOVED_SHARE = 0.05;
 const OPENS_IN = 'touch-tablet-chromium';
 /** A press on a bare point says nothing when it misses, so it is made again when nothing answers, as a player does. */
 const TRIES = 3;
+/** How long a screen a tap opened may take to close after the closing tap. */
+const CLOSE_MS = 3_000;
+/** How long play may be gone, with nothing to press, before the round counts as over. */
+const ROUND_OVER_MS = 30_000;
 
 const [out, planJson] = process.argv.slice(2);
 if (!out || !planJson) throw new Error('missing input check arguments');
@@ -236,48 +241,63 @@ class Player {
     return changedCells(idle, await this.#watch(STAY_MS));
   }
 
-  /** The game's own state as the app's replay has it; undefined when the game reports none. */
-  #state(): Promise<StateSample | undefined> {
-    return this.page.evaluate(async () => {
-      type Replay = { keyframes?: { tick: number; state: unknown }[] } | undefined;
-      const { game } =
-        (window as unknown as { __ogmHost?: { game?: { captureReplay?(): Promise<Replay> } } }).__ogmHost ?? {};
-      const frame = (await game?.captureReplay?.())?.keyframes?.at(-1);
-      return frame && { tick: frame.tick, state: frame.state };
-    });
-  }
-
   /**
    * What a press changed in the game's own state that the game did not change by itself just before: a falling piece
    * changes its row all the time, but its column only for the player. No picture can tell these apart.
    */
-  /** How long the game takes to answer now: a second for one picture, on a busy host. */
-  #lag = 0;
-  async #timedState(): Promise<StateSample | undefined> {
-    const asked = Date.now();
-    const now = await this.#state();
-    this.#lag = Date.now() - asked;
-    return now;
+  #asker?: GameState;
+  get #state(): GameState {
+    return (this.#asker ??= new GameState(this.page, this.item.id));
   }
 
   /** What the game's state did before a press and with it. */
   async #pressSeen(press: (atLeast?: number) => Promise<boolean>): Promise<PressAnswer | undefined> {
     const idle: StateSample[] = [];
     for (let sample = 0; sample < 4; sample += 1) {
-      const now = await this.#timedState();
+      const now = await this.#state.ask();
       if (!now) return undefined;
       idle.push(now);
       await this.page.waitForTimeout(500);
     }
-    if (!(await press(Math.min(this.#lag * 2, SLOWEST_ANSWER_MS)))) return undefined;
-    await this.page.waitForTimeout(Math.max(300, Math.min(this.#lag, SLOWEST_ANSWER_MS)));
-    const after = await this.#timedState();
+    if (!(await press(Math.min(this.#state.lag * 2, SLOWEST_ANSWER_MS)))) return undefined;
+    await this.page.waitForTimeout(Math.max(300, Math.min(this.#state.lag, SLOWEST_ANSWER_MS)));
+    const after = await this.#state.ask();
     return after && pressAnswer(idle, after);
+  }
+
+  /**
+   * After a tap: whether it opened a screen out of play. The hand closes it again with the app's buttons, as a player
+   * would, and the control proves nothing. A close the game draws on its canvas has no name the hand can find, so a
+   * screen it cannot close is no proof either way.
+   */
+  async #leftPlay(name: string): Promise<boolean> {
+    if (this.item.way !== 'touch') return false;
+    const set = await controlSet(this.page);
+    if (isPlay(set, this.#titleSet)) return false;
+    console.error(`${this.item.id}: "${name}" opened the "${set}" screen`);
+    for (const close of this.hand.closers(name)) {
+      if (!(await close())) continue;
+      for (const end = Date.now() + CLOSE_MS; Date.now() < end; await this.page.waitForTimeout(250))
+        if (isPlay(await controlSet(this.page), this.#titleSet)) return true;
+    }
+    throw new Error(
+      `a tap on "${name}" opened the "${set}" screen and no button of the app closes it; a close drawn by the game needs a person`,
+    );
   }
 
   /** Tries the controls until presses have changed the picture, for good and more than waiting does. */
   async play(): Promise<string> {
-    const tries = this.hand.tries();
+    const left = new Set<string>();
+    const tries = this.hand.tries().map(({ name, press }) => ({
+      name,
+      press: async (atLeast?: number) => {
+        if (left.has(name) || !(await press(atLeast))) return false;
+        if (!(await this.#leftPlay(name))) return true;
+        left.add(name);
+        return false;
+      },
+    }));
+    let outOfPlay = 0;
     const counted: string[] = [];
     const search = new StateSearch<(typeof tries)[number]>();
     let pressed = 0;
@@ -300,7 +320,12 @@ class Player {
         if (counted.length === PRESSES) return [...new Set(counted)].join(' and ');
         if (over()) break;
       }
-      if (pressed === before) await this.page.waitForTimeout(1_000);
+      if (pressed === before) {
+        /* Nothing to press and no play on the screen: the round is over, and waiting out the longest time shows no more. */
+        outOfPlay = isPlay(await controlSet(this.page), this.#titleSet) ? 0 : outOfPlay || Date.now();
+        if (outOfPlay && Date.now() - outOfPlay >= ROUND_OVER_MS) break;
+        await this.page.waitForTimeout(1_000);
+      }
     }
     /* A slow host presses too rarely to say that nothing works, and a round can be over first. Neither is the game's
        fault, and neither is a proof: once more. */
@@ -372,7 +397,11 @@ async function playCase(item: InputCase, server: { url: string }, plan: InputPla
     await player.reachesPlay();
     if (item.way === 'touch') said.push(`controls: ${await player.controlsShown()}`);
     /* A mouse only has to start the game: whoever has one also has the keys, which are played on their own. */
-    if (item.way !== 'mouse') said.push(`${await player.play()} changed the game`);
+    if (item.way !== 'mouse') {
+      said.push(`${await player.play()} changed the game`);
+      const skipped = player.hand.skipped();
+      if (skipped.length) said.push(`not tried, as they leave play: ${skipped.join(', ')}`);
+    }
     await player.still('played');
     await context.close();
     if (took > STARTED_MS) {
