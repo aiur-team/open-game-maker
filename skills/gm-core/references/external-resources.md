@@ -376,6 +376,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [gifenc](https://github.com/mattdesl/gifenc) — Browser encoder for palette-limited share GIFs (under 1,000 stars at review) · MIT · **available** · 2026-12-15 · ethanm876 thread
 - [Expy Kit](https://github.com/pKrime/Expy-Kit) — Blender retarget add-on, predecessor of Retarget · ? · **reference-only** · 2026-11-19
 - Kimodo — Motion generation model (via godogen_assets) · ? · **reference-only** · 2026-10-24
+- [OpenGame Game Character Database](https://opengame.io/gcd) — 2,375 rigged humanoid characters (GLB/FBX, Mixamo bones), MCP `https://characters.opengame.io/mcp`, no key; median ~189k triangles, so reduce before real-time use · free inside a finished game; never in the OGM library, templates or any package · **available** · 2026-12-28 · core #4585
 - [Mesh Avatar Studio](https://github.com/shinshin86/mesh-avatar-studio) — One drawing to animated WebGL character · MIT · **reference-only** · 2026-10-21
 - [MixaBridge](https://godotengine.org/asset-library/asset/5096) — Godot importer for Mixamo clips · ? · **reference-only** · 2026-11-24
 - [Rigonix3D](https://rigonix3d.com/) — Claims 300+ free clips with browser preview · ? · **reference-only** · 2026-11-24

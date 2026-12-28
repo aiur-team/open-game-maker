@@ -285,3 +285,16 @@ it('keeps Start off until the game has the players it needs', () => {
   rerender(panel(1, [seat(0, 'owner')]));
   expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled();
 });
+
+it('keeps the editor out of a running match that goes on without a player', () => {
+  const seats = ['u1', 'u2'].map((userId, seat) => ({ seat, userId, name: userId, team: 0, connected: true }));
+  const matchLobby = {
+    hasStarted: true,
+    running: true,
+    seats: seats.map((seat) => ({ ...seat, ready: true, forfeited: false, spectator: false })),
+  };
+  const snapshot = { ...watcher, matchLobby };
+  const net = { authority: 'host', whenPlayerAway: 'play-on' };
+  expect(playsWithOthers(snapshot, { initialPhase: 'playing' }, { net })).toBe(true);
+  expect(playsWithOthers(snapshot, { initialPhase: 'playing' }, { net: { authority: 'host' } })).toBe(false);
+});

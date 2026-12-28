@@ -402,7 +402,14 @@ jobs:
       # duration-weighted groups, gm-verify, and every other package together), each with the suite whose changes select it.
       matrix: ${{ fromJSON(needs.changes.outputs.browser_matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      # A silent connection can outlast git's own limit above and held this job for its 45 minutes (run 52293469035).
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/checkout@v4
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24

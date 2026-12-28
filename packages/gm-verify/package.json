@@ -31,6 +31,7 @@
     "./app-capture/sound-resume": "./dist/app-capture/sound-resume.js",
     "./app-capture/two-devices": "./dist/app-capture/two-devices.js",
     "./app-capture/reach": "./dist/app-capture/reach.js",
+    "./app-capture/input-check": "./dist/app-capture/input-check.js",
     "./handheld/fake-api": {
       "types": "./dist/handheld/fake-api.d.ts",
       "default": "./dist/handheld/fake-api.js"

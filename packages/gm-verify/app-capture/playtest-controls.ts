@@ -47,7 +47,7 @@ async function controlPoint(control: Locator): Promise<{ x: number; y: number } 
 }
 
 /** Presses one point for `ms`, with real touch events (Chromium's CDP): the overlay sees what a thumb makes. */
-async function press(page: Page, touch: CDPSession, point: { x: number; y: number }, ms: number) {
+async function press(page: Page, touch: Pick<CDPSession, 'send'>, point: { x: number; y: number }, ms: number) {
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
   await page.waitForTimeout(ms);
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -67,7 +67,7 @@ async function stickPoint(page: Page, stick: string) {
  */
 export async function touchControl(
   page: Page,
-  touch: CDPSession,
+  touch: Pick<CDPSession, 'send'>,
   move: Extract<BotMove, { kind: 'stick' | 'stick-tap' | 'button' }>,
   holdMs: number,
 ): Promise<string | null> {

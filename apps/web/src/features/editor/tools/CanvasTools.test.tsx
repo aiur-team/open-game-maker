@@ -20,7 +20,13 @@ vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 
 afterEach(cleanUp);
 
-const boxTop = () => document.querySelector<HTMLElement>('.ent')!.style.top;
+/** Of the picture's height, and pixels. */
+const boxTop = () =>
+  document
+    .querySelector<HTMLElement>('.ent')!
+    .style.top.match(/^calc\(([\d.]+) \* var\(--edit-game-height, 100%\) \+ (-?[\d.]+)px\)$/u)!
+    .slice(1)
+    .map((part) => Math.round(Number(part) * 100) / 100);
 
 describe.each(KINDS)('Select by %s', (kind) => {
   const { hand, tap, drag } = creator(kind);
@@ -71,12 +77,12 @@ describe.each(KINDS)('Select by %s', (kind) => {
     hand(editor).down(...on(0.25, 0.25));
     hand(editor).move(100, 414);
     expect(editor.session().selection).toEqual(['one']);
-    expect(boxTop()).toBe('calc(25% + 125.3px)');
+    expect(boxTop()).toEqual([0.25, 125.3]);
     expect(editor.positions().one).toEqual([2.5, 0, 5]);
     hand(editor).up(100, 414);
     await settle();
     expect(editor.positions()).toEqual({ one: [2.5, 0, 10], two: [5, 0, 5] });
-    expect(boxTop()).toBe('calc(50% - 74.7px)');
+    expect(boxTop()).toEqual([0.5, -74.7]);
   });
 
   it('leaves a thing where it was when the game has no spot there, and beside the picture', async () => {
@@ -179,10 +185,10 @@ it('goes back to the thing with its ring when the game refuses a move', async ()
   const editor = await openTools({ placed: { one: [0.25, 0.25] } });
   editor.game.throwOnNext();
   await creator('touch').drag(editor, on(0.25, 0.25), on(0.25, 0.5));
-  expect(boxTop()).toBe('calc(50% - 74.7px)');
+  expect(boxTop()).toEqual([0.5, -74.7]);
   await editor.refuse();
   expect(editor.positions().one).toEqual([2.5, 0, 5]);
-  expect(boxTop()).toBe('calc(25% - 74.7px)');
+  expect(boxTop()).toEqual([0.25, -74.7]);
 });
 
 it('shows the properties of whatever is selected on desktop', async () => {
