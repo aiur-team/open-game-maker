@@ -1,0 +1,25 @@
+/* "Only this test" in Editor v2's gear (issue 4437), from prototypes/ui/editor-test-switches: prototype.html (.only) and
+   glass.css (.grp-hd). One card for the group, so what is saved starts clearly after it. */
+.ev .set .ogm-dev-control-group > .cap {
+  margin: 0;
+  padding: 0 4px;
+}
+.ev .only {
+  margin-bottom: 4px;
+  border-radius: 14px;
+  background: var(--card-fill-hi);
+}
+.ev .set .only .ogm-dev-control {
+  border-radius: 0;
+  background: none;
+}
+.ev .only .ogm-dev-control + .ogm-dev-control {
+  border-top: 1px solid var(--rule);
+}
+.ev .set .only .ogm-dev-control:has(> .ogm-glass-switch) > .ogm-dev-control-label {
+  flex: 1;
+}
+/* The board has 8px here, the row's own gap is 10px. */
+.ev .only .ogm-dev-control > svg + .ogm-dev-control-label {
+  margin-left: -2px;
+}
