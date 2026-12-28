@@ -11,6 +11,7 @@ import {
   pressCounts,
   type InputResult,
 } from '../src/qa/input-check.js';
+import { pressAnswer, StateSearch, type PressAnswer } from '../src/qa/play-state.js';
 
 const button = (action: string) => ({ action, icon: 'use', label: action, behavior: 'tap' });
 const good = {
@@ -79,7 +80,8 @@ describe('what a manifest has to say', () => {
   /* A key for something that is also on the picture needs no button: the creator wants few of them. */
   it('takes a tap on the picture for a second way', () => {
     const inputs = { ...good.inputs, actions: { ...good.inputs.actions, newGame: 'button' } };
-    expect(planInputCheck({ ...good, inputs: { ...inputs, shortcuts: { newGame: 'tap' } } }).problems).toEqual([]);
+    for (const same of ['tap', 'host:menu'])
+      expect(planInputCheck({ ...good, inputs: { ...inputs, shortcuts: { newGame: same } } }).problems).toEqual([]);
   });
 
   /* Otherwise a game hides the button a finger lacks by calling it a shortcut. */
@@ -107,6 +109,66 @@ describe('what a manifest has to say', () => {
     expect(blindSteps(plan, 'keyboard')).toEqual(['Enter', 'type:Ann', 'Enter']);
     expect(blindSteps(plan, 'controller')).toEqual(['down', 'south']);
   });
+});
+
+describe('a state that answers the controls', () => {
+  /** A game that runs on by itself; `move` is what a control does. The same run every time. */
+  const simulate = (live: (seconds: number, random: () => number) => void, state: () => object) => {
+    let seed = 7;
+    const random = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+    const after = (seconds: number) => {
+      live(seconds, random);
+      return { tick: 0, state: structuredClone(state()) };
+    };
+    return (move: (control: string) => void) => async (control: string) => {
+      const idle = [after(0.5), after(0.5), after(0.5), after(0.5)];
+      move(control);
+      return pressAnswer(idle, after(1.3));
+    };
+  };
+  const controls = ['confirm', 'left', 'right', 'turn', 'drop'];
+  /** Of 100 checks with up to four sweeps each, how many find an answer. */
+  const found = async (game: () => (control: string) => Promise<PressAnswer>) => {
+    let count = 0;
+    const press = game();
+    for (let run = 0; run < 100; run += 1) {
+      const search = new StateSearch<string>();
+      for (let sweep = 0; sweep < 4; sweep += 1)
+        if (await search.sweep(controls, press)) {
+          count += 1;
+          break;
+        }
+    }
+    return count;
+  };
+
+  /* Characters that each go somewhere else every 8 seconds, and controls that do nothing: when two coincidences were
+     enough, half of the runs passed. */
+  it.each([1, 5, 20])(
+    'is not taken in by %d characters that live by themselves',
+    async (count) => {
+      const goals = Array.from({ length: count }, () => 0);
+      const live = (seconds: number, random: () => number) =>
+        goals.forEach((goal, index) => (goals[index] = random() < seconds / 8 ? goal + 1 : goal));
+      expect(await found(() => simulate(live, () => ({ goals }))(() => undefined))).toBeLessThan(7);
+    },
+    60_000,
+  );
+
+  /* Real case: a new piece came in the moment of the second press, and a build that plays well failed. The piece runs
+     to the wall under a held control, and a new one starts in the middle. */
+  it('finds the piece that left and right move, although new ones keep coming', async () => {
+    const piece = { column: 3, row: 0, id: 1 };
+    const live = (seconds: number) => {
+      piece.row += seconds;
+      if (piece.row > 9) Object.assign(piece, { column: 3, row: 0, id: piece.id + 1 });
+    };
+    const move = (control: string) => {
+      if (control === 'left') piece.column = 0;
+      if (control === 'right') piece.column = 6;
+    };
+    expect(await found(() => simulate(live, () => piece)(move))).toBeGreaterThan(96);
+  }, 60_000);
 });
 
 it('starts no check on a host that is busy, and says so', () => {
