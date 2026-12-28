@@ -7,6 +7,6 @@ export default defineConfig({
     hookTimeout: 60_000,
     fileParallelism: false,
     /* For the tests of a file that ask to run together. */
-    maxConcurrency: 2,
+    maxConcurrency: 3,
   },
 });
