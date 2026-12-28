@@ -77,7 +77,10 @@ ${
 let read = 0;
 let held = false;
 setInterval(() => {
-  for (const { t, payload } of fixture.messages.slice(read)) {
+  for (const { t, payload, id } of fixture.messages.slice(read)) {
+    /* The check asks for the game's state first. A published game refuses at once; an imported engine never answers and
+       is waited for, some 45 s a way. The phone stands for the second. */
+    if (t === 'test.renderGameToText' && innerWidth > 500) send('test.result', { ok: false, error: 'no state' }, id);
     if (t !== 'input.frame') continue;
     const { actions = {} } = payload;
     const pushed = Math.abs(actions.move?.x ?? 0) > 0.3;

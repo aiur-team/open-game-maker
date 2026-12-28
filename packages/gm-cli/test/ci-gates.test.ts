@@ -54,16 +54,16 @@ describe('job graph', () => {
     expect(jobs.game_typecheck.if).toBe("needs.changes.outputs.game_typecheck == 'true'");
   });
 
-  it('assigns every gm-cli browser file to exactly one explicit shard', () => {
+  it.each(['gm-cli', 'gm-verify'])('assigns every %s browser file to exactly one explicit shard', (name) => {
     const shards = JSON.parse(readFileSync(join(root, '.github/browser-shards.json'), 'utf8')) as {
-      suite: string;
+      filter: string;
       test_files?: string;
       test_half?: string;
     }[];
     const listed = shards
-      .filter((shard) => shard.suite === 'gm-cli' && shard.test_half !== '2')
+      .filter((shard) => shard.filter === `--filter=@ogm/${name}` && shard.test_half !== '2')
       .flatMap((shard) => shard.test_files?.split(' ') ?? []);
-    const files = readdirSync(join(root, 'packages/gm-cli/test'))
+    const files = readdirSync(join(root, 'packages', name, 'test'))
       .filter((file) => file.endsWith('.browser.test.ts'))
       .map((file) => `test/${file}`);
     expect(new Set(listed).size).toBe(listed.length);
