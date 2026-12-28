@@ -259,8 +259,8 @@ export interface HostApi {
   test: { register(hooks: GmTestHooks): void };
   /** Hide the host Pause control on the game's own menu screens; it shows by default and again after a reload. */
   setHostPauseVisible?(visible: boolean): void;
-  /** Open the host-owned pause menu. The player resumes through that menu. */
-  requestPause?(): void;
+  /** Open the host-owned pause menu, or its page with Invite and Join. The player resumes there. An older app opens its first page. */
+  requestPause?(page?: 'more'): void;
   /**
    * Show the host's run-start sheet with these manifest `gameOptions` before a run begins. Resolves true when the
    * player pressed Play (the chosen values reach `settings.onChange` first), false when they backed out or the host

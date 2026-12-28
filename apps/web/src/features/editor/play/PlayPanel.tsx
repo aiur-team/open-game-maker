@@ -1,4 +1,4 @@
-import type { PointerEvent, ReactNode } from 'react';
+import { useRef, type PointerEvent, type ReactNode } from 'react';
 
 import { editorControlSets } from '@ogm/contracts/browser';
 
@@ -15,6 +15,8 @@ import { EditorIcon } from '../shell/icons';
 import { useSwipe } from '../shell/PanelNav';
 import { useEditorControls } from '../shell/use-controls';
 import { PlayAnswer } from './PlayAnswer';
+import { usePlayTime } from './time';
+import { PauseButton, TimeRow } from './TimeRow';
 import './play-panel.css';
 
 /** What the game chose for the panel, as far as the running build and this play can do it. */
@@ -46,30 +48,38 @@ function usePlayParts() {
     const disabled = arena.pending > 0 || arena.recoveryRequired;
     buttons.push({ id: 'clear', label: 'Clear all', disabled, act: arena.clear });
   }
-  return { list, rows, buttons };
+  return { list, rows, buttons, alone };
 }
 
 /**
  * The settings and buttons a game offers while its creator plays (`manifest.editor.play`), from
- * prototypes/ui/editor-play-panel: one round button until it is opened, then the panel's own place without its crumbs,
+ * prototypes/ui/editor-play-panel, and the speed of the test: round buttons until it is opened, then the panel's own place without its crumbs,
  * chips and gear.
  */
 export function PlayPanel({ collapsed, onCollapse }: { collapsed: boolean; onCollapse(collapsed: boolean): void }) {
   const { size, editor } = useEditorShell();
-  const { list, rows, buttons } = usePlayParts();
+  const { list, rows, buttons, alone } = usePlayParts();
+  const hasParts = rows.length > 0 || buttons.length > 0;
+  const time = usePlayTime(editor.frame, alone && hasParts);
+  const isPaused = useRef(false);
+  isPaused.current = time?.paused === true;
+  const focusGame = () => editor.frame?.focusGame?.();
   const swipe = useSwipe((down) => down && onCollapse(true));
-  if (!rows.length && !buttons.length) return null;
+  if (!hasParts) return null;
   if (collapsed)
     return (
       <FocusZone id={EDITOR_FOCUS_ZONES.palette}>
-        <GlassBoardButton
-          className="orb playfold"
-          aria-label="Play settings"
-          aria-expanded={false}
-          onClick={() => onCollapse(false)}
-        >
-          <EditorIcon name="sliders" size={22} />
-        </GlassBoardButton>
+        <div className="playfold" onKeyDown={goAcross}>
+          {time ? <PauseButton time={time} className="orb" onGoOn={focusGame} /> : null}
+          <GlassBoardButton
+            className="orb"
+            aria-label="Play settings"
+            aria-expanded={false}
+            onClick={() => onCollapse(false)}
+          >
+            <EditorIcon name="sliders" size={22} />
+          </GlassBoardButton>
+        </div>
       </FocusZone>
     );
   const portrait = size === 'portrait';
@@ -81,7 +91,7 @@ export function PlayPanel({ collapsed, onCollapse }: { collapsed: boolean; onCol
         data-editor-nav={portrait ? 'bottom' : 'right'}
         aria-label="Play settings"
         {...(portrait ? swipe : {})}
-        onPointerDownCapture={(event) => backToGame(event, () => editor.frame?.focusGame?.())}
+        onPointerDownCapture={(event) => backToGame(event, () => isPaused.current || focusGame())}
       >
         {portrait ? <div className="grab" aria-hidden="true" /> : null}
         <div className="playhead" onKeyDown={goAcross}>
@@ -95,6 +105,7 @@ export function PlayPanel({ collapsed, onCollapse }: { collapsed: boolean; onCol
             <EditorIcon name={portrait ? 'down' : 'right'} size={18} />
           </GlassBoardButton>
         </div>
+        {time ? <TimeRow time={time} onGoOn={focusGame} /> : null}
         <div className="scr">
           <div className="set" onKeyDown={keepInputKeys}>
             <ListProblems list={list} />
@@ -119,7 +130,7 @@ export function PlayPanel({ collapsed, onCollapse }: { collapsed: boolean; onCol
   );
 }
 
-/** After a finger or the mouse, the keys belong to the game again. A field that is typed in keeps them. */
+/** After a finger or the mouse, the keys belong to the game again, unless it stands still. A field that is typed in keeps them. */
 function backToGame({ pointerId }: PointerEvent, focus: () => void) {
   const typed = 'textarea, select, input:not([type="range"], [type="checkbox"], [type="radio"])';
   const end = (event: globalThis.PointerEvent) => {

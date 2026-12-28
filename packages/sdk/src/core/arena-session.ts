@@ -4,6 +4,7 @@ import type { GameManifest } from '@ogm/contracts/game';
 
 import { captureMoment, restoreMoment, type Moment } from './editor-moment.js';
 import type { SendEnvelope } from './host-api.js';
+import { neutralActions } from './neutral-actions.js';
 import type { RuntimeImpl } from './runtime.js';
 import type { TestValues } from './test-values.js';
 
@@ -75,13 +76,7 @@ export function createArenaSession<D, S>(options: {
         if (arenaInputHeld) return;
         arenaInputHeld = true;
         options.syncInputHold(active);
-        const actions = Object.fromEntries(
-          Object.entries(manifest.inputs.actions).map(([name, kind]) => [
-            name,
-            kind === 'button' ? false : kind === 'axis' ? 0 : { x: 0, y: 0 },
-          ]),
-        );
-        active.releaseLocalActions(actions);
+        active.releaseLocalActions(neutralActions(manifest));
       };
       const reportArenaFailure = (error: unknown, holdInput = true) => {
         if (phase === 'close' && arenaSessionActive) {

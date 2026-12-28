@@ -1199,10 +1199,10 @@ export function GameScreen({
             },
             canHandleGamepadStart: () => modeRef.current === 'play',
             isHostMenuOpen: () => editMenuOpenRef.current,
-            onPauseRequest: () => {
+            onPauseRequest: (page) => {
               if (editMenuOpenRef.current || roomPausedRef.current) return;
               editMenuOpenRef.current = true;
-              setMenuOpen(true);
+              setMenuOpen(true, page);
             },
             allowGamepadBack: () => !editMenuOpenRef.current && !roomPausedRef.current,
             onRootRequest: () => void returnToRootRef.current(),

@@ -267,8 +267,10 @@ To draw a thing while the creator drags it over the game, implement `drawHeld(th
 What a game can declare for its editor, and every hook, is in
 [the editor contract](../../docs/reference/editor-contract.md). At `ready` the SDK sends the list of what this build can do,
 worked out from its hooks. A game that runs on `runtime.onStep` gets slow, pause and single steps without any work; one
-whose engine runs by itself boots with `ownLoop: true` and implements `setTime`. Multiply effects on wall time by
-`runtime.timeRate`.
+whose engine runs by itself boots with `ownLoop: true` and implements `setTime`. The dt of
+`runtime.onFrame` slows with the clock and is 0 while it stands still; one step draws once. Move effects by that dt, or
+multiply what runs on wall time by `runtime.timeRate`. In a scene of `createPhaserGame` the tweens, timers and animations
+slow by themselves.
 
 **Settings while playing.** Name up to seven in `editor.play`: the ones a person has to feel, such as speed, damage or
 hearts. In play they are behind one small button. A change reaches `applyDesign` in the run that is going on, so return
