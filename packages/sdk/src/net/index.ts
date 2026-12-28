@@ -191,6 +191,9 @@ export function createNetController(options: NetControllerOptions): NetControlle
   }
 
   let perSeat = mode === 'per-seat' ? createPerSeatMode() : undefined;
+  /* An imported engine that plays the match itself (`carriesMatch`) reads the room's messages, not this channel. */
+  const engineOwned =
+    options.manifest.net !== undefined && options.manifest.capabilities?.includes('external-game') === true;
 
   function resetRoom(): void {
     inRoom = false;
@@ -381,7 +384,7 @@ export function createNetController(options: NetControllerOptions): NetControlle
     },
     mode,
     get stepLocally() {
-      return perSeat !== undefined || roles.role !== 'peer';
+      return perSeat !== undefined || engineOwned || roles.role !== 'peer';
     },
     diagnostics,
     handleMessage(type, payload, from) {
@@ -390,6 +393,8 @@ export function createNetController(options: NetControllerOptions): NetControlle
         resetRoom();
         return;
       }
+      // Its player stays player 0 whatever his seat, or his keys would be another player's.
+      if (engineOwned && type !== 'net.room.result') return;
       if (type === 'net.room.result') {
         const result = payload as { requestId: string; ok: boolean; invite?: string; error?: string };
         const pending = roomRequests.get(result.requestId);
@@ -444,7 +449,7 @@ export function createNetController(options: NetControllerOptions): NetControlle
     beforeStep: (tick, frames) => perSeat?.beforeStep(tick, frames),
     afterStep: (tick) => {
       if (perSeat) perSeat.afterStep(tick);
-      else host.afterStep(tick);
+      else if (!engineOwned) host.afterStep(tick);
     },
     gate: (nowMs) => void perSeat?.gateOpen(nowMs),
     canStep: (tick) => perSeat?.canStep(tick) ?? true,

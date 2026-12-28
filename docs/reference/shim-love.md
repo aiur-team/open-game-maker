@@ -92,6 +92,32 @@ keyboard, or letters to pick. Its answer replaces what the field held and ends w
 as it was. A game with several fields passes a function to `bootLoveGame` that answers by the field's rectangle. A field
 without an answer, and every field on a host without a text entry, keeps the input in the frame described below.
 
+## Playing online
+
+A game may take part in OGM's rooms. Its manifest then says so; `whenPlayerAway: 'play-on'` means that a match goes on
+while a player is in the menu, away or gone, because the game itself replaces him:
+
+```json
+"net": { "authority": "host", "maxSeats": 4, "whenPlayerAway": "play-on" },
+"maxPlayers": 4,
+"lobbyInGame": true
+```
+
+The app has the invitation, the friends list and the room. The game gets `love.ogm.online`:
+
+| Lua | What it does |
+| --- | --- |
+| `online.receive()` | Call it once in each `love.update`. Refreshes `online.room` and returns the new messages, `{ from = seat, text = text }` |
+| `online.room` | `nil` outside a room, else `seat` (this player's), `seats` (who is there: `seat`, `name`), `first` (whose request starts a match), `match`, `seed`, `missed`, `beats` |
+| `online.send(text, seat)` | To one seat, or without it to everybody else. At most 16 KB and 30 messages a second; join what one moment brings |
+| `online.ready(true)`, `online.start()`, `online.finish()` | A match begins once everybody is ready and `first` asks for it; `first` ends it |
+| `online.leave()` | Leaves the room |
+
+Messages arrive in order and without loss while the connection holds. `missed` goes up when some may be gone: after a broken
+connection, or when the page was hidden for long. A game that sends only changes must then ask for a whole copy. `beats` goes
+up once a second during a match while this player's own connection is alive. The room stamps `from`; what the text says is not
+checked by anybody, so the game checks it. Nothing decides who leads: that is the game's own rule.
+
 ## Runtime patches and guards
 
 Patches use unique exact anchors and staging fails if an anchor is absent or repeated:
