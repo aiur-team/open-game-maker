@@ -115,6 +115,7 @@ function part(tagName = 'BUTTON', shown = true) {
   const element = Object.assign(tagName === 'CANVAS' ? new Canvas() : {}, {
     tagName,
     isConnected: true,
+    style: { outline: '' },
     getBoundingClientRect: () => bounds,
     focus: vi.fn(() => {
       document.activeElement = element;
@@ -181,6 +182,7 @@ it('gives the keys to the canvas when nothing in the game has them, without a ri
   focus(body);
   expect(hidden.focus).not.toHaveBeenCalled();
   expect(canvas.focus).toHaveBeenCalledExactlyOnceWith(canvasIsAsked);
+  expect(canvas.style.outline).toBe('none');
   // The same after the host's menu, which the browser would answer with a ring around the whole game.
   focus('host');
   document.activeElement = body;
@@ -264,4 +266,38 @@ it('reports the first frame of a game whose page does not say what has the focus
   });
   expect(() => dispatch('gm-frame-ready')).not.toThrow();
   expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'ogm.frame.ready.v2' }, '*');
+});
+
+it('gives the canvas the first key that reached the page, when the browser kept the focus from it (#4535)', () => {
+  const canvas = Object.assign(part('CANVAS'), { dispatchEvent: vi.fn(() => false) });
+  // Safari: the canvas is asked, and the page keeps the focus until a press.
+  const asked = canvas.focus;
+  canvas.focus = vi.fn();
+  parts['canvas[tabindex]'] = [canvas];
+  focus('host');
+  focus(body);
+  expect(document.activeElement).toBe(body);
+  canvas.focus = asked;
+  class KeyDown {
+    constructor(
+      readonly type: string,
+      readonly init: object,
+    ) {}
+  }
+  const sent = dispatch('keydown', {
+    constructor: KeyDown,
+    code: 'KeyW',
+    target: body,
+    preventDefault: vi.fn(),
+    stopImmediatePropagation: vi.fn(),
+  });
+  expect(document.activeElement).toBe(canvas);
+  expect(sent.stopImmediatePropagation).toHaveBeenCalled();
+  expect(canvas.dispatchEvent).toHaveBeenCalledExactlyOnceWith(expect.any(KeyDown));
+  expect(canvas.dispatchEvent.mock.calls[0]![0]).toMatchObject({ type: 'keydown', init: sent });
+  // The game took the key, so the page does nothing with it either.
+  expect(sent.preventDefault).toHaveBeenCalled();
+  // Once the canvas has the keys, they go to it without help.
+  const next = dispatch('keydown', { target: canvas, stopImmediatePropagation: vi.fn() });
+  expect(next.stopImmediatePropagation).not.toHaveBeenCalled();
 });
