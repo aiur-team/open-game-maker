@@ -50,6 +50,9 @@ test('Select, Trash and Edit work on what is placed, and Undo takes each change 
   await hand.tap(await at(3));
   await expect.poll(selected).toEqual([scout]);
   await expect(rings(page)).toHaveCount(1);
+  /* The ring lies around what it marks, though the game ends above the chat bar. */
+  const [ring, spot] = [await middle(rings(page)), await at(3)];
+  expect(Math.hypot(ring.x - spot.x, ring.y - spot.y)).toBeLessThan(3);
   await hand.drag(await at(3), await at(4));
   await expect.poll(layout).toEqual([BOTH[0], ['scout', 4, 4]]);
   await undo.click();

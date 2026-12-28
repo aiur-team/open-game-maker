@@ -46,6 +46,8 @@ export type GitHubApp = {
 export type GitHubInstallations = {
   // The account login an installation of the App belongs to, or null when GitHub has no such installation.
   installationLogin(installationId: number): Promise<string | null>;
+  /** Whether the App is installed on this very repository, not only on its owner's account (#4569). */
+  installedOn?(owner: string, name: string, signal?: AbortSignal): Promise<boolean>;
   /*
    * The account login of the installation the user who authorized `code` controls, or null when GitHub reports no
    * such installation for that user. Throws when the App's OAuth client id and secret are not configured, so a

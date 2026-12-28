@@ -50,7 +50,7 @@ test('the tunnel preview signs in with an emailed code and plays a staging game 
       if (!code) throw new Error('No sign-in code in the test outbox');
       await page.getByLabel('Enter code').fill(code);
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-      await expect(page).toHaveURL(`${stack.appOrigin}/all`);
+      await expect(page).toHaveURL((url) => url.origin === stack.appOrigin && url.pathname === '/all');
       const name = page.getByRole('heading', { name: 'Your name' });
       await expect(name).toBeVisible();
       await page.getByLabel('Name', { exact: true }).fill('Test player');

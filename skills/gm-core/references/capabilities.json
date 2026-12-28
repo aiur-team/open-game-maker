@@ -213,7 +213,15 @@
     {
       "kind": "import-game",
       "labels": ["role:import-game"],
-      "match": ["external game", "import a game", "import game", "game import", "gm games import"]
+      "match": [
+        "external game",
+        "import a game",
+        "import game",
+        "import this game",
+        "imported game",
+        "game import",
+        "gm games import"
+      ]
     }
   ]
 }

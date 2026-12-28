@@ -229,7 +229,10 @@ message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATIO
 `claude,codex`; `kind:<login home>` picks a login, such as `claude:<home>/.claude-2`), so a login at its usage floor
 hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/state/ogm/conversation-codex`, created
 at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
-~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
+~105 s to start, past the 60 s turn. A `claude` entry runs the chats' own copy of
+the CLI, `<home>/.local/state/ogm/conversation-claude/claude`, because every open Claude session updates the shared one and
+leaves it missing for some seconds. The API renews a copy older than 30 days when it starts; delete the file and restart
+the API to do it now. The API logs each failed backend (`conversation_backend_failed`, with its message
 and `ms`) and a fallback's answer (`conversation_backend_answered`). A maker can send 60 messages and 20 pictures an
 hour, and `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps their answered turns per 24 hours. The instance owner
 (`OGM_INSTANCE_OWNER_ID`), admins and maintainers have none of these limits (Kevin, 2026-12-22). They wait only after 20
@@ -238,7 +241,9 @@ by itself does. When one of them passes 500 answers in 24 hours, counted since t
 `conversation_sender_busy` with their user id and no message text: look for such a page.
 `OGM_GAME_CONVERSATION_CHANGES=on` (default off) lets the owner's editor chat on main change the game's declared settings
 at once, with Undo; everything else stays a task. A wish that no setting could do is logged as
-`conversation_change_missing`. `conversation_model_timed` gives each answer's `ms` and how much of it was the CLI's own
+`conversation_change_missing`. While an owner has the
+editor's chat open, up to two `claude` programs (about 135 MB each) wait for a message; they end 90 seconds after the last
+chat closed, and none starts with less than 1.5 GB free. `conversation_model_timed` gives each answer's `ms` and how much of it was the CLI's own
 start (`startMs`).
 The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks
 as a change request starts one job (`chat:<turn>`, counted against the owner's allowance); no other chat answer files
@@ -594,6 +599,14 @@ else changes — the game appears in the games picker and opens from its play li
 Run `gm games register <slug> --repo <owner>/<repo> --folder games/<slug> --title "<title>"` on the API host. It reads the API token from `api.env` and the daemon port from the checkout's `.aiur/config`; the checkout defaults to `~/games/<repo>` and can be set with `--checkout`. The repository origin must match `--repo`. Without `--owner`, a game already registered keeps its owner; a new game takes `OGM_INSTANCE_OWNER_ID` from the API environment, or the one owner of the repository's other games, and is refused when neither settles it. The owner must be a signed-up maker or admin on the allow list. Use `--visibility listed` to show the game in the picker (the default is private). The repository's visibility is read from GitHub with `gh`; when `gh` cannot read it, the command stops and asks for `--repo-visibility public|private`. Repeating the command updates the title, owner, visibility, repository visibility and daemon details for the same game; conflicting slugs or daemon registrations are refused. Daemon endpoint changes are refused while an open or agreed New Game draft uses that repository; finish or abandon the draft before changing the endpoint.
 
 A standalone game whose source is its whole repository (an imported fork, for example) registers with `--folder .`. Its slug is the one you pass, not a folder name; publish builds from the repository root, and the pull-request boundary lets that game's changes touch any file in the repository except protected paths such as workflows. A standalone game never shares its repository with another game: registering one into a repository that already has games is refused, and so is the reverse. Its daemon runs from the operator's full checkout; the fleet does not render a sparse `games/<slug>` profile for it.
+
+Every repository with games must be readable for the API's GitHub identity, the account behind
+`OGM_INTAKE_GITHUB_TOKEN`: add it as a collaborator, and add the repository to the token when it is a fine-grained one,
+with **Issues**, **Pull requests** and **Contents**, each read and write. A private repository answers `404` until
+then, and review rounds of its games wait. `gm games register` and `gm games rebind` check the issues and warn when they
+can't be read. `gm games rebind` also checks
+[the bot account and the GitHub App](../reference/cli.md#point-the-registration-at-the-new-repository). Later the
+attention file (`OGM_ASSET_CDN_ATTENTION`) gets one line for the repository. After the access is given, the next passing play posts the waiting round; `POST .../builds/<build>/prototype-review/retry` posts it at once.
 
 Operator publish can reuse a repository daemon checkout for multiple registered games. Those registrations do not create additional game daemon rows.
 
@@ -1629,7 +1642,8 @@ load average, CPUs, the shell's frame count and the WebGL renderer. A `fail` add
 and the stills. With the internal API configured, the command records the combined result on the API
 (`POST /internal/operator/games/<id>/builds/<build>/play-checks`). The API keeps a record only when a viewport failed or
 the phone portrait play passed, so a run the host could not play never replaces the build's last pass or failure. A
-pass the API did not record (or whose held round still could not post) exits 75 with a `check/host problem` line.
+pass the API did not record exits 75 with a `check/host problem` line. A recorded pass whose held round could not post yet
+is a pass: the command prints why the round waits, and the next passing play posts it.
 
 A published build's prototype review round posts only once its build passed on the phone portrait profile with no
 viewport failing (a landscape play the host could not run does not hold it back): without that pass, `gm publish` reports `prototype review waits: <reason>` and the API holds the round; the next passing play posts
