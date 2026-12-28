@@ -105,6 +105,22 @@ it('never shows them for a game with its own pointer play, even on a screen with
   }
 });
 
+/* A game that plays with the mouse itself says so; its touch players keep their controls (#4546). */
+it('never shows them for a game that declares its own mouse play, and leaves touch as it was', () => {
+  const ownMouse: GameManifest['inputs'] = { ...stickGame, mouse: 'game' };
+  const desk = computer(ownMouse);
+  const phone = computer(ownMouse, true);
+  try {
+    desk.pressInGame();
+    expect(desk.layer.hidden).toBe(true);
+    expect(phone.layer.hidden).toBe(false);
+    expect(phone.layer.querySelector('[data-stick="move"]')).not.toBeNull();
+  } finally {
+    desk.overlay.dispose();
+    phone.overlay.dispose();
+  }
+});
+
 /* Forwarded touches are a finger's play, not the mouse's: such a game still gets the controls for a mouse. */
 it('shows them for a game that only takes touches from behind its controls', () => {
   const { layer, overlay, pressInGame } = computer({

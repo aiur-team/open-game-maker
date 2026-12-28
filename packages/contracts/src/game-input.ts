@@ -21,6 +21,8 @@ export const gameInputSchema = z
     touchGroups: z
       .object({ left: z.array(z.string().min(1).max(32)).max(2), right: z.array(z.string().min(1).max(32)).max(2) })
       .optional(),
+    /** The game plays with the mouse itself: a mouse press never shows the host's on-screen controls. Touch is unchanged. */
+    mouse: z.literal('game').optional(),
   })
   .superRefine(validatePointerControlActions);
 
