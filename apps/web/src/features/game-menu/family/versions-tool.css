@@ -61,6 +61,10 @@
   align-items: center;
   gap: 8px;
 }
+/* Why players do not have a version yet is longer than a date. */
+.mf-versions-list .mf-version-copy .ogm-user-detail {
+  white-space: normal;
+}
 .mf-version .ogm-user-chevron {
   transition: transform 0.2s;
 }
