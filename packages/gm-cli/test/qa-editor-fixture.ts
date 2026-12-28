@@ -36,6 +36,8 @@ type Faults = {
   answers?: boolean;
   /** A placed thing follows a drag, and a card can be dragged onto the stage. */
   drags?: boolean;
+  /** What is locked stays where it is. */
+  locks?: boolean;
   carries?: boolean;
   /** A real finger, not the mouse. */
   touch?: boolean;
@@ -69,6 +71,7 @@ class Stage {
   /** What a drag did to the fight, for its Undo. */
   moves = 0;
   tool = '';
+  locked = false;
   /** More to press, and the switches of the fight, for a check of its own. */
   extra: Record<string, Element> = {};
   test: Record<string, unknown> = {};
@@ -163,6 +166,7 @@ class Stage {
       this.tap(this.aim(down.at));
       this.hand = false;
     } else if (this.tool === 'Select' && down.at !== down.from && !onCards(down.from) && this.faults.drags) {
+      if (this.locked && this.faults.locks) return;
       if (this.open) return this.draw(0, 1);
       this.moves += 1;
       this.layout('edit');
@@ -214,6 +218,9 @@ function elementOf(stage: Stage, key: string): Element | undefined {
     Edit: { click: () => stage.mode('edit') },
     Trash: { click: () => ([stage.hand, stage.tool] = [false, 'Trash']) },
     Select: { click: () => (stage.tool = 'Select') },
+    Lock: { shown: !stage.locked, click: () => (stage.locked = true) },
+    Unlock: { shown: stage.locked, click: () => (stage.locked = false) },
+    Delete: { enabled: !stage.locked },
     Undo: { click: () => stage.undo() },
     Redo: { click: () => (stage.at += 1) },
     '.map-save': { shown: open !== undefined, enabled: dirty, click: () => stage.save() },
@@ -289,7 +296,7 @@ export function fakeEditor(place: EditorPlace, faults: Faults = {}) {
   const tries = (pieces: number) => (pieces ? undefined : 'empty');
   const stage = new Stage(place.category.canvas, {
     ...{ takes: () => true, marks: true, saves: true, tries, answers: true },
-    ...{ drags: true, carries: true, touch: false },
+    ...{ drags: true, locks: true, carries: true, touch: false },
     ...faults,
   });
   const { scenes } = stage;

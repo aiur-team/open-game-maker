@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ArenaPlacement, GameManifest } from '@ogm/contracts/browser';
+import { thingOf, type ArenaPlacement, type GameManifest } from '@ogm/contracts/browser';
 import { FocusZone, useFocusable } from '../../lib/input';
 import { setPlayMode } from '../../lib/input/gamepad';
 import { pushToast } from '../../lib/notify/slice';
@@ -45,8 +45,6 @@ export type ArenaControls = {
   edit(change: (layout: ArenaPlacement[]) => ArenaPlacement[]): boolean;
   watch(listener: ArenaListener): () => void;
   remove(id: string): void;
-  /** Move a placed thing or replace its data. The game takes the changed layout at once. */
-  update(id: string, change: Partial<Pick<ArenaPlacement, 'position' | 'data'>>): void;
   /** Start the arena. With `orRun`, one with nothing in it closes instead, and the creator's own run goes on. */
   play(orRun?: boolean): void;
   /** Play this layout instead of the placed one, which is kept. Play repeats it until the placed one changes. */
@@ -478,8 +476,6 @@ export function useArena(
     edit,
     watch,
     remove: (id) => void edit((layout) => layout.filter((entry) => entry.id !== id)),
-    update: (id, change) =>
-      void edit((layout) => layout.map((entry) => (entry.id === id ? { ...entry, ...change } : entry))),
     play(orRun) {
       const state = current.current;
       if (!available || !state.frame || state.playing || state.pending || isHeld()) return;
@@ -504,7 +500,7 @@ export function useArena(
     reset: resetArena,
     clear() {
       const state = current.current;
-      if (!state.playing) return void edit(() => []);
+      if (!state.playing) return void edit((layout) => layout.filter((entry) => thingOf(entry).locked));
       if (!state.frame || state.pending || isHeld()) return;
       /* A fight starts from edit mode only. */
       state.frame.setMode('edit');

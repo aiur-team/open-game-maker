@@ -125,7 +125,12 @@ describe('the arena', () => {
     await place('Scout');
     await waitFor(() => expect(sessionStore.getState().selection).toHaveLength(1));
     const { id } = arena().layout[0]!;
-    act(() => arena().update(id, { data: { hp: 12, motto: 'Anna' } }));
+    act(
+      () =>
+        void arena().edit((layout) =>
+          layout.map((entry) => (entry.id === id ? { ...entry, data: { hp: 12, motto: 'Anna' } } : entry)),
+        ),
+    );
     expect(sent().selected).toEqual([
       { mark: 1, canvas: 'arena', id, kind: 'scout', at: [2, 0, 3], values: { hp: 12, motto: { text: 4 } } },
     ]);

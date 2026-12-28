@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { EditorCategory } from '@ogm/contracts/browser';
+import { thingOf, type EditorCategory } from '@ogm/contracts/browser';
 
 import { LayoutButtons, LayoutName, SavedLayouts } from '../fights/SavedLayouts';
 import { PlayAnswerRow } from '../play/PlayAnswer';
@@ -54,7 +54,11 @@ function ResetAndClear() {
       <PanelButton tone="ghost" disabled={busy || !arena.active} onClick={arena.reset}>
         Reset layout
       </PanelButton>
-      <PanelButton tone="ghost" disabled={busy || !arena.available || !arena.layout.length} onClick={arena.clear}>
+      <PanelButton
+        tone="ghost"
+        disabled={busy || !arena.available || arena.layout.every((entry) => thingOf(entry).locked)}
+        onClick={arena.clear}
+      >
         Clear all
       </PanelButton>
     </ButtonRow>
