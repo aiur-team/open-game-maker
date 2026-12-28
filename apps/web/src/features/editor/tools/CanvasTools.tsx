@@ -23,6 +23,7 @@ import { useHand, useSpaceHand } from './hand';
 import { useMapTools } from './map-tools';
 import { sayLocked, usePlacedThings, type CanvasThings } from './placed-things';
 import { usePlayFrom } from './play-from';
+import { groupOf, tapped } from './thing-names';
 import { usePress, type By, type Drag, type Press } from './press';
 
 const overTrash = ({ x, y }: PagePoint) =>
@@ -39,17 +40,18 @@ function useProperties({ selection, thing: find }: CanvasThings) {
   /* One that was added is already some of several: the panel stays the same with the next. */
   const several = count > 1 || (adding && count === 1);
   const selected = count === 1 ? find(selection[0])?.id : undefined;
-  const show = (id: string | undefined, edit = false) => {
-    const thing = find(id);
-    if (several) {
-      if (adding || size === 'desktop' || open)
-        openProperties({ id: SEVERAL, label: `${count} thing${count > 1 ? 's' : ''}` });
+  const show = (ids: readonly string[], edit = false) => {
+    const { length } = ids;
+    const thing = length === 1 ? find(ids[0]) : undefined;
+    if (length > 1 || (adding && length === 1)) {
+      if (adding || edit || size === 'desktop' || open)
+        openProperties({ id: SEVERAL, label: `${length} thing${length > 1 ? 's' : ''}` });
     } else if (thing && (edit || size === 'desktop' || open)) openProperties({ id: thing.id, label: thing.label });
     else if (!thing && open) openProperties(undefined);
   };
   const latest = useRef(show);
   latest.current = show;
-  useEffect(() => latest.current(selected), [selected, count, several]);
+  useEffect(() => latest.current(selection), [selected, count, several]);
   return show;
 }
 
@@ -180,7 +182,9 @@ function Surface({
   };
   const toggle = (id: string) => {
     const { selection: now } = latest.current;
-    select(now.includes(id) ? now.filter((other) => other !== id) : [...now, id]);
+    const group = groupOf(latest.current, id);
+    const others = now.filter((other) => !group.includes(other));
+    select(now.includes(id) ? others : [...others, ...group]);
   };
   const boxSelect = (from: PagePoint, adds: boolean): Drag => ({
     move: (to) => setBox({ from, to }),
@@ -188,7 +192,8 @@ function Surface({
       setBox(undefined);
       if (!compareRoot) return;
       const boxed = map?.between(from, to) ?? thingsBetween(compareRoot, from, to, size);
-      select(adds ? [...new Set([...selection, ...boxed])] : boxed);
+      const whole = boxed.flatMap((id) => groupOf(things, id));
+      select([...new Set(adds ? [...selection, ...whole] : whole)]);
     },
     cancel: () => setBox(undefined),
   });
@@ -208,14 +213,16 @@ function Surface({
     const tap = () =>
       void sure.then((id) => {
         if (adds) return id === undefined ? undefined : toggle(id);
-        select(id === undefined ? [] : [id]);
-        showProperties(id, tool === 'edit');
+        const ids = id === undefined ? [] : tapped(latest.current, id);
+        select(ids);
+        showProperties(ids, tool === 'edit');
       });
     if (tool === 'edit') return { tap, drag: look };
     const take = (id: string) => {
       const thing = things.thing(id);
       const isSelected = selection.includes(id);
-      const others = isSelected || adds ? selection.filter((other) => other !== id) : [];
+      const taken = [...(isSelected || adds ? selection : []), ...(isSelected ? [] : tapped(things, id))];
+      const others = [...new Set(taken)].filter((other) => other !== id);
       if (!isSelected) select([...others, id]);
       if (thing?.thing.locked) return void sayLocked(thing);
       return readOnly ? undefined : carry([id, ...others], at);

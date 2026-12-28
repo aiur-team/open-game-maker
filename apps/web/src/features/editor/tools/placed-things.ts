@@ -5,6 +5,8 @@ import {
   editorSubcategories,
   type EditorCategory,
   type GameManifest,
+  thingOf,
+  withThing,
   type Thing,
   type ThingChange,
 } from '@ogm/contracts/browser';
@@ -13,7 +15,7 @@ import { pushToast } from '../../../lib/notify/slice';
 import { BOX_PX, useCanvasView, type PagePoint } from '../canvas-view';
 import type { AssetsChip } from '../place/approved-assets';
 import { useEditorShell, type EditorShell, type EditorSize } from '../shell';
-import type { EditorIntent } from '../transactions';
+import { createStableId, type EditorIntent } from '../transactions';
 import { arenaThings } from './arena-things';
 import { levelThings } from './level-things';
 import { useScenePieces } from './scene-things';
@@ -42,12 +44,33 @@ export type PlacedThing = {
 };
 
 /** What a thing holds beside its place. */
-export type Own = { facing?: number | string; thing?: ThingChange; data?: Data | ((now: Data) => Data) };
+export type Own = {
+  facing?: number | string;
+  thing?: ThingChange | ((now: Thing) => ThingChange);
+  data?: Data | ((now: Data) => Data);
+};
 type Data = Record<string, unknown>;
 
 /** What a thing has in its fields after a change, which can be another for each. */
 export const dataAfter = (data: NonNullable<Own['data']>, now: unknown): Data =>
   typeof data === 'function' ? data(isRecord(now) ? now : {}) : data;
+
+/** The holder of a thing after a change of what the creator gave it, which can be another for each. */
+export const withOwn = <T extends object>(holder: T, change: NonNullable<Own['thing']>): T =>
+  withThing(holder, typeof change === 'function' ? change(thingOf(holder)) : change);
+
+/**
+ * Copies of things, each made from what it holds: none is locked, and those that were a group are one of their own. A
+ * copy of one thing of a group is in none.
+ */
+export function unlockedCopies<T extends object>(holders: readonly T[]): T[] {
+  const groups = holders.map((holder) => thingOf(holder).group);
+  const made = new Map<string, string>();
+  for (const [index, group] of groups.entries())
+    if (group !== undefined && groups.indexOf(group) !== index && !made.has(group)) made.set(group, newGroup());
+  return holders.map((holder, index) => withThing(holder, { locked: undefined, group: made.get(groups[index] ?? '') }));
+}
+export const newGroup = () => createStableId('g_');
 
 /** Something in the creator's hand. */
 export type Held<Change> = {
@@ -68,6 +91,8 @@ export type PlacedThings = {
   /** Every thing there is, or every one of a kind. A scene leaves its ground out unless it is asked for. */
   all(kind?: string): readonly string[];
   thing(id: string | undefined): PlacedThing | undefined;
+  /** Every thing, of any kind, that the creator gave something like this. */
+  marked(is: (thing: Thing) => boolean): readonly string[];
   remove(ids: readonly string[]): void;
   /** Take things in hand at a page point, the first of them by the finger. They move by page pixels. */
   move(ids: readonly string[], at: PagePoint): Held<PagePoint>;
@@ -103,6 +128,7 @@ const NOTHING: PlacedThings = {
   ids: [],
   all: () => [],
   thing: () => undefined,
+  marked: () => [],
   remove: () => {},
   move: () => NOTHING_HELD,
   turn: () => NOTHING_HELD,

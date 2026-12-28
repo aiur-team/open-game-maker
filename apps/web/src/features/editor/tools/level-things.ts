@@ -1,4 +1,4 @@
-import { thingOf, withThing, type DesignDoc, type Entity, type Pose } from '@ogm/contracts/browser';
+import { thingOf, type DesignDoc, type Entity, type Pose } from '@ogm/contracts/browser';
 
 import { entityPose, movePose, projectedPose, type NormalizedPoint } from '../canvas';
 import { framePoint, movedPlace, useCanvasView, type PagePoint } from '../canvas-view';
@@ -24,6 +24,8 @@ import {
   sayNoRoom,
   shifted,
   turned,
+  unlockedCopies,
+  withOwn,
   type Axis,
   type Held,
   type Own,
@@ -176,7 +178,7 @@ function made(doc: DesignDoc, id: string, { facing, thing, data }: Own, name: st
     return updateEntityPoseIntent(doc, id, pose, `Turned ${name}`);
   }
   const done = thing && 'locked' in thing ? (thing.locked ? 'Locked' : 'Unlocked') : 'Changed';
-  const own = thing && ((withThing(entity, thing).props.thing ?? {}) as Record<string, unknown>);
+  const own = thing && ((withOwn(entity, thing).props.thing ?? {}) as Record<string, unknown>);
   return updateThingIntent(
     doc,
     id,
@@ -260,11 +262,10 @@ function levelChanges(
           )
         )
           return false;
-        const copies = things.map((thing, index) => {
-          const copy = withThing(copyEntity(thing, createStableId('e_')), { locked: undefined });
+        const copies = unlockedCopies(things.map((thing) => copyEntity(thing, createStableId('e_'))));
+        for (const [index, copy] of copies.entries()) {
           copy.props.pose = poses[index];
-          return copy;
-        });
+        }
         const intents = copies.map((copy) => {
           const intent = createEntityIntent(doc, copy, label);
           ({ doc } = intent);
@@ -279,6 +280,13 @@ function levelChanges(
     },
   };
 }
+
+/** The game's own things as the design has them, then those of the creator as they were placed: their ids begin with the time. */
+const byAge = (one: string, other: string) => {
+  const [isNew, otherIsNew] = [one.startsWith('e_'), other.startsWith('e_')];
+  if (isNew !== otherIsNew) return isNew ? 1 : -1;
+  return isNew ? (one < other ? -1 : 1) : 0;
+};
 
 /** The things in the level the game is showing: the design's own entities. Their changes are saved with it. */
 export function levelThings(shell: EditorShell): PlacedThings {
@@ -309,7 +317,7 @@ export function levelThings(shell: EditorShell): PlacedThings {
       ...session.selection.filter((id) => entities[id]),
       ...idsOf(isHandled).filter((id) => !session.selection.includes(id)),
     ].slice(0, FOLLOWED),
-    all: (kind) => idsOf(kind === undefined ? isHandled : ({ prefab }) => prefab === kind),
+    all: (kind) => idsOf(kind === undefined ? isHandled : ({ prefab }) => prefab === kind).sort(byAge),
     thing(id) {
       const entity = id === undefined ? undefined : entities[id];
       if (!entity) return undefined;
@@ -319,12 +327,8 @@ export function levelThings(shell: EditorShell): PlacedThings {
       const { position, rotationY } = entityPose(props);
       return {
         ...{ id: own, label: labelOf(shell, prefab), moves: free && moves, turns: free && turns },
-        ...{
-          kind: prefab,
-          thing: thingOf(entity),
-          chip: chipFor(prefab),
-          data: isRecord(props.data) ? props.data : {},
-        },
+        ...{ kind: prefab, thing: thingOf(entity), chip: chipFor(prefab) },
+        data: isRecord(props.data) ? props.data : {},
         spot: {
           position,
           ground: moves ? ground : [],
@@ -334,6 +338,7 @@ export function levelThings(shell: EditorShell): PlacedThings {
         facing: turns ? turned(rotationY, 0, manifest) : undefined,
       };
     },
+    marked: (is) => idsOf((entity) => is(thingOf(entity))),
     remove(ids) {
       const { readOnly, setSelection } = sessionStore.getState();
       const [first, ...others] = ids.flatMap((id) => entities[id] ?? []);

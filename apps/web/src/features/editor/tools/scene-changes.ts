@@ -1,4 +1,4 @@
-import { withThing, type SceneDoc } from '@ogm/contracts/browser';
+import { type SceneDoc } from '@ogm/contracts/browser';
 
 import type { PagePoint } from '../canvas-view';
 import {
@@ -18,7 +18,15 @@ import { selectPieces, useOpenMap, type MapOnPage } from '../map/open-map';
 import { drawPiece, FACING_ORDER } from '../map/pack';
 import { sceneWork, setSceneDrawing } from '../scenes/scene-work';
 import { editorSfx } from '../sfx';
-import { dataAfter, sayNoRoom, type Held, type PlacedThings, type Position } from './placed-things';
+import {
+  dataAfter,
+  sayNoRoom,
+  unlockedCopies,
+  withOwn,
+  type Held,
+  type PlacedThings,
+  type Position,
+} from './placed-things';
 
 /** The scene after a change, and the pieces that were changed. */
 type Changed = { doc: SceneDoc; refs: readonly TileRef[] };
@@ -125,7 +133,7 @@ export function sceneChanges({
             const { ways, now: old = '' } = facingOf(map, doc, units[index]!);
             next = turnBy(next, adapter, ref, (ways.indexOf(old) - ways.indexOf(String(way))) * 90);
           }
-          if (thing) next = withPiece(next, ref, (piece) => withThing(piece, thing));
+          if (thing) next = withPiece(next, ref, (piece) => withOwn(piece, thing));
           if (data)
             next = withPiece(next, ref, (piece) => ({
               ...piece,
@@ -142,9 +150,11 @@ export function sceneChanges({
         for (const ref of refsOf(units)) {
           const copied = duplicate(next, adapter, ref);
           if (!copied.ref) return undefined;
-          next = withPiece(copied.doc, copied.ref, (piece) => withThing(piece, { locked: undefined }));
+          next = copied.doc;
           refs.push(copied.ref);
         }
+        const free = unlockedCopies(refs.map((ref) => tileAt(next, ref)!));
+        for (const [index, ref] of refs.entries()) next = withPiece(next, ref, () => free[index] as never);
         return { doc: next, refs };
       }, 'drop');
       if (refs.length < units.length) sayNoRoom();

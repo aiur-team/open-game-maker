@@ -363,9 +363,9 @@ it('knows two cards of one asset apart', async () => {
   expect(items).toContainEqual([CRATE, 'trap']);
   tool('edit');
   await press([1, 2]);
-  expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).toHaveTextContent('Trapped crate');
+  expect(button('Name: Trapped crate')).toBeInTheDocument();
   await press([0, 3]);
-  expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).not.toHaveTextContent('Trapped crate');
+  expect(screen.queryByRole('button', { name: 'Name: Trapped crate' })).toBeNull();
 });
 
 it('is as it was after Escape, also once the mouse is let go', async () => {
@@ -420,7 +420,7 @@ it('keeps its handles and its card’s name in a scene of tiles, which are known
   expect(selected()).toEqual(['3,1']);
   tool('edit');
   await press([3, 1]);
-  expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).toHaveTextContent('Rampart');
+  expect(button('Name: Rampart 2')).toBeInTheDocument();
 });
 
 describe('the other tools on an open map scene', () => {

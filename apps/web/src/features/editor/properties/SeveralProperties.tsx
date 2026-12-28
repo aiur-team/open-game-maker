@@ -1,4 +1,5 @@
-import { alike, type CanvasThings } from '../tools/placed-things';
+import { alike, newGroup, type CanvasThings, type PlacedThing } from '../tools/placed-things';
+import { isGroup } from '../tools/thing-names';
 import { ButtonRow, PanelButton } from '../settings/ButtonRow';
 import { Action } from './Action';
 
@@ -10,7 +11,7 @@ export function SeveralProperties({ things }: { things: CanvasThings }) {
   return (
     <div className="set">
       {things.error ? <p role="alert">{things.error}</p> : null}
-      <AllAlike things={things} />
+      <Together things={things} placed={placed} />
       <ButtonRow>
         <Action icon="duplicate" disabled={disabled} onClick={() => things.copy(selection)}>
           Copy
@@ -31,15 +32,29 @@ export function SeveralProperties({ things }: { things: CanvasThings }) {
   );
 }
 
-/** Selects every thing of the kind that is selected, where there are more of them. */
-function AllAlike({ things }: { things: CanvasThings }) {
+/** Selects every thing of the kind that is selected, where there are more of them, and keeps things together. */
+function Together({ things, placed }: { things: CanvasThings; placed: readonly PlacedThing[] }) {
+  const { disabled, selection } = things;
   const all = alike(things);
-  if (all.length <= things.selection.length) return null;
+  const grouped = isGroup(placed);
+  const hasMore = !grouped && all.length > selection.length;
+  if (!hasMore && placed.length < 2) return null;
   return (
     <ButtonRow>
-      <PanelButton tone="ghost" onClick={() => things.select(all)}>
-        All {all.length}
-      </PanelButton>
+      {hasMore ? (
+        <PanelButton tone="ghost" onClick={() => things.select(all)}>
+          All {all.length}
+        </PanelButton>
+      ) : null}
+      {placed.length > 1 ? (
+        <PanelButton
+          tone="ghost"
+          disabled={disabled}
+          onClick={() => things.set(selection, { thing: { group: grouped ? undefined : newGroup() } })}
+        >
+          {grouped ? 'Ungroup' : 'Group'}
+        </PanelButton>
+      ) : null}
     </ButtonRow>
   );
 }

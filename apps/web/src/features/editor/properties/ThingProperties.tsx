@@ -14,6 +14,7 @@ import { useDraft } from '../settings/use-draft';
 import { useEditorShell } from '../shell';
 import type { CanvasThings, Own, PlacedThing } from '../tools/placed-things';
 import { PositionRow } from './PositionRow';
+import { Tags } from './Tags';
 
 /** `among` are the things a value is for, the shown one with them. */
 type RowProps = { things: CanvasThings; thing: PlacedThing; among: readonly PlacedThing[]; disabled: boolean };
@@ -73,6 +74,7 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
       </div>
       <Fields things={things} thing={thing} among={among} disabled={disabled} />
       {entity ? <Settings entity={entity} ids={idsOf(among)} disabled={disabled} /> : null}
+      <Tags things={things} thing={thing} among={among} disabled={disabled} />
       {isAll ? null : (
         <>
           <ButtonRow>
