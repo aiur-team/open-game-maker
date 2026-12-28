@@ -7,13 +7,15 @@ import { usePlacing } from './placing';
 import type { PlaceTarget } from './target';
 
 /** At most one message for each frame a screen draws, and no more than 60 a second on a faster screen. */
-const FRAME_MS = 15;
+export const FRAME_MS = 15;
 /** A still thing is said again, or the game takes it away (HELD_SILENCE_MS in the SDK). */
-const STILL_MS = 500;
+export const STILL_MS = 500;
 
 /** The one thing the game holds for the creator now, and how to take it away. */
 let holding: { id: number; release(end: HeldEnd): void } | undefined;
 let holds = 0;
+/** The number of another hold. A game tells one drag from the next by it. */
+export const nextHold = () => (holds += 1);
 
 /** Takes the thing from the game and brings the editor's picture back. */
 function release(end: HeldEnd) {
@@ -65,7 +67,7 @@ export function useGameHeld(target: PlaceTarget | undefined, card: PlaceCard | u
       if (!over || !stage?.contains(over)) return takeAway();
       if (asking || (said && now - said.at < FRAME_MS)) return;
       if (said && said.aim === aim && said.contents === contents && now - said.at < STILL_MS) return;
-      const id = holding?.id ?? (holds += 1);
+      const id = holding?.id ?? nextHold();
       const answer = canvas.hold(card, aim, id);
       if (!answer) return takeAway();
       holding ??= { id, release: (end) => frame?.releaseThing?.(id, end) };

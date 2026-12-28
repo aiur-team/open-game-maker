@@ -74,12 +74,19 @@ function shownInGame<Change>(
   let dropped = false;
   let cancelled = false;
   let showing: Promise<void> | undefined;
+  /** The newest spot is one the game has no floor at. */
+  let nowhere = false;
+  const refuse = (refused: boolean) => {
+    if (useCanvasView.getState().refused !== refused) useCanvasView.setState({ refused });
+  };
   const show = (intents: readonly EditorIntent[]) => {
     const doc = intents.at(-1)?.doc ?? designOf(shell);
     const patches = intents.flatMap((intent) => intent.patches);
     try {
-      /* The game may refuse a spot on the way. A refused last one is taken back when it is saved. */
-      editor.frame?.applyDesign(sessionStore.getState().headRev, doc, patches, () => undefined);
+      /* The game may refuse a spot on the way, which its ring says. A refused last one is taken back when it is saved. */
+      editor.frame?.applyDesign(sessionStore.getState().headRev, doc, patches, () => {
+        if (intents === shown && !dropped && !cancelled) refuse(true);
+      });
     } catch {
       /* The frame takes nothing while it loads. The next one shows it, and what is saved is not lost. */
     }
@@ -90,7 +97,9 @@ function shownInGame<Change>(
       next = undefined;
       const intents = await make(change);
       if (cancelled) return;
+      nowhere = intents === undefined;
       if (intents) shown = intents;
+      if (!dropped) refuse(nowhere);
       show(shown);
       if (!dropped) await new Promise((resolve) => setTimeout(resolve, SHOW_MS));
     }
@@ -99,12 +108,13 @@ function shownInGame<Change>(
   const cancel = () => {
     cancelled = true;
     next = undefined;
+    refuse(false);
     show([]);
   };
   const land = async () => {
     await showing;
     if (cancelled) return;
-    if (sessionStore.getState().readOnly || !shown.length) cancel();
+    if (sessionStore.getState().readOnly || nowhere || !shown.length) cancel();
     else await save(shell, shown, label);
   };
   return {
@@ -114,6 +124,7 @@ function shownInGame<Change>(
     },
     drop() {
       dropped = true;
+      refuse(false);
       void land();
     },
     cancel,

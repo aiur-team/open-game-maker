@@ -20,6 +20,8 @@ type CanvasView = {
   held?: { ids: readonly string[]; x: number; y: number };
   /** What is in hand would be deleted here. */
   overTrash?: boolean;
+  /** What is in hand cannot stand here. */
+  refused?: boolean;
 };
 
 /** What is on the canvas now. The panel, the tool nav and the canvas are separate places of the one open editor. */
