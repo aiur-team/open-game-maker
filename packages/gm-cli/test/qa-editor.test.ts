@@ -78,7 +78,7 @@ describe('what the check walks', () => {
       { file: 'sound-wide', title: 'Goblin Cellar · Sound, desktop', w: 1440, h: 900 },
       { file: 'gear', title: 'Settings · Map, no scene open', w: 390, h: 844 },
     ];
-    const [phone, sideways, desktop] = EDITOR_SIZES;
+    const [phone, sideways, , desktop] = EDITOR_SIZES;
     const file = (index: number, size: (typeof EDITOR_SIZES)[number], game = title) =>
       boardFor(boards, game, places[index]!, size)?.file;
     expect(file(2, phone)).toBe('sound');
