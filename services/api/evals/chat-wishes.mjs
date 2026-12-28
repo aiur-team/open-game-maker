@@ -40,7 +40,8 @@ function judge(wish, settings, answer) {
   const steps = answer.change == null ? [] : fitChange(settings, answer.change);
   const wanted = Object.entries(wish.change ?? {});
   if (steps.some(({ control }) => !(control in (wish.change ?? {})))) return ['changed something else', true];
-  if (answer.proposal && !wish.task) return ['started a task', true];
+  // A task instead of a setting is slow and right. For a question, or beside the setting, nobody asked for it.
+  if (answer.proposal && !wish.task) return ['started a task', steps.length > 0 || wish.nothing === true];
   if (answer.change?.length && !steps.length) return ['named no setting there is', false];
   for (const [id, to] of wanted) {
     const step = steps.find(({ control }) => control === id);
