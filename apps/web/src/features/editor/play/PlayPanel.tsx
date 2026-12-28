@@ -6,6 +6,7 @@ import { GlassBoardButton } from '../../../components/glass';
 import { FocusZone } from '../../../lib/input';
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import { ButtonRow, PanelButton } from '../settings/ButtonRow';
+import { CompareButton, useCompare } from '../settings/compare';
 import { hasInput } from '../settings/control-inputs';
 import { goAcross, keepInputKeys } from '../settings/keys';
 import { ListProblems, SettingRows } from '../settings/SettingsList';
@@ -25,6 +26,7 @@ function usePlayParts() {
   const { manifest, frame, arena } = editor;
   const ids = manifest.editor?.play ?? [];
   const list = useEditorControls(ids);
+  const compare = useCompare(list);
   /* Online the rules are the same for everyone, and the arena is where a fight has switches. */
   const alone = arena?.available === true;
   const tests = alone && arena.playing ? testRows(arena) : [];
@@ -35,7 +37,8 @@ function usePlayParts() {
   const rows = ids.flatMap((id): { id: string; row: ReactNode }[] => {
     const contexts = list.contexts.filter(({ control }) => control.id === id && hasInput(control));
     const test = tests.find((value) => value.id === id);
-    if (contexts.length) return [{ id, row: <SettingRows list={list} contexts={contexts} /> }];
+    if (contexts.length)
+      return [{ id, row: <SettingRows list={list} contexts={contexts} compared={compare.compared} /> }];
     return test ? [{ id, row: <TestRow value={test} /> }] : [];
   });
   type Button = { id: string; label: string; disabled: boolean; act(): void };
@@ -48,7 +51,8 @@ function usePlayParts() {
     const disabled = arena.pending > 0 || arena.recoveryRequired;
     buttons.push({ id: 'clear', label: 'Clear all', disabled, act: arena.clear });
   }
-  return { list, rows, buttons, alone };
+  /* In a room, one player would see another game than the others. */
+  return { list, rows, buttons, alone, compare: alone && !compare.disabled ? compare : undefined };
 }
 
 /**
@@ -58,7 +62,7 @@ function usePlayParts() {
  */
 export function PlayPanel({ collapsed, onCollapse }: { collapsed: boolean; onCollapse(collapsed: boolean): void }) {
   const { size, editor } = useEditorShell();
-  const { list, rows, buttons, alone } = usePlayParts();
+  const { list, rows, buttons, alone, compare } = usePlayParts();
   const hasParts = rows.length > 0 || buttons.length > 0;
   const time = usePlayTime(editor.frame, alone && hasParts);
   const isPaused = useRef(false);
@@ -123,6 +127,11 @@ export function PlayPanel({ collapsed, onCollapse }: { collapsed: boolean; onCol
                 ))}
               </ButtonRow>
             ))}
+            {compare ? (
+              <ButtonRow>
+                <CompareButton compare={compare} />
+              </ButtonRow>
+            ) : null}
           </div>
         </div>
       </section>

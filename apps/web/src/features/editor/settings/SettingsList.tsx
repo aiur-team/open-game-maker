@@ -1,11 +1,14 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type { EditorAction, EditorPreset } from '@ogm/contracts/browser';
 
 import { useEditorControls, useEditorShell, type EditorControls } from '../shell';
+import { GlassBoardButton, GlassDevControlGroup } from '../../../components/glass';
 import { ButtonRow, PanelButton } from './ButtonRow';
+import { CompareButton, useCompare, type Compared } from './compare';
 import { hasInput, isLocked } from './control-inputs';
-import { keepInputKeys } from './keys';
+import { filtered, filtersOf, grouped, type Filter } from './filter';
+import { goAcross, keepInputKeys } from './keys';
 import { PresetRow } from './PresetRow';
 import { presetControls } from './presets';
 import { SettingRow } from './SettingRow';
@@ -33,6 +36,7 @@ export function SettingsList({
   const { editor } = useEditorShell();
   const { session } = editor;
   const list = useEditorControls(controls);
+  const compare = useCompare(list);
   const rows = list.contexts.filter(({ control }) => hasInput(control));
   const kept = presetControls(rows.map(({ control }) => control));
   const pairs = actions.flatMap((_, index) => (index % 2 ? [] : [actions.slice(index, index + 2)]));
@@ -42,7 +46,7 @@ export function SettingsList({
       <ListProblems list={list} />
       {/* Without the game's own, a mix is worth keeping from two settings on. */}
       {presets.length || kept.length > 1 ? <PresetRow key={id} list={id} declared={presets} controls={kept} /> : null}
-      <SettingRows list={list} contexts={rows} />
+      <FilteredRows key={`${id} rows`} list={list} contexts={rows} compared={compare.compared} />
       {children}
       {pairs.map((pair) => (
         <ButtonRow key={pair[0]!.id}>
@@ -63,6 +67,7 @@ export function SettingsList({
           <PanelButton tone="ghost" disabled={revertDisabled} onClick={onRevert}>
             Revert
           </PanelButton>
+          <CompareButton compare={compare} />
           {onSave ? (
             <PanelButton tone="go" disabled={saveDisabled} onClick={onSave}>
               Save as default
@@ -87,8 +92,53 @@ export function ListProblems({ list }: { list: EditorControls }) {
   );
 }
 
+type RowsProps = { list: EditorControls; contexts: EditorControls['contexts']; compared?: Compared };
+
+/** A long list opens with the settings that matter. All of them and the changed ones are a tap away. */
+function FilteredRows({ list, contexts, compared }: RowsProps) {
+  const filters = filtersOf(contexts);
+  const [picked, setPicked] = useState<Filter>();
+  const count = contexts.filter(({ control }) => list.changedIds.has(control.id)).length;
+  /* With nothing changed any more there would be nothing to see. */
+  const filter = picked && filters.includes(picked) && (picked !== 'Changed' || count) ? picked : filters[0];
+  return (
+    <>
+      {filters.length ? (
+        <div className="seg" role="group" aria-label="Show" onKeyDown={goAcross}>
+          {filters.map((name) => (
+            <GlassBoardButton
+              key={name}
+              aria-pressed={name === filter}
+              disabled={name === 'Changed' && !count}
+              onClick={() => setPicked(name)}
+            >
+              {name}
+              {name === 'Changed' && count ? <span className="count">{count}</span> : null}
+            </GlassBoardButton>
+          ))}
+        </div>
+      ) : null}
+      {grouped(filtered(contexts, filter, list.changedIds)).map(({ group, rows }) => {
+        const settings = <SettingRows list={list} contexts={rows} compared={compared} />;
+        if (group === undefined)
+          return (
+            <div className="host" key="">
+              {settings}
+            </div>
+          );
+        return (
+          <GlassDevControlGroup key={group} label={group} showLabel={false}>
+            <h3 className="cap">{group}</h3>
+            {settings}
+          </GlassDevControlGroup>
+        );
+      })}
+    </>
+  );
+}
+
 /** The rows of these settings of a list, each with its way back once it is changed. */
-export function SettingRows({ list, contexts }: { list: EditorControls; contexts: EditorControls['contexts'] }) {
+export function SettingRows({ list, contexts, compared }: RowsProps) {
   const { session } = useEditorShell().editor;
   return contexts.map((context) => {
     const { control, prefab, targets } = context;
@@ -101,6 +151,7 @@ export function SettingRows({ list, contexts }: { list: EditorControls; contexts
         changed={list.changedIds.has(control.id)}
         onReset={() => list.reset(control.id)}
         resetDisabled={list.disabled}
+        compared={compared?.get(control.id)}
       />
     );
   });

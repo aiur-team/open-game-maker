@@ -97,6 +97,24 @@ it('has no switches outside a fight, no buttons online or in a build without the
   expect(screen.queryByRole('button', { name: 'Play settings' })).toBeNull();
 });
 
+it('compares a changed setting while playing alone, and not in a room', () => {
+  const session = { doc: { schemaVersion: 1, globals: { 'enemy.speed': 9 }, entities: {} } };
+  const game = { ...frame(), applyDesign: vi.fn() };
+  const view = playing({
+    ...{ session, frame: game, defaults: { schemaVersion: 1, globals: {}, entities: {} } },
+  } as never);
+  open();
+  const compare = panel().getByRole('button', { name: 'Compare' });
+  fireEvent.pointerDown(compare, { button: 0 });
+  fireEvent.pointerUp(window);
+  const speeds = game.applyDesign.mock.calls.map(([, doc]) => doc.globals['enemy.speed']);
+  expect(speeds).toHaveLength(2);
+  expect(speeds[0]).not.toBe(9);
+  expect(speeds[1]).toBe(9);
+  view.update({ arena: arena({ available: false }) });
+  expect(panel().queryByRole('button', { name: 'Compare' })).toBeNull();
+});
+
 it('asks Discard or Keep once the play changed something, here and in the gear, and only a creator can discard', () => {
   const change = { control: 'enemy.speed', targets: 'global' } as const;
   const view = playing();

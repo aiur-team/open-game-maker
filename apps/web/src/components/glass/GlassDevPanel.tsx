@@ -163,24 +163,33 @@ export function GlassDevControlGroup({
 
 export function GlassDevControl({
   label,
+  note,
   icon,
   changed = false,
+  compared,
   reset,
   children,
 }: {
   label: string;
+  /** When a change shows, if not at once. */
+  note?: string;
   /** Stands before the label. */
   icon?: ReactNode;
   changed?: boolean;
+  /** It shows the saved value in place of the changed one for now. */
+  compared?: boolean;
   reset?: ComponentProps<typeof GlassControlReset>;
   children: ReactNode;
 }) {
   return (
-    <div className="ogm-dev-control" data-changed={changed || undefined}>
+    <div className="ogm-dev-control" data-changed={changed || undefined} data-compared={compared || undefined}>
       {icon}
-      <span className="ogm-dev-control-label">{label}</span>
+      <span className="ogm-dev-control-label">
+        {label}
+        {note ? <small>{note}</small> : null}
+      </span>
       {children}
-      {changed && reset && <GlassControlReset {...reset} />}
+      {changed && !compared && reset && <GlassControlReset {...reset} />}
     </div>
   );
 }
