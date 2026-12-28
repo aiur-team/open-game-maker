@@ -18,6 +18,7 @@ import {
 } from '../src/qa-editor-plan.js';
 import { dropDraft, landed, NotCovered, picture, plainReason } from '../src/qa-editor-run.js';
 import { scenePieces, takesScenes } from '../src/qa-editor-scene.js';
+import { operable } from '../src/qa-editor-walk.js';
 
 const track = { kind: 'asset', assetKind: 'music', list: true };
 const manifest = {
@@ -283,4 +284,10 @@ describe('cards on a map scene', () => {
     await dropDraft(run as never);
     expect(calls).toEqual([['PATCH', '/editor/scenes/scene-4', { deleted: true }]]);
   });
+});
+
+it('works a basic control before an advanced one, which a long list hides at first', () => {
+  const control = (id: string, kind: string, tier?: string) => ({ id, tier, widget: { kind } }) as never;
+  const controls = [control('still', 'toggle', 'advanced'), control('speed', 'slider'), control('hue', 'color')];
+  expect(operable(controls).map(({ id }) => id)).toEqual(['speed', 'still']);
 });
