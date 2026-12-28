@@ -226,29 +226,6 @@ describe('work runner job controls', () => {
 });
 
 describe('work runner cancel edge cases', () => {
-  // Stop right after asking: the ticket is on its way to GitHub. It got its label there and stayed open for good.
-  it('closes the ticket of a job that was being filed when Stop was pressed', async () => {
-    const { deps, runner, job } = setup('filed');
-    deps.registry.workRunner = runner;
-    const state = (state: 'queued' | 'filed', issue: number | null) =>
-      deps.db
-        .update(schema.jobs)
-        .set({ state, aiurRepo: issue && 'owner/games', aiurIssueNumber: issue })
-        .where(eq(schema.jobs.id, 'j_1'))
-        .run();
-    state('queued', null);
-    let filed!: () => void;
-    const filing = withJobDispatchLock('j_1', () => new Promise<void>((resolve) => (filed = resolve)));
-    const stopped = post(app(deps), 'cancel');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    state('filed', 142);
-    filed();
-    await filing;
-    expect((await stopped).status).toBe(200);
-    expect(runner.cancel).toHaveBeenCalledOnce();
-    expect(job().state).toBe('cancelled');
-  });
-
   // A cancel GitHub did not confirm must not settle the job; the retry finishes only what is left.
   it('reports an unconfirmed cancel and cancels only the remaining ticket on retry', async () => {
     const { deps, runner, job } = setup('running', [142, 143]);
@@ -325,6 +302,29 @@ describe('work runner cancel edge cases', () => {
     expect((await post(app(deps, { cancel }), 'cancel')).status).toBe(200);
     expect(cancel).toHaveBeenCalledWith('142');
   });
+});
+
+// Stop right after asking: the ticket is on its way to GitHub. It got its label there and stayed open for good.
+it('closes the ticket of a job that was being filed when Stop was pressed', async () => {
+  const { deps, runner, job } = setup('filed');
+  deps.registry.workRunner = runner;
+  const state = (state: 'queued' | 'filed', issue: number | null) =>
+    deps.db
+      .update(schema.jobs)
+      .set({ state, aiurRepo: issue && 'owner/games', aiurIssueNumber: issue })
+      .where(eq(schema.jobs.id, 'j_1'))
+      .run();
+  state('queued', null);
+  let filed!: () => void;
+  const filing = withJobDispatchLock('j_1', () => new Promise<void>((resolve) => (filed = resolve)));
+  const stopped = post(app(deps), 'cancel');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  state('filed', 142);
+  filed();
+  await filing;
+  expect((await stopped).status).toBe(200);
+  expect(runner.cancel).toHaveBeenCalledOnce();
+  expect(job().state).toBe('cancelled');
 });
 
 it('settles the test-game planner when the plan completes without publishing a build', async () => {
