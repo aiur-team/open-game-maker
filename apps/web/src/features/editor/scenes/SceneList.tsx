@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
 
 import { Icon } from '../../../components/Icon';
 import {
@@ -23,6 +22,7 @@ import {
   type ListedScene,
   type SceneDecision,
 } from './scene-api';
+import { useGoTo } from './go-to';
 import { draftNote, isEmptyScene, refusedNow, settingsNote } from './scene-note';
 import { canCreateScene, sceneTitle } from './scene-source';
 import {
@@ -74,7 +74,6 @@ export function SceneList({
   const { gameId, editor, scene: openId } = useEditorShell();
   const { frame, manifest } = editor;
   const shown = new URLSearchParams(editor.editorSearch);
-  const [, setParams] = useSearchParams();
   const list = useQuery({
     ...sceneList(gameId),
     /* It may only be out of reach for a moment, and a new scene waits for it. */
@@ -84,6 +83,7 @@ export function SceneList({
   const { decision, start } = useSceneActions(gameId);
   const [created, setCreated] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
+  const go = useGoTo();
 
   const scenes = [...(list.data ?? [])].sort(newestFirst);
   const opened = scenes.find(({ id }) => id === openId);
@@ -97,16 +97,6 @@ export function SceneList({
     canCreateScene(manifest.dimension) && frame?.state().sceneLoading === true && shown.get('room') === null;
   const canStart = canCreate && list.isSuccess && !start.isPending;
 
-  const go = (to: { scene?: string; scenario?: string }) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        for (const name of ['scene', 'scenario', 'rev']) next.delete(name);
-        for (const [name, value] of Object.entries(to)) next.set(name, value);
-        return next;
-      },
-      { replace: true },
-    );
   const open = ({ id }: ListedScene) => {
     if (id !== opened?.id) return go({ scene: id });
     /* Once more for the open one: it may not have opened, or an agent may have changed it since. */

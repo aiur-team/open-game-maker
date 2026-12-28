@@ -15,6 +15,8 @@ export type FrameControlSource = {
   supports?: GameFrame['supports'];
   setTest?: GameFrame['setTest'];
   setTime?: GameFrame['setTime'];
+  mark?: GameFrame['mark'];
+  startAt?: GameFrame['startAt'];
   on?: GameFrame['on'];
 };
 
@@ -36,6 +38,10 @@ export type FrameControls = {
   setTest?: GameFrame['setTest'];
   /** How fast the test runs. `step` runs single steps while it stands still. */
   setTime?: GameFrame['setTime'];
+  /** Remember this moment for `startAt`. The game does so itself when play follows on editing. */
+  mark?: GameFrame['mark'];
+  /** Back to where play began. Nothing is saved from then on. */
+  startAt?: GameFrame['startAt'];
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
@@ -53,6 +59,8 @@ export function frameControls(frame: FrameControlSource): FrameControls {
     supports: frame.supports,
     setTest: frame.setTest,
     setTime: frame.setTime,
+    mark: frame.mark,
+    startAt: frame.startAt,
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }

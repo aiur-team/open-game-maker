@@ -27,6 +27,7 @@ function arena({ test = both, supported = ['arena', 'test'] } = {}) {
     initialProps: { game: 'one' },
   });
   return {
+    setPlaying,
     sent,
     arena: () => result.current,
     run: (change: (controls: ReturnType<typeof useArena>) => void) => act(() => change(result.current)),
@@ -93,6 +94,36 @@ it('clears the arena while editing as one change to its layout', () => {
   expect(news()).toEqual([['edit', []]]);
   expect(now().layout).toEqual([]);
   expect(heard).toHaveBeenCalledExactlyOnceWith([], things('a', 'b', 'c'));
+});
+
+it('starts the fight again from its setup, as Reset and Play', () => {
+  const { arena: now, run, news } = arena();
+  run((controls) => controls.edit(() => things('a', 'b')));
+  run((controls) => controls.again());
+  expect(now().playing, 'only a fight that runs').toBe(false);
+  run((controls) => controls.play());
+  run((controls) => controls.tests.set('test.safe', true));
+  run((controls) => controls.clear());
+  news();
+  run((controls) => controls.again());
+  expect(news()).toEqual([
+    ['mode', 'edit'],
+    ['reset', ['a', 'b']],
+    ['play', ['a', 'b'], { ...off, 'test.safe': true }],
+    ['mode', 'play'],
+  ]);
+  expect(now()).toMatchObject({ playing: true, layout: things('a', 'b') });
+});
+
+it('leaves the fight for the run of the game, still playing', () => {
+  const { arena: now, run, news, setPlaying } = arena();
+  run((controls) => controls.edit(() => things('a')));
+  run((controls) => controls.play());
+  news();
+  run((controls) => controls.leave());
+  expect(news().at(-1)).toEqual(['close', ['a']]);
+  expect(now()).toMatchObject({ active: false, playing: false });
+  expect(setPlaying).toHaveBeenLastCalledWith(true);
 });
 
 it('clears the fight while playing, and Reset brings the setup back', () => {

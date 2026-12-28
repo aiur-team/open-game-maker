@@ -1,4 +1,4 @@
-import type { ActionFrame, GameInstance, GameModule, Patch, SaveData } from '@ogm/contracts';
+import type { ActionFrame, GameInstance, GameModule, Patch } from '@ogm/contracts';
 import type { AssetLoader } from '@gm/sdk/assets';
 import { z } from 'zod';
 
@@ -235,9 +235,9 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
         if (restart) context.lifecycle?.restartScene({ width: next.globals['level.width'] });
         return restart ? 'restart-scene' : 'live';
       },
-      serialize(): SaveData<PlatformSave> {
-        return { saveSchemaVersion: 1, data: serializeSimulation(context.state) };
-      },
+      /* The whole simulation is in the save, so the editor can offer "Again". */
+      rewinds: true,
+      serialize: () => ({ saveSchemaVersion: 1, data: serializeSimulation(context.state) }),
       restore(saved) {
         context.state = restoreSimulation(context.design, saved.data);
       },

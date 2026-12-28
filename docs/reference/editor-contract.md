@@ -116,7 +116,10 @@ first screen that uses them.
   `editor.play`. A game whose engine runs by itself boots with
   `ownLoop: true` and implements `setTime`; the SDK sets `ownLoop` for emulated and imported games.
 - **Moments.** `rewinds` promises that `serialize` and `restore` give back this exact moment, not a last checkpoint. The SDK
-  marks each time play starts from the editor; when it can't, there is no "Again" for that run. After `editor.start` nothing is saved until a reload.
+  marks each time play starts from the editor, and the app when a game starts over in play; when it can't, there is no
+  "Again" for that run. In a fight of the arena "Again" is a reset and a new `play`, in every build. After `editor.start`
+  nothing is saved until a reload. "Go to" lists `editor.moments`, or else the build's scenarios, the first 12 until the
+  creator asks for all. A moment starts the game over at its scenario, without a save, and stays in play.
 
 ## What the check says
 
