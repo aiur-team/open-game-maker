@@ -18,6 +18,7 @@ import {
   settledConversationReply,
   startedTitle,
   useChatWork,
+  waitingForWorker,
   workingLine,
   type WorkingLine,
 } from './chat-work';
@@ -275,7 +276,7 @@ export function GameConversation({
             )}
             <TurnWork
               started={startedTitle(turn, job)}
-              result={resultLine(job, title)}
+              result={resultLine(job, title) ?? (waitingForWorker(job) ? preflightFailureLine(job) : undefined)}
               isDone={job?.state === 'done'}
               onOpen={turn.jobId && onOpenJob ? () => onOpenJob(turn.jobId!) : undefined}
             />
