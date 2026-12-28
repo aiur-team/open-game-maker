@@ -19,11 +19,14 @@ export async function openShell(
     stage,
     manifest: extra,
     routes,
+    editor = '.ogm-board.ev',
   }: {
     stage?: string;
     manifest?: Record<string, unknown>;
     /** Answers of the spec's own, which win over the ones here. */
     routes?: (page: Page) => Promise<void>;
+    /** What shows that the editor is there. A game without `editorCategories` has the earlier editor. */
+    editor?: string;
   } = {},
 ) {
   /* Players get the shell once every place it uses has its module; a spec for one of them opens it before that. */
@@ -68,7 +71,7 @@ export async function openShell(
   await routes?.(page);
   await page.goto('/g/game?mode=edit&test');
   await expect(page.getByRole('group', { name: 'Mode' })).toBeVisible();
-  await expect(page.locator('.ogm-board.ev')).toBeVisible();
+  await expect(page.locator(editor)).toBeVisible();
   return api;
 }
 

@@ -1,11 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { expect, type Page } from '@playwright/test';
 import type { SceneDoc } from '@ogm/contracts';
-import { build } from 'esbuild';
 
 import { outlines } from '../../../../packages/contracts/test/editor-outlines';
 import { ids } from '../../../../services/api/test/budget/fixture';
@@ -14,21 +12,10 @@ import { roots, setup } from '../../../../services/api/test/scenes-fixture';
 import type { SceneGameState } from '../fixtures/scene-game';
 import type { Point } from './editor-arena';
 import { openShell } from './editor-shell';
+import { serveSdkGame } from './sdk-game';
 import { gameFrame } from './visibility';
 
 const cube = readFileSync(new URL('../../../../packages/sdk/test/fixtures/cube.meshopt.glb', import.meta.url));
-
-let game: Promise<Buffer> | undefined;
-/** fixtures/scene-game.ts with the SDK, as a build ships it. */
-const gameScript = () =>
-  (game ??= build({
-    entryPoints: [fileURLToPath(new URL('../fixtures/scene-game.ts', import.meta.url))],
-    bundle: true,
-    format: 'esm',
-    platform: 'browser',
-    define: { __GM_BUILD__: '"test"' },
-    write: false,
-  }).then(({ outputFiles }) => Buffer.from(outputFiles[0]!.contents)));
 
 /** The asset id of a model in the game's checkout. */
 export const model = (name: string) => `t3:dusk-helm/models/${name}`;
@@ -92,22 +79,12 @@ export async function openSceneEditor(
   /** What the game declares other than Goblin Cellar's outline does. */
   manifest: Record<string, unknown> = {},
 ) {
-  const [script, request] = await Promise.all([gameScript(), sceneRoutes(models)]);
+  const request = await sceneRoutes(models);
   const base = '/api/v1/games/game';
-  const asset = (type: string, body: string | Buffer) => ({
-    contentType: 'application/octet-stream',
-    headers: { 'x-ogm-asset-content-type': type, 'x-ogm-transformed-integrity': 'identity' },
-    body,
-  });
-  /* Headless browsers may stop animation frames in a cross-origin frame. */
-  const clock = 'window.requestAnimationFrame = (step) => setTimeout(() => step(performance.now()), 16)';
-  const html = `<script>${clock}</script><script type="module" src="./scene-game.js"></script>`;
   await openShell(page, 'Goblin Cellar', {
     manifest: { dimension: '3d', editorCategories: cardsOf(models), ...manifest },
     async routes() {
-      const files = '**/api/v1/artifacts/bytes/game/**';
-      await page.route(`${files}/index.html*`, (route) => route.fulfill(asset('text/html', html)));
-      await page.route(`${files}/scene-game.js`, (route) => route.fulfill(asset('text/javascript', script)));
+      await serveSdkGame(page, 'scene-game');
       await page.route(`**${base}/scenery/assets/**`, (route) =>
         route.fulfill({ contentType: 'model/gltf-binary', body: cube }),
       );
