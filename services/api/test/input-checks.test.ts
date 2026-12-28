@@ -188,15 +188,16 @@ it('starts on an instance without any game, and starts again', async () => {
   expect(deps.lines.map(({ event }) => event)).not.toContain('input_check_off');
 });
 
+const wait = (deps: World['deps']) =>
+  deps.db
+    .insert(schema.publishChecks)
+    .values({
+      ...{ id: 'pc_1', gameId: ids.game, gitSha: 'a'.repeat(40), buildId: ids.build, surface: 'game' },
+      ...{ sizesJson: '[]', checksJson: '[]', result: 'passed', publishResult: 'pending', createdAt: 'x' },
+    })
+    .run();
+
 describe('a release that waits', () => {
-  const wait = (deps: World['deps']) =>
-    deps.db
-      .insert(schema.publishChecks)
-      .values({
-        ...{ id: 'pc_1', gameId: ids.game, gitSha: 'a'.repeat(40), buildId: ids.build, surface: 'game' },
-        ...{ sizesJson: '[]', checksJson: '[]', result: 'passed', publishResult: 'pending', createdAt: 'x' },
-      })
-      .run();
   const turn = ({ deps, runtime }: World, results: InputResult[]) =>
     inputCheckTurn(
       deps,
@@ -251,6 +252,20 @@ describe('a release that waits', () => {
     expect(at.deps.db.select().from(schema.releases).all()).toHaveLength(1);
   });
 
+  it('goes on waiting when the host could not play it', async () => {
+    const at = await world();
+    wait(at.deps);
+    await turn(at, without('mouse'));
+    expect(at.deps.db.select().from(schema.publishChecks).get()!.publishResult).toBe('pending');
+    /* Not again at once; asked for by hand it is. */
+    expect(await turn(at, passes())).toBeUndefined();
+    askInputCheck(at.deps, ids.build);
+    await turn(at, passes());
+    expect(at.deps.db.select().from(schema.releases).all()).toHaveLength(1);
+  });
+});
+
+describe('a release that waits for a busy host', () => {
   it('is not played on a busy host, which says so and uses up no try', async () => {
     const { deps } = await world();
     wait(deps);
@@ -289,18 +304,6 @@ describe('a release that waits', () => {
     for (const minute of [62, 70, 200]) await turnAt(minute);
     vi.unstubAllEnvs();
     expect(readFileSync(file, 'utf8').match(/waits for over an hour: the host is busy/gu)).toHaveLength(1);
-  });
-
-  it('goes on waiting when the host could not play it', async () => {
-    const at = await world();
-    wait(at.deps);
-    await turn(at, without('mouse'));
-    expect(at.deps.db.select().from(schema.publishChecks).get()!.publishResult).toBe('pending');
-    /* Not again at once; asked for by hand it is. */
-    expect(await turn(at, passes())).toBeUndefined();
-    askInputCheck(at.deps, ids.build);
-    await turn(at, passes());
-    expect(at.deps.db.select().from(schema.releases).all()).toHaveLength(1);
   });
 });
 
