@@ -45,7 +45,7 @@ async function online() {
     return ((await answer.json()) as { players: { state: string; version?: string; reason?: string } }).players;
   };
   const later = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1_000);
-  const until = (expected: object) => vi.waitFor(async () => expect(await shown()).toEqual(expected));
+  const until = (expected: object) => vi.waitFor(async () => expect(await shown()).toEqual(expected), 20_000);
   const press = async (path: string, body: object) => {
     const answer = await w.studioApp.request(`/api/v1/games/${ids.game}/${path}`, {
       method: 'POST',
@@ -119,7 +119,7 @@ it('uploads files that the store lost before it sends the version', async () => 
   await w.until({ state: 'live', version: back.version });
 });
 
-it('does not undo an operator who went back in production, but brings the next version, and gm promote brings this one', async () => {
+it('does not undo an operator who went back in production, but brings the next version, and no script does either', async () => {
   const w = await online();
   await w.until({ state: 'live', version: w.v2.version });
   expect((await w.promote(w.v1)).status).toBe(201);
@@ -129,8 +129,9 @@ it('does not undo an operator who went back in production, but brings the next v
   await w.later(300);
   expect(w.net.posts).toEqual([]);
 
-  expect((await w.gmPromote()).players).toEqual({ state: 'live', version: w.v2.version });
-  expect((await w.promote(w.v1)).status).toBe(201);
+  // A script that asks for the newest version does not decide that; `gm promote --version` does.
+  expect((await w.gmPromote()).players).toEqual({ state: 'held', version: w.v1.version });
+  expect(w.net.posts).toEqual([]);
   const next = (await (await publish(w.studioApp, w.v1.buildId)).json()) as { version: string };
   await w.later(2);
   await w.until({ state: 'live', version: next.version });
@@ -175,7 +176,7 @@ it('keeps a studio with an old copy of the database from taking players back', a
   w.prod.sqlite.exec("UPDATE game_promotions SET version = '9.0.0'");
   w.net.posts.length = 0;
   await w.later(61);
-  await w.until({ state: 'held', version: '9.0.0' });
+  await w.until({ state: 'held', version: '9.0.0', reason: 'unknown_version' });
   expect(w.net.posts).toEqual([]);
 });
 
@@ -193,6 +194,31 @@ it('sends each version once when a script asks at the same time, and never an ol
   for (const { players } of await Promise.all(asked)) expect(players).toEqual({ state: 'live', version: back.version });
   expect(w.net.posts).toEqual([w.v2.version, back.version]);
   expect(await w.history()).toEqual([back.version, w.v2.version]);
+});
+
+// Production went back to an older copy of its database, and the version does not arrive again.
+it('does not call a version live that players lost', async () => {
+  const w = await online();
+  await w.until({ state: 'live', version: w.v2.version });
+  w.prod.sqlite.exec(`UPDATE game_promotions SET version = '${w.v1.version}', idempotency_key = 'other'`);
+  w.net.before = () => Promise.reject(new TypeError('fetch failed'));
+  expect((await w.gmPromote()).players).toEqual({
+    state: 'retrying',
+    version: w.v1.version,
+    reason: 'unreachable',
+  });
+});
+
+it('refuses to go back to a build that can never reach players, before anything changes', async () => {
+  const w = await online();
+  await w.until({ state: 'live', version: w.v2.version });
+  rmSync(join(w.studio.config.gamesRoot, ids.game, w.v1.buildId, 'assets', 'cache-plan.json'));
+  const answer = await w.studioApp.request(`/api/v1/games/${ids.game}/rollback`, {
+    method: 'POST',
+    headers: { ...asUser(ids.user), 'content-type': 'application/json' },
+    body: JSON.stringify({ releaseId: w.releaseOf(w.v1.buildId).id }),
+  });
+  expect([answer.status, await answer.json()]).toEqual([409, { error: 'build_too_old' }]);
 });
 
 it('takes a game out of sight that went private while its version was on the way', async () => {

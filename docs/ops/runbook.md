@@ -963,10 +963,10 @@ test game. The Versions page shows what players have.
   it after a publish: only the studio sends the newest version, so nothing is sent twice.
 - `gm promote <game> --rollback` goes back to what production served before
   ([command](../reference/cli.md#promote-a-game-version-to-prod)), and the studio leaves it there until the next release or
-  `gm promote <game>`. A version that came with the copied database was never promoted: go back to it with `--version <v>`.
+  `gm promote <game> --version <v>`. A version that came with the copied database was never promoted: go back to it with `--version <v>`.
   To go back for good, use Roll back in the app.
 - A studio that runs on an older copy of the database never takes players back: when production serves a version that the
-  studio does not know, it sends nothing (`promotion_held`). `gm promote <game>` sends its live version all the same.
+  studio does not know, it sends nothing (`promotion_held`). `gm promote <game> --version <v>` sends one all the same.
 
 Set it up once, when the API runs on Railway:
 
