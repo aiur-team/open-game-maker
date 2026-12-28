@@ -21,7 +21,11 @@ const run = promisify(execFile);
 /** Builds a game template as a game is published, with relative addresses, and serves it as the games host serves it: its page gets the host's observer. */
 async function installBuiltGame(page: Page, template: string, dist: string): Promise<void> {
   const cwd = fileURLToPath(new URL(`../../../../templates/${template}/`, import.meta.url));
-  await run('pnpm', ['exec', 'vite', 'build', '--mode', 'published', '--base', './', '--outDir', dist], { cwd });
+  await run(
+    process.execPath,
+    ['node_modules/vite/bin/vite.js', 'build', '--mode', 'published', '--base', './', '--outDir', dist],
+    { cwd },
+  );
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   await page.route('**/api/v1/artifacts/bytes/game/**', (route) => {
