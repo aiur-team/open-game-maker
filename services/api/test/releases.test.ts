@@ -477,8 +477,7 @@ describe('release routes', () => {
     const countSavesAboveSchema = vi.fn(async (_game: string, version: number) => (version === 1 ? 2 : 0));
     const { deps, source } = setup({ countSavesAboveSchema });
     insertBuild(deps, source);
-    insertBuild(deps, source, { id: ids.build2, createdAt: '2026-11-01T20:31:00.000Z' });
-    deps.db.update(schema.builds).set({ saveSchemaVersion: 2 }).where(eq(schema.builds.id, ids.build2)).run();
+    insertBuild(deps, source, { id: ids.build2, saveSchemaVersion: 2, createdAt: now });
     const { app } = await makeApp(deps);
     const first = (await (await publish(app, ids.build)).json()) as { id: string };
     insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'world.gravity', ...setGravity(3) });

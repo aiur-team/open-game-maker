@@ -3,6 +3,26 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../../lib/api/client';
 import { changelogFromText, changelogText, musicText, releaseErrorMessage } from './rules';
 
+it('shows a change once when the summary only repeats it, and publishes the same list', () => {
+  const original = {
+    summary: 'Hearts: 3 → 5',
+    items: [
+      { kind: 'change' as const, txId: 'tx_1', text: 'Hearts: 3 → 5' },
+      { kind: 'change' as const, txId: 'tx_2', text: 'Bats: 0 → 2' },
+    ],
+  };
+  expect(changelogText(original)).toBe('Hearts: 3 → 5\n\nBats: 0 → 2');
+  expect(changelogFromText(changelogText(original), original)).toEqual(original);
+  expect(changelogFromText('More hearts\n\nBats: 0 → 2', original)).toEqual({
+    summary: 'More hearts',
+    items: [{ ...original.items[0], text: 'More hearts' }, original.items[1]],
+  });
+  expect(changelogFromText(`Easier\n\n${changelogText(original)}`, original)).toEqual({
+    summary: 'Easier',
+    items: original.items,
+  });
+});
+
 describe('release rules', () => {
   it('assembles the server changelog into one editable public value', () => {
     expect(
@@ -14,26 +34,6 @@ describe('release rules', () => {
         ],
       }),
     ).toBe('A better dungeon\n\nAdded a boss room\n\nFixed the bridge');
-  });
-
-  it('shows a change once when the summary only repeats it, and publishes the same list', () => {
-    const original = {
-      summary: 'Hearts: 3 → 5',
-      items: [
-        { kind: 'change' as const, txId: 'tx_1', text: 'Hearts: 3 → 5' },
-        { kind: 'change' as const, txId: 'tx_2', text: 'Bats: 0 → 2' },
-      ],
-    };
-    expect(changelogText(original)).toBe('Hearts: 3 → 5\n\nBats: 0 → 2');
-    expect(changelogFromText(changelogText(original), original)).toEqual(original);
-    expect(changelogFromText('More hearts\n\nBats: 0 → 2', original)).toEqual({
-      summary: 'More hearts',
-      items: [{ ...original.items[0], text: 'More hearts' }, original.items[1]],
-    });
-    expect(changelogFromText(`Easier\n\n${changelogText(original)}`, original)).toEqual({
-      summary: 'Easier',
-      items: original.items,
-    });
   });
 
   it('keeps individual release notes and their classifications when publishing edited text', () => {

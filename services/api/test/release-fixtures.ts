@@ -104,7 +104,13 @@ export function classifiedBuild(gitSha: string) {
 export function insertBuild(
   deps: ReturnType<typeof makeDeps>,
   source: MemoryBaseDocSource,
-  input: { id?: string; branchId?: string; status?: 'building' | 'tested' | 'failed'; createdAt?: string } = {},
+  input: {
+    id?: string;
+    branchId?: string;
+    status?: 'building' | 'tested' | 'failed';
+    createdAt?: string;
+    saveSchemaVersion?: number;
+  } = {},
 ) {
   const id = input.id ?? ids.build;
   const branchId = input.branchId ?? ids.main;
@@ -120,7 +126,7 @@ export function insertBuild(
       branchId,
       ...classifiedBuild(sha),
       sdkVersion: '1.0.0',
-      saveSchemaVersion: 1,
+      saveSchemaVersion: input.saveSchemaVersion ?? 1,
       achievementCatalogHash: hash,
       status: input.status ?? 'tested',
       artifact: 'present',
