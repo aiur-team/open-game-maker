@@ -1294,6 +1294,12 @@ On a map with scenes, a card goes onto a map scene, because the level may take n
 itself is then "not covered". The check makes a draft scene for each chip and deletes it again, so no scene of the game
 changes. A card can only stand in a scene when the game's checkout has its asset.
 
+It walks four sizes: phone, phone sideways, iPad (1180x820) and desktop. After placing a card with a tap it moves the
+thing by dragging it, takes that back with Undo, and drags another card in. The first three sizes do this with a real
+finger, desktop with the mouse. The report has these rows for each place with cards: "drag the placed thing" (on a map
+"piece"), "Undo puts the dragged thing back" and "drag a card in". Test switches (#4437), the lock (#4440), settings
+while playing (#4435) and pausing the game (#4441) are "not covered" until the editor has them and the check a step.
+
 The game must open in the new editor by itself: the check sets no preview switch. A failure is the editor's or the
 check's to fix. What a game's manifest or the editor is known to lack is "not covered"
 with its ticket: chips that only the board has (its-everdred/open-games#2089) and saved arena layouts (#3717).
