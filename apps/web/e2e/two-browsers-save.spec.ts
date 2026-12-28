@@ -7,6 +7,9 @@ import { bridgeOrigin, bridgeState, gameFrame } from './support/visibility';
  * One account plays one game in two browsers, then only in one (#3957). The second browser used to say "Save failed"
  * at every autosave, also after a reload, and nothing reached the cloud. Now it says once which choice is open, and
  * after the choice saves reach the cloud again while the other progress stays as a copy.
+ *
+ * The game starts at -3 and its walls are at 5.5 to each side. A slow machine sees a step late and walks further, so
+ * every walk needs room for more than its step.
  */
 
 type Progress = { players: Record<string, { position: number[] }> };
@@ -69,7 +72,7 @@ async function player(page: Page, game: SeededGame, system: System) {
       if (await menu.isVisible()) await menu.getByRole('button', { name: 'Resume', exact: true }).click();
       await expect(menu).toBeHidden();
     },
-    /** A short walk, right (+1) or left (-1). The arena ends about 5 to each side, so the steps stay small. */
+    /** A short walk, right (+1) or left (-1). */
     async walk(direction: 1 | -1) {
       await api.resume();
       await gameFrame(page)!.locator('canvas').first().click();
@@ -214,10 +217,11 @@ for (const keep of ['this device', 'the cloud'] as const) {
       /* Saves reach the cloud again, also after a reload. */
       const goOn = async () => {
         const from = await b.cloud();
-        await b.walk(-1);
+        /* Away from the nearer wall: this browser has gone left twice already. */
+        await b.walk(from < 0 ? 1 : -1);
         await b.pause();
         const at = await b.onScreen();
-        expect(at).toBeLessThan(from);
+        expect(Math.abs(at - from)).toBeGreaterThan(0.3);
         await expect.poll(b.cloud, { timeout: 60_000 }).toBeCloseTo(at, 1);
         return at;
       };

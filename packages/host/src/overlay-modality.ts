@@ -1,3 +1,5 @@
+import type { GameManifest } from '@ogm/contracts/game';
+
 export type ControlInputModality = 'touch' | 'gamepad' | 'keyboard';
 
 export class OverlayModality {
@@ -55,6 +57,11 @@ export class OverlayModality {
     this.refresh();
   }
 
+  /** A press made before the game's manifest arrived must not show controls to a game that takes the mouse. */
+  forgetMouse(): void {
+    this.mouse = false;
+  }
+
   suppressed(): boolean {
     return this.now() < this.suppressedUntil;
   }
@@ -73,6 +80,11 @@ export class OverlayModality {
     this.input = input;
     for (const listener of this.subscribers) listener();
   }
+}
+
+/** The game plays with the mouse itself: it says so, or has a pointer set (#4537, #4546). */
+export function takesMouse(inputs: GameManifest['inputs']): boolean {
+  return inputs.mouse === 'game' || Object.values(inputs.controls ?? {}).some((set) => set.kind === 'pointer');
 }
 
 export function watchTouch(
