@@ -139,6 +139,8 @@ test('keeps a change that waits when the creator leaves the editor through its m
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByLabel('Leave game').click();
   await expect(page).toHaveURL(/\/all/);
+  /* The address changes before the editor closes. Until then its notice stays, and it would save the change itself. */
+  await expect(page.locator('.notify-stays')).toHaveCount(0);
   await expect(page.locator('.notify-stack').getByText('Not saved yet', { exact: true })).toBeVisible();
   await comeBack();
   expect(api.transactions).toEqual([]);
