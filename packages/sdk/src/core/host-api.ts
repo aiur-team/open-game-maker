@@ -279,9 +279,9 @@ export class SdkHostApi implements HostApi {
     this.send('host.pause.visible', { visible });
   }
 
-  requestPause(): void {
+  requestPause(page?: 'more'): void {
     if (this.textEntryActive) return;
-    this.send('host.pause', {});
+    this.send('host.pause', page ? { page } : {});
   }
 
   readonly external: NonNullable<HostApi['external']> = {

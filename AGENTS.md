@@ -110,6 +110,10 @@ A new pack adapter goes in the instance's shared repository, not here. For the c
 
 ## Never commit
 
+Never name a private game here: this repository is public. A machine's own list of such names,
+`~/.config/ogm/private-words.txt` (one word or phrase per line, `#` comments, mode `0600`), is read by `.githooks/pre-push`,
+which refuses a push that carries one. `pnpm install` copies the hooks to one place for all worktrees of the clone. It does not see the text of issues and pull requests: read that yourself.
+
 Never commit `assets-local/`, keys, download links, licence serials, or `prototypes/ui-v0/tools/_pf.mjs`. Prototypes are
 frozen. Agents leave Netlify publishing to the release host. See the [nightly public app runbook](docs/ops/web-deploy.md).
 

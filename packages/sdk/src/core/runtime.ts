@@ -415,6 +415,12 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     for (const listener of this.frameListeners) listener(dt, this.clock.alpha);
   }
 
+  /** Runs single steps of a clock that stands still, and draws once for all of them. */
+  stepHeld(steps: number): void {
+    const ran = this.clock.stepHeld(steps);
+    if (ran > 0) this.render(ran * this.clock.dt);
+  }
+
   setRenderInfoProvider(provider: () => RenderInfo): void {
     this.renderInfoProvider = provider;
   }
@@ -437,7 +443,8 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       pace: () => (this.netController?.pace ?? 1) * (this.clock.rate || 1),
       isPaused: () => this.clock.paused,
       advance: (ms, mayContinue) => this.clock.advance(ms, mayContinue),
-      render: () => this.render(),
+      /* The picture slows with the rules. */
+      render: () => this.render(this.clock.dt * this.clock.rate),
       onFailed: (message) => {
         if (this.sender) this.send('error', { code: 'runtime_failed', message });
       },

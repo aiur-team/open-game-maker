@@ -3,6 +3,8 @@
 .ev .playfold {
   position: absolute;
   z-index: 5;
+  display: flex;
+  gap: 8px;
   top: calc(var(--safe-t) + 76px);
   right: max(14px, var(--safe-r));
 }
@@ -48,4 +50,24 @@
 /* The board has 8px here, the row's own gap is 10px. */
 .ev .play .ogm-dev-control > svg + .ogm-dev-control-label {
   margin-left: -2px;
+}
+/* Pause, one step and the speed (issue 4441), from prototypes/ui/editor-time: prototype.html (.playfold, .time). */
+.ev :is(.playfold, .time) .on {
+  background: var(--gloss), var(--ink);
+  color: var(--dark);
+}
+.ev .time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 8px;
+  flex: none;
+}
+.ev .time .seg {
+  flex: 1;
+  padding: 2px;
+}
+.ev .time .seg button {
+  height: 44px;
+  font-size: calc(16px * var(--ogm-text-scale, 1));
 }

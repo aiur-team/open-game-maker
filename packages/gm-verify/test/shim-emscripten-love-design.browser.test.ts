@@ -265,6 +265,7 @@ function roomTests(browser: () => Browser) {
         session.page.evaluate(([type, body]) => window.loveDesignHost.room(type, body), [t, payload] as const);
       const sent = () => session.page.evaluate(() => window.loveDesignHost.seen.net);
       const players = [0, 1].map((playerIndex) => ({ playerIndex, name: `P${playerIndex}`, connected: true }));
+      expect(await sent()).toEqual([['host.pause', { page: 'more' }]]);
       await room('net.role', { role: 'peer' });
       await room('net.players', { local: 1, players });
       await session.sees('room|1 2 nil 0');

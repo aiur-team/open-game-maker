@@ -35,3 +35,5 @@ function online.ready(on) ask('ready', on and '1' or '0') end
 function online.start() ask('start') end
 function online.finish() ask('finish') end
 function online.leave() ask('leave') end
+-- Opens the page of OGM's menu where the player invites friends or joins their room.
+function online.invite() ask('invite') end
