@@ -45,6 +45,34 @@ body{margin:0;background:#0f0e16}
 .rv-ft input::placeholder{color:var(--faint)}
 .rv-ft .btn{margin:2px}
 .rv-alert{font:700 13px/1.35 var(--body);color:var(--red-ink)}
+.review-head{gap:10px}
+.task-thumb{width:40px;height:40px;flex:none;border-radius:12px;object-fit:cover;box-shadow:0 0 0 1px var(--rule)}
+.review-head .h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.review-screen.request-open .review-thread{bottom:12px}
+.review-screen.request-collapsed .review-thread{bottom:156px}
+.rv,.rv-strip{animation:rv-in .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes rv-in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.rv-hd .rv-collapse{margin-left:auto}
+.rv-opt{position:relative;display:flex}
+.rv-opt .choice{height:100%}
+.opt-acts{position:absolute;left:8px;right:8px;bottom:8px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.opt-acts>*{pointer-events:auto}
+.rv-play{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px 0 12px;border:1px solid rgba(255,255,255,.18);border-radius:var(--r-pill);background:rgba(15,14,22,.6);color:var(--ink);font:700 14px var(--body);cursor:pointer}
+.rv-play svg{fill:currentColor}
+.orb.thumb[aria-pressed=true]{--c:var(--green);background:var(--gloss),var(--green);color:var(--dark);border-color:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 12px 30px -10px var(--c)}
+.orb.recycle[aria-pressed=true]{--c:var(--orange);background:var(--gloss),var(--orange);color:var(--dark);border-color:rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 12px 30px -10px var(--c)}
+.rv-strip{position:absolute;left:10px;right:10px;bottom:84px;max-width:740px;margin:auto;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:22px;box-shadow:0 0 0 1px rgba(255,145,51,.45),0 18px 44px rgba(0,0,0,.4)}
+.rv-strip b{flex:1;min-width:0;font:600 15px/1.2 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.old-round{align-self:stretch;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 8px;border-radius:18px}
+.old-round img{width:52px;height:52px;flex:none;border-radius:12px;object-fit:cover}
+.old-round>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.old-round .pill{align-self:flex-start}
+.old-round b{font:600 15px/1.2 var(--display)}
+.reply-quote{display:flex;align-items:center;gap:8px;margin:-2px 0 8px;padding-left:8px;border-left:3px solid rgba(29,27,22,.45);font:700 12px/1.25 var(--body);opacity:.85}
+.reply-quote img{width:32px;height:32px;flex:none;border-radius:8px;object-fit:cover}
+.to-latest{position:absolute;left:50%;transform:translateX(-50%);bottom:96px;z-index:5}
+.request-collapsed .to-latest{bottom:164px}
+.request-open .to-latest{bottom:20px}
 .rv-loading{align-self:stretch;display:grid;gap:12px;padding:12px}
 .rv-skeleton-line,.rv-skeleton-image{border-radius:var(--r-sm);background:rgba(242,234,214,.12)}
 .rv-skeleton-line{width:52%;height:20px}.rv-skeleton-image{height:150px}
@@ -62,30 +90,34 @@ body{margin:0;background:#0f0e16}
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <header class="top">
 <a class="orb" href="Activity.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
-<div class="sp review-head"><h1 class="h2">Forest road</h1></div>
+<div class="sp review-head"><img class="task-thumb" src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt=""><h1 class="h3" aria-label="Task: Widen the forest bend">Widen the forest bend</h1></div>
 <a class="orb" href="EditMenu.dc.html" aria-label="Menu, 1 needs you, 3 agents working at 55 percent"><span class="ring" aria-hidden="true" style="inset:-5px;background:conic-gradient(#d795e4 0 55%,rgba(215,149,228,.18) 55% 100%);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))"></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg><span class="dot">1</span></a>
 </header>
-<section class="thread review-thread" role="log" aria-label="Forest road conversation" tabindex="-1" ref="{{focusLog}}">
+<section class="thread review-thread" role="log" aria-label="Widen the forest bend conversation" tabindex="-1" ref="{{focusLog}}">
+<div class="old-round well"><img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt=""><span><b>Which way should the road bend?</b><span class="pill done">Picked B</span></span><button class="orb sm" type="button" aria-label="Reply to Round 2" onClick="{{replyOld}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18" stroke-width="2.2"><path d="M9 7l-5 5 5 5"></path><path d="M4 12h10a6 6 0 0 1 6 6v1"></path></svg></button></div>
 <div class="msg me">Make the bend wider near the camp</div>
 <div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Searched 2,117 map layouts for forest roads</div>
 <div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Built two bends from the approved forest set</div>
 <sc-if value="{{showRound}}">
 <div class="rv pane strong">
-<div class="rv-hd"><span class="pill you">Round 3</span><b>Which bend reads better?</b></div>
+<div class="rv-hd"><span class="pill you">Round 3</span><b>Which bend reads better?</b><button class="orb sm rv-collapse" type="button" aria-label="Collapse request" onClick="{{collapse}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18" stroke-width="2.2"><path d="M6 9l6 6 6-6"></path></svg></button></div>
 <div class="rv-ab">
-<button class="choice" type="button" aria-label="Choose A" aria-pressed="{{selectedA}}" onClick="{{chooseA}}" ref="{{focusA}}"><span class="k">A</span><span class="sample"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg>Sample A</span></button>
-<button class="choice" type="button" aria-label="Choose B" aria-pressed="{{selectedB}}" onClick="{{chooseB}}" ref="{{focusB}}"><span class="k">B</span><span class="sample"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg>Sample B</span></button>
+<div class="rv-opt"><button class="choice" type="button" aria-label="Choose A" aria-pressed="{{selectedA}}" onClick="{{chooseA}}" ref="{{focusA}}"><span class="k">A</span><span class="sample"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg>Sample A</span></button><div class="opt-acts"><button class="rv-play" type="button" aria-label="Play A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="14" height="14" stroke-width="2.2"><path d="M7 4.5v15l12-7.5z"></path></svg>Play</button><button class="orb sm thumb" type="button" aria-label="Thumbs up A" aria-pressed="{{selectedA}}" onClick="{{chooseA}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20" stroke-width="2"><path d="M7 10v11H4V10z"></path><path d="M7 10l4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2.3l-1.3 7.5A2 2 0 0 1 17.7 21H7"></path></svg></button></div></div>
+<div class="rv-opt"><button class="choice" type="button" aria-label="Choose B" aria-pressed="{{selectedB}}" onClick="{{chooseB}}" ref="{{focusB}}"><span class="k">B</span><span class="sample"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8" cy="9" r="1.5"></circle><path d="m4 17 5-5 3 3 3-4 5 6"></path></svg>Sample B</span></button><div class="opt-acts"><button class="rv-play" type="button" aria-label="Play B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="14" height="14" stroke-width="2.2"><path d="M7 4.5v15l12-7.5z"></path></svg>Play</button><button class="orb sm thumb" type="button" aria-label="Thumbs up B" aria-pressed="{{selectedB}}" onClick="{{chooseB}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20" stroke-width="2"><path d="M7 10v11H4V10z"></path><path d="M7 10l4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2.3l-1.3 7.5A2 2 0 0 1 17.7 21H7"></path></svg></button></div></div>
 </div>
 <sc-if value="{{error}}"><div class="rv-alert" role="alert">Could not send your review. Your choice and note are saved.</div></sc-if>
-<div class="rv-ft"><input type="text" aria-label="Review note" placeholder="Add a note" value="{{note}}" onInput="{{typeNote}}"><button class="orb sm" type="button" aria-label="{{micLabel}}" aria-pressed="{{dictating}}" title="Dictation preview" onClick="{{dictate}}" ref="{{focusMic}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"></path></svg></button><sc-if value="{{ready}}"><button class="btn warn sm" type="button" onClick="{{send}}">Send {{choice}}</button></sc-if><sc-if value="{{error}}"><button class="btn warn sm" type="button" onClick="{{retry}}">Try again</button></sc-if></div>
+<div class="rv-ft"><input type="text" aria-label="Review note" placeholder="Add a note" value="{{note}}" onInput="{{typeNote}}"><button class="orb sm" type="button" aria-label="{{micLabel}}" aria-pressed="{{dictating}}" title="Dictation preview" onClick="{{dictate}}" ref="{{focusMic}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"></path></svg></button><button class="orb sm recycle" type="button" aria-label="Another round" aria-pressed="{{recycled}}" onClick="{{recycle}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20" stroke-width="2.2"><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1M4.5 12a7.5 7.5 0 0 1 13-5.1"></path><path d="M17.5 3v4h-4M6.5 21v-4h4"></path></svg></button><sc-if value="{{ready}}"><button class="orb sm go" type="button" aria-label="Send {{choice}}" onClick="{{send}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18" stroke-width="2.4"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button></sc-if><sc-if value="{{error}}"><button class="btn warn sm" type="button" onClick="{{retry}}">Try again</button></sc-if></div>
 <sc-if value="{{dictating}}"><div class="sub" role="status">Listening…</div></sc-if>
 </div>
 </sc-if>
 <sc-if value="{{loading}}"><div class="rv-loading pane strong" role="status"><p>{{loadingText}}</p><div class="rv-skeleton-line" aria-hidden="true"></div><div class="rv-skeleton-pair" aria-hidden="true"><div class="rv-skeleton-image"></div><div class="rv-skeleton-image"></div></div><div class="rv-skeleton-line" aria-hidden="true"></div></div></sc-if>
+<sc-if value="{{collapsed}}"><div class="msg me"><div class="reply-quote"><img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="">Round 2 · Which way should the road bend?</div>Keep the rocks from this one</div></sc-if>
 <sc-for list="{{messages}}" as="message"><div class="msg me">{{message.text}}<sc-if value="{{message.note}}"><br>{{message.note}}</sc-if></div></sc-for>
 <sc-if value="{{empty}}"><div class="msg sys">No reviews waiting in this chat.</div></sc-if>
 </section>
-<div class="review-composer" ref="{{focusComposer}}"><dc-import name="ChatComposer" placeholder="Message the agent" on-send="{{sendMessage}}" hint-size="100%,52px"></dc-import></div>
+<sc-if value="{{collapsed}}"><div class="rv-strip pane strong"><span class="pill you">Round 3</span><b>Which bend reads better?</b><button class="orb sm" type="button" aria-label="Expand request" onClick="{{expand}}" ref="{{focusExpand}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18" stroke-width="2.2"><path d="M6 15l6-6 6 6"></path></svg></button></div></sc-if>
+<sc-if value="{{showLatest}}"><button class="orb sm to-latest" type="button" aria-label="Scroll to latest" onClick="{{toLatest}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20" stroke-width="2.4"><path d="M12 5v14M6 13l6 6 6-6"></path></svg></button></sc-if>
+<sc-if value="{{showComposer}}"><div class="review-composer" ref="{{focusComposer}}"><dc-import name="ChatComposer" placeholder="Message the agent" on-send="{{sendMessage}}" hint-size="100%,52px"></dc-import></div></sc-if>
 </div>
 </div>
 </div>
@@ -109,13 +141,22 @@ class Component extends DCLogic {
           this.restoreScroll = this.logElement.scrollTop;
           this.scrollLatest = this.logElement.scrollHeight > this.logElement.clientHeight && this.logElement.scrollTop >= this.logElement.scrollHeight - this.logElement.clientHeight - 1;
         }
-        this.setState(key === 'layout' ? { layout: id } : { status: id, messages: [], sending: false, dictating: false });
+        this.setState(key === 'layout' ? { layout: id } : { status: id, messages: [], sending: false, dictating: false, recycled: false, above: false });
       }
     }));
+    const open = status === 'populated' || status === 'error';
+    const collapsed = status === 'collapsed';
     return {
-      layout, screenClass: 'g rim chat review-screen' + (layout === 'desktop' ? ' wide' : ''),
+      layout, screenClass: 'g rim chat review-screen' + (layout === 'desktop' ? ' wide' : '') + (open ? ' request-open' : collapsed ? ' request-collapsed' : ''),
+      collapsed, showComposer: !open, recycled: !!s.recycled, showLatest: !!s.above,
+      collapse: () => { this.focusAfter = 'expand'; this.setState({ status: 'collapsed', dictating: false }); },
+      expand: () => { this.focusAfter = 'choice' + choice; this.setState({ status: 'populated' }); },
+      focusExpand: focus('expand'),
+      recycle: () => this.setState({ recycled: !s.recycled }),
+      replyOld: () => { this.focusAfter = 'composer'; this.setState({ status: 'collapsed' }); },
+      toLatest: () => { if (this.logElement) this.logElement.scrollTop = this.logElement.scrollHeight; },
       layouts: options([['phone', 'Phone'], ['desktop', 'Desktop']], layout, 'layout'),
-      states: options([['populated', 'Populated'], ['empty', 'Empty'], ['loading', 'Loading'], ['error', 'Error']], status, 'status'),
+      states: options([['populated', 'Populated'], ['collapsed', 'Collapsed'], ['empty', 'Empty'], ['loading', 'Loading'], ['error', 'Error']], status, 'status'),
       showRound: status === 'populated' || status === 'error', ready: status === 'populated', error: status === 'error',
       empty: status === 'empty', loading: status === 'loading', loadingText: s.sending ? 'Sending review…' : 'Loading review…',
       choice, selectedA: choice === 'A', selectedB: choice === 'B', note, dictating: !!s.dictating,
@@ -124,9 +165,18 @@ class Component extends DCLogic {
       focusA: focus('choiceA'), focusB: focus('choiceB'), focusMic: focus('mic'),
       focusLog: (element) => {
         this.logElement = element;
+        if (!element.dataset.watch) {
+          element.dataset.watch = '1';
+          element.addEventListener('scroll', () => {
+            const above = element.scrollTop < element.scrollHeight - element.clientHeight - 24;
+            this.keepScroll = element.scrollTop;
+            if (above !== !!(this.state || {}).above) this.setState({ above });
+          });
+        }
         if (this.scrollLatest) element.scrollTop = element.scrollHeight;
         else if (this.restoreScroll !== undefined) element.scrollTop = this.restoreScroll;
-        this.scrollLatest = false; this.restoreScroll = undefined; focus('log')(element);
+        else if (this.keepScroll !== undefined) element.scrollTop = this.keepScroll;
+        this.scrollLatest = false; this.restoreScroll = undefined; this.keepScroll = undefined; focus('log')(element);
       },
       focusComposer: (element) => { if (this.focusAfter === 'composer') { this.focusAfter = ''; element.querySelector('input')?.focus(); } },
       typeNote: (event) => { this.note = event.target.value; },

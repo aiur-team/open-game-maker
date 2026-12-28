@@ -323,54 +323,60 @@ it('joins the rims of Activity rows and leaves game covers outside the card list
   }
 });
 
-it.each(['NgLogo.dc.html', 'NgLogoLandscape.dc.html', 'NgLogoDesktop.dc.html'])(
-  'adds font feedback without leaving the logo chat on %s',
-  (file) => {
-    const root = preview(file);
-    root.querySelector('button[aria-label="Fonts from the catalogue"]').click();
-    const picker = root.querySelector('form[role="dialog"]');
-    expect(picker.elements.like.value).toBe('Lilita One');
-    expect(picker.elements.dislike.value).toBe('Cinzel Decorative');
-    picker.elements.like.value = 'Luckiest Guy';
-    picker.elements.dislike.value = 'None';
-    picker.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(root.querySelector('[role="dialog"]')).toBeNull();
-    expect(Array.from(root.querySelectorAll('.fchip'), (chip) => chip.textContent.trim())).toEqual(['Luckiest Guy']);
-  },
-);
+const logoFiles = ['NgLogo.dc.html', 'NgLogoLandscape.dc.html', 'NgLogoDesktop.dc.html'];
+const pressLogo = (root, group, label) =>
+  [...root.querySelectorAll(`[aria-label="${group}"] button`)].find((b) => b.textContent.trim() === label).click();
 
-it.each(['Escape', 'Cancel', 'Add to chat'])('returns focus to Fonts after %s', (action) => {
-  const iframe = document.createElement('iframe');
-  document.body.append(iframe);
-  try {
-    const doc = iframe.contentDocument;
-    const root = preview('NgLogo.dc.html', {}, doc);
-    const launcher = () => root.querySelector('button[aria-label="Fonts from the catalogue"]');
-    launcher().focus();
-    launcher().click();
-    const picker = root.querySelector('form[role="dialog"]');
-    expect(doc.activeElement).toBe(picker.elements.like);
-    if (action === 'Escape') {
-      picker.elements.like.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    } else if (action === 'Cancel') {
-      picker.querySelector('button[type="button"]').click();
-    } else {
-      picker.dispatchEvent(new Event('submit', { cancelable: true }));
-    }
-    expect(doc.activeElement).toBe(launcher());
-  } finally {
-    iframe.remove();
-  }
+it.each(logoFiles)('keeps the logo chat to one plain composer on %s', (file) => {
+  const root = preview(file);
+  // Creator note: no font picker, no liked/disliked font chips, no shared voice composer.
+  expect(root.querySelector('button[aria-label="Fonts from the catalogue"]')).toBeNull();
+  expect(root.querySelector('[role="dialog"]')).toBeNull();
+  expect(root.querySelector('.fchip')).toBeNull();
+  expect(root.querySelector('.lg-compose, dc-import[name="ChatComposer"]')).toBeNull();
+  const fields = root.querySelectorAll('.lg-field');
+  expect(fields).toHaveLength(1);
+  const field = fields[0];
+  expect(field.querySelectorAll('textarea')).toHaveLength(1);
+  expect(Array.from(field.querySelectorAll('button'), (button) => button.getAttribute('aria-label'))).toEqual([
+    'Attach image',
+    'Voice',
+  ]);
+  expect(root.querySelector('button[aria-label^="Send"], [aria-label="Send"]')).toBeNull();
 });
 
-it('lets voice mode expand the logo composer inside the chat column', () => {
-  const root = preview('NgLogo.dc.html');
-  root.querySelector('.lg-compose button[aria-label="Voice"]').click();
-  const transcript = root.querySelector('.lg-compose .ctext');
-  expect(transcript?.closest('.cwrap').parentElement.style.height).toBe('auto');
-  const chat = transcript.closest('.lg-compose').parentElement;
-  expect(chat.querySelector('.lg-history .thread')).not.toBeNull();
-  expect(chat.querySelector('.lg-foot')).toBeNull();
+it.each(logoFiles)('pairs landscape and portrait backgrounds behind a Logo | Background switch on %s', (file) => {
+  const root = preview(file);
+  const tabs = root.querySelector('[aria-label="Logo or background"]');
+  expect(Array.from(tabs.querySelectorAll('button'), (button) => button.textContent.trim())).toEqual([
+    'Logo',
+    'Background',
+  ]);
+  expect(root.querySelector('[aria-label="Generated logos"]')).not.toBeNull();
+  expect(root.querySelector('[aria-label="Landscape background"]')).toBeNull();
+  expect(root.querySelector('.lg-field textarea').getAttribute('aria-label')).toBe('Describe your logo');
+
+  pressLogo(root, 'Logo or background', 'Background');
+  expect(root.querySelector('[aria-label="Logo or background"] [aria-pressed="true"]').textContent).toBe('Background');
+  expect(root.querySelector('[aria-label="Generated logos"]')).toBeNull();
+  expect(root.querySelector('.lg-field textarea').getAttribute('aria-label')).toBe('Describe your background');
+  const landscape = root.querySelector('[aria-label="Landscape background"]');
+  const portrait = root.querySelector('[aria-label="Portrait background"]');
+  expect(parseInt(landscape.style.width)).toBeGreaterThan(parseInt(landscape.style.height));
+  expect(parseInt(portrait.style.width)).toBeLessThan(parseInt(portrait.style.height));
+  // Each generated option is a landscape + portrait pair.
+  const options = root.querySelectorAll('[aria-label="Generated backgrounds"] button');
+  expect(options.length).toBeGreaterThan(1);
+  for (const option of options) expect(option.querySelectorAll('.lg-scene')).toHaveLength(2);
+
+  // The eye hides the logo on both backgrounds and shows it again.
+  const logoOn = () => root.querySelectorAll('.lg-pair [role="img"][aria-label$=" logo"]').length;
+  expect(logoOn()).toBe(2);
+  root.querySelector('button[aria-label="Hide logo"]').click();
+  expect(logoOn()).toBe(0);
+  expect(root.querySelector('button[aria-label="Show logo"]').getAttribute('aria-pressed')).toBe('true');
+  root.querySelector('button[aria-label="Show logo"]').click();
+  expect(logoOn()).toBe(2);
 });
 
 it('names the PC inputs and hides the virtual cursor and touch controls', () => {

@@ -1,6 +1,7 @@
 require('ogm-boot.guards')
 local setVolumes = require('ogm-boot.volumes')
 local design = require('ogm-boot.design')
+require('ogm-boot.online')
 require('game-main')
 
 local run = love.run

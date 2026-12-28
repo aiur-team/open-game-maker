@@ -2,7 +2,7 @@
 
 A game says in `manifest.editorCategories` what its creator can edit; the host draws every screen. Start from the
 `src/manifest.ts` and `src/arena.ts` of `templates/game-2d` or `game-3d`: a new game has them already. Every key and
-hook: the [editor contract](https://github.com/its-everdred/open-game-maker/blob/main/docs/reference/editor-contract.md).
+hook: the [editor contract](https://github.com/aiur-team/open-game-maker/blob/main/docs/reference/editor-contract.md).
 
 ## Pick the categories
 

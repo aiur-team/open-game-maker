@@ -197,3 +197,24 @@ it('carries an unsent draft and its original attachment into the finished task, 
     vi.unstubAllGlobals();
   }
 });
+
+it('shows the waiting notice once in plain words without "Starting…" in an admitted task chat, and shows preflight failure once when failed', async () => {
+  api.mockResolvedValue({ messages: [], nextAfter: 0 });
+  const waiting = openChat({
+    job: { ...job, state: 'admitted', failureReasons: ['preflight_studio_not_ready'] },
+  });
+  expect(await screen.findByText('No agent is free right now. This starts by itself as soon as one is.')).toBeVisible();
+  expect(screen.getAllByText('No agent is free right now. This starts by itself as soon as one is.')).toHaveLength(1);
+  expect(screen.queryByRole('status', { name: /Starting/u })).toBeNull();
+  waiting.unmount();
+
+  openChat({
+    job: { ...job, state: 'failed', failureReasons: ['preflight_studio_not_ready'] },
+  });
+  expect(
+    await screen.findByText(
+      "I couldn't start that change because the studio couldn't get a worker ready. Try again later.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByRole('status', { name: /Starting/u })).toBeNull();
+});

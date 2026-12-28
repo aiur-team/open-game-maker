@@ -40,6 +40,8 @@ export const netManifestSchema = z.strictObject({
   seatStateHz: z.number().int().min(1).max(30).optional(),
   spectators: z.enum(['off', 'on']).optional(),
   forfeit: z.enum(['continue', 'skip', 'surrender']).optional(),
+  /** `'play-on'`: a match goes on while a player is in the menu, away or gone. Absent means that everybody waits. */
+  whenPlayerAway: z.enum(['pause', 'play-on']).optional(),
 });
 export type NetManifest = z.infer<typeof netManifestSchema>;
 

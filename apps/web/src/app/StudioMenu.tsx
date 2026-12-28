@@ -53,7 +53,7 @@ import { useAdminMe } from '../routes/admin/api';
 import { hasOwnerRights, requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
-import { useGameMenu, useMenuOnArrival } from './GameMenu';
+import { playerExtras, useGameMenu, useMenuOnArrival } from './GameMenu';
 import { LibraryMenu, type LibraryMenuRows } from './LibraryMenu';
 import { MenuAction } from './MenuAction';
 import { hidesChatBar } from './screen';
@@ -484,7 +484,7 @@ export function StudioMenu() {
     inPause || !trayOpen
       ? fullMenu
         ? (controls?.extras ?? [])
-        : []
+        : playerExtras(controls?.extras)
       : libraryMenu
         ? circles
         : (controls?.extras ?? []);
