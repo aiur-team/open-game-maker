@@ -40,7 +40,7 @@ function gateError(error: unknown): BoundaryVerdict {
   };
 }
 
-/** Everything the caller and the repository bring into a check: two equal keys get the same verdict. */
+/** Everything the caller and the repository bring into a check. Facts of this host, such as asset cards, are not in it. */
 function publishKey({
   files,
   visibility,
