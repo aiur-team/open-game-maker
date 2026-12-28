@@ -1,3 +1,4 @@
+import type { RepositoryAccess } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
@@ -17,13 +18,13 @@ export function repoAnswered(deps: AppDeps, repo: Repository): void {
 }
 
 /**
- * Whether the API's GitHub identity can read a game's tickets (#4549): `denied` only when GitHub refuses it the
+ * Whether the API's GitHub identity can read a game's tickets (#4549): `missing` only when GitHub refuses it the
  * repository. The operator gets one line for each repository; the log never names one, since it may be private.
  */
-export async function checkRepoAccess(deps: AppDeps, repo: Repository): Promise<{ repoAccess?: 'denied' }> {
+async function checkIssues(deps: AppDeps, repo: Repository): Promise<RepositoryAccess['issues']> {
   const readable = await deps.registry.reviewRepoReadable?.(`${repo.owner}/${repo.name}`).catch(() => undefined);
   if (readable) repoAnswered(deps, repo);
-  if (readable !== false) return {};
+  if (readable !== false) return readable ? 'ok' : 'unknown';
   const reported = deps.db
     .insert(schema.appMeta)
     .values({ key: reportedKey(repo), value: new Date().toISOString() })
@@ -37,5 +38,25 @@ export async function checkRepoAccess(deps: AppDeps, repo: Repository): Promise<
     );
     if (!told) repoAnswered(deps, repo);
   }
-  return { repoAccess: 'denied' };
+  return 'missing';
+}
+
+export async function checkRepoAccess(deps: AppDeps, repo: Repository): Promise<{ repoAccess?: 'denied' }> {
+  return (await checkIssues(deps, repo)) === 'missing' ? { repoAccess: 'denied' } : {};
+}
+
+const stateOf = async (asked: Promise<boolean> | undefined) => {
+  const answer = await asked?.catch(() => undefined);
+  return answer === undefined ? 'unknown' : answer ? 'ok' : 'missing';
+};
+
+/** Everything a moved game's repository must give the platform (#4569). */
+export async function checkRebindAccess(deps: AppDeps, repo: Repository): Promise<RepositoryAccess> {
+  const { botCanWrite, githubInstallations } = deps.registry;
+  const [issues, botWrite, app] = await Promise.all([
+    checkIssues(deps, repo),
+    stateOf(botCanWrite?.(`${repo.owner}/${repo.name}`)),
+    stateOf(githubInstallations?.installedOn?.(repo.owner, repo.name)),
+  ]);
+  return { issues, botWrite, app };
 }

@@ -18,7 +18,7 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { gameResponse } from '../games/games.js';
 import { operatorGameImportRoutes } from './game-imports.js';
 import { OperatorRegisterBody, registerOperatorGame } from './register.js';
-import { rebindOperatorGame } from './rebind-game.js';
+import { rebindWithAccess } from './rebind-game.js';
 import { publishArchive } from './publish.js';
 import { buildPath } from '../short-codes/builds.js';
 import { releaseOutcome } from './release-outcome.js';
@@ -169,8 +169,7 @@ const routes = new Hono<ApiBindings>()
   .post('/games/:slug/rebind', async (c) => {
     requireOperator(c);
     const body = await parseBody(c, RepositoryRebindRequestSchema);
-    const result = rebindOperatorGame(c.get('deps'), c.req.param('slug'), body);
-    return c.json({ ...result, ...(await checkRepoAccess(c.get('deps'), body.target.repo)) });
+    return c.json(await rebindWithAccess(c.get('deps'), c.req.param('slug'), body));
   })
   .post(
     '/games/:ref/prototype-reviews/media',
