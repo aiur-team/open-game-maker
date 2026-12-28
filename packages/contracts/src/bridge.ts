@@ -1,7 +1,7 @@
 import { hostGameInputSchema } from './game-input.js';
 import { z } from 'zod';
-import { envelope, inputFrameSchema, messageId } from './bridge-envelope.js';
-export { envelope, inputFrameSchema, type Envelope, type InputFrame } from './bridge-envelope.js';
+import { envelope, gameEventKinds, inputFrameSchema, messageId } from './bridge-envelope.js';
+export { envelope, inputFrameSchema, type Envelope, type GameEventKind, type InputFrame } from './bridge-envelope.js';
 
 import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
@@ -441,10 +441,7 @@ export const gameToHostSchema = z
         fallback: z.boolean().optional(),
       }),
     ),
-    envelope(
-      'event',
-      z.looseObject({ kind: z.enum(['achievement', 'analytics', 'checkpoint', 'gameOption']), payload: z.unknown() }),
-    ),
+    envelope('event', z.looseObject({ kind: z.enum(gameEventKinds), payload: z.unknown() })),
     /** iOS audio fallback. */
     envelope(
       'audio.relay',

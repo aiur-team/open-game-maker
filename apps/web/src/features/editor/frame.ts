@@ -37,6 +37,7 @@ import { breadcrumb } from '../telemetry/telemetry';
 import { appAudioOutput } from './app-audio-output';
 import { FrameDesigns, type DesignRefused } from './frame-designs';
 import { frameCapabilities } from './frame-capabilities';
+import { gameEvents } from './frame-events';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
 import { FrameSceneWork, type FrameScenes } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
@@ -177,7 +178,7 @@ export type GameFrameController = FrameControls & {
   dispose(): void;
 };
 
-export type MountGameFrameOptions = {
+export type MountGameFrameOptions = Pick<GameFrameOptions, 'onEvent'> & {
   container: HTMLElement;
   gamesOrigin: string;
   gameId: string;
@@ -224,7 +225,6 @@ export type MountGameFrameOptions = {
   create?(options: GameFrameOptions): FrameLike;
   onState?(state: GameFrameState): void;
   onSaveWrite?(payload: { saveSchemaVersion: number; data: unknown }): void;
-  onEvent?(kind: 'achievement' | 'analytics' | 'checkpoint' | 'gameOption', payload: unknown): void;
   /** A non-fatal failure inside the game frame; the game keeps running. */
   onFault?(fault: GameFault): void;
   /** Whether the embedding surface delegates Start to the frame. */
@@ -965,7 +965,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       frame.on('save.write', (save) => {
         if (currentMode === 'play') callback(save);
       }),
-    onEvent: (callback) => frame.on('event', ({ kind, payload }) => callback(kind, payload)),
+    onEvent: gameEvents(frame),
     onPaused: pauses.on,
     dispose: () => {
       if (disposed) return;
