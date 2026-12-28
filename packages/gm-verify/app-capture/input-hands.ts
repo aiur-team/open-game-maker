@@ -15,6 +15,7 @@ const HOLD_MS = 500;
 const PRESS_MS = 120;
 const STEP_MS = 30_000;
 const TEXT_BOX = 'dialog[data-gm-text-entry][open]';
+const PAUSED = '.platform-pause-dialog:is([aria-label="Paused"], [aria-label="Game menu"])';
 
 /** WebKit has no touch protocol: what lies under the thumb gets the pointer events a finger makes. */
 export function webkitTouch(page: Page): Touch {
@@ -52,9 +53,9 @@ export async function pointer({ way, browser }: InputCase, page: Page): Promise<
   return browser === 'webkit' ? webkitTouch(page) : page.context().newCDPSession(page);
 }
 
-/** Runs in the app before its scripts: keeps the name of the control set the game last asked for, and counts its messages. */
+/** Runs in the app before its scripts: keeps the names of the control sets the game asked for, and counts its messages. */
 export function watchControlSet(): void {
-  const page = window as unknown as { __qaControlSet?: string; __qaHeard?: number };
+  const page = window as unknown as { __qaControlSets?: string[]; __qaHeard?: number };
   const onmessage = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage')!;
   Object.defineProperty(MessagePort.prototype, 'onmessage', {
     ...onmessage,
@@ -69,7 +70,11 @@ export function watchControlSet(): void {
                 t?: string;
                 payload?: { layout?: string };
               } | null;
-              if (message?.t === 'host.controls') page.__qaControlSet = message.payload?.layout;
+              if (message?.t === 'host.controls') {
+                const sets = (page.__qaControlSets ??= []);
+                const set = message.payload?.layout ?? 'gameplay';
+                if (set !== sets.at(-1)) sets.push(set);
+              }
             } catch {
               // Not one of the game's messages.
             }
@@ -80,9 +85,12 @@ export function watchControlSet(): void {
   });
 }
 
+/** The control sets the game asked for one after the other since the page was opened. */
+export const controlSets = (page: Page): Promise<string[]> =>
+  page.evaluate(() => (window as unknown as { __qaControlSets?: string[] }).__qaControlSets ?? []);
+
 /** The control set the game asked for last. One that never picks a set has `gameplay` on every screen. */
-export const controlSet = (page: Page): Promise<string> =>
-  page.evaluate(() => (window as unknown as { __qaControlSet?: string }).__qaControlSet ?? 'gameplay');
+export const controlSet = async (page: Page): Promise<string> => (await controlSets(page)).at(-1) ?? 'gameplay';
 
 const CONTROLS = 'button[data-action]:visible, [data-stick]:visible, [data-ogm-stick-zone]:visible';
 
@@ -304,19 +312,53 @@ export class InputHand {
     const names =
       this.way !== 'keyboard'
         ? touchInputs(Object.values(this.plan.sets)).map(({ name }) => name)
-        : keyboardInputs(Object.keys(this.plan.bindings).length ? this.plan.bindings : USUAL_KEYS).map(
-            ({ name }) => name,
-          );
+        : this.#keys().map(({ name }) => name);
     return [...new Set(names.filter((name) => LEAVES_PLAY.test(name)))];
   }
 
-  /** Taps that may close what a tap opened: an on-screen way back, or the same button again. */
+  /** Whether the app's own text box or menu takes the presses instead of the game. */
+  covered(): Promise<boolean> {
+    return this.page.locator(`${TEXT_BOX}, ${PAUSED}`).first().isVisible();
+  }
+
+  /** Closes the app's own text box or menu; false when neither was open. */
+  async uncover(): Promise<boolean> {
+    if (!(await this.covered())) return false;
+    await this.page.keyboard.press('Escape');
+    return true;
+  }
+
+  /** Presses that may close what one of play opened: a way back, the same control again, or a confirmation. */
   closers(opened: string): (() => Promise<boolean>)[] {
-    return [...new Set(['back', 'cancel', 'close', opened])].map((action) => async () => {
-      const button = this.page.locator(`button[data-action=${JSON.stringify(action)}]:visible`);
-      if (!(await button.count())) return false;
-      return (await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)) !== null;
-    });
+    const app = () => this.uncover();
+    if (this.way === 'keyboard') {
+      const inputs = this.#keys();
+      const same = inputs.filter(({ name }) => name === opened);
+      const keys = [...inputs.filter(({ name }) => /^(?:back|cancel|close)\b/iu.test(name)), ...same]
+        .concat(inputs.filter(({ name }) => /^confirm\b/iu.test(name)))
+        .map(({ move }) => (move.kind === 'key' ? move.key : ''));
+      return [
+        app,
+        ...[...new Set([...keys, 'Escape'])].map((key) => () => this.page.keyboard.press(key).then(() => true)),
+      ];
+    }
+    if (this.way === 'controller') {
+      const same = HOST_BUTTONS.filter((name) => name === opened);
+      const buttons = new Set<HostButton>(['east', ...same, 'start', 'south']);
+      return [app, ...[...buttons].map((button) => () => this.pad([button]).then(() => true))];
+    }
+    return [
+      app,
+      ...[...new Set(['back', 'cancel', 'close', opened])].map((action) => async () => {
+        const button = this.page.locator(`button[data-action=${JSON.stringify(action)}]:visible`);
+        if (!(await button.count())) return false;
+        return (await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)) !== null;
+      }),
+    ];
+  }
+
+  #keys(): ReachInput[] {
+    return keyboardInputs(Object.keys(this.plan.bindings).length ? this.plan.bindings : USUAL_KEYS);
   }
 
   /** The app shows its controls to a mouse from a press in the picture on, and hides them on a key. */
@@ -362,7 +404,7 @@ export class InputHand {
     const inputs: ReachInput[] =
       this.way !== 'keyboard'
         ? touchInputs(Object.values(this.plan.sets)).filter(({ move }) => move.kind !== 'tap')
-        : keyboardInputs(Object.keys(this.plan.bindings).length ? this.plan.bindings : USUAL_KEYS);
+        : this.#keys();
     return inputs
       .filter(({ name }) => !LEAVES_PLAY.test(name))
       .map(({ name, move }) => ({
