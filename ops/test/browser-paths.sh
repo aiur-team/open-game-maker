@@ -26,9 +26,9 @@ selects() { # selects <changed file> <expected shard names, comma separated>
   got=$(printf '%s\n' "$1" | node "$root/.github/scripts/browser-suites.mjs" matrix "$shards" "$root" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).include.map(x=>x.shard).join(",")))')
   [[ "$got" == "$2" ]] || { echo "$1 selected [$got], expected [$2]" >&2; fail=1; }
 }
-all='web 1/4,web 2/4,web 3/4,web 4/4,gm-cli 1/4,gm-cli 2/4,gm-cli 3/4,gm-cli 4/4,gm-verify,packages'
+all='web 1/4,web 2/4,web 3/4,web 4/4,gm-cli 1/4,gm-cli 2/4,gm-cli 3/4,gm-cli 4/4,gm-verify 1/2,gm-verify 2/2,packages'
 selects apps/web/src/main.tsx 'web 1/4,web 2/4,web 3/4,web 4/4'
-selects packages/gm-cli/src/index.ts 'gm-cli 1/4,gm-cli 2/4,gm-cli 3/4,gm-cli 4/4,gm-verify,packages'
+selects packages/gm-cli/src/index.ts 'gm-cli 1/4,gm-cli 2/4,gm-cli 3/4,gm-cli 4/4,gm-verify 1/2,gm-verify 2/2,packages'
 selects packages/sdk/src/index.ts "$all"
 selects pnpm-lock.yaml "$all"
 selects third_party/pixelfx/README.md "$all"
