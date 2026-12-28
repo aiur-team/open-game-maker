@@ -69,7 +69,10 @@ async function player(page: Page, game: SeededGame, system: System) {
       if (await menu.isVisible()) await menu.getByRole('button', { name: 'Resume', exact: true }).click();
       await expect(menu).toBeHidden();
     },
-    /** A short walk, right (+1) or left (-1). The arena ends about 5 to each side, so the steps stay small. */
+    /**
+     * A short walk, right (+1) or left (-1). The game starts at -3 and its walls are at 5.5 to each side. A slow machine
+     * sees the step late and walks further, so there has to be room for more than the step.
+     */
     async walk(direction: 1 | -1) {
       await api.resume();
       await gameFrame(page)!.locator('canvas').first().click();
@@ -214,10 +217,11 @@ for (const keep of ['this device', 'the cloud'] as const) {
       /* Saves reach the cloud again, also after a reload. */
       const goOn = async () => {
         const from = await b.cloud();
-        await b.walk(-1);
+        /* Away from the nearer wall: this browser has gone left twice already. */
+        await b.walk(from < 0 ? 1 : -1);
         await b.pause();
         const at = await b.onScreen();
-        expect(at).toBeLessThan(from);
+        expect(Math.abs(at - from)).toBeGreaterThan(0.3);
         await expect.poll(b.cloud, { timeout: 60_000 }).toBeCloseTo(at, 1);
         return at;
       };
