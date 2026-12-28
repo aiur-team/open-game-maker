@@ -14,6 +14,7 @@ beforeEach(() => {
   document.body.innerHTML = `<div class="games-screen">
     <div class="games-grid"><button class="game-tile">Moss</button></div>
     <h1>Moss</h1><button class="play">Play</button><input />
+    <div><div class="games-spotlight-actions"></div><p class="settings">Forks</p></div>
   </div><p class="chat">Hello</p>`;
   find('.game-tile').addEventListener('click', opened);
   find('.play').addEventListener('click', opened);
@@ -71,8 +72,10 @@ it('settles when the browser takes a touch for a scroll', () => {
   expect(find('.games-grid').dataset.cardDrag).toBeUndefined();
 });
 
-it('leaves fields, the chat and Reduce Motion alone', () => {
+it('leaves fields, settings, the chat and Reduce Motion alone', () => {
   press('input', 80)();
+  press('.settings', 80);
+  expect(find('.games-grid').dataset.cardDrag).toBeUndefined();
   press('.chat', 80);
   expect(find('.games-grid').dataset.cardDrag).toBeUndefined();
   reduce = true;
