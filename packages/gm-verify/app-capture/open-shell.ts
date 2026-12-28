@@ -307,14 +307,12 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
     await page.route(`${options.server.url}g/game**`, (route) =>
       route.fulfill({ path: resolve(options.web, 'index.html'), contentType: 'text/html' }),
     );
-    const entry = page.waitForResponse((response) => isGameEntry(response.url(), expected), {
-      timeout: 30_000,
-    });
-    // A tab that dies while it opens fails `goto` first; without this, the wait then ends the whole process.
-    entry.catch(() => undefined);
-    await page.goto(entryUrl.href);
     console.error(`shell capture: waiting for game entry at ${size}`);
-    const response = await entry;
+    // Together, so that a tab that dies while it opens leaves no wait behind to end the whole process.
+    const [response] = await Promise.all([
+      page.waitForResponse((entry) => isGameEntry(entry.url(), expected), { timeout: 30_000 }),
+      page.goto(entryUrl.href),
+    ]);
     if (!response.ok()) throw new Error(`game entry failed: ${response.status()}`);
     await waitForBridgeReady(page, expected, options.scenario);
     console.error(`shell capture: game ready at ${size}`);
