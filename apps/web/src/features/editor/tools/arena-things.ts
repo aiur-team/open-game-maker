@@ -13,6 +13,7 @@ import {
   isTaken,
   movedBy,
   sayNoRoom,
+  shifted,
   turned,
   type Held,
   type PlacedThings,
@@ -125,6 +126,29 @@ function carry(
   };
 }
 
+/** Moves things by steps. The game shows each of them, and the layout is changed once, when they stop. */
+function shift({ editor }: EditorShell, ids: readonly string[], change: ArenaWork['change']): Held<Position> {
+  const { arena, frame } = editor;
+  let by: Position = [0, 0, 0];
+  const go = (entry: ArenaPlacement) => ({ ...entry, position: shifted(entry.position, by) });
+  const show = (layout: readonly ArenaPlacement[]) =>
+    void frame?.editorArena?.({
+      phase: 'edit',
+      layout: layout.map((entry) => (ids.includes(entry.id) ? go(entry) : entry)),
+    });
+  return {
+    to(next) {
+      by = next;
+      show(arena?.layout ?? []);
+    },
+    drop: () => void (by.some(Boolean) && change(ids, go)),
+    cancel() {
+      by = [0, 0, 0];
+      show(arena?.layout ?? []);
+    },
+  };
+}
+
 /**
  * The arena's things. The game shows a layout, not a drag, so a held thing's ring goes with the finger and the thing
  * follows when it is let go. The spot is the game's own answer, as when it was placed: the grid is not laid over it.
@@ -177,6 +201,7 @@ export function arenaThings(shell: EditorShell): PlacedThings {
         cancel: () => {},
       };
     },
+    shift: (ids) => shift(shell, ids, change),
     put: (id, to) => void change([id], (entry) => ({ ...entry, position: to(entry.position) })),
     set: (ids, { facing, thing, data }) =>
       void change(ids, (entry) => ({

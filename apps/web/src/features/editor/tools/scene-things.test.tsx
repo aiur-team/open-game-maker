@@ -68,6 +68,23 @@ const foot = () => {
 };
 const near = ([x, y]: number[]) => [expect.closeTo(x!, 3), expect.closeTo(y!, 3)];
 
+it('moves the selected pieces by arrow keys, a cell at a time and as one step, and deletes them', async () => {
+  await open();
+  boxBoth();
+  const key = (name: string) => fireEvent.keyDown(document.body, { key: name });
+  key('ArrowRight');
+  key('ArrowRight');
+  key('ArrowDown');
+  await waitFor(() => expect(pieces()).toEqual(['crate 0,3', 'floor 3,2', 'floor 4,2']));
+  fireEvent.click(button('Undo'));
+  expect(pieces()).toEqual(['crate 0,3', 'floor 1,1', 'floor 2,1']);
+  boxBoth();
+  key('Delete');
+  expect(pieces()).toEqual(['crate 0,3']);
+  fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+  expect(pieces()).toEqual(['crate 0,3', 'floor 1,1', 'floor 2,1']);
+});
+
 describe('Select on an open map scene', () => {
   it('moves the piece that is dragged, as one step of the editor’s Undo', async () => {
     await open();

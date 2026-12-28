@@ -21,11 +21,13 @@ import {
   isTaken,
   movedBy,
   sayNoRoom,
+  shifted,
   turned,
   type Axis,
   type Held,
   type Own,
   type PlacedThings,
+  type Position,
 } from './placed-things';
 
 /** A game on an older core takes 120 messages a second, and a drag asks for each spot before it shows it. */
@@ -201,7 +203,10 @@ async function besideThem(shell: EditorShell, things: readonly Entity[], take: (
 }
 
 /** What the properties do to the things of a level. */
-function levelChanges(shell: EditorShell): Pick<PlacedThings, 'put' | 'set' | 'preview' | 'copy'> {
+function levelChanges(
+  shell: EditorShell,
+  canHold: (id: string) => boolean,
+): Pick<PlacedThings, 'put' | 'shift' | 'set' | 'preview' | 'copy'> {
   const { editor, sessionStore } = shell;
   const { frame, session } = editor;
   const nameOf = (id: string) => labelOf(shell, designOf(shell).entities[id]?.prefab ?? id);
@@ -213,6 +218,18 @@ function levelChanges(shell: EditorShell): Pick<PlacedThings, 'put' | 'set' | 'p
         return updateEntityPoseIntent(now, id, { ...pose, position: to(pose.position) }, label);
       });
       void save(shell, moved, label);
+    },
+    shift(all) {
+      const ids = all.filter(canHold);
+      const label = `Moved ${nameOf(ids[0] ?? '')}`;
+      return shownInGame<Position>(shell, label, async (by) =>
+        by.every((value) => value === 0)
+          ? []
+          : chain(designOf(shell), ids, (now, id) => {
+              const pose = entityPose(now.entities[id]!.props);
+              return updateEntityPoseIntent(now, id, { ...pose, position: shifted(pose.position, by) }, label);
+            }),
+      );
     },
     set(ids, change) {
       const changed = chain(designOf(shell), ids, (now, id) => made(now, id, change, nameOf(id)));
@@ -349,6 +366,6 @@ export function levelThings(shell: EditorShell): PlacedThings {
         return chain(designOf(shell), [id], (now) => updateEntityPoseIntent(now, id, { ...start, rotationY }, label));
       });
     },
-    ...levelChanges(shell),
+    ...levelChanges(shell, canHold),
   };
 }

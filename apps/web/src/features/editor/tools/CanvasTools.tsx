@@ -15,6 +15,7 @@ import {
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import { usePlaceTarget } from '../place/target';
 import { EDITOR_TOOLS, EditorIcon, useEditorShell } from '../shell';
+import { useCanvasKeys } from './canvas-keys';
 import { fingerTakes } from './gestures';
 import { MoveHandle, TurnHandle } from './Handles';
 import { useHand, useSpaceHand } from './hand';
@@ -202,6 +203,8 @@ function Surface({
   };
   const press = usePress(begin, hand);
   useMapTools(map !== undefined, begin);
+  const hasCursor = byKeys && tool !== 'hand';
+  useCanvasKeys(things, hasCursor);
   /** False where the key has nothing left to do, so that at an edge an arrow goes on to the next control. */
   const act = (key: string) => {
     if (tool === 'hand') return !map && hand.key(key);
@@ -235,9 +238,7 @@ function Surface({
         {...press}
       />
       {box ? <div className="boxed" style={boxStyle(box, compareRoot)} /> : null}
-      {byKeys && tool !== 'hand' ? (
-        <div className="cursor" style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }} />
-      ) : null}
+      {hasCursor ? <div className="cursor" style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }} /> : null}
     </>
   );
 }
