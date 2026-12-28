@@ -37,6 +37,7 @@ vi.mock('../admin/api', async (importOriginal) => {
 
 vi.mock('../../lib/sound', () => ({
   set: vi.fn(),
+  holdAppMusic: () => () => {},
   getVolume: () => 1,
   status: () => 'on',
   onChange: () => () => {},

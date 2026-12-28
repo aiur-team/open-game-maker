@@ -276,10 +276,11 @@ vi.mock('../../features/editor/frame', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../features/editor/frame')>()),
   ...host,
 }));
-const music = vi.hoisted(() => ({ set: vi.fn() }));
+const music = vi.hoisted(() => ({ set: vi.fn(), release: vi.fn(), hold: vi.fn() }));
 vi.mock('../../lib/sound', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/sound')>()),
   set: music.set,
+  holdAppMusic: () => (music.hold(), music.release),
 }));
 const preview = vi.hoisted(() => ({ mountSceneryPreview: vi.fn() }));
 vi.mock('../../features/editor/scenery-preview', () => preview);
