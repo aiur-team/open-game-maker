@@ -284,7 +284,10 @@ export class InputHand {
           name,
           press: (atLeast?: number) => this.pad([], axes, hold(atLeast)).then(() => true),
         })),
-        ...PAD_TRIES.map((button) => ({ name: button, press: () => this.pad([button]).then(() => true) })),
+        ...PAD_TRIES.map((button) => ({
+          name: button,
+          press: (atLeast?: number) => this.pad([button], [], hold(atLeast)).then(() => true),
+        })),
       ];
     const inputs: ReachInput[] =
       this.way === 'touch'

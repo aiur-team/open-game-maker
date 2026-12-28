@@ -106,11 +106,15 @@ export function nextInputCheck(deps: AppDeps, skip: ReadonlySet<string>) {
 /** How long a build that the host could not play waits for the next try, and how often it is tried by itself. */
 const AGAIN_MS = 15 * 60_000;
 const TRIES = 4;
+/** A host can be busy all day. Then somebody has to know that releases wait for it. */
+const TELL_AFTER_MS = 60 * 60_000;
 
 type State = {
   asked: Set<string>;
   /** Why no check starts on this host now. */
   busyHost?: string | undefined;
+  /** Since when a build waits for that, and whether somebody was told. */
+  held?: { since: number; told: boolean } | undefined;
   /** A turn is under way; `running` is the build it plays. */
   busy?: boolean;
   running?: string;
@@ -190,7 +194,16 @@ async function oneTurn(
     [...state.tried].filter(([, { times, at }]) => times >= TRIES || now - at < AGAIN_MS).map(([id]) => id),
   );
   state.busyHost = tooBusy();
-  if (state.busyHost) return undefined;
+  if (state.busyHost) {
+    const waits = [...state.asked][0] ?? nextInputCheck(deps, resting)?.buildId;
+    state.held = waits ? (state.held ?? { since: now, told: false }) : undefined;
+    if (state.held && !state.held.told && now - state.held.since >= TELL_AFTER_MS) {
+      state.held.told = true;
+      await noteAttention(deps, `input check: build ${waits} waits for over an hour: ${state.busyHost}`);
+    }
+    return undefined;
+  }
+  state.held = undefined;
   const [first] = state.asked;
   const asked =
     first &&

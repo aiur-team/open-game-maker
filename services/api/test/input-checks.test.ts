@@ -270,6 +270,27 @@ describe('a release that waits', () => {
     expect(inputCheckStatus(deps, ids.build)).toMatchObject({ state: 'passed' });
   });
 
+  it('tells somebody once when the host stays busy for over an hour', async () => {
+    const { deps } = await world();
+    wait(deps);
+    const file = join(testTempDir('attention-'), 'notes');
+    writeFileSync(file, '');
+    vi.stubEnv('OGM_ASSET_CDN_ATTENTION', file);
+    const turnAt = (minute: number) =>
+      inputCheckTurn(
+        deps,
+        async () => {},
+        undefined,
+        minute * 60_000,
+        () => 'the host is busy: load 47',
+      );
+    for (const minute of [1, 30, 59]) await turnAt(minute);
+    expect(readFileSync(file, 'utf8')).toBe('');
+    for (const minute of [62, 70, 200]) await turnAt(minute);
+    vi.unstubAllEnvs();
+    expect(readFileSync(file, 'utf8').match(/waits for over an hour: the host is busy/gu)).toHaveLength(1);
+  });
+
   it('goes on waiting when the host could not play it', async () => {
     const at = await world();
     wait(at.deps);
