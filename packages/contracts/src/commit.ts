@@ -146,6 +146,7 @@ export const CommitOp = z.discriminatedUnion('kind', [
       kind: z.literal('restore_game'),
       gameId: Identifier,
       sha: Sha,
+      privateInstance: z.literal(true).optional(),
       hostFileGrants: z.literal(true).optional(),
     })
     .strict(),

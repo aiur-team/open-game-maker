@@ -42,6 +42,7 @@ export async function restoreGame(
       repository,
       sha,
       gamePath: folder,
+      ...(op.privateInstance === true ? { privateInstance: true } : {}),
       hostFileGrants: op.hostFileGrants,
     });
   if (!source.keeps) {
