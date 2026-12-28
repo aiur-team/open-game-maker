@@ -195,6 +195,8 @@ async function bring(deps: AppDeps, source: BaseDocSource, state: Progress, game
   deps.log({ event: 'version_promoted', gameId, version: release.version });
   state.status = { state: 'live', version: release.version };
   await sendGameListing(deps).catch(() => undefined);
+  // The loop may have sent a newer list that arrived before this one.
+  forgetSentListing(deps);
 }
 
 async function run(deps: AppDeps, source: BaseDocSource, state: Progress, gameId: string) {
@@ -211,7 +213,9 @@ async function run(deps: AppDeps, source: BaseDocSource, state: Progress, gameId
     state.nextAt = Date.now() + Math.min(RETRY_MS * 2 ** (state.failures - 1), LONGEST_RETRY_MS);
     deps.log({ event: 'promotion_failed', gameId, releaseId: state.releaseId, reason, detail });
     if (state.failures >= REPORT_AFTER && state.status.state !== 'live')
-      await report(deps, gameId, state.releaseId, `has not reached players (${detail}); trying again`);
+      await report(deps, gameId, state.releaseId, `has not reached players (${detail}); trying again`).catch(
+        (failure: unknown) => deps.log({ event: 'promotion_not_reported', gameId, detail: (failure as Error).message }),
+      );
   }
 }
 
