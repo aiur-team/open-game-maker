@@ -1,7 +1,9 @@
+import { MusicStream } from '@gm/sdk/audio-stream';
 import { BUS_GAINS } from '@gm/sdk/bus-gains';
 
 import { loadSettings } from '../../features/editor/hud/settings';
 import { ctx, node, output, ramp } from './context';
+import { fetchApiResource } from '../api/origin';
 import { buildGainDb, type AssetSound, type SoundKind } from './level';
 
 /* The player's own volumes, as a game applies them to its music and to everything else. */
@@ -25,6 +27,9 @@ window.addEventListener('ogm:player-settings', (event) => {
   ramp(sounds, soundVolume(settings), 0.05);
 });
 
+/** The game's own gain and the build's for a file, together. */
+const gainOf = (kind: SoundKind, sound?: AssetSound) => BUS_GAINS[kind] * 10 ** (buildGainDb(kind, sound) / 20);
+
 const levels = new WeakMap<HTMLMediaElement, GainNode>();
 
 /**
@@ -38,7 +43,43 @@ export function listen(element: HTMLMediaElement, kind: SoundKind, sound?: Asset
     ctx.createMediaElementSource(element).connect(level);
     levels.set(element, level);
   }
-  level.gain.value = BUS_GAINS[kind] * 10 ** (buildGainDb(kind, sound) / 20);
+  level.gain.value = gainOf(kind, sound);
   level.disconnect();
   level.connect(kind === 'music' ? music : sounds);
+}
+
+type Song = { sound?: AssetSound; vol?: number; loop?: [number, number] };
+const FADE_S = 0.3;
+
+/**
+ * Plays a whole song round and round as a game would: with the gain and the loop the game gives it. It needs no tap of
+ * its own, which a player element does on an iPhone. Aborting the signal fades it out. It rejects when it can't play.
+ */
+export async function playSong(url: string, { sound, vol = 1, loop }: Song, signal: AbortSignal): Promise<void> {
+  const response = await fetchApiResource(url, { signal });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const bytes = await response.arrayBuffer();
+  const level = node(music, 0);
+  const stream = MusicStream.open(bytes);
+  let stop: (at: number) => void;
+  if (stream) {
+    const voice = await stream.prepare(ctx, loop ? { loop } : {});
+    if (signal.aborted) return;
+    voice.start(level);
+    stop = (at) => voice.stop(at);
+  } else {
+    const source = ctx.createBufferSource();
+    source.buffer = await ctx.decodeAudioData(bytes);
+    if (signal.aborted) return;
+    source.loop = true;
+    if (loop) [source.loopStart, source.loopEnd] = loop;
+    source.connect(level);
+    source.start();
+    stop = (at) => source.stop(at);
+  }
+  ramp(level, gainOf('music', sound) * vol, FADE_S);
+  signal.addEventListener('abort', () => {
+    ramp(level, 0, FADE_S);
+    stop(ctx.currentTime + FADE_S * 2);
+  });
 }

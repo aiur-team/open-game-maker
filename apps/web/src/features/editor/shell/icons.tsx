@@ -142,6 +142,13 @@ const art = {
       d="M12 3l2.6 5.9 6.4.6-4.8 4.2 1.4 6.3L12 16.7 6.4 20l1.4-6.3L3 9.5l6.4-.6z"
     />
   ),
+  bars: <path d="M5 10v4M9.7 6v12M14.3 8.5v7M19 5v14" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7v5l3.5 2" />
+    </>
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
   duplicate: (

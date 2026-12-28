@@ -41,6 +41,7 @@ import { gameEvents } from './frame-events';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
 import { FrameSceneWork, type FrameScenes } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
+import { afterReport, type SoundReport } from './now-playing';
 import { declaredPanelState } from './panel-reports';
 import { ownPauseKeys, pauseSignal } from './pause-keys';
 
@@ -91,6 +92,8 @@ export type GameFrameState = FrameScenes & {
   runOptions?: Extract<GameToHost, { t: 'host.runOptions' }>['payload'];
   /** Unset until the game reports; a game without the SDK's HD-2D never does. */
   hd2d?: Hd2dReport;
+  /** What plays in the places the creator picks sounds for. Unset for a game that doesn't tell. */
+  playing?: SoundReport;
   editorPanels?: Record<string, { visible: boolean; values?: Record<string, unknown> }>;
 };
 
@@ -741,6 +744,11 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     current = { ...current, hd2d: report };
     publish();
   });
+  const stopPlaying = frame.on('editor.playing', (playing) => {
+    if (disposed) return;
+    current = { ...current, playing: afterReport(current.playing, playing) };
+    publish();
+  });
   const stopEditorPanels = frame.on('editor.panels.set', ({ panels }) => {
     if (current.manifest) {
       current = { ...current, editorPanels: declaredPanelState(current.manifest, panels) };
@@ -989,6 +997,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       stopBack();
       stopRootRequest();
       stopHd2d();
+      stopPlaying();
       stopEditorPanels();
       for (const stop of stopRoomMessages) stop();
       if (activePlacement !== undefined) {
