@@ -66,9 +66,9 @@ function roomFacts() {
 /**
  * Carries a room to `love.ogm.online`: who is in it, whether a match runs, and the messages of the players' games. What
  * those say, and which of the games leads the match, is the game's own business. A request is one text:
- * `receive`, `ready,1`, `start`, `finish`, `leave`, or `send,<seat or *>,<text>`.
+ * `receive`, `ready,1`, `start`, `finish`, `leave`, `invite`, or `send,<seat or *>,<text>`.
  */
-export function createLoveOnline(send: Send, leave: () => void) {
+export function createLoveOnline(send: Send, leave: () => void, invite: () => void) {
   const room = roomFacts();
   let engine: OnlineEngine | undefined;
   /** Counts the times that messages may have been lost: too many waited, or the connection broke during a match. */
@@ -122,6 +122,7 @@ export function createLoveOnline(send: Send, leave: () => void) {
       else if (name === 'start') send('net.start.request', {});
       else if (name === 'finish' && epoch) send('net.end.request', { epoch });
       else if (name === 'leave') leave();
+      else if (name === 'invite') invite();
     },
     /** What the host says about the room. */
     handle(type: string, payload: unknown) {

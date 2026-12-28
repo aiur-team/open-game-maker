@@ -75,13 +75,14 @@ function listenRequests(
 type LoveRuntime = Awaited<ReturnType<typeof bootExternalGame>>;
 
 /** The room's messages, once the game runs. */
-function connectRoom(runtime: () => Pick<LoveRuntime, 'send' | 'net'> | undefined) {
+function connectRoom(runtime: () => Pick<LoveRuntime, 'send' | 'net' | 'host'> | undefined) {
   return createLoveOnline(
     (type, payload) => (runtime()?.send as ((type: string, payload: unknown) => void) | undefined)?.(type, payload),
     () =>
       void runtime()
         ?.net.leaveRoom()
         .catch(() => undefined),
+    () => runtime()?.host.requestPause?.('more'),
   );
 }
 

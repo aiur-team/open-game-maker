@@ -3,6 +3,7 @@
 local online = love.ogm.online
 local function log(...) love.system.openURL('fixture:' .. table.concat({ ... }, '|')) end
 log('room', tostring(online.room))
+online.invite()
 
 local shown
 function love.update()

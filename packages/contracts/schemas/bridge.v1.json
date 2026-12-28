@@ -8459,7 +8459,12 @@
             },
             "payload": {
               "type": "object",
-              "properties": {},
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "maxLength": 32
+                }
+              },
               "additionalProperties": {}
             },
             "replyTo": {
