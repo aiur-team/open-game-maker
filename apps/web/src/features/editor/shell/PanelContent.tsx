@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 
 import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
 
+import { showsTests } from '../test-values';
 import { useEditorShell, type EditorCrumb, type EditorShell } from './context';
 import { GridSettings } from './GridSettings';
 import { panelSlot, type EditorPanelProps, type EditorSlots } from './slots';
@@ -9,14 +10,14 @@ import { standIns } from './stand-ins';
 
 /** What the open chip shows, or the gear: the open scene's settings, else the category's. */
 export function PanelContent({ slots, category }: { slots: Partial<EditorSlots>; category: EditorCategory }) {
-  const { subcategory, settings, scene, controls, snap, setSnap } = useEditorShell();
+  const { subcategory, settings, scene, controls, snap, setSnap, editor } = useEditorShell();
   if (settings === 'scene' && scene && slots.sceneSettings)
     return <slots.sceneSettings category={category} scene={scene} />;
   if (settings) {
     const Settings = slots.settings ?? standIns.settings;
     return (
       <>
-        {category.settings ? <Settings category={category} /> : null}
+        {category.settings || showsTests(category, editor.arena?.tests) ? <Settings category={category} /> : null}
         {category.canvas ? <GridSettings snap={snap} setSnap={setSnap} /> : null}
       </>
     );

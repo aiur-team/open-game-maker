@@ -116,7 +116,7 @@ export type GameFrameController = FrameControls & {
   editorAction?(id: string): void;
   /** Opens a saved scene in a game with the hook. Resolves to why the game keeps it out of its pool, if it does. */
   loadScene?(opening: SceneOpening, signal?: AbortSignal): Promise<string | undefined>;
-  editorArena?(update: ArenaUpdate): string | undefined;
+  editorArena?(update: ArenaUpdate & { test?: Record<string, unknown> }): string | undefined;
   onArenaError?(callback: (failure: ArenaFailure) => void): () => void;
   onArenaApplied?(callback: (result: Extract<GameToHost, { t: 'editor.arenaApplied' }>['payload']) => void): () => void;
   onArenaInterrupted?(

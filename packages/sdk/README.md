@@ -270,6 +270,31 @@ worked out from its hooks. A game that runs on `runtime.onStep` gets slow, pause
 whose engine runs by itself boots with `ownLoop: true` and implements `setTime`. Multiply effects on wall time by
 `runtime.timeRate`.
 
+**Switches for one test.** Declare them in the manifest's `editor.test` and implement `setTest(values)`. The arena's gear
+shows them under "Only this test", and they stay on from one try to the next.
+
+```ts
+// manifest
+editor: { test: [
+  { id: 'test.safe', label: "Can't die", widget: { kind: 'toggle' }, default: false },
+  { id: 'test.still', label: 'Enemies still', widget: { kind: 'toggle' }, default: false },
+  { id: 'test.unseen', label: 'Ignore me', widget: { kind: 'toggle' }, default: false } ] }
+// game
+setTest(values) { cheats.safe = values['test.safe'] === true; cheats.still = values['test.still'] === true; }
+```
+
+- `test.safe`: the player takes hits but does not lose. `test.still`: enemies neither move nor attack; they can be hit.
+  `test.unseen`: enemies act as if the player were not there. Declare only what the game does.
+- `setTest` gets every value each time, before the fight starts or while it runs. Change nothing else in it: the fight goes
+  on.
+- A test changes nothing in the story: no unlocks, no quest steps, no records. The SDK takes a snapshot before the first
+  fight. When the arena closes it calls `editorArena({ phase: 'close' })`, gives `setTest` the defaults, and then calls
+  `restore`.
+- The one card of a Test button comes with the position `[0, 0, 0]`, which means no place: put it where a fight starts.
+- "Clear all" sends `edit` with an empty layout, or `play` with one while the fight runs.
+- Report how a fight ends with `attemptStart('arena')` and `attemptEnd('arena', 'complete' | 'fail')` of `createAnalytics`, so
+  the chat can tell how often the person lost.
+
 ### Opening saved scenes
 
 Implement `GameInstance.loadScene(head, fields)` to open a saved scene (`head` is `{ rev, doc }`) from the editor's scene
