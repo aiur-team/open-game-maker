@@ -274,7 +274,15 @@ class Player {
   }
 }
 
-async function open(item: InputCase, server: { url: string }, browser: Browser, reader: Page, plan: InputPlan) {
+type Health = { crashed: boolean };
+async function open(
+  item: InputCase,
+  server: { url: string },
+  browser: Browser,
+  reader: Page,
+  plan: InputPlan,
+  health: Health,
+) {
   const { title } = buildJson('manifest.json') as { title?: string };
   const { page, context } = await openShell(browser, {
     game: { dist },
@@ -287,6 +295,7 @@ async function open(item: InputCase, server: { url: string }, browser: Browser, 
     height: item.height,
     desktop: item.way !== 'touch',
     onPage: async (opened) => {
+      opened.on('crash', () => (health.crashed = true));
       if (item.way === 'controller') await opened.addInitScript(exposeStandardPad, { buttons: [], axes: [] });
     },
   });
@@ -301,11 +310,16 @@ async function open(item: InputCase, server: { url: string }, browser: Browser, 
   return { context, player: new Player(item, plan, page, reader, new InputHand(item.way, page, plan, touch)) };
 }
 
-async function playCase(item: InputCase, server: { url: string }, reader: Page, plan: InputPlan): Promise<InputResult> {
+async function playCase(item: InputCase, server: { url: string }, plan: InputPlan): Promise<InputResult> {
   const browser = item.browser === 'webkit' ? await launchWebkit() : await launch(software, true);
   const said: string[] = [];
+  const health: Health = { crashed: false };
+  const lost = () => (health.crashed = true);
+  browser.on('disconnected', lost);
   try {
-    const { context, player } = await open(item, server, browser, reader, plan);
+    /* A page of the same browser reads the pictures: a second browser beside WebKit has crashed it here. */
+    const reader = await (await browser.newContext()).newPage();
+    const { context, player } = await open(item, server, browser, reader, plan, health);
     await player.still('title');
     const took = await player.start();
     said.push(plan.tap!.length ? `started with ${item.way}` : 'starts by itself');
@@ -315,23 +329,31 @@ async function playCase(item: InputCase, server: { url: string }, reader: Page, 
     await player.still('played');
     await context.close();
     if (took > STARTED_MS) {
-      const idle = await open(item, server, browser, reader, plan);
+      const idle = await open(item, server, browser, reader, plan, health);
       if (!(await idle.player.waitsForPress(took)))
         throw new GameFault('the title goes on by itself, so the press proved nothing');
       await idle.context.close();
     }
     if (item.way === 'touch')
       for (const path of plan.text) {
-        const other = await open(item, server, browser, reader, plan);
+        const other = await open(item, server, browser, reader, plan, health);
         for (const step of path) await other.player.take(step);
         await other.context.close();
         said.push(`typed at ${path[0]}`);
       }
+    if (health.crashed || (await pageExceededMemory(browser))) throw new Error('the browser crashed');
     return { id: item.id, verdict: 'pass', reason: said.join('; ') };
   } catch (error) {
+    /* A tab that dies in the middle of a step looks like a button that does nothing. Its own event can come just after. */
+    await new Promise((settle) => setTimeout(settle, 1_000));
     const memory = await pageExceededMemory(browser);
-    const reason = memory ? 'the page used more than its memory limit' : (error as Error).message.split('\n')[0]!;
-    if (error instanceof GameFault && !memory) {
+    const crashed = health.crashed || memory;
+    const reason = memory
+      ? 'the page used more than its memory limit'
+      : health.crashed
+        ? 'the browser crashed'
+        : (error as Error).message.split('\n')[0]!;
+    if (error instanceof GameFault && !crashed) {
       const page = browser.contexts().at(-1)?.pages()[0];
       await page
         ?.screenshot({ path: resolve(out!, `${item.id}-failed.png`), scale: 'css', timeout: screenshotTimeout })
@@ -341,6 +363,7 @@ async function playCase(item: InputCase, server: { url: string }, reader: Page, 
     const load = `load ${loadavg()[0]!.toFixed(0)}`;
     return { id: item.id, verdict: 'inconclusive', reason: `could not play (${load}): ${reason}` };
   } finally {
+    browser.off('disconnected', lost);
     await browser.close();
   }
 }
@@ -360,21 +383,18 @@ const keep = () => writeFileSync(resolve(out, INPUT_CHECK_RESULT), JSON.stringif
 keep();
 if (plan.tap) {
   const server = await serveStatic(web);
-  const readerBrowser = await launch(true);
   try {
-    const reader = await (await readerBrowser.newContext()).newPage();
     for (const item of INPUT_CASES) {
       if (only && !only.includes(item.id)) continue;
       const started = Date.now();
-      let result = await playCase(item, server, reader, plan);
+      let result = await playCase(item, server, plan);
       /* A stalled GPU or a busy host says nothing about the game: once more. */
-      if (result.verdict === 'inconclusive') result = await playCase(item, server, reader, plan);
+      if (result.verdict === 'inconclusive') result = await playCase(item, server, plan);
       results.push(result);
       console.error(`${item.id} ${result.verdict} in ${Math.round((Date.now() - started) / 1000)} s: ${result.reason}`);
       keep();
     }
   } finally {
-    await readerBrowser.close();
     await server.close();
   }
 } else {
