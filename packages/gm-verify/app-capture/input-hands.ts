@@ -321,13 +321,16 @@ export class InputHand {
     return this.page.locator(`${TEXT_BOX}, ${PAUSED}`).first().isVisible();
   }
 
+  /** Closes the app's own text box or menu; false when neither was open. */
+  async uncover(): Promise<boolean> {
+    if (!(await this.covered())) return false;
+    await this.page.keyboard.press('Escape');
+    return true;
+  }
+
   /** Presses that may close what one of play opened: a way back, the same control again, or a confirmation. */
   closers(opened: string): (() => Promise<boolean>)[] {
-    const app = async () => {
-      if (!(await this.covered())) return false;
-      await this.page.keyboard.press('Escape');
-      return true;
-    };
+    const app = () => this.uncover();
     if (this.way === 'keyboard') {
       const inputs = this.#keys();
       const same = inputs.filter(({ name }) => name === opened);

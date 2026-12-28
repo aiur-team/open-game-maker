@@ -160,6 +160,8 @@ class Player {
       await bridgeReady(this.page);
       await waitForGameShown(this.page, LOAD_MS);
       await this.page.waitForTimeout(TITLE_MS);
+      /* The app opens a reloaded game paused. */
+      if (await this.hand.uncover()) await this.page.waitForTimeout(TITLE_MS);
     }
     const { first, rest } = this.#steps();
     const steps = [...first, ...rest];
