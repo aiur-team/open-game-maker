@@ -34,6 +34,7 @@ const studioLoops = [
   'api/published-design/store',
   'api/promotions/cards',
   'api/promotions/listing',
+  'api/promotions/players',
   'api/voice/briefing-push',
   // Started by the setup of route contexts that roles.ts mounts in studio only.
   'api/build-chat/progress-poller',
