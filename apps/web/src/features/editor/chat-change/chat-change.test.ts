@@ -166,6 +166,26 @@ it('moves along what the game ties to it, and says so', async () => {
   expect(store.getState().doc.globals).toEqual({ 'foe.most': 5 });
 });
 
+it('offers no Undo that would push a tied setting, which stayed then and was moved since', async () => {
+  const pair = [
+    { ...control('low', 'Low', { kind: 'slider', min: 0, max: 5, step: 1 }, 1), below: { control: 'high', by: 1 } },
+    control('high', 'High', { kind: 'slider', min: 0, max: 5, step: 1 }, 2),
+  ] as ControlDecl[];
+  const { store } = designServer(shipped);
+  const editor = { controls: pair, sessionStore: store };
+  const changed = (await applyChange(editor, [
+    { control: 'low', label: 'Low', from: 1, to: 0 },
+    { control: 'high', label: 'High', from: 2, to: 2 },
+  ]))!;
+  const doc = () => store.getState().doc;
+  await store
+    .getState()
+    .submit(createIntent(doc(), [{ op: 'set', control: 'high', targets: 'global', value: 1 }], 'High'));
+  expect(canUndo(editor, changed)).toBe(false);
+  await undoChange(editor, changed);
+  expect(doc().globals).toEqual({ low: 0, high: 1 });
+});
+
 const kinds = [
   { id: 'scout', label: 'Scout', group: 'enemy' },
   { id: 'chief', label: 'Chief', group: 'enemy' },

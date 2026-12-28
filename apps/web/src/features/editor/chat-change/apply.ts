@@ -96,7 +96,8 @@ export function canUndo(editor: ChangeEditor, values: readonly ChangedValue[]): 
   if (values.some(({ control }) => !findSetting(controls, control))) return false;
   const step = stepOf(editor, values);
   if (!step && values.some(({ from }) => isMixed(from))) return false;
-  const own = values.map(({ control }) => findSetting(controls, control)!.control.id);
+  const moved = values.filter(({ from, to }) => from !== to);
+  const own = moved.map(({ control }) => findSetting(controls, control)!.control.id);
   const written = step?.entry.commands.map((command) => (command.op === 'invoke' ? '' : command.control)) ?? [];
   const touched = movedAlong(controls, sessionStore.getState().doc, reversed(values));
   return Object.keys(touched).every((id) => own.includes(id) || written.includes(id));
