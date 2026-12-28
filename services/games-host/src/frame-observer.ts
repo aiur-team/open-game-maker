@@ -6,7 +6,7 @@ export const FRAME_OBSERVER_FILE = '__ogm_frame_observer_v2.js';
 export const FRAME_OBSERVER = `(() => {
   window.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch') window.parent.postMessage({ type: 'ogm.frame.touch.v1' }, '*');
-    else if (event.pointerType === 'mouse' || event.pointerType === 'pen') window.parent.postMessage({ type: 'ogm.frame.other.v1' }, '*');
+    else if (event.pointerType === 'mouse' || event.pointerType === 'pen') window.parent.postMessage({ type: 'ogm.frame.other.v1', mouse: true }, '*');
   }, { capture: true, passive: true });
   window.addEventListener('keydown', (event) => {
     if (!event.repeat) window.parent.postMessage({ type: 'ogm.frame.other.v1' }, '*');
