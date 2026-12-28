@@ -27,7 +27,7 @@ import { exposeStandardPad } from '../src/qa/standard-pad';
 import { serveStatic } from '../src/server';
 import { sampleGrid } from './game-grid';
 import { waitForGameShown } from './game-shown';
-import { InputHand, setOnScreen, shownControls, webkitTouch } from './input-hands';
+import { InputHand, setOnScreen, setOutsidePlay, shownControls, watchControlSet, webkitTouch } from './input-hands';
 import { openShell } from './open-shell';
 
 const LOAD_MS = 180_000;
@@ -61,7 +61,13 @@ const TRIES = 3;
 
 const [out, planJson] = process.argv.slice(2);
 if (!out || !planJson) throw new Error('missing input check arguments');
-const { dist, software, only } = JSON.parse(planJson) as { dist: string; software: boolean; only?: string[] };
+/** A big game loads its world only now, for minutes on a slow host. A test of a menu that never ends waits less. */
+const {
+  dist,
+  software,
+  only,
+  reachMs = 5 * 60_000,
+} = JSON.parse(planJson) as { dist: string; software: boolean; only?: string[]; reachMs?: number };
 const buildJson = (name: string): unknown => JSON.parse(readFileSync(resolve(dist, name), 'utf8'));
 const web = fileURLToPath(new URL('./web/', import.meta.url));
 const screenshotTimeout = software ? 30_000 : 15_000;
@@ -191,6 +197,18 @@ class Player {
     );
   }
 
+  /** A new game often asks for a difficulty or a name first; moving a highlight there is not playing. */
+  async reachesPlay(): Promise<void> {
+    let menu: string | undefined;
+    for (const end = Date.now() + reachMs; Date.now() < end; await this.page.waitForTimeout(500)) {
+      menu = await setOutsidePlay(this.page);
+      if (!menu) return;
+    }
+    throw new GameFault(
+      `the declared way ends on a screen with the "${menu}" controls, not in play: go on in start.then`,
+    );
+  }
+
   async controlsShown(): Promise<string> {
     let shown: string[] = [];
     for (const end = Date.now() + CONTROLS_MS; Date.now() < end; await this.page.waitForTimeout(500)) {
@@ -200,7 +218,7 @@ class Player {
     }
     throw new GameFault(
       shown.length
-        ? `on-screen controls are missing: only ${shown.join(', ')} of any declared set`
+        ? `on-screen controls are missing: only ${shown.join(', ')} of the gameplay set`
         : 'no on-screen controls after the start',
     );
   }
@@ -297,6 +315,7 @@ async function open(
     width: item.width,
     height: item.height,
     desktop: item.way !== 'touch',
+    initScript: watchControlSet,
     onPage: async (opened) => {
       opened.on('crash', () => (health.crashed = true));
       if (item.way === 'controller') await opened.addInitScript(exposeStandardPad, { buttons: [], axes: [] });
@@ -333,6 +352,7 @@ async function playCase(item: InputCase, server: { url: string }, plan: InputPla
     await player.still('title');
     const took = await player.start();
     said.push(plan.tap!.length ? `started with ${item.way}` : 'starts by itself');
+    await player.reachesPlay();
     if (item.way === 'touch') said.push(`controls: ${await player.controlsShown()}`);
     /* A mouse only has to start the game: whoever has one also has the keys, which are played on their own. */
     if (item.way !== 'mouse') said.push(`${await player.play()} changed the game`);
