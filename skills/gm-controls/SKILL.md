@@ -53,6 +53,19 @@ A top-down adventure: walk, strike, dodge, use; a title menu, a bag, a map, a re
   `menu` = D-pad, confirm bottom, back right, because the bag is a grid of 40 items and a stick overshoots. Two layouts;
   the title's colour arrows are the game's own, tapped directly.
 
+### Menus played with the mouse
+
+Where every part of a menu can be clicked, a computer needs no on-screen controls, and a click must not bring them up.
+Show `none` there, or a set that draws nothing and keeps the controller's buttons:
+`{ "layout": "tap", "buttons": [], "padButtons": ["confirm", "map", "back"] }`. It is no further layout, and
+`gm check controls` leaves it out.
+
+- `padButtons` fill the controller's buttons in the order bottom, left, right, top, so back stands third to stay on the
+  right. An imported game can bind them by name instead (`input.gamepad`).
+- The set maps no stick. If a controller moves through the menu with the stick action, keep the `menu` set.
+- A set holds for every device, so the game picks this one only while the player uses a mouse. Touch players get the home
+  or `menu` layout as before.
+
 ## Buttons: the standard diamond
 
 The right side is the diamond (`buttonLayout: "diamond"`): one button each at the bottom, right, left and top. Always
