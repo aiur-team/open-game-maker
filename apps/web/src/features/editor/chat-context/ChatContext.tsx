@@ -80,8 +80,12 @@ function chipsOf(
     });
   }
   /* A setting that differs and was just set is one change, and so is one that was set and undone again and again. */
-  const steps = recent.filter(({ control }) => !changed.some((by) => by.control === control));
-  const count = changed.length + new Set(steps.map((step) => step.control ?? step.id ?? step)).size;
+  const steps = recent.filter(
+    ({ control, id, kind }) =>
+      !changed.some((by) => by.control === control && (by.target === undefined || [id, kind].includes(by.target))),
+  );
+  const places = steps.map((step) => (step.control ? `${step.control} ${step.id ?? step.kind}` : (step.id ?? step)));
+  const count = changed.length + new Set(places).size;
   if (count) {
     const latest = [...(source.shell.editor.session.steps ?? []), ...source.sceneSteps].map(({ at }) => at);
     chips.push({

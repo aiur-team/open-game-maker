@@ -230,6 +230,22 @@ describe('settings', () => {
     expect(chips()).toEqual(['1 change']);
   });
 
+  it('counts the same setting of two things as two', async () => {
+    const own = [{ ...controls[0]!, scope: 'instance' }] as ControlDecl[];
+    const thing = (id: string) => ({ id, prefab: 'goblin', level: 'main', origin: 'build' as const, props: {} });
+    const doc: DesignDoc = { ...shipped, entities: { e_a: thing('e_a'), e_b: thing('e_b') } };
+    const { store } = designServer(doc);
+    for (const target of ['e_a', 'e_b']) {
+      const { doc: now, submit } = store.getState();
+      await submit(createIntent(now, [{ op: 'set', control: speed, targets: [target], value: 40 }], 'Change'));
+      if (target === 'e_b') await store.getState().undo();
+    }
+    const editor = openEditor({ slots, chatKey, defaults: doc, manifest: { controls: own } as never });
+    act(() => editor.sessionStore.setState(store.getState()));
+    expect(sent().changed).toHaveLength(1);
+    expect(chips()).toEqual(['2 changes']);
+  });
+
   // An old change is no answer to "undo what I just did".
   it('forgets a step after two minutes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
