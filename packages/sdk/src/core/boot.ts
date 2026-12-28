@@ -7,8 +7,7 @@ import { openGameBridge } from '@ogm/iframe-bridge';
 import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { createArenaSession } from './arena-session.js';
-import { readEditor } from './editor-declarations.js';
-import { editorSupport } from './editor-support.js';
+import { editorSupport, olderFlags } from './editor-support.js';
 import { createEditorTools } from './editor-tools.js';
 import { captureGameSave } from './capture-game-save.js';
 import { createDesignApply } from './design-apply.js';
@@ -22,8 +21,8 @@ import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
 import { createLooks } from '../looks/index.js';
 import { looksKinds } from '../looks/design.js';
-import { loadEditorScene, sceneSupport } from './scene-load.js';
-import { createEditorPointing, pointingSupport } from './editor-pointing.js';
+import { loadEditorScene } from './scene-load.js';
+import { createEditorPointing } from './editor-pointing.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -236,7 +235,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     const holdAllPlayers = arena.inputHeld || host.textEntryActive || runtime.clock.isEditHeld;
     runtime.setLocalInputHeld(reportInputHeld || holdAllPlayers, holdAllPlayers);
   };
-  const tests = createTestValues(readEditor(module.manifest).test);
+  const tests = createTestValues(module.manifest);
   const arena = createArenaSession<D, S>({
     tests,
     getManifest: () => module.manifest,
@@ -473,8 +472,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       firstFrameSignal: true,
       ...(!isMini ? { reportCaptureAsync: canCaptureFrames, reportStillMaxMs: REPORT_STILL_MAX_MS } : {}),
       manualAutoSave: true,
-      ...sceneSupport(instance),
-      ...pointingSupport(instance),
+      ...olderFlags(instance),
       editor: editorSupport({ manifest: module.manifest, instance, ownLoop: options.ownLoop === true }),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });

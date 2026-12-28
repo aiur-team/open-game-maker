@@ -1,5 +1,14 @@
 import type { GameInstance, GameManifest } from '@ogm/contracts/game';
 
+import { pointingSupport } from './editor-pointing.js';
+import { sceneSupport } from './scene-load.js';
+
+/** The flags of `ready` that apps before `ready.editor` read. They go with the last build without that list. */
+export const olderFlags = <D, S>(instance: GameInstance<D, S>) => ({
+  ...sceneSupport(instance),
+  ...pointingSupport(instance),
+});
+
 /** What the SDK sees of a build, to say what the editor can do with it. */
 type Build<D, S> = { manifest: Pick<GameManifest, 'capabilities'>; instance: GameInstance<D, S>; ownLoop: boolean };
 

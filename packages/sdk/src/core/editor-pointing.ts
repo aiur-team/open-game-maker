@@ -7,7 +7,7 @@ import { createScreenTracker, projectPoint } from './screen-tracker.js';
 
 type Pointing = Extract<HostToGame, { t: 'editor.project' | 'editor.track' | 'editor.hold' }>;
 
-/** The flags of `ready` that apps before `ready.editor` read. They go with the last build without that list. */
+/** Where the editor may point at the game. */
 export const pointingSupport = <D, S>(instance: GameInstance<D, S>) => ({
   ...(instance.worldToScreen ? { screenTracking: true } : {}),
   ...(instance.drawHeld ? { heldDrawing: true } : {}),
