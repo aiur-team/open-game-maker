@@ -4,6 +4,7 @@ import type { AdminAllowedUser, AllowListRole } from '../src/routes/admin/types'
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { artifactShot } from './support/artifact-shot';
 import { taskCommandId, taskItem } from './support/task-fixtures';
+import { GAMES_PAGE } from './support/games-page';
 
 const ids = {
   game: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f',
@@ -57,7 +58,7 @@ test('redirects a non-admin session out of the admin surface', async ({ page }) 
   await installAuthRoutes(page, { signedIn: true });
   await installAdminRoutes(page, 'none');
   await page.goto('/admin');
-  await expect(page).toHaveURL(/\/all$/);
+  await expect(page).toHaveURL(GAMES_PAGE);
 });
 
 test('shows a responsive build timeline and the complete activity set', async ({ page }) => {
