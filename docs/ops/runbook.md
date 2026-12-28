@@ -1325,8 +1325,13 @@ changes. A card can only stand in a scene when the game's checkout has its asset
 It walks four sizes: phone, phone sideways, iPad (1180x820) and desktop. After placing a card with a tap it moves the
 thing by dragging it, takes that back with Undo, and drags another card in. The first three sizes do this with a real
 finger, desktop with the mouse. The report has these rows for each place with cards: "drag the placed thing" (on a map
-"piece"), "Undo puts the dragged thing back" and "drag a card in". Test switches (#4437), the lock (#4440), settings
-while playing (#4435) and pausing the game (#4441) are "not covered" until the editor has them and the check a step.
+"piece"), "Undo puts the dragged thing back" and "drag a card in". The lock
+(#4440) is "not covered" until the editor has it and the check a step.
+
+Last comes the place "Play" (`--only Play`). With a card in the arena it turns a test switch on and reads it back from the
+fight, opens the settings while playing, changes one in the running game and takes it back with Discard, then pauses,
+makes one step and slows the game down. While it is paused, what the game says about itself must not change, and after
+Edit it runs at full speed. A game without an arena, test switches or `editor.play` has these rows as "not covered".
 
 The game must open in the new editor by itself: the check sets no preview switch. A failure is the editor's or the
 check's to fix. What a game's manifest or the editor is known to lack is "not covered"

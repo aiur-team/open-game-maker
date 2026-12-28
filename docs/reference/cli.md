@@ -314,7 +314,8 @@ screen next to its approved board. It exits 1 when a step fails. A step it could
 reason, never as passed. A card goes on the first spot of the stage that the editor accepts; when it refuses them all, the
 step fails. Where a category has map scenes, the card goes on a draft scene of the check's own, which it saves, undoes,
 empties with Trash and plays. A new scene gets some floor before Try it. It also drags the placed thing and drags a card in, with a finger on touch
-sizes and the mouse on desktop. Its write guard stops paid jobs and publishing; only `--send-chat` sends a message.
+sizes and the mouse on desktop. At the end
+it uses a test switch, changes a setting while playing, and pauses, steps and slows the game (`--only Play`). Its write guard stops paid jobs and publishing; only `--send-chat` sends a message.
 `--size`, `--only "Sound > Music"` and `--wait <seconds>` narrow a run. `report.md`, `editor.json`, the stills and the
 board sheets go to `assets-local/review/app/editor/<run>`. See the [editor runbook](../ops/runbook.md#check-the-whole-editor-on-the-preview).
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a

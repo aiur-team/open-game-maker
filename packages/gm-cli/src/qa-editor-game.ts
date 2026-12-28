@@ -69,7 +69,7 @@ function gameFrame(page: Page, gameId: string): Frame | undefined {
 }
 const pathOf = (url: string) => (URL.canParse(url) ? new URL(url).pathname : '');
 
-type Ready = { manifest?: unknown; sceneFields?: boolean };
+type Ready = { manifest?: unknown; sceneFields?: boolean; editor?: string[] };
 
 /** The running game, asked in its own page. */
 export function gameSide(page: Page, gameId: string) {
@@ -83,6 +83,11 @@ export function gameSide(page: Page, gameId: string) {
     run: () =>
       gameFrame(page, gameId)
         ?.evaluate(() => Reflect.get(window, '__gmEditorRun') as string)
+        .catch(() => undefined),
+    /** What the game says about where it stands, if it says anything. */
+    text: () =>
+      gameFrame(page, gameId)
+        ?.evaluate(() => (Reflect.get(window, 'render_game_to_text') as (() => string) | undefined)?.())
         .catch(() => undefined),
     /** What the game said about itself when it started. */
     ready: async () => find(await messages(), 'ready')?.payload as Ready | undefined,
@@ -138,7 +143,16 @@ export function notRestored(log: readonly GameMessage[], command: SetCommand, be
   return doc === undefined || same(old, now) ? undefined : `the game still has ${JSON.stringify(now).slice(0, 80)}`;
 }
 
-type Arena = { phase: string; layout: { enemy: string; position?: number[]; data?: Record<string, unknown> }[] };
+type Arena = {
+  phase: string;
+  layout: { enemy: string; position?: number[]; data?: Record<string, unknown> }[];
+  test?: Record<string, unknown>;
+};
+
+/** How fast the game was last told to run. */
+export const editorTime = (log: readonly GameMessage[], from = 0) =>
+  last(log.slice(from), ({ way, t }) => way === 'in' && t === 'editor.time')?.payload as
+    { rate: number; step?: number } | undefined;
 
 /** The fight the game was last asked to play or lay out, unless it refused. */
 export function gameArena(log: readonly GameMessage[], from = 0): { arena?: Arena; refused?: string } {
