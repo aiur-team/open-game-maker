@@ -29,7 +29,7 @@ import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './r
 import { SeededRng } from './rng.js';
 import { GM_PAUSED_FLAG, GM_PAUSE_EVENT } from '../audio/unlock.js';
 import { deliverMenuFrame, setMenuControlInputs } from '../menu/host-frames.js';
-import { createNetController } from '../net/index.js';
+import { createNetController } from '../net/engine-owned.js';
 import { createSaveMachine, type SaveMachine } from '../saves/machine.js';
 import {
   captureSaveThumbnail,

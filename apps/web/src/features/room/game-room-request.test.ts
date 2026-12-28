@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../../lib/api/client';
 import { notifyState } from '../../lib/notify/slice';
-import { handleGameRoomRequest } from './game-room-request';
+import { frameRoomFacts, handleGameRoomRequest } from './game-room-request';
 
 vi.mock('../../lib/api/client', async (original) => ({
   ...(await original<typeof import('../../lib/api/client')>()),
@@ -171,4 +171,16 @@ it('opens the invite page of a room on another build, which loads that build', a
   mockApi.mockRejectedValueOnce(new ApiError(410, { error: 'invite_gone' }));
   await handleGameRoomRequest(message('net.room.join', { requestId: 'seven', invite: '12bc34' }), options);
   expect(open).toHaveBeenCalledOnce();
+});
+
+// Without this the room stops the match for everybody while one player's connection is broken.
+it('asks for a room that goes on without a missing player when the game says so', async () => {
+  const net = { authority: 'host', whenPlayerAway: 'play-on' } as const;
+  mockApi.mockResolvedValueOnce(room).mockResolvedValueOnce({ url: 'https://example.org/join/1' });
+  await handleGameRoomRequest(message('net.room.create', { requestId: 'on', maxPlayers: 4 }), {
+    ...{ gameId: 'game', branchId: 'main', buildId: 'build', send: vi.fn(), activate: vi.fn(), leave },
+    ...frameRoomFacts({ net }),
+  });
+  expect(mockApi.mock.calls[0]![1]?.json).toMatchObject({ mode: 'host', pauseOnDisconnect: false });
+  expect(frameRoomFacts({ net: { authority: 'per-seat' } })).not.toHaveProperty('pauseOnDisconnect');
 });

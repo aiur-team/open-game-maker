@@ -17,6 +17,7 @@ type InviteButtonProps = {
   maxPlayers?: number;
   authorityMode?: AuthorityMode;
   minPlayers?: number;
+  pauseOnDisconnect?: boolean;
   onRoomCreated?: RoomCreated;
   identityScope?: string;
   pendingRoom?: RefObject<PendingRoomInvite | undefined>;
@@ -31,6 +32,7 @@ export function InviteButton({
   maxPlayers = 4,
   authorityMode,
   minPlayers,
+  pauseOnDisconnect,
   onRoomCreated,
   identityScope,
   pendingRoom,
@@ -48,6 +50,7 @@ export function InviteButton({
         buildId,
         maxPlayers,
         minPlayers,
+        pauseOnDisconnect,
         authorityMode,
         initialPhase,
         roomId,
@@ -93,6 +96,7 @@ export function InviteButton({
         maxPlayers,
         authorityMode,
         minPlayers,
+        pauseOnDisconnect,
         initialPhase,
         roomId,
         scope: token.scope,

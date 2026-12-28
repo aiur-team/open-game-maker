@@ -91,6 +91,8 @@ export interface ExternalGameAdapter<D = EmptyDesign> {
   editor?: ExternalGameEditor<D>;
   settings?(settings: PlayerSettings): void;
   viewport?(viewport: Viewport): void;
+  /** The engine plays a match over the room's messages itself. Only then may the manifest declare `net`. */
+  carriesMatch?: boolean;
   /** JSON-safe simulation state with a monotonic simulation tick, sampled only in test builds. */
   state?(): { tick: number; [key: string]: unknown };
   /** Save-compatible synchronous test state for an engine with a legacy save format. */
