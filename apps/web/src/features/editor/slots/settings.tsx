@@ -31,7 +31,7 @@ export default function Settings({ category }: { category: EditorCategory }) {
       {layouts.open === 'save' ? <LayoutName onClose={close} /> : null}
       <PlayAnswerRow />
       {showsTests(category, arena?.tests) ? <TestRows /> : null}
-      <SettingsList controls={category.settings?.controls ?? []} actions={category.settings?.actions}>
+      <SettingsList id={`${category.id}/settings`} {...(category.settings ?? { controls: [] })}>
         {category.canvas === 'arena' ? (
           <>
             <ResetAndClear />

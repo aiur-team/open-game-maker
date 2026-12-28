@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { arenaGame, card, cell, creator, middle, openArena, type Point } from './support/editor-arena';
+import { arenaGame, card, cell, creator, middle, mode, openArena, type Point } from './support/editor-arena';
 
 /* A game that declares it draws the held thing gets it while a card is dragged (#3772). */
 
@@ -78,3 +78,53 @@ for (const way of ['Escape', 'a second finger', 'leaving the canvas'] as const) 
     if (way === 'leaving the canvas') await hand.up();
   });
 }
+
+const refused = (page: Page) => page.locator('.ev-canvas .selring[data-refused]');
+/** The game with a Brute in its arena, taken by the hand. */
+async function take(page: Page, touch: boolean, drawsHeld: boolean) {
+  await openArena(page, {}, { drawsHeld });
+  const hand = await creator(page, touch);
+  await card(page, 'Goblin Brute').click();
+  await hand.tap(await cell(page, 3, 4));
+  await expect.poll(() => arenaGame(page)).toMatchObject({ arena: [{ position: [3, 0, 4] }] });
+  await expect(page.locator('.ev-canvas .selring')).toHaveCount(1);
+  await hand.down(await cell(page, 3, 4));
+  await hand.move(await cell(page, 4, 4));
+  await hand.move(await cell(page, 5, 4));
+  return hand;
+}
+const brute = async (page: Page) => (await arenaGame(page)).arena?.[0]?.position;
+
+for (const drawsHeld of [true, false])
+  test(`a moved thing has a red ring over a wall, in a game that ${drawsHeld ? 'draws it' : 'cannot draw it'}`, async ({
+    page,
+  }, { project }) => {
+    const hand = await take(page, project.name === 'phone', drawsHeld);
+    if (drawsHeld)
+      await expect.poll(() => holding(page)).toMatchObject({ prefab: 'brute', state: 'over', position: [5, 0, 4] });
+    await expect(refused(page)).toHaveCount(0);
+    await hand.move(await cell(page, 5, 1));
+    await expect(refused(page)).toHaveCount(1);
+    await hand.up();
+    await expect(refused(page)).toHaveCount(0);
+    expect(await holding(page)).toBeUndefined();
+    expect(await brute(page)).toEqual([3, 0, 4]);
+
+    await hand.drag(await cell(page, 3, 4), await cell(page, 5, 4));
+    await expect.poll(() => brute(page)).toEqual([5, 0, 4]);
+    expect(await holding(page)).toBeUndefined();
+    expect((await arenaGame(page)).heldStates.at(-1)).toBe(drawsHeld ? 'dropped' : undefined);
+  });
+
+for (const way of ['Escape', 'Play', 'a lost window'] as const)
+  test(`${way} leaves no picture of a moved thing in the game`, async ({ page }, { project }) => {
+    await take(page, project.name === 'phone', true);
+    await expect.poll(() => holding(page)).toMatchObject({ state: 'over' });
+    if (way === 'Escape') await page.keyboard.press('Escape');
+    else if (way === 'Play') await mode(page, 'Play').evaluate((button: HTMLElement) => button.click());
+    else await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect.poll(() => holding(page)).toBeUndefined();
+    expect((await arenaGame(page)).heldStates.at(-1)).toBe('cancelled');
+    /* The things of this game walk while it plays. */
+    if (way !== 'Play') expect(await brute(page)).toEqual([3, 0, 4]);
+  });
