@@ -42,6 +42,8 @@ export type TaskFacts = {
 // Implementations must use a ticketless, budget-fenced transport. Use turnId as the idempotency key and order turns
 // per threadKey. Don't use Aiur's current plain or private-held starts: both file a backing issue.
 export interface GameConversationAdapter {
+  /** This person has the editor's chat open, and may write soon. It is said again while that is so. */
+  expect?(userId: string): void;
   answer(input: {
     threadKey: string;
     turnId: string;

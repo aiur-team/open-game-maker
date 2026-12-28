@@ -275,14 +275,19 @@ export class InputHand {
   }
 
   /** The controls to try in play, one after the other; each says whether it was there to press. */
-  tries(): { name: string; press: () => Promise<boolean> }[] {
+  /** A press takes at least as long as it is given. */
+  tries(): { name: string; press: (atLeast?: number) => Promise<boolean> }[] {
+    const hold = (atLeast = 0) => Math.max(HOLD_MS, atLeast);
     if (this.way === 'controller')
       return [
         ...Object.entries(PAD_AXES).map(([name, axes]) => ({
           name,
-          press: () => this.pad([], axes, HOLD_MS).then(() => true),
+          press: (atLeast?: number) => this.pad([], axes, hold(atLeast)).then(() => true),
         })),
-        ...PAD_TRIES.map((button) => ({ name: button, press: () => this.pad([button]).then(() => true) })),
+        ...PAD_TRIES.map((button) => ({
+          name: button,
+          press: (atLeast?: number) => this.pad([button], [], hold(atLeast)).then(() => true),
+        })),
       ];
     const inputs: ReachInput[] =
       this.way === 'touch'
@@ -293,9 +298,10 @@ export class InputHand {
       .filter(({ name }) => !/^(back|cancel|menu|pause|quit|exit)\b/iu.test(name))
       .map(({ name, move }) => ({
         name,
-        press: async () => {
-          if (move.kind === 'key') await this.page.keyboard.press(move.key, { delay: HOLD_MS });
-          else if (move.kind !== 'tap') return (await touchControl(this.page, this.touch!, move, HOLD_MS)) !== null;
+        press: async (atLeast?: number) => {
+          if (move.kind === 'key') await this.page.keyboard.press(move.key, { delay: hold(atLeast) });
+          else if (move.kind !== 'tap')
+            return (await touchControl(this.page, this.touch!, move, hold(atLeast))) !== null;
           return true;
         },
       }));

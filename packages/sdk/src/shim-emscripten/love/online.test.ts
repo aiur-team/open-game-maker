@@ -22,14 +22,15 @@ function setup() {
   const files: string[] = [];
   const send = vi.fn();
   const leave = vi.fn();
-  const online = createLoveOnline(send, leave);
+  const invite = vi.fn();
+  const online = createLoveOnline(send, leave, invite);
   online.ready({ FS: { writeFile: (_path: string, text: string) => files.push(text) } });
   const received = () => {
     files.length = 0;
     online.request('receive');
     return files[0];
   };
-  return { online, send, leave, received };
+  return { online, send, leave, invite, received };
 }
 
 it('says nothing outside a room and sends nothing there', () => {
@@ -38,6 +39,12 @@ it('says nothing outside a room and sends nothing there', () => {
   online.request('send,*,hello');
   online.request('finish');
   expect(send).not.toHaveBeenCalled();
+});
+
+it('opens the page with the invitation, which a player needs before there is a room', () => {
+  const { online, invite } = setup();
+  online.request('invite');
+  expect(invite).toHaveBeenCalledOnce();
 });
 
 // A game that still counts a player who is gone would wait for him, or leave his place empty.

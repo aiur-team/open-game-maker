@@ -138,7 +138,7 @@ it('passes a game that starts and plays every way', async () => {
   expect(played).toEqual(['declared', ...playable.map(({ id }) => id)]);
   /* A browser that is not there leaves its cases open: never a fail of the game, and never a pass. */
   expect(inputVerdict(results)).toBe(hasWebkit ? 'pass' : 'inconclusive');
-}, 900_000);
+}, 1_500_000);
 
 /* The game that was released: its author tried a mouse and keys in its own page and every one of those tests passed. */
 it('fails a game whose New Game button takes no tap and no click', async () => {

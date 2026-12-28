@@ -25,7 +25,7 @@ export function useLoadingMenu({
   room?: Pick<RoomSessionSnapshot, 'matchPause' | 'matchAway'>;
   frame?: Pick<GameFrameController, 'focusGame'>;
 }) {
-  const { open, setOpen, setHostsPlayMenu } = useGameMenu();
+  const { open, askedPage, setOpen, setHostsPlayMenu } = useGameMenu();
   const [page, setPage] = useState<LoadingMenuPage>('pause');
   // A menu that was open before the game ran stays, so nothing moves under a finger when the game is ready. Its next
   // root or More page is the running game's own, which has all the rows.
@@ -39,6 +39,9 @@ export function useLoadingMenu({
     else if (!running) setKept(true);
     if (!open) setRunningPage(undefined);
   }, [open, running, handsOver]);
+  useLayoutEffect(() => {
+    if (open) setRunningPage(askedPage);
+  }, [open, askedPage]);
   const turnTo = (next: LoadingMenuPage) => {
     if (!running || (next !== 'pause' && next !== 'more')) return setPage(next);
     setRunningPage(next === 'more' ? next : undefined);

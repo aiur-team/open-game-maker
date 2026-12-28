@@ -108,7 +108,10 @@ first screen that uses them.
   reload, also after the person leaves the editor: `save.capture` then answers "a test run is not saved". A screen that
   sets one there, or uses `editor.start`, reloads the game when the person leaves the editor.
 - **Time.** Rates are 0, 0.25, 0.5 and 1; at 0, `step` runs up to 60 fixed steps. It sits beside a pause and the edit hold
-  and releases neither. Effects on wall time multiply by `runtime.timeRate`. A game whose engine runs by itself boots with
+  and releases neither. The dt a frame is drawn with
+  slows too and is 0 at rate 0; a step draws once. Effects on wall time multiply by `runtime.timeRate`. Every play from the
+  editor starts at 1, and the app offers the speeds in a play alone whose build names `time` and whose game fills
+  `editor.play`. A game whose engine runs by itself boots with
   `ownLoop: true` and implements `setTime`; the SDK sets `ownLoop` for emulated and imported games.
 - **Moments.** `rewinds` promises that `serialize` and `restore` give back this exact moment, not a last checkpoint. The SDK
   marks each time play starts from the editor; when it can't, there is no "Again" for that run. After `editor.start` nothing is saved until a reload.
