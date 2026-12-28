@@ -5,6 +5,7 @@ import { BadId, buildDir, lookupBuildFile } from '@ogm/games-host/layout';
 
 import type { AppDeps } from '../app/types.js';
 import { PublishFailure, uploadOrServeLocally } from '../builds/publish-failure.js';
+import { goesToProduction } from '../promotions/players.js';
 import { ReleaseError } from './errors.js';
 
 export async function requireReleaseArtifact(
@@ -33,8 +34,15 @@ export async function requireReleaseArtifact(
   }
 }
 
-export const hasCachePlan = (deps: AppDeps, { gameId, id }: { gameId: string; id: string }): boolean =>
+const hasCachePlan = (deps: AppDeps, { gameId, id }: { gameId: string; id: string }): boolean =>
   existsSync(join(buildDir(deps.config.gamesRoot, gameId, id), 'assets', 'cache-plan.json'));
+
+/** Whether a rollback to this build can go live, asked before anything is written to the game's repository. */
+export async function requireWayBack(deps: AppDeps, build: Parameters<typeof requireReleaseArtifact>[1]) {
+  await requireReleaseArtifact(deps, build);
+  // A build from before cache plans can't be sent to the server that players use.
+  if (goesToProduction(deps, build.gameId) && !hasCachePlan(deps, build)) throw new ReleaseError('build_too_old', 409);
+}
 
 /**
  * Put a version's files on the CDN before it becomes the live one (#3324). A new build is uploaded when it is made; an
