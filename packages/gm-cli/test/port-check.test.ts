@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { ALWAYS, checkPort, portWarning, VERTICALS } from '../src/port-check.js';
+import { ALWAYS, checkPort, portWarnings, VERTICALS } from '../src/port-check.js';
 import { gm, tempDir } from './helpers.js';
 
 type Json = Record<string, unknown>;
@@ -113,9 +113,12 @@ describe('gm check port', () => {
 
   /* A port left at its first playable version passes its stage, so every pull request has to say what is open. */
   it('has a warning for gm check while verticals are open, and none for other games', () => {
-    expect(portWarning(port(record({ stage: 'playable', verticals: {} })))).toContain('still open: screen, controls');
-    expect(portWarning(port(record()))).toBeUndefined();
-    expect(portWarning(port(undefined))).toBeUndefined();
+    expect(portWarnings(port(record({ stage: 'playable', verticals: {} }))).join()).toContain(
+      'still open: screen, controls',
+    );
+    expect(portWarnings(port(record({ stage: 'done' })))).toEqual(['port: closing: no evidence of the closing check']);
+    expect(portWarnings(port(record()))).toEqual([]);
+    expect(portWarnings(port(undefined))).toEqual([]);
   });
 
   it('asks what the build does while a question is open', () => {
@@ -131,7 +134,9 @@ describe('gm check port', () => {
     expect(problems({ verticals: { ...verticals(), contrls: done } }).join(' ')).toMatch(/contrls/u);
     expect(problems({ stage: 'polish' }).join(' ')).toMatch(/stage/u);
   });
+});
 
+describe('gm check port, as agents meet it', () => {
   it('finds the record of an overlay from the root, and says what is left', async () => {
     const root = port(record({ stage: 'playable', verticals: { screen: done } }), 'ogm');
     execFileSync('git', ['init', '-q', root]);

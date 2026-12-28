@@ -117,7 +117,7 @@ The lead:
 3. Merges, then publishes that commit to the people who may see the game: `gm publish <slug> --sha <commit> --checkout
    <checkout>`. Without the release right it hands this to the Executor, with the commit.
 4. Opens the published build, plays one minute, and sets the vertical to `done` with that pull request as evidence. The
-   record's change goes in with the next pull request.
+   record's change goes in with the next pull request, or with one of its own when none follows.
 
 Never hold a finished improvement for another one. Where a build takes over 10 minutes, one build may carry everything
 that is merged when it starts; what is not merged yet waits for the next.
@@ -151,8 +151,8 @@ The record is the queue: a unit or a vertical with `todo` whose lane is free can
 
 - **Subagents:** one agent per unit or lane, each in its own git worktree from fresh main. The lead waits for a report, not for
   chatter.
-- **Tickets:** one ticket per item, with `role:import-game`, and `role:ui` for `screen`, `controls` and `menus`,
-  `role:multiplayer` for `online`, `role:vfx` for `performance`, `role:audio` for `sound`. An
+- **Tickets:** one ticket per item, with `role:import-game`, `role:ui` for `screen` and `menus`,
+  `role:controls` for `controls`, `role:multiplayer` for `online`, `role:vfx` for `performance`, `role:audio` for `sound`. An
   item later in a lane is blocked by the one before it.
 
 Give every agent this and no more: the item's id, its section (`verticals.md`) or its unit (the plan), the files it owns,

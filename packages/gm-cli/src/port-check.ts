@@ -61,7 +61,8 @@ function shared(units: z.infer<typeof recordSchema>['units']): string[] {
   const claims = units.flatMap(({ id, files }) =>
     files.map((file) => ({ id, file: posix.normalize(file).replace(/\/$/u, '') })),
   );
-  const holds = (outer: string, inner: string) => outer === '.' || `${inner}/`.startsWith(`${outer}/`);
+  const holds = (outer: string, inner: string) =>
+    (outer === '.' && !inner.startsWith('../')) || `${inner}/`.startsWith(`${outer}/`);
   const overlaps = claims.flatMap((a, index) =>
     claims.slice(index + 1).flatMap((b) => {
       if (a.id === b.id) return [];
@@ -139,9 +140,13 @@ export function checkPort(game: string): PortReport {
 }
 
 /** What `gm check` says of a port that is not finished; it never fails a pull request, or no step could ship. */
-export function portWarning(game: string): string | undefined {
-  if (!existsSync(join(game, 'port.json'))) return undefined;
+export function portWarnings(game: string): string[] {
+  if (!existsSync(join(game, 'port.json'))) return [];
   const { stage, open, problems } = checkPort(game);
-  if (stage === undefined) return `port: ${problems.join('; ')}`;
-  return open.length > 0 ? `port: stage ${stage}, still open: ${open.join(', ')}` : undefined;
+  if (stage === undefined) return [`port: ${problems.join('; ')}`];
+  return open.length > 0
+    ? [`port: stage ${stage}, still open: ${open.join(', ')}`]
+    : stage === 'done'
+      ? problems.map((text) => `port: ${text}`)
+      : [];
 }

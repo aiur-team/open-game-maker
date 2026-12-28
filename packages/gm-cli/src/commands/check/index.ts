@@ -3,7 +3,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import type { GateResult, RunL0Options } from '@ogm/gm-verify';
-
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { command as assetsCommand } from './assets.js';
 import { checkGameLocation, pinnedGameLocation } from '../../check-game-location.js';
@@ -13,7 +12,7 @@ import { gameDir, gameMetadataDir, rethrowAmbiguousGame, workspaceRoot } from '.
 import { checkLoading } from '../../loading-check.js';
 import { checkDescription } from '../../description-check.js';
 import { checkControls } from '../../controls-check.js';
-import { portWarning } from '../../port-check.js';
+import { portWarnings } from '../../port-check.js';
 import { checkPixelScale, fractionalSetScale } from '../../pixel-scale-check.js';
 import { findControlsGame } from '../../controls-manifest.js';
 import { checkImageSlots } from '../../image-slots-check.js';
@@ -342,8 +341,7 @@ export const command: GmCommand = {
     if (!ctx.json) prProblems.forEach(ctx.err);
     const playAreaGame = findPlayAreaGame(checkDir, game, standalone);
     const pixelScaleWarnings = fractionalSetScale(game);
-    const port = portWarning(game);
-    if (!ctx.json) [...pixelScaleWarnings, ...(port ? [port] : [])].forEach((text) => ctx.err(`warning: ${text}`));
+    if (!ctx.json) [...pixelScaleWarnings, ...portWarnings(game)].forEach((text) => ctx.err(`warning: ${text}`));
     if (preferenceProblems.length === 0)
       preferenceWarnings = checkInstalledPreferenceSections(preferenceEntries, ctx.cwd, Boolean(playAreaGame));
     if (!ctx.json)
