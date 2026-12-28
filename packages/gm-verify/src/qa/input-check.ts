@@ -158,6 +158,15 @@ export function blindSteps(plan: InputPlan, way: 'keyboard' | 'controller'): str
   return (plan.tap ?? []).map((step) => (isText(step) ? step : step === 'host:done' ? done : confirm));
 }
 
+const MENU_SET = /menu|title|select|option|setting|pause|result|info|nam(?:e|ing)|dialog|difficulty|^none$/iu;
+
+/**
+ * Whether a screen with this control set is play. A new game often asks for a difficulty or a name first, with the
+ * title's own controls or with a set named for it, and moving a highlight there is not playing.
+ */
+export const isPlay = (set: string, title: string): boolean =>
+  /gameplay/iu.test(set) || (set !== title && !MENU_SET.test(set));
+
 /** Average brightness per cell of the picture (see `reach.ts`). */
 type Grid = readonly number[];
 /** So much of the picture has to be another one once the game started: a moved highlight or a pressed look is not. */

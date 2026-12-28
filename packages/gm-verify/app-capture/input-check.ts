@@ -12,6 +12,7 @@ import {
   DECLARED,
   INPUT_CASES,
   INPUT_CHECK_RESULT,
+  isPlay,
   leftTitle,
   planInputCheck,
   pressCounts,
@@ -27,7 +28,7 @@ import { exposeStandardPad } from '../src/qa/standard-pad';
 import { serveStatic } from '../src/server';
 import { sampleGrid } from './game-grid';
 import { waitForGameShown } from './game-shown';
-import { InputHand, setOnScreen, setOutsidePlay, shownControls, watchControlSet, webkitTouch } from './input-hands';
+import { controlSet, InputHand, setOnScreen, shownControls, watchControlSet, webkitTouch } from './input-hands';
 import { openShell } from './open-shell';
 
 const LOAD_MS = 180_000;
@@ -127,6 +128,7 @@ class Player {
     const presses = own.filter((step) => !step.startsWith('type:') && step !== 'host:done');
     const last = presses.at(-1);
     const title = await this.#watch(STARTED_MS);
+    this.#titleSet = await controlSet(this.page);
     if (!last) return this.#opensInPlay(title).then(() => 0);
     /* What a press has to do must not come by itself. */
     if ((await this.hand.shows(presses[0]!)) === false)
@@ -197,15 +199,17 @@ class Player {
     );
   }
 
-  /** A new game often asks for a difficulty or a name first; moving a highlight there is not playing. */
+  /** The control set of the title. */
+  #titleSet = 'gameplay';
+
   async reachesPlay(): Promise<void> {
-    let menu: string | undefined;
+    let set = '';
     for (const end = Date.now() + reachMs; Date.now() < end; await this.page.waitForTimeout(500)) {
-      menu = await setOutsidePlay(this.page);
-      if (!menu) return;
+      set = await controlSet(this.page);
+      if (isPlay(set, this.#titleSet)) return;
     }
     throw new GameFault(
-      `the declared way ends on a screen with the "${menu}" controls, not in play: go on in start.then`,
+      `the declared way ends on a screen with the "${set}" controls, not in play: go on in start.then`,
     );
   }
 
@@ -213,7 +217,7 @@ class Player {
     let shown: string[] = [];
     for (const end = Date.now() + CONTROLS_MS; Date.now() < end; await this.page.waitForTimeout(500)) {
       shown = await shownControls(this.page);
-      const set = setOnScreen(this.plan, shown);
+      const set = setOnScreen(this.plan, shown, this.#titleSet);
       if (set) return set;
     }
     throw new GameFault(

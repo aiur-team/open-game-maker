@@ -4,6 +4,7 @@ import {
   blindSteps,
   INPUT_CASE_IDS,
   inputVerdict,
+  isPlay,
   leftTitle,
   planInputCheck,
   pressCounts,
@@ -99,6 +100,19 @@ describe('what a manifest has to say', () => {
     expect(blindSteps(plan, 'keyboard')).toEqual(['Enter', 'type:Ann', 'Enter']);
     expect(blindSteps(plan, 'controller')).toEqual(['down', 'south']);
   });
+});
+
+it('knows play by its control set', () => {
+  /* A puzzle game has one set for a phone and others for a keyboard and a controller. */
+  for (const set of ['gameplay', 'gameplay-hold', 'legacy-gameplay', 'gamepad', 'walk'])
+    expect([set, isPlay(set, 'menu')]).toEqual([set, true]);
+  /* "Choose your difficulty" after New Game, with the title's own controls. */
+  expect(isPlay('menu', 'menu')).toBe(false);
+  expect(isPlay('list', 'list')).toBe(false);
+  for (const set of ['menu', 'charselect', 'options', 'none'])
+    expect([set, isPlay(set, 'title')]).toEqual([set, false]);
+  /* A game that never picks a set. */
+  expect(isPlay('gameplay', 'gameplay')).toBe(true);
 });
 
 it('counts a press only when it changes more than waiting does', () => {

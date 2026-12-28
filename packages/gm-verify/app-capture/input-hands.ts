@@ -2,7 +2,7 @@
 import type { CDPSession, Locator, Page } from 'playwright';
 import { HOST_BUTTONS, type HostButton } from '@ogm/contracts/input';
 import { hostControl, labelled } from '../src/qa/host-control';
-import type { InputPlan, InputWay } from '../src/qa/input-check';
+import { isPlay, type InputPlan, type InputWay } from '../src/qa/input-check';
 import { keyboardInputs, touchInputs, type ReachInput } from '../src/qa/reach';
 import { exposeStandardPad } from '../src/qa/standard-pad';
 import { FRAME } from './game-grid';
@@ -71,16 +71,9 @@ export function watchControlSet(): void {
   });
 }
 
-/** Play itself, by the name the manifest gives its controls: `gameplay`, or one of its variants. */
-const IN_PLAY = /^gameplay(?:[-_]|$)/u;
-
-/** The control set of the screen, when that is not play. A game that never picks one has `gameplay` everywhere. */
-export async function setOutsidePlay(page: Page): Promise<string | undefined> {
-  const set = await page.evaluate(
-    () => (window as unknown as { __qaControlSet?: string }).__qaControlSet ?? 'gameplay',
-  );
-  return IN_PLAY.test(set) ? undefined : set;
-}
+/** The control set the game asked for last. One that never picks a set has `gameplay` on every screen. */
+export const controlSet = (page: Page): Promise<string> =>
+  page.evaluate(() => (window as unknown as { __qaControlSet?: string }).__qaControlSet ?? 'gameplay');
 
 const CONTROLS = 'button[data-action]:visible, [data-stick]:visible, [data-ogm-stick-zone]:visible';
 
@@ -100,9 +93,9 @@ export async function shownControls(page: Page): Promise<string[]> {
 }
 
 /** The control set of play that is on the screen in full, if one is. A set without any control is none. */
-export function setOnScreen(plan: InputPlan, shown: readonly string[]): string | undefined {
+export function setOnScreen(plan: InputPlan, shown: readonly string[], title: string): string | undefined {
   return Object.entries(plan.sets).find(([name, set]) => {
-    if (!IN_PLAY.test(name)) return false;
+    if (!isPlay(name, title)) return false;
     const wanted = [set.stick, set.secondStick, ...set.buttons.map(({ action }) => action)].filter((name) => !!name);
     return wanted.length > 0 && wanted.every((name) => shown.includes(name!));
   })?.[0];
