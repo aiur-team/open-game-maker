@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 
 import { ownClaude } from '../src/game-conversation/claude-copy.js';
 
@@ -47,10 +47,38 @@ it('takes a new version after a month, and only one that starts', async () => {
   expect(await readFile(own, 'utf8')).toContain('2.0');
 });
 
+it('makes the copy again when somebody deleted it', async () => {
+  await install('1.0');
+  const claude = find();
+  await claude();
+  await rm(own);
+  expect(await claude()).toBe(own);
+  expect(await readFile(own, 'utf8')).toContain('1.0');
+});
+
+// Each try writes over 300 MB, and an API that ends in the middle leaves its half.
+it('does not fill the disk with copies that fail', async () => {
+  const left = `${own}.999`;
+  await mkdir(join(own, '..'), { recursive: true });
+  await writeFile(left, 'half');
+  await utimes(left, new Date(0), new Date(0));
+  await install('broken', 1);
+  const log = vi.fn();
+  const claude = ownClaude({ home, path: `${join(home, 'shared')}:${system}`, log });
+  expect(await claude()).toBe('claude');
+  await install('1.0');
+  expect(await claude()).toBe('claude');
+  expect(log).toHaveBeenCalledOnce();
+  expect(await readdir(join(own, '..'))).toEqual([]);
+});
+
 it('uses the shared CLI until a copy can be made, and makes one copy for messages at once', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  onTestFinished(() => void vi.useRealTimers());
   await install('half written', 1);
   const claude = find();
   expect(await claude()).toBe('claude');
   await install('1.0');
+  vi.setSystemTime(Date.now() + 6 * 60_000);
   expect(await Promise.all([claude(), claude()])).toEqual([own, own]);
 });

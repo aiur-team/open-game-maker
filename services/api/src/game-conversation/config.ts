@@ -46,7 +46,7 @@ export function configureGameConversation(deps: AppDeps, source?: Record<string,
   deps.config.gameConversationEnabled = true;
   deps.config.gameConversationDailyTurns = env.OGM_GAME_CONVERSATION_DAILY_TURNS;
   deps.config.gameConversationChanges = changes === 'on';
-  const claude = ownClaude();
+  const claude = ownClaude({ log: deps.log });
   // The first message should not wait for the copy. A test, which gives its own environment, makes none.
   if (!source && backends.some(({ kind }) => kind === 'claude')) void claude();
   const transports = backends.map((backend) => transportFor(backend, claude));
