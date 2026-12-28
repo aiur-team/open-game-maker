@@ -1,7 +1,7 @@
 import type { HostToGame } from '@ogm/contracts/bridge';
 import type { GameManifest } from '@ogm/contracts/game';
 import type { SendEnvelope } from './host-api.js';
-import type { RuntimeImpl } from './runtime.js';
+import type { GameMode, RuntimeImpl } from './runtime.js';
 import { createLiveEditQueue } from './live-edit-queue.js';
 import { createLiveSceneApplier } from './live-scene.js';
 
@@ -22,6 +22,7 @@ export function createLiveEditSession<D, S>(options: {
   current: () => RuntimeImpl<D, S> | undefined;
   roomAttached: () => boolean;
   syncInputHold: (runtime: RuntimeImpl<D, S>) => void;
+  setMode: (runtime: RuntimeImpl<D, S>, mode: GameMode) => void;
   arena: { readonly active: boolean; readonly inputHeld: boolean; readonly needsRecovery: boolean };
   send: SendEnvelope;
 }) {
@@ -63,7 +64,7 @@ export function createLiveEditSession<D, S>(options: {
       if (mode === 'play') active.discardPendingInput();
       editHeld = mode === 'edit';
       setHeld(active, editHeld);
-      active.setMode(mode);
+      options.setMode(active, mode);
       options.send('mode.changed', { mode, ok: true }, envelope.id);
     };
     const failure = () => {

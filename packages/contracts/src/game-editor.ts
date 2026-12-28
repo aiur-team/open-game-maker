@@ -5,6 +5,8 @@ import { lookGroupSchema, lookKindIdSchema, MAX_LOOKS, type LookKind } from './l
 import { manifestLabelSchema as label } from './game-manifest-fields.js';
 import { thingSchema } from './thing.js';
 
+export * from './editor-line.js';
+
 const help = z.string().max(200);
 
 export const selectorSchema = z.looseObject({
