@@ -148,6 +148,8 @@ export interface Registry {
   fidelityWriter: Pick<import('../review-rounds/issues.js').ReviewIssues, 'setFidelity'> | null;
   // Sets the `model:` labels a creator picks for one ticket in its chat's Ticket tab (#2158).
   ticketModelWriter: import('../review-rounds/issues.js').ReviewIssues['setModel'] | null;
+  /** Whether the API's GitHub identity can read the repository's issues. */
+  reviewRepoReadable: ((repo: string) => Promise<boolean>) | null;
   reviewHold: ((repo: string, ticket: string) => Promise<boolean>) | null;
   reviewLabels: ((repo: string, ticket: string) => Promise<string[]>) | null;
   reviewProofRequired: ((repo: string, ticket: string) => Promise<boolean>) | null;
@@ -183,6 +185,7 @@ export function createRegistry(): Registry {
     workRunner: null,
     fidelityWriter: null,
     ticketModelWriter: null,
+    reviewRepoReadable: null,
     reviewHold: null,
     reviewLabels: null,
     reviewProofRequired: null,

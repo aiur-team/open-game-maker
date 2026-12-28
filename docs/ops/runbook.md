@@ -595,6 +595,13 @@ Run `gm games register <slug> --repo <owner>/<repo> --folder games/<slug> --titl
 
 A standalone game whose source is its whole repository (an imported fork, for example) registers with `--folder .`. Its slug is the one you pass, not a folder name; publish builds from the repository root, and the pull-request boundary lets that game's changes touch any file in the repository except protected paths such as workflows. A standalone game never shares its repository with another game: registering one into a repository that already has games is refused, and so is the reverse. Its daemon runs from the operator's full checkout; the fleet does not render a sparse `games/<slug>` profile for it.
 
+Every repository with games must be readable for the API's GitHub identity, the account behind
+`OGM_INTAKE_GITHUB_TOKEN`: add it as a collaborator, and add the repository to the token when it is a fine-grained one,
+with **Issues**, **Pull requests** and **Contents**, each read and write. A private repository answers `404` until
+then, and review rounds of its games wait. `gm games register` and `gm games rebind` check the issues and warn when they
+can't be read. Later the attention file (`OGM_ASSET_CDN_ATTENTION`) gets one line for the repository. After the access is
+given, the next passing play posts the waiting round; `POST .../builds/<build>/prototype-review/retry` posts it at once.
+
 Operator publish can reuse a repository daemon checkout for multiple registered games. Those registrations do not create additional game daemon rows.
 
 ### Standalone npm builds
@@ -1624,7 +1631,8 @@ load average, CPUs, the shell's frame count and the WebGL renderer. A `fail` add
 and the stills. With the internal API configured, the command records the combined result on the API
 (`POST /internal/operator/games/<id>/builds/<build>/play-checks`). The API keeps a record only when a viewport failed or
 the phone portrait play passed, so a run the host could not play never replaces the build's last pass or failure. A
-pass the API did not record (or whose held round still could not post) exits 75 with a `check/host problem` line.
+pass the API did not record exits 75 with a `check/host problem` line. A recorded pass whose held round could not post yet
+is a pass: the command prints why the round waits, and the next passing play posts it.
 
 A published build's prototype review round posts only once its build passed on the phone portrait profile with no
 viewport failing (a landscape play the host could not run does not hold it back): without that pass, `gm publish` reports `prototype review waits: <reason>` and the API holds the round; the next passing play posts
