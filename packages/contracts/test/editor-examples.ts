@@ -90,7 +90,7 @@ export const dungeon = (): Example => ({
     next: 'Next floor',
     waves: true,
     play: ['hero.hearts', 'hero.damagetaken', 'test.safe', 'test.still'],
-    tags: [{ id: 'red-key', label: 'Opens with the red key', items: ['brute'] }],
+    tags: [{ id: 'red-key', label: 'Opens with the red key', items: ['chest', 'gate'] }],
     test: [
       { id: 'test.safe', label: "Can't die", widget: { kind: 'toggle' }, default: false },
       { id: 'test.still', label: 'Enemies still', widget: { kind: 'toggle' }, default: false },
