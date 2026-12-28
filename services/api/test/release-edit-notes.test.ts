@@ -113,15 +113,15 @@ it('says on and off, and the names of choices, but only names a value without a 
     { value: 'h', label: 'Hard' },
   ];
   const controls = [
-    control('fog', { kind: 'toggle' }, false),
-    control('level', { kind: 'choice', options }, 'e'),
-    control('ways', { kind: 'path' }, []),
+    control('world.fog', { kind: 'toggle' }, false),
+    control('game.level', { kind: 'choice', options }, 'e'),
+    control('bat.ways', { kind: 'path' }, []),
   ];
   source.set(ids.game, ids.build, designDoc(), { ...manifest, controls } as GameManifest);
-  set('fog', true);
-  set('level', 'h');
-  set('ways', [[1, 2]]);
-  expect((await release()).texts).toEqual(['fog: off → on', 'level: Easy → Hard', 'ways']);
+  set('world.fog', true);
+  set('game.level', 'h');
+  set('bat.ways', [[1, 2]]);
+  expect((await release()).texts).toEqual(['world.fog: off → on', 'game.level: Easy → Hard', 'bat.ways']);
 });
 
 /** Each step sets a value; one without a value is an undo. */
