@@ -46,5 +46,5 @@ esac
 [ -n "$gg_write" ] || exec "$gg_real" "$@"
 
 # A shell without nvm has no node in PATH.
-command -v node > /dev/null || PATH=$PATH:$(ls -d "$HOME"/.nvm/versions/node/*/bin 2> /dev/null | tail -n 1)
-exec node "$(dirname "$(readlink -f "$0")")/../lib/ogm-gh/check.mjs" "$gg_real" "$gg_cmd" "$@"
+gg_node=$(command -v node || ls "$HOME"/.nvm/versions/node/*/bin/node 2> /dev/null | tail -n 1)
+exec "${gg_node:-node}" "$(dirname "$(readlink -f "$0")")/../lib/ogm-gh/check.mjs" "$gg_real" "$gg_cmd" "$@"

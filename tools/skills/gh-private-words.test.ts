@@ -72,6 +72,8 @@ describe('gh with private words', () => {
   it('knows the other ways to write the same call', () => {
     refuses(['-R', 'some/public', 'issue', 'create', '-t', 'zorblax']);
     refuses(['pr', 'review', '5', '-cF', file('zorblax')]);
+    refuses(['pr', 'review', '5', '-rF', file('zorblax')]);
+    refuses(['pr', 'merge', '5', '-sdF', '-'], 'zorblax');
     refuses(['pr', 'create', '--title=zorblax', '--body=zorblax']);
     refuses(['issue', 'create', '-tzorblax', '-bzorblax']);
     refuses(['pr', 'create', '-t', 'x', '--body-file', '/dev/stdin'], 'zorblax');

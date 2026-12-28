@@ -34,8 +34,8 @@ function beforePath(arg, flag) {
     const field = /^(?:--input=|(?:-i?F=?|--field=)[^=]+=@)/u.exec(arg);
     return field?.[0] ?? (/^(?:-i?F|--field)$/u.test(flag) ? /^[^=]+=@/u.exec(arg)?.[0] : undefined);
   }
-  if (/^(?:--body-file|-[dfwec]*F)$/u.test(flag)) return '';
-  return /^(?:--body-file=|-[dfwec]*F=?)(?=.)/u.exec(arg)?.[0];
+  if (/^(?:--body-file|-[a-z]*F)$/u.test(flag)) return '';
+  return /^(?:--body-file=|-[a-z]*F=?)(?=.)/u.exec(arg)?.[0];
 }
 
 let input;
