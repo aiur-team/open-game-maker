@@ -38,7 +38,7 @@
 }
 .ev :is(.playhead, .play-answer) .ogm-glass-button {
   padding: 0 14px;
-  font-size: 15px;
+  font-size: calc(15px * var(--ogm-text-scale, 1));
 }
 .ev .set.play-answer {
   padding-bottom: 2px;
