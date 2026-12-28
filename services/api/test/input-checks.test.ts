@@ -220,6 +220,16 @@ describe('a release that waits', () => {
     expect(at.deps.db.select().from(schema.publishChecks).get()!.publishResult).toBe('failed');
   });
 
+  it('is not ended by a later failed check when players had the build before', async () => {
+    const at = await world();
+    await played(at.deps, passes());
+    expect(await at.refusal()).toBe('released');
+    wait(at.deps);
+    await played(at.deps, failing('mouse'));
+    await settleWaitingRelease(at.deps, at.runtime, ids.game, ids.build);
+    expect(at.deps.db.select().from(schema.publishChecks).get()!.publishResult).toBe('published');
+  });
+
   it('is handled by one turn at a time, however long that takes', async () => {
     const { deps } = await world();
     wait(deps);

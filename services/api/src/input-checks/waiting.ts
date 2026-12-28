@@ -9,7 +9,7 @@ import { requireGameBranch } from '../releases/preview.js';
 import { updatePublishResult } from '../releases/refused-release.js';
 import { releaseCheckActor, releaseCheckEnabled } from '../releases/release-check-store.js';
 import { publish, type ReleaseRuntime } from '../releases/service.js';
-import { cleared } from './gate.js';
+import { cleared, playersHad } from './gate.js';
 import { noteRefused } from './run.js';
 
 /** Somebody or something newer took its place while the build was being played. */
@@ -28,7 +28,7 @@ export async function settleWaitingRelease(
   gameId: string,
   buildId: string,
 ): Promise<boolean> {
-  if (!cleared(deps, buildId)) {
+  if (!cleared(deps, buildId) && !playersHad(deps, gameId, buildId)) {
     updatePublishResult(deps, buildId, 'failed');
     return false;
   }

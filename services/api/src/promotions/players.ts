@@ -165,8 +165,9 @@ async function bring(deps: AppDeps, source: BaseDocSource, state: Progress, game
   }
 
   const { buildId } = release;
-  if (!cleared(deps, buildId) && !playersHad(deps, gameId, buildId, release.id))
-    throw new NotPromoted('unchecked', 'input_check_required');
+  // Players may be going back to a version they had, which nothing about the check stops.
+  const had = history.some((row) => row.version === release.version) || playersHad(deps, gameId, buildId, release.id);
+  if (!had && !cleared(deps, buildId)) throw new NotPromoted('unchecked', 'input_check_required');
   // Another version went live, or the game went private, while this one was being prepared.
   const moved = () => releaseForPlayers(deps, gameId)?.id !== release.id;
   const send = async (manifestSha: string) => {
