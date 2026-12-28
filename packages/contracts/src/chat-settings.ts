@@ -18,8 +18,16 @@ export type ChatSettingDecl = Pick<ControlDecl, 'id' | 'label' | 'widget'> & {
 
 /** Figures in the colours the game gave them. */
 export const OWN_COLOUR = 'own';
-/** Some of a group have a colour of their own. No step can ask for this. */
-export const MIXED_COLOURS = 'mixed';
+/**
+ * Some of a group have a colour of their own. The value says which ones, in short, so that another mixture is another
+ * value. No step can ask for one.
+ */
+export const isMixed = (value: unknown): boolean => typeof value === 'string' && value.startsWith('mixed~');
+function mixture(colours: readonly string[]): string {
+  let hash = 0x811c9dc5;
+  for (const char of colours.join()) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0;
+  return `mixed~${hash.toString(36)}`;
+}
 
 const GROUPS: Record<LookGroup, string> = {
   enemy: 'All enemies',
@@ -60,8 +68,8 @@ export function chatValue({ control, look }: ChatSettingDecl, globals: Globals):
     (kind !== undefined && looks[`kind:${kind}`]?.tint) || looks[`group:${group}`]?.tint || OWN_COLOUR;
   const { who, kinds } = look;
   if ('kind' in who) return tint(kinds.find(({ id }) => id === who.kind)!.group, who.kind);
-  const all = new Set(kinds.filter(({ group }) => group === who.group).map(({ id, group }) => tint(group, id)));
-  return all.size === 1 ? [...all][0] : MIXED_COLOURS;
+  const all = kinds.filter(({ group }) => group === who.group).map(({ id, group }) => tint(group, id));
+  return new Set(all).size === 1 ? all[0] : mixture(all);
 }
 
 /** The value a step gives it. Nothing if the step does not fit. */
@@ -70,8 +78,8 @@ export function nextChatValue({ widget, look }: ChatSettingDecl, now: unknown, s
 }
 
 /**
- * What to write in the game's setting, so that this has the value. With the globals the value was read from, a group
- * gets back the colour of each of its kinds.
+ * What to write in the game's setting, so that this has the value. A mixture comes from the globals it was read in, where
+ * each kind of the group had its colour.
  */
 export function withChatValue(
   { control, look }: ChatSettingDecl,
@@ -81,19 +89,25 @@ export function withChatValue(
 ): unknown {
   if (!look) return value;
   const { who, kinds } = look;
-  const looks = setLook(looksIn(globals, control), who, { tint: value === OWN_COLOUR ? null : String(value) }, kinds);
-  if (!from) return looks;
-  const keys: LookKey[] =
-    'kind' in who
-      ? [`kind:${who.kind}`]
-      : [
-          `group:${who.group}`,
-          ...kinds.flatMap(({ id, group }) => (group === who.group ? [`kind:${id}` as const] : [])),
-        ];
-  const was = looksIn(from, control);
-  for (const key of keys) {
-    delete looks[key];
-    if (was[key]) looks[key] = was[key];
+  const looks = looksIn(globals, control);
+  const tint = value === OWN_COLOUR ? null : String(value);
+  if ('group' in who) {
+    const next = setLook(looks, who, { tint: isMixed(value) ? null : tint }, kinds);
+    const was = isMixed(value) && from ? looksIn(from, control) : {};
+    const keys: LookKey[] = [
+      `group:${who.group}`,
+      ...kinds.flatMap(({ id, group }) => (group === who.group ? [`kind:${id}` as const] : [])),
+    ];
+    for (const key of keys) if (was[key]) next[key] = was[key];
+    return next;
   }
-  return looks;
+  const { group } = kinds.find(({ id }) => id === who.kind)!;
+  const all = looks[`group:${group}`];
+  if (tint !== null || !all) return setLook(looks, who, { tint }, kinds);
+  // One of a coloured group in its own colour: the others get the colour one by one.
+  const next = { ...looks };
+  delete next[`group:${group}`];
+  for (const kind of kinds) if (kind.group === group) next[`kind:${kind.id}`] ??= all;
+  delete next[`kind:${who.kind}`];
+  return next;
 }

@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { chatSettingsOf, chatValue, nextChatValue } from '@ogm/contracts';
 
 import { ownClaude } from '../dist/game-conversation/claude-copy.js';
-import { createHeadlessConversation } from '../dist/game-conversation/headless.js';
+import { APOLOGY, createHeadlessConversation } from '../dist/game-conversation/headless.js';
 import { fitChange } from '../dist/game-conversation/settings-list.js';
 import { claudeTransport } from '../dist/game-conversation/transports.js';
 
@@ -24,7 +24,7 @@ const strongest = { red: 0, green: 1, blue: 2 };
 /** Whether a hex value is that colour to the eye: its strongest part. */
 const isColour = (hex, name) => {
   const parts = [1, 3, 5].map((from) => parseInt(String(hex).slice(from, from + 2), 16));
-  return parts.indexOf(Math.max(...parts)) === strongest[name];
+  return parts.every((part, index) => index === strongest[name] || parts[strongest[name]] - part >= 60);
 };
 const starts = [];
 const chat = createHeadlessConversation({
@@ -36,6 +36,7 @@ const chat = createHeadlessConversation({
 
 /** What is wrong with an answer, and whether the chat did what nobody asked for. */
 function judge(wish, settings, answer) {
+  if (answer.reply === APOLOGY) return ['gave no answer', false];
   const steps = answer.change == null ? [] : fitChange(settings, answer.change);
   const wanted = Object.entries(wish.change ?? {});
   if (steps.some(({ control }) => !(control in (wish.change ?? {})))) return ['changed something else', true];

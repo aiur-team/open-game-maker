@@ -51,9 +51,10 @@ export async function chatSettings(deps: AppDeps, gameId: string, context: Edito
   const manifest = await source.manifest(gameId, buildId);
   const controls = z.array(controlDeclSchema).parse(manifest.controls ?? []);
   const open = openControls(manifest, context.panel);
-  const isOpen = ({ control }: ChatSettingDecl) => Number(open.has(control.id));
+  // The open panel's first. A long list of kinds of figures comes last, or it would push the others out.
+  const place = ({ control, look }: ChatSettingDecl) => (look && 'kind' in look.who ? 2 : open.has(control.id) ? 0 : 1);
   return chatSettingsOf(controls)
-    .sort((left, right) => isOpen(right) - isOpen(left))
+    .sort((left, right) => place(left) - place(right))
     .flatMap((setting) => {
       const now = chatValue(setting, doc.globals);
       return isSettable(now) ? [{ setting, now }] : [];

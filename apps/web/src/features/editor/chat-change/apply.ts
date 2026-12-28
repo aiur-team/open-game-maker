@@ -1,5 +1,5 @@
 import {
-  MIXED_COLOURS,
+  isMixed,
   type ChangedValue,
   type ControlDecl,
   type DesignDoc,
@@ -12,7 +12,7 @@ import type { EditorSessionState } from '../session';
 import { isLocal } from '../session-history';
 import type { EditStep } from '../session-steps';
 import { createIntent, type EditorIntent } from '../transactions';
-import { findSetting, isUnmoved, movedAlong, planChange, valuesNow } from './decide';
+import { askedFor, findSetting, isUnmoved, movedAlong, planChange, valuesNow } from './decide';
 
 /** The open editor, as the chat uses it: the person's own session, with their checks, their lease and their Undo. */
 export type ChangeEditor = { controls: readonly ControlDecl[]; sessionStore: StoreApi<EditorSessionState> };
@@ -47,7 +47,8 @@ export async function applyChange(
     if (!pressed && !isUnmoved(change, controls, doc)) return undefined;
     plan = planChange(change, controls, doc);
     const moved = plan?.filter(({ from, to }) => from !== to) ?? [];
-    const commands = moved.length ? setAll(controls, doc, moved) : [];
+    const asked = moved.map((value) => ({ ...value, to: askedFor(change, value.control, value.to) }));
+    const commands = asked.length ? setAll(controls, doc, asked) : [];
     return commands.length ? createIntent(doc, commands, `Changed ${labels(editor, plan!)}`) : undefined;
   };
   await sessionStore.getState().edit?.(make);
@@ -74,9 +75,24 @@ function stepOf({ controls, sessionStore }: ChangeEditor, values: readonly Chang
     );
 }
 
-/** After a reload nobody knows any more which of the enemies had which colour. */
-export const canUndo = (editor: ChangeEditor, values: readonly ChangedValue[]): boolean =>
-  values.every(({ from }) => from !== MIXED_COLOURS) || stepOf(editor, values) !== undefined;
+/** The values the other way round. */
+const reversed = (values: readonly ChangedValue[]) =>
+  values.filter(({ from, to }) => from !== to).map(({ control, from, to }) => ({ control, from: to, to: from }));
+
+/**
+ * Whether Undo would give back just what was there. After a reload nobody knows any more which of the enemies had which
+ * colour, or what a shorter list had lost. And a setting moved since can stand in the way of one that is tied to it.
+ */
+export function canUndo(editor: ChangeEditor, values: readonly ChangedValue[]): boolean {
+  const { controls, sessionStore } = editor;
+  if (values.some(({ control }) => !findSetting(controls, control))) return false;
+  const step = stepOf(editor, values);
+  if (!step && values.some(({ from }) => isMixed(from))) return false;
+  const own = values.map(({ control }) => findSetting(controls, control)!.control.id);
+  const written = step?.entry.commands.map((command) => (command.op === 'invoke' ? '' : command.control)) ?? [];
+  const touched = movedAlong(controls, sessionStore.getState().doc, reversed(values));
+  return Object.keys(touched).every((id) => own.includes(id) || written.includes(id));
+}
 
 /**
  * Takes the change back while its values stand. As the last step it is the editor's own Undo. Under later steps it is a
@@ -112,11 +128,5 @@ function backCommands(
   /* The server's own way back gives the game's value again, not a copy of it. The colours of all figures are one
      setting, so where another figure has a new colour since, only these go back. */
   if (made?.inverseCommands && !made.commands.some(isSince)) return made.inverseCommands;
-  const moved = values.filter(({ from, to }) => from !== to);
-  return setAll(
-    controls,
-    doc,
-    moved.map(({ control, from, to }) => ({ control, from: to, to: from })),
-    made?.beforeDoc,
-  );
+  return setAll(controls, doc, reversed(values), made?.beforeDoc);
 }

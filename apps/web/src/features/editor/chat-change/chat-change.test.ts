@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ChangedValue, ControlDecl, DesignDoc, OfferedStep } from '@ogm/contracts/browser';
+import {
+  chatValue,
+  type ChangedValue,
+  type ControlDecl,
+  type DesignDoc,
+  type OfferedStep,
+} from '@ogm/contracts/browser';
 
 import { designServer } from '../session-test-fixtures';
 import { createIntent } from '../transactions';
 import { applyChange, canUndo, undoChange } from './apply';
-import { changeLine, onlyAsks, spokenLine } from './decide';
+import { changeLine, findSetting, onlyAsks, spokenLine } from './decide';
 
 const control = (id: string, label: string, widget: object, value: unknown) =>
   ({ id, label, scope: 'global', path: `/globals/${id}`, widget, default: value }) as ControlDecl;
@@ -68,6 +74,20 @@ describe('a change the chat makes', () => {
     await undoChange(editor, changed);
     expect(store.getState().doc).toEqual(shipped);
 
+    // The person has raised the slowest since. To lower the fastest again would put it under that one.
+    const most: OfferedStep[] = [{ control: 'foe.most', label: 'Fastest foe', from: 3.5, to: 5 }];
+    const raised = (await applyChange(editor, most))!;
+    const byHand = (id: string, value: number) =>
+      store
+        .getState()
+        .submit(createIntent(store.getState().doc, [{ op: 'set', control: id, targets: 'global', value }], id));
+    await byHand('foe.least', 4);
+    expect(canUndo(editor, raised)).toBe(false);
+    await undoChange(editor, raised);
+    expect(store.getState().doc.globals).toEqual({ 'foe.most': 5, 'foe.least': 4 });
+    await store.getState().undo();
+    await store.getState().undo();
+
     const more: OfferedStep[] = [{ control: 'foe.steps', label: 'Steps', from: 2, add: 1 }];
     const longer = (await applyChange(editor, more))!;
     expect(store.getState().doc.globals).toEqual({ 'foe.steps': 3, 'foe.power': [1, 2, 2] });
@@ -76,6 +96,7 @@ describe('a change the chat makes', () => {
       .submit(
         createIntent(store.getState().doc, [{ op: 'set', control: 'foe.most', targets: 'global', value: 5 }], 'x'),
       );
+    expect(canUndo({ controls: tied, sessionStore: designServer(store.getState().doc).store }, longer)).toBe(false);
     await undoChange(editor, longer);
     expect(store.getState().doc.globals).toEqual({ 'foe.most': 5 });
   });
@@ -181,7 +202,8 @@ describe('the colours of figures', () => {
   it('takes in the one that had a colour of its own, and gives it back', async () => {
     const red = { 'kind:chief': { tint: '#d03030' } };
     const { editor, colours, store } = start(red);
-    const changed = (await applyChange(editor, [{ ...enemies, from: 'mixed' }]))!;
+    const mixed = chatValue(findSetting(looks, enemies.control)!, store.getState().doc.globals) as string;
+    const changed = (await applyChange(editor, [{ ...enemies, from: mixed }]))!;
     expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' } });
     const hero = { ...store.getState().doc.globals['look.things']!, 'kind:hero': { tint: '#111111' } };
     const { doc, submit } = store.getState();
@@ -194,16 +216,40 @@ describe('the colours of figures', () => {
 
   it('offers no Undo after a reload that it could not make', async () => {
     const { editor, colours } = start({ 'group:enemy': { tint: '#2f6bff' } });
-    const changed = [{ control: enemies.control, from: 'mixed', to: '#2f6bff' }];
+    const changed = [{ control: enemies.control, from: 'mixed~1', to: '#2f6bff' }];
     expect(canUndo(editor, changed)).toBe(false);
     await undoChange(editor, changed);
     expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' } });
   });
 
-  it('puts one kind over all, whichever comes first', async () => {
-    const { editor, colours } = start();
-    await applyChange(editor, [chief, enemies]);
+  it('puts one kind over all, says both, and takes both back', async () => {
+    const { editor, colours, store } = start();
+    const changed = (await applyChange(editor, [chief, enemies]))!;
     expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' }, 'kind:chief': { tint: '#d03030' } });
+    const line = changeLine({ change: [chief, enemies], changed }, { controls: looks, doc: store.getState().doc });
+    expect(line).toMatchObject({ is: 'changed', parts: [{ colour: '#d03030' }, { colour: '#2f6bff' }] });
+    expect(canUndo(editor, changed)).toBe(true);
+    await undoChange(editor, changed);
+    expect(colours()).toEqual({});
+  });
+
+  // The person gave one another colour while the model was thinking: it is another mixture.
+  it('leaves a mixture alone that somebody changed since', async () => {
+    const { editor, colours, store } = start({ 'kind:chief': { tint: '#d03030' } });
+    const from = chatValue(findSetting(looks, enemies.control)!, store.getState().doc.globals) as string;
+    const value = { 'kind:chief': { tint: '#d03030' }, 'kind:scout': { tint: '#111111' } };
+    const { doc, submit } = store.getState();
+    await submit(createIntent(doc, [{ op: 'set', control: 'look.things', targets: 'global', value }], 'x'));
+    expect(await applyChange(editor, [{ ...enemies, from }])).toBeUndefined();
+    expect(colours()).toEqual(value);
+  });
+
+  it('takes one back though all have got the same colour since', async () => {
+    const { editor, colours } = start();
+    const changed = (await applyChange(editor, [{ ...chief, to: '#2f6bff' }]))!;
+    await applyChange(editor, [{ ...enemies, from: 'x' }], true);
+    await undoChange(editor, changed);
+    expect(colours()).toEqual({ 'kind:scout': { tint: '#2f6bff' } });
   });
 
   it('gives the figures their own colours back', async () => {

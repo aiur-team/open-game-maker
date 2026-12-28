@@ -2,6 +2,7 @@ import {
   chatSettingsOf,
   chatValue,
   nextChatValue,
+  isMixed,
   OWN_COLOUR,
   withChatValue,
   type ChangedValue,
@@ -76,13 +77,12 @@ export function planChange(
   });
   if (plan.length !== change.length || !plan.length) return undefined;
   const linked = movedAlong(controls, doc, plan);
+  const after = { ...doc.globals, ...linked };
   const isAsked = (id: string) => plan.some(({ control }) => findSetting(controls, control)?.control.id === id);
   return [
-    // A setting stops where the last one it pushes has no room left.
-    ...plan.map((value) => ({
-      ...value,
-      to: value.control in linked ? (linked[value.control] as Settable) : value.to,
-    })),
+    // Read back: a setting stops where the last one it pushes has no room left, and "all green" is a mixture once the
+    // chief is red.
+    ...plan.map((value) => ({ ...value, to: chatValue(findSetting(controls, value.control)!, after) as Settable })),
     ...Object.entries(linked).flatMap(([id, to]): ChangedValue[] => {
       const control = isAsked(id) ? undefined : findSetting(controls, id);
       return control ? [{ control: id, from: valueOf(control, doc) as Settable, to: to as Settable, tied: true }] : [];
@@ -121,13 +121,18 @@ function said(control: ChatSettingDecl | undefined, value: Settable): string {
   return String(value);
 }
 
+/** What was asked for all of a group, where one of them got another colour with it. */
+export const askedFor = (change: readonly OfferedStep[], id: string, made: Settable): Settable =>
+  isMixed(made) ? (change.find(({ control }) => control === id)?.to ?? made) : made;
+
 function partsOf(
   values: readonly ChangedValue[],
   change: readonly OfferedStep[],
   controls: readonly ControlDecl[],
 ): LinePart[] {
-  return values.map(({ control: id, from, to, tied }) => {
+  return values.map(({ control: id, from, to: made, tied }) => {
     const control = findSetting(controls, id);
+    const to = askedFor(change, id, made);
     const label = control?.label ?? change.find((step) => step.control === id)?.label ?? id;
     if (typeof to !== 'number') return { label, to: said(control, to), colour: isColour(control, to), tied };
     const unit = control?.widget.kind === 'slider' && control.widget.unit ? ` ${control.widget.unit}` : '';

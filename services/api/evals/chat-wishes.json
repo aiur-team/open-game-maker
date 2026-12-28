@@ -645,6 +645,29 @@
           }
         },
         {
+          "say": "all enemies green, and the chief red",
+          "change": {
+            "look.things@group:enemy": "green",
+            "look.things@kind:chief": "red"
+          }
+        },
+        {
+          "say": "the chief can have his normal colour again",
+          "was": {
+            "look.things": [
+              {
+                "group:enemy": {
+                  "tint": "#2f6bff"
+                }
+              },
+              {}
+            ]
+          },
+          "change": {
+            "look.things@kind:chief": "own"
+          }
+        },
+        {
           "say": "make the enemies blue and slower",
           "change": {
             "look.things@group:enemy": "blue",
