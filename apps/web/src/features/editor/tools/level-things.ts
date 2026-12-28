@@ -286,18 +286,21 @@ export function levelThings(shell: EditorShell): PlacedThings {
       turns: scenery || gizmos.includes('rotateYaw'),
     };
   };
-  const ground: readonly Axis[] = manifest.dimension === '2d' ? [0, 1] : [0, 2];
-  const upward: Axis = manifest.dimension === '2d' ? 2 : 1;
+  const [upward, ground]: [Axis, readonly Axis[]] = manifest.dimension === '2d' ? [2, [0, 1]] : [1, [0, 2]];
+  const isHandled = (entity: Entity) => Object.values(handles(entity)).some(Boolean);
+  const idsOf = (is: (entity: Entity) => boolean) =>
+    Object.values(entities)
+      .filter(is)
+      .map(({ id }) => id);
   const canHold = (id: string) => entities[id] !== undefined && handles(entities[id]).moves;
   return {
     disabled: isLocked(session),
     error: session.error,
     ids: [
       ...session.selection.filter((id) => entities[id]),
-      ...Object.values(entities)
-        .filter((entity) => !session.selection.includes(entity.id) && Object.values(handles(entity)).some(Boolean))
-        .map(({ id }) => id),
+      ...idsOf(isHandled).filter((id) => !session.selection.includes(id)),
     ].slice(0, FOLLOWED),
+    all: (kind) => idsOf(kind === undefined ? isHandled : ({ prefab }) => prefab === kind),
     thing(id) {
       const entity = id === undefined ? undefined : entities[id];
       if (!entity) return undefined;

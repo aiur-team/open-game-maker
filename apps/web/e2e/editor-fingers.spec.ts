@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
-import { arenaGame, card, cell, finger, middle, openArena, tool, type Point } from './support/editor-arena';
+import { arenaGame, card, cell, choose, finger, middle, openArena, type Point } from './support/editor-arena';
 import { openNewScene } from './support/scene-editor';
 
 /* Two real fingers move the view in every tool, and a finger moves only what is selected (#4432). */
@@ -44,7 +44,7 @@ const picture = async (page: Page) => (await page.locator('.game-frame iframe').
 
 /** The picture as it was before anything moved it: Hand brings it back by the keyboard. */
 async function home(page: Page, width: number) {
-  await tool(page, 'Hand').click();
+  await choose(page, 'Hand');
   const surface = page.getByRole('application', { name: 'Hand on the canvas' });
   for (let step = 0; step < 8; step += 1) await surface.press('-');
   await expect.poll(async () => (await picture(page)).width).toBe(width);
@@ -67,7 +67,7 @@ async function brute(page: Page) {
   await card(page, 'Goblin Brute').click();
   await tap(await cell(page, 3, 4));
   await expect.poll(layout).toEqual([[3, 4]]);
-  await tool(page, 'Select').click();
+  await choose(page, 'Select');
   await tap(await cell(page, 5, 4));
   await expect(page.locator('.ev-canvas .selring')).toHaveCount(0);
   /* In its box, which stands on its ring, and clear of the chat button above it. */
@@ -83,7 +83,7 @@ test('in the arena a finger takes a near thing, and two fingers move the view in
   expect(await layout()).toEqual([[3, 4]]);
   await home(page, start.width);
 
-  await tool(page, 'Select').click();
+  await choose(page, 'Select');
   const cellWidth = start.width / 8;
   await drag(right(thing, 30), right(thing, 30 + cellWidth));
   await expect.poll(layout).toEqual([[4, 4]]);
@@ -92,9 +92,9 @@ test('in the arena a finger takes a near thing, and two fingers move the view in
   const moved = right(thing, cellWidth);
   for (const name of TOOLS) {
     await home(page, start.width);
-    await tool(page, 'Select').click();
+    await choose(page, 'Select');
     await tap(moved);
-    await tool(page, name).click();
+    await choose(page, name);
     let at = start.x;
     /* The first finger is on the selected thing, which it would move by itself. */
     await pinchAndLift(page, moved, right(moved, 70), async () => {
@@ -141,7 +141,7 @@ test('two fingers move a level’s view in every tool', async ({ page }) => {
   const at = await cell(page, 3, 4);
   for (const name of TOOLS) {
     await home(page, start.width);
-    await tool(page, name).click();
+    await choose(page, name);
     await pinchAndLift(page, at, right(at, 70), () =>
       expect.poll(async () => (await picture(page)).width).toBeGreaterThan(start.width * 1.2),
     );
@@ -162,7 +162,7 @@ test('two fingers move a map in every tool, and one looks around over its floor'
   const canvas = page.locator('canvas[aria-label="Map"]');
   const view = async () => (await canvas.getAttribute('data-view'))!.split(' ').map(Number);
   /* A tap far from it selects nothing. */
-  await tool(page, 'Select').click();
+  await choose(page, 'Select');
   await tap(await scene.cell(11, 11));
   await expect(page.getByRole('button', { name: 'Rotate' })).toHaveCount(0);
   const before = await view();
@@ -174,10 +174,10 @@ test('two fingers move a map in every tool, and one looks around over its floor'
   await scene.unchanged();
 
   for (const name of TOOLS) {
-    await tool(page, 'Select').click();
+    await choose(page, 'Select');
     const at = await scene.cell(8, 8);
     await tap(at);
-    await tool(page, name).click();
+    await choose(page, name);
     const [scale] = await view();
     let x = 0;
     await pinchAndLift(page, at, right(at, 70), async () => {
