@@ -1478,8 +1478,9 @@ before considering a return to main-branch serving, since the branch can point t
 `ops/bin/ogm-qa-game-health --repo <checkout>` checks each released game through the real signed-in games list,
 tile, published build, manifest tap path, one input and pause menu. It runs the player, maker and admin sessions
 in WebKit with an iPhone profile and Chromium with an Android profile. A private game is opened only with the accounts
-that may see it: the admin, and the player or maker if they were given access or the game is in `OGM_MEMBER_GAMES`. A run over all games
-leaves out test games and private games that never had a build (#3749); a test game can still be checked by name. The iPhone profile uses emulated DPR 1;
+that may see it: the admin, and the player or maker if they were given access or the game is in `OGM_MEMBER_GAMES`.
+A run over all games leaves out test games and private games that never had a build (#3749); a test game can still be
+checked by name. The iPhone profile uses emulated DPR 1;
 matrix output and the saved report identify the emulated DPR. Check native-DPR rendering on a physical iPhone separately.
 The checker uses live launch and artifact requests and verifies each session's identity and relationship to the game
 before play. A missing path, wrong or expired session, bridge error, Try again, game asset 403/404 or browser error
@@ -1528,7 +1529,7 @@ owner files. Install the hourly timer with
 `ops/bin/ogm-host-setup.sh`. Deploy runs the matrix; game-publish queues it. Failures append P0 lines to the
 configured Executor attention file and retain a still, console and network log in a unique run directory under
 `assets-local/review/app/game-health/`. A missing player session leaves the check incomplete, and so does a missing admin
-session when there is a private game; otherwise missing maker and admin sessions are reported as skipped until an
+session when there is a private game that only the admin may see; otherwise missing maker and admin sessions are reported as skipped until an
 operator provisions them.
 Set `OGM_QA_ATTENTION` in `qa-hook.env` to the writable Executor attention file, or configure the remembered
 `attention-path` under the QA state directory. Without a writable destination, requests stay pending and cannot

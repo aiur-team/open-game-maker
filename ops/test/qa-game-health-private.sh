@@ -27,8 +27,8 @@ create table game_access (game_id text, email text, access text);
 create table game_grants (game_id text, user_id text);
 create table game_early_access (game_id text, user_id text);
 insert into games values
-  ('g_public', 'public-game', 'u_kevin', 'listed', 0, null, 'released', 'r_public'),
-  ('g_private', 'private-game', 'u_kevin', 'private', 0, null, 'released', null),
+  ('g_public', 'public-game', 'u_owner', 'listed', 0, null, 'released', 'r_public'),
+  ('g_private', 'private-game', 'u_owner', 'private', 0, null, 'released', null),
   ('g_test', 'leftover', 'u_maker', 'listed', 1, null, 'released', null);
 insert into branches values
   ('g_public', 'main', 'b_public'), ('g_private', 'main', 'b_private'), ('g_test', 'main', 'b_test');
@@ -37,7 +37,7 @@ insert into builds values
   ('b_test', 'g_test', 'tested', 'present');
 insert into releases values ('r_public', 'g_public', 'b_public', 's_public');
 insert into override_snapshots values ('s_public', 'g_public', 'b_public');
-insert into user values ('u_kevin', 'kevin@example.test'), ('u_player', 'qa-health-player@example.test'),
+insert into user values ('u_owner', 'owner@example.test'), ('u_player', 'qa-health-player@example.test'),
   ('u_maker', 'qa-health-maker@example.test'), ('u_admin', 'qa-health-admin@example.test');
 "
 printf 'OGM_DATA_DIR=%s\n' "$scratch/data" > "$scratch/env/api.env"
@@ -152,7 +152,7 @@ sql "delete from game_access;"
 
 # A private game that never had a build is still being made. A request for it by name says so instead of ending in an
 # error, which would keep an activation's check in the queue for good.
-sql "insert into games values ('g_unbuilt', 'unbuilt', 'u_kevin', 'private', 0, null, 'released', null);"
+sql "insert into games values ('g_unbuilt', 'unbuilt', 'u_owner', 'private', 0, null, 'released', null);"
 deploy
 health
 assert_eq 0 "$rc" 'a private game without a build does not fail a deploy'
