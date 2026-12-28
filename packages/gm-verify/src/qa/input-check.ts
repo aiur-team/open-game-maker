@@ -69,8 +69,8 @@ export type InputPlan = {
   text: string[][];
 };
 
-/** In `inputs.shortcuts`: the same thing is on the game's own picture, to be tapped. */
-const TAP = 'tap';
+/** In `inputs.shortcuts`: the same thing is on the game's own picture, to be tapped, or it is the app's menu button. */
+const ELSEWHERE = ['tap', 'host:menu'];
 const steps = (path: string) => path.split('>').map((step) => step.trim());
 const DIRECTIONS = ['up', 'down', 'left', 'right'];
 
@@ -115,11 +115,11 @@ export function planInputCheck(manifest: LooseManifest): InputPlan {
   const covered = onScreen(controls);
   plan.shortcuts = Object.entries(shortcuts).filter(([action]) => actions[action]);
   const stands = (action: string) =>
-    covered.has(action) || shortcuts[action] === TAP || covered.has(shortcuts[action] ?? '');
+    covered.has(action) || ELSEWHERE.includes(shortcuts[action] ?? '') || covered.has(shortcuts[action] ?? '');
   const missing = Object.keys(actions).filter((action) => !stands(action));
   if (missing.length)
     problems.push(
-      `no on-screen control for ${missing.join(', ')}: add each to a control set, or say in inputs.shortcuts what does the same: another action, or "tap" for something on the picture`,
+      `no on-screen control for ${missing.join(', ')}: add each to a control set, or say in inputs.shortcuts what does the same: another action, "tap" for something on the picture, or "host:menu"`,
     );
   if (!Object.keys(actions).length) problems.push('inputs.actions names nothing that a player does');
 
