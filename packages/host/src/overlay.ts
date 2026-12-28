@@ -18,7 +18,7 @@ import { createDpad } from './overlay-dpad.js';
 import type { PointerRect } from './pointer-cursor.js';
 import { PointerOverlay } from './pointer-overlay.js';
 import { mountPointerOverlay } from './pointer-overlay-host.js';
-import { OverlayModality, watchTouch } from './overlay-modality.js';
+import { OverlayModality, takesMouse, watchTouch } from './overlay-modality.js';
 import { ControllerPlacement } from './overlay-placement.js';
 import { stickPointers } from './stick-pointers.js';
 import * as style from './overlay-style.js';
@@ -116,6 +116,7 @@ export class TouchOverlay {
   setInputs(inputs: GameManifest['inputs'], touch: TouchMode): void {
     this.deactivate(true);
     this.inputs = this.placement.inputs(inputs);
+    if (takesMouse(this.inputs)) this.modality.forgetMouse();
     this.touch = touch;
     for (const action of Object.keys(this.actions)) delete this.actions[action];
     this.render();
@@ -213,8 +214,7 @@ export class TouchOverlay {
 
   /** A mouse press in the play area brings the controls up, unless the game takes the mouse (#4537, #4546). */
   noteMouseInput(): void {
-    const pointerPlay = Object.values(this.inputs.controls ?? {}).some((set) => set.kind === 'pointer');
-    if (pointerPlay || this.inputs.mouse === 'game' || this.coarsePointer()) this.noteKeyboardInput();
+    if (takesMouse(this.inputs) || this.coarsePointer()) this.noteKeyboardInput();
     else this.modality.noteMouse();
   }
 

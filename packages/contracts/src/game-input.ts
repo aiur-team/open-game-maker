@@ -34,5 +34,7 @@ export const hostGameInputSchema = z
     controls: z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/u), hostControlSetSchema).optional(),
     // Likewise an icon this app predates draws the neutral `action` icon (#2395).
     icons: z.record(z.string().min(1).max(32), hostTouchIconSchema).optional(),
+    // And a mouse mode this app predates leaves the mouse as it was.
+    mouse: z.literal('game').optional().catch(undefined),
   })
   .superRefine(validatePointerControlActions);

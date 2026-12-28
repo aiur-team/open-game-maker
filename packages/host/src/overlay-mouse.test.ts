@@ -121,6 +121,18 @@ it('never shows them for a game that declares its own mouse play, and leaves tou
   }
 });
 
+/* The overlay starts before the game's manifest arrives; a press while it loads must not count once it has (#4546). */
+it('forgets a mouse press made before the manifest said the game takes the mouse', () => {
+  const { layer, overlay, pressInGame } = computer({ actions: {} });
+  try {
+    pressInGame();
+    overlay.setInputs({ ...stickGame, mouse: 'game' }, 'stick');
+    expect(layer.hidden).toBe(true);
+  } finally {
+    overlay.dispose();
+  }
+});
+
 /* Forwarded touches are a finger's play, not the mouse's: such a game still gets the controls for a mouse. */
 it('shows them for a game that only takes touches from behind its controls', () => {
   const { layer, overlay, pressInGame } = computer({

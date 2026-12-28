@@ -14,18 +14,18 @@ const withMouse = (mouse: unknown) => {
 
 /* `gm build`, `gm publish`, the API's build check and the app's bridge all read the manifest through these (#4546). */
 describe('inputs.mouse', () => {
-  it('accepts and keeps a game that plays with the mouse itself', () => {
+  it('accepts a game that plays with the mouse itself and rejects any other value', () => {
     const doc = withMouse('game');
     expect(gameManifestSchema.parse(doc).inputs.mouse).toBe('game');
     expect(builtGameManifestSchema.parse(doc).inputs.mouse).toBe('game');
     expect(hostGameInputSchema.parse(doc.inputs).mouse).toBe('game');
     expect(gameJson(doc)).toBe(true);
-  });
 
-  it('rejects any other value', () => {
-    const doc = withMouse('yes');
-    expect(gameManifestSchema.safeParse(doc).error?.issues[0]?.path).toEqual(['inputs', 'mouse']);
-    expect(builtGameManifestSchema.safeParse(doc).success).toBe(false);
-    expect(gameJson(doc)).toBe(false);
+    const other = withMouse('yes');
+    expect(gameManifestSchema.safeParse(other).error?.issues[0]?.path).toEqual(['inputs', 'mouse']);
+    expect(builtGameManifestSchema.safeParse(other).success).toBe(false);
+    expect(gameJson(other)).toBe(false);
+    /* The app plays a build from a newer core that knows another mode, with the mouse as before. */
+    expect(hostGameInputSchema.parse(other.inputs).mouse).toBeUndefined();
   });
 });
