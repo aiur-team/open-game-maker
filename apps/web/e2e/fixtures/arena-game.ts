@@ -21,6 +21,10 @@ let level: string[] = [];
 let playing = false;
 /* What the editor set for this test. */
 let tests: Record<string, unknown> = {};
+/* What the game's own buttons and the keyboard did. */
+const actions: string[] = [];
+const keys: string[] = [];
+let globals: Record<string, unknown> = {};
 let selected: string[] = [];
 /* The thing held over it, only where a spec has this game draw held things. */
 let held: HeldThing | undefined;
@@ -45,7 +49,8 @@ const game: GameModule<Design, CounterSave> = {
       },
     };
     return Object.assign(instance, draws ? drawsHeld : {}, {
-      applyDesign({ entities = {} }: Design) {
+      applyDesign({ entities = {}, globals: values = {} }: Design) {
+        globals = values;
         level = Object.values(entities).map(({ prefab }) => prefab);
         return 'live' as const;
       },
@@ -57,6 +62,7 @@ const game: GameModule<Design, CounterSave> = {
         arena = phase === 'close' ? undefined : layout;
       },
       setTest: (values: Record<string, unknown>) => void (tests = values),
+      editorAction: (id: string) => void actions.push(id),
       screenToWorld(nx: number, ny: number): Vec3 | null {
         const [x, z] = [Math.floor(nx * COLUMNS), Math.floor(ny * ROWS)];
         const taken = arena?.some(({ position }) => position[0] === x && position[2] === z);
@@ -85,10 +91,12 @@ runtime.onStep(() => {
 });
 const state = () => {
   const run = runtime.instance.serialize().data.counter;
-  return { run, arena, level, playing, tests, selected, held, heldStates };
+  return { run, arena, level, playing, tests, globals, actions, keys, selected, held, heldStates };
 };
 export type ArenaGameState = ReturnType<typeof state>;
 Object.assign(window, { __arenaGame: state });
+
+addEventListener('keydown', ({ code }) => keys.push(code));
 
 const canvas = document.body.appendChild(document.createElement('canvas'));
 Object.assign(canvas.style, { position: 'fixed', inset: 0 });

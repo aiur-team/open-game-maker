@@ -27,6 +27,8 @@ export type EditorIntent = {
   inverseCommands?: EditorCommand[];
   strictBefore?: DesignDoc;
   strictBuildId?: string;
+  /** The play it was made in. */
+  play?: number;
   commands: EditorCommand[];
   patches: Patch[];
   inverse: Patch[];

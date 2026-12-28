@@ -17,6 +17,8 @@ import { EDITOR_FOCUS_ZONES } from '../focus';
 import type { GameEditorProps } from '../GameEditor';
 import { manifestControls } from '../manifest-controls';
 import { loadSnapPrefs, saveSnapPrefs } from '../SnapPrefs';
+import { PlayPanel } from '../play/PlayPanel';
+import { usePlayMark } from '../play/PlayAnswer';
 import { showsTests } from '../test-values';
 import { EditorShellContext, type EditorCrumb, type EditorLeaf, type EditorShell, type EditorThing } from './context';
 import { useNavState } from './nav-state';
@@ -101,6 +103,7 @@ export function EditorShell({
   const { gameId, manifest, session, sessionStore, bar, arena } = editor;
   const size = useEditorSize();
   const nav = useNavState(gameId, size);
+  usePlayMark(sessionStore, bar.playing);
   const controls = useMemo(() => manifestControls(manifest), [manifest]);
   const categories = (manifest.editorCategories ?? []).filter(({ id }) => editor.panelState?.[id]?.visible !== false);
   const scene = new URLSearchParams(editor.editorSearch).get('scene') ?? undefined;
@@ -222,6 +225,12 @@ export function EditorShell({
                 {properties && size !== 'desktop' ? properties : <PanelContent slots={slots} category={category} />}
               </PanelNav>
             </FocusZone>
+          ) : null}
+          {bar.playing ? (
+            <PlayPanel
+              collapsed={nav.collapsed.play ?? true}
+              onCollapse={(collapsed) => nav.setCollapsed('play', collapsed)}
+            />
           ) : null}
           <div className="overlay" ref={setOverlay} />
         </div>

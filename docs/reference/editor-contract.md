@@ -100,7 +100,7 @@ not `locked`: every save by a person stamps it. Scene schemas are strict in ever
 `editor.test`, `editor.time`, `editor.mark`, `editor.start` and `editor.lines` need edit access. The first four do nothing
 in a room. The host asks through the `GameFrame` of `@gm/host`: `supports(name)`, `setTest`, `setTime`, `mark`, `startAt`
 and `lines`. The app shows the values in
-the gear of a category that fights and sends the whole set with the arena's `play`; it passes the other tools on with the
+the gear of a category that fights, and in play those named in `editor.play`, and sends the whole set with the arena's `play`; it passes the other tools on with the
 first screen that uses them.
 
 - **Test values.** `setTest` always gets the whole set. The SDK sets the defaults when the arena closes and when a room
