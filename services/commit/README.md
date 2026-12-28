@@ -72,7 +72,7 @@ Repository permissions, each with the calls that need it:
 
 No organization or account permissions: the service never creates a repository or changes one's visibility, because the
 instance repository already exists and its visibility belongs to the operator. `GET /app/installations`,
-`GET /app/installations/{installation_id}` and `GET /app` are signed with the App's JWT and need none
+`GET /app/installations/{installation_id}`, `GET /repos/{owner}/{repo}/installation` and `GET /app` are signed with the App's JWT and need none
 (`src/auth/app.ts`). The ownership proof's `POST https://github.com/login/oauth/access_token` and
 `GET https://api.github.com/user/installations` need no App permission either: they act as the authorizing user
 (`src/auth/app.ts`, `src/auth/installation-user.ts`).

@@ -14,6 +14,7 @@ type InviteAttempt = {
   buildId: string;
   maxPlayers: number;
   minPlayers?: number;
+  pauseOnDisconnect?: boolean;
   authorityMode?: AuthorityMode;
   initialPhase: 'editing' | 'playing';
   roomId?: string;
@@ -29,6 +30,7 @@ function requestRoom({
   buildId,
   maxPlayers,
   minPlayers,
+  pauseOnDisconnect,
   authorityMode,
   initialPhase,
 }: InviteAttempt) {
@@ -39,6 +41,7 @@ function requestRoom({
     minPlayers,
     protocol: PROTOCOL_VERSION,
     initialPhase,
+    ...(pauseOnDisconnect === undefined ? {} : { pauseOnDisconnect }),
     ...(authorityMode ? { mode: authorityMode } : {}),
   });
 }

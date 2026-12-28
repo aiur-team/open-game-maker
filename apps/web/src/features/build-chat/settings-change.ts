@@ -49,7 +49,7 @@ export function settingsChanges({ store, paths, viewerId, settingsKey, accept }:
     });
   const open = () => {
     const editor = changeEditor(settingsKey);
-    return editor && { controls: editor.controls, doc: editor.sessionStore.getState().doc };
+    return editor && { controls: editor.controls, next: editor.next, doc: editor.sessionStore.getState().doc };
   };
 
   /**

@@ -6,6 +6,7 @@ import { build } from 'esbuild';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { buildId, installGameApi } from './support/mock-game-api';
 import { bridgeState, gameFrame, setHidden } from './support/visibility';
+import { GAMES_PAGE } from './support/games-page';
 
 type SdkState = { tick: number; paused: boolean; counter: number };
 // Away saves are kept per signed-in player (installAuthRoutes signs in u1).
@@ -99,7 +100,7 @@ test('the studio glows stay out of the page through the pause menu and until the
   await expect(menu).toBeVisible();
   await expect(page.locator('.studio-backdrop')).toBeHidden();
   await menu.getByRole('button', { name: 'Leave game' }).click({ force: true });
-  await expect(page).toHaveURL(/\/all$/u);
+  await expect(page).toHaveURL(GAMES_PAGE);
   // Out of play the hiding rule no longer applies; the games list then draws its own backdrop in the studio one's place.
   await expect(page.locator('.app-chrome')).not.toHaveClass(/is-game-playing/u);
   await expect(page.locator('.games-backdrop')).toBeVisible();

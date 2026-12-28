@@ -11,8 +11,9 @@ preview_urls = true
 
 [assets]
 binding = "ASSETS"
-# Static files are free and never start the Worker. It runs for these two paths and for a path with no file.
-run_worker_first = ["/api/*", "/auth/*"]
+# Static files are free and never start the Worker. It runs for these paths and for a path with no file: the app's
+# music runs it so a range gets only the asked bytes (#4524).
+run_worker_first = ["/api/*", "/auth/*", "/art/music/*"]
 # "none" for both, on purpose. The default html_handling answers /town/index.html with a redirect, and the app's service
 # worker cannot hand a redirected page to the browser. "single-page-application" answers a missing hashed file with the
 # app page, marked immutable by _headers.

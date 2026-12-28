@@ -1,4 +1,4 @@
-import { createWorkEventLog } from '@ogm/builder';
+import { createWorkEventLog, withJobDispatchLock } from '@ogm/builder';
 import type { JobState, WorkRunner } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import sharp from 'sharp';
@@ -201,6 +201,23 @@ it('drops a task that is not filed yet when its owner says never mind, twice if 
   ]);
   expect(jobs()).toEqual([{ state: 'cancelled' }]);
   expect(runner.cancel).not.toHaveBeenCalled();
+});
+
+it('closes the ticket of a task that was being filed when its owner said stop', async () => {
+  const answer = vi.fn().mockResolvedValue({ reply: 'Stopping it.', stop: true });
+  const { deps, runner, send, chat, jobs } = await setup(answer, 'admitted');
+  const filed = Promise.withResolvers<void>();
+  const filing = withJobDispatchLock(job, () => filed.promise);
+  await send('Stop this, please.');
+  await vi.waitFor(() => expect(answer).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  createWorkEventLog(deps.db).record(ticket, 'ticket.queued', { key: 'intake-42' });
+  deps.db.update(schema.jobs).set({ state: 'filed', aiurRepo: ticket.repo, aiurIssueNumber: ticket.issue }).run();
+  filed.resolve();
+  await filing;
+  await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', 'Stopping it.']));
+  expect(runner.cancel).toHaveBeenCalledExactlyOnceWith(ticket, expect.any(String), `cancel-${job}`);
+  expect(jobs()).toEqual([{ state: 'cancelled' }]);
 });
 
 // A plan's own ticket may already be on GitHub without its job saying so: dropping the job would leave it for an agent.
