@@ -42,3 +42,24 @@ export function stateInputChange(idle: readonly StateSample[], after: StateSampl
     ...(seen.size ? {} : { still: true as const }),
   };
 }
+
+/**
+ * Tells over several presses whether a game's state answers them. One press proves nothing: a piece can land in that
+ * moment. A field has to change with two presses, and with more presses than quiet spells: a new piece starts in the
+ * middle again, so the column that the player moves changes by itself now and then.
+ */
+export class StateAnswers {
+  readonly #pressed = new Map<string, number>();
+  readonly #quiet = new Map<string, number>();
+
+  /** The samples before a press and the one after it. True once a field has answered. */
+  add(idle: readonly StateSample[], after: StateSample): boolean {
+    const count = (counts: Map<string, number>, fields: Iterable<string>) => {
+      for (const field of fields) counts.set(field, (counts.get(field) ?? 0) + 1);
+    };
+    const quiet = idle.slice(1).flatMap((sample, index) => changedLeaves(idle[index]!.state, sample.state));
+    count(this.#quiet, new Set(quiet));
+    count(this.#pressed, stateInputChange(idle, after)?.novel ?? []);
+    return [...this.#pressed].some(([field, times]) => times > 1 && times > (this.#quiet.get(field) ?? 0));
+  }
+}

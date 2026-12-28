@@ -23,7 +23,7 @@ import {
   type InputResult,
 } from '../src/qa/input-check';
 import { answered, changedCells, type Grid } from '../src/qa/reach';
-import { stateInputChange, type StateSample } from '../src/qa/play-state';
+import { StateAnswers, type StateSample } from '../src/qa/play-state';
 import { exposeStandardPad } from '../src/qa/standard-pad';
 import { serveStatic } from '../src/server';
 import { sampleGrid } from './game-grid';
@@ -51,6 +51,8 @@ const PLAY_MS = 90_000;
 /** A slow or busy browser presses rarely: it gets this many presses all the same, within the longest time. */
 const FAIR_PRESSES = 16;
 const LONGEST_PLAY_MS = 6 * 60_000;
+/** A control is held for two answers of the game, so that no press falls between two pictures. */
+const SLOWEST_ANSWER_MS = 3_000;
 /** Held presses in one direction, some four seconds of walking. */
 const PUSHES = 8;
 /** A highlight that moves in a menu changes some three hundredths of the picture. */
@@ -249,18 +251,30 @@ class Player {
    * What a press changed in the game's own state that the game did not change by itself just before: a falling piece
    * changes its row all the time, but its column only for the player. No picture can tell these apart.
    */
-  async #stateMoved(press: () => Promise<boolean>): Promise<string[]> {
+  /** How long the game takes to answer now: a second for one picture, on a busy host. */
+  #lag = 0;
+  readonly #answers = new StateAnswers();
+
+  async #timedState(): Promise<StateSample | undefined> {
+    const asked = Date.now();
+    const now = await this.#state();
+    this.#lag = Date.now() - asked;
+    return now;
+  }
+
+  /** Whether the game's state has shown by now that it answers the controls. */
+  async #stateMoved(press: () => Promise<boolean>): Promise<boolean> {
     const idle: StateSample[] = [];
     for (let sample = 0; sample < 8; sample += 1) {
-      const now = await this.#state();
-      if (!now) return [];
+      const now = await this.#timedState();
+      if (!now) return false;
       idle.push(now);
       await this.page.waitForTimeout(500);
     }
-    if (!(await press())) return [];
-    await this.page.waitForTimeout(300);
-    const after = await this.#state();
-    return (after && stateInputChange(idle, after)?.novel) ?? [];
+    if (!(await press())) return false;
+    await this.page.waitForTimeout(Math.max(300, Math.min(this.#lag, SLOWEST_ANSWER_MS)));
+    const after = await this.#timedState();
+    return Boolean(after && this.#answers.add(idle, after));
   }
 
   /** Tries the controls until presses have changed the picture, for good and more than waiting does. */
@@ -273,12 +287,9 @@ class Player {
     while (!over()) {
       const before = pressed;
       for (const { name, press } of tries) {
-        /* Twice the same thing: a piece that lands in that moment changes much, but not twice. */
-        const moved = await this.#stateMoved(press);
-        if (moved.length) {
-          const again = new Set(await this.#stateMoved(press));
-          if (moved.some((field) => again.has(field))) return name;
-        }
+        /* Twice the same field: a piece that lands in that moment changes much, but not twice. */
+        const slowly = () => press(Math.min(this.#lag * 2, SLOWEST_ANSWER_MS));
+        for (let time = 0; time < 2; time += 1) if (await this.#stateMoved(slowly)) return name;
         const idle = await this.#watch(IDLE_MS);
         if (!(await press())) continue;
         pressed += 1;

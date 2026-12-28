@@ -57,7 +57,8 @@ something a finger can reach anyway. Do not add a button for such a key; say wha
 "shortcuts": { "slot1": "inventory", "newGame": "tap" }
 ```
 
-`inventory` is an action with an on-screen control; `tap` is something on the game's own picture. The report repeats
+`inventory` is an action with an on-screen control; `tap` is something on the game's own picture, and
+`host:menu` is the app's menu button. The report repeats
 these pairs, because only a person can judge them.
 
 ## A game without a title

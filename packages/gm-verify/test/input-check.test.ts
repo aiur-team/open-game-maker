@@ -11,6 +11,7 @@ import {
   pressCounts,
   type InputResult,
 } from '../src/qa/input-check.js';
+import { StateAnswers } from '../src/qa/play-state.js';
 
 const button = (action: string) => ({ action, icon: 'use', label: action, behavior: 'tap' });
 const good = {
@@ -79,7 +80,8 @@ describe('what a manifest has to say', () => {
   /* A key for something that is also on the picture needs no button: the creator wants few of them. */
   it('takes a tap on the picture for a second way', () => {
     const inputs = { ...good.inputs, actions: { ...good.inputs.actions, newGame: 'button' } };
-    expect(planInputCheck({ ...good, inputs: { ...inputs, shortcuts: { newGame: 'tap' } } }).problems).toEqual([]);
+    for (const same of ['tap', 'host:menu'])
+      expect(planInputCheck({ ...good, inputs: { ...inputs, shortcuts: { newGame: same } } }).problems).toEqual([]);
   });
 
   /* Otherwise a game hides the button a finger lacks by calling it a shortcut. */
@@ -106,6 +108,27 @@ describe('what a manifest has to say', () => {
     const plan = planInputCheck({ ...good, start: { tap: 'New Game>type:Ann>host:done', pad: 'down>south' } });
     expect(blindSteps(plan, 'keyboard')).toEqual(['Enter', 'type:Ann', 'Enter']);
     expect(blindSteps(plan, 'controller')).toEqual(['down', 'south']);
+  });
+});
+
+describe('the state of a falling-piece game', () => {
+  const at = (row: number, column: number, piece = 1) => ({ tick: row, state: { row, column, piece } });
+
+  /* Real case: the second press fell on the moment a new piece came, and the build failed. */
+  it('answers although a new piece came in between', () => {
+    const answers = new StateAnswers();
+    expect(answers.add([at(1, 3), at(2, 3)], at(3, 2))).toBe(false);
+    expect(answers.add([at(9, 2), at(0, 3, 2)], at(1, 2, 2))).toBe(false);
+    expect(answers.add([at(2, 2, 2), at(3, 2, 2)], at(4, 1, 2))).toBe(true);
+  });
+
+  it('does not answer when pieces only land while a control is pressed', () => {
+    const answers = new StateAnswers();
+    for (let piece = 1; piece < 12; piece += 1) {
+      const lands = piece % 3 === 0;
+      const idle = lands ? [at(1, 3, piece), at(2, 3, piece)] : [at(9, 3, piece), at(0, 3, piece + 1)];
+      expect(answers.add(idle, at(3, 3, piece + 1))).toBe(false);
+    }
   });
 });
 
