@@ -163,17 +163,21 @@ export function GlassDevControlGroup({
 
 export function GlassDevControl({
   label,
+  icon,
   changed = false,
   reset,
   children,
 }: {
   label: string;
+  /** Stands before the label. */
+  icon?: ReactNode;
   changed?: boolean;
   reset?: ComponentProps<typeof GlassControlReset>;
   children: ReactNode;
 }) {
   return (
     <div className="ogm-dev-control" data-changed={changed || undefined}>
+      {icon}
       <span className="ogm-dev-control-label">{label}</span>
       {children}
       {changed && reset && <GlassControlReset {...reset} />}

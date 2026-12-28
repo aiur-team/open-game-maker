@@ -27,9 +27,13 @@ async function open(payload: Partial<ReadyPayload>, role: Role = 'owner') {
 it('works out what an older build can do from its flags', () => {
   const older = build(
     { screenTracking: true, sceneLoading: true },
-    { capabilities: ['live-edit'], editorCategories: [{ canvas: 'arena' }] },
+    { capabilities: ['live-edit'], editorCategories: [{ canvas: 'arena', subcategories: [] }] },
   );
   expect([...supportsOf(older.payload)].sort()).toEqual(['action', 'arena', 'live', 'pick', 'scene', 'track']);
+  /* A game that only tests cards has no canvas for its arena, and its Test button must stay. */
+  const cards = { kind: 'test', id: 'foes', label: 'Foes', items: [{ id: 'slime', label: 'Slime' }] };
+  expect(supportsOf(build({}, { editorCategories: [{ subcategories: [cards] }] }).payload)).toContain('arena');
+  expect(supportsOf(build({}, { editorCategories: [{ subcategories: [] }] }).payload)).not.toContain('arena');
   expect(supportsOf(build({ screenTracking: true, editor: ['time'] }).payload)).toEqual(new Set(['time']));
 });
 

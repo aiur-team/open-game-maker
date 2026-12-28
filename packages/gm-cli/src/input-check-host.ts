@@ -5,6 +5,8 @@ import { CommandError } from './command.js';
 /** What the API says about one build's input check (#4531). It plays the build itself; nobody can send it a result. */
 export type HostInputCheck = {
   state: 'checking' | 'waiting' | 'passed' | 'failed' | 'not_playable_here';
+  /** Why it has not started. */
+  reason?: string;
   results?: InputResult[];
   errors?: string[];
   publishResult: string | null;
@@ -50,14 +52,16 @@ export async function waitForInputCheck(
   host: Host,
   game: string,
   build: string,
-  { pollMs = POLL_MS, waitMs = WAIT_MS } = {},
+  { pollMs = POLL_MS, waitMs = WAIT_MS, say }: { pollMs?: number; waitMs?: number; say?: (line: string) => void } = {},
 ): Promise<HostInputCheck> {
+  let said: string | undefined;
   for (const end = Date.now() + waitMs; ;) {
     /* The API may restart while it plays; the check starts again by itself. */
     const now = await ask<HostInputCheck>(host, buildPath(game, build)).catch((error: unknown) => {
       if (error instanceof CommandError) throw error;
       return undefined;
     });
+    if (now?.reason && !said) say?.((said = `waiting: ${now.reason}`));
     const played = now && ['passed', 'failed', 'not_playable_here'].includes(now.state);
     if (now && played) return now;
     if (Date.now() >= end) return now ?? { state: 'waiting', publishResult: null };
@@ -78,7 +82,7 @@ export async function playedInputs(
   ctx.err(
     `playing build ${build} with touch, mouse, keyboard and controller; nobody else can play it before it passed`,
   );
-  const check = await waitForInputCheck(host, game, build).catch((error: Error) => {
+  const check = await waitForInputCheck(host, game, build, { say: ctx.err }).catch((error: Error) => {
     ctx.err(`input check: ${error.message}`);
     return undefined;
   });

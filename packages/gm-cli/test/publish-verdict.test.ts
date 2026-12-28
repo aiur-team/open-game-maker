@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, expect, it } from 'vitest';
 
+import { waitForInputCheck } from '../src/input-check-host.js';
 import { publishVerdict } from '../src/publish-verdict.js';
 
 const servers: ReturnType<typeof createServer>[] = [];
@@ -53,4 +54,21 @@ it('stays pending when the host could not play it, or an older API knows no such
     'pending',
   );
   expect((await verdict([undefined])).answer.publishResult).toBe('pending');
+});
+
+it('says once why the check has not started', async () => {
+  const answers = [
+    { state: 'waiting', reason: 'busy: load 47' },
+    { state: 'waiting', reason: 'busy: load 46' },
+  ];
+  const server = createServer((_request, response) =>
+    response.end(JSON.stringify(answers.shift() ?? { state: 'passed', publishResult: null })),
+  ).listen(0, '127.0.0.1');
+  servers.push(server);
+  await new Promise((resolve) => server.once('listening', resolve));
+  const said: string[] = [];
+  const host = { api: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, token: 't' };
+  const say = (line: string) => void said.push(line);
+  expect((await waitForInputCheck(host, 'g_1', 'build_1', { pollMs: 1, say })).state).toBe('passed');
+  expect(said).toEqual(['waiting: busy: load 47']);
 });

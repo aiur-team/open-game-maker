@@ -44,6 +44,8 @@ export const RepositoryRebindResultSchema = resolvedDaemon.extend({
   slug: z.string().min(1).max(48),
   plan: RepositoryRebindPlanSchema,
   applied: z.boolean(),
+  // The API's GitHub identity cannot read the target repository's issues.
+  repoAccess: z.literal('denied').optional(),
 });
 
 export type RepositoryRebindResult = z.infer<typeof RepositoryRebindResultSchema>;

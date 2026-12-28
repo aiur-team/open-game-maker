@@ -17,7 +17,8 @@ gm qa inputs <built game dir>                      # all of them, 5 to 15 minute
 gm qa inputs <built game dir> --only mouse,keyboard   # while fixing; never a pass
 ```
 
-Exit 0 is a pass, 1 a fault in the game, 75 a host that could not play it. `--out` holds a picture of the title, the
+Exit 0 is a pass, 1 a fault in the game, 75 a host that could not play it, or was too busy to start (load above 1.5 per
+core). `--out` holds a picture of the title, the
 started game, and the moment it failed.
 
 ## Say how the game starts
@@ -49,9 +50,15 @@ A screen in `screens` whose path has a `type:` step is opened too.
 
 ## An action without an on-screen button
 
-Every action in `inputs.actions` needs a stick or a button in some control set. One that only saves a player time names
-the on-screen action that does the same: `"shortcuts": { "slot1": "inventory" }`. The report repeats these pairs, because
-only a person can judge them.
+Every action in `inputs.actions` needs a stick or a button in some control set, unless it is only a second way to
+something a finger can reach anyway. Do not add a button for such a key; say what does the same:
+
+```json
+"shortcuts": { "slot1": "inventory", "newGame": "tap" }
+```
+
+`inventory` is an action with an on-screen control; `tap` is something on the game's own picture. The report repeats
+these pairs, because only a person can judge them.
 
 ## A game without a title
 

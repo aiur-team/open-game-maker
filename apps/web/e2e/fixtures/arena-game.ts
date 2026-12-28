@@ -19,6 +19,8 @@ type Design = Partial<DesignDoc>;
 let arena: ArenaPlacement[] | undefined;
 let level: string[] = [];
 let playing = false;
+/* What the editor set for this test. */
+let tests: Record<string, unknown> = {};
 let selected: string[] = [];
 /* The thing held over it, only where a spec has this game draw held things. */
 let held: HeldThing | undefined;
@@ -54,6 +56,7 @@ const game: GameModule<Design, CounterSave> = {
         playing = phase === 'play';
         arena = phase === 'close' ? undefined : layout;
       },
+      setTest: (values: Record<string, unknown>) => void (tests = values),
       screenToWorld(nx: number, ny: number): Vec3 | null {
         const [x, z] = [Math.floor(nx * COLUMNS), Math.floor(ny * ROWS)];
         const taken = arena?.some(({ position }) => position[0] === x && position[2] === z);
@@ -73,7 +76,7 @@ const game: GameModule<Design, CounterSave> = {
 const runtime = await boot(game, { hostOrigin: new URL(document.referrer).origin, build: 'test' });
 runtime.onStep(() => {
   if (arena) {
-    if (playing) for (const thing of arena) thing.position[0] += 0.02;
+    if (playing && tests['test.still'] !== true) for (const thing of arena) thing.position[0] += 0.02;
     return;
   }
   const save = runtime.instance.serialize();
@@ -82,7 +85,7 @@ runtime.onStep(() => {
 });
 const state = () => {
   const run = runtime.instance.serialize().data.counter;
-  return { run, arena, level, playing, selected, held, heldStates };
+  return { run, arena, level, playing, tests, selected, held, heldStates };
 };
 export type ArenaGameState = ReturnType<typeof state>;
 Object.assign(window, { __arenaGame: state });

@@ -89,7 +89,7 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-reference-qa | Comparing a 3D asset (in Blender and in game) to its reference before review. |
 | gm-release-version | Before merging a game ticket: classify the change and record its concise release note for `gm publish`. |
 | gm-build | Installing or building in the network-off sandbox. |
-| gm-import-game | Planning an external game from a GitHub URL and verifying it in a dedicated private repository. |
+| gm-import-game | Bringing an existing game into OGM: research, first playable version, then one specialist per vertical (screen, controls, menus, online, saves, speed, …). |
 | gm-verify | Checking behavior, visuals, accessibility, performance, or evidence. |
 | gm-qa | QA-ing a hosted build like a player: phone and desktop, journeys, rooms across devices, report. |
 | gm-qa-multiplayer | Playing a complete two-account match with crossed-state evidence and a side-by-side clip. |

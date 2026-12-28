@@ -12,6 +12,8 @@ export type FrameControlSource = {
   drawsHeld?: GameFrame['drawsHeld'];
   holdThing?: GameFrame['holdThing'];
   releaseThing?: GameFrame['releaseThing'];
+  supports?: GameFrame['supports'];
+  setTest?: GameFrame['setTest'];
   on?: GameFrame['on'];
 };
 
@@ -27,6 +29,10 @@ export type FrameControls = {
   drawsHeld?(): boolean;
   holdThing?: GameFrame['holdThing'];
   releaseThing?: GameFrame['releaseThing'];
+  /** What this build's editor can do, by the names of the editor contract. */
+  supports?: GameFrame['supports'];
+  /** Every test value of the game. Starting a fight sends them too, with `play`. */
+  setTest?: GameFrame['setTest'];
   controlInput?: Pick<Modality, 'getSnapshot' | 'subscribe'> & { profile: GameFrame['inputProfile'] };
 };
 
@@ -41,6 +47,8 @@ export function frameControls(frame: FrameControlSource): FrameControls {
     drawsHeld: () => frame.drawsHeld?.() ?? false,
     holdThing: (thing) => frame.holdThing?.(thing),
     releaseThing: (hold, end) => frame.releaseThing?.(hold, end),
+    supports: frame.supports,
+    setTest: frame.setTest,
     controlInput:
       modality && frame.inputProfile
         ? { getSnapshot: modality.getSnapshot, subscribe: modality.subscribe, profile: frame.inputProfile }

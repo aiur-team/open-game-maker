@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { schema } from '@ogm/db';
 import { INPUT_CASE_IDS, type InputResult } from '@ogm/gm-verify';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
 import { currentPublishedBuild, newestBuild, recentlySupersededBuild } from '../src/artifacts/published.js';
@@ -13,7 +13,7 @@ import { resolveBranch } from '../src/design/store.js';
 import { inputExceptions, keepReleasedGames } from '../src/input-checks/before.js';
 import { cleared } from '../src/input-checks/gate.js';
 import { forgetKeys } from '../src/input-checks/record.js';
-import { askInputCheck, inputCheckTurn, runInputCheck } from '../src/input-checks/run.js';
+import { askInputCheck, inputCheckStatus, inputCheckTurn, runInputCheck } from '../src/input-checks/run.js';
 import { startInputChecks } from '../src/input-checks/start.js';
 import { settleWaitingRelease } from '../src/input-checks/waiting.js';
 import { backfillReleases } from '../src/releases/backfill.js';
@@ -249,6 +249,25 @@ describe('a release that waits', () => {
     await played(at.deps, passes());
     await turn(at, passes());
     expect(at.deps.db.select().from(schema.releases).all()).toHaveLength(1);
+  });
+
+  it('is not played on a busy host, which says so and uses up no try', async () => {
+    const { deps } = await world();
+    wait(deps);
+    const play = vi.fn(async () => passes());
+    const on = (busy?: string) =>
+      inputCheckTurn(
+        deps,
+        async () => {},
+        play,
+        undefined,
+        () => busy,
+      );
+    for (let times = 0; times < 6; times += 1) expect(await on('the host is busy: load 47')).toBeUndefined();
+    expect(play).not.toHaveBeenCalled();
+    expect(inputCheckStatus(deps, ids.build)).toEqual({ state: 'waiting', reason: 'the host is busy: load 47' });
+    expect(await on()).toBe(ids.build);
+    expect(inputCheckStatus(deps, ids.build)).toMatchObject({ state: 'passed' });
   });
 
   it('goes on waiting when the host could not play it', async () => {

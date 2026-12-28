@@ -109,6 +109,8 @@ const TRIES = 4;
 
 type State = {
   asked: Set<string>;
+  /** Why no check starts on this host now. */
+  busyHost?: string | undefined;
   /** A turn is under way; `running` is the build it plays. */
   busy?: boolean;
   running?: string;
@@ -134,8 +136,10 @@ export const noteRefused = (deps: AppDeps, buildId: string, errors: string[]): v
   void stateOf(deps).refused.set(buildId, errors);
 
 export function inputCheckStatus(deps: AppDeps, buildId: string) {
-  const { asked, running, tried, refused } = stateOf(deps);
-  if (running === buildId || asked.has(buildId)) return { state: 'checking' as const };
+  const { asked, running, tried, refused, busyHost } = stateOf(deps);
+  const waits = busyHost ? { reason: busyHost } : {};
+  if (running === buildId) return { state: 'checking' as const };
+  if (asked.has(buildId)) return { state: 'checking' as const, ...waits };
   const proof = proofOf(deps, 'check', buildId);
   if (proof)
     return {
@@ -143,7 +147,8 @@ export function inputCheckStatus(deps: AppDeps, buildId: string) {
       results: proof.results ?? [],
       errors: refused.get(buildId) ?? [],
     };
-  return { state: (tried.get(buildId)?.times ?? 0) >= TRIES ? ('not_playable_here' as const) : ('waiting' as const) };
+  const given = (tried.get(buildId)?.times ?? 0) >= TRIES;
+  return given ? { state: 'not_playable_here' as const } : { state: 'waiting' as const, ...waits };
 }
 
 /** Releases that still wait although their build was played: the API stopped in between, or making one threw. */
@@ -174,6 +179,7 @@ async function oneTurn(
   done: (gameId: string, buildId: string) => Promise<unknown>,
   play?: PlayInputs,
   now = Date.now(),
+  tooBusy: () => string | undefined = () => undefined,
 ): Promise<string | undefined> {
   const state = stateOf(deps);
   for (const { gameId, buildId } of leftWaiting(deps))
@@ -183,6 +189,8 @@ async function oneTurn(
   const resting = new Set(
     [...state.tried].filter(([, { times, at }]) => times >= TRIES || now - at < AGAIN_MS).map(([id]) => id),
   );
+  state.busyHost = tooBusy();
+  if (state.busyHost) return undefined;
   const [first] = state.asked;
   const asked =
     first &&

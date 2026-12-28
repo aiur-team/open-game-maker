@@ -7,6 +7,7 @@ import { INPUT_CASE_IDS, type InputResult } from '@ogm/gm-verify';
 import { gm, tempDir } from './helpers.js';
 
 const runChild = vi.hoisted(() => vi.fn());
+const busy = vi.hoisted(() => ({ reason: undefined as string | undefined }));
 vi.mock('../src/commands/capture/shell.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/commands/capture/shell.js')>()),
   runChild,
@@ -18,6 +19,7 @@ vi.mock('../src/commands/run/index.js', async (importOriginal) => ({
 vi.mock('@ogm/gm-verify', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@ogm/gm-verify')>()),
   acquireSlot: async () => ({ release: () => {} }),
+  hostTooBusy: () => busy.reason,
 }));
 
 const roots: string[] = [];
@@ -65,6 +67,14 @@ it('is no pass when some of it did not run', async () => {
   expect((await inputs(passes().slice(0, 3))).code).toBe(75);
   expect((await inputs(undefined, 1)).code).toBe(75);
   expect((await inputs(passes().slice(0, 2), 0, '--only', 'touch-tablet-webkit')).code).toBe(75);
+});
+
+it('does not start on a busy host, and says why', async () => {
+  busy.reason = 'the host is busy: load 47';
+  const run = await inputs(passes());
+  busy.reason = undefined;
+  expect([run.code, run.err.join()]).toEqual([75, expect.stringContaining('load 47')]);
+  expect(runChild).not.toHaveBeenCalled();
 });
 
 it('refuses a way that does not exist', async () => {
