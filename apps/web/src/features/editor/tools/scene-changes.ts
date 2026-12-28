@@ -18,7 +18,7 @@ import { selectPieces, useOpenMap, type MapOnPage } from '../map/open-map';
 import { drawPiece, FACING_ORDER } from '../map/pack';
 import { sceneWork, setSceneDrawing } from '../scenes/scene-work';
 import { editorSfx } from '../sfx';
-import { sayNoRoom, type Held, type PlacedThings } from './placed-things';
+import { sayNoRoom, type Held, type PlacedThings, type Position } from './placed-things';
 
 /** The scene after a change, and the pieces that were changed. */
 type Changed = { doc: SceneDoc; refs: readonly TileRef[] };
@@ -78,7 +78,7 @@ export function sceneChanges({
   map,
   doc,
   selection,
-}: OpenScene): Pick<PlacedThings, 'remove' | 'move' | 'turn' | 'put' | 'set' | 'copy'> {
+}: OpenScene): Pick<PlacedThings, 'remove' | 'move' | 'shift' | 'turn' | 'put' | 'set' | 'copy'> {
   const { adapter } = map.pack;
   const { change, hold } = stepsOf(gameId, scene);
   const refsOf = (units: readonly string[]) => units.flatMap((unit) => pieceOf(doc, unit) ?? []);
@@ -104,6 +104,10 @@ export function sceneChanges({
         const to = map.pack.cellAt(now, { x: x + by.x / map.view.scale, y: y + by.y / map.view.scale });
         return to && moveAll(now, adapter, refs, { x: to.x - from.x, y: to.y - from.y });
       }, 'drop');
+    },
+    shift(units) {
+      const refs = refsOf(units);
+      return hold((now, [x, y]: Position) => moveAll(now, adapter, refs, { x, y }), 'drop');
     },
     turn: (unit) => hold(turned(unit), 'setting'),
     put(unit, to) {

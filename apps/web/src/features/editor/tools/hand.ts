@@ -138,7 +138,7 @@ export function useHand(surface: RefObject<HTMLElement | null>) {
 }
 
 /** Buttons use Space themselves, for a creator who came to them by keyboard. */
-const PRESSED = 'button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="checkbox"]';
+export const PRESSED = 'button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="checkbox"]';
 
 /** Space held is Hand for as long as it is held. */
 export function useSpaceHand(): void {

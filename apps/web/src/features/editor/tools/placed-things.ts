@@ -66,6 +66,8 @@ export type PlacedThings = {
   move(ids: readonly string[], at: PagePoint): Held<PagePoint>;
   /** Take a thing to turn it, in degrees clockwise. */
   turn(id: string): Held<number>;
+  /** Take things to move them by this much of the game's own space. */
+  shift(ids: readonly string[]): Held<Position>;
   /** Puts a thing somewhere else, from where it is by then. */
   put(id: string, to: (from: Position) => Position): void;
   set(ids: readonly string[], change: Own): void;
@@ -88,13 +90,15 @@ export type CanvasThings = PlacedThings & {
   };
 };
 
+const NOTHING_HELD = { to: () => {}, drop: () => {}, cancel: () => {} };
 const NOTHING: PlacedThings = {
   disabled: true,
   ids: [],
   thing: () => undefined,
   remove: () => {},
-  move: () => ({ to: () => {}, drop: () => {}, cancel: () => {} }),
-  turn: () => ({ to: () => {}, drop: () => {}, cancel: () => {} }),
+  move: () => NOTHING_HELD,
+  turn: () => NOTHING_HELD,
+  shift: () => NOTHING_HELD,
   put: () => {},
   set: () => {},
   copy: () => {},
@@ -132,6 +136,7 @@ function guarded(things: CanvasThings): CanvasThings {
         ids.filter((id) => !locked(id)),
         at,
       ),
+    shift: (ids) => things.shift(ids.filter((id) => !locked(id))),
     put: (id, to) => void (locked(id) || things.put(id, to)),
   };
 }
@@ -193,6 +198,10 @@ export function around(size: EditorSize): PagePoint[] {
   ];
   return [1, 2].flatMap((ring) => ways.map(([x, y]) => ({ x: x! * reach * ring, y: y! * reach * ring })));
 }
+
+/** A place this much further. */
+export const shifted = (position: Position, by: Position) =>
+  position.map((value, axis) => Number((value + by[axis]!).toFixed(6))) as Position;
 
 export const movedBy = (position: Position, from: Position, to: Position) =>
   position.map((value, axis) => value + to[axis]! - from[axis]!) as Position;
