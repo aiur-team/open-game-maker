@@ -10,8 +10,7 @@ import {
   gameMenusSchema,
   gameModesSchema,
   gameOptionsSchema,
-  gameScreensSchema,
-  gameStartSchema,
+  gameWaysManifestFields,
   scenarioNameSchema,
   uiLibraryPathSchema,
   wasmRuntimeSchema,
@@ -151,13 +150,7 @@ export const gameManifestSchema = z.looseObject({
   gameOptions: gameOptionsSchema.optional(),
   /** Playable modes and the exact game text tapped, `>`-separated, to start each; `gm qa playtest` plays every one. */
   modes: gameModesSchema.optional(),
-  /** How a player starts the game; without it the first mode's or the play area's tap path counts. */
-  start: gameStartSchema.optional(),
-  /**
-   * Screens other than the title and live play that no mode path passes through (an online lobby, settings, results),
-   * each with the game text tapped from the title to reach it. The Back check walks them.
-   */
-  screens: gameScreensSchema.optional(),
+  ...gameWaysManifestFields,
   /** The scenarios the build declares (`GameModule.scenarios`); the SDK fills them in its `ready` handshake. */
   scenarios: z.array(scenarioNameSchema).max(64).optional(),
   saves: z.boolean(),

@@ -181,6 +181,17 @@ export const gameScreensSchema = z
     'Screen IDs must be unique',
   );
 
+/** How a player gets into the game, and to its other screens. */
+export const gameWaysManifestFields = {
+  /** How a player starts the game; without it the first mode's or the play area's tap path counts. */
+  start: gameStartSchema.optional(),
+  /**
+   * Screens other than the title and live play that no mode path passes through (an online lobby, settings, results),
+   * each with the game text tapped from the title to reach it. The Back check walks them.
+   */
+  screens: gameScreensSchema.optional(),
+};
+
 /**
  * The screens that must show Back: every step a mode's tap path passes through before play, and each declared screen.
  */
