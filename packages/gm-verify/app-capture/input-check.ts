@@ -54,6 +54,8 @@ const LONGEST_PLAY_MS = 6 * 60_000;
 const PUSHES = 8;
 /** A highlight that moves in a menu changes some three hundredths of the picture. */
 const MOVED_SHARE = 0.05;
+/** The case that shows whether a game without a title opens in play. */
+const OPENS_IN = 'touch-tablet-chromium';
 /** A press on a bare point says nothing when it misses, so it is made again when nothing answers, as a player does. */
 const TRIES = 3;
 
@@ -168,14 +170,15 @@ class Player {
    * the picture than a highlight that moves in a menu, and nothing on the screen asks to be started.
    */
   async #opensInPlay(first: Grid[]): Promise<void> {
+    /* A browser shows a controller to a page only from its first button on, and the app gives it a player then. */
+    if (this.item.way === 'controller') await this.hand.pad(['south']);
     const button = await this.hand.startButton();
     if (button) throw new GameFault(`it opens with "${button}": declare it as start.tap instead of directToPlay`);
     if (leftTitle(first.slice(0, 5), first.slice(-3)) >= STARTED_SHARE)
       throw new GameFault('the first picture changes by itself, so play is not to be told from it: declare start.tap');
-    /* One engine shows it: the game's first screen is the same in the other, which draws slowly here. */
-    if (this.item.browser === 'webkit') return void (await this.still('started'));
-    /* A browser shows a controller to a page only from its first button on, and the app gives it a player then. */
-    if (this.item.way === 'controller') await this.hand.pad(['south']);
+    /* The first screen is the same whatever the player holds, so one case decides it: walking changes too little of a
+       slow or wide picture for all of them to. */
+    if (this.item.id !== OPENS_IN) return void (await this.still('started'));
     const moves = this.hand.tries().filter(({ name }) => MOVES.test(name));
     let share = 0;
     for (const { press } of moves) {

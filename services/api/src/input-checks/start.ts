@@ -3,7 +3,7 @@ import { releaseRuntimeFor } from '../releases/routes.js';
 import { noteAttention } from '../builds/attention.js';
 import { keepReleasedGames } from './before.js';
 import { inputCheckPublicKey } from './record.js';
-import { inputCheckTurn } from './run.js';
+import { inputCheckTurn, stopPlaying } from './run.js';
 import { settleWaitingRelease } from './waiting.js';
 
 /** Studio: writes down what is playable today, once, then plays the builds that wait. */
@@ -25,5 +25,10 @@ export function startInputChecks(deps: AppDeps, intervalMs = 15_000): { stop: ()
     ).catch((error: unknown) => deps.log({ event: 'input_check_error', reason: (error as Error).message }));
   const timer = setInterval(look, intervalMs);
   timer.unref();
-  return { stop: () => clearInterval(timer) };
+  return {
+    stop: () => {
+      clearInterval(timer);
+      stopPlaying();
+    },
+  };
 }

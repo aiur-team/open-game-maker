@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { setPriority } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +20,10 @@ const RUN_MS = 60 * 60_000;
 /** Nothing under a dot folder is ever served. The pictures of a build that failed stay for whoever fixes it. */
 export const picturesOf = (deps: AppDeps, buildId: string) => join(deps.config.gamesRoot, '.input-checks', buildId);
 
+let playing: ChildProcess | undefined;
+/** An API that stops takes its check along; the next one starts it again. */
+export const stopPlaying = (): void => void playing?.kill();
+
 const playInBrowsers: PlayInputs = async (_deps, dist, out) => {
   const { acquireSlot, INPUT_CHECK_RESULT } = await import('@ogm/gm-verify');
   const slot = await acquireSlot();
@@ -30,10 +34,14 @@ const playInBrowsers: PlayInputs = async (_deps, dist, out) => {
         stdio: 'ignore',
         timeout: RUN_MS,
       });
+      playing = child;
       // Players and the API come first.
       if (child.pid) setPriority(child.pid, 10);
       child.once('error', reject);
-      child.once('close', () => resolve());
+      child.once('close', () => {
+        playing = undefined;
+        resolve();
+      });
     });
     return JSON.parse(await readFile(join(out, INPUT_CHECK_RESULT), 'utf8')) as Results;
   } finally {
