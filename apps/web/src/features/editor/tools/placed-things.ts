@@ -42,7 +42,12 @@ export type PlacedThing = {
 };
 
 /** What a thing holds beside its place. */
-export type Own = { facing?: number | string; thing?: ThingChange; data?: Record<string, unknown> };
+export type Own = { facing?: number | string; thing?: ThingChange; data?: Data | ((now: Data) => Data) };
+type Data = Record<string, unknown>;
+
+/** What a thing has in its fields after a change, which can be another for each. */
+export const dataAfter = (data: NonNullable<Own['data']>, now: unknown): Data =>
+  typeof data === 'function' ? data(isRecord(now) ? now : {}) : data;
 
 /** Something in the creator's hand. */
 export type Held<Change> = {
@@ -76,7 +81,7 @@ export type PlacedThings = {
   /** Copies things beside themselves, as one step, and selects the copies. */
   copy(ids: readonly string[]): void;
   /** Shows a change in the running game before it is saved. */
-  preview?(id: string, change: Own): Pick<EditorIntent, 'doc' | 'patches'>;
+  preview?(ids: readonly string[], change: Own): Pick<EditorIntent, 'doc' | 'patches'>;
 };
 
 /** The things with what is selected of them. */

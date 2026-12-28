@@ -9,6 +9,7 @@ import {
   around,
   cardLabel,
   chipOf,
+  dataAfter,
   isRecord,
   isTaken,
   movedBy,
@@ -209,7 +210,7 @@ export function arenaThings(shell: EditorShell): PlacedThings {
       void change(ids, (entry) => ({
         ...(thing ? withThing(entry, thing) : entry),
         ...(facing === undefined ? {} : { rotationY: Number(facing) }),
-        ...(data && { data }),
+        ...(data && { data: dataAfter(data, entry.data) }),
       })),
     copy: (ids) =>
       void copyBeside(

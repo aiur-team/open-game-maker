@@ -18,7 +18,7 @@ import { selectPieces, useOpenMap, type MapOnPage } from '../map/open-map';
 import { drawPiece, FACING_ORDER } from '../map/pack';
 import { sceneWork, setSceneDrawing } from '../scenes/scene-work';
 import { editorSfx } from '../sfx';
-import { sayNoRoom, type Held, type PlacedThings, type Position } from './placed-things';
+import { dataAfter, sayNoRoom, type Held, type PlacedThings, type Position } from './placed-things';
 
 /** The scene after a change, and the pieces that were changed. */
 type Changed = { doc: SceneDoc; refs: readonly TileRef[] };
@@ -126,7 +126,11 @@ export function sceneChanges({
             next = turnBy(next, adapter, ref, (ways.indexOf(old) - ways.indexOf(String(way))) * 90);
           }
           if (thing) next = withPiece(next, ref, (piece) => withThing(piece, thing));
-          if (data) next = withPiece(next, ref, (piece) => ({ ...piece, props: { ...piece.props, data } }));
+          if (data)
+            next = withPiece(next, ref, (piece) => ({
+              ...piece,
+              props: { ...piece.props, data: dataAfter(data, piece.props?.data) },
+            }));
         }
         return { doc: next, refs: selection };
       }, 'setting');
