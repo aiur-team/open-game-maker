@@ -1,0 +1,140 @@
+import { afterEach, expect, it, vi } from 'vitest';
+
+import type { GameManifest } from '@ogm/contracts/game';
+
+import { observedInput } from './frame-input.js';
+import { TouchOverlay } from './overlay.js';
+
+afterEach(() => document.body.replaceChildren());
+
+function mouse(type: string, values: { pointerId: number; clientX: number; clientY: number }): Event {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.assign(event, { ...values, pointerType: 'mouse', button: 0 });
+  return event;
+}
+
+const stickGame: GameManifest['inputs'] = {
+  actions: { move: 'stick', jump: 'button' },
+  controls: {
+    gameplay: {
+      layout: 'stick',
+      stick: 'move',
+      stickMode: 'fixed',
+      buttons: [{ action: 'jump', icon: 'jump', label: 'Jump', behavior: 'hold' }],
+    },
+  },
+};
+
+/** A computer: a fine pointer, controls only after a mouse press in the play area. */
+function computer(inputs: GameManifest['inputs'] = stickGame) {
+  const layer = document.createElement('div');
+  document.body.append(layer);
+  const onFrame = vi.fn();
+  const overlay = new TouchOverlay({
+    layer,
+    inputs,
+    touch: 'stick',
+    playerIndex: 0,
+    onFrame,
+    coarsePointer: () => false,
+    now: () => Date.now(),
+  });
+  /* The games host's script in the frame marks a mouse press in the play area. */
+  const pressInGame = () =>
+    observedInput({ data: { type: 'ogm.frame.other.v1', mouse: true } } as MessageEvent, overlay, undefined);
+  return { layer, overlay, onFrame, pressInGame };
+}
+
+it('shows the controls on a mouse press in the play area of a game without pointer play', () => {
+  const { layer, overlay, pressInGame } = computer();
+  try {
+    expect(layer.hidden).toBe(true);
+    pressInGame();
+    expect(layer.hidden).toBe(false);
+    /* Nothing is written on the screen for it. */
+    expect(layer.textContent).toBe('');
+  } finally {
+    overlay.dispose();
+  }
+});
+
+it('hides them at the first key or controller input and shows them again on the next mouse press', () => {
+  const { layer, overlay, pressInGame } = computer();
+  try {
+    pressInGame();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+    expect(layer.hidden).toBe(true);
+    pressInGame();
+    expect(layer.hidden).toBe(false);
+    overlay.noteGamepadInput();
+    expect(layer.hidden).toBe(true);
+    pressInGame();
+    expect(layer.hidden).toBe(false);
+    /* A key pressed in the frame comes as the same message, without the mark. */
+    observedInput({ data: { type: 'ogm.frame.other.v1' } } as MessageEvent, overlay, undefined);
+    expect(layer.hidden).toBe(true);
+  } finally {
+    overlay.dispose();
+  }
+});
+
+it('never shows them for a game with its own pointer play', () => {
+  const pointerSet: GameManifest['inputs'] = {
+    actions: { cursor: 'stick', click: 'button', context: 'button', grab: 'button', zoom: 'axis' },
+    controls: {
+      gameplay: {
+        layout: 'tap',
+        kind: 'pointer',
+        pointer: { position: 'cursor', primary: 'click', secondary: 'context', drag: 'grab', zoom: 'zoom' },
+        buttons: [],
+      },
+    },
+  };
+  const touchEvents: GameManifest['inputs'] = {
+    ...stickGame,
+    controls: { gameplay: { ...stickGame.controls!.gameplay!, touchEvents: true } },
+  };
+  for (const inputs of [touchEvents]) {
+    const { layer, overlay, pressInGame } = computer(inputs);
+    try {
+      pressInGame();
+      expect(layer.hidden).toBe(true);
+    } finally {
+      overlay.dispose();
+    }
+  }
+  const { overlay, pressInGame } = computer(pointerSet);
+  try {
+    pressInGame();
+    expect(overlay.modality.getSnapshot()).toBe('keyboard');
+  } finally {
+    overlay.dispose();
+  }
+});
+
+it('takes a mouse hold on a button and a mouse drag on the stick like a finger', () => {
+  const { layer, overlay, onFrame, pressInGame } = computer();
+  try {
+    pressInGame();
+    const jump = layer.querySelector<HTMLElement>('[data-action="jump"]')!;
+    jump.dispatchEvent(mouse('pointerdown', { pointerId: 1, clientX: 0, clientY: 0 }));
+    expect(onFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actions: expect.objectContaining({ jump: true }) }),
+    );
+    expect(layer.hidden).toBe(false);
+    jump.dispatchEvent(mouse('pointerup', { pointerId: 1, clientX: 0, clientY: 0 }));
+    expect(onFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actions: expect.objectContaining({ jump: false }) }),
+    );
+
+    const stick = layer.querySelector<HTMLElement>('[data-stick="move"]')!;
+    stick.dispatchEvent(mouse('pointerdown', { pointerId: 1, clientX: 10, clientY: 10 }));
+    stick.dispatchEvent(mouse('pointermove', { pointerId: 1, clientX: 40, clientY: 10 }));
+    expect(onFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actions: expect.objectContaining({ move: { x: 0.6, y: 0 } }) }),
+    );
+    expect(layer.hidden).toBe(false);
+  } finally {
+    overlay.dispose();
+  }
+});

@@ -12,6 +12,7 @@ import type {
 import { actionIcon, actionLabel, iconForWords, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
 import { ControlAreas } from './control-areas.js';
+import { isActive, releaseActions } from './overlay-actions.js';
 import { diamondPlaces, observeRaisedRow, pinBottomCentre, placeInDiamond } from './overlay-appearance.js';
 import { createDpad } from './overlay-dpad.js';
 import type { PointerRect } from './pointer-cursor.js';
@@ -208,6 +209,13 @@ export class TouchOverlay {
   noteTouchInput(): void {
     this.options.onTouchInput?.();
     this.modality.noteTouch();
+  }
+
+  /** A mouse press in the play area brings the controls up, unless the game takes the mouse itself (#4537). */
+  noteMouseInput(): void {
+    const own = Object.values(this.inputs.controls ?? {}).some((set) => set.kind === 'pointer' || set.touchEvents);
+    if (this.pointer || own) this.noteKeyboardInput();
+    else this.modality.noteMouse();
   }
 
   noteGamepadInput(at = this.now(), fresh = true): void {
@@ -800,19 +808,7 @@ export class TouchOverlay {
     this.shortcutDrop = undefined;
     for (const reset of this.buttonResets) reset();
     this.areas.release();
-    let active = false;
-    for (const [action, value] of Object.entries(this.actions)) {
-      if (typeof value === 'boolean') {
-        active ||= value;
-        this.actions[action] = false;
-      } else if (typeof value === 'number') {
-        active ||= value !== 0;
-        this.actions[action] = 0;
-      } else {
-        active ||= value.x !== 0 || value.y !== 0;
-        this.actions[action] = { x: 0, y: 0 };
-      }
-    }
+    const active = releaseActions(this.actions);
     if (this.keepaliveTimer) {
       clearInterval(this.keepaliveTimer);
       this.keepaliveTimer = undefined;
@@ -822,10 +818,7 @@ export class TouchOverlay {
   }
 
   private stopKeepaliveIfIdle(): void {
-    const active = Object.values(this.actions).some((value) =>
-      typeof value === 'boolean' ? value : typeof value === 'number' ? value !== 0 : value.x !== 0 || value.y !== 0,
-    );
-    if (!active && this.keepaliveTimer) {
+    if (!Object.values(this.actions).some(isActive) && this.keepaliveTimer) {
       clearInterval(this.keepaliveTimer);
       this.keepaliveTimer = undefined;
     }
