@@ -1,5 +1,5 @@
 import { schema } from '@ogm/db';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { ids, insertBuild, insertManualTransaction, now, publish, setGravity, setup } from './release-fixtures.js';
 import { asUser, installUsers, makeApp } from './helpers.js';
