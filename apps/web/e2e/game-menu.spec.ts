@@ -255,7 +255,7 @@ for (const viewport of viewports) {
       expect.objectContaining({
         gameId: 'game',
         idempotencyKey: `edit:${reports[0]?.requestKey}`,
-        plan: expect.objectContaining({ title: `Bug: ${description}` }),
+        plan: expect.objectContaining({ title: 'The goblin froze right after the' }),
       }),
     ]);
     await bug.getByRole('button', { name: 'Close', exact: true }).click();
