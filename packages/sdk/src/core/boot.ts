@@ -37,6 +37,7 @@ import {
   snapshotReportFrame,
   thumbnailFromFrame,
 } from '../saves/thumbnail.js';
+import { takeReportFrame } from '../saves/report-frame-now.js';
 import { createReportFrameRing, REPORT_STILL_MAX_MS } from '../saves/report-frame-ring.js';
 import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-encoding.js';
 import { onDrawnFrame } from '../three/drawn-frame.js';
@@ -104,6 +105,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   let captureCache: { pause(): void; resume(): void } | undefined;
   let reportCache: ReturnType<typeof createReportFrameRing> | undefined;
   let reportCapturesPending = 0;
+  let reportNow: ReturnType<typeof takeReportFrame> | undefined;
   let reportViewHold: (() => () => void) | undefined;
   let reportInputHeld = false;
   let roomAttached = false;
@@ -190,7 +192,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   }
 
   const isMini = hello.payload.tier === 'mini';
-  const { canCaptureFrames, saveForHost } = savePrivacy(hello.payload.capabilities, isMini);
+  const { canCaptureFrames, canTakePicture, saveForHost } = savePrivacy(hello.payload.capabilities, isMini);
 
   const build = resolveBuildKind(options.build);
   const replayEnabled = new URLSearchParams(location.search).get('replay') === '1';
@@ -469,7 +471,12 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       manifest: readyManifest(module, instance, scenario !== undefined),
       marks,
       firstFrameSignal: true,
-      ...(!isMini ? { reportCaptureAsync: canCaptureFrames, reportStillMaxMs: REPORT_STILL_MAX_MS } : {}),
+      ...(!isMini
+        ? {
+            reportCaptureAsync: canCaptureFrames || canTakePicture,
+            reportStillMaxMs: canTakePicture ? 0 : REPORT_STILL_MAX_MS,
+          }
+        : {}),
       manualAutoSave: true,
       ...olderFlags(instance),
       editor: editorSupport({ manifest: module.manifest, instance, ownLoop: options.ownLoop === true }),
@@ -573,7 +580,12 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           reportCapturesPending += 1;
           void (async () => {
             await reportCache?.settled();
-            const current = reportCache?.atOffset(0)?.image;
+            /* Requests that wait together share one picture. */
+            const now =
+              canTakePicture && envelope.payload.offsetMs === 0
+                ? await (reportNow ??= takeReportFrame((take) => onDrawnFrame(active, take), snapshotReportFrame))
+                : undefined;
+            const current = (reportCache?.atOffset(0) ?? now)?.image;
             if (!reportViewHold && current)
               reportViewHold = createReportViewHold(
                 current,
@@ -591,7 +603,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
                   syncLocalInputHold(active);
                 },
               );
-            const capture = reportCache?.atOffset(envelope.payload.offsetMs);
+            const capture = reportCache?.atOffset(envelope.payload.offsetMs) ?? now;
             const result = capture
               ? await encodeReportFrame(capture.image, () => {
                   if (!reportViewHold) throw new Error('incident view unavailable');
@@ -607,6 +619,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
               reportCapturesPending -= 1;
               if (reportCapturesPending === 0) {
                 reportViewHold = undefined;
+                void reportNow?.then((frame) => frame?.image.close());
+                reportNow = undefined;
                 if (!lifecyclePaused && !networkPaused && !arena.needsRecovery) reportCache?.resume();
               }
             });

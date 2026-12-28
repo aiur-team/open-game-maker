@@ -1,4 +1,4 @@
-import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
+import { OWNED_DATA_PLAY, REPORT_PICTURE } from '@ogm/contracts/owned-data';
 import type { SaveData } from '@ogm/contracts/game';
 
 export interface SaveFlushOptions {
@@ -54,6 +54,8 @@ export function savePrivacy(capabilities: string[], isMini: boolean) {
   const ownedData = capabilities.includes(OWNED_DATA_PLAY);
   return {
     canCaptureFrames: !isMini && !ownedData,
+    /** The host keeps the ring of frames off (#4335), but a bug report may ask for one picture. */
+    canTakePicture: !isMini && ownedData && capabilities.includes(REPORT_PICTURE),
     saveForHost: <T extends SaveData<unknown>>(save: T): T => redactSaveForHost(save, ownedData),
   };
 }
