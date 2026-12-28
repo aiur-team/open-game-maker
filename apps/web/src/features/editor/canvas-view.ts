@@ -90,7 +90,8 @@ export function useThingBox(id: string | undefined): CSSProperties | undefined {
   const by = held?.ids.includes(id) ? held : { x: 0, y: 0 };
   return {
     left: `calc(${place.x * zoom * 100}% + ${x + by.x - px / 2}px)`,
-    top: `calc(${place.y * zoom * 100}% + ${y + by.y - px * RING}px)`,
+    /* The game can end above the bottom of the layer (glass-editor-board.css). */
+    top: `calc(${place.y * zoom} * var(--edit-game-height, 100%) + ${y + by.y - px * RING}px)`,
     width: px,
     height: px,
   };
@@ -98,14 +99,14 @@ export function useThingBox(id: string | undefined): CSSProperties | undefined {
 
 /** The boxes of the things in view, by their middles on the page. */
 function boxes(stage: HTMLElement, size: EditorSize) {
-  const { x, y, zoom, places } = useCanvasView.getState();
-  const page = stage.getBoundingClientRect();
+  const { zoom, places } = useCanvasView.getState();
+  const picture = pictureOf(stage)!;
   const px = BOX_PX[size] * zoom;
   return Array.from(places, ([id, place]) => ({
     id,
     reach: px / 2,
-    x: page.left + x + place.x * page.width * zoom,
-    y: page.top + y + place.y * page.height * zoom + (0.5 - RING) * px,
+    x: picture.left + place.x * picture.width,
+    y: picture.top + place.y * picture.height + (0.5 - RING) * px,
   }));
 }
 
