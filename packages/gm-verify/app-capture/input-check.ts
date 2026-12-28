@@ -371,6 +371,14 @@ async function playCase(item: InputCase, server: { url: string }, plan: InputPla
   }
 }
 
+/*
+ * Playwright takes a SIGTERM to close its browser, which would then count as one that crashed and be opened again. And
+ * an API that is gone waits for no result, while the next one plays the same build into the same folder.
+ */
+process.on('SIGTERM', () => process.exit(143));
+const parent = process.ppid;
+setInterval(() => process.ppid !== parent && process.exit(143), 2_000).unref();
+
 mkdirSync(out, { recursive: true });
 const plan = planInputCheck(buildJson('manifest.json') as Parameters<typeof planInputCheck>[0]);
 const results: InputResult[] = [
