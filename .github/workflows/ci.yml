@@ -29,11 +29,14 @@ env:
   # connection held a job until its time limit (run 52190997917). A healthy full fetch takes under 20 seconds.
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 30
+  # A silent connection can outlast that limit and held a job for 45 minutes (run 52293469035) and the merge queue for as
+  # long (run 52356928674). So each job that a merge waits for ends a stalled checkout after a few minutes and asks once more.
 
 jobs:
   changes:
     name: detect changes
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: read
@@ -44,7 +47,15 @@ jobs:
       handheld: ${{ steps.detect.outputs.handheld }}
       game_typecheck: ${{ steps.detect.outputs.game_typecheck }}
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Detect changes
@@ -230,7 +241,15 @@ jobs:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
@@ -284,7 +303,13 @@ jobs:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -315,7 +340,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
@@ -348,7 +381,15 @@ jobs:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
@@ -372,7 +413,15 @@ jobs:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
@@ -402,7 +451,6 @@ jobs:
       # duration-weighted groups, gm-verify, and every other package together), each with the suite whose changes select it.
       matrix: ${{ fromJSON(needs.changes.outputs.browser_matrix) }}
     steps:
-      # A silent connection can outlast git's own limit above and held this job for its 45 minutes (run 52293469035).
       - id: checkout
         continue-on-error: true
         timeout-minutes: 5
@@ -486,7 +534,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v4
