@@ -108,13 +108,16 @@ The app has the invitation, the friends list and the room. The game gets `love.o
 | Lua | What it does |
 | --- | --- |
 | `online.receive()` | Call it once in each `love.update`. Refreshes `online.room` and returns the new messages, `{ from = seat, text = text }` |
-| `online.room` | `nil` outside a room, else `seat` (this player's), `seats` (who is there: `seat`, `name`), `first` (whose request starts a match), `match`, `seed`, `missed`, `beats` |
-| `online.send(text, seat)` | To one seat, or without it to everybody else. At most 16 KB and 30 messages a second; join what one moment brings |
+| `online.room` | `nil` outside a room, else `seat` (this player's), `seats` (who is connected: `seat`, `name`), `first` (whose request starts a match), `match`, `seed`, `missed`, `beats` |
+| `online.send(text, seat)` | To one seat, or without it to everybody else. UTF-8 text without NUL, at most 16 KB, and 30 messages a second. The room drops more than that, so join what one moment brings |
 | `online.ready(true)`, `online.start()`, `online.finish()` | A match begins once everybody is ready and `first` asks for it; `first` ends it |
 | `online.leave()` | Leaves the room |
 
-Messages arrive in order and without loss while the connection holds. `missed` goes up when some may be gone: after a broken
-connection, or when the page was hidden for long. A game that sends only changes must then ask for a whole copy. `beats` goes
+Messages of one player arrive in order. Some can be lost: while a connection is broken, over the limit, or on their way
+when a match begins or ends. `missed` goes up when this device comes back into the match it was in, and when its page was
+hidden for so long that messages were thrown away. The other losses are not reported. So a game repeats what the lobby
+needs, numbers its messages if it sends only changes, and asks for a whole copy when one is missing. A player whose page is
+hidden stays connected, but his game sends nothing. `beats` goes
 up once a second during a match while this player's own connection is alive. The room stamps `from`; what the text says is not
 checked by anybody, so the game checks it. Nothing decides who leads: that is the game's own rule.
 

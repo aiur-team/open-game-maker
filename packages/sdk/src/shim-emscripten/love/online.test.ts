@@ -51,6 +51,27 @@ it('names only the players who are there', () => {
   expect(received()).toBeUndefined();
 });
 
+// Only the first may ask for the start, and the room names it no earlier than that.
+it('says whose request starts a match, before one and in it', () => {
+  const { online, received } = setup();
+  online.handle('net.players', { local: 2, players: [] });
+  online.handle('net.seats', { epoch: '', seats: [seat(0, { connected: false }), seat(2), seat(1)] });
+  expect(received()).toContain('["first"]=1');
+  online.handle('net.start', start);
+  expect(received()).toContain('["first"]=0');
+  online.handle('net.epoch.end', { epoch: 'm1', tick: 1 });
+  online.handle('net.seats', { epoch: '', seats: [seat(2)] });
+  expect(received()).toContain('["first"]=2');
+});
+
+it('ignores what cannot be a text', () => {
+  const { online, received } = setup();
+  online.handle('net.players', { local: 0, players: [] });
+  received();
+  online.handle('net.event', { ...event(1, ''), data: '%%%' });
+  expect(received()).toBeUndefined();
+});
+
 it('hands over messages in order, once, as quoted data', () => {
   const { online, received } = setup();
   online.handle('net.players', { local: 0, players: [] });

@@ -28,6 +28,7 @@ export function useRoomResume(options: Options) {
     (snapshot?.matchPause !== undefined || awayHold.current);
   const { leaving } = useAwayReturn({
     room,
+    playsOn: pause.playsOn,
     isMenuOpen: () => menuOpenRef.current,
     isGone: () => awayHold.current,
     onBack: (menuStays) => {

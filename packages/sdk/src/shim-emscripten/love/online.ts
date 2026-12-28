@@ -34,7 +34,12 @@ function roomFacts() {
     /** This player's seat. One who only watches has none. */
     seat: () => (local === undefined || local < 0 ? undefined : local),
     match: () => match?.epoch,
-    told: () => ({ seat: local, first, seats: present(), match: match?.epoch, seed: match?.seed, beats }),
+    told() {
+      const seats = present();
+      // Before a match the room takes the lowest seat that is there, and says so only once the match begins.
+      const starts = match ? first : seats.map(({ seat }) => seat).sort((a, b) => a - b)[0];
+      return { seat: local, first: starts, seats, match: match?.epoch, seed: match?.seed, beats };
+    },
     /** True when this device comes back into a match it was in: the room says its start once, and again then. */
     handle(type: string, payload: unknown): boolean {
       if (type === 'net.tick') beats += 1;
@@ -124,7 +129,14 @@ export function createLoveOnline(send: Send, leave: () => void) {
         const { from, data } = payload as { from?: number; data: string };
         if (from === undefined) return;
         if (waiting.length >= maxWaiting) lost();
-        waiting.push(luaTable({ from, text: new TextDecoder().decode(decodeBase64(data)) }));
+        let text: string;
+        try {
+          text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(decodeBase64(data));
+        } catch {
+          // Not what `send` makes, so not from this game.
+          return;
+        }
+        waiting.push(luaTable({ from, text }));
       } else {
         if (room.handle(type, payload)) lost();
         if (type === 'net.room.detached') waiting = [];
