@@ -107,13 +107,13 @@ for (const drawsHeld of [true, false])
     await expect(refused(page)).toHaveCount(1);
     await hand.up();
     await expect(refused(page)).toHaveCount(0);
-    expect(await holding(page)).toBeUndefined();
+    await expect.poll(() => holding(page)).toBeUndefined();
     expect(await brute(page)).toEqual([3, 0, 4]);
 
     await hand.drag(await cell(page, 3, 4), await cell(page, 5, 4));
     await expect.poll(() => brute(page)).toEqual([5, 0, 4]);
-    expect(await holding(page)).toBeUndefined();
-    expect((await arenaGame(page)).heldStates.at(-1)).toBe(drawsHeld ? 'dropped' : undefined);
+    await expect.poll(() => holding(page)).toBeUndefined();
+    await expect.poll(async () => (await arenaGame(page)).heldStates.at(-1)).toBe(drawsHeld ? 'dropped' : undefined);
   });
 
 for (const way of ['Escape', 'Play', 'a lost window'] as const)

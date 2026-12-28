@@ -109,19 +109,23 @@ for (const name of ['game-2d', 'game-3d'])
 
     /* The placed walker is where its ring is: it is found there again. */
     const at = await middle(ring);
+    /* A slow game draws it a moment later than the button is pressed. */
+    const find = () =>
+      expect(async () => {
+        await hand.tap(at);
+        await expect(ring).toHaveCount(1, { timeout: 1000 });
+      }).toPass({ timeout: 20_000 });
     await button('Undo').click();
     await expect(ring).toHaveCount(0);
     await button('Redo').click();
     await choose(page, 'Select');
-    await hand.tap(at);
-    await expect(ring).toHaveCount(1);
+    await find();
 
     await mode(page, 'Play').click();
     await expect(button('Pause')).toBeVisible();
     await mode(page, 'Edit').click();
     await category(page, 'Arena').click();
-    await hand.tap(at);
-    await expect(ring).toHaveCount(1);
+    await find();
   });
 
 test('a new game-multiplayer opens with play and chat', async ({ page }) => {
