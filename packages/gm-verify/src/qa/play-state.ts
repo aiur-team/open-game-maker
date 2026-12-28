@@ -43,23 +43,62 @@ export function stateInputChange(idle: readonly StateSample[], after: StateSampl
   };
 }
 
-/**
- * Tells over several presses whether a game's state answers them. One press proves nothing: a piece can land in that
- * moment. A field has to change with two presses, and with more presses than quiet spells: a new piece starts in the
- * middle again, so the column that the player moves changes by itself now and then.
- */
-export class StateAnswers {
-  readonly #pressed = new Map<string, number>();
-  readonly #quiet = new Map<string, number>();
+/** What the state did around one press: fields that changed before it, and fields that changed only with it. */
+export type PressAnswer = { quiet: string[]; answered: string[] };
 
-  /** The samples before a press and the one after it. True once a field has answered. */
-  add(idle: readonly StateSample[], after: StateSample): boolean {
-    const count = (counts: Map<string, number>, fields: Iterable<string>) => {
-      for (const field of fields) counts.set(field, (counts.get(field) ?? 0) + 1);
-    };
-    const quiet = idle.slice(1).flatMap((sample, index) => changedLeaves(idle[index]!.state, sample.state));
-    count(this.#quiet, new Set(quiet));
-    count(this.#pressed, stateInputChange(idle, after)?.novel ?? []);
-    return [...this.#pressed].some(([field, times]) => times > 1 && times > (this.#quiet.get(field) ?? 0));
+export function pressAnswer(idle: readonly StateSample[], after: StateSample): PressAnswer {
+  const quiet = idle.slice(1).flatMap((sample, index) => changedLeaves(idle[index]!.state, sample.state));
+  return { quiet: [...new Set(quiet)], answered: stateInputChange(idle, after)?.novel ?? [] };
+}
+
+const SUSPECTS = 3;
+const TESTS = 7;
+const HITS = 5;
+/** The stick is judged by itself first: a button after it may open a menu. */
+const GROUP = 4;
+
+/**
+ * Finds a field of the game's state that answers the controls. A change right after a press proves nothing: a piece
+ * lands in that moment, or one of twenty villagers turns round. So a sweep over all controls only names suspects, and
+ * then each suspect is tested with new presses of the controls that seemed to move it: 5 of 7 have to. Several controls
+ * take turns, because whoever holds left stands at the wall and moves no more.
+ */
+export class StateSearch<Control> {
+  readonly #hits = new Map<string, Set<Control>>();
+  readonly #score = new Map<string, number>();
+
+  /** One sweep and the tests after it: the controls that move the game, or undefined. `press` gives undefined when it could not press or see. */
+  async sweep(
+    controls: readonly Control[],
+    press: (control: Control) => Promise<PressAnswer | undefined>,
+  ): Promise<Control[] | undefined> {
+    for (let from = 0; from < controls.length; from += GROUP) {
+      const movers = await this.#group(controls.slice(from, from + GROUP), press);
+      if (movers) return movers;
+    }
+    return undefined;
+  }
+
+  async #group(
+    controls: readonly Control[],
+    press: (control: Control) => Promise<PressAnswer | undefined>,
+  ): Promise<Control[] | undefined> {
+    for (const control of controls) {
+      const { quiet, answered } = (await press(control)) ?? { quiet: [], answered: [] };
+      for (const field of quiet) this.#score.set(field, (this.#score.get(field) ?? 0) - 1);
+      for (const field of answered) {
+        this.#score.set(field, (this.#score.get(field) ?? 0) + 1);
+        this.#hits.set(field, (this.#hits.get(field) ?? new Set()).add(control));
+      }
+    }
+    const suspects = [...this.#hits].sort(([a], [b]) => this.#score.get(b)! - this.#score.get(a)!);
+    for (const [field, movers] of suspects.slice(0, SUSPECTS)) {
+      const turns = [...movers];
+      let hits = 0;
+      for (let test = 0; test < TESTS && hits < HITS && test - hits <= TESTS - HITS; test += 1)
+        if ((await press(turns[test % turns.length]!))?.answered.includes(field)) hits += 1;
+      if (hits >= HITS) return turns;
+    }
+    return undefined;
   }
 }

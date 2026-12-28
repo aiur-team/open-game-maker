@@ -23,7 +23,7 @@ import {
   type InputResult,
 } from '../src/qa/input-check';
 import { answered, changedCells, type Grid } from '../src/qa/reach';
-import { StateAnswers, type StateSample } from '../src/qa/play-state';
+import { pressAnswer, StateSearch, type PressAnswer, type StateSample } from '../src/qa/play-state';
 import { exposeStandardPad } from '../src/qa/standard-pad';
 import { serveStatic } from '../src/server';
 import { sampleGrid } from './game-grid';
@@ -253,8 +253,6 @@ class Player {
    */
   /** How long the game takes to answer now: a second for one picture, on a busy host. */
   #lag = 0;
-  readonly #answers = new StateAnswers();
-
   async #timedState(): Promise<StateSample | undefined> {
     const asked = Date.now();
     const now = await this.#state();
@@ -262,34 +260,34 @@ class Player {
     return now;
   }
 
-  /** Whether the game's state has shown by now that it answers the controls. */
-  async #stateMoved(press: () => Promise<boolean>): Promise<boolean> {
+  /** What the game's state did before a press and with it. */
+  async #pressSeen(press: (atLeast?: number) => Promise<boolean>): Promise<PressAnswer | undefined> {
     const idle: StateSample[] = [];
-    for (let sample = 0; sample < 8; sample += 1) {
+    for (let sample = 0; sample < 4; sample += 1) {
       const now = await this.#timedState();
-      if (!now) return false;
+      if (!now) return undefined;
       idle.push(now);
       await this.page.waitForTimeout(500);
     }
-    if (!(await press())) return false;
+    if (!(await press(Math.min(this.#lag * 2, SLOWEST_ANSWER_MS)))) return undefined;
     await this.page.waitForTimeout(Math.max(300, Math.min(this.#lag, SLOWEST_ANSWER_MS)));
     const after = await this.#timedState();
-    return Boolean(after && this.#answers.add(idle, after));
+    return after && pressAnswer(idle, after);
   }
 
   /** Tries the controls until presses have changed the picture, for good and more than waiting does. */
   async play(): Promise<string> {
     const tries = this.hand.tries();
     const counted: string[] = [];
+    const search = new StateSearch<(typeof tries)[number]>();
     let pressed = 0;
     const started = Date.now();
     const over = () => Date.now() - started >= (pressed < FAIR_PRESSES ? LONGEST_PLAY_MS : PLAY_MS);
     while (!over()) {
       const before = pressed;
+      const moved = await search.sweep(tries, ({ press }) => this.#pressSeen(press));
+      if (moved) return moved.map(({ name }) => name).join(' and ');
       for (const { name, press } of tries) {
-        /* Twice the same field: a piece that lands in that moment changes much, but not twice. */
-        const slowly = () => press(Math.min(this.#lag * 2, SLOWEST_ANSWER_MS));
-        for (let time = 0; time < 2; time += 1) if (await this.#stateMoved(slowly)) return name;
         const idle = await this.#watch(IDLE_MS);
         if (!(await press())) continue;
         pressed += 1;

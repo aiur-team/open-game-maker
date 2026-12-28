@@ -11,7 +11,7 @@ import {
   pressCounts,
   type InputResult,
 } from '../src/qa/input-check.js';
-import { StateAnswers } from '../src/qa/play-state.js';
+import { pressAnswer, StateSearch, type PressAnswer } from '../src/qa/play-state.js';
 
 const button = (action: string) => ({ action, icon: 'use', label: action, behavior: 'tap' });
 const good = {
@@ -111,24 +111,59 @@ describe('what a manifest has to say', () => {
   });
 });
 
-describe('the state of a falling-piece game', () => {
-  const at = (row: number, column: number, piece = 1) => ({ tick: row, state: { row, column, piece } });
+describe('a state that answers the controls', () => {
+  /** A game that runs on by itself; `move` is what a control does. The same run every time. */
+  const simulate = (live: (seconds: number, random: () => number) => void, state: () => object) => {
+    let seed = 7;
+    const random = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+    const after = (seconds: number) => {
+      live(seconds, random);
+      return { tick: 0, state: structuredClone(state()) };
+    };
+    return (move: (control: string) => void) => async (control: string) => {
+      const idle = [after(0.5), after(0.5), after(0.5), after(0.5)];
+      move(control);
+      return pressAnswer(idle, after(1.3));
+    };
+  };
+  const controls = ['confirm', 'left', 'right', 'turn', 'drop'];
+  /** Of 200 checks with up to four sweeps each, how many find an answer. */
+  const found = async (game: () => (control: string) => Promise<PressAnswer>) => {
+    let count = 0;
+    const press = game();
+    for (let run = 0; run < 200; run += 1) {
+      const search = new StateSearch<string>();
+      for (let sweep = 0; sweep < 4; sweep += 1)
+        if (await search.sweep(controls, press)) {
+          count += 1;
+          break;
+        }
+    }
+    return count;
+  };
 
-  /* Real case: the second press fell on the moment a new piece came, and the build failed. */
-  it('answers although a new piece came in between', () => {
-    const answers = new StateAnswers();
-    expect(answers.add([at(1, 3), at(2, 3)], at(3, 2))).toBe(false);
-    expect(answers.add([at(9, 2), at(0, 3, 2)], at(1, 2, 2))).toBe(false);
-    expect(answers.add([at(2, 2, 2), at(3, 2, 2)], at(4, 1, 2))).toBe(true);
+  /* Characters that each go somewhere else every 8 seconds, and controls that do nothing: when two coincidences were
+     enough, half of the runs passed. */
+  it.each([1, 5, 20])('is not taken in by %d characters that live by themselves', async (count) => {
+    const goals = Array.from({ length: count }, () => 0);
+    const live = (seconds: number, random: () => number) =>
+      goals.forEach((goal, index) => (goals[index] = random() < seconds / 8 ? goal + 1 : goal));
+    expect(await found(() => simulate(live, () => ({ goals }))(() => undefined))).toBeLessThan(12);
   });
 
-  it('does not answer when pieces only land while a control is pressed', () => {
-    const answers = new StateAnswers();
-    for (let piece = 1; piece < 12; piece += 1) {
-      const lands = piece % 3 === 0;
-      const idle = lands ? [at(1, 3, piece), at(2, 3, piece)] : [at(9, 3, piece), at(0, 3, piece + 1)];
-      expect(answers.add(idle, at(3, 3, piece + 1))).toBe(false);
-    }
+  /* Real case: a new piece came in the moment of the second press, and a build that plays well failed. The piece runs
+     to the wall under a held control, and a new one starts in the middle. */
+  it('finds the piece that left and right move, although new ones keep coming', async () => {
+    const piece = { column: 3, row: 0, id: 1 };
+    const live = (seconds: number) => {
+      piece.row += seconds;
+      if (piece.row > 9) Object.assign(piece, { column: 3, row: 0, id: piece.id + 1 });
+    };
+    const move = (control: string) => {
+      if (control === 'left') piece.column = 0;
+      if (control === 'right') piece.column = 6;
+    };
+    expect(await found(() => simulate(live, () => piece)(move))).toBeGreaterThan(194);
   });
 });
 
