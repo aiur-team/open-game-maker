@@ -78,9 +78,9 @@ it('hides them at the first key or controller input and shows them again on the 
   }
 });
 
-it('never shows them for a game with its own pointer play', () => {
-  const pointerSet: GameManifest['inputs'] = {
-    actions: { cursor: 'stick', click: 'button', context: 'button', grab: 'button', zoom: 'axis' },
+it('never shows them for a game with its own pointer play, even on a screen without the pointer set', () => {
+  const pointerGame: GameManifest['inputs'] = {
+    actions: { cursor: 'stick', click: 'button', context: 'button', grab: 'button', zoom: 'axis', move: 'stick' },
     controls: {
       gameplay: {
         layout: 'tap',
@@ -88,25 +88,28 @@ it('never shows them for a game with its own pointer play', () => {
         pointer: { position: 'cursor', primary: 'click', secondary: 'context', drag: 'grab', zoom: 'zoom' },
         buttons: [],
       },
+      menu: { layout: 'dpad', stick: 'move', buttons: [] },
     },
   };
-  const touchEvents: GameManifest['inputs'] = {
+  const { layer, overlay, pressInGame } = computer(pointerGame);
+  try {
+    overlay.setLayout('menu');
+    pressInGame();
+    expect(layer.hidden).toBe(true);
+  } finally {
+    overlay.dispose();
+  }
+});
+
+/* Forwarded touches are a finger's play, not the mouse's: such a game still gets the controls for a mouse. */
+it('shows them for a game that only takes touches from behind its controls', () => {
+  const { layer, overlay, pressInGame } = computer({
     ...stickGame,
     controls: { gameplay: { ...stickGame.controls!.gameplay!, touchEvents: true } },
-  };
-  for (const inputs of [touchEvents]) {
-    const { layer, overlay, pressInGame } = computer(inputs);
-    try {
-      pressInGame();
-      expect(layer.hidden).toBe(true);
-    } finally {
-      overlay.dispose();
-    }
-  }
-  const { overlay, pressInGame } = computer(pointerSet);
+  });
   try {
     pressInGame();
-    expect(overlay.modality.getSnapshot()).toBe('keyboard');
+    expect(layer.hidden).toBe(false);
   } finally {
     overlay.dispose();
   }
