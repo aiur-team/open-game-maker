@@ -100,7 +100,7 @@ function chipsOf(
 /** Tells the game's chat what is open, selected, changed and just played, for the next message. It draws nothing. */
 export function ChatContext() {
   const shell = useEditorShell();
-  const { controls, editor, gameId, scene } = shell;
+  const { controls, editor, gameId, scene, sessionStore } = shell;
   const { arena, baselineReady = true, chatKey, defaults, frame, overrideKeys, propertyDefaults, session } = editor;
   const map = useOpenMap((open) => open.map !== undefined) ? scene : undefined;
   const { selection, thing: find } = usePlacedThings();
@@ -126,13 +126,17 @@ export function ChatContext() {
 
   const one = selection.length === 1 ? find(selection[0]) : undefined;
   const chips = JSON.stringify(chipsOf(source, useThing(one?.id, one?.asset), one?.label));
+  /* What is only tried out in a side version is no setting of the main one. */
+  const isTrial = session.ephemeral;
+  const settings = useMemo(() => (isTrial ? undefined : { controls, sessionStore }), [isTrial, controls, sessionStore]);
   useEffect(() => {
     if (chatKey === undefined) return;
     return offerContext(chatKey, {
       chips: JSON.parse(chips) as ContextChip[],
       read: (without) => buildContext(latest.current, Date.now(), without),
+      editor: settings,
     });
-  }, [chatKey, chips]);
+  }, [chatKey, chips, settings]);
 
   /* A step stops being recent by itself. */
   const steps = session.steps;

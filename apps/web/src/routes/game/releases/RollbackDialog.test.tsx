@@ -62,6 +62,13 @@ describe('RollbackDialog', () => {
     );
   });
 
+  it('does not speak of saves when none will stop loading', async () => {
+    vi.stubGlobal('fetch', async () => json({ affectedSaves: 0 }));
+    renderDialog(vi.fn());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Roll back to 1.0.0' })).toBeEnabled());
+    expect(screen.queryByText(/save/u)).toBeNull();
+  });
+
   it('leaves the second half of a double press without effect', async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn(async () => json({ affectedSaves: 3 }));

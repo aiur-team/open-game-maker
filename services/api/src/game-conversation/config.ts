@@ -15,6 +15,7 @@ export const conversationEnvSpec = {
   OGM_GAME_CONVERSATION: { kind: 'string', required: false },
   OGM_GAME_CONVERSATION_BACKENDS: { kind: 'string', default: 'claude,codex' },
   OGM_GAME_CONVERSATION_DAILY_TURNS: { kind: 'int', default: '200' },
+  OGM_GAME_CONVERSATION_CHANGES: { kind: 'string', default: 'off' },
 } as const;
 
 /** Turns the game chats, the Executor thread and the New Game talk step on from the environment, through the headless CLIs. */
@@ -26,6 +27,9 @@ export function configureGameConversation(deps: AppDeps, source?: Record<string,
   if (mode === 'off') return;
   if (!(env.OGM_GAME_CONVERSATION_DAILY_TURNS > 0))
     throw new ConfigError('api', [], [{ name: 'OGM_GAME_CONVERSATION_DAILY_TURNS', reason: 'must be positive' }]);
+  const changes = env.OGM_GAME_CONVERSATION_CHANGES;
+  if (changes !== 'on' && changes !== 'off')
+    throw new ConfigError('api', [], [{ name: 'OGM_GAME_CONVERSATION_CHANGES', reason: 'must be on or off' }]);
   let backends: Backend[];
   try {
     backends = parseBackends(env.OGM_GAME_CONVERSATION_BACKENDS);
@@ -40,6 +44,7 @@ export function configureGameConversation(deps: AppDeps, source?: Record<string,
   );
   deps.config.gameConversationEnabled = true;
   deps.config.gameConversationDailyTurns = env.OGM_GAME_CONVERSATION_DAILY_TURNS;
+  deps.config.gameConversationChanges = changes === 'on';
   const transports = backends.map(transportFor);
   const identity = backends.flatMap(loginIdentity);
   deps.gameConversation = createHeadlessConversation({

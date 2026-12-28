@@ -271,7 +271,9 @@ reports its deadline directly.
 gm promote <slug> [--version <v>] [--rollback] [--ticket <n>] [--api <url>]
 ```
 
-On the studio host, `gm promote` makes prod serve a release that `gm publish` made. The command refuses a release whose
+On the studio host, `gm promote` makes prod serve a release. The studio brings its live version there by itself
+([runbook](../ops/runbook.md#bring-a-new-version-of-a-game-to-production)); without `--version` or `--rollback` the command
+asks it to do that now and exits 1 while prod does not serve it. With `--version` the command itself sends that release. It refuses a release whose
 build did not upload and HEAD-verify its objects on the asset CDN. It sends prod's `POST /internal/promotions` all that
 a player needs from the API to play that version: the rows of the game, its build and its release, the release's design,
 and the CDN manifest. Prod asks the games Worker for the build's file list and a sample of its files, then makes the

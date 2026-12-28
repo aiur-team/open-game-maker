@@ -9,8 +9,10 @@ const LOGO = 8;
 const START = 10; // a drag this long on a card never opens it
 const CONTROL_START = 24; // a button forgives a little more before the press stops counting
 
-// Fields keep their own drag: placing the caret, selecting what was typed, moving a slider.
-const OWN_DRAG = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="slider"]';
+// Fields keep their own drag: placing the caret, selecting what was typed, moving a slider. So do an opened game's
+// settings, below its buttons, where a drag selects text.
+const OWN_DRAG =
+  'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="slider"], .games-spotlight-actions ~ *';
 
 const part = (distance: number) => Math.max(-1, Math.min(1, distance / FULL));
 

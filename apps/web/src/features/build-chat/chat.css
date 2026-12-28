@@ -95,6 +95,45 @@
   font-weight: 700;
 }
 
+/* What a reply did: a step with its button at the end of the line. */
+.build-chat-did {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 8px;
+  min-height: 44px;
+}
+.build-chat-did > :is(.ogm-glass-chat-step, .ogm-message-system) {
+  flex: 1;
+  min-width: 0;
+}
+.build-chat-did > .ogm-message-system {
+  padding: 4px;
+}
+.build-chat-did > button {
+  flex: none;
+  max-width: 60%;
+}
+.build-chat-did-later {
+  flex: none;
+  padding-right: 4px;
+  color: var(--muted);
+  font-size: calc(14px * var(--ogm-text-scale, 1));
+  font-weight: 700;
+}
+.build-chat-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--rule);
+  border-radius: 50%;
+  vertical-align: -4px;
+}
+.build-chat-row.step svg {
+  display: inline-block;
+  vertical-align: -3px;
+}
+
 .build-chat-row.media {
   width: min(100%, 420px);
 }

@@ -210,7 +210,7 @@ export class SdkHostApi implements HostApi {
     emit: (kind, payload) => {
       this.recordEvent(kind, payload);
       if (this.capabilities.has('events') || this.capabilities.has(kind) || this.capabilities.has(`events.${kind}`)) {
-        this.send('event', { kind, payload });
+        if (this.send('event', { kind, payload }) === false) return false;
       }
       if (kind === 'checkpoint') this.saveHandler?.();
     },

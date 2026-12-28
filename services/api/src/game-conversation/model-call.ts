@@ -31,9 +31,11 @@ export function createModelCall(options: { transports: Transport[]; log: (line: 
     for (const [index, transport] of options.transports.entries()) {
       const started = Date.now();
       try {
-        const { text, costUsd } = await transport.run(prompt, signal, images);
-        if (index > 0)
-          options.log({ event: 'conversation_backend_answered', backend: transport.name, ms: Date.now() - started });
+        const { text, costUsd, modelMs } = await transport.run(prompt, signal, images);
+        const ms = Date.now() - started;
+        if (modelMs !== undefined)
+          options.log({ event: 'conversation_model_timed', backend: transport.name, ms, startMs: ms - modelMs });
+        if (index > 0) options.log({ event: 'conversation_backend_answered', backend: transport.name, ms });
         const measured = reportedMicroUsd(costUsd);
         const estimate = estimateMicroUsd(prompt.length + text.length + IMAGE_CHARACTERS * (images?.length ?? 0));
         if (costUsd !== undefined && measured === undefined) charge(estimate, true);

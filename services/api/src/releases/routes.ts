@@ -14,6 +14,7 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { FsBaseDocSource } from '../design/base-doc.js';
 import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
 import { authorizedGameById, isCurrentGameEditor } from '../games/authorize.js';
+import { playersVersion } from '../promotions/players.js';
 import { countSavesAboveSchema } from '../saves/store.js';
 import { publishWhenChecked } from './checked-save.js';
 import { CommitUnavailable, HttpCommitClient } from './commit-client.js';
@@ -292,7 +293,9 @@ const routes = new Hono<ApiBindings>()
   })
   .get('/api/v1/games/:gameId/releases', (c) => {
     requirePublisher(c, c.req.param('gameId'));
-    return c.json({ releases: listReleases(c.get('deps'), c.req.param('gameId')) });
+    const [deps, gameId] = [c.get('deps'), c.req.param('gameId')];
+    const players = playersVersion(deps, gameId);
+    return c.json({ releases: listReleases(deps, gameId), ...(players ? { players } : {}) });
   })
   .get('/api/v1/games/:gameId/published', async (c) => {
     const deps = c.get('deps');

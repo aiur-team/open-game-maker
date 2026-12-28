@@ -122,10 +122,10 @@ describe('Save as default in the PublishDialog', () => {
     const published = vi.fn();
     renderDialog({ publicRepo: false, onPublished: published, asListed: true });
     const words = await screen.findByRole('textbox', { name: 'What changed' });
-    await waitFor(() => expect(words).toHaveValue('Hearts\n\nHearts'));
+    await waitFor(() => expect(words).toHaveValue('Hearts'));
     fireEvent.click(screen.getByRole('button', { name: 'Publish 3.0.1' }));
 
-    await waitFor(() => expect(words).toHaveValue('Speed\n\nSpeed'));
+    await waitFor(() => expect(words).toHaveValue('Speed'));
     expect(screen.getByRole('alert')).toHaveTextContent(
       /^The game changed while you were saving. Look at the list again.$/u,
     );

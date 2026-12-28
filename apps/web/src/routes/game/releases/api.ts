@@ -6,6 +6,7 @@ import { queryClient } from '../../../app/query';
 import { api } from '../../../lib/api/client';
 import { adminKeys } from '../../admin/api';
 import { versionKeys } from '../versions/api';
+import type { PlayersVersion } from './players';
 
 export type PublishPreview = {
   version: string;
@@ -45,6 +46,8 @@ export function useReleases(gameId: string) {
     queryKey: releaseKeys.releases(gameId),
     queryFn: () => listReleases(gameId),
     enabled: gameId !== '',
+    // Until players have the newest version, this list says where it stands.
+    refetchInterval: ({ state }) => (['saving', 'retrying'].includes(state.data?.players?.state ?? '') ? 3_000 : false),
   });
 }
 
@@ -75,9 +78,8 @@ export function useRollbackPreview(gameId: string, releaseId: string | undefined
   });
 }
 
-export async function listReleases(gameId: string): Promise<Release[]> {
-  const { releases } = await api<{ releases: Release[] }>(`/games/${segment(gameId)}/releases`);
-  return releases;
+export function listReleases(gameId: string): Promise<{ releases: Release[]; players?: PlayersVersion }> {
+  return api(`/games/${segment(gameId)}/releases`);
 }
 
 export function getPublishPreview(gameId: string, buildId: string): Promise<PublishPreview> {
@@ -118,6 +120,8 @@ export async function refreshReleaseData(gameId: string): Promise<void> {
   await queryClient.cancelQueries(staffGames);
   await Promise.all([
     queryClient.invalidateQueries(staffGames),
+    // The menu takes the version number from the list of games.
+    queryClient.invalidateQueries({ queryKey: ['games'] }),
     queryClient.invalidateQueries({ queryKey: releaseKeys.releases(gameId) }),
     queryClient.invalidateQueries({ queryKey: releaseKeys.published(gameId) }),
     queryClient.invalidateQueries({ queryKey: versionKeys.branches(gameId) }),

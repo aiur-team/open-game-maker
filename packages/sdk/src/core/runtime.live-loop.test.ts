@@ -341,3 +341,19 @@ it('does not render or ask again when disposed inside a step or drawing', () => 
   expect(beforeDriver.requests()).toBe(0);
   expect(beforeDriver.pending.size).toBe(0);
 });
+
+it('runs a quarter of the steps at a quarter of the speed, and draws every frame', () => {
+  const frames = createFrameDriver();
+  const { runtime } = createRuntime();
+  const drawn = vi.fn();
+  runtime.onFrame(drawn);
+  runtime.clock.setRate(0.25);
+  runtime.startLiveLoop();
+  for (let now = 0; now <= 1_000; now += 50) frames.run(now);
+  expect(runtime.clock.tick).toBe(15);
+  runtime.clock.setRate(0);
+  for (let now = 1_050; now <= 2_000; now += 50) frames.run(now);
+  expect(runtime.clock.tick).toBe(15);
+  expect(drawn).toHaveBeenCalledTimes(41);
+  runtime.dispose();
+});

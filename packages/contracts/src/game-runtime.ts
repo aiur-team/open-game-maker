@@ -8,6 +8,7 @@ import type { GameManifest } from './game.js';
 import type { ControllerLayout } from './controller.js';
 import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 } from './input.js';
 import { vec3Schema } from './input.js';
+import type { EditorLine } from './editor-line.js';
 import type { HeldThing } from './held.js';
 import type { TextEntryOptions } from './portable.js';
 import type { ExternalTextInputRequest } from './external-game.js';
@@ -72,9 +73,9 @@ export interface GameInstance<D, S> {
   /**
    * Try it: start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player
    * in it or at its door. Called in edit mode; play follows, unless the scene is `refused`. Back in edit mode the scene
-   * last opened shows again.
+   * last opened shows again. `from` is the cell he pointed at to start from; only a game with `playFrom` gets one.
    */
-  tryScene?(head: SceneHead, fields: SceneFields): SceneVerdict;
+  tryScene?(head: SceneHead, fields: SceneFields, from?: { x: number; y: number }): SceneVerdict;
   /** Synchronously apply an authored arena layout or begin/reset a transient combat test. */
   editorArena?(update: ArenaUpdate): void;
   /** Deterministic given `next` (E04-15). */
@@ -112,6 +113,26 @@ export interface GameInstance<D, S> {
    * save and the design. Needs `screenToWorld`.
    */
   drawHeld?(thing: HeldThing): boolean;
+  /**
+   * Every value of the manifest's `editor.test`, whole each time: before a fight in the arena, when one changes, and with
+   * their defaults when the test is over. They are for this run only: keep them out of the save and the design. A value
+   * with `applies: 'restart'` starts the game over.
+   */
+  setTest?(values: Readonly<Record<string, unknown>>): void;
+  /** Only for a game with a loop of its own (`boot` option `ownLoop`): 0 stands still, and `step` runs that many steps. */
+  setTime?(rate: number, step?: number): void;
+  /**
+   * `serialize` and `restore` bring back this exact moment while the game runs, not a last checkpoint. The editor then
+   * offers "Again".
+   */
+  rewinds?: boolean;
+  /** Put the player here in the run that is going on, or say in a few words why not. Called in edit mode; play follows. */
+  playFrom?(position: Vec3): PlacementResult;
+  /**
+   * The texts a player can read: those with these ids, or all, those on screen first and marked `shown`. `text` is what
+   * is said now, so with the changes of the `lines` control.
+   */
+  lines?(ids?: readonly string[]): EditorLine[];
   setSelection?(ids: string[]): void;
   /** Bridge `editor.camera`; throws for an unknown `target`. */
   setCamera?(mode: 'follow' | 'free', target?: string): void;
@@ -229,7 +250,10 @@ export interface HostApi {
    * the player's own change, never at boot or when applying `settings.gameOptions` from the host. `gameOptionSaved`
    * (same payload, capability `events.gameOptionSaved`) says at boot what the game's save holds: the host only shows it.
    */
-  events: { emit(kind: GameEventKind, payload: unknown): void };
+  events: {
+    /** False when it was kept back: a run with a cheat on earns no achievement. */
+    emit(kind: GameEventKind, payload: unknown): void | false;
+  };
   haptics: { pulse(pattern: 'light' | 'medium' | 'heavy' | number[]): void };
   settings: { onChange(cb: (s: PlayerSettings) => void): () => void };
   test: { register(hooks: GmTestHooks): void };

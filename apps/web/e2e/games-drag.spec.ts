@@ -83,3 +83,37 @@ test('Reduce Motion keeps the cards still, and a drag still selects no text', as
   await page.mouse.up();
   expect(await selected(page)).toBe('');
 });
+
+test('on a tablet held sideways a finger on the opened game’s text leans the cards', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'touch');
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openList(page);
+  await page.locator('[data-game-id="g_2"] .game-tile').tap();
+  const details = '.game-cell-spotlight:not(.game-cell-exiting)';
+  await expect(page.locator(`${details} .games-tagline`)).toBeVisible();
+  const grid = page.locator('.games-grid');
+  const client = await page.context().newCDPSession(page);
+  // These scroll by themselves in landscape, so the browser would take a sideways finger there for its own scroll.
+  for (const text of ['h1', '.games-tagline', '.games-detail-tags']) {
+    const box = (await page.locator(`${details} ${text}`).boundingBox())!;
+    const y = box.y + box.height / 2;
+    const touch = (type: 'touchStart' | 'touchMove', x: number) =>
+      client.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y }] });
+    await touch('touchStart', box.x + 10);
+    for (let step = 1; step <= 8; step += 1) await touch('touchMove', box.x + 10 + step * 18);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await expect(grid, text).toHaveAttribute('data-card-drag', 'touch', { timeout: 2_000 });
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(grid).not.toHaveAttribute('data-card-drag');
+  }
+});
+
+test('the settings under an opened game keep text selection', async ({ page }) => {
+  await openList(page);
+  await page.locator('[data-game-id="g_2"] .game-tile').click();
+  await page.locator('.games-settings').click();
+  const settings = page.locator('.games-spotlight-actions ~ *').first();
+  await expect(settings).toBeVisible();
+  expect(await settings.evaluate((element) => getComputedStyle(element).userSelect)).not.toBe('none');
+});

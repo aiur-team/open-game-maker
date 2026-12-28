@@ -14,7 +14,7 @@ import { lines, withoutLost, withStep, type EditSteps, type HistoryMode } from '
 import { intentSfx, type EditorSfx } from './sfx';
 import { answerOf, isUnanswered, postAsset, samePatches, soon, UnsentEdits, type UnsentEdit } from './unsent-edits';
 import type { DesignSnapshot, InstanceResetRequest, LeaseResult, TransactionBody, TransactionPostResult } from './api';
-import { coalesceIntents, toTransactionBody, type EditorIntent } from './transactions';
+import { coalesceIntents, madeOn, toTransactionBody, type EditorIntent } from './transactions';
 
 /** While `retrying`, the server gives no answer. The edits on the screen wait and are sent when it is back. */
 export type SavedState = 'saved' | 'saving' | 'retrying' | 'not-saved' | 'read-only';
@@ -36,6 +36,8 @@ export type EditorSessionState = EditSteps & {
   error?: string;
   submit(intent: EditorIntent): Promise<void>;
   commitStroke(intents: readonly EditorIntent[], label: string): Promise<void>;
+  /** One edit made on the design as it is when the saves before it are done, or none. */
+  edit?(make: (doc: DesignDoc) => EditorIntent | undefined): Promise<void>;
   resetInstances(input: Omit<InstanceResetRequest, 'baseRev' | 'leaseToken' | 'sessionId'>): Promise<void>;
   undo(): Promise<void>;
   redo(): Promise<void>;
@@ -110,6 +112,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     tool: 'select',
     submit: (intent) => change([intent], () => intent),
     commitStroke: (intents, label) => change(intents, () => coalesceIntents(intents, label)),
+    edit: (make) => enqueue(async () => madeOn(get(), make, (intent) => persist(intent, { kind: 'normal' }))),
     resetInstances: (input) =>
       enqueue(async () => {
         const before = get();
@@ -213,10 +216,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         }
       });
     },
-    record: (change) =>
-      enqueue(async () => {
-        if (!get().readOnly) recordSuccess(change, { kind: 'normal' });
-      }),
+    record: (change) => enqueue(async () => void (get().readOnly || recordSuccess(change, { kind: 'normal' }))),
     rewind: (state) =>
       enqueue(async () => {
         ({ undo: history, redo: redoHistory } = rewound(state, history, redoHistory));

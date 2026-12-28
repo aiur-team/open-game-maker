@@ -57,7 +57,7 @@ export function RollbackDialog({
     <VersioningDialog title={`Restore ${release.version}?`} busy={busy} error={error} onClose={onClose}>
       {preview.isPending ? <p>Checking saves…</p> : null}
       {preview.data && count === null ? <p>Save impact could not be counted.</p> : null}
-      {typeof count === 'number' ? (
+      {count ? (
         <p>
           {count} {count === 1 ? 'save' : 'saves'} will stop loading until you publish again.
         </p>

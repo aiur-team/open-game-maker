@@ -204,7 +204,7 @@ async function previousPlayableRelease(
     try {
       await requireReleaseArtifact(deps, predecessor);
       await requireReleasePolicy(deps, runtime, predecessor, game, paidApisAllowed);
-      return await uploadReleaseArtifact(deps, predecessor);
+      return await uploadReleaseArtifact(deps, predecessor, true);
     } catch (error) {
       if (!(error instanceof ReleaseError) || (error.code !== 'artifact_missing' && error.status !== 422)) throw error;
     }

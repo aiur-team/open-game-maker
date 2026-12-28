@@ -31,6 +31,7 @@ import { useAssetRatings, type RatingsDraft } from './use-asset-ratings';
 import { useAssetSelection } from './use-asset-selection';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 import { usePackFilter } from './use-pack-filter';
+import { useNotice } from './use-notice';
 import { useSearchText } from './use-search-text';
 
 type Props = {
@@ -52,6 +53,8 @@ type Props = {
   initialSelection?: readonly AssetBrowserItem[];
   editorKind?: BrowseParams['editorKind'];
   editorRig?: string;
+  /** A game's own names for assets, by id. */
+  names?: BrowseParams['names'];
   onPathChange?: (path: readonly string[]) => void;
   onSelectionChange?: (items: readonly AssetBrowserItem[]) => void;
   onAttach?: (items: readonly AssetBrowserItem[]) => void;
@@ -73,7 +76,7 @@ type Props = {
   reviewDraftKey?: string;
 };
 
-const names: Record<string, string> = {
+const titles: Record<string, string> = {
   visual: 'Visual',
   audio: 'Audio',
   animation: 'Animation',
@@ -98,7 +101,7 @@ const cameras = [
 ] as const;
 type Camera = (typeof cameras)[number][0];
 const sorts = { pack: 'az', az: 'za', za: 'pack' } as const;
-const titleOf = (id: string) => names[id] ?? id.replace(/-/g, ' ').replace(/^./, (initial) => initial.toUpperCase());
+const titleOf = (id: string) => titles[id] ?? id.replace(/-/g, ' ').replace(/^./, (initial) => initial.toUpperCase());
 const emptyPath: readonly string[] = [];
 const emptySelection: readonly AssetBrowserItem[] = [];
 /** One request to a game takes this many assets, whether it saves reviews or fills a slot. */
@@ -131,6 +134,7 @@ export function AssetBrowser({
   initialSelection = emptySelection,
   editorKind,
   editorRig,
+  names,
   onPathChange,
   onSelectionChange,
   onAttach,
@@ -173,7 +177,7 @@ export function AssetBrowser({
       setCamera(undefined);
     }
   }
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useNotice();
   const client = useQueryClient();
   const allowlist = useAllowlist(game?.id);
   const approved = allowlist.data && browserAllowed(allowlist.data);
@@ -194,6 +198,7 @@ export function AssetBrowser({
     allowed: scope === 'allowed' ? approved : undefined,
     editorKind,
     editorRig,
+    names,
     results:
       listed || query.trim() || assetTypes.length || tag || (showAlbums && (path.length >= 3 || packs.length > 0))
         ? true
@@ -298,12 +303,6 @@ export function AssetBrowser({
       void client.resetQueries({ queryKey: JSON.parse(queryId) as unknown[], exact: true });
     }
   }, [result.isFetchNextPageError, result.error, client, queryId]);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(''), 2400);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
 
   function applyToSelection(vote: AssetBrowserVote | null | undefined, note?: string) {
     if (!ratings.apply(selected, vote, note)) return false;

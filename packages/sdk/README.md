@@ -33,6 +33,10 @@ The game must declare the same shape in its design schema and apply it when the 
 Selected assets must be available to the game build: adding a card to the allowlist does not include its media. An
 animation slot may declare `rigId` to filter cards by their target rig.
 
+A game may name its assets itself with `names: { 't1:pack/track@1': 'Battle 1' }`, by asset id. The editor then shows
+that name in the slot, in the asset browser and while it plays, and a search finds both names. Other assets keep the
+catalogue's name.
+
 ## Colours of figures
 
 A game that lists its kinds of figures once lets the creator recolour one kind or a whole group ("all enemies blue") as
@@ -257,6 +261,14 @@ placed with `editor.track`, and the SDK reports the things that moved with `edit
 
 To draw a thing while the creator drags it over the game, implement `drawHeld(thing)`; see
 [the held thing](../../skills/gm-editor-tuning/references/held-thing.md).
+
+### Tests, time and moments
+
+What a game can declare for its editor, and every hook, is in
+[the editor contract](../../docs/reference/editor-contract.md). At `ready` the SDK sends the list of what this build can do,
+worked out from its hooks. A game that runs on `runtime.onStep` gets slow, pause and single steps without any work; one
+whose engine runs by itself boots with `ownLoop: true` and implements `setTime`. Multiply effects on wall time by
+`runtime.timeRate`.
 
 ### Opening saved scenes
 

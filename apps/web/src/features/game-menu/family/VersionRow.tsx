@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { GlassMenuItem, GlassPlayButton, GlassStatus, GlassUserChevron } from '../../../components/glass';
 
@@ -6,7 +6,7 @@ import { GlassMenuItem, GlassPlayButton, GlassStatus, GlassUserChevron } from '.
 export function VersionRow({
   name,
   detail,
-  live = false,
+  status,
   play,
   open,
   onToggle,
@@ -15,7 +15,7 @@ export function VersionRow({
 }: {
   name: string;
   detail?: string;
-  live?: boolean;
+  status?: { tone: ComponentProps<typeof GlassStatus>['tone']; label: string };
   /** Where the version is played. */
   play?: string;
   open: boolean;
@@ -28,7 +28,8 @@ export function VersionRow({
       <GlassMenuItem className="ogm-user-row" aria-expanded={open} onClick={onToggle}>
         <span className="ogm-user-copy mf-version-copy">
           <span className="mf-version-title">
-            <span className="ogm-user-name">{name}</span> {live ? <GlassStatus tone="done">Live</GlassStatus> : null}
+            <span className="ogm-user-name">{name}</span>{' '}
+            {status ? <GlassStatus tone={status.tone}>{status.label}</GlassStatus> : null}
           </span>{' '}
           {detail ? <span className="ogm-user-detail">{detail}</span> : null}
         </span>
