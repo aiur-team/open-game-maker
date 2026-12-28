@@ -18,6 +18,8 @@ type CanvasView = {
   places: ReadonlyMap<string, NormalizedPoint>;
   /** Things in the creator's hand, this many pixels from their places. */
   held?: { ids: readonly string[]; x: number; y: number };
+  /** Each tap of Select adds a thing to what is selected, or takes it away. */
+  adding?: boolean;
   /** What is in hand would be deleted here. */
   overTrash?: boolean;
   /** What is in hand cannot stand here. */

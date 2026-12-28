@@ -14,7 +14,8 @@ import {
 } from '../canvas-view';
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import { usePlaceTarget } from '../place/target';
-import { EDITOR_TOOLS, EditorIcon, useEditorShell } from '../shell';
+import { EDITOR_TOOLS, EditorIcon, SEVERAL, useEditorShell } from '../shell';
+import { useAdding, useAddingEnds } from './adding';
 import { useCanvasKeys } from './canvas-keys';
 import { fingerTakes } from './gestures';
 import { MoveHandle, TurnHandle } from './Handles';
@@ -32,15 +33,22 @@ const overTrash = ({ x, y }: PagePoint) =>
  */
 function useProperties({ selection, thing: find }: CanvasThings) {
   const { openProperties, size, thing: open } = useEditorShell();
-  const selected = selection.length === 1 ? find(selection[0])?.id : undefined;
+  const adding = useAdding();
+  const count = selection.length;
+  /* One that was added is already some of several: the panel stays the same with the next. */
+  const several = count > 1 || (adding && count === 1);
+  const selected = count === 1 ? find(selection[0])?.id : undefined;
   const show = (id: string | undefined, edit = false) => {
     const thing = find(id);
-    if (thing && (edit || size === 'desktop' || open)) openProperties({ id: thing.id, label: thing.label });
+    if (several) {
+      if (adding || size === 'desktop' || open)
+        openProperties({ id: SEVERAL, label: `${count} thing${count > 1 ? 's' : ''}` });
+    } else if (thing && (edit || size === 'desktop' || open)) openProperties({ id: thing.id, label: thing.label });
     else if (!thing && open) openProperties(undefined);
   };
   const latest = useRef(show);
   latest.current = show;
-  useEffect(() => latest.current(selected), [selected]);
+  useEffect(() => latest.current(selected), [selected, count, several]);
   return show;
 }
 
@@ -56,6 +64,7 @@ export function CanvasTools() {
   const card = usePlaceTarget()?.card !== undefined;
   const only = selected.length === 1 && tool === 'select' && !card ? selected[0] : undefined;
   const carry = useCarry(things);
+  useAddingEnds(card);
   const focusable = !card && !arena?.focusSuspended;
   const handles = only && (
     <>
@@ -145,6 +154,9 @@ function Surface({
   const { ref } = useFocusable({ focusable });
   const hand = useHand(ref);
   const showProperties = useProperties(things);
+  const adding = useAdding();
+  const latest = useRef(things);
+  latest.current = things;
   const [box, setBox] = useState<{ from: PagePoint; to: PagePoint }>();
   const [cursor, setCursor] = useState<NormalizedPoint>({ x: 0.5, y: 0.5 });
   const [byKeys, setByKeys] = useState(false);
@@ -163,15 +175,21 @@ function Surface({
       }),
     };
   };
-  const boxSelect = (from: PagePoint): Drag => ({
+  const toggle = (id: string) => {
+    const { selection: now } = latest.current;
+    select(now.includes(id) ? now.filter((other) => other !== id) : [...now, id]);
+  };
+  const boxSelect = (from: PagePoint, adds: boolean): Drag => ({
     move: (to) => setBox({ from, to }),
     end(to) {
       setBox(undefined);
-      if (compareRoot) select(map?.between(from, to) ?? thingsBetween(compareRoot, from, to, size));
+      if (!compareRoot) return;
+      const boxed = map?.between(from, to) ?? thingsBetween(compareRoot, from, to, size);
+      select(adds ? [...new Set([...selection, ...boxed])] : boxed);
     },
     cancel: () => setBox(undefined),
   });
-  const begin = (at: PagePoint, by: By = 'mouse'): Press => {
+  const begin = (at: PagePoint, by: By = 'mouse', withKey = false): Press => {
     if (tool === 'hand') return map ? {} : hand.press(at);
     /* Moves the view. An open map moves itself where a press has no drag. */
     const look = map ? undefined : hand.press(at).drag;
@@ -181,17 +199,20 @@ function Surface({
     }
     if (!category?.canvas) return { drag: by === 'finger' ? look : undefined };
     const { found, sure } = find(at);
+    const adds = tool === 'select' && (adding || withKey);
     if (tool === 'trash') return { tap: () => void sure.then((id) => id && things.remove([id])), drag: look };
     const tap = () =>
       void sure.then((id) => {
+        if (adds) return id === undefined ? undefined : toggle(id);
         select(id === undefined ? [] : [id]);
         showProperties(id, tool === 'edit');
       });
     if (tool === 'edit') return { tap, drag: look };
     const take = (id: string) => {
       const thing = things.thing(id);
-      const others = selection.includes(id) ? selection.filter((other) => other !== id) : [];
-      if (!selection.includes(id)) select([id]);
+      const isSelected = selection.includes(id);
+      const others = isSelected || adds ? selection.filter((other) => other !== id) : [];
+      if (!isSelected) select([...others, id]);
       if (thing?.thing.locked) return void sayLocked(thing);
       return readOnly ? undefined : carry([id, ...others], at);
     };
@@ -199,7 +220,7 @@ function Surface({
       const id = fingerTakes(things, { at, found: found.id, stage: compareRoot, size, arena: arena?.active === true });
       return { tap, drag: id === undefined ? look : () => take(id) };
     }
-    return { tap, drag: () => (found.id === undefined ? boxSelect(at) : take(found.id)) };
+    return { tap, drag: () => (found.id === undefined ? boxSelect(at, adds) : take(found.id)) };
   };
   const press = usePress(begin, hand);
   useMapTools(map !== undefined, begin);

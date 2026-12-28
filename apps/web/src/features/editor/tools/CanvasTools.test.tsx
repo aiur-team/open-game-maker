@@ -191,7 +191,7 @@ it('shows the properties of whatever is selected on desktop', async () => {
   act(() => editor.session().setSelection(['one']));
   expect(properties()).toBe('Brute here');
   act(() => editor.session().setSelection(['one', 'two']));
-  expect(properties()).toBeUndefined();
+  expect(properties()).toBe('2 things here');
   act(() => editor.session().setSelection(['two']));
   await editor.press('Close properties');
   expect(properties()).toBeUndefined();

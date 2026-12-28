@@ -140,6 +140,10 @@ export async function cell(page: Page, column: number, row: number): Promise<Poi
 }
 export const tool = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true });
+/** Presses a tool, unless it is chosen already: a second press on Select selects several. */
+export async function choose(page: Page, name: string): Promise<void> {
+  if ((await tool(page, name).getAttribute('aria-pressed')) !== 'true') await tool(page, name).click();
+}
 
 /** A real finger, which stays with what it came down on. */
 export async function finger(page: Page) {

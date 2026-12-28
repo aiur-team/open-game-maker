@@ -114,7 +114,8 @@ export async function dragCard(
 export async function moves(run: EditorRun, spot: Point, where: () => Promise<string>): Promise<boolean> {
   const tool = run.page.locator('.tools').getByRole('button', { name: 'Select', exact: true });
   if (!(await tool.isVisible())) throw new NotCovered('this version of the editor has no Select tool');
-  await press(tool);
+  /* A second press on it selects several. */
+  if ((await tool.getAttribute('aria-pressed')) !== 'true') await press(tool);
   const before = await where();
   const hand = await pointer(run);
   try {

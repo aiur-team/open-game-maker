@@ -65,7 +65,7 @@ function useNudge() {
 
 /**
  * The keyboard's shortcuts for what is selected: arrows move it, Shift five steps, Delete deletes it, and Ctrl or Cmd
- * with D copies it, with Z and Shift+Z undoes and redoes. Not while typing or behind a dialog. Arrows stay with the
+ * with D copies it, with A selects everything, with Z and Shift+Z undoes and redoes. Not while typing or behind a dialog. Arrows stay with the
  * keyboard's cursor while that shows, and with a button that has the focus. A controller moves only those two.
  */
 export function useCanvasKeys(things: CanvasThings, hasCursor: boolean): void {
@@ -76,6 +76,10 @@ export function useCanvasKeys(things: CanvasThings, hasCursor: boolean): void {
     if (key === 'z' && shiftKey) return void (nudge.end('drop') || (canRedo && editor.onRedo()));
     /* What is not saved yet is the last step. */
     if (key === 'z') return void (nudge.end('cancel') || (canUndo && editor.onUndo()));
+    if (key === 'a' && !shiftKey) {
+      const all = things.all();
+      return all.length ? things.select(all) : false;
+    }
     if (key !== 'd' || shiftKey || !things.selection.length) return false;
     nudge.end('drop');
     if (!repeat && !things.disabled) things.copy(things.selection);
