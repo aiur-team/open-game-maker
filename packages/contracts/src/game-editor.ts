@@ -21,7 +21,13 @@ export type Widget =
   | { kind: 'color'; palette?: string[] }
   | { kind: 'count'; min: number; max: number; semantics: 'param' | 'instances'; prefab?: string }
   | { kind: 'text'; maxLength: number }
-  | { kind: 'asset'; assetKind: 'animation' | 'music' | 'sfx'; rigId?: string; list?: boolean }
+  | {
+      kind: 'asset';
+      assetKind: 'animation' | 'music' | 'sfx';
+      rigId?: string;
+      list?: boolean;
+      names?: Record<string, string>;
+    }
   | { kind: 'place'; prefab: string }
   | { kind: 'looks'; kinds: LookKind[] }
   | { kind: 'path' }
@@ -51,6 +57,8 @@ export const assetWidgetSchema = z.looseObject({
    * sfx slot, and play nothing there. An animation slot always has a pick.
    */
   list: z.boolean().optional(),
+  /** The game's own names for assets it offers here, by asset id, such as "Battle 1". Others keep the catalogue's. */
+  names: z.record(lockAssetIdSchema, label).optional(),
 });
 
 /** Colours of the game's figures, by kind and by group. The SDK draws the value; the game never sees it. */
