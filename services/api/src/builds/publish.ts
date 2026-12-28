@@ -28,7 +28,8 @@ import { withArtifactMutation } from './artifact-lock.js';
 import { BuildCacheError, completeBuildCache } from './cache-plan.js';
 import { buildListing, carryManifestTitle } from './build-listing.js';
 import { BadArchive, untarGz } from './untar.js';
-import { makeDisplayImages, type DisplayImage } from './display-images.js';
+import { makeDisplayImages, writePendingDisplay, type DisplayImage } from './display-images.js';
+import { arrivedLate, recordLateBuild } from './newer-build.js';
 import {
   LegacyAssetRightsFailure,
   legacyAssetRightsFailure,
@@ -171,9 +172,12 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       const refusal = checkId && legacyAssetRightsFailure(deps, job, branch.name, files, releaseNotes);
       if (refusal) throw refusal;
       const previousBuildId = branch.latestBuildId;
+      const gitSha = (await readFile(join(staged, 'git-sha'), 'utf8')).trim();
+      if (previousBuildId && (await arrivedLate(deps, job, previousBuildId, gitSha)))
+        return { supersededBy: previousBuildId };
       const build = registerBuild(deps, release, job.gameId, {
         branchId: branch.id,
-        gitSha: (await readFile(join(staged, 'git-sha'), 'utf8')).trim(),
+        gitSha,
         jobId,
         sdkVersion: manifest.sdk,
         saveSchemaVersion: Number.isSafeInteger(saveSchemaVersion) ? (saveSchemaVersion as number) : 0,
@@ -198,20 +202,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         uiLibrary: manifest.uiLibrary,
       });
       await uploadOrServeLocally(deps, files, job.gameId, build.id).then(() => rename(files, buildTarget));
-      await writeFile(
-        join(buildTarget, '.ogm-display.json'),
-        JSON.stringify({
-          logo: manifest.logo,
-          logoInArt: manifest.logoInArt,
-          loading: manifest.loading,
-          images: manifest.images,
-          uiLibrary: manifest.uiLibrary,
-          genres: manifest.genres,
-          description: manifest.description,
-          tags: manifest.tags,
-          pending: true,
-        }),
-      );
+      await writePendingDisplay(buildTarget, manifest);
       await mkdir(displayQueue(deps), { recursive: true });
       await writeFile(displayMarker(deps, build.id), JSON.stringify({ gameId: job.gameId, buildId: build.id }));
       await markComplete(buildTarget);
@@ -219,6 +210,12 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       switched = true;
       return { branchId: branch.id, branchName: branch.name, buildId: build.id, switchTx };
     });
+    if (published.supersededBy !== undefined) {
+      noteCheck({ publishResult: 'skipped' });
+      recordLateBuild(deps, job, published.supersededBy);
+      settle(deps, jobId, 'done');
+      return { state: 'done', buildId: published.supersededBy };
+    }
     noteCheck({ buildId: published.buildId });
     const displayTarget = buildDir(deps.config.gamesRoot, job.gameId, published.buildId);
     // A listing change during build preparation can change who may play this legacy build.
