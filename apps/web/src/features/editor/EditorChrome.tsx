@@ -45,7 +45,7 @@ export type EditorChromeProps = EditorChat & {
   onPanelRevert?(changes: readonly PanelChange[]): void;
   onPanelSave?(): void;
   panelState?: Readonly<Record<string, { visible: boolean; values?: Record<string, unknown> }>>;
-  captureLook?(): Promise<string | undefined>;
+  captureLook?(fresh?: boolean): Promise<string | undefined>;
   compareRoot?: HTMLElement | null;
   onCommand(command: EditorCommand): void;
   onTool(tool: string): void;

@@ -7,7 +7,6 @@ import {
   type HostToGame,
 } from '@ogm/contracts/bridge';
 import type { HeldAnswer, HeldMove, ReportStillOffset, SceneOpening, TextEntryOptions } from '@ogm/contracts/browser';
-import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import {
   BridgeError,
   openHostBridge,
@@ -15,6 +14,7 @@ import {
   type HostBridgeOptions as TransportOptions,
 } from '@ogm/iframe-bridge';
 
+import { helloPayload } from './hello.js';
 import {
   blocksPrivateGameMessage,
   blocksPrivateHostMessage,
@@ -103,9 +103,7 @@ export class HostBridge {
       v: 1,
       id: this.nextId(),
       t: 'hello',
-      // Every game for now (#4335): built SDKs read this as "capture no frames", whose report ring grows a WebKit page
-      // by a Worker every 5 s. The host's own private-play rules still follow `options.ownedData`.
-      payload: { ...options.hello, capabilities: [...new Set([...options.hello.capabilities, OWNED_DATA_PLAY])] },
+      payload: helloPayload(options),
     };
     const factory = options.transportFactory ?? openHostBridge;
     this.transport = factory(options.iframe, {
@@ -213,9 +211,9 @@ export class HostBridge {
   }
 
   /** Older and non-SDK games produce no still. None is asked for an offset it does not keep: it would never reply. */
-  captureStill(offsetMs: ReportStillOffset, onMissing?: (reason: string) => void) {
+  captureStill(offsetMs: ReportStillOffset, onMissing?: (reason: string) => void, fresh?: boolean) {
     const ready = this.options.ownedData ? undefined : this.readyPayload;
-    return requestStill({ transport: this.transport, ready, nextId: () => this.nextId() }, offsetMs, onMissing);
+    return requestStill({ transport: this.transport, ready, nextId: () => this.nextId() }, offsetMs, onMissing, fresh);
   }
 
   async restoreSave(

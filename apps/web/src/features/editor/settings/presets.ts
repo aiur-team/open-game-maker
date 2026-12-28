@@ -1,6 +1,8 @@
 import type { ControlDecl, DesignDoc, EditorCommand, EditorPreset } from '@ogm/contracts/browser';
 import { canonical, linkedChanges, validateValue } from '@ogm/design-log/browser';
 
+import { sameDoc } from '../hd2d/controls';
+import { lightCommand, lightIn, presetLight, type Light, type LookPreset } from '../look/light';
 import { hasInput } from './control-inputs';
 
 type Values = EditorPreset['values'];
@@ -40,6 +42,20 @@ export function presetChange(controls: readonly ControlDecl[], doc: DesignDoc, v
     .filter(([id, value]) => canonical(value) !== canonical(now(id)))
     .map(([control, value]): EditorCommand => ({ op: 'set', control, targets: 'global', value }));
   return { commands, usable: Object.keys(usable).length, lost };
+}
+
+/** The same with what a look keeps besides: the light of the running scene. */
+export function lookChange(controls: readonly ControlDecl[], doc: DesignDoc, preset: LookPreset, light?: Light) {
+  const change = presetChange(controls, doc, preset.values);
+  const next = light && presetLight(doc, light, preset);
+  /* Its light can't be here, so nothing shows that this look is the one. */
+  if (!light || !next) return preset.hd2d || preset.lights ? { ...change, usable: 0 } : change;
+  const isThere = sameDoc(next, lightIn(doc, light));
+  return {
+    ...change,
+    commands: isThere ? change.commands : [...change.commands, lightCommand(doc, light, next)],
+    usable: change.usable + 1,
+  };
 }
 
 /** The settings of a list that a preset can keep. */

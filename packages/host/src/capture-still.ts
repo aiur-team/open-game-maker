@@ -15,13 +15,21 @@ export async function requestStill(
   game: { transport: Pick<Bridge, 'request'>; ready: Ready | undefined; nextId(): string },
   offsetMs: ReportStillOffset,
   onMissing?: (reason: string) => void,
+  /** As the game is now, not the newest picture it kept. */
+  fresh?: boolean,
 ): Promise<Still | undefined> {
   const missing = (reason: string) => (onMissing?.(reason), undefined);
   if (!game.ready) return missing('game not ready');
   if (offsetMs > (game.ready.reportStillMaxMs ?? 10_000)) return missing('not kept by this build');
-  const request = hostToGameSchema.parse({ v: 1, id: game.nextId(), t: 'capture.still', payload: { offsetMs } });
+  if (fresh && !game.ready.freshStills) return missing('no fresh picture from this build');
+  const request = hostToGameSchema.parse({
+    v: 1,
+    id: game.nextId(),
+    t: 'capture.still',
+    payload: { offsetMs, ...(fresh && { fresh }) },
+  });
   try {
-    const timeout = game.ready.reportCaptureAsync === true ? 55_000 : 500;
+    const timeout = fresh ? 5_000 : game.ready.reportCaptureAsync === true ? 55_000 : 500;
     const reply = await game.transport.request<Envelope<string, unknown>>(request, timeout);
     const result = gameToHostSchema.safeParse(reply);
     if (!result.success || result.data.t !== 'capture.frame') return missing('unreadable reply');

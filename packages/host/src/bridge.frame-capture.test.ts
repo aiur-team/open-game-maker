@@ -8,6 +8,19 @@ import { harness, ready } from './bridge.fixture.js';
 it('tells every game not to capture frames', () => {
   const { bridge, sentHello } = harness(() => 'player');
   expect(sentHello.payload).toMatchObject({ capabilities: expect.arrayContaining([OWNED_DATA_PLAY]) });
+  /* The editor's one picture, when the creator asks for it. */
+  expect(sentHello.payload).toMatchObject({ freshStills: true });
+  bridge.close();
+});
+
+it('asks for no picture at all in private play', async () => {
+  const { bridge, inbound, requests, sentHello } = harness(() => 'owner', { ownedData: true });
+  expect(sentHello.payload).not.toHaveProperty('freshStills');
+  const message = ready();
+  inbound({ ...message, payload: { ...(message.payload as object), freshStills: true } });
+  await bridge.whenReady;
+  await expect(bridge.captureStill(0, undefined, true)).resolves.toBeUndefined();
+  expect(requests).toHaveLength(0);
   bridge.close();
 });
 

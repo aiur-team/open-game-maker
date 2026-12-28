@@ -37,8 +37,9 @@ import {
   snapshotReportFrame,
   thumbnailFromFrame,
 } from '../saves/thumbnail.js';
+import { createFreshStills, reportStill } from '../saves/stills.js';
 import { createReportFrameRing, REPORT_STILL_MAX_MS } from '../saves/report-frame-ring.js';
-import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-encoding.js';
+import { createReportViewHold } from '../saves/report-frame-encoding.js';
 import { onDrawnFrame } from '../three/drawn-frame.js';
 import { installQa } from './qa.js';
 import { startScenario } from './scenarios.js';
@@ -191,6 +192,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
 
   const isMini = hello.payload.tier === 'mini';
   const { canCaptureFrames, saveForHost } = savePrivacy(hello.payload.capabilities, isMini);
+  const freshStills = createFreshStills(!isMini && hello.payload.freshStills === true, send);
 
   const build = resolveBuildKind(options.build);
   const replayEnabled = new URLSearchParams(location.search).get('replay') === '1';
@@ -371,6 +373,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       canCaptureFrames && !scenario && module.manifest.saves && module.manifest.manualSaveSlots
         ? createSaveThumbnailCache({ onFrame })
         : undefined;
+    freshStills.start(onFrame);
     if (canCaptureFrames) {
       const reports = createReportFrameRing({
         onFrame,
@@ -469,7 +472,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       manifest: readyManifest(module, instance, scenario !== undefined),
       marks,
       firstFrameSignal: true,
-      ...(!isMini ? { reportCaptureAsync: canCaptureFrames, reportStillMaxMs: REPORT_STILL_MAX_MS } : {}),
+      ...(!isMini
+        ? { reportCaptureAsync: canCaptureFrames, reportStillMaxMs: REPORT_STILL_MAX_MS, freshStills: freshStills.isOn }
+        : {}),
       manualAutoSave: true,
       ...olderFlags(instance),
       editor: editorSupport({ manifest: module.manifest, instance, ownLoop: options.ownLoop === true }),
@@ -569,6 +574,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'hello':
           return;
         case 'capture.still': {
+          if (envelope.payload.fresh) return void freshStills.answer(envelope.id);
           reportCache?.pause();
           reportCapturesPending += 1;
           void (async () => {
@@ -592,13 +598,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
                 },
               );
             const capture = reportCache?.atOffset(envelope.payload.offsetMs);
-            const result = capture
-              ? await encodeReportFrame(capture.image, () => {
-                  if (!reportViewHold) throw new Error('incident view unavailable');
-                  return reportViewHold();
-                })
-              : undefined;
-            send('capture.frame', result && capture ? { ...result, capturedAt: capture.at } : {}, envelope.id);
+            send('capture.frame', await reportStill(capture, () => reportViewHold), envelope.id);
           })()
             .catch(() => {
               /* A closed bridge cannot receive a late capture. */

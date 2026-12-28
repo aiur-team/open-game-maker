@@ -42,6 +42,12 @@ const art = {
       <circle cx="9" cy="15" r="1.2" />
     </>
   ),
+  split: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+      <path d="M12 3v18M15 9h2.5M15 12h2.5M15 15h2.5" />
+    </>
+  ),
   sliders: <path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h2m4 0h10M9 4v4m8 2v4m-7 2v4" />,
   monster: (
     <>

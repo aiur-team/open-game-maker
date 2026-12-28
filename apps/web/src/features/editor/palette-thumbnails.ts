@@ -1,5 +1,5 @@
 import { apiUrl } from '../../lib/api/origin';
-import type { EditorItem, EditorSubcategory, GameManifest } from '@ogm/contracts/browser';
+import type { EditorItem, EditorPreset, EditorSubcategory, GameManifest } from '@ogm/contracts/browser';
 
 /** Resolve the build's palette and editor category images through the app's session-checked media endpoint. */
 export function resolvePaletteThumbnails(
@@ -68,7 +68,18 @@ export function resolvePaletteThumbnails(
   };
   const withItems = <T extends { items?: EditorItem[] }>(chip: T): T =>
     chip.items ? { ...chip, items: chip.items.map(pictured) } : chip;
+  const withPresets = <T extends { presets?: EditorPreset[] }>(list: T): T =>
+    list.presets
+      ? {
+          ...list,
+          presets: list.presets.map(({ picture: path, ...preset }) => {
+            const url = path && picture(path);
+            return url ? { ...preset, picture: url } : preset;
+          }),
+        }
+      : list;
   const chip = (entry: EditorSubcategory): EditorSubcategory => {
+    if (entry.kind === 'look') return withPresets(entry);
     if (entry.kind === 'group') return { ...entry, subcategories: entry.subcategories.map(withItems) };
     return entry.kind === 'assets' || entry.kind === 'test' ? withItems(entry) : entry;
   };

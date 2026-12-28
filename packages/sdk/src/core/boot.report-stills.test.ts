@@ -1,5 +1,6 @@
 import type { Envelope, HostToGame } from '@ogm/contracts';
 import { REPORT_STILL_OFFSETS_MS } from '@ogm/contracts/bridge';
+import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { boot } from './boot.js';
@@ -70,5 +71,32 @@ it('advertises the fourth still and answers four different moments', async () =>
     'taken at 10000',
     'taken at 5000',
   ]);
+  runtime.dispose();
+});
+
+/* The host tells every game to keep no pictures (issue 4335), and still compares looks in the editor. */
+it.each([true, undefined])('takes a picture of now only for a host that may ask (%s)', async (freshStills) => {
+  bridge.onMessage = undefined;
+  bridge.send.mockClear();
+  const snapshot = vi
+    .spyOn(thumbnail, 'snapshotReportFrame')
+    .mockImplementation(async () => ({ close: vi.fn() }) as unknown as ImageBitmap);
+  vi.spyOn(reportEncoding, 'encodeReportFrame').mockResolvedValue({ image: 'now', fallback: false });
+  const pending = boot(createCounterGame().module, { hostOrigin: 'https://app.test', headless: true });
+  await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+  const capabilities = [OWNED_DATA_PLAY];
+  bridge.onMessage!(
+    message('hello', { protocol: 1, capabilities, mode: 'edit', build: 'published', playerIndex: 0, freshStills }),
+  );
+  const runtime = (await pending) as RuntimeImpl<unknown, unknown>;
+  const sent = (t: string) => bridge.send.mock.calls.map(([envelope]) => envelope).filter((sent) => sent.t === t);
+  expect(sent('ready')[0].payload).toMatchObject({ reportCaptureAsync: false, freshStills: freshStills === true });
+  runtime.render();
+  expect(snapshot).not.toHaveBeenCalled();
+  bridge.onMessage!(message('capture.still', { offsetMs: 0, fresh: true }));
+  runtime.render();
+  runtime.render();
+  await vi.waitFor(() => expect(sent('capture.frame')).toHaveLength(1));
+  expect(sent('capture.frame')[0].payload).toEqual(freshStills ? { image: 'now', fallback: false } : {});
   runtime.dispose();
 });

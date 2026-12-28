@@ -27,3 +27,14 @@ it('asks a build that keeps the fourth still for it', async () => {
   expect(requests.at(-1)).toMatchObject({ t: 'capture.still', payload: { offsetMs: 15_000 } });
   bridge.close();
 });
+
+it('asks only a build that takes fresh pictures for one', async () => {
+  const older = await build({ reportCaptureAsync: true });
+  await expect(older.bridge.captureStill(0, undefined, true)).resolves.toBeUndefined();
+  expect(older.requests).toHaveLength(0);
+  older.bridge.close();
+  const { bridge, requests } = await build({ reportCaptureAsync: true, freshStills: true });
+  await expect(bridge.captureStill(0, undefined, true)).resolves.toBeDefined();
+  expect(requests.at(-1)).toMatchObject({ t: 'capture.still', payload: { offsetMs: 0, fresh: true } });
+  bridge.close();
+});

@@ -48,9 +48,6 @@ import { persistAchievement } from '../../features/editor/hud/achievements-api';
 import { loadGameSettings } from '../../features/settings/useGameSettings';
 import { openInGame } from '../../features/editor/scenes/open-in-game';
 import { SceneStrip } from '../../features/editor/scenes/SceneStrip';
-import { Hd2dPanel } from '../../features/editor/hd2d/Hd2dPanel';
-import type { Hd2dDoc } from '../../features/editor/hd2d/controls';
-import { hd2dSaveRequest } from '../../features/editor/hd2d/save';
 import { AssetLibrary } from '../../features/editor/library/AssetLibrary';
 import { fallbackEditRequest, previewEditRequest } from '../../features/editor/fallback-request';
 import { GizmoOverlay } from '../../features/editor/GizmoOverlay';
@@ -840,17 +837,12 @@ export function GameScreen({
     mode,
   ]);
   const submitEditRequest = useCallback(
-    /** `onDone` hears whether the job was admitted. */
-    (request: CreateJobRequest, onDone?: (sent: boolean) => void) => {
+    (request: CreateJobRequest) => {
       if (request.branchId !== 'main') {
         pushToast(AGENT_EDITS_REQUIRE_MAIN);
-        onDone?.(false);
         return;
       }
-      if (fallbackInFlight.current) {
-        onDone?.(false);
-        return;
-      }
+      if (fallbackInFlight.current) return;
       fallbackInFlight.current = true;
       void admitJob(request)
         .then((result) => {
@@ -858,16 +850,13 @@ export function GameScreen({
             pushToast(
               energyRefusalText(result.window, result.resetsAt, result.reason) ?? 'The build could not be started.',
             );
-            onDone?.(false);
             return;
           }
-          onDone?.(true);
           void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(gameId) });
           void queryClient.invalidateQueries({ queryKey: myJobsQueryKey });
         })
         .catch(() => {
           pushToast('The build could not be started.');
-          onDone?.(false);
         })
         .finally(() => {
           fallbackInFlight.current = false;
@@ -887,25 +876,6 @@ export function GameScreen({
       );
     },
     [gameId, jobBranch, submitEditRequest],
-  );
-  const saveLighting = useCallback(
-    (doc: Hd2dDoc) =>
-      new Promise<boolean>((resolve) => {
-        let request: CreateJobRequest;
-        try {
-          request = hd2dSaveRequest(
-            { gameId, branchId: jobBranch },
-            { scene: searchParams.get('scene') ?? scenario ?? undefined, doc },
-            `edit:${crypto.randomUUID()}`,
-          );
-        } catch {
-          pushToast('This lighting is too large to save.');
-          resolve(false);
-          return;
-        }
-        submitEditRequest(request, resolve);
-      }),
-    [gameId, jobBranch, scenario, searchParams, submitEditRequest],
   );
   const requestFallbackPlacement = useCallback(
     (prefab: string, point: { x: number; y: number }, path?: Array<{ x: number; y: number }>) => {
@@ -1738,7 +1708,10 @@ export function GameScreen({
     return captures;
   }, []);
   const capturePlayBugStills = useCallback(() => captureBugStills(true), [captureBugStills]);
-  const captureLook = useCallback(async () => (await frameRef.current?.captureStill(0))?.image, []);
+  const captureLook = useCallback(
+    async (fresh?: boolean) => (await frameRef.current?.captureStill(0, undefined, fresh))?.image,
+    [],
+  );
   const captureBugReplay = useCallback(
     async (): Promise<BugReplay | undefined> => frameRef.current?.captureReplay?.(),
     [],
@@ -2158,14 +2131,6 @@ export function GameScreen({
           scenarios={frameState.manifest?.scenarios}
           panelOpen={mapPanel ? panelMapOpen : undefined}
           hideToggle={!editorShell && mapPanel && hasDesign}
-        />
-      )}
-      {v1Tools && !mapOpen && (
-        <Hd2dPanel
-          report={frameState.hd2d}
-          apply={frameController?.applyHd2d}
-          onSave={saveLighting}
-          saveDisabledReason={agentEditDisabledReason}
         />
       )}
       <div className="game-stage" ref={setStageElement}>
