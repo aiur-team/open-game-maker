@@ -54,7 +54,7 @@ const shown = (text) =>
     .replace(/\b(?:https?|wss?|blob):(?:\/\/)?[^/\s'"]*/gu, '…')
     .replace(/\b([a-z]{1,12})_[\da-zA-Z-]{20,}/gu, '$1_…');
 
-/** The app's screens as [name, path]. */
+/** The app's screens as [name, path]. Not the screen of one thing, such as a task, a message or an invitation. */
 function screens({ id, slug } = {}) {
   const game = id && [
     ['play', `/g/${id}?mode=play`],
@@ -64,6 +64,7 @@ function screens({ id, slug } = {}) {
     ['versions', `/g/${id}/versions`],
     ['releases', `/g/${id}/releases`],
     ['allowed-assets', `/g/${id}/assets`],
+    ['asset-scope', `/g/${id}/assets/scope`],
     ['game-resources', `/g/${id}/resources`],
     ['editor', `/g/${id}?mode=edit`],
   ];
@@ -76,12 +77,19 @@ function screens({ id, slug } = {}) {
     ['settings', '/settings'],
     ['account', '/settings/account'],
     ['resources', '/settings/energy'],
+    ['devices', '/settings/devices'],
     ['github', '/connect/github'],
     ['admin', '/admin'],
     ['admin-users', '/admin/users'],
     ['admin-invites', '/admin/invites'],
     ['admin-budgets', '/admin/budgets'],
     ['admin-mail', '/admin/mail'],
+    ['admin-energy', '/admin/energy'],
+    ['admin-resources', '/admin/resources'],
+    ['admin-builds', '/admin/builds'],
+    ['admin-intake', '/admin/intake'],
+    ['admin-import', '/admin/import'],
+    ['admin-ui', '/admin/ui'],
     ...(game || []),
   ];
 }
@@ -256,8 +264,9 @@ export async function walkApp({ origin, cookie, game, compare, out, waitMs = 5_0
       held[what] = (held[what] ?? 0) + 1;
     },
   });
-  const browser = await chromium.launch({ args: [...args, NOTHING_PAST_THE_GATE], proxy: { server: gate.server } });
+  let browser;
   try {
+    browser = await chromium.launch({ args: [...args, NOTHING_PAST_THE_GATE], proxy: { server: gate.server } });
     const context = await browser.newContext({
       // The certificate the browser sees is the gate's. The gate checks the real one.
       ignoreHTTPSErrors: true,
@@ -288,7 +297,8 @@ export async function walkApp({ origin, cookie, game, compare, out, waitMs = 5_0
     writeFileSync(join(out, 'walk.json'), `${JSON.stringify({ screens: walk, held }, null, 1)}\n`, { mode: 0o600 });
     return faults;
   } finally {
-    await browser.close();
+    // An open gate would keep the script running.
+    await browser?.close();
     gate.close();
   }
 }

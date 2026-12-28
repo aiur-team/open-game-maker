@@ -93,6 +93,8 @@ test('a walk sends nothing but GET and HEAD, and lists what it kept back and wha
     });
     expect(arrived.filter((line) => !/^(?:GET|HEAD) /u.test(line))).toEqual([]);
     expect(arrived.filter((line) => line === 'GET /g/g_1?mode=edit')).toHaveLength(1);
+    for (const path of ['/settings/devices', '/admin/ui', '/g/g_1/assets/scope'])
+      expect(arrived).toContain(`GET ${path}`);
     const kept = ['POST', 'beacon', 'worker', 'shared-worker', 'form', 'beacon-on-leaving', 'fetch-on-leaving'];
     for (const what of [...kept.map((how) => `POST /write/${how}`), 'PUT /write/PUT', 'socket /write/socket'])
       expect(said).toContainEqual(expect.stringMatching(new RegExp(`^ +\\d+x ${what}$`, 'u')));
@@ -129,5 +131,18 @@ test('an app that does not answer ends the walk without showing the session', as
   const { status, stdout, stderr } = spawnSync(process.execPath, usage, { encoding: 'utf8' });
   expect(stderr).toMatch(/^walk-app: .*socket hang up/u);
   expect(`${stdout}${stderr}`).not.toContain(SESSION);
+  expect(status).toBe(1);
+});
+
+// eslint-disable-next-line no-empty-pattern -- Playwright requires fixture dependencies to be destructured.
+test('a walk whose browser is missing ends', async ({}, testInfo) => {
+  const tool = fileURLToPath(new URL('../tools/walk-app.mjs', import.meta.url));
+  const { status, stderr } = spawnSync(
+    process.execPath,
+    [tool, 'https://127.0.0.1:1', '--out', testInfo.outputPath('walk')],
+    // eslint-disable-next-line no-restricted-properties -- the script finds openssl on the caller's PATH.
+    { encoding: 'utf8', timeout: 20_000, env: { PATH: process.env.PATH, PLAYWRIGHT_BROWSERS_PATH: '/nonexistent' } },
+  );
+  expect(stderr).toMatch(/^walk-app: .*Executable doesn't exist/u);
   expect(status).toBe(1);
 });
