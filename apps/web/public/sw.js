@@ -40,6 +40,42 @@ const cut = (range, whole) =>
     return new Response(bytes.slice(from, to + 1), { status: 206, headers });
   });
 
+// A piece is cut from a stored file. Without one it is read from the network and kept under a key of its own: the Cache
+// API refuses a 206, and fetching the whole file beside it would cost a slow line what the pieces save.
+const piece = (event, request, url, range) => {
+  const key = `${request.url}${url.search ? '&' : '?'}ogm-range=${encodeURIComponent(range.trim())}`;
+  return stored(() => caches.match(request, { cacheName: ASSETS })).then(async (hit) => {
+    if (hit) return cut(range, hit);
+    const kept = await stored(() => caches.match(key, { cacheName: ASSETS }));
+    if (kept) {
+      const headers = new Headers(kept.headers);
+      headers.set('Content-Range', headers.get('X-Content-Range') ?? '');
+      headers.delete('X-Content-Range');
+      return new Response(kept.body, { status: 206, headers });
+    }
+    const response = await fetch(request);
+    const from = response.headers.get('content-range');
+    if (!silent && response.status === 206 && response.type === 'basic' && from) {
+      const headers = new Headers(response.headers);
+      headers.set('X-Content-Range', from);
+      headers.delete('Content-Range');
+      const copy = response
+        .clone()
+        .arrayBuffer()
+        .then((body) =>
+          stored(() => caches.open(ASSETS)).then((cache) => cache?.put(key, new Response(body, { headers }))),
+        )
+        .catch(() => undefined);
+      try {
+        event.waitUntil(copy);
+      } catch {
+        // The write goes on without it.
+      }
+    }
+    return response;
+  });
+};
+
 self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (event) => {
@@ -112,43 +148,9 @@ self.addEventListener('fetch', (event) => {
     (/\/(town\/models|art)\//.test(url.pathname) && !url.pathname.includes('/bake/')) ||
     url.pathname.startsWith('/town-bake/')
   ) {
-    // A piece is cut from a stored file. Without one it is read from the network and kept under a key of its own:
-    // the Cache API refuses a 206, and fetching the whole file beside it would cost a slow line what the pieces save.
     const range = request.headers?.get('range');
     if (range) {
-      const piece = `${request.url}${url.search ? '&' : '?'}ogm-range=${encodeURIComponent(range.trim())}`;
-      event.respondWith(
-        stored(() => caches.match(request, { cacheName: ASSETS })).then(async (hit) => {
-          if (hit) return cut(range, hit);
-          const kept = await stored(() => caches.match(piece, { cacheName: ASSETS }));
-          if (kept) {
-            const headers = new Headers(kept.headers);
-            headers.set('Content-Range', headers.get('X-Content-Range') ?? '');
-            headers.delete('X-Content-Range');
-            return new Response(kept.body, { status: 206, headers });
-          }
-          const response = await fetch(request);
-          const from = response.headers.get('content-range');
-          if (!silent && response.status === 206 && response.type === 'basic' && from) {
-            const headers = new Headers(response.headers);
-            headers.set('X-Content-Range', from);
-            headers.delete('Content-Range');
-            const copy = response
-              .clone()
-              .arrayBuffer()
-              .then((body) =>
-                stored(() => caches.open(ASSETS)).then((cache) => cache?.put(piece, new Response(body, { headers }))),
-              )
-              .catch(() => undefined);
-            try {
-              event.waitUntil(copy);
-            } catch {
-              // The write goes on without it.
-            }
-          }
-          return response;
-        }),
-      );
+      event.respondWith(piece(event, request, url, range));
       return;
     }
     const network = fetch(request).then((response) => keep(response, ASSETS));
