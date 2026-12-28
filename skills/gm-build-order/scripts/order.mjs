@@ -4,7 +4,7 @@
  * OGM_AIUR_ORDER=<directory with readOrder.ts and analyzeOrder.ts> uses that copy instead of the newest one.
  */
 /* global AbortSignal, console, fetch, process */
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -34,15 +34,17 @@ async function planner() {
       const texts = await Promise.all(
         FILES.map((file) => get(`https://raw.githubusercontent.com/${REPO}/${commit}/${FOLDER}/${file}`)),
       );
-      mkdirSync(join(cache, commit), { recursive: true });
-      FILES.forEach((file, i) => writeFileSync(join(cache, commit, file), texts[i]));
+      mkdirSync(cache, { recursive: true });
+      const fresh = mkdtempSync(join(cache, '.new-'));
+      FILES.forEach((file, i) => writeFileSync(join(fresh, file), texts[i]));
+      renameSync(fresh, join(cache, commit));
     }
     return { folder: join(cache, commit), commit };
   } catch (error) {
-    const kept = existsSync(cache) ? readdirSync(cache).filter(whole) : [];
+    const kept = existsSync(cache) ? readdirSync(cache).filter((name) => !name.startsWith('.') && whole(name)) : [];
     const last = kept.sort((a, b) => statSync(join(cache, a)).mtimeMs - statSync(join(cache, b)).mtimeMs).at(-1);
     if (!last) fail(`the planner of aiur v1 can't be loaded (${error.message}) and none is kept here`);
-    console.error(`gm-build-order: offline, using the kept planner ${last.slice(0, 12)}`);
+    console.error(`gm-build-order: newest planner not loaded (${error.message}); using the kept ${last.slice(0, 12)}`);
     return { folder: join(cache, last), commit: last };
   }
 }
@@ -65,7 +67,6 @@ function toOrder(pack) {
 
 /** Tickets that the final check does not wait for, directly or through others. */
 function loose({ capstone, tickets }) {
-  if (!capstone) return [];
   const needs = new Map(tickets.map(({ id, depends_on: on = [] }) => [id, on]));
   const seen = new Set();
   const todo = [capstone];
@@ -80,7 +81,15 @@ function loose({ capstone, tickets }) {
 
 const [file] = process.argv.slice(2).filter((word) => !word.startsWith('--'));
 if (!file) fail('usage: order.mjs <graph.json> [--json]');
-const pack = JSON.parse(readFileSync(file, 'utf8'));
+let pack;
+try {
+  pack = JSON.parse(readFileSync(file, 'utf8'));
+} catch (error) {
+  fail(`${file}: ${error.message}`);
+}
+if (!Array.isArray(pack.tickets)) fail(`${file} has no list of tickets`);
+if (!pack.tickets.some(({ id }) => id === pack.capstone))
+  fail('no capstone: name the ticket that checks everything together');
 const { folder, commit } = await planner();
 const load = (name) => import(pathToFileURL(join(folder, name)).href);
 const [{ readOrder }, { analyzeOrder }] = await Promise.all(FILES.map(load));
@@ -90,7 +99,6 @@ const read = readOrder(toOrder(pack));
 if (!read.ok) fail(`${read.message} at ${read.path}${chain(read)}`);
 const order = analyzeOrder(read.value);
 if (!order.ok) fail(`${order.message} at ${order.path}${chain(order)}`);
-if (pack.capstone && !pack.tickets.some(({ id }) => id === pack.capstone)) fail(`unknown capstone ${pack.capstone}`);
 
 const { waves, criticalPath, conflicts, holds } = order;
 const result = { waves, criticalPath, conflicts, holds, unchecked: loose(pack), planner: commit };

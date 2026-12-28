@@ -37,7 +37,7 @@ describe('gm-build-order planner', () => {
       capstone: 'B',
       tickets: [
         { id: 'A', serializes_with: ['B'], gates: ['look'] },
-        { id: 'B', depends_on: ['A'], gates: ['look'] },
+        { id: 'B', depends_on: ['A'], suggested_after: ['A'], gates: ['look'] },
       ],
       contains: [
         { parent: 'feature:x', children: ['A'] },
@@ -45,12 +45,16 @@ describe('gm-build-order planner', () => {
       ],
     });
     expect(status).toBe(0);
-    const { conflicts: order } = JSON.parse(stdout) as { conflicts: { edges: object[]; gates: object[] } };
+    const { conflicts: order } = JSON.parse(stdout) as {
+      conflicts: { revision: string; edges: object[]; gates: object[] };
+    };
+    expect(order.revision).toBe('1');
     expect(order.gates).toEqual([{ key: 'look' }]);
     expect(order.edges).toEqual([
       { kind: 'serializes_with', from: 'A', to: 'B' },
       { kind: 'gates', from: 'A', to: 'look' },
       { kind: 'depends_on', from: 'B', to: 'A' },
+      { kind: 'suggested_after', from: 'B', to: 'A' },
       { kind: 'gates', from: 'B', to: 'look' },
       { kind: 'contains', from: 'A', to: 'B' },
     ]);
@@ -62,8 +66,13 @@ describe('gm-build-order planner', () => {
     expect(JSON.parse(stdout)).toMatchObject({ unchecked: ['A'] });
   });
 
+  it('fails without a last ticket that checks everything', () => {
+    expect(run({ tickets: [{ id: 'A' }] })).toMatchObject({ status: 1, stdout: '' });
+    expect(run({ capstone: 'C', tickets: [{ id: 'A' }] })).toMatchObject({ status: 1, stdout: '' });
+  });
+
   it('fails with the chain of a cycle', () => {
-    const { status, stderr } = run({ tickets: [{ id: 'A', depends_on: ['LOOP'] }] });
+    const { status, stderr } = run({ capstone: 'A', tickets: [{ id: 'A', depends_on: ['LOOP'] }] });
     expect(status).toBe(1);
     expect(stderr).toContain('A -> LOOP -> A');
   });

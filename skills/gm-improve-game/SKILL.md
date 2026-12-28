@@ -59,14 +59,18 @@ Create a /gm-build-order of all improvements.
 ## How it runs in OGM
 
 Work in `games/<slug>/docs/research/improve-<date>/` (a game with its own repository: `docs/research/improve-<date>/`
-there). A private game's findings, pictures and name stay in its private repository. Nothing here changes what players
-have: prototypes are never published.
+there). Videos and pictures go to `assets-local/research/improve-<slug>/`, never into git. A private game's findings,
+pictures and name stay in its private repository; outside searches use general words, never its name or its text.
+
+Nothing here changes what players have. Prototypes live on a **draft** pull request that is never marked ready and never
+merged; people try them through its preview link. What wins ships later, through its own ticket.
 
 ### 1. Play, then write `identity.md`
 
 Load `gm-core`, `gm-research` (what OGM already knows, decided items, how to study other games) and `gm-playtest`.
 Play the real build in the app: a newcomer's first ten minutes, a full session of every mode, and a stretch far into the
-game, by touch at phone and tablet size and with keyboard, mouse and controller. Record video with sound. Write one page: what the game is, for whom, its loops,
+game, by touch at phone and tablet size and with keyboard, mouse and controller
+(emulated where there is no device: `gm-qa-reach`, `gm-qa-mobile`). Record video with sound. Write one page: what the game is, for whom, its loops,
 its look and sound, what the creator has decided, and **what must not change**. Every agent gets this page.
 
 Beside it write `moments.md`, one row per interaction and per emotional moment, from tapping Play to coming back the
@@ -110,7 +114,8 @@ frame times on a slow phone, loudness, time until the state can be read. For fat
 count how the moment feels at the hundredth time. Check it with sound off and with reduced motion and shake.
 
 An agent doesn't feel satisfaction: call its verdicts judgments, and let people decide on taste. Post the best two
-variants against the current version as one playable round (`gm-design-review`), with a recommendation, and go on
+variants against the current version as one playable round (`gm-design-review`, from the draft's preview link: skip its
+step that marks the pull request ready), with a recommendation, and go on
 meanwhile. Drop what loses, also when it was expensive; write down why.
 
 ### 5. `/gm-build-order`
