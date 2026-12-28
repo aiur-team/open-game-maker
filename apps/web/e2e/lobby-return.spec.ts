@@ -20,6 +20,7 @@ import {
   withRoom,
 } from './support/room-players';
 import { setHidden } from './support/visibility';
+import { GAMES_PAGE } from './support/games-page';
 
 /*
  * A host opens a room on his phone, sends the invitation from another app and comes back two minutes later. By then the
@@ -163,7 +164,7 @@ test('a player who drops out of a match gets his seat back in time, and the othe
       await expect(host.page.getByText('Go on without friend?')).toBeVisible();
       friend.line.cut();
       await leave.click();
-      await expect(host.page).toHaveURL(/\/all$/u);
+      await expect(host.page).toHaveURL(GAMES_PAGE);
       await expect.poll(() => seated(room)[0]).toBe('');
 
       // The friend finds the pause menu, which tells him what the room says under it.
@@ -174,7 +175,7 @@ test('a player who drops out of a match gets his seat back in time, and the othe
       friend.line.restore();
       await expect(menu.getByText('Room ended')).toBeVisible();
       await menu.getByRole('button', { name: 'Leave game' }).click();
-      await expect(friend.page).toHaveURL(/\/all$/u);
+      await expect(friend.page).toHaveURL(GAMES_PAGE);
     },
     { seatReconnectSec: 6 },
   );

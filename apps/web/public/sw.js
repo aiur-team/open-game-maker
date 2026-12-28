@@ -1,4 +1,4 @@
-/* global self, caches, URL, location, fetch, setTimeout */
+/* global self, caches, URL, location, fetch, setTimeout, Headers, Response */
 
 // Two caches keep app code deploy-specific while durable art survives deploys. Two more belong to others: the
 // prototype's, and the games' files (packages/host/src/asset-cas.ts), which no deploy of the app may throw away.
@@ -21,6 +21,59 @@ const stored = (ask) => {
     if (waiting) silent = true;
   });
   return Promise.race([answer.catch(() => undefined), limit]);
+};
+
+// A ranged read of a stored file (#4524): the durable cache holds whole files, so the asked bytes are cut from one. A
+// form this does not read (several ranges, say) gets the whole file, which a range request allows.
+const cut = (range, whole) =>
+  whole.arrayBuffer().then((bytes) => {
+    const size = bytes.byteLength;
+    const asked = /^bytes=(\d*)-(\d*)$/u.exec(range.trim());
+    if (!asked || asked[1] + asked[2] === '') return new Response(bytes, { headers: whole.headers });
+    const from = asked[1] === '' ? Math.max(0, size - Number(asked[2])) : Number(asked[1]);
+    const to = asked[1] === '' || asked[2] === '' ? size - 1 : Math.min(Number(asked[2]), size - 1);
+    if (from > to) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+    const headers = new Headers(whole.headers);
+    headers.set('Content-Range', `bytes ${from}-${to}/${size}`);
+    headers.set('Content-Length', String(to - from + 1));
+    headers.set('Accept-Ranges', 'bytes');
+    return new Response(bytes.slice(from, to + 1), { status: 206, headers });
+  });
+
+// A piece is cut from a stored file. Without one it is read from the network and kept under a key of its own: the Cache
+// API refuses a 206, and fetching the whole file beside it would cost a slow line what the pieces save.
+const piece = (event, request, url, range) => {
+  const key = `${request.url}${url.search ? '&' : '?'}ogm-range=${encodeURIComponent(range.trim())}`;
+  return stored(() => caches.match(request, { cacheName: ASSETS })).then(async (hit) => {
+    if (hit) return cut(range, hit);
+    const kept = await stored(() => caches.match(key, { cacheName: ASSETS }));
+    if (kept) {
+      const headers = new Headers(kept.headers);
+      headers.set('Content-Range', headers.get('X-Content-Range') ?? '');
+      headers.delete('X-Content-Range');
+      return new Response(kept.body, { status: 206, headers });
+    }
+    const response = await fetch(request);
+    const from = response.headers.get('content-range');
+    if (!silent && response.status === 206 && response.type === 'basic' && from) {
+      const headers = new Headers(response.headers);
+      headers.set('X-Content-Range', from);
+      headers.delete('Content-Range');
+      const copy = response
+        .clone()
+        .arrayBuffer()
+        .then((body) =>
+          stored(() => caches.open(ASSETS)).then((cache) => cache?.put(key, new Response(body, { headers }))),
+        )
+        .catch(() => undefined);
+      try {
+        event.waitUntil(copy);
+      } catch {
+        // The write goes on without it.
+      }
+    }
+    return response;
+  });
 };
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -95,6 +148,11 @@ self.addEventListener('fetch', (event) => {
     (/\/(town\/models|art)\//.test(url.pathname) && !url.pathname.includes('/bake/')) ||
     url.pathname.startsWith('/town-bake/')
   ) {
+    const range = request.headers?.get('range');
+    if (range) {
+      event.respondWith(piece(event, request, url, range));
+      return;
+    }
     const network = fetch(request).then((response) => keep(response, ASSETS));
     event.waitUntil(network.catch(() => undefined));
     event.respondWith(
