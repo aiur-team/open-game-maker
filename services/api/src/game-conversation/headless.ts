@@ -246,6 +246,7 @@ export function createHeadlessConversation(options: {
   }
 
   return {
+    expect: (userId) => options.transports[0]?.expect?.(userId),
     answer(input) {
       const pending = inflight.get(input.turnId);
       if (pending) return pending;
