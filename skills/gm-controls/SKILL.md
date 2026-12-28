@@ -58,6 +58,14 @@ The D-pad has eight directions. A grid game that must not take a diagonal reads 
 They read actions, so both sets use the same ones: arrows and WASD drive the stick action, and a controller's D-pad and
 left stick both do. Bind every button to a key and check that a menu is complete with arrows, Enter and back alone.
 
+## Mouse
+
+On a computer, a mouse press in the play area brings up the on-screen controls, and the first key or controller input
+hides them again. A game that plays with the mouse itself (click to strike, hold to walk, right button to shield) says
+`"inputs": { "mouse": "game", ... }`, and then a mouse press never shows them. Touch players keep their sticks and
+buttons. A `kind: "pointer"` set also keeps the controls away from the mouse, but it replaces the sticks for touch
+players too.
+
 ## Declare and switch
 
 `gameplay` shows until the game picks another set, so give it to the screen that is played most.

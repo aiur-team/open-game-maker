@@ -3124,6 +3124,10 @@
             "right"
           ],
           "additionalProperties": false
+        },
+        "mouse": {
+          "type": "string",
+          "const": "game"
         }
       },
       "required": [

@@ -1,3 +1,4 @@
+import { dragCard, dragPlaced, onStage, standing, type Point } from './qa-editor-drag.js';
 import { gameArena, gameDesign, type Locator } from './qa-editor-game.js';
 import type { EditorPlace } from './qa-editor-plan.js';
 import {
@@ -13,8 +14,6 @@ import {
 } from './qa-editor-run.js';
 import { placeOnScene, takesScenes } from './qa-editor-scene.js';
 import { backToEdit, openPlace, playShows } from './qa-editor-walk.js';
-
-type Point = { x: number; y: number };
 
 const NOT_BUILT = 'this version of the editor lacks the asset tools and cards for it';
 
@@ -59,19 +58,15 @@ function fromMiddle({ x, y }: Point) {
 }
 
 /** The points of the stage to try that a press reaches: no bar, panel or button lies over them. */
-async function stageSpots({ page, panel, size }: EditorRun): Promise<Point[]> {
+export async function stageSpots(run: EditorRun): Promise<Point[]> {
+  const { panel, size } = run;
   const box = await panel.boundingBox();
   const right = box && box.x > size.width / 3 ? box.x : size.width;
   const bottom = box && box.y > size.height / 3 ? box.y : size.height;
-  const spots = TRIES.map(({ x, y }) => ({ x: right * x, y: 60 + (bottom - 60) * y }));
-  const free = await page.evaluate(
-    (all) =>
-      all.map(
-        ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.ev-canvas .surface, canvas[aria-label="Map"]'),
-      ),
-    spots,
+  return onStage(
+    run,
+    TRIES.map(({ x, y }) => ({ x: right * x, y: 60 + (bottom - 60) * y })),
   );
-  return spots.filter((_, index) => free[index]);
 }
 
 /**
@@ -147,6 +142,7 @@ async function placeInGame(run: EditorRun, place: EditorPlace): Promise<void> {
     if (!placed) return skip('change a placed thing and Play', 'nothing could be placed');
     await run.step(place.label, 'Play has the placed thing', () => playShows(run, () => missingThing(run, from, had)));
     await run.step(place.label, 'back to Edit', () => backToEdit(run), false);
+    await dragInGame(run, place, card, placed);
     await run.step(place.label, 'change a placed thing and Play', () => changePlaced(run, placed));
   } finally {
     const takeAway = async () => {
@@ -157,6 +153,38 @@ async function placeInGame(run: EditorRun, place: EditorPlace): Promise<void> {
     if (spot) await run.step(place.label, 'take the placed thing away', takeAway, false);
     else if (run.saves.length > from || (await inFight(run)) > had) await takeAway();
   }
+}
+
+/** Moves the placed thing like a person does, takes that back, and drags one more card in. */
+async function dragInGame(run: EditorRun, place: EditorPlace, card: Locator, spot: Point): Promise<void> {
+  const where = () => standing(run);
+  const before = await where();
+  const moved = await run.step(place.label, 'drag the placed thing', async () => {
+    await dragPlaced(run, spot, where);
+    return true;
+  });
+  if (moved)
+    await run.step(
+      place.label,
+      'Undo puts the dragged thing back',
+      async () => {
+        await press(run.page.locator('.ctop').getByRole('button', { name: 'Undo', exact: true }));
+        await until('it still stands elsewhere', SAVE_MS, async () => (await where()) === before);
+      },
+      false,
+    );
+  await run.step(place.label, 'drag a card in', async () => {
+    /* On desktop the settings of what is selected can cover the cards. */
+    if (!(await card.isVisible())) await openPlace(run, place);
+    const had = await where();
+    await dragCard(
+      run,
+      card,
+      () => stageSpots(run),
+      async () => (await where()) !== had,
+      spot,
+    );
+  });
 }
 
 async function missingThing(run: EditorRun, from: number, had: number): Promise<string | undefined> {
