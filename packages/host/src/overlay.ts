@@ -12,7 +12,7 @@ import type {
 import { actionIcon, actionLabel, iconForWords, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
 import { ControlAreas } from './control-areas.js';
-import { isActive, releaseActions } from './overlay-actions.js';
+import { isActive, neutralActions } from './gamepad-internals.js';
 import { diamondPlaces, observeRaisedRow, pinBottomCentre, placeInDiamond } from './overlay-appearance.js';
 import { createDpad } from './overlay-dpad.js';
 import type { PointerRect } from './pointer-cursor.js';
@@ -808,7 +808,8 @@ export class TouchOverlay {
     this.shortcutDrop = undefined;
     for (const reset of this.buttonResets) reset();
     this.areas.release();
-    const active = releaseActions(this.actions);
+    const active = Object.values(this.actions).some(isActive);
+    Object.assign(this.actions, neutralActions(this.actions));
     if (this.keepaliveTimer) {
       clearInterval(this.keepaliveTimer);
       this.keepaliveTimer = undefined;
