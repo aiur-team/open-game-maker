@@ -91,7 +91,20 @@ runtime.onStep(() => {
 });
 const state = () => {
   const run = runtime.instance.serialize().data.counter;
-  return { run, arena, level, playing, tests, globals, actions, keys, selected, held, heldStates };
+  return {
+    rate: runtime.timeRate,
+    run,
+    arena,
+    level,
+    playing,
+    tests,
+    globals,
+    actions,
+    keys,
+    selected,
+    held,
+    heldStates,
+  };
 };
 export type ArenaGameState = ReturnType<typeof state>;
 Object.assign(window, { __arenaGame: state });

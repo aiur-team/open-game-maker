@@ -26,7 +26,13 @@ const arena = (more: Partial<ArenaControls> = {}) =>
   }) as unknown as ArenaControls;
 const frame = (supported = true) =>
   ({
-    ...{ state: () => ({}), supports: () => supported, editorAction: vi.fn(), setMode: vi.fn(), focusGame: vi.fn() },
+    ...{
+      state: () => ({}),
+      supports: (name: string) => supported && name !== 'time',
+      editorAction: vi.fn(),
+      setMode: vi.fn(),
+      focusGame: vi.fn(),
+    },
   }) as unknown as NonNullable<GameEditorProps['frame']>;
 
 const playing = (more: Parameters<typeof renderEditor>[0] = {}) =>

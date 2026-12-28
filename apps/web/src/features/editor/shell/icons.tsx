@@ -71,6 +71,8 @@ const art = {
   ),
   games: <path d="M15 5l-7 7 7 7" />,
   play: <path d="M8 5.5v13l11-6.5z" />,
+  pause: <path d="M8 5v14M16 5v14" />,
+  step: <path d="M6 5.5v13l9-6.5zM18.5 5.5v13" />,
   'edit-mode': <path d="M4 20h4L19 9l-4-4L4 16z" />,
   undo: (
     <>
