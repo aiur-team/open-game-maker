@@ -33,6 +33,7 @@ function check({ doc }: SceneHead, fields: SceneFields) {
 
 /** Its hearts stand where Goblin Cellar's do: in the top left corner, under whatever the host says is covered there. */
 const hearts = Object.assign(document.createElement('div'), { id: 'hearts', textContent: '♥♥♥♥♥' });
+hearts.setAttribute('data-gm-hud', '');
 hearts.style.cssText = 'position:fixed;left:16px;top:14px;font:28px/1 sans-serif;color:crimson';
 
 const runtime = await boot(

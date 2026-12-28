@@ -27,7 +27,8 @@
   top: calc(max(12px, var(--safe-t)) + var(--ogm-orb-md) + 8px);
 }
 
-.notify-playable {
+.notify-playable,
+.notify-choices {
   pointer-events: auto;
 }
 

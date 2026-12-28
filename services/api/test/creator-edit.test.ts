@@ -127,18 +127,16 @@ async function setup() {
   return { app, deps, post, create, generate, capture, deliver, notify, live };
 }
 
-it("files one ticket for the owner's change request with his words, the view and his still", async () => {
+it("files one ticket for the owner's change request with his words and what he had open", async () => {
   const { app, deps, post, create } = await setup();
-  const png = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-    'base64',
-  );
-  const still = (await deps.blobStore.put(png, 'image/png')).hash;
-  const unknown = `sha256:${'0'.repeat(64)}`;
   const request = {
     requestId: 'ask-1',
     message: 'Change this map: widen the road <here>',
-    view: { scene: 'Camp', category: 'art', still },
+    context: {
+      ...{ v: 1, rev: 412, build: 'b_1', mode: 'edit', panel: 'map/crypt', scene: 'camp' },
+      selected: [{ mark: 1, canvas: 'scene', id: 'object:road-2', kind: 'road' }],
+      names: { road: 'Old road' },
+    },
   };
   const sent = await post(conversation, request);
   expect(sent.status).toBe(200);
@@ -150,8 +148,9 @@ it("files one ticket for the owner's change request with his words, the view and
     body: expect.stringContaining('> Change this map: widen the road &lt;here>'),
   });
   const body = (create.mock.calls[0] as unknown as [string, { body: string }])[1].body;
-  expect(body).toContain('In view: scene `Camp`, category `art`');
-  expect(body).toContain(`/blobs/sha256/${still.slice(7)}`);
+  expect(body).toContain('"scene": "camp"');
+  expect(body).toContain('"id": "object:road-2"');
+  expect(body).not.toContain('Old road');
 
   // A retried request and a history read reuse the ticket: no second ticket and no job.
   const retried = await (await post(conversation, request)).json();
@@ -160,11 +159,6 @@ it("files one ticket for the owner's change request with his words, the view and
   expect(history.messages).toMatchObject([{ id: turn.id, ticket: { state: 'working', number: 12 } }]);
   expect(create).toHaveBeenCalledOnce();
   expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
-
-  // A still that is not a stored image never reaches the ticket.
-  await post(conversation, { requestId: 'ask-2', message: 'And the bridge', view: { still: unknown } });
-  expect(create).toHaveBeenCalledTimes(2);
-  expect((create.mock.calls[1] as unknown as [string, { body: string }])[1].body).not.toContain('Still:');
 });
 
 it('raises one card per live generation with a still and the live link, and a newer generation supersedes it', async () => {

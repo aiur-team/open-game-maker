@@ -6,10 +6,20 @@ import { openReadyGame } from './support/ready-game';
 import { installFrameAssetApi, installGameApi } from './support/mock-game-api';
 import { artifactShot } from './support/artifact-shot';
 import { installMenuData } from './support/game-menu-data';
+import { bridgeState } from './support/visibility';
 
 test.use({ serviceWorkers: 'block' });
 
-for (const mode of ['play', 'edit'] as const) {
+/*
+ * The two rows that share a line, and the last row (Kevin, 2026-12-22, #3827). A game's own pages have no game running
+ * behind them, and there the button opens the menu of the page.
+ */
+for (const [mode, path, half, last] of [
+  ['loading', '/g/game?test', 'Join', 'Sign out'],
+  ['play', '/g/game?test', 'Join', 'Invite'],
+  ['edit', '/g/game?mode=edit&test', 'Share this moment', 'Sign out'],
+  ['versions', '/g/game/versions?test', undefined, 'Sign out'],
+] as const) {
   test(`More opens downward and shows every row in ${mode}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport itself');
     test.setTimeout(120_000);
@@ -18,7 +28,9 @@ for (const mode of ['play', 'edit'] as const) {
     await installMenuData(page);
     await installFrameAssetApi(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(mode === 'play' ? '/g/game?test' : '/g/game?mode=edit&test');
+    if (mode === 'loading') await page.route('**/api/v1/artifacts/bytes/**', () => {});
+    await page.goto(path);
+    if (mode === 'play') await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     const panel = page.locator('.mf-panel:visible');
     const hidden = () =>
@@ -50,9 +62,18 @@ for (const mode of ['play', 'edit'] as const) {
       expect(bottom).toBeLessThanOrEqual(height - 10);
       expect(more.y).toBeGreaterThanOrEqual(10);
       expect(more.height).toBeGreaterThanOrEqual(root.height);
-      /* The game's own actions fill their half of the line, as the rows above fill theirs. */
-      const invite = (await panel.getByRole('button', { name: 'Invite' }).boundingBox())!;
-      expect(invite.width).toBeGreaterThan(more.width / 3);
+      /* With no game behind the page there is no room to invite to. */
+      if (half) {
+        const [left, invite] = [
+          (await panel.getByRole('button', { name: half }).boundingBox())!,
+          (await panel.getByRole('button', { name: 'Invite' }).boundingBox())!,
+        ];
+        expect(invite.y).toBe(left.y);
+        expect(invite.x).toBeGreaterThan(left.x + left.width);
+        expect(Math.abs(invite.width - left.width)).toBeLessThanOrEqual(1);
+        expect(invite.width).toBeGreaterThan(more.width / 3);
+      } else await expect(panel.getByRole('button', { name: 'Invite' })).toHaveCount(0);
+      await expect(panel.locator('.mf-body').getByRole('button').last()).toHaveText(last);
       if (height > 500) expect(await hidden()).toBe(0);
       else if ((await hidden()) > 0) expect(more.height).toBe(height - 20);
       /* The top edge moves only when the list would not fit below it. */

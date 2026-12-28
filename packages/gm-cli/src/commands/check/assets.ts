@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { rightsForCard } from '@ogm/asset-cards/lock-entry';
 
 import { UsageError, type GmCommand } from '../../command.js';
-import { assetGamePaths } from '../../asset-game-paths.js';
+import { assetFolders } from '../../asset-game-paths.js';
 import { repoVisibility } from '../../context.js';
 import { readLock } from '../../lock.js';
 import { repoPaths, resolveEntry } from '../../resolve.js';
@@ -45,7 +45,7 @@ export const command: GmCommand = {
     const releaseGame = releaseGameFolder(flags.game, artifact);
     const granted = exportMode ? (await import('../../export-grants.js')).grantedExportRefusals(ctx) : [];
     if (granted.length > 0) return finishCheck(ctx, publish, granted);
-    const { metadata, files: filesRoot } = artifact ? { metadata: ctx.cwd, files: ctx.cwd } : assetGamePaths(ctx.cwd);
+    const { metadata, files: filesRoot } = artifact ? { metadata: ctx.cwd, files: ctx.cwd } : assetFolders(ctx.cwd);
     ctx = { ...ctx, cwd: metadata };
     const { files, references } = await collectAssetReferences(ctx.cwd, artifact, metadata === filesRoot ? '' : 'ogm/');
     let lock;

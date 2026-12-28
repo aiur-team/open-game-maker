@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · Sound, tuned</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+/* A row opened in place: what can be tuned stands under it, inside its card. */
+.ev .tune{display:flex;flex-direction:column;gap:8px;padding:2px 2px 10px}
+.ev .tune .ctl{padding-left:12px}
+.ev .loop{position:relative;height:64px;margin:0 12px;border-radius:12px;background:var(--card-fill-hi)}
+.ev .loop .ab-wv{position:absolute;inset:6px 0;width:100%;height:52px}
+.ev .loop .out{position:absolute;top:0;bottom:0;background:rgba(15,14,22,.66)}
+.ev .loop .out.l{left:0;border-radius:12px 0 0 12px}.ev .loop .out.r{right:0;border-radius:0 12px 12px 0}
+.ev .loop .edge{position:absolute;top:-2px;bottom:-2px;width:44px;margin-left:-22px;border:0;padding:0;background:transparent;display:grid;place-items:center}
+.ev .loop .edge::before{content:'';width:4px;height:100%;border-radius:2px;background:var(--ink)}
+.ev .loop .edge::after{content:'';position:absolute;top:50%;width:18px;height:28px;margin-top:-14px;border-radius:9px;background:var(--gloss),var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.ev .loop .edge.picked::before,.ev .loop .edge.picked::after{background:var(--acc)}
+.ev .loop .edge.picked::after{box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 35%,transparent)}
+.ev .nudge{display:flex;align-items:center;gap:8px;padding:0 2px}
+.ev .nudge .t{flex:1;text-align:center;font:700 14px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.ev .nudge .on,.ev .ab-art .live{color:var(--acc)}
+.ev .nudge .on{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));box-shadow:var(--soft),inset 0 0 0 2px var(--acc)}
+.ev button.ab-tmid{min-height:52px}
+.ev .ab-track .wait{flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--orange)}
+.ev .ctile .live{position:absolute;right:2px;bottom:2px;width:18px;height:18px;border-radius:9px;display:grid;place-items:center;background:var(--acc);color:var(--acc-ink)}
+.ev .ab-wv .base{fill:none;stroke:var(--acc);stroke-width:1.1;opacity:.6}
+.ev .loop .ab-wv .base{opacity:.9}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script>
+/* ?state=volume|loop|join|playing|folded|levels|waiting. The Sound category of V2CellarSound, with rows that open. */
+const WAVES = ['M1 19.6V30.4 M3 19.5V30.5 M5 19.2V30.8 M7 20.3V29.7 M9 19.0V31.0 M11 17.3V32.7 M13 16.7V33.3 M15 12.8V37.2 M17 13.0V37.0 M19 18.7V31.3 M21 18.6V31.4 M23 19.2V30.8 M25 15.7V34.3 M27 18.1V31.9 M29 13.5V36.5 M31 15.7V34.3 M33 14.7V35.3 M35 7.2V42.8 M37 16.8V33.2 M39 16.3V33.7 M41 10.5V39.5 M43 9.5V40.5 M45 16.6V33.4 M47 5.0V45.0 M49 13.7V36.3 M51 14.3V35.7 M53 12.6V37.4 M55 17.8V32.2 M57 17.8V32.2 M59 19.1V30.9 M61 18.1V31.9 M63 16.1V33.9 M65 16.7V33.3 M67 18.0V32.0 M69 16.2V33.8 M71 14.2V35.8 M73 7.3V42.7 M75 14.8V35.2 M77 17.7V32.3 M79 17.7V32.3 M81 15.2V34.8 M83 14.9V35.1 M85 13.4V36.6 M87 16.5V33.5 M89 13.4V36.6 M91 14.6V35.4 M93 15.8V34.2 M95 19.0V31.0 M97 21.9V28.1 M99 24.2V25.8', 'M1 20.5V29.5 M3 15.7V34.3 M5 16.7V33.3 M7 8.5V41.5 M9 11.1V38.9 M11 19.0V31.0 M13 24.3V25.7 M15 24.3V25.7 M17 18.7V31.3 M19 9.3V40.7 M21 5.0V45.0 M23 7.9V42.1 M25 12.2V37.8 M27 24.3V25.7 M29 24.3V25.7 M31 17.6V32.4 M33 11.1V38.9 M35 11.2V38.8 M37 7.2V42.8 M39 7.7V42.3 M41 20.9V29.1 M43 24.3V25.7 M45 24.3V25.7 M47 18.8V31.2 M49 16.4V33.6 M51 11.2V38.8 M53 12.2V37.8 M55 14.8V35.2 M57 23.9V26.1 M59 24.3V25.7 M61 15.9V34.1 M63 13.4V36.6 M65 11.7V38.3 M67 21.8V28.2 M69 24.3V25.7 M71 22.9V27.1 M73 15.5V34.5 M75 18.6V31.4 M77 19.8V30.2 M79 20.4V29.6 M81 16.2V33.8 M83 12.6V37.4 M85 14.2V35.8 M87 17.9V32.1 M89 18.2V31.8 M91 19.0V31.0 M93 13.4V36.6 M95 13.7V36.3 M97 21.3V28.7 M99 24.3V25.7', 'M1 11.4V38.6 M3 13.8V36.2 M5 21.7V28.3 M7 12.0V38.0 M9 11.6V38.4 M11 20.4V29.6 M13 14.3V35.7 M15 9.4V40.6 M17 20.1V29.9 M19 14.5V35.5 M21 9.0V41.0 M23 20.0V30.0 M25 12.4V37.6 M27 6.9V43.1 M29 14.4V35.6 M31 10.1V39.9 M33 6.1V43.9 M35 10.5V39.5 M37 10.3V39.7 M39 5.8V44.2 M41 10.4V39.6 M43 9.5V40.5 M45 6.5V43.5 M47 7.5V42.5 M49 12.3V37.7 M51 7.0V43.0 M53 10.4V39.6 M55 13.1V36.9 M57 8.3V41.7 M59 7.8V42.2 M61 11.0V39.0 M63 7.9V42.1 M65 6.2V43.8 M67 11.0V39.0 M69 8.0V42.0 M71 5.0V45.0 M73 10.3V39.7 M75 9.6V40.4 M77 7.2V42.8 M79 14.2V35.8 M81 10.4V39.6 M83 5.8V44.2 M85 13.7V36.3 M87 12.7V37.3 M89 12.7V37.3 M91 20.7V29.3 M93 19.6V30.4 M95 16.1V33.9 M97 19.4V30.6 M99 24.3V25.7'];
+const wave = (i) => `<svg class="ab-wv ab-twave" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true"><path class="base" d="${WAVES[i % 3]}"/></svg>`;
+const album = (label, note, count, rows) => `<section class="mgrp mcard ab-album" aria-label="${label}"><div class="mpk ab-ahead"><span class="mt"><span class="h3">${label}</span><span class="sub">${note}</span></span><span class="cnt">${count}</span>${round('plus', 'Add from the catalogue')}</div>${rows.join('')}</section>`;
+/** `live`: the game plays it now; a tap on the picture still plays it here. `open`: its tuning is under it. `wait`: it is not in the running game yet. */
+const track = (name, art, time, i, { live, open, wait } = {}) =>
+  `<div class="ab-track${wait ? ' dis' : ''}" aria-current="${Boolean(live)}"><button class="ab-art" aria-label="Play ${name}"><img src="assets/${art}" alt=""><span class="pp">${live ? `<span class="live" role="img" aria-label="Playing in the game">${icon('bars', 24, 2.4)}</span>` : icon('play', 20)}</span></button><button class="ab-tmid" aria-expanded="${Boolean(open)}"><span class="ab-tname">${name}</span>${wave(i)}<span class="ab-tsub"><span>${time}</span></span></button>${wait ? `<span class="wait" role="img" aria-label="In the next version">${icon('clock', 20)}</span>` : ''}${round('minus', `Remove ${name}`)}</div>${open ? `<div class="tune">${open}</div>` : ''}`;
+
+const volume = slider(LONG ? 'Lautstärke des Liedes' : 'Volume', '80%', 37, { changed: true });
+const picked = state === 'join' ? '' : 'end';
+const edge = (name, at, on) => `<button class="edge${on ? ' picked' : ''}" role="slider" aria-label="Loop ${name}" aria-valuenow="${at}" style="left:${at}%"></button>`;
+const loop = `<div class="loop" role="group" aria-label="Loop">${wave(0)}<span class="out l" style="width:9%"></span><span class="out r" style="width:14%"></span>${edge('start', 9, false)}${edge('end', 86, picked === 'end')}</div>`;
+const joining = state === 'join';
+const nudge = `<div class="nudge">${round('left', 'A little back')}<span class="t">${joining ? '3:23 → 0:21' : '3:23.40'}</span>${round('right', 'A little forward')}<button class="gb round${joining ? ' on' : ''}" aria-label="Hear the join" aria-pressed="${joining}">${icon(joining ? 'pause' : 'again', 18)}</button></div>`;
+const tuned = { volume, long: volume, loop: volume + loop + nudge, join: volume + loop + nudge }[state];
+
+const floors = album('Floors', 'Shuffled · floors 1–8', 3, [
+  track('Dark Whispers', 'album-a.webp', '3:56', 0, { live: ['playing', 'folded'].includes(state), open: tuned }),
+  track('Twilight Sanctuary', 'album-a.webp', '2:34', 1),
+  track('Cave of the Dwarf', 'album-b.webp', '1:49', 2),
+]);
+const boss = album('Boss floor', 'One track', 1, [track('Cursed Kingdoms', 'album-c.webp', '1:56', 0)]);
+const swing = album('Sword', 'Shuffled', 2, [track('Quick swing', 'album-b.webp', '0.4 s', 1), track('Heavy swing', 'album-c.webp', '0.6 s', 2, { wait: true })]);
+const doors = album('Doors', 'One sound', 1, [track('Iron gate', 'album-a.webp', '1.2 s', 0)]);
+const albums = (...cards) => `<div class="scr"><div class="ab" style="height:auto;overflow:visible"><div class="ab-albums" style="padding:0 12px">${cards.join('')}</div></div></div>`;
+const head = (open) => panelHead({ open, chips: ['Music', 'Effects'], root: 'Sound' });
+/* The level of each group stands under the sound cards, as a chip's other settings do. */
+const levels = `<div class="set levels" style="padding-top:12px">${slider('Music', '80%', 53, { changed: true })}${['Effects', 'Ambience', 'Voices'].map((name) => slider(name, '100%', 67)).join('')}${saveButtons()}</div>`;
+
+/* Folded, as V2NavCollapsed: the drawer keeps its chips, the right panel is a strip. The Sound tile says what plays. */
+const shut = wide || !upright
+  ? `<nav class="pane strong strip" style="right:${wide ? 16 : 8}px;top:${wide ? 84 : 62}px" aria-label="Subcategories"><button class="pick" aria-label="Music" aria-pressed="true">${icon('sound', 22)}</button><button class="pick" aria-label="Effects" aria-pressed="false">${icon('bars', 22)}</button><button class="pick" aria-label="Settings" aria-pressed="false">${icon('gear', 22)}</button><button class="navx" aria-label="Show the panel">${icon('left', 18)}</button></nav>`
+  : `<section class="pane strong drawer" aria-label="Catalogue"><div class="chiprow" style="padding-top:6px" role="group" aria-label="Subcategories"><div class="ab-facets"><button class="gb" aria-pressed="true">Music</button><button class="gb" aria-pressed="false">Effects</button></div>${round('gear', 'Settings')}${round('up', 'Show the panel')}</div></section>`;
+const inside = { levels: () => head('Music') + albums(boss).replace(/<\/div>$/, `${levels}</div>`), waiting: () => head('Effects') + albums(swing, doors) }[state] ?? (() => head('Music') + albums(floors, boss));
+screen({ category: 'Sound', tools: !upright, section: state === 'folded' ? shut : panel(inside(), { width: 340 }) });
+/* The tile of the category carries the mark while its panel is folded. */
+if (state === 'folded')
+  document.querySelector('.ctile[aria-label="Sound"]').insertAdjacentHTML('beforeend', `<span class="live" role="img" aria-label="Dark Whispers is playing">${icon('bars', 12, 3)}</span>`);
+if (tuned) reveal(['loop', 'join'].includes(state) ? '.loop' : '.tune');
+if (state === 'levels') reveal('.levels');
+if (state === 'waiting') reveal('.dis');
+</script>
+</body>
+</html>

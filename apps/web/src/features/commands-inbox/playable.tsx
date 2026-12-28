@@ -149,6 +149,7 @@ function PlayableSlice({ gameId, option, onEnded }: { gameId: string; option: Op
         state={design.isError ? 'error' : state}
         words={design.isError ? undefined : gate.words}
         still={media && (mediaKindOf(media) === 'image' ? media.url : media.poster)}
+        build={snapshot?.buildId}
       />
     </>
   );

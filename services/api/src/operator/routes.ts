@@ -18,8 +18,10 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { gameResponse } from '../games/games.js';
 import { operatorGameImportRoutes } from './game-imports.js';
 import { OperatorRegisterBody, registerOperatorGame } from './register.js';
-import { rebindOperatorGame } from './rebind-game.js';
+import { rebindWithAccess } from './rebind-game.js';
 import { publishArchive } from './publish.js';
+import { buildPath } from '../short-codes/builds.js';
+import { releaseOutcome } from './release-outcome.js';
 import { reviewStalls } from '../review-rounds/stalls.js';
 import { reviewReconcileStale } from '../review-rounds/heartbeat.js';
 import { operatorReviewCloseRoutes } from './review-close.js';
@@ -32,7 +34,8 @@ import {
   playCheckWait,
   storePlayCheck,
 } from '../review-rounds/play-checks.js';
-import { postPrototypeReview } from './prototype-review.js';
+import { postHeldReview, postPrototypeReview } from './prototype-review.js';
+import { checkRepoAccess } from './repo-access.js';
 import { appCheckRecordBody, checkRecordBody, passedChecks, recordChecks } from '../builds/check-records.js';
 import { operatorArtifactBytes } from './artifact-bytes.js';
 import { issueGrant } from '../artifacts/grants.js';
@@ -69,18 +72,6 @@ function gameFor(deps: AppDeps, ref: string) {
   const game = findGameBySlugOrId(deps.db, ref);
   if (!game) throw new HttpError(404, 'game_not_found');
   return game;
-}
-
-function releaseOutcome(deps: AppDeps, buildId: string) {
-  const outcome =
-    deps.db
-      .select({ value: schema.publishChecks.publishResult })
-      .from(schema.publishChecks)
-      .where(eq(schema.publishChecks.buildId, buildId))
-      .get()?.value ?? 'skipped';
-  return outcome === 'skipped_private'
-    ? { publishResult: 'skipped', skipReason: 'private' }
-    : { publishResult: outcome };
 }
 
 const routes = new Hono<ApiBindings>()
@@ -170,16 +161,15 @@ const routes = new Hono<ApiBindings>()
   })
   .post('/games', async (c) => {
     requireOperator(c);
-    const result = registerOperatorGame(c.get('deps'), await parseBody(c, OperatorRegisterBody));
-    return c.json(
-      { ...gameResponse(result.game, c.get('deps').db), descriptionCheck: result.descriptionCheck },
-      result.created ? 201 : 200,
-    );
+    const [deps, body] = [c.get('deps'), await parseBody(c, OperatorRegisterBody)];
+    const { game, created, descriptionCheck } = registerOperatorGame(deps, body);
+    const access = await checkRepoAccess(deps, body.repo);
+    return c.json({ ...gameResponse(game, deps.db), descriptionCheck, ...access }, created ? 201 : 200);
   })
   .post('/games/:slug/rebind', async (c) => {
     requireOperator(c);
     const body = await parseBody(c, RepositoryRebindRequestSchema);
-    return c.json(rebindOperatorGame(c.get('deps'), c.req.param('slug'), body));
+    return c.json(await rebindWithAccess(c.get('deps'), c.req.param('slug'), body));
   })
   .post(
     '/games/:ref/prototype-reviews/media',
@@ -218,13 +208,8 @@ const routes = new Hono<ApiBindings>()
     const build = deps.db.select().from(schema.builds).where(eq(schema.builds.id, buildId)).get();
     if (!build || build.gameId !== game.id) throw new HttpError(404, 'build_not_found');
     const counted = storePlayCheck(deps.db, parsed.data, new Date().toISOString());
-    const held = ReviewSubmission.safeParse(heldRound(deps.db, buildId));
-    const posted =
-      counted && held.success && phonePass(parsed.data) ? await postPrototypeReview(deps, game, held.data) : undefined;
-    const body = { verdict: parsed.data.verdict, counted, ...(posted ? { review: posted.body } : {}) };
-    /* A passing play whose held round could not post answers with that error, so the recorder reports it. */
-    if (posted && posted.status >= 400) return c.json(body, posted.status);
-    return c.json(body, counted ? 201 : 202);
+    const review = counted ? await postHeldReview(deps, game, parsed.data) : {};
+    return c.json({ verdict: parsed.data.verdict, counted, ...review }, counted ? 201 : 202);
   })
   .post('/games/:ref/builds/:buildId/prototype-review-check', (c) => {
     requireOperator(c);
@@ -512,6 +497,7 @@ const routes = new Hono<ApiBindings>()
             state: 'done',
             jobId: result.jobId,
             buildId: result.buildId,
+            buildPath: buildPath(deps, game, result.buildId),
             ...releaseOutcome(deps, result.buildId),
           },
           201,

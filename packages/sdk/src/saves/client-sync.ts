@@ -21,6 +21,35 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
     void this.drain(true).catch(() => undefined);
   }
 
+  /** Keep an unreadable revision for good: ask the server now, and name it on saves until one is stored. */
+  async keepRevision(slotId: SaveSlotId, revision: number | undefined): Promise<void> {
+    this.remember(slotId, revision);
+    await this.sendKeeps();
+  }
+
+  /** Ask the server to keep each remembered revision; one that failed is asked again on the next drain. */
+  protected async sendKeeps(): Promise<void> {
+    if (this.settings.mode === 'local' || this.disposed || this.suspended) return;
+    const { options, fetcher } = this.cloud;
+    for (const [slotId, revision] of this.keepRequests) {
+      try {
+        const response = await this.withDeadline((signal) =>
+          fetcher(`${options.baseUrl}${savesPath(options.gameId, slotId)}/revisions/${revision}/keep`, {
+            method: 'POST',
+            headers: { 'x-save-user': options.userId },
+            signal,
+          }),
+        );
+        if (response.status === 429) return;
+        // Kept, gone, or refused for good: asking again would not help, and saves still name the revision.
+        const settled = response.ok || (response.status >= 400 && response.status < 500 && response.status !== 401);
+        if (settled && this.keepRequests.get(slotId) === revision) this.keepRequests.delete(slotId);
+      } catch {
+        // Offline: the next drain asks again, and the waiting saves still name the revision.
+      }
+    }
+  }
+
   protected scheduleRetry(delay: number): void {
     if (this.disposed || this.suspended) return;
     const at = this.now() + delay;
@@ -87,6 +116,9 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
           }
           this.transition(entry.slotId, 'saved_cloud');
           this.lineage(entry.slotId).delete(entry.key);
+          // The server now keeps that revision for good.
+          if (SaveClientBase.kept(entry.headers) === this.keptRevisions.get(entry.slotId))
+            this.keptRevisions.delete(entry.slotId);
         });
         return { state: 'saved_cloud', revision: result.revision };
       }
@@ -110,6 +142,18 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
         this.scheduleRetry(delay);
         this.transition(entry.slotId, 'read_only');
         return { state: 'read_only', heldBy: result.heldBy };
+      }
+      if (response.status === 422 && SaveClientBase.kept(entry.headers) !== undefined) {
+        // The revision to keep is already gone from the server: saving must not stop over it.
+        this.keptRevisions.delete(entry.slotId);
+        this.keepRequests.delete(entry.slotId);
+        const current = await this.cloud.options.outbox.getPending(entry.key);
+        if (current) {
+          delete current.headers['x-save-migrated-from'];
+          await this.cloud.options.outbox.enqueue(current);
+        }
+        this.requestDrain();
+        return { state: 'queued' };
       }
       if (response.status === 413 || response.status === 422) {
         if (!(await this.cloud.options.outbox.getPending(entry.key))) return { state: 'queued' };
@@ -164,6 +208,8 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
     if (this.settings.mode === 'local' || this.suspended || this.disposed) return;
     if (this.draining) return this.draining;
     this.draining = this.exclusive(async () => {
+      // Kept revisions are asked for once per drain, just before the first upload, so they go first.
+      let keepsAsked = false;
       const blocked = new Set<SaveSlotId>();
       for (const queued of await this.cloud.options.outbox.pending(this.scope())) {
         if (this.suspended || this.disposed) break;
@@ -188,9 +234,14 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
           this.scheduleRetry(entry.nextAttemptAt - this.now());
           continue;
         }
+        if (!keepsAsked) {
+          keepsAsked = true;
+          await this.sendKeeps();
+        }
         const result = await this.sendEntry(entry);
         if (result.state !== 'saved_cloud') blocked.add(entry.slotId);
       }
+      if (!keepsAsked) await this.sendKeeps();
     });
     try {
       await this.draining;

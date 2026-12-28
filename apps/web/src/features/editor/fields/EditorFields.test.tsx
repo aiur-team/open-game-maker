@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { cornerRole } from '../../../components/glass/asset-browser/browser.testing';
 import { editorFieldSchema, type EditorField } from '@ogm/contracts/browser';
 
 import { stubAudio } from '../../../components/glass/asset-browser/audio.testing';
@@ -155,7 +156,7 @@ describe('a catalogue pick', () => {
     return { onChange, setReadOnly: (readOnly: boolean) => update({ session: { ...shell.session, readOnly } }) };
   };
   const press = async (name: string) => {
-    fireEvent.click(await screen.findByRole('button', { name }));
+    fireEvent.click(await screen.findByRole(cornerRole(name), { name }));
     await act(async () => {});
   };
 

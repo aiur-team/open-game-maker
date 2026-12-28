@@ -39,18 +39,12 @@ export async function arrivedLate(
   }
 }
 
-// A late build is dropped: its checks release nothing.
-export function skipLateBuild(
-  deps: AppDeps,
-  job: typeof schema.jobs.$inferSelect,
-  checkId: string,
-  newestBuildId: string,
-): void {
-  if (checkId)
-    deps.db
-      .update(schema.publishChecks)
-      .set({ publishResult: 'skipped' })
-      .where(eq(schema.publishChecks.id, checkId))
-      .run();
+export const lateBuildPrefix = 'game-late-build:';
+
+// A late build is dropped and gets no `builds` row, so the job keeps the id of the newest build that holds its work.
+export function recordLateBuild(deps: AppDeps, job: typeof schema.jobs.$inferSelect, newestBuildId: string): void {
+  deps.sqlite
+    .prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
+    .run(lateBuildPrefix + job.id, newestBuildId);
   deps.log({ event: 'build_superseded', jobId: job.id, gameId: job.gameId, buildId: newestBuildId });
 }

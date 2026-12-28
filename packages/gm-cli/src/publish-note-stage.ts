@@ -1,6 +1,7 @@
 import { cpSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReleaseGit } from './publish-history.js';
+import type { RepoMove } from '@ogm/game-repo-template/release-commit-map';
 import { collectReleaseNotes, resolveReleaseSource } from './publish-release-notes.js';
 
 export function stageReleaseNotes(
@@ -16,9 +17,17 @@ export function stageReleaseNotes(
     repoVisibility: 'public' | 'private';
     /** Kept with the build, so the API still knows it after the grants are gone (#3660). */
     hostFileGrants?: boolean;
+    /** Set when the game moved here from another repository. */
+    move?: RepoMove | null;
   },
 ) {
-  const baseSha = resolveReleaseSource(git, facts.publishedReleaseId, facts.publishedBuildSha, facts.publishedTag);
+  const baseSha = resolveReleaseSource(
+    git,
+    facts.publishedReleaseId,
+    facts.publishedBuildSha,
+    facts.publishedTag,
+    facts.move,
+  );
   const entries = collectReleaseNotes({
     git,
     base: baseSha,

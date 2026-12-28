@@ -1,8 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import { MANIFEST_FILE } from '@ogm/asset-cdn';
-import { buildDir } from '@ogm/games-host/layout';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
@@ -13,6 +8,8 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { FsBaseDocSource } from '../design/base-doc.js';
 import { findGameBySlugOrId } from '../games/slug.js';
 import { readBundle } from '../promotions/bundle.js';
+import { verifiedManifest } from '../promotions/manifest.js';
+import { promoteNow } from '../promotions/players.js';
 import { listReleases } from '../releases/release-response.js';
 
 export const prefix = '/internal/operator';
@@ -29,16 +26,6 @@ function game(c: Context<ApiBindings>) {
   const row = findGameBySlugOrId(c.get('deps').db, c.req.param('ref') ?? '');
   if (!row) throw new HttpError(404, 'game_not_found');
   return row;
-}
-
-/** The verified manifest's sha256: publish writes the build's manifest key only after every object HEAD-checked. */
-export function verifiedManifest(gamesRoot: string, gameId: string, buildId: string): string | null {
-  try {
-    const key = readFileSync(join(buildDir(gamesRoot, gameId, buildId), MANIFEST_FILE), 'utf8').trim();
-    return /^[0-9a-f]{64}\.json$/u.test(key) ? key.slice(0, 64) : null;
-  } catch {
-    return null;
-  }
 }
 
 export default new Hono<ApiBindings>()
@@ -66,6 +53,14 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     c.header('cache-control', 'no-store');
     return c.json(await readBundle(deps, new FsBaseDocSource(deps.config.gamesRoot), row, version));
+  })
+  // The live version, now and by the one worker that promotes: a script that asks can't race with it (#4519).
+  .post('/games/:ref/promote', async (c) => {
+    const row = game(c);
+    const deps = c.get('deps');
+    const players = await promoteNow(deps, row.id);
+    if (!players) throw new HttpError(409, 'promotion_not_configured');
+    return c.json({ gameId: row.id, players });
   })
   .post('/games/:ref/promotions/promoted', async (c) => {
     const row = game(c);

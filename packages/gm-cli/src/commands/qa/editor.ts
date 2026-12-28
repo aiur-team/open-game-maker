@@ -13,14 +13,15 @@ const HELP = 'gm help qa editor';
 
 export const command: GmCommand = {
   name: 'qa editor',
-  summary: 'walk the whole editor of a game: change, save, play and undo in every category, at phone and desktop sizes',
+  summary:
+    'walk the whole editor of a game: change, save, play and undo in every category, at phone, iPad and desktop sizes',
   usage:
-    '[--game <id, slug or title>] [--app <app origin>] [--size phone|sideways|desktop] [--only <category>] [--send-chat] [--wait <seconds>] [--out <dir>]',
+    '[--game <id, slug or title>] [--app <app origin>] [--size phone|sideways|ipad|desktop] [--only <category>] [--send-chat] [--wait <seconds>] [--out <dir>]',
   example: 'qa editor --game goblin-cellar',
   flags: {
     game: { type: 'string', help: 'a game the QA account may edit (default: OGM_QA_GAME_ID of qa.env)' },
     app: { type: 'string', help: 'the QA app origin (default: the tailnet preview)' },
-    size: { type: 'string', help: 'only this screen size (default: all three)' },
+    size: { type: 'string', help: 'only this screen size (default: all four)' },
     only: { type: 'string', help: 'only this category, chip ("Sound > Music"), Catalogue, Chat or Back' },
     'send-chat': { type: 'boolean', help: 'send one real chat message; its answer spends energy (default: off)' },
     wait: { type: 'string', help: 'how long the game may take to open or to follow a change (default: 60)' },
@@ -35,7 +36,7 @@ export const command: GmCommand = {
       throw new UsageError('--app must match the QA app origin (the tailnet preview)', HELP);
     const origin = new URL(app).origin;
     const sizes = EDITOR_SIZES.filter(({ id }) => flags.size === undefined || id === flags.size);
-    if (sizes.length === 0) throw new UsageError('--size must be phone, sideways or desktop', HELP);
+    if (sizes.length === 0) throw new UsageError('--size must be phone, sideways, ipad or desktop', HELP);
     const wait = Number(flags.wait ?? 60);
     if (!(wait >= 5 && wait <= 600)) throw new UsageError('--wait must be 5 to 600 seconds', HELP);
     const qa = readEnvFile(join(envDir, 'qa.env'));

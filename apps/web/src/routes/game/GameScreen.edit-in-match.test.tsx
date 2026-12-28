@@ -38,16 +38,16 @@ beforeEach(() => {
 
 it('has no way into the editor while others play with him, and has it back when they do not', async () => {
   await openMenu('playing');
-  // In the pause panel a screen reader hears why. The menu's own list has the plain name.
-  expect(screen.getByRole('button', { name: 'Edit, after the match' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
-  // Where the chat about a game is not private, this one goes to the editor, too.
-  fireEvent.click(screen.getByRole('button', { name: 'Ask for a change' }));
+  // In the pause panel a screen reader hears why.
+  const edit = screen.getByRole('button', { name: 'Edit, after the match' });
+  expect(edit).toBeDisabled();
+  // The play menu has no "Ask for a change" (#3827), which would be another way to the editor.
+  expect(screen.queryByRole('button', { name: 'Ask for a change' })).not.toBeInTheDocument();
+  fireEvent.click(edit);
   await act(async () => {});
   expect(roomOverride.session.send).not.toHaveBeenCalledWith({ t: 'phase', to: 'editing' });
   expect(screen.getByTestId('location-search')).toHaveTextContent('mode=play');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
   inRoom(true, [players[0]!, { ...players[1]!, forfeited: true }]);
   for (const edit of screen.getAllByRole('button', { name: 'Edit' })) expect(edit).toBeEnabled();
   inRoom(true);

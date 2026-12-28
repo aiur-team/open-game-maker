@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { provisionalStoneBuilding } from '../src/assembly-building.js';
-import { assemblyMap } from '../src/assembly-map.js';
-import { IsoMap } from '../src/map.js';
+import { assemblyMap, IsoMap } from '@gm/sdk/iso';
 import { building } from '../src/assemblers.js';
 
 it('assembles a roof-covered shell and an unblocked exterior doorway', () => {

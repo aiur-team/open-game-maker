@@ -29,6 +29,8 @@ const render = (ui: ReactElement) =>
   });
 beforeEach(() => {
   api.mockReset();
+  // Unconfirmed messages are kept on the device; each case starts with none.
+  localStorage.clear();
   queryClient.clear();
 });
 const at = '2026-12-16T21:00:00.000Z';
@@ -80,6 +82,35 @@ it('keeps failed text in chat and retries its exact draft with the original requ
   expect(posts).toEqual([posts[0], posts[0]]);
   expect(screen.queryByRole('button', { name: 'Retry message' })).toBeNull();
   expect(onReply).toHaveBeenCalledWith(at);
+});
+
+it.each(['a new message', 'a retried one'])('shows %s to somebody who had scrolled up', async (what) => {
+  const lost = { ...answer, reply: null, repliedAt: null };
+  api.mockReset().mockImplementation(async (_, init) => {
+    if (init?.method === 'POST') return new Promise(() => {});
+    return { messages: [what === 'a new message' ? answer : lost], nextAfter: 1 };
+  });
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+  await screen.findByText('Hello');
+  const log = screen.getByRole('log');
+  Object.defineProperties(log, {
+    scrollHeight: { value: 1000 },
+    clientHeight: { value: 400 },
+    scrollTop: { writable: true, value: 600 },
+  });
+  fireEvent.scroll(log);
+  fireEvent.wheel(log);
+  log.scrollTop = 100;
+  fireEvent.scroll(log);
+  expect(screen.getByRole('button', { name: 'Scroll to latest message' })).toBeVisible();
+
+  fireEvent.click(
+    what === 'a new message'
+      ? enterComposerText('Add a door')
+      : await screen.findByRole('button', { name: 'Retry message' }),
+  );
+  await waitFor(() => expect(log.scrollTop).toBe(1000));
+  expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
 });
 
 it('starts no work and offers no queue button: the working line shows the real stage and opens the work', async () => {

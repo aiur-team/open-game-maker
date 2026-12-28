@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { createCounterGame } from '../test/fixtures/counter-game.js';
-import { bootExternalGame, createExternalStorage } from './index.js';
+import { bootExternalGame, createExternalStorage, type EmptyDesign, type ExternalGameEditor } from './index.js';
 import { makeMemfs, storageConfig } from './storage/test-fixture.js';
 import { bridgeWindows } from './boot-integration-fixture.js';
 
@@ -39,7 +39,7 @@ async function savedNativeData() {
   return storage.capture();
 }
 
-async function launch() {
+async function launch(editor?: ExternalGameEditor<EmptyDesign>) {
   const { hostWindow, gameWindow } = bridgeWindows();
   cleanup.push(
     () => hostWindow.close(),
@@ -76,6 +76,7 @@ async function launch() {
     build: 'test',
     hostOrigin: 'https://app.test',
     adapter: {
+      ...(editor ? { editor } : {}),
       storage: { config: storageConfig, beforeCapture: checkpoint },
       async start(context) {
         engineStorage = context.storage!.localStorage!;
@@ -166,6 +167,48 @@ it('waits for the real binary restore before exposing three native backends to t
   runtime.dispose();
   expect(gameWindow.localStorage).toBe(nativeLocalStorage);
   expect(nativeLocalStorage.getItem('save')).toBeNull();
+});
+
+/** An editor that only changes the running game, as the LÖVE preset's does. */
+function liveEditor(): ExternalGameEditor<EmptyDesign> {
+  return {
+    manifest: createCounterGame().module.manifest,
+    designSchema: z.any(),
+    controls: [],
+    mount: () => ({ applyDesign: () => 'live', pause() {}, resume() {}, dispose() {} }),
+  };
+}
+
+async function capture(host: Awaited<ReturnType<typeof launch>>['host']) {
+  const reply = await host.request<Envelope<string, { save: SaveData<Uint8Array> }>>({
+    v: 1,
+    id: 'capture-edited',
+    t: 'save.capture',
+    payload: {},
+  });
+  expect(reply.t).toBe('save.captured');
+  return reply.payload.save;
+}
+
+it('keeps a file save across a reload beside an editor without serialize', async () => {
+  const first = await launch(liveEditor());
+  await first.host.request({ v: 1, id: 'restore-first', t: 'save.restore', payload: await savedNativeData() });
+  first.host.send({ v: 1, id: 'resume-first', t: 'lifecycle.resume', payload: {} });
+  await vi.waitFor(() => expect(first.storageBeforeFirstTick).toHaveLength(1));
+  first.engine().setItem('save', '99');
+  await first.host.request({
+    v: 1,
+    id: 'design-before-save',
+    t: 'design.apply',
+    payload: { rev: 1, doc: {}, patches: [] },
+  });
+  const saved = await capture(first.host);
+  first.runtime.dispose();
+  const second = await launch(liveEditor());
+  const restored = await second.host.request({ v: 1, id: 'restore-second', t: 'save.restore', payload: saved });
+  expect(restored.t).toBe('save.restored');
+  second.host.send({ v: 1, id: 'resume-second', t: 'lifecycle.resume', payload: {} });
+  await vi.waitFor(() => expect(second.storageBeforeFirstTick).toEqual([{ save: '99', hero: 7, bytes: [1, 2, 3] }]));
 });
 
 it('can release a fresh adapter after a failed restore without adopting native bytes', async () => {

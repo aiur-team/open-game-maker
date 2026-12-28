@@ -29,7 +29,8 @@ export function createAchievements(
         testToast();
         return;
       }
-      host.events.emit('achievement', { op: 'award', key });
+      /* Kept back in a test, it can still be earned in the real run. */
+      if (host.events.emit('achievement', { op: 'award', key }) === false) awarded.delete(key);
     },
 
     progress(key, value) {
@@ -41,7 +42,7 @@ export function createAchievements(
         testToast();
         return;
       }
-      host.events.emit('achievement', { op: 'progress', key, value });
+      if (host.events.emit('achievement', { op: 'progress', key, value }) === false) progressByKey.set(key, previous);
     },
   };
 }

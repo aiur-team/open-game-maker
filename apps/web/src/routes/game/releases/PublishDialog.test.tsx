@@ -90,13 +90,73 @@ describe('PublishDialog', () => {
   });
 });
 
-function renderDialog({ publicRepo, onPublished = vi.fn() }: { publicRepo: boolean; onPublished?: () => void }) {
+describe('Save as default in the PublishDialog', () => {
+  it('publishes what its list shows, and shows a new list when somebody changed the game meanwhile', async () => {
+    const lists = [
+      {
+        version: '3.0.1',
+        rev: 7,
+        liveReleaseId: 'rel_1',
+        changelog: { summary: 'Hearts', items: [{ kind: 'change', text: 'Hearts' }] },
+      },
+      {
+        version: '3.0.1',
+        rev: 8,
+        liveReleaseId: 'rel_2',
+        changelog: { summary: 'Speed', items: [{ kind: 'change', text: 'Speed' }] },
+      },
+    ];
+    const sent: { rev?: number; liveReleaseId?: string; changelog: { summary: string } }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL | Request, init?: RequestInit) => {
+        const path = input.toString();
+        if (path.includes('publish-preview')) return Promise.resolve(json(lists[sent.length]));
+        if (!path.endsWith('/publish')) return Promise.resolve(json({ error: 'not_found' }, 404));
+        sent.push(JSON.parse(String(init?.body)));
+        return Promise.resolve(
+          sent.length === 1 ? json({ error: 'design_superseded' }, 409) : json({ state: 'checking' }, 202),
+        );
+      }),
+    );
+    const published = vi.fn();
+    renderDialog({ publicRepo: false, onPublished: published, asListed: true });
+    const words = await screen.findByRole('textbox', { name: 'What changed' });
+    await waitFor(() => expect(words).toHaveValue('Hearts'));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish 3.0.1' }));
+
+    await waitFor(() => expect(words).toHaveValue('Speed'));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^The game changed while you were saving. Look at the list again.$/u,
+    );
+    expect(published).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Publish 3.0.1' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Publish 3.0.1' }));
+    await waitFor(() => expect(published).toHaveBeenCalledWith(true));
+    expect(sent.map(({ rev, liveReleaseId, changelog }) => [rev, liveReleaseId, changelog.summary])).toEqual([
+      [7, 'rel_1', 'Hearts'],
+      [8, 'rel_2', 'Speed'],
+    ]);
+  });
+});
+
+function renderDialog({
+  publicRepo,
+  onPublished = vi.fn(),
+  asListed,
+}: {
+  publicRepo: boolean;
+  onPublished?: () => void;
+  asListed?: boolean;
+}) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <PublishDialog
         gameId="game"
         buildId="build_one"
         publicRepo={publicRepo}
+        asListed={asListed}
         onClose={vi.fn()}
         onPublished={onPublished}
       />

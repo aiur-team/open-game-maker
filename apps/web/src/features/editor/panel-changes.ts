@@ -1,6 +1,6 @@
 import type { ControlDecl, DesignDoc, EditorCommand, Entity } from '@ogm/contracts/browser';
 
-import { controlContext, type ControlContext } from './Inspector';
+import { controlContext, type ControlContext } from './control-context';
 
 export type PanelChange = {
   context: ControlContext;
@@ -17,6 +17,8 @@ type PanelValues = {
   shipped: DesignDoc;
   propertyBaseline?: DesignDoc;
   overrideKeys?: string[];
+  /** Values the live version has of its own: a reset sets them, since taking the edit away gives the build's value. */
+  liveKeys?: readonly string[];
   selectedIds: readonly string[];
   /** The entity whose controls show; the last one picked stands in for a deleted one. */
   selectedEntity?: Entity;
@@ -32,6 +34,7 @@ export function panelChanges({
   shipped,
   propertyBaseline = shipped,
   overrideKeys = [],
+  liveKeys = [],
   selectedIds,
   selectedEntity,
   lastEntity,
@@ -64,7 +67,7 @@ export function panelChanges({
     if (selectedContext) {
       const value = liveValues?.[control.id];
       active.push({
-        ...makePanelChange(control, selectedContext, doc, shipped, propertyBaseline),
+        ...makePanelChange(control, selectedContext, doc, shipped, propertyBaseline, liveKeys),
         context: value === undefined ? selectedContext : { ...selectedContext, value },
       });
     }
@@ -76,14 +79,15 @@ export function panelChanges({
       }
       for (const entity of byPrefab.values()) {
         const context = controlContext(control, doc, entity);
-        if (context) changes.push(makePanelChange(control, context, doc, shipped, propertyBaseline));
+        if (context) changes.push(makePanelChange(control, context, doc, shipped, propertyBaseline, liveKeys));
       }
     } else if (control.scope === 'global') {
-      if (selectedContext) changes.push(makePanelChange(control, selectedContext, doc, shipped, propertyBaseline));
+      if (selectedContext)
+        changes.push(makePanelChange(control, selectedContext, doc, shipped, propertyBaseline, liveKeys));
     } else if (control.scope === 'instance') {
       for (const entity of entities) {
         const context = controlContext(control, doc, entity);
-        if (context) changes.push(makePanelChange(control, context, doc, shipped, propertyBaseline));
+        if (context) changes.push(makePanelChange(control, context, doc, shipped, propertyBaseline, liveKeys));
       }
     } else if (control.scope === 'prefab') {
       const seen = new Set<string>();
@@ -91,11 +95,11 @@ export function panelChanges({
         if (seen.has(entity.prefab)) continue;
         seen.add(entity.prefab);
         const context = controlContext(control, doc, entity);
-        if (context) changes.push(makePanelChange(control, context, doc, shipped, propertyBaseline));
+        if (context) changes.push(makePanelChange(control, context, doc, shipped, propertyBaseline, liveKeys));
       }
     } else if (entities[0]) {
       const context = controlContext(control, doc, entities[0]);
-      if (context) changes.push(makePanelChange(control, context, doc, shipped, propertyBaseline));
+      if (context) changes.push(makePanelChange(control, context, doc, shipped, propertyBaseline, liveKeys));
     }
   }
   const differs = (change: PanelChange) => isPanelChange(change, overrideKeys);
@@ -108,6 +112,7 @@ function makePanelChange(
   doc: DesignDoc,
   shipped: DesignDoc,
   propertyBaseline: DesignDoc,
+  liveKeys: readonly string[],
 ): PanelChange {
   if (
     control.widget.kind === 'count' &&
@@ -149,7 +154,11 @@ function makePanelChange(
         ? controlContext(control, propertyBaseline, undefined)
         : controlContext({ ...control, scope: 'instance' }, propertyBaseline, propertyBaseline.entities[id]);
     effectiveBaseValues[`${control.id}@${id}`] = baselineContext ? baselineContext.value : control.default;
-    return { op: 'reset', control: control.id, targets: id === 'global' ? 'global' : [id] };
+    const key = `${control.id}@${id}`;
+    const target = { control: control.id, targets: id === 'global' ? ('global' as const) : [id] };
+    return liveKeys.includes(key) && baselineContext
+      ? { op: 'set', ...target, value: baselineContext.value }
+      : { op: 'reset', ...target };
   });
   return { context, values, resets, baseValues, effectiveBaseValues };
 }

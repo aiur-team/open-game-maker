@@ -140,10 +140,10 @@ export function useAwayPause({
       away.current = false;
       releaseHold?.();
       restoredSave.current = undefined;
-      if (!awaitingPersistence.current) clearAway(key);
+      if (frame && !awaitingPersistence.current) clearAway(key); // Without a frame no game has read it yet.
     }
     wasOpen.current = menuOpen;
-  }, [key, menuOpen, releaseHold]);
+  }, [frame, key, menuOpen, releaseHold]);
 
   useEffect(() => {
     if (!frame || buildId === undefined || !captureSaves) return;

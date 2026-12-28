@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · Play panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+/* Folded: one orb where the panel opens. Open: no crumbs, chips or gear; the head holds the answer to what changed. */
+.ev .playfold{position:absolute;z-index:5}
+.ev .playhead{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px 8px 14px;flex:none}
+.ev .playhead .t{flex:1}
+.ev .playhead .btn,.ev .keep .btn{padding:0 14px;font-size:15px}
+.ev .keep{margin:0 12px 10px;flex:none}
+.ev .keep .n{flex:1;width:auto}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script>
+/* ?state=folded|open|changed|held|kept|unchanged. The three wide sizes and the phone share every row. */
+/* In the head, so they are in reach on a low phone and no row moves when the first value changes. */
+const answer = (holding) => `${compare(holding)}${button('Discard')}${button('Keep', { tone: 'go' })}`;
+const fold = round(upright ? 'down' : 'right', 'Fold the play settings');
+const foldedAt = wide ? 'top:84px;right:16px' : upright ? 'top:76px;right:14px' : 'top:58px;right:10px';
+
+const playing = {
+  folded: { over: `<button class="orb playfold" style="${foldedAt}" aria-label="Play settings">${icon('sliders', 22)}</button>` },
+  open: { section: playPanel({}) },
+  changed: { section: playPanel({ hearts: 7, taken: 75 }) },
+  held: { section: playPanel({ hearts: 7, taken: 75, held: true }) },
+};
+const editing = {
+  kept: { section: gear({ hearts: 7, taken: 75 }, `<div class="ctl chg keep"><span class="n">2 changed</span>${button('Discard')}${button('Keep', { tone: 'go' })}</div>`) },
+  unchanged: { section: gear({}, '') },
+};
+
+function playPanel(values) {
+  const [hearts, taken] = hero(values);
+  const head = `<div class="playhead"><span class="t"></span>${values.hearts ? answer(values.held) : ''}${fold}</div>`;
+  const rows = list(hearts, taken, toggle("Can't die", true, { mark: 'safe' }), toggle('Enemies still', false, { mark: 'still' }), pair(button('Spawn'), button('Clear all')));
+  return panel(head + rows, { playing: true, label: 'Play settings' });
+}
+
+function gear(values, keep) {
+  return panel(panelHead({ open: 'Settings' }) + keep + list(...hero(values), layoutButtons(), saveButtons({ changed: Boolean(keep) })));
+}
+
+if (editing[state]) screen({ tools: !upright, ...editing[state] });
+else screen({ playing: true, ...(playing[state] ?? playing.folded) });
+</script>
+</body>
+</html>

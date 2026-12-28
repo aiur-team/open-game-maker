@@ -1,5 +1,5 @@
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
-import { catalogRoot, readCatalog, searchCatalog } from '../../skills/catalog.js';
+import { layeredCatalog, searchCatalog } from '../../skills/catalog.js';
 
 export const command: GmCommand = {
   name: 'skills search',
@@ -9,7 +9,7 @@ export const command: GmCommand = {
   flags: {},
   async run(ctx, args) {
     if (args.length === 0) throw new UsageError('gm skills search needs at least one word', 'gm help skills search');
-    const hits = searchCatalog(readCatalog(catalogRoot(ctx.cwd, ctx.skillsDir)), args);
+    const hits = searchCatalog(layeredCatalog(ctx), args);
     if (hits.length === 0) {
       ctx.err(`no skill matches ${args.join(' ')}`);
       return EXIT.failed;

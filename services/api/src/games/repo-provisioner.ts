@@ -54,13 +54,13 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
   readonly #fetch: typeof fetch;
 
   constructor(input: {
-    baseUrl: string | undefined; // unset in the prod API role (#3310), which mounts no game creation
+    baseUrl: string;
     token: string;
     instanceRepo: { owner: string; name: string };
     templateRef?: string;
     fetch?: typeof fetch;
   }) {
-    this.#baseUrl = (input.baseUrl ?? '').replace(/\/$/, '');
+    this.#baseUrl = input.baseUrl.replace(/\/$/, '');
     this.#token = input.token;
     this.#instanceRepo = input.instanceRepo;
     this.#templateRef = input.templateRef ?? 'game-2d@1';

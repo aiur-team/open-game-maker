@@ -17,6 +17,11 @@ const diamond = {
     gameplay: { layout: 'stick', stick: 'move', touchEvents: true, buttonLayout: 'diamond', buttons },
   },
 };
+/* The same diamond in a game that takes no touches of its own. */
+const ourControlsOnly = {
+  actions,
+  controls: { gameplay: { layout: 'stick', stick: 'move', buttonLayout: 'diamond', buttons } },
+};
 /* Blobs: two buttons at each side, and a board that reads its own touches right above them. */
 const pairs = { actions, touchGroups: { left: ['jump', 'use'], right: ['run', 'attack'] } };
 
@@ -76,25 +81,47 @@ async function open(page: Page, screen: { width: number; height: number }, input
 }
 
 for (const [name, screen] of Object.entries(screens)) {
-  test(`a miss around the diamond presses the nearest button and never reaches the game, ${name}`, async ({ page }) => {
+  test(`a game that takes touches gets every touch beyond a button's narrow rim, ${name}`, async ({ page }) => {
     const { finger, centre } = await open(page, screen, diamond);
-    const [top, left, right, bottom] = await Promise.all(['jump', 'use', 'run', 'attack'].map(centre));
+    const [top, left] = await Promise.all(['jump', 'use'].map(centre));
     const press = async (x: number, y: number) => {
       const { got, held } = await finger([[x, y]]);
       expect(got).toBe(false);
       return held[0];
     };
-    /* Just inside each gap, towards one button, then outside each one. */
+    /* Just inside each gap, towards one button, then 8px outside one. */
     expect(await press(top!.x + 20, top!.y + 24)).toBe('jump');
     expect(await press(left!.x + 24, left!.y + 20)).toBe('use');
-    expect(await press(top!.x, top!.y - top!.r - 20)).toBe('jump');
-    expect(await press(left!.x - left!.r - 10, left!.y)).toBe('use');
+    expect(await press(top!.x, top!.y - top!.r - 8)).toBe('jump');
+    expect(await press(left!.x - left!.r - 8, left!.y)).toBe('use');
+    /* 30px off, the game's own buttons may lie: the touch is the game's. */
+    /* Upright, left of the diamond lies the floating stick's zone instead. */
+    if (name === 'landscape')
+      expect(await finger([[left!.x - left!.r - 30, left!.y]])).toEqual({ game: true, got: true, held: [''] });
+    expect(await finger([[top!.x, top!.y - top!.r - 30]])).toEqual({ game: true, got: true, held: [''] });
+    /* A finger that came down on a button keeps it when it slides far off. */
+    expect(
+      (
+        await finger([
+          [top!.x, top!.y],
+          [top!.x - 80, top!.y - 80],
+        ])
+      ).held,
+    ).toEqual(['jump', 'jump']);
+    expect(await finger([[screen.width / 2 + 20, screen.height / 4]])).toEqual({ game: true, got: true, held: [''] });
+  });
+
+  test(`with our controls alone, a miss around the diamond presses the nearest button, ${name}`, async ({ page }) => {
+    const { finger, centre } = await open(page, screen, ourControlsOnly);
+    const [top, left, right, bottom] = await Promise.all(['jump', 'use', 'run', 'attack'].map(centre));
+    const press = async (x: number, y: number) => (await finger([[x, y]])).held[0];
+    expect(await press(top!.x + 20, top!.y + 24)).toBe('jump');
+    expect(await press(left!.x + 24, left!.y + 20)).toBe('use');
+    if (name === 'portrait') expect(await press(left!.x - left!.r - 10, left!.y)).toBe('use');
     expect(await press(right!.x + right!.r + 15, right!.y)).toBe('run');
     expect(await press(bottom!.x, bottom!.y + bottom!.r + 15)).toBe('attack');
     /* The screen's edge from the diamond's top to the corner. */
     for (let y = top!.y; y < screen.height; y += 16) expect(await press(screen.width - 2, y)).not.toBe('');
-    /* The middle of the picture is the game's. */
-    expect(await finger([[screen.width / 2 + 20, screen.height / 4]])).toEqual({ game: true, got: true, held: [''] });
   });
 
   test(`a pair of buttons has no gap, takes a slide and leaves the board alone, ${name}`, async ({ page }) => {

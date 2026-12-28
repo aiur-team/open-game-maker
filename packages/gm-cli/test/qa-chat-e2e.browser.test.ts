@@ -46,7 +46,7 @@ const surfaces = [
   },
   {
     target: { surface: 'game', gameId: 'g_qa' },
-    page: '/g/g_qa?mode=play',
+    page: '/g/g_qa/versions?mode=play',
     send: '/api/v1/games/g_qa/conversation/messages?branch=main',
     key: 'message',
     button: '<button id="menu">Menu</button><button id="ask" hidden>Ask for a change</button>',

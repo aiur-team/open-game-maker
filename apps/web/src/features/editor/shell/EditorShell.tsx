@@ -17,6 +17,9 @@ import { EDITOR_FOCUS_ZONES } from '../focus';
 import type { GameEditorProps } from '../GameEditor';
 import { manifestControls } from '../manifest-controls';
 import { loadSnapPrefs, saveSnapPrefs } from '../SnapPrefs';
+import { PlayPanel } from '../play/PlayPanel';
+import { usePlayMark } from '../play/PlayAnswer';
+import { showsTests } from '../test-values';
 import { EditorShellContext, type EditorCrumb, type EditorLeaf, type EditorShell, type EditorThing } from './context';
 import { useNavState } from './nav-state';
 import { EditorHostsContext } from './panel-parts';
@@ -28,6 +31,7 @@ import { standIns } from './stand-ins';
 import { ToolNav } from './ToolNav';
 import { TopBar } from './TopBar';
 import '../../../components/glass/glass-editor-board.css';
+import '../../../components/glass/glass-editor-beside.css';
 
 type Group = Extract<EditorSubcategory, { kind: 'group' }>;
 
@@ -99,13 +103,15 @@ export function EditorShell({
   const { gameId, manifest, session, sessionStore, bar, arena } = editor;
   const size = useEditorSize();
   const nav = useNavState(gameId, size);
+  usePlayMark(sessionStore, bar.playing);
   const controls = useMemo(() => manifestControls(manifest), [manifest]);
   const categories = (manifest.editorCategories ?? []).filter(({ id }) => editor.panelState?.[id]?.visible !== false);
   const scene = new URLSearchParams(editor.editorSearch).get('scene') ?? undefined;
   const { group, chip, ...place } = useEditorPlace(categories, scene);
   const { category, settings, thing, openProperties } = place;
   const sceneOpen = showsScenes(category) && scene !== undefined && slots.sceneSettings !== undefined;
-  const gear = sceneOpen ? 'scene' : category?.settings || category?.canvas ? 'category' : undefined;
+  const hasSettings = category?.settings || category?.canvas || showsTests(category, arena?.tests);
+  const gear = sceneOpen ? 'scene' : hasSettings ? 'category' : undefined;
   const [dragging, setDragging] = useState(false);
   const [slotTrail, setTrail] = useState<readonly EditorCrumb[]>();
   const [toolsHost, setToolsHost] = useState<HTMLElement | null>(null);
@@ -157,7 +163,7 @@ export function EditorShell({
   const Tools = slot('tools');
   const Canvas = slot('canvas');
   const Properties = slot('properties');
-  const properties = category && thing ? <Properties key={thing.id} category={category} thing={thing} /> : null;
+  const properties = category && thing ? <Properties category={category} thing={thing} /> : null;
   const places = categories.some(({ canvas }) => canvas);
   /* The boards fold the tools on an upright phone unless there are cards to place; a creator's own choice wins. */
   const toolsFolded =
@@ -219,6 +225,12 @@ export function EditorShell({
                 {properties && size !== 'desktop' ? properties : <PanelContent slots={slots} category={category} />}
               </PanelNav>
             </FocusZone>
+          ) : null}
+          {bar.playing ? (
+            <PlayPanel
+              collapsed={nav.collapsed.play ?? true}
+              onCollapse={(collapsed) => nav.setCollapsed('play', collapsed)}
+            />
           ) : null}
           <div className="overlay" ref={setOverlay} />
         </div>

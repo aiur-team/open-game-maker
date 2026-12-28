@@ -21,7 +21,7 @@ export {
   sourceBasename,
 } from './profile.js';
 export type { RegistryProfile, RegistryProfileInput } from './profile.js';
-export { coreVersion, readCorePin, shortCoreSha } from './version.js';
+export { coreIdentifier, coreVersion, readCorePin, shortCoreSha } from './version.js';
 export type { CorePin, PinRead } from './version.js';
 export { exportedPaths, internalSpecifier, packTarball, publishedManifest, stagePackage } from './stage.js';
 export type { PublishedManifest, StagedPackage } from './stage.js';
@@ -44,6 +44,7 @@ export {
   CORE_RELEASE_SET_VERSION,
   coreReleaseSetText,
   isCorePackageName,
+  isInstancePackageName,
   readCoreReleaseSet,
   releasedSpecifier,
 } from './release-set.js';

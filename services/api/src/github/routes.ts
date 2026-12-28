@@ -6,6 +6,7 @@ import { authorize } from '@ogm/policy';
 import { and, eq, ne } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
+import { commitService } from '../app/commit-service.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
@@ -15,10 +16,8 @@ import { CommitServiceInstallationLookup, GitHubOAuthUnavailableError } from './
 export const prefix = '/api/v1';
 
 export function setup(deps: AppDeps): void {
-  deps.registry.githubInstallations ??= new CommitServiceInstallationLookup({
-    baseUrl: deps.config.commitInternalUrl,
-    token: deps.config.commitServiceToken,
-  });
+  const commit = commitService(deps);
+  if (commit) deps.registry.githubInstallations ??= new CommitServiceInstallationLookup(commit);
 }
 
 // The installation id GitHub appends to the App's setup URL and the OAuth code it appends beside it. The login is

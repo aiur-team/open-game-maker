@@ -142,22 +142,22 @@ The sound browser also follows the one asset browser (ABSound, below).
 | artboard | state | Kevin's words | canvas change | design pass |
 |---|---|---|---|---|
 | V2CellarArenaDesktop | signed off (r12 review) | approved | none | r12 |
-| V2CellarArena, V2CellarArenaLandscape | no verdict yet (left unpicked in the r12 review) | — | unchanged since r12 | r12 |
+| V2CellarArena, V2CellarArenaLandscape | signed off (review page, 2026-12-15, [#2871](https://github.com/its-everdred/open-game-maker/issues/2871#issuecomment-7718256971)) | approved | unchanged since r12 | r12 |
 | V2CellarSound, V2CellarSoundLandscape, V2CellarSoundDesktop | signed off (r12 review) | approved | none | r12 |
 | V2BlobsStage, V2BlobsStageLandscape, V2BlobsStageDesktop | signed off: removal approved (r13 card, 2026-12-13); removed, do not build | "map now makes no sense with new redesign and background, remove that tab" | the Stage tab and its three artboards are gone from the canvas | r13 |
 | V2BlobsSound, V2BlobsSoundLandscape, V2BlobsSoundDesktop | signed off (r13 card, 2026-12-13) | approved | the category nav is Rules and Sound (no Stage tile) | r13 |
 | V2DuskArena, V2DuskArenaLandscape, V2DuskArenaDesktop | signed off (r12 review) | approved | none | r12 |
 | V2LokiTuning, V2LokiTuningLandscape | signed off (r13 card, 2026-12-13) | "add top level arena to choose between all enemies and stats to test", then approved | an Arena tile before Tuning in the category nav | r13 |
-| V2LokiTuningDesktop | changes requested; applied (r13), awaiting his look (not listed in the r13 card verdict) | "add top level arena to choose between all enemies and stats to test" | an Arena tile before Tuning in the category nav | r13 |
+| V2LokiTuningDesktop | signed off (review page, 2026-12-15, [#2871](https://github.com/its-everdred/open-game-maker/issues/2871#issuecomment-7718256971)) | "add top level arena to choose between all enemies and stats to test", then approved | an Arena tile before Tuning in the category nav | r13 |
 | V2LokiArena, V2LokiArenaLandscape, V2LokiArenaDesktop | signed off (r13 card, 2026-12-13) | approved | Arena › Enemies or Bosses, the picked one's health, damage, speed and count, Test | r13 |
 | V2RestoreBound, V2RestoreBoundLandscape, V2RestoreBoundDesktop | signed off (r12 review) | approved | none | r12 |
 | V2PlaceDrag | signed off (r13 card, 2026-12-13) | "no background once you drag off the card, make item start to animate if it has an idle animation. some of the chosen settings aren't needed like "placement" and some should be sliders not buttons", then approved | the dragged brute has no card behind it and plays an idle loop | r13 |
-| V2PlaceDrop, V2PlaceEdit | changes requested; applied (r13), awaiting his look (approved with a note in r12; not listed in the r13 card verdict) | (as above) | Place 2 and 3 play the idle loop | r13 |
+| V2PlaceDrop, V2PlaceEdit | signed off (review page, 2026-12-15, [#2871](https://github.com/its-everdred/open-game-maker/issues/2871#issuecomment-7718256971)) | (as above), then approved | Place 2 and 3 play the idle loop | r13 |
 | V2PlacePlay | signed off (r12 review: all 13 flow artboards approved) | (as above) | none | r12 |
 | V2SceneCrypt | signed off (r13 card, 2026-12-13) | (as above), then approved | the dragged gravestone has no card behind it (no idle: it has none) | r13 |
-| V2SceneSettings | changes requested; applied (r13), awaiting his look (approved with a note in r12; not listed in the r13 card verdict) | (as above) | How often is a slider | r13 |
+| V2SceneSettings | signed off (review page, 2026-12-15, [#2871](https://github.com/its-everdred/open-game-maker/issues/2871#issuecomment-7718256971)) | (as above), then approved | How often is a slider | r13 |
 | V2SceneNew, V2SceneFloors, V2ScenePool, V2SceneTry | signed off (r12 review) | (as above) | none | r12 |
-| V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape | changes requested; applied (r13), awaiting his look (approved with a note in r12; not listed in the r13 card verdict) | (as above) | no Placement; Quick spawn, Floor shown and Scenes are sliders | r13 |
+| V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape | signed off (review page, 2026-12-15, [#2871](https://github.com/its-everdred/open-game-maker/issues/2871#issuecomment-7718256971)) | (as above), then approved | no Placement; Quick spawn, Floor shown and Scenes are sliders | r13 |
 | V2NavCollapsed, V2NavCollapsedLandscape | signed off (r12 review) | approved | none | r12 |
 
 ## Play / Edit test

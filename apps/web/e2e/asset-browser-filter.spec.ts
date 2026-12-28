@@ -247,3 +247,88 @@ test('turning the phone swaps the open sheet for the rail', async ({ page }, tes
   await expect(page.getByRole('checkbox', { name: 'SSI 2D Character Pack 2' })).toBeAttached();
   await attachState(page, testInfo, 'landscape');
 });
+
+/** Spreads two fingers about the middle of the picture, as a real pinch does: Chromium's own touch events. */
+async function pinch(page: Page, target: Locator, from: number, to: number) {
+  const { x, y, width, height } = (await target.boundingBox())!;
+  const session = await page.context().newCDPSession(page);
+  const fingers = (spread: number) =>
+    [-1, 1].map((side, id) => ({ id, x: x + width / 2 + (side * spread) / 2, y: y + height / 2 }));
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(from) });
+  for (let step = 1; step <= 5; step++) {
+    const touchPoints = fingers(from + ((to - from) * step) / 5);
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints });
+  }
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await session.detach();
+}
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]) {
+  test.describe(`at ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport, hasTouch: true });
+
+    test("an asset's picture opens full screen, zooms with two fingers and closes back", async ({ page }, testInfo) => {
+      await installCatalogue(page, { chatBar: true });
+      await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+      await expect(cards(page)).toHaveCount(5);
+      await cards(page).first().click();
+      const review = page.locator('.asset-browser-review-dialog');
+      const picture = review.getByRole('button', { name: /^Full screen, / });
+      await imagesLoaded(page, '.asset-browser-review-dialog img');
+      await attachState(page, testInfo, 'window');
+      const url = page.url();
+      const viewer = page.locator('.review-viewer-root');
+      const image = viewer.locator('.ogm-map-image');
+      const widthOfImage = async () => (await image.boundingBox())!.width;
+
+      await picture.click();
+      await imagesLoaded(page, '.review-viewer-root img');
+      await expect.poll(() => viewer.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
+      // Above the review window and the owner's chat bar, down to the bottom edge.
+      for (const y of [viewport.height / 2, viewport.height - 4])
+        expect(await viewer.evaluate((node, top) => node.contains(document.elementFromPoint(20, top)), y)).toBe(true);
+      // The whole picture shows at first, as large as the screen lets it.
+      const whole = await widthOfImage();
+      expect(whole).toBeCloseTo(Math.min(viewport.width, viewport.height), -2);
+      await attachState(page, testInfo, 'full-screen');
+      await pinch(page, image, 80, 200);
+      await expect.poll(widthOfImage).toBeGreaterThan(whole * 2);
+      await attachState(page, testInfo, 'zoomed');
+      await pinch(page, image, 200, 60);
+      await expect.poll(widthOfImage).toBeCloseTo(whole, 0);
+
+      await viewer.getByRole('button', { name: 'Close' }).click();
+      await expect(viewer).toHaveCount(0);
+      await expect(picture).toBeFocused();
+
+      await picture.press('Enter');
+      await expect(viewer).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(viewer).toHaveCount(0);
+      await expect(review).toBeVisible();
+      await expect(picture).toBeFocused();
+
+      await picture.click();
+      await expect(viewer).toBeVisible();
+      await page.goBack();
+      await expect(viewer).toHaveCount(0);
+      await expect(review).toBeVisible();
+      await expect(picture).toBeFocused();
+      expect(page.url()).toBe(url);
+
+      // The other ways of closing gave their history entry back: one more Back leaves the catalogue level.
+      await expect(review.getByRole('button', { name: 'Details' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(review).toHaveCount(0);
+      await page.getByRole('button', { name: 'Select several' }).click();
+      await page
+        .getByRole('checkbox', { name: /^Select / })
+        .first()
+        .click();
+      await expect(page.getByRole('group', { name: 'Asset selection' })).toBeVisible();
+    });
+  });
+}

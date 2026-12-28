@@ -236,7 +236,7 @@ export function createAudio(options: CreateAudioOptions): GmAudio {
     onStatus: (callback) => unlock.onStatus(callback),
     play,
     preload: async (ids) => {
-      await Promise.all([...new Set(ids)].map((id) => bank.load(id)));
+      await Promise.all([...new Set(ids)].map((id) => bank.loadMusic(id)));
     },
     playOneOf: (ids, playOptions = {}) => {
       const choices = [...new Set(ids)];

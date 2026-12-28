@@ -85,7 +85,7 @@ async function installBugCaptureFrame(page: Page) {
 }
 
 for (const viewport of viewports) {
-  test(`edit menu lists reviews, opens the game tools and keeps Energy in More in ${viewport.name}`, async ({
+  test(`edit menu lists reviews, opens the game tools and keeps the account in More in ${viewport.name}`, async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'the test sets each phone viewport itself');
@@ -110,7 +110,7 @@ for (const viewport of viewports) {
     await expect(reviews).toContainText('Liquid orbs, round 4');
     await reviews.getByRole('button', { name: 'Close', exact: true }).click();
 
-    // Ticket 2155: the game's work and versions open in place; Energy waits in More.
+    // Ticket 2155: the game's work and versions open in place.
     await dialog.getByRole('button', { name: /^Activity/ }).click();
     await expect(dialog.getByRole('button', { name: /Dusk and torch/ })).toBeVisible();
     await dialog.getByRole('button', { name: 'Back' }).click();
@@ -133,7 +133,7 @@ for (const viewport of viewports) {
     await details.getByRole('button', { name: 'Back to forks' }).click();
     await forks.getByRole('button', { name: 'Back to game' }).click();
     await dialog.getByRole('button', { name: 'More' }).click();
-    await expect(dialog.getByRole('link', { name: /^Minerals .*Gas / })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await artifactShot(page, { path: testInfo.outputPath(`edit-more-${viewport.name}.png`), timeout: 400_000 });
     await dialog.getByRole('button', { name: 'Back' }).click();
     await dialog.getByRole('button', { name: 'Close menu' }).click();

@@ -1,4 +1,5 @@
 import { CommandError, UsageError } from './command.js';
+import { movedCommit, readRepoMove, type RepoMove } from '@ogm/game-repo-template/release-commit-map';
 
 type Request = (url: string, init: RequestInit) => Promise<{ status: number; body: string }>;
 
@@ -22,9 +23,17 @@ export type Facts = {
   servingBuildId: string | null;
   servingBuildSha: string | null;
   publishedTag: string | null;
+  /** Set when the game moved to this repository; the stored commits of its earlier releases then need translating. */
+  move?: RepoMove;
 };
 
-export async function readFacts(api: string, token: string, slug: string, request: Request): Promise<Facts> {
+export async function readFacts(
+  api: string,
+  token: string,
+  slug: string,
+  request: Request,
+  home: string,
+): Promise<Facts> {
   const url = `${api}/internal/operator/games/${encodeURIComponent(slug)}`;
   const { status, body } = await request(url, {
     headers: { 'x-ogm-internal': token },
@@ -76,6 +85,8 @@ export async function readFacts(api: string, token: string, slug: string, reques
     throw new UsageError(`game "${slug}" has no repository folder registered`, 'register the game first');
   const serving = answer.servingBuild;
   const servingRelease = serving?.releaseId && serving.releaseId === published?.releaseId ? serving : null;
+  const repo = { owner: answer.game?.repo?.owner ?? '', name: answer.game?.repo?.name ?? '' };
+  const move = readRepoMove(home, gameId, repo);
   return {
     gameId,
     publishBindingVersion: answer.publishBindingVersion ?? null,
@@ -88,13 +99,14 @@ export async function readFacts(api: string, token: string, slug: string, reques
     instanceAudience: answer.instanceAudience === 'private' ? 'private' : 'public',
     checkout: answer.daemon?.checkoutPath ?? '',
     daemonPort: answer.daemon?.port ?? null,
-    repo: { owner: answer.game?.repo?.owner ?? '', name: answer.game?.repo?.name ?? '' },
-    lastReviewedSha: answer.latestPrototypeReview?.sha ?? null,
-    previousBuildSha: answer.build?.gitSha ?? null,
+    repo,
+    lastReviewedSha: movedCommit(move, answer.latestPrototypeReview?.sha ?? null),
+    previousBuildSha: movedCommit(move, answer.build?.gitSha ?? null),
     publishedBuildSha: answer.publishedBuild?.gitSha ?? null,
     publishedReleaseId: answer.publishedBuild?.releaseId ?? null,
     servingBuildId: servingRelease?.id ?? null,
-    servingBuildSha: servingRelease?.gitSha ?? null,
+    servingBuildSha: movedCommit(move, servingRelease?.gitSha ?? null),
     publishedTag: answer.publishedBuild?.gitTag ?? null,
+    ...(move ? { move } : {}),
   };
 }

@@ -132,6 +132,12 @@ it('checks the game media against the trailer standard and fails on a second cut
       `trailer-landscape.mp4 is missing from ${join(root, 'public', 'media')}`,
     ],
   });
+  mkdirSync(join(root, 'generated', 'public'), { recursive: true });
+  const staged = await gm(['trailer', 'demo', '--check', '--json'], { cwd: root });
+  expect(JSON.parse(staged.out[0]!)).toEqual({
+    ok: false,
+    failures: [`trailer-landscape.mp4 is missing from ${join(root, 'generated', 'public', 'media')}`],
+  });
   const capture = await gm(['trailer', 'demo', '--check', '--out', 'media'], { cwd: root });
   expect(capture.code).toBe(2);
   const portrait = await gm(['trailer', 'demo', '--check', '--portrait'], { cwd: root });

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { existsSync, realpathSync } from 'node:fs';
 import { link, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -10,6 +11,7 @@ import { ZipWriter } from '../../assets-export/zip-write.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { bundleOfflinePage } from '../../offline-export/bundle.js';
 import { stageOfflineInputs } from '../../offline-export/inputs.js';
+import { refuseSharedLinks } from '../../shared-links.js';
 import { command as checkAssets } from '../check/assets.js';
 
 const SINGLE_FILE_BUDGET = 24 * 1024 * 1024;
@@ -33,6 +35,8 @@ export const command: GmCommand = {
     if (mode !== 'personal' && mode !== 'shareable')
       throw new UsageError('--mode must be personal or shareable', `gm export html ${USAGE}`);
     const source = resolve(ctx.cwd, typeof flags.dist === 'string' ? flags.dist : 'dist');
+    for (const folder of [ctx.cwd, dirname(existsSync(source) ? realpathSync(source) : source)])
+      refuseSharedLinks(folder);
     const stage = await mkdtemp(join(tmpdir(), 'ogm-export-html-'));
     try {
       const { files, buildId: plannedId } = await stageOfflineInputs(source, stage);

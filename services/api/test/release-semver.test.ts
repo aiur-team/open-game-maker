@@ -181,7 +181,7 @@ it('only keeps canonical ticket links for the game public repository', async () 
 
 it.each([
   ['nothing to say', []],
-  ['a change from the editor', ['Gravity']],
+  ['a change from the editor', ['Gravity: 9.8 → 3']],
 ])('keeps a build’s notes when a release with %s shipped during the build', async (_what, texts) => {
   const { deps, source } = setup();
   insertBuild(deps, source);

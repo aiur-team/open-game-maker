@@ -1,7 +1,7 @@
 import { flushSync } from 'react-dom';
 import { isRouteErrorResponse, RouterProvider } from 'react-router';
 
-import type { AppRouter } from './router';
+import type { AppRouter } from './app-router';
 import { captureError } from '../features/bug-report';
 import { ControllerKeyboard } from '../lib/input/ControllerKeyboard';
 

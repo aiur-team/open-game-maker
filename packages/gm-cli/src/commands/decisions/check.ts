@@ -9,7 +9,7 @@ import {
   renderInventory,
 } from '../../decision-inventory.js';
 import { reviewScreens } from '../../look/screens.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
 
 export const command: GmCommand = {
   name: 'decisions check',
@@ -25,7 +25,8 @@ export const command: GmCommand = {
     const game = rootGame ? root : join(root, 'games', slug);
     /* Throws on a host-owned screen listed as the game's look target. */
     try {
-      reviewScreens(existsSync(game) ? game : gameDir(ctx.cwd, root));
+      /* A root game's review files are where its metadata is: `ogm/` on an overlay fork. */
+      reviewScreens(rootGame || !existsSync(game) ? gameMetadataDir(rootGame ? root : ctx.cwd, root) : game);
     } catch (error) {
       throw new CommandError(error instanceof Error ? error.message : String(error));
     }

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · Find what is placed</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="editor-v2.css">
+<link rel="stylesheet" href="board.css">
+<style>
+.ev .toprow{display:flex;align-items:center;gap:8px;padding:0 12px 8px;flex:none}
+.ev .toprow .btn{flex:none;gap:6px;padding:0 14px 0 10px;font-size:15px;white-space:nowrap}
+.ev .finding{flex:1;min-width:0;border:1px solid var(--rule)}
+.ev .finding input{min-width:0}
+.ev .finding .fb{flex:none}
+.ev .found .ab-track{min-height:56px;padding:4px 6px}
+.ev .found .ab-art{width:44px;height:44px;border-radius:10px}
+.ev .found .ab-art img{object-fit:contain}
+.ev .found button.ab-tmid{min-height:48px;justify-content:center}
+.ev .found .in{padding-left:56px;min-height:48px}
+.ev .found .ab-track[aria-current="true"]{box-shadow:inset 0 0 0 2px var(--acc);border-radius:12px}
+.ev .nothing{padding:14px 16px 10px;color:var(--muted);font:700 14px/1.2 var(--body)}
+.ev .sect.fill{padding-top:12px}
+/* The chosen thing stays in sight above the drawer. */
+.ev .drawer{max-height:506px}
+</style>
+</head>
+<body>
+<script src="shell.js"></script>
+<script>
+/* ?state=list|tag|none|chosen. Edit is on and nothing is selected, so the panel shows what is placed. */
+const KINDS = [
+  ['Goblin Scout', 'goblin-scout.png', 6], ['Goblin Brute', 'goblin-brute.png', 3], ['Goblin Chief', 'goblin-chief.png', 1],
+  ['Chest', 'chest.png', 2], ['Gravestone', 'gravestone-round.png', 4], ['Table', 'table.png', 1],
+];
+const kind = ([name, img, count], open) =>
+  `<div class="ab-track"><span class="ab-art"><img src="assets/${img}" alt=""></span><button class="ab-tmid" aria-label="Select all: ${name}, ${count}"><span class="ab-tname">${name}</span></button><span class="cnt">${count}</span>${count > 1 ? round(open ? 'up' : 'down', `${open ? 'Close' : 'Show each'} ${name}`, `aria-expanded="${open}"`) : ''}</div>`;
+const single = (name, tag, on = false) =>
+  `<div class="ab-track in" aria-current="${on}"><button class="ab-tmid"><span class="ab-tname">${name}</span>${tag ? `<span class="ab-tsub"><span>${tag}</span></span>` : ''}</button></div>`;
+const words = { tag: 'key', none: 'dragon' }[state] ?? '';
+const rows = {
+  tag: [kind(['Goblin Brute', 'goblin-brute.png', 1], false), single('Gatekeeper', 'Has the key'), kind(['Chest', 'chest.png', 2], true), single('Chest 1', 'Opens with the key'), single('Chest 2', 'Opens with the key')],
+  none: [],
+  chosen: [kind(KINDS[0], false), kind(KINDS[1], true), single('Goblin Brute 1'), single('Gatekeeper', 'Has the key', true), single('Goblin Brute 3'), ...KINDS.slice(2).map((one) => kind(one, false))],
+}[state] ?? KINDS.map((one) => kind(one, false));
+const field = `<div class="gf search finding">${icon('search', 18)}<input type="text" aria-label="Find what is placed" placeholder="Find" value="${words}">${words ? `<button class="fb ic" aria-label="Clear">${icon('close', 16)}</button>` : ''}</div>`;
+const found = rows.length
+  ? `<div class="scr"><div class="ab found" style="height:auto;overflow:visible"><div class="ab-albums" style="padding:0 12px"><section class="mgrp mcard ab-album" aria-label="Placed">${rows.join('')}</section></div></div></div>`
+  : '<div class="nothing">Nothing found</div>';
+/* Nothing is selected, so a tap can also pick where to play from. */
+const firstRow = `<div class="toprow">${field}${words || state === 'chosen' ? '' : `<button class="btn sm">${icon('play', 18)}Play from here</button>`}</div>`;
+const cards = panelHead({ open: 'Monsters' }) + `<div class="cards"><div class="tiles grid3">${goblinCards()}</div></div>`;
+const inside = wide ? cards + `<div class="sect fill">${firstRow}${found}</div>` : panelHead({ open: 'Placed', bare: true }) + firstRow + found;
+const spot = wide ? [300, 330, 130] : upright ? [212, 150, 76] : [330, 170, 84];
+screen({
+  tools: !upright, hand: { tool: 'edit' },
+  over: state === 'chosen' ? placed({ img: 'goblin-brute.png', at: spot, ring: true, handles: true }) : placed({ img: 'goblin-brute.png', at: spot }),
+  section: panel(inside, { width: 340 }),
+});
+if (state === 'chosen') document.querySelector('[aria-current="true"].in').scrollIntoView({ block: 'nearest' });
+</script>
+</body>
+</html>

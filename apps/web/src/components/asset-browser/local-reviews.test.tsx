@@ -70,7 +70,7 @@ it(
     expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' }, { timeout: 15_000 })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Review Mage, thumbs down, has a note' })).toBeVisible();
     for (const name of ['Archer', 'Barbarian', 'Druid'])
-      fireEvent.click(screen.getByRole('button', { name: `Select ${name}` }));
+      fireEvent.click(screen.getByRole('checkbox', { name: `Select ${name}` }));
     fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
     fireEvent.click(within(screen.getByRole('dialog', { name: '3 selected' })).getByRole('button', { name: 'Done' }));
 
@@ -105,7 +105,7 @@ it('keeps the reviews unsent when saving them fails', { timeout: 30_000 }, async
   fetch.mockImplementation(async (url: string, init?: RequestInit) =>
     init?.method === 'POST' ? new Response(null, { status: 403 }) : browse(url),
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Select Archer' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Archer' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: '1 selected' })).getByRole('button', { name: 'Done' }));
 
@@ -121,15 +121,15 @@ it('unchecks only what it sent, not what was ticked meanwhile', { timeout: 30_00
   const onAttach = vi.fn();
   openDrawer(onAttach);
   await review('Knight', 'Thumbs up');
-  fireEvent.click(await screen.findByRole('button', { name: 'Select Archer' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Archer' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: '1 selected' })).getByRole('button', { name: 'Done' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Select Druid' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Druid' }));
   await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(1));
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Select Archer' })).toHaveAttribute('aria-pressed', 'false'),
+    expect(screen.getByRole('checkbox', { name: 'Select Archer' })).toHaveAttribute('aria-checked', 'false'),
   );
-  expect(screen.getByRole('button', { name: 'Select Druid' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('checkbox', { name: 'Select Druid' })).toHaveAttribute('aria-checked', 'true');
 });
 
 it('does not carry an already sent review into a later message', { timeout: 30_000 }, async () => {
@@ -141,7 +141,7 @@ it('does not carry an already sent review into a later message', { timeout: 30_0
   await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(1));
   expect(onAttach.mock.calls[0]![0]).toEqual([expect.objectContaining({ id: 'knight', review: 'want' })]);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Select Knight' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Knight' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: '1 selected' })).getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(2));
@@ -220,7 +220,7 @@ it('sends a checked asset without a rating that was removed after it was checked
   const onAttach = vi.fn();
   openDrawer(onAttach);
   await review('Knight', 'Thumbs up', 'Lead hero');
-  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Knight' }));
   fireEvent.click(screen.getByRole('button', { name: 'Review Knight, thumbs up, has a note' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Knight' }));
   fireEvent.click(dialog.getByRole('button', { name: 'Thumbs up' }));

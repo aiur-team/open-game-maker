@@ -1,5 +1,6 @@
 import {
   SCENE_MODEL_PACK_ADAPTER,
+  thingOf,
   type SceneDoc,
   type SceneObject,
   type ScenePackAdapter,
@@ -37,6 +38,22 @@ export function pieceOf(doc: SceneDoc, unit: string | undefined): TileRef | unde
   if (kind === 'tile') return doc.layers[id]?.tiles?.[cell] && { layer: id, cell };
   const object = kind === 'object' ? doc.objects[id] : undefined;
   return object && { layer: object.layer, cell: cellKey(object.pose), objectId: id };
+}
+
+/** The document with this piece changed, where it is there. */
+export function withPiece(
+  doc: SceneDoc,
+  ref: TileRef,
+  change: <Piece extends SceneTile | SceneObject>(piece: Piece) => Piece,
+): SceneDoc {
+  const object = ref.objectId === undefined ? undefined : doc.objects[ref.objectId];
+  if (object) return { ...doc, objects: { ...doc.objects, [ref.objectId!]: change(object) } };
+  const tile = doc.layers[ref.layer]?.tiles?.[ref.cell];
+  return tile && ref.objectId === undefined
+    ? withTiles(doc, ref.layer, (tiles) => {
+        tiles[ref.cell] = change(tile);
+      })
+    : doc;
 }
 
 function nextObjectId(doc: SceneDoc): string {
@@ -104,12 +121,16 @@ export function paint(
   );
 }
 
-/** The document with an asset on a cell, on the layer its pack gives it, and that piece. Nothing where it cannot be. */
+/**
+ * The document with an asset on a cell, on the layer its pack gives it, and that piece. It keeps which of the game's
+ * cards it came from, for several can have one asset. Nothing where it cannot be, or where a locked piece is.
+ */
 export function put(
   doc: SceneDoc,
   { adapter, layerFor }: Pick<MapPack, 'adapter' | 'layerFor'>,
   cell: Cell,
   asset: string,
+  item?: string,
 ): { doc: SceneDoc; ref: TileRef } | undefined {
   const layer = layerFor(asset);
   const models = adapter.id === SCENE_MODEL_PACK_ADAPTER;
@@ -118,10 +139,20 @@ export function put(
   const ready = doc.layers[layer]
     ? doc
     : { ...doc, layers: { ...doc.layers, [layer]: { kind: 'objects' as const, order: 0 } } };
+  const there = tileAt(ready, { layer, cell: cellKey(cell) });
+  if (there && thingOf(there).locked) return undefined;
   const next = paint(ready, adapter, layer, cell, asset);
   const objectId = models ? objectOn(next, layer, adapter.snap(cell, adapter.placement(asset)), asset) : undefined;
   const ref = { layer, cell: cellKey(cell), ...(objectId === undefined ? {} : { objectId }) };
-  return tileAt(next, ref)?.asset === asset ? { doc: next, ref } : undefined;
+  const piece = tileAt(next, ref);
+  if (piece?.asset !== asset) return undefined;
+  if (piece.props?.item === item) return { doc: next, ref };
+  const known = withPiece(next, ref, (piece) => {
+    const props = { ...piece.props, item };
+    if (item === undefined) delete props.item;
+    return { ...piece, props };
+  });
+  return { doc: known, ref };
 }
 
 export function erase(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): SceneDoc {

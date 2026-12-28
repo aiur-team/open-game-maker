@@ -6,7 +6,8 @@ export function getBuildDesign(
   gameId: string,
   build: string | PublishedRelease,
   snapshotId?: string,
-): Promise<DesignSnapshot> {
+  /* `loadsAsPublished`: production's moment, whose build loads like any published one (#3738). */
+): Promise<DesignSnapshot & { loadsAsPublished?: boolean }> {
   const buildId = typeof build === 'string' ? build : build.buildId;
   const releaseId = typeof build === 'string' ? undefined : build.id;
   const path = `/games/${encodeURIComponent(gameId)}/builds/${encodeURIComponent(buildId)}/design`;

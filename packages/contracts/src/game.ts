@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { gameAppAbilitiesSchema } from './app-abilities.js';
-import { editorCategoriesSchema } from './editor-categories.js';
+import { editorCategoriesSchema, editorDeclSchema } from './editor-categories.js';
 import { editorPanelSchema, gamePaletteSchema } from './game-editor.js';
 import {
   assetBudgetsSchema,
@@ -10,7 +10,7 @@ import {
   gameMenusSchema,
   gameModesSchema,
   gameOptionsSchema,
-  gameScreensSchema,
+  gameWaysManifestFields,
   scenarioNameSchema,
   uiLibraryPathSchema,
   wasmRuntimeSchema,
@@ -24,22 +24,12 @@ import { ownedDataSchema } from './owned-data.js';
 import { portableManifestSchema } from './portable.js';
 
 export * from './editor-categories.js';
-export {
-  arenaEnemySchema,
-  arenaPlacementSchema,
-  CONTROL_ID_PATTERN,
-  controlDeclSchema,
-  editorActionSchema,
-  editorPanelSchema,
-  selectorSchema,
-  widgetSchema,
-  type ArenaPlacement,
-  type ArenaUpdate,
-  type ControlDecl,
-  type EditorAction,
-  type Selector,
-  type Widget,
-} from './game-editor.js';
+export * from './editor-check.js';
+export * from './thing.js';
+export { validateValue, type ValueValidationResult } from './editor-value.js';
+export * from './game-editor.js';
+export { gameInputSchema } from './game-input.js';
+export { gameStartSchema, type GameStart } from './game-manifest-fields.js';
 export {
   backScreens,
   compatibleManifestField,
@@ -76,9 +66,9 @@ export {
   type TargetRef,
   type Viewport,
 } from './game-runtime.js';
+export type { HeldAnswer, HeldEnd, HeldMessage, HeldMove, HeldState, HeldThing } from './held.js';
 export { ownedDataPathSchema, ownedDataSchema, type OwnedDataDeclaration } from './owned-data.js';
 export type { TextEntryOptions } from './portable.js';
-
 /* Manifest strings are rendered as text by consumers (A4 §4 rule 3); caps keep them bounded. */
 const title = z.string().min(1).max(80);
 
@@ -90,6 +80,7 @@ export const gameManifestSchema = z.looseObject({
   editorPanels: z.array(editorPanelSchema).max(6).optional(),
   /** The categories the Editor v2 host draws for this game. Its chrome (#3013) replaces `editorPanels`. */
   editorCategories: editorCategoriesSchema.optional(),
+  editor: editorDeclSchema.optional(),
   id: z.string().min(1).max(64),
   /** Semver range of the SDK the game targets. */
   sdk: z.string().min(1).max(64),
@@ -159,11 +150,7 @@ export const gameManifestSchema = z.looseObject({
   gameOptions: gameOptionsSchema.optional(),
   /** Playable modes and the exact game text tapped, `>`-separated, to start each; `gm qa playtest` plays every one. */
   modes: gameModesSchema.optional(),
-  /**
-   * Screens other than the title and live play that no mode path passes through (an online lobby, settings, results),
-   * each with the game text tapped from the title to reach it. The Back check walks them.
-   */
-  screens: gameScreensSchema.optional(),
+  ...gameWaysManifestFields,
   /** The scenarios the build declares (`GameModule.scenarios`); the SDK fills them in its `ready` handshake. */
   scenarios: z.array(scenarioNameSchema).max(64).optional(),
   saves: z.boolean(),
@@ -189,6 +176,8 @@ export type GameManifest = z.infer<typeof gameManifestSchema>;
 export const builtGameManifestSchema = gameManifestSchema.extend({
   /** A core that predates the field never checked it, and a bad declaration must not stop the game from loading. */
   editorCategories: compatibleManifestField(gameManifestSchema.shape.editorCategories),
+  editor: compatibleManifestField(gameManifestSchema.shape.editor),
+  start: compatibleManifestField(gameManifestSchema.shape.start),
   credits: compatibleManifestField(gameManifestSchema.shape.credits),
   ...builtRoomManifestFields,
   assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),

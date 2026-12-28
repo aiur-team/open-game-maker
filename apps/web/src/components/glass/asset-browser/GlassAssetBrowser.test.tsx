@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { GlassButton } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
-import { emptyBrowser, reviewOf } from './browser.testing';
+import { bulkBrowser, emptyBrowser, reviewOf } from './browser.testing';
 import { GlassAssetBrowser } from './GlassAssetBrowser';
 import type { AssetBrowserItem } from './types';
 
@@ -85,7 +85,7 @@ describe('shared Glass asset browser', () => {
       const [selected, setSelected] = useState<readonly AssetBrowserItem[]>([]);
       return (
         <GlassAssetBrowser
-          {...emptyBrowser}
+          {...bulkBrowser}
           game={{ name: 'Dusk Helm' }}
           onScopeChange={scopeChanged}
           groups={[{ id: 'pack', items: [knight, rogue] }]}
@@ -102,19 +102,19 @@ describe('shared Glass asset browser', () => {
     fireEvent.click(screen.getByRole('button', { name: 'All assets' }));
     expect(scopeChanged).toHaveBeenCalledWith('all');
     expect(screen.queryByText('In-game')).not.toBeInTheDocument();
-    const select = screen.getByRole('button', { name: 'Select Knight' });
+    const select = screen.getByRole('checkbox', { name: 'Select Knight' });
     expect(select).toHaveAttribute('data-vote', 'want');
     const waiting = screen.getByRole('button', { name: 'Review Rogue' });
     expect(waiting).toHaveAttribute('data-asset-state', 'unallowed');
     expect(waiting).toHaveTextContent('Not yet allowed');
     fireEvent.click(select);
-    expect(select).toHaveAttribute('aria-pressed', 'true');
+    expect(select).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Thumbs down on the selection' }));
     fireEvent.click(screen.getByRole('button', { name: 'Attach to chat' }));
     expect(vote).toHaveBeenCalledWith('avoid');
     expect(onDone).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Clear the selection' }));
-    expect(select).toHaveAttribute('aria-pressed', 'false');
+    expect(select).toHaveAttribute('aria-checked', 'false');
   });
 
   // Kevin 2026-12-21 (#3366): "if user clicks the card itself, it opens the modal with thumb and notes."
@@ -224,10 +224,10 @@ describe('shared Glass asset browser', () => {
       image: '/album.png',
       audio: { src: '/rain.wav', duration: 65, waveformUrl: '/rain-peaks.json' },
     };
-    const { container } = render(<GlassAssetBrowser {...emptyBrowser} tracks={[track]} loadWaveform={load} />);
+    const { container } = render(<GlassAssetBrowser {...bulkBrowser} tracks={[track]} loadWaveform={load} />);
     expect(screen.getByRole('button', { name: 'Play Rain' }).querySelector('img')).toHaveAttribute('src', '/album.png');
     expect(screen.getByText('1:05')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Select Rain' })).toHaveAccessibleDescription('1:05');
+    expect(screen.getByRole('checkbox', { name: 'Select Rain' })).toHaveAccessibleDescription('1:05');
     expect(container.querySelector('.catalogue-waveform-base')).toHaveAttribute('d', 'M0 25H100');
     await waitFor(() =>
       expect(container.querySelector('.catalogue-waveform-base')).not.toHaveAttribute('d', 'M0 25H100'),

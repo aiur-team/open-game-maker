@@ -22,12 +22,15 @@ interface CdpFinger {
 type Pt = { x: number; y: number };
 
 const sameCluster = (layout: LayoutName, a: ButtonName, b: ButtonName) =>
-  layout !== 'pairs'
-    ? a !== b
-    : (a === 'jump' && b === 'use') ||
-      (a === 'use' && b === 'jump') ||
-      (a === 'run' && b === 'attack') ||
-      (a === 'attack' && b === 'run');
+  /* The diamond's game takes touches, so each of its buttons stands alone and a slide keeps the first. */
+  layout === 'diamond'
+    ? false
+    : layout === 'dpad'
+      ? a !== b
+      : (a === 'jump' && b === 'use') ||
+        (a === 'use' && b === 'jump') ||
+        (a === 'run' && b === 'attack') ||
+        (a === 'attack' && b === 'run');
 
 async function pointFor(
   session: FuzzSession,
