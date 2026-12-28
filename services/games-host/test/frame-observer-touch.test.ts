@@ -21,7 +21,7 @@ it('reports a touchscreen press from an unmodified game to its parent', () => {
   runInContext('globalThis.window = globalThis', context);
   runInContext(FRAME_OBSERVER, context);
   listeners.get('pointerdown')?.({ pointerType: 'mouse' });
-  expect(postMessage).toHaveBeenLastCalledWith({ type: 'ogm.frame.other.v1' }, '*');
+  expect(postMessage).toHaveBeenLastCalledWith({ type: 'ogm.frame.other.v1', mouse: true }, '*');
   listeners.get('pointerdown')?.({ pointerType: 'touch' });
   expect(postMessage).toHaveBeenLastCalledWith({ type: 'ogm.frame.touch.v1' }, '*');
   listeners.get('keydown')?.({ pointerType: '' });

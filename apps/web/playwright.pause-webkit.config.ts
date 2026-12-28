@@ -10,6 +10,11 @@ export default defineConfig(config, {
       use: { ...devices['Desktop Safari'], browserName: 'webkit', launchOptions: { args: [] } },
     },
     {
+      name: 'desktop-keys',
+      testMatch: '**/play-keyboard.spec.ts',
+      use: { ...devices['Desktop Safari'], browserName: 'webkit', launchOptions: { args: [] } },
+    },
+    {
       name: 'phone',
       testMatch: '**/live-preview.spec.ts',
       grep: /phone players can tap Menu in a live review build/,
