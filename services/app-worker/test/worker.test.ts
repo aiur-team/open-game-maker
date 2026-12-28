@@ -44,6 +44,8 @@ put('ogm-build.json', '{"sha":"0000000000000000000000000000000000000001"}\n');
 put('town-bake/0123456789ab/models.bin.gz', 'compressed bytes');
 const TRACK = '0123456789'.repeat(10);
 put('art/music/track.mp3', TRACK);
+put('art/sfx/click.mp3', 'click');
+put('art/musical.webp', 'picture');
 // The deploy puts these two files in the build, with this Worker's own header in the rule for every page
 // (apps/web/tools/deploy.sh --worker).
 writeFileSync(
@@ -174,7 +176,14 @@ describe('static files', () => {
 
   it('starts the Worker only for the API, sign-in and paths without a file', async () => {
     const started = async (target: string) => (await send(marker.origin, target)).status === 418;
-    for (const file of [...rules.map(({ pattern }) => fileFor(pattern)), '/', '/_threaded/', '/ogm-build.json'])
+    for (const file of [
+      ...rules.map(({ pattern }) => fileFor(pattern)),
+      '/',
+      '/_threaded/',
+      '/ogm-build.json',
+      '/art/sfx/click.mp3',
+      '/art/musical.webp',
+    ])
       expect([file, await started(file)]).toEqual([file, false]);
     for (const other of [
       '/api/v1/me',
@@ -208,9 +217,41 @@ describe('app music in byte ranges', () => {
       expect((await get('/art/music/track.mp3', { range })).headers['content-range']).toBe(answer);
   });
 
-  it('refuses a range past the end with 416 and the size', async () => {
-    const refused = await get('/art/music/track.mp3', { range: 'bytes=100-120' });
-    expect([refused.status, refused.headers['content-range']]).toEqual([416, 'bytes */100']);
+  it('refuses a range past the end with 416 and the size, an answer nobody keeps', async () => {
+    for (const range of ['bytes=100-120', 'bytes=-0']) {
+      const refused = await get('/art/music/track.mp3', { range });
+      expect([refused.status, refused.headers['content-range'], refused.headers['cache-control']]).toEqual([
+        416,
+        'bytes */100',
+        'no-store',
+      ]);
+    }
+  });
+
+  it('sends the whole file for a part of another version, or an end before its start', async () => {
+    for (const headers of [{ range: 'bytes=10-19', 'if-range': '"an-older-version"' }, { range: 'bytes=5-3' }])
+      expect((await get('/art/music/track.mp3', headers)).status).toBe(200);
+    const {
+      headers: { etag },
+    } = await get('/art/music/track.mp3');
+    if (etag) expect((await get('/art/music/track.mp3', { range: 'bytes=10-19', 'if-range': etag })).status).toBe(206);
+  });
+
+  it("answers HEAD with a range with the part's headers and no body, and a missing track with 404", async () => {
+    const head = await send(worker.origin, '/art/music/track.mp3', {
+      method: 'HEAD',
+      headers: { range: 'bytes=10-19' },
+    });
+    expect([head.status, head.headers['content-range'], head.body]).toEqual([206, 'bytes 10-19/100', '']);
+    expect((await get('/art/music/none.mp3')).status).toBe(404);
+  });
+
+  // Repeat visits stay free: the browser and the service worker keep the music as long as any other /art/ file.
+  it('keeps the /art/ cache policy on every music answer, whole or in part', async () => {
+    const policy = rules.find(({ pattern }) => pattern === '/art/*')!.headers['Cache-Control'];
+    expect(policy).toMatch(/max-age=\d{5,}/u);
+    for (const headers of [{}, { range: 'bytes=0-9' }, { range: 'bytes=-5' }])
+      expect((await get('/art/music/track.mp3', headers)).headers['cache-control']).toBe(policy);
   });
 
   it('sends the whole file without a range, or for a form it does not read', async () => {

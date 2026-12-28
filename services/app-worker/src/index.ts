@@ -21,10 +21,16 @@ const HASHED = /^\/(?:assets|town-bake)\//u;
 // cuts the asked bytes from it. Only these paths start it for a file (wrangler.toml run_worker_first).
 const MUSIC = /^\/art\/music\//u;
 
-/** The asked bytes of a whole file: 206, or 416 past its end. A form this does not read gets the whole file. */
-export async function cut(range: string, whole: Response): Promise<Response> {
+/**
+ * The asked bytes of a whole file: 206, or 416 past its end. A form this does not read, an end before its start, or an
+ * If-Range for another version of the file gets the whole file, as a range request allows.
+ */
+export async function cut(range: string, whole: Response, ifRange: string | null = null): Promise<Response> {
   const asked = /^bytes=(\d*)-(\d*)$/u.exec(range.trim());
   if (!asked || asked[1] + asked[2] === '') return whole;
+  if (asked[1] !== '' && asked[2] !== '' && Number(asked[2]) < Number(asked[1])) return whole;
+  if (ifRange !== null && ifRange !== whole.headers.get('etag') && ifRange !== whole.headers.get('last-modified'))
+    return whole;
   const bytes = await whole.arrayBuffer();
   const size = bytes.byteLength;
   const from = asked[1] === '' ? Math.max(0, size - Number(asked[2])) : Number(asked[1]);
@@ -32,9 +38,11 @@ export async function cut(range: string, whole: Response): Promise<Response> {
   const headers = new Headers(whole.headers);
   headers.set('Accept-Ranges', 'bytes');
   if (from > to) {
-    headers.delete('Content-Length');
-    headers.set('Content-Range', `bytes */${size}`);
-    return new Response(null, { status: 416, headers });
+    // Nothing of the file: nobody keeps this answer.
+    return new Response(null, {
+      status: 416,
+      headers: { 'Content-Range': `bytes */${size}`, 'Cache-Control': 'no-store' },
+    });
   }
   headers.set('Content-Range', `bytes ${from}-${to}/${size}`);
   headers.set('Content-Length', String(to - from + 1));
@@ -104,7 +112,7 @@ export async function handle(request: Request, env: Env, edge?: EdgeCache): Prom
     const range = request.headers.get('range');
     if (!range) return env.ASSETS.fetch(request);
     const whole = await env.ASSETS.fetch(new Request(url, { method: 'GET' }));
-    return whole.status === 200 ? cut(range, whole) : whole;
+    return whole.status === 200 ? cut(range, whole, request.headers.get('if-range')) : whole;
   }
   if (request.method === 'GET' || request.method === 'HEAD') {
     const lookup = isPerson(request) ? undefined : matchPreview(url);
