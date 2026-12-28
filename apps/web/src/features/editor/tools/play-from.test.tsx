@@ -17,7 +17,7 @@ const { tap } = creator('touch');
 /** The level with one crate, in a build that can start its player somewhere unless told otherwise. */
 async function open({ supports = ['from'], ...props }: Parameters<typeof openTools>[0] & { supports?: string[] } = {}) {
   play.mockClear();
-  const startAt = vi.fn(async (_at: unknown): Promise<Answer> => ({ ok: true }));
+  const startAt = vi.fn<(at: unknown) => Promise<Answer>>(async () => ({ ok: true }));
   const editor = await openTools({
     ...{ at: 'stage', doc: crates({ crate: [0.5, 0.25] }), bar: { onPlay: play } },
     ...props,
@@ -71,7 +71,7 @@ describe('Play from here', () => {
     expect(here()).toHaveAttribute('aria-pressed', 'false');
     expect(editor.startAt).not.toHaveBeenCalled();
 
-    let answer = (_: Answer) => {};
+    let answer: (answer: Answer) => void = () => {};
     editor.startAt.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     fireEvent.click(here()!);
     await tap(editor, 200, 600);
