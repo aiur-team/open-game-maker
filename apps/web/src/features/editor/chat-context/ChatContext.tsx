@@ -79,8 +79,9 @@ function chipsOf(
       state: JSON.stringify(selected.map(({ canvas, id }) => [canvas, id])),
     });
   }
-  /* A setting that differs and was just set is one change. */
-  const count = changed.length + recent.filter(({ control }) => !changed.some((by) => by.control === control)).length;
+  /* A setting that differs and was just set is one change, and so is one that was set and undone again and again. */
+  const steps = recent.filter(({ control }) => !changed.some((by) => by.control === control));
+  const count = changed.length + new Set(steps.map((step) => step.control ?? step.id ?? step)).size;
   if (count) {
     const latest = [...(source.shell.editor.session.steps ?? []), ...source.sceneSteps].map(({ at }) => at);
     chips.push({

@@ -215,6 +215,21 @@ describe('settings', () => {
     ]);
   });
 
+  // "12 changes" beside the message box, with nothing left changed, is what trying out a few wishes looked like.
+  it('counts a setting once, however often it was set and undone', async () => {
+    const { store, show } = await change([speed, 80]);
+    await store.getState().undo();
+    await store
+      .getState()
+      .submit(
+        createIntent(store.getState().doc, [{ op: 'set', control: speed, targets: 'global', value: 60 }], 'Change'),
+      );
+    await store.getState().undo();
+    show();
+    expect(sent().recent).toHaveLength(4);
+    expect(chips()).toEqual(['1 change']);
+  });
+
   // An old change is no answer to "undo what I just did".
   it('forgets a step after two minutes', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
