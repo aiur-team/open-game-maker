@@ -57,12 +57,12 @@ export function sceneryArtifact(gameRoot: string, lockFile: string): string | un
 }
 
 /**
- * Files a game keeps in `design/` that are not design docs. The creator feedback ledger (#567) and the decision record
- * (#595) are game data — the creator's rejections and the questions already put to them — so the build must not fold
- * them into the published design doc. The visual scope is verification evidence, not a design doc. The UI library
- * pointer (core #1476) is read by `gm context`, not by the game. The build folds every other `*.json` there.
+ * Files in `design/` that are no design docs: feedback (#567), decisions (#595), the evidence of the visual scope, the
+ * spawn points a multiplayer game's code imports, and the UI library pointer (#1476). The build folds every other JSON.
  */
-export const DESIGN_DIR_NON_DOCS = ['feedback.json', 'decisions.json', 'look-scope.json', 'ui-library.json'];
+export const DESIGN_DIR_NON_DOCS = ['feedback', 'decisions', 'look-scope', 'spawns', 'ui-library'].map(
+  (name) => `${name}.json`,
+);
 
 export function regenerateCredits(
   lockFile: string,

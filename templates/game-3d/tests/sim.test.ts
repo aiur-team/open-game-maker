@@ -188,16 +188,12 @@ describe('game-3d simulation', () => {
   it('applies speed live and requests a scene restart for level size', async () => {
     const { instance } = await mount();
 
-    expect(
-      instance.applyDesign({ ...structuredClone(DEFAULT_DESIGN), globals: { 'player.speed': 8, 'level.size': 12 } }, [
-        { op: 'replace', path: ['globals', 'player.speed'], value: 8 },
-      ]),
-    ).toBe('live');
-    expect(
-      instance.applyDesign({ ...structuredClone(DEFAULT_DESIGN), globals: { 'player.speed': 8, 'level.size': 20 } }, [
-        { op: 'replace', path: ['globals', 'level.size'], value: 20 },
-      ]),
-    ).toBe('restart-scene');
+    const change = (key: 'player.speed' | 'level.size', value: number) =>
+      instance.applyDesign({ ...DEFAULT_DESIGN, globals: { ...DEFAULT_DESIGN.globals, [key]: value } }, [
+        { op: 'replace', path: ['globals', key], value },
+      ]);
+    expect(change('player.speed', 8)).toBe('live');
+    expect(change('level.size', 20)).toBe('restart-scene');
   });
 
   it('produces identical text state across two mounts', async () => {

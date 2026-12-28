@@ -6,7 +6,6 @@ export const PLAYER_WIDTH = 28;
 export const PLAYER_HEIGHT = 40;
 export const GROUND_Y = 440;
 const GRAVITY = 900;
-const JUMP_SPEED = 420;
 
 export interface Platform {
   id: string;
@@ -127,7 +126,7 @@ export function stepSimulation(state: SimulationState, design: PlatformDesign, d
     );
 
     if (input.jumpQueued && player.onGround) {
-      player.vel.y = -JUMP_SPEED;
+      player.vel.y = -design.globals['player.jump'];
       player.onGround = false;
     }
     input.jumpQueued = false;

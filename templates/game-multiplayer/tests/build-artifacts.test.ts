@@ -1,0 +1,50 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { creditsDocumentSchema, DesignDocSchema, editorProblems, gameManifestSchema } from '@ogm/contracts';
+import { ownSdkVersion, resolvedSdk } from '@gm/sdk/vite';
+import { build } from 'vite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { defaultDesign, game } from '../src/game.js';
+import { controls, manifest } from '../src/manifest.js';
+
+/* The publisher copies a build dir into the games host and the API parses these two files with these schemas. */
+const root = fileURLToPath(new URL('..', import.meta.url));
+let outDir: string;
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), 'gm-game-multiplayer-build-'));
+  await build({ root, mode: 'published', logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+}, 300_000);
+
+afterAll(() => rmSync(outDir, { recursive: true, force: true }));
+
+const readJson = (path: string): unknown => JSON.parse(readFileSync(join(outDir, path), 'utf8'));
+
+describe('the build writes the files a published build needs', () => {
+  it('dist/manifest.json is the game manifest', () => {
+    expect(gameManifestSchema.parse(readJson('manifest.json'))).toEqual({
+      ...manifest,
+      sdk: resolvedSdk(manifest.sdk, ownSdkVersion()),
+    });
+  });
+
+  it('declares the new editor, for play and chat', () => {
+    const built = readJson('manifest.json') as { controls: { id: string }[]; editorCategories: unknown };
+    expect(built.editorCategories).toEqual([]);
+    expect(game.controls).toBe(controls);
+    expect(built.controls.map(({ id }) => id)).toEqual(expect.arrayContaining(controls.map(({ id }) => id)));
+    expect(editorProblems(built, built.controls)).toEqual([]);
+  });
+
+  it('dist/design/design.json is the design the game starts with', () => {
+    expect(DesignDocSchema.parse(readJson('design/design.json'))).toEqual(defaultDesign);
+  });
+
+  it('dist/credits.json is regenerated from the template lock', () => {
+    expect(creditsDocumentSchema.parse(readJson('credits.json'))).toEqual({ version: 1, packs: [] });
+  });
+});

@@ -137,7 +137,7 @@ first screen that uses them.
 | `test-prefix`, `test-default` | a test id without `test.`; a fixed one that is no toggle starting off |
 | `lines-many` | more than one `lines` control |
 | `tag-kind` (warning) | no card places this kind. The game's own design may |
-| `unused-control` (warning) | no list shows this control |
+| `unused-control` (warning) | no list shows this global control. Others are properties of the selected thing |
 
 ## Reserved
 

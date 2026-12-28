@@ -80,6 +80,15 @@ describe('the cards', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('say nothing of that in a chip that asks for no approved asset', async () => {
+    stubAssets({ failing: ['/scope'] });
+    openEditor();
+    await screen.findByRole('alert');
+    fireEvent.click(card('Props'));
+    expect(names()).toEqual(['Crate']);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('ask nothing of the catalogue when nothing in scope is approved', async () => {
     const requests = stubAssets({ assets: [ghost], approved: [ghost.id], scope: ['dungeon'] });
     openEditor();

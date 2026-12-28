@@ -267,8 +267,9 @@ function unusedControls(
   if (!categories.length) return [];
   const older = listOf<OlderPanel>(editorPanels).flatMap((panel) => listOf<string>(panel?.controls));
   const used = new Set([...panels.flatMap((panel) => panel.controls), ...older, ...(editor.play ?? [])]);
-  return controls.flatMap(({ id, widget }, index) =>
-    used.has(id) || widget.kind === 'custom' || widget.kind === 'looks'
+  /* A setting of one thing or kind is among the properties of the selected thing. */
+  return controls.flatMap(({ id, scope, widget }, index) =>
+    used.has(id) || scope !== 'global' || widget.kind === 'custom' || widget.kind === 'looks'
       ? []
       : [{ level: 'warning', path: `controls.${index}`, code: 'unused-control', message: `No list shows ${id}` }],
   );

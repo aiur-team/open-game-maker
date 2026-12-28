@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { creditsDocumentSchema, DesignDocSchema, gameManifestSchema } from '@ogm/contracts';
+import { creditsDocumentSchema, DesignDocSchema, editorProblems, gameManifestSchema } from '@ogm/contracts';
 import { ownSdkVersion, resolvedSdk } from '@gm/sdk/vite';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { defaultDesign } from '../src/game.js';
-import { manifest } from '../src/manifest.js';
+import { defaultDesign, game } from '../src/game.js';
+import { controls, manifest } from '../src/manifest.js';
 
 /* The publisher copies a build dir into the games host and the API parses these two files with these schemas. */
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -30,6 +30,13 @@ describe('the build writes the files a published build needs', () => {
       ...manifest,
       sdk: resolvedSdk(manifest.sdk, ownSdkVersion()),
     });
+  });
+
+  it('declares an editor with every setting of the game, and nothing wrong with it', () => {
+    const built = readJson('manifest.json') as { controls: { id: string }[] };
+    expect(game.controls).toBe(controls);
+    expect(built.controls.map(({ id }) => id)).toEqual(expect.arrayContaining(controls.map(({ id }) => id)));
+    expect(editorProblems(built, built.controls)).toEqual([]);
   });
 
   it('dist/design/design.json is the folded template design', () => {
