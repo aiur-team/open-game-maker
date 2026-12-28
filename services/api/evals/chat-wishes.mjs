@@ -62,7 +62,8 @@ for (let round = 0; round < Number(values.times); round += 1)
     }));
     // As in the app, where the open chat asks for its history again and again.
     chat.expect('list');
-    if (!times.length) await new Promise((resolve) => setTimeout(resolve, 3_000));
+    // Nobody writes the next message at once, and the program for it needs a moment to start.
+    await new Promise((resolve) => setTimeout(resolve, times.length ? 2_000 : 4_000));
     const began = Date.now();
     const answer = await chat.answer({
       ...{ threadKey: 'list', turnId: `${round}-${index}`, gameId: 'g', scope: { kind: 'edit', branch: 'main' } },

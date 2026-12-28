@@ -24,7 +24,7 @@
     ],
     [
       "slide.repeat",
-      "Sliding speed",
+      "Time between slides",
       {
         "kind": "slider",
         "min": 1,
