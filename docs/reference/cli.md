@@ -431,7 +431,7 @@ gm qa games-cache [--origin <app origin>] [--game <id, slug or title>] [--browse
 gm check [--body <file>] [--base <ref>] [--work-bundle <file>] [--pr <number>] [--lane <creative|clone>] [--phase mock|prototype|build|polish] [--json]
 gm check static [--json]
 gm check hooks [--json]
-gm check controls [--json]
+gm check controls [--explain] [--json]
 gm check portable [--profile <profile>] [--json]
 gm check port [--json]
 gm verify profile <mini|handheld-linux|handheld-android|deck> [--game <slug>] [--dist <dir>] [--out <dir>] [--json]
@@ -537,6 +537,8 @@ inventory continue with a reported gate line.
 `gm check controls` validates the host control sets in `gm.manifest.json` and flags recognizable game-owned controller
 markup and lettered prompts. `gm check` runs it for games with a manifest. Source scanning cannot prove that arbitrary
 canvas drawing contains no controller; inspect the game as part of visual review.
+It also warns, without failing, about more than two different layouts, a confirm, back or main action that changes place
+between sets, and buttons outside the standard diamond. `--explain` prints each set and what differs from `gameplay`.
 
 `gm check portable` statically checks a game's declared portable targets. Use `--profile` to select `web`, `mini`,
 `handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
