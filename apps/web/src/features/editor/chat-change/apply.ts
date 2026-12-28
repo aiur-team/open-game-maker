@@ -52,10 +52,11 @@ export async function applyChange(
     if (!pressed && !isUnmoved(change, controls, doc)) return undefined;
     plan = planChange(change, controls, doc);
     // All colours together, also one that stays: "all green, and the chief red" would take his red away with the rest.
-    const isWritten = ({ control, from, to }: ChangedValue) => from !== to || findSetting(controls, control)!.look;
+    const moved = plan?.filter(({ from, to }) => from !== to) ?? [];
+    const isColour = ({ control }: ChangedValue) => Boolean(findSetting(controls, control)!.look);
+    const isWritten = (value: ChangedValue) => moved.includes(value) || (isColour(value) && moved.some(isColour));
     const asked = plan?.filter(isWritten).map((value) => ({ ...value, to: askedFor(change, value.control, value.to) }));
-    const isMoved = plan?.some(({ from, to }) => from !== to);
-    const commands = asked && isMoved ? setAll(controls, doc, asked) : [];
+    const commands = asked?.length ? setAll(controls, doc, asked) : [];
     return commands.length ? createIntent(doc, commands, `Changed ${labels(editor, plan!)}`) : undefined;
   };
   await sessionStore.getState().edit?.(make);
@@ -112,7 +113,8 @@ export async function undoChange(editor: ChangeEditor, values: readonly ChangedV
   /* A later change that is still being saved is no step yet, and must not be the one that goes. */
   if (step && step === steps.at(-1) && hasLast && saved !== 'saving') return undo();
   await edit?.((doc) => {
-    if (!holds(editor, values, 'to') || !canUndo(editor, values)) return undefined;
+    const moved = values.filter(({ from, to }) => from !== to);
+    if (!holds(editor, moved, 'to') || !canUndo(editor, values)) return undefined;
     const back = backCommands(controls, doc, values, step?.entry);
     const baseValues = Object.fromEntries(
       back.flatMap((command) =>

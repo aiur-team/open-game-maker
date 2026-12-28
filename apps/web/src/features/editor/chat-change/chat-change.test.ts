@@ -243,6 +243,13 @@ describe('a colour for all and one for some', () => {
     expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' }, 'kind:chief': { tint: '#d03030' } });
   });
 
+  it('reads a colour in capitals, and loses no other colour over it', async () => {
+    const hero = { 'kind:hero': { tint: '#30a030' } };
+    const { editor, colours } = startWith(hero);
+    expect(await applyChange(editor, [{ ...enemies, to: '#2F6BFF' }, chief])).toHaveLength(2);
+    expect(colours()).toEqual({ ...hero, 'group:enemy': { tint: '#2f6bff' }, 'kind:chief': { tint: '#d03030' } });
+  });
+
   it('keeps the one that is to stay in his own colour', async () => {
     const { editor, colours } = startWith();
     expect(await applyChange(editor, [enemies, { ...chief, to: 'own' }])).toHaveLength(2);
@@ -325,6 +332,16 @@ describe('Undo beside a reply', () => {
     expect(line([faster], changed)).toMatchObject({ is: 'later' });
     await undoChange(editor, changed);
     expect(speed()).toBe(4.5);
+  });
+
+  it('works though one that stayed as it was has been moved since', async () => {
+    const { editor, state, speed, byHand } = open();
+    const same: OfferedStep = { control: 'world.gravity', label: 'Gravity', from: 2, to: 2 };
+    const changed = (await applyChange(editor, [faster, same]))!;
+    await byHand('world.gravity', 4);
+    await undoChange(editor, changed);
+    expect(speed()).toBe(3);
+    expect(state().doc.globals['world.gravity']).toBe(4);
   });
 });
 

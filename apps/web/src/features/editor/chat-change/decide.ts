@@ -129,9 +129,14 @@ function said(control: ChatSettingDecl | undefined, value: Settable): string {
   return String(value);
 }
 
-/** What was asked for all of a group, where one of them got another colour with it. */
-export const askedFor = (change: readonly OfferedStep[], id: string, made: Settable): Settable =>
-  isMixed(made) ? (change.find(({ control }) => control === id)?.to ?? made) : made;
+/**
+ * What was asked for all of a group, where one of them got another colour with it. In small letters, as the design
+ * stores a colour: with "#2F6BFF" in it, all colours of the game would be unreadable.
+ */
+export function askedFor(change: readonly OfferedStep[], id: string, made: Settable): Settable {
+  const asked = isMixed(made) ? change.find(({ control }) => control === id)?.to : undefined;
+  return asked === undefined ? made : String(asked).toLowerCase();
+}
 
 /** The game's own word for when a change shows, inside a sentence. */
 function whenOf(setting: ChatSettingDecl | undefined, next?: string): string | undefined {
