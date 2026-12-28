@@ -136,3 +136,23 @@ describe('a loading track read as it plays', () => {
     }
   });
 });
+
+describe('the app music read as it plays (#4524)', () => {
+  it('starts the title music from its first piece, from the app itself', async () => {
+    const file = mp3File();
+    serveRanges(file);
+    window.history.replaceState(null, '', '/g/blobs');
+    const { sound, ctx } = await loadSound();
+    sound.unlock();
+    sound.set('loading', 0);
+    for (let i = 0; i < 4; i += 1) await flush();
+    const title = fetchMock.mock.calls.filter(([url]) => url === '/art/music/underground.mp3');
+    expect(title.map(([, init]) => rangeOf(init))[0]).toBe('bytes=0-131071');
+    const fetched = title.reduce((sum, [, init]) => {
+      const [from, to] = rangeOf(init)!.slice(6).split('-').map(Number) as [number, number];
+      return sum + to + 1 - from;
+    }, 0);
+    expect(fetched).toBeLessThan(file.length / 10);
+    expect(ctx.sources.at(-1)!.start).toHaveBeenCalled();
+  });
+});
