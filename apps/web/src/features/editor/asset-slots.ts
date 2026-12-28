@@ -56,6 +56,11 @@ export function nameFromId(id: string): string {
   return file.replaceAll(/[-_.]+/gu, ' ').replace(/^./u, (initial) => initial.toUpperCase());
 }
 
+/** What the game itself calls an asset in this slot, when it has a name of its own for it. */
+export function ownName({ widget }: ControlDecl, id: string): string | undefined {
+  return widget.kind === 'asset' ? widget.names?.[id] : undefined;
+}
+
 /** The slot's value without an asset. A sound slot that is emptied plays nothing. */
 export function withoutPick(slot: Slot, id: string): SlotPick[] | null {
   return isPool(slot.control) ? slotPicks(slot).filter((pick) => pick.id !== id) : null;

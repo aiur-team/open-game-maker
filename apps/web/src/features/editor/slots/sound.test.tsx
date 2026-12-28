@@ -62,8 +62,14 @@ let whole = true;
 type EditorProps = NonNullable<Parameters<typeof renderEditor>[0]>;
 
 /** A game's Sound category over a real session, on a server that saves what it is sent. */
-function open(game: string, { chip = 'Music', ...props }: EditorProps & { chip?: string } = {}) {
-  const { categories, controls } = outlines[game]!;
+function open(
+  game: string,
+  { chip = 'Music', own, ...props }: EditorProps & { chip?: string; own?: Record<string, string> } = {},
+) {
+  const { categories, controls: declared } = outlines[game]!;
+  const controls = declared.map((control) =>
+    own && control.widget.kind === 'asset' ? { ...control, widget: { ...control.widget, names: own } } : control,
+  );
   const defaults: DesignDoc = {
     schemaVersion: 1,
     globals: Object.fromEntries(controls.map((control) => [control.id, control.default])),
@@ -179,6 +185,18 @@ describe('the cards', () => {
     expect(region('Hurt').querySelector('.asset-browser-audio-art')).toBeVisible();
     expect(region('Sword').querySelector('.asset-browser-audio-art')).toBeNull();
   });
+});
+
+it('call a track what the game calls it: in its row, on its buttons and in the asset browser', async () => {
+  const own = { [pick('dark-whispers').id]: 'Floor song 1', [pick('crypt-of-echoes').id]: 'Floor song 2' };
+  open('Goblin Cellar', { own });
+  await screen.findByText('Cave Of The Dwarf');
+  expect(names('Floors')).toEqual(['Floor song 1', 'Cave Of The Dwarf']);
+  press(card('Floors'), 'Play Floor song 1');
+  expect(card('Floors').getByRole('button', { name: 'Pause Floor song 1' })).toBeVisible();
+  const browser = await browse('Floors', 'Add to Floors');
+  expect(browser.getByRole('checkbox', { name: 'Select Floor song 2' })).toBeVisible();
+  expect(browser.getByRole('checkbox', { name: 'Select Twilight Sanctuary' })).toBeVisible();
 });
 
 describe('Play while a track runs', () => {

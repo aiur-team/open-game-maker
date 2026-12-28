@@ -33,6 +33,10 @@ The game must declare the same shape in its design schema and apply it when the 
 Selected assets must be available to the game build: adding a card to the allowlist does not include its media. An
 animation slot may declare `rigId` to filter cards by their target rig.
 
+A game may name its assets itself with `names: { 't1:pack/track@1': 'Battle 1' }`, by asset id. The editor then shows
+that name in the slot, in the asset browser and while it plays, and a search finds both names. Other assets keep the
+catalogue's name.
+
 ## Colours of figures
 
 A game that lists its kinds of figures once lets the creator recolour one kind or a whole group ("all enemies blue") as
