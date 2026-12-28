@@ -133,7 +133,8 @@ export function GameMenuProvider({ children }: { children: ReactNode }) {
  */
 export function playerExtras(extras: readonly ReactElement[] = []): ReactElement[] {
   return extras.filter(
-    ({ key, props }) => key?.startsWith('room-') && (props as { authorityMode?: string }).authorityMode,
+    ({ key, props }) =>
+      (key === 'room-join' || key === 'room-invite') && (props as { authorityMode?: string }).authorityMode,
   );
 }
 
