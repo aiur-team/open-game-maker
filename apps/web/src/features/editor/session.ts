@@ -10,7 +10,7 @@ import type { KeptEdits, LeftEdits } from './kept-edits';
 import { previewInstanceReset } from './preview-instance-reset';
 import { takeBackRefused } from './refused-edits';
 import { inverseIntent, isLocal, rewound, withCreated, type HistoryEntry, type LocalChange } from './session-history';
-import { lines, withoutLost, withStep, type EditSteps, type HistoryMode } from './session-steps';
+import { lines, moved, playOf, withoutLost, withStep, type EditSteps, type HistoryMode } from './session-steps';
 import { intentSfx, type EditorSfx } from './sfx';
 import { answerOf, isUnanswered, postAsset, samePatches, soon, UnsentEdits, type UnsentEdit } from './unsent-edits';
 import type { DesignSnapshot, InstanceResetRequest, LeaseResult, TransactionBody, TransactionPostResult } from './api';
@@ -280,7 +280,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     },
     cannotUndo: (step) => {
       history = history.slice(history.indexOf(step as HistoryEntry) + 1);
-      store.setState({ canUndo: history.length > 0 });
+      store.setState(lines(history, redoHistory));
     },
     refused: (edits) => {
       const stays = (step: HistoryEntry) => !edits.some((edit) => edit.step === step);
@@ -297,6 +297,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
   /** One edit that makes these changes. */
   function change(intents: readonly EditorIntent[], combine: () => EditorIntent): Promise<void> {
     const action = intentSfx({ commands: intents.flatMap(({ commands }) => commands) });
+    const { play } = store.getState();
     if (action && !store.getState().readOnly) options.sound?.(action);
     return enqueue(async () => {
       const { readOnly, doc } = store.getState();
@@ -308,7 +309,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       } catch {
         return refuse(intents);
       }
-      await persist(intent, { kind: 'normal' });
+      await persist(intent, { kind: 'normal', play: play?.runs ? play.id : undefined });
     });
   }
 
@@ -529,7 +530,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
   function forgetSteps(): void {
     history = [];
     redoHistory = [];
-    store.setState({ canUndo: false, canRedo: false });
+    store.setState(lines(history, redoHistory));
   }
 
   function showSnapshot({ doc, rev, buildId }: DesignSnapshot, state: Partial<EditorSessionState>): void {
@@ -549,29 +550,27 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       const created = withCreated(previewBaseline, entry.commands);
       if (created !== previewBaseline) store.setState({ previewBaseline: created });
     }
-    const step = isLocal(entry) ? entry : { ...entry, strictBuildId: buildId };
-    if (mode.kind === 'normal') {
-      history = [...history, step];
-      redoHistory = [];
-    } else if (mode.kind === 'undo') {
-      history = history.filter((step) => step !== mode.entry);
-      redoHistory = [...redoHistory, mode.entry];
-    } else {
-      redoHistory = redoHistory.slice(0, -1);
-      history = [...history, step];
-    }
+    const step = isLocal(entry) ? entry : { ...entry, strictBuildId: buildId, play: playOf(mode) };
+    ({ undo: history, redo: redoHistory } = moved(mode, step, history, redoHistory));
     store.setState({ ...lines(history, redoHistory), ...withStep(store.getState(), mode, step) });
     return mode.kind === 'undo' || isLocal(step) ? undefined : step;
   }
 
   async function becomeReadOnly(holder?: string): Promise<void> {
     if (!isActive()) return;
+    const { line } = store.getState();
     forgetSteps();
     const isLost = queued > 0 || (pending !== undefined && pending.logged === undefined);
     pending = undefined;
     unsent.drop(isLost, true);
     const error = holder ? `Editing moved to ${holder}` : 'The edit lease was lost';
-    const readOnly = { saved: 'read-only', readOnly: true, steps: [], error } satisfies Partial<EditorSessionState>;
+    const readOnly = {
+      saved: 'read-only',
+      readOnly: true,
+      steps: [],
+      line,
+      error,
+    } satisfies Partial<EditorSessionState>;
     store.setState(readOnly);
     const snapshot = await unsent.newest();
     if (!isActive()) return;
