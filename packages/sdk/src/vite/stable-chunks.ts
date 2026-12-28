@@ -1,17 +1,25 @@
 export type ChunkOutput = { entryFileNames?: unknown; chunkFileNames?: unknown };
 export type BundlerConfig = { output?: ChunkOutput | ChunkOutput[] };
 export type ChunkBuildConfig = {
-  build?: { assetsDir?: string; lib?: unknown; rollupOptions?: BundlerConfig; rolldownOptions?: BundlerConfig };
+  build?: {
+    assetsDir?: string;
+    lib?: unknown;
+    ssr?: unknown;
+    rollupOptions?: BundlerConfig;
+    rolldownOptions?: BundlerConfig;
+  };
 };
-export type ConfigHookContext = { meta?: { rolldownVersion?: string } };
+/* `object`, because Vite 7 types a `meta` without `rolldownVersion` and refuses the plugin otherwise. */
+export type ConfigHookContext = { meta?: object };
 
 /*
- * Unhashed chunk names stop one changed entry from renaming every chunk that imports it; the platform caches files by
- * SHA-256 (cache-plan / CDN files.json), and the `.chunk.js` suffix avoids substring collisions with `*.json` rewrites.
+ * Unhashed chunk names stop one changed entry from renaming every chunk that imports it; a name says nothing about
+ * the content, so every address and cache of a game file must carry the build id or the file's SHA-256 (cache-plan / CDN
+ * files.json). The `.chunk.js` suffix avoids substring collisions with `*.json` rewrites.
  */
 export function applyStableChunkNames(config: ChunkBuildConfig, useRolldown: boolean): void {
   const build = (config.build ??= {});
-  if (build.lib) return;
+  if (build.lib || build.ssr) return;
   const dir = build.assetsDir === undefined ? 'assets' : build.assetsDir.replace(/^\/+|\/+$/gu, '');
   const pattern = dir ? `${dir}/[name].chunk.js` : '[name].chunk.js';
   const fill = (output: ChunkOutput | undefined): ChunkOutput => ({
@@ -35,7 +43,8 @@ export function stableChunkConfig(
   userConfig: ChunkBuildConfig,
   env: { command: string },
 ): void {
-  if (env.command === 'build') applyStableChunkNames(userConfig, Boolean(this?.meta?.rolldownVersion));
+  if (env.command !== 'build') return;
+  applyStableChunkNames(userConfig, Boolean((this?.meta as { rolldownVersion?: string } | undefined)?.rolldownVersion));
 }
 
 export function withStableChunkNames<T extends object>(

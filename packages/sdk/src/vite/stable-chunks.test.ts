@@ -34,7 +34,7 @@ function game() {
 }
 
 describe('stable chunk names', () => {
-  it('sets unhashed chunk names for builds without overwriting explicit user output patterns', () => {
+  it("names scripts without a hash in game builds only, and keeps a game's own names", () => {
     const plugin = gmBuildArtifacts({ manifest: {} as GameManifest, designDir: '/game/design' });
 
     const devConfig: ChunkBuildConfig = {};
@@ -69,10 +69,11 @@ describe('stable chunk names', () => {
       { entryFileNames: '[name].chunk.js', chunkFileNames: 'keep-chunk.js' },
     ]);
 
-    const libConfig: ChunkBuildConfig = { build: { lib: { entry: 'src/index.ts' } } };
-    plugin.config.call({ meta: { rolldownVersion: '1.0.0' } }, libConfig, { command: 'build' });
-    expect(libConfig.build?.rolldownOptions).toBeUndefined();
-    expect(libConfig.build?.rollupOptions).toBeUndefined();
+    for (const build of [{ lib: { entry: 'src/index.ts' } }, { ssr: 'src/server.ts' }]) {
+      const otherConfig: ChunkBuildConfig = { build: { ...build } };
+      plugin.config.call({ meta: { rolldownVersion: '1.0.0' } }, otherConfig, { command: 'build' });
+      expect(otherConfig).toEqual({ build });
+    }
   });
 
   it('keeps an unchanged lazy chunk byte-identical when the entry it imports changes', async () => {
