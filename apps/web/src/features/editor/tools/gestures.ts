@@ -35,7 +35,8 @@ export function fingerTakes(things: CanvasThings, down: Down): string | undefine
   const { at, found, stage, size, arena } = down;
   const moves = (id: string | undefined) => id !== undefined && things.thing(id)?.moves === true;
   const selected = found !== undefined && things.selection.includes(found) ? found : selectedAt(things, down);
-  if (moves(selected)) return selected;
+  /* A locked one says so. */
+  if (moves(selected) || (selected !== undefined && things.thing(selected)?.thing.locked)) return selected;
   const near = arena && stage ? thingNear(stage, at, size, REACH_PX) : undefined;
   return moves(near) ? near : undefined;
 }

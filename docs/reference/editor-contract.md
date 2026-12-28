@@ -74,6 +74,8 @@ with `withThing(holder, change)`; never touch the places themselves.
 | arena | `ArenaPlacement.thing` | `ArenaPlacement.data` |
 | scene | `props.thing` of a tile or object | `props.data` |
 
+A scene piece placed by a card also keeps the card's id in `props.item`, so two cards may share one asset.
+
 The command `entity.transform` takes `thing` and `data` beside `pose` and `scale`. A scene piece's `lockedBy: 'creator'` is
 not `locked`: every save by a person stamps it. Scene schemas are strict in every published build, so a new key beside
 `props` would make older builds refuse the scene.

@@ -76,6 +76,16 @@ describe('a drag', () => {
     }
   });
 
+  it('does not move what is locked', async () => {
+    const editor = fakeEditor(arenaCards);
+    await walk(editor);
+    expect(editor.passed()).toContain('lock a placed thing');
+    expect(editor.stage.locked).toBe(false);
+    const loose = fakeEditor(arenaCards, { locks: false });
+    await walk(loose);
+    expect(loose.failed()).toEqual(['lock a placed thing: it was dragged away while it was locked']);
+  });
+
   it('fails where a card cannot be dragged in', async () => {
     const editor = fakeEditor(arenaCards, { carries: false });
     await walk(editor);

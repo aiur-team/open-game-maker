@@ -14,12 +14,12 @@ import {
 } from '../canvas-view';
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import { usePlaceTarget } from '../place/target';
-import { EDITOR_TOOLS, useEditorShell } from '../shell';
+import { EDITOR_TOOLS, EditorIcon, useEditorShell } from '../shell';
 import { fingerTakes } from './gestures';
 import { MoveHandle, TurnHandle } from './Handles';
 import { useHand, useSpaceHand } from './hand';
 import { useMapTools } from './map-tools';
-import { usePlacedThings, type CanvasThings } from './placed-things';
+import { sayLocked, usePlacedThings, type CanvasThings } from './placed-things';
 import { usePress, type By, type Drag, type Press } from './press';
 
 const overTrash = ({ x, y }: PagePoint) =>
@@ -73,11 +73,12 @@ export function CanvasTools() {
       {things.map
         ? only && (
             <div className="ent" style={things.map.box(only.id)}>
+              {only.thing.locked ? <LockMark /> : null}
               {handles}
             </div>
           )
-        : selected.map(({ id }) => (
-            <Ring key={id} id={id}>
+        : selected.map(({ id, thing }) => (
+            <Ring key={id} id={id} locked={thing.locked}>
               {handles}
             </Ring>
           ))}
@@ -85,11 +86,18 @@ export function CanvasTools() {
   );
 }
 
-function Ring({ id, children }: { id: string; children: ReactNode }) {
+const LockMark = () => (
+  <span className="mark">
+    <EditorIcon name="lock" size={14} stroke={2.4} />
+  </span>
+);
+
+function Ring({ id, locked, children }: { id: string; locked?: boolean; children: ReactNode }) {
   const box = useThingBox(id);
   return box ? (
     <div className="ent" style={box}>
-      <div className="selring" />
+      <div className="selring" data-locked={locked} />
+      {locked ? <LockMark /> : null}
       {children}
     </div>
   ) : null;
@@ -179,8 +187,10 @@ function Surface({
       });
     if (tool === 'edit') return { tap, drag: look };
     const take = (id: string) => {
+      const thing = things.thing(id);
       const others = selection.includes(id) ? selection.filter((other) => other !== id) : [];
       if (!selection.includes(id)) select([id]);
+      if (thing?.thing.locked) return void sayLocked(thing);
       return readOnly ? undefined : carry([id, ...others], at);
     };
     if (by === 'finger') {

@@ -1,5 +1,6 @@
 @import './catalogue/cat-board.css';
 @import './glass-editor-panel.css';
+@import './glass-editor-properties.css';
 
 /* Editor v2's board port (ticket 3013; skills/gm-core/references/design-port.md), from
    docs/design/ux-canvas/project/: editor-v2.css (layout), glass.css 145-148 (.res) and 199-202 (.picks .pick).

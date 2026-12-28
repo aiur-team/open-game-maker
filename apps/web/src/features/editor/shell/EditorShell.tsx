@@ -163,7 +163,7 @@ export function EditorShell({
   const Tools = slot('tools');
   const Canvas = slot('canvas');
   const Properties = slot('properties');
-  const properties = category && thing ? <Properties key={thing.id} category={category} thing={thing} /> : null;
+  const properties = category && thing ? <Properties category={category} thing={thing} /> : null;
   const places = categories.some(({ canvas }) => canvas);
   /* The boards fold the tools on an upright phone unless there are cards to place; a creator's own choice wins. */
   const toolsFolded =

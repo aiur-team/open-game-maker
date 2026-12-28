@@ -1,5 +1,6 @@
 import { dragCard, dragPlaced, onStage, standing, type Point } from './qa-editor-drag.js';
 import { gameArena, gameDesign, type Locator } from './qa-editor-game.js';
+import { lockPlaced, openProperties } from './qa-editor-lock.js';
 import type { EditorPlace } from './qa-editor-plan.js';
 import {
   dropDraft,
@@ -143,6 +144,7 @@ async function placeInGame(run: EditorRun, place: EditorPlace): Promise<void> {
     await run.step(place.label, 'Play has the placed thing', () => playShows(run, () => missingThing(run, from, had)));
     await run.step(place.label, 'back to Edit', () => backToEdit(run), false);
     await dragInGame(run, place, card, placed);
+    await run.step(place.label, 'lock a placed thing', () => lockPlaced(run, placed, () => standing(run)));
     await run.step(place.label, 'change a placed thing and Play', () => changePlaced(run, placed));
   } finally {
     const takeAway = async () => {
@@ -201,15 +203,8 @@ async function missingThing(run: EditorRun, from: number, had: number): Promise<
 
 /** Opens the properties of the thing at a spot with the Edit tool, moves it a little there and follows that into Play. */
 async function changePlaced(run: EditorRun, spot: Point): Promise<void> {
-  const { page, panel } = run;
-  const tool: Locator = page.locator('.tools').getByRole('button', { name: 'Edit', exact: true });
-  if (!(await tool.isVisible())) throw new NotCovered('this version of the editor has no Edit tool');
-  await press(tool);
-  await page.mouse.click(spot.x, spot.y);
-  const across = panel.getByRole('spinbutton', { name: 'Position X', exact: true });
-  /* On desktop the properties are a part of the panel, under the cards. */
-  const sheet = page.locator('.ev[data-shows="properties"], [data-editor-nav="right"] .sect').first();
-  await until('pressing it with the Edit tool opened no properties', PRESS_MS, () => sheet.isVisible());
+  await openProperties(run, spot);
+  const across = run.panel.getByRole('spinbutton', { name: 'Position X', exact: true });
   if (!(await across.isVisible())) throw new NotCovered('its properties have no position to change');
   const from = run.saves.length;
   const value = Number(await across.inputValue()) + 0.25;

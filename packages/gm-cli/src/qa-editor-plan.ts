@@ -28,9 +28,6 @@ export type EditorRow = {
   shots?: string[];
 };
 
-/** What the editor is still to get, each with its ticket. The check says so until it has a step for it. */
-export const TO_COME = [['lock a placed thing', 4440]] as const;
-
 type Chip = Exclude<EditorSubcategory, { kind: 'group' }>;
 export type EditorPlace = {
   category: EditorCategory;

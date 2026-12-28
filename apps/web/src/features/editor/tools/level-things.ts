@@ -1,10 +1,32 @@
-import type { DesignDoc, Entity, Pose } from '@ogm/contracts/browser';
+import { thingOf, withThing, type DesignDoc, type Entity, type Pose } from '@ogm/contracts/browser';
 
 import { entityPose, movePose, projectedPose, type NormalizedPoint } from '../canvas';
 import { framePoint, movedPlace, useCanvasView, type PagePoint } from '../canvas-view';
 import type { EditorShell } from '../shell';
-import { deleteEntityIntent, updateEntityPoseIntent, type EditorIntent } from '../transactions';
-import { cardLabel, turned, type Held, type PlacedThings } from './placed-things';
+import { isLocked } from '../settings/control-inputs';
+import {
+  copyEntity,
+  createEntityIntent,
+  createStableId,
+  deleteEntityIntent,
+  updateEntityPoseIntent,
+  updateThingIntent,
+  type EditorIntent,
+} from '../transactions';
+import {
+  around,
+  cardLabel,
+  chipOf,
+  isRecord,
+  isTaken,
+  movedBy,
+  sayNoRoom,
+  turned,
+  type Axis,
+  type Held,
+  type Own,
+  type PlacedThings,
+} from './placed-things';
 
 /** A game on an older core takes 120 messages a second, and a drag asks for each spot before it shows it. */
 const SHOW_MS = 33;
@@ -132,18 +154,116 @@ function dragged(shell: EditorShell, entity: Entity, at: PagePoint) {
   };
 }
 
+/** One change of what a thing holds beside its place. */
+function made(doc: DesignDoc, id: string, { facing, thing, data }: Own, name: string): EditorIntent {
+  const entity = doc.entities[id]!;
+  if (facing !== undefined) {
+    const pose = { ...entityPose(entity.props), rotationY: Number(facing) };
+    return updateEntityPoseIntent(doc, id, pose, `Turned ${name}`);
+  }
+  const done = thing && 'locked' in thing ? (thing.locked ? 'Locked' : 'Unlocked') : 'Changed';
+  const own = thing && ((withThing(entity, thing).props.thing ?? {}) as Record<string, unknown>);
+  return updateThingIntent(doc, id, { ...(own && { thing: own }), ...(data && { data }) }, `${done} ${name}`);
+}
+
+/** Offers the poses beside these things where the game takes copies of them, the nearest first, until one is taken. */
+async function besideThem(shell: EditorShell, things: readonly Entity[], take: (poses: readonly Pose[]) => boolean) {
+  const { compareRoot, frame } = shell.editor;
+  const { left = 0, top = 0, width = 0, height = 0 } = compareRoot?.getBoundingClientRect() ?? {};
+  const [first] = things;
+  if (!first || !frame) return;
+  const drag = dragged(shell, first, { x: left + width / 2, y: top + height / 2 });
+  const from = entityPose(first.props).position;
+  for (const by of around(shell.size)) {
+    const to = await drag(by);
+    if (!to) continue;
+    const poses = things.map(({ props }) => {
+      const pose = entityPose(props);
+      return { ...pose, position: movedBy(pose.position, from, to.position) };
+    });
+    const answers = await Promise.all(
+      things.map(({ prefab }, index) => frame.validatePlacement(prefab, poses[index]!)),
+    );
+    if (answers.every(({ ok }) => ok) && take(poses)) return;
+  }
+  sayNoRoom();
+}
+
+/** What the properties do to the things of a level. */
+function levelChanges(shell: EditorShell): Pick<PlacedThings, 'put' | 'set' | 'preview' | 'copy'> {
+  const { editor, sessionStore } = shell;
+  const { frame, session } = editor;
+  const nameOf = (id: string) => labelOf(shell, designOf(shell).entities[id]?.prefab ?? id);
+  return {
+    put(id, to) {
+      const label = `Moved ${nameOf(id)}`;
+      const moved = chain(designOf(shell), [id], (now) => {
+        const pose = entityPose(now.entities[id]!.props);
+        return updateEntityPoseIntent(now, id, { ...pose, position: to(pose.position) }, label);
+      });
+      void save(shell, moved, label);
+    },
+    set(ids, change) {
+      const changed = chain(designOf(shell), ids, (now, id) => made(now, id, change, nameOf(id)));
+      if (changed.length) void save(shell, changed, changed[0]!.label);
+    },
+    preview: (id, change) => made(session.doc, id, change, nameOf(id)),
+    copy(ids) {
+      const things = ids.flatMap((id) => designOf(shell).entities[id] ?? []);
+      const label = `Copied ${things[0] && labelOf(shell, things[0].prefab)}`;
+      void besideThem(shell, things, (poses) => {
+        if (sessionStore.getState().readOnly) return true;
+        let doc = designOf(shell);
+        /* What was placed since it was asked for counts too. */
+        const spots = Object.values(doc.entities).map(({ props }) => entityPose(props).position);
+        if (
+          isTaken(
+            poses.map(({ position }) => position),
+            spots,
+          )
+        )
+          return false;
+        const copies = things.map((thing, index) => {
+          const copy = withThing(copyEntity(thing, createStableId('e_')), { locked: undefined });
+          copy.props.pose = poses[index];
+          return copy;
+        });
+        const intents = copies.map((copy) => {
+          const intent = createEntityIntent(doc, copy, label);
+          ({ doc } = intent);
+          return intent;
+        });
+        void save(shell, intents, label);
+        const made = copies.map(({ id }) => id);
+        sessionStore.getState().setSelection(made);
+        frame?.select(made);
+        return true;
+      });
+    },
+  };
+}
+
 /** The things in the level the game is showing: the design's own entities. Their changes are saved with it. */
 export function levelThings(shell: EditorShell): PlacedThings {
-  const { editor, sessionStore } = shell;
+  const { editor, sessionStore, snap } = shell;
   const { frame, manifest, session } = editor;
   const { entities } = session.doc;
+  const chipFor = (prefab: string) => chipOf(shell, ({ id }) => id === prefab, { canvas: 'level' });
+  /* What can be placed by a card can be placed elsewhere, whatever handles the game declares. */
   const handles = ({ prefab }: Entity) => {
     const gizmos = manifest.gizmos?.[prefab] ?? [];
     const scenery = prefab.startsWith('scenery:');
-    return { moves: scenery || gizmos.includes('translate'), turns: scenery || gizmos.includes('rotateYaw') };
+    return {
+      moves: scenery || gizmos.includes('translate') || chipFor(prefab) !== undefined,
+      turns: scenery || gizmos.includes('rotateYaw'),
+    };
   };
+  const ground: readonly Axis[] = manifest.dimension === '2d' ? [0, 1] : [0, 2];
+  const upward: Axis = manifest.dimension === '2d' ? 2 : 1;
   const canHold = (id: string) => entities[id] !== undefined && handles(entities[id]).moves;
   return {
+    disabled: isLocked(session),
+    error: session.error,
     ids: [
       ...session.selection.filter((id) => entities[id]),
       ...Object.values(entities)
@@ -155,7 +275,24 @@ export function levelThings(shell: EditorShell): PlacedThings {
       if (!entity) return undefined;
       const { moves, turns } = handles(entity);
       const free = !session.readOnly;
-      return { id: entity.id, label: labelOf(shell, entity.prefab), moves: free && moves, turns: free && turns };
+      const { id: own, prefab, props } = entity;
+      const { position, rotationY } = entityPose(props);
+      return {
+        ...{ id: own, label: labelOf(shell, prefab), moves: free && moves, turns: free && turns },
+        ...{
+          kind: prefab,
+          thing: thingOf(entity),
+          chip: chipFor(prefab),
+          data: isRecord(props.data) ? props.data : {},
+        },
+        spot: {
+          position,
+          ground: moves ? ground : [],
+          raise: manifest.gizmos?.[prefab]?.includes('elevate') ? upward : undefined,
+          step: snap.enabled ? snap.grid : 1,
+        },
+        facing: turns ? turned(rotationY, 0, manifest) : undefined,
+      };
     },
     remove(ids) {
       const { readOnly, setSelection } = sessionStore.getState();
@@ -201,5 +338,6 @@ export function levelThings(shell: EditorShell): PlacedThings {
         return chain(designOf(shell), [id], (now) => updateEntityPoseIntent(now, id, { ...start, rotationY }, label));
       });
     },
+    ...levelChanges(shell),
   };
 }

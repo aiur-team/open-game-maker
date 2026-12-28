@@ -110,8 +110,8 @@ export async function dragCard(
   }
 }
 
-/** Selects the thing at a spot and drags it until `where` says that it stands somewhere else. */
-export async function dragPlaced(run: EditorRun, spot: Point, where: () => Promise<string>): Promise<void> {
+/** Selects the thing at a spot and drags it until `where` says that it stands somewhere else. False if it never does. */
+export async function moves(run: EditorRun, spot: Point, where: () => Promise<string>): Promise<boolean> {
   const tool = run.page.locator('.tools').getByRole('button', { name: 'Select', exact: true });
   if (!(await tool.isVisible())) throw new NotCovered('this version of the editor has no Select tool');
   await press(tool);
@@ -131,12 +131,16 @@ export async function dragPlaced(run: EditorRun, spot: Point, where: () => Promi
       await hand.move(end);
       await hand.up();
       const moved = until('it stands where it stood', 3_000, async () => (await where()) !== before);
-      if (await moved.catch(() => false)) return;
+      if (await moved.catch(() => false)) return true;
     }
-    throw new Error('dragging the placed thing did not move it');
+    return false;
   } finally {
     await hand.close();
   }
+}
+
+export async function dragPlaced(run: EditorRun, spot: Point, where: () => Promise<string>): Promise<void> {
+  if (!(await moves(run, spot, where))) throw new Error('dragging the placed thing did not move it');
 }
 
 /** Where the things of a fight or of a design stand, to tell a move from none. */
