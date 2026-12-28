@@ -144,6 +144,14 @@ it('leaves pointer sets and sets that draw nothing out', () => {
   expect(sets.map((set) => set.set)).toEqual(['gameplay', 'menu']);
 });
 
+/* A menu played with the mouse keeps its controller buttons and shows none, so there is no layout to learn. */
+it('does not count or correct a set that only maps controller buttons', () => {
+  const clicked = { layout: 'tap', buttons: [], padButtons: ['confirm', 'back', 'map'] };
+  const { sets, warnings } = plan({ gameplay: home, menu, clicked, 'clicked-map': clicked });
+  expect(warnings).toEqual([]);
+  expect(sets.map((set) => set.set)).toEqual(['gameplay', 'menu']);
+});
+
 it('says for each set what differs from the home layout', () => {
   const { sets } = plan({
     gameplay: home,

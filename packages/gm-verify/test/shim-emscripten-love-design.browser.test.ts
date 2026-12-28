@@ -18,7 +18,8 @@ import { bundleFixture } from './shim-frame-fixture.js';
 declare global {
   interface Window {
     loveDesignHost: {
-      seen: { drawn: boolean; applied: string[]; errors: string[] };
+      seen: { drawn: boolean; applied: string[]; errors: string[]; net: [string, Record<string, unknown>][] };
+      room(t: string, payload: object): void;
       apply(globals: Record<string, unknown>): void;
       action(id: string): void;
       pause(): void;
@@ -30,7 +31,7 @@ declare global {
 const fixture = fileURLToPath(new URL('../fixtures/shims/love/design/', import.meta.url));
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 const hex = (value: string) => Buffer.from(value).toString('hex');
-const games = { design: 'main.lua', quiet: 'quiet.lua' };
+const games = { design: 'main.lua', quiet: 'quiet.lua', online: 'online.lua' };
 type Game = keyof typeof games;
 
 let hostServer: Awaited<ReturnType<typeof serveStatic>>;
@@ -255,6 +256,44 @@ function callbackTests(browser: () => Browser) {
     }));
 }
 
+/** The page's own player is a guest on seat 1: an SDK that waits for the host's pictures would freeze his game. */
+function roomTests(browser: () => Browser) {
+  test('takes part in a room: hears the others, answers one of them, and hears the match begin', () =>
+    run(browser(), 'online', 'play', async (session) => {
+      await session.sees('room|none');
+      const room = (t: string, payload: object) =>
+        session.page.evaluate(([type, body]) => window.loveDesignHost.room(type, body), [t, payload] as const);
+      const sent = () => session.page.evaluate(() => window.loveDesignHost.seen.net);
+      const players = [0, 1].map((playerIndex) => ({ playerIndex, name: `P${playerIndex}`, connected: true }));
+      await room('net.role', { role: 'peer' });
+      await room('net.players', { local: 1, players });
+      await session.sees('room|1 2 nil 0');
+      await expect.poll(sent).toContainEqual(['net.ready', { ready: true }]);
+      const event = { id: '0-1', seq: 1, from: 0, target: 'all' };
+      await room('net.event', { ...event, epoch: 'lobby', data: btoa('one "]] --\ntwo') });
+      await session.sees('heard|0|one "]] --\ntwo');
+      await expect.poll(sent).toContainEqual([
+        'net.event',
+        expect.objectContaining({
+          epoch: 'lobby',
+          from: 1,
+          target: 'seat',
+          to: 0,
+          data: btoa('back, one "]] --\ntwo'),
+        }),
+      ]);
+      const seats = players.map(({ playerIndex: seat, name }) => ({
+        ...{ seat, name, userId: `seat-${seat}`, team: 0, connected: true, ready: true },
+        ...{ forfeited: false, spectator: false },
+      }));
+      await room('net.start', { epoch: 'm1', mode: 'host', startAt: 0, seed: 1, primarySeat: 0, seats });
+      await session.sees('room|1 2 m1 0');
+      expect((await sent()).filter(([type]) => type === 'net.snapshot')).toEqual([]);
+      await room('net.room.detached', {});
+      await expect.poll(async () => (await session.log()).at(-1)).toBe('room|none');
+    }));
+}
+
 function register(name: string, start: () => Promise<Browser>, available = true) {
   describe.skipIf(!available)(name, () => {
     let browser: Browser;
@@ -266,6 +305,7 @@ function register(name: string, start: () => Promise<Browser>, available = true)
     });
     sliderTests(() => browser);
     callbackTests(() => browser);
+    roomTests(() => browser);
   });
 }
 
