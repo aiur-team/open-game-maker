@@ -136,16 +136,19 @@ export function changeLine(
   return { is: 'later', parts };
 }
 
+/** A label before a number: "Fall time at level 1: 40", as "level 1 40" would read as one number. */
+export const beforeNumber = (label: string) => (/\d$/u.test(label) ? `${label}:` : label);
+
 /** The line in words, for a voice. */
 export function spokenLine(line: ChangeLine): string {
   if (line.is === 'unfit' || line.is === 'waiting') return 'Not changed yet.';
   if (line.is === 'undone') return 'Undone.';
-  const each = line.parts.map(({ label, from, to, colour }) =>
-    line.is === 'end'
-      ? `${label} is already ${to}`
-      : colour
-        ? `${label} changed`
-        : `${label}${from ? ` ${from} to` : ':'} ${to}`,
-  );
+  const each = line.parts.map(({ label, from, to, colour, tied }) => {
+    let words = `${label}: ${to}`;
+    if (line.is === 'end') words = `${label} is already ${to}`;
+    else if (colour) words = `${label} changed`;
+    else if (from) words = `${beforeNumber(label)} ${from} to ${to}`;
+    return tied ? `and with it ${words}` : words;
+  });
   return `${each.join(', ')}.`;
 }

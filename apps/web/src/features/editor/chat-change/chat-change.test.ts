@@ -47,6 +47,39 @@ describe('a change the chat makes', () => {
     expect(line([faster], changed)).toEqual({ is: 'undone' });
   });
 
+  // The game says that the slowest may not pass the fastest. To move only one would be refused, or break the game.
+  it('moves along what the game ties to it, and says so', async () => {
+    const tied = [
+      { ...control('foe.least', 'Slowest foe', slider, 2), below: { control: 'foe.most', by: 1 } },
+      control('foe.most', 'Fastest foe', slider, 3.5),
+      control('foe.steps', 'Steps', { kind: 'count', min: 1, max: 5, semantics: 'param' }, 2),
+      control('foe.power', 'Power', { kind: 'curve', min: 0, max: 9, length: { control: 'foe.steps' } }, [1, 2]),
+    ] as ControlDecl[];
+    const { store } = designServer(shipped);
+    const editor = { controls: tied, sessionStore: store };
+    const change: OfferedStep[] = [{ control: 'foe.least', label: 'Slowest foe', from: 2, to: 3.5 }];
+    const changed = (await applyChange(editor, change))!;
+    expect(changed).toEqual([
+      { control: 'foe.least', from: 2, to: 3.5 },
+      { control: 'foe.most', from: 3.5, to: 4.5, tied: true },
+    ]);
+    const line = changeLine({ change, changed }, { controls: tied, doc: store.getState().doc });
+    expect(spokenLine(line)).toBe('Slowest foe 2 to 3.5, and with it Fastest foe 3.5 to 4.5.');
+    await undoChange(editor, changed);
+    expect(store.getState().doc).toEqual(shipped);
+
+    const more: OfferedStep[] = [{ control: 'foe.steps', label: 'Steps', from: 2, add: 1 }];
+    const longer = (await applyChange(editor, more))!;
+    expect(store.getState().doc.globals).toEqual({ 'foe.steps': 3, 'foe.power': [1, 2, 2] });
+    await store
+      .getState()
+      .submit(
+        createIntent(store.getState().doc, [{ op: 'set', control: 'foe.most', targets: 'global', value: 5 }], 'x'),
+      );
+    await undoChange(editor, longer);
+    expect(store.getState().doc.globals).toEqual({ 'foe.most': 5 });
+  });
+
   it('makes several settings one step', async () => {
     const { editor, state } = open();
     const gravity: OfferedStep = { control: 'world.gravity', label: 'Gravity', from: 2, to: 1 };

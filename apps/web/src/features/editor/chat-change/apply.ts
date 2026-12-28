@@ -49,18 +49,18 @@ const labels = ({ controls }: ChangeEditor, values: readonly { control: string }
 /** The step in the editor's history that made these values out of the ones before. None after a reload. */
 function stepOf(controls: readonly ControlDecl[], steps: readonly EditStep[], values: readonly ChangedValue[]) {
   const moved = values.filter(({ from, to }) => from !== to);
-  return [...steps].reverse().find(
-    ({ how, entry }) =>
-      how !== 'undo' &&
-      !isLocal(entry) &&
-      entry.beforeDoc !== undefined &&
-      valuesNow(controls, entry.beforeDoc, moved).every((value, index) => value === moved[index]!.from) &&
-      moved.every(({ control, to }) =>
-        entry.commands.some(
-          (command) => command.op === 'set' && command.control === control && command.value === to,
+  return [...steps]
+    .reverse()
+    .find(
+      ({ how, entry }) =>
+        how !== 'undo' &&
+        !isLocal(entry) &&
+        entry.beforeDoc !== undefined &&
+        valuesNow(controls, entry.beforeDoc, moved).every((value, index) => value === moved[index]!.from) &&
+        moved.every(({ control, to }) =>
+          entry.commands.some((command) => command.op === 'set' && command.control === control && command.value === to),
         ),
-      ),
-  );
+    );
 }
 
 /**
@@ -78,10 +78,18 @@ export async function undoChange(editor: ChangeEditor, values: readonly ChangedV
     const { inverseCommands, beforeDoc } = step && !isLocal(step.entry) ? step.entry : {};
     const moved = values.filter(({ from, to }) => from !== to);
     /* Back to the game's own value where it had that one, not to a copy of it. */
+    const back =
+      inverseCommands ??
+      setAll(
+        controls,
+        doc,
+        moved.map(({ control, from, to }) => ({ control, from: to, to: from })),
+      );
     const baseValues = Object.fromEntries(
-      moved.map(({ control, from }) => [`${control}@global`, beforeDoc ? beforeDoc.globals[control] : from]),
+      back.flatMap((command) =>
+        command.op === 'reset' ? [[`${command.control}@global`, beforeDoc?.globals[command.control]]] : [],
+      ),
     );
-    const back = inverseCommands ?? moved.map(({ control, from }) => set({ control, to: from }));
     return createIntent(doc, back, `Undo ${labels(editor, values)}`, { baseValues });
   });
 }

@@ -122,6 +122,24 @@ it('offers no settings where the person could not start work, or the page could 
   expect((await send({ requestId: 'g' }, 'branch=main', other.userId)).status).toBe(403);
 });
 
+// Seen from the real model. The wish is clear, and the person would have been told "Not changed yet".
+it('reads a step whose unused parts are filled in with nothing', async () => {
+  const step = { control: 'hero.speed', add: false, times: null, to: 4 };
+  const { send } = await setup({ reply: 'Faster.', change: [step] });
+  const { change } = await (await send()).json();
+  expect(change).toEqual([{ control: 'hero.speed', to: 4, label: 'Speed', from: 3 }]);
+});
+
+it('takes a report of what moved along, and of nothing else', async () => {
+  const { send, report } = await setup();
+  const { id } = await (await send()).json();
+  const asked = { control: 'hero.speed', from: 3, to: 3.5 };
+  const other = { control: 'evil.label', from: 2, to: 3 };
+  expect((await report(id, { changed: [asked, other] })).status).toBe(409);
+  const changed = [asked, { ...other, tied: true }];
+  expect(await (await report(id, { changed })).json()).toMatchObject({ changed });
+});
+
 // Someone who may edit has no agent of their own; nor may they write in the owner's thread.
 it('takes a report from the owner of the thread only, for the settings of that turn, once', async () => {
   const { deps, send, report } = await setup();
