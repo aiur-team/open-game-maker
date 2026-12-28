@@ -1,8 +1,10 @@
+import type { ChangedValue } from '@ogm/contracts/browser';
 import type { StoreApi } from 'zustand';
 
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
+import { UNSAVED_EDITS } from '../../lib/unsaved-edits';
 import { applyChange, undoChange } from '../editor/chat-change/apply';
-import { changeLine, madeChange, onlyAsks, spokenLine } from '../editor/chat-change/decide';
+import { changeLine, onlyAsks, spokenLine } from '../editor/chat-change/decide';
 import { changeEditor } from './context-draft';
 import type { GameConversationTurn } from './game-conversation-turns';
 import type { threadPaths } from './game-conversation-paths';
@@ -19,6 +21,24 @@ type Thread = {
 const REPORTS = 3;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** What a change did, on this device until the server knows it. */
+function unsentReport(viewerId: string, turnId: string) {
+  const key = `${UNSAVED_EDITS}${viewerId}/changed/${turnId}`;
+  const quietly = <T>(work: () => T): T | undefined => {
+    try {
+      return work();
+    } catch {
+      // A browser that refuses storage keeps nothing.
+      return undefined;
+    }
+  };
+  return {
+    keep: (changed: readonly ChangedValue[]) => quietly(() => localStorage.setItem(key, JSON.stringify(changed))),
+    forget: () => quietly(() => localStorage.removeItem(key)),
+    read: () => quietly(() => JSON.parse(localStorage.getItem(key) ?? 'null') as ChangedValue[] | null) ?? undefined,
+  };
+}
+
 /** The settings a chat changes in the editor that is open on this page. */
 export function settingsChanges({ store, paths, viewerId, settingsKey, accept }: Thread) {
   const making = new Set<string>();
@@ -32,17 +52,32 @@ export function settingsChanges({ store, paths, viewerId, settingsKey, accept }:
     return editor && { controls: editor.controls, doc: editor.sessionStore.getState().doc };
   };
 
-  /** For the next page: without it the change would look as if it had never been made. */
+  /**
+   * For other pages: without the report the change would look as if it had never been made, and could be made again. It
+   * waits on this device until the server has it, and leaves with the account at sign-out.
+   */
   async function report(turn: GameConversationTurn) {
+    const unsent = unsentReport(viewerId, turn.id);
+    unsent.keep(turn.changed!);
     for (let attempt = 1; attempt <= REPORTS; attempt += 1) {
       try {
         await post(turn, { changed: turn.changed });
-        return;
-      } catch {
+        return unsent.forget();
+      } catch (error) {
+        if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 429)
+          return unsent.forget();
         await pause(attempt * 2_000);
       }
     }
   }
+  store.subscribe(({ turns }) => {
+    for (const turn of turns) {
+      const changed = turn.change?.length && !turn.changed ? unsentReport(viewerId, turn.id).read() : undefined;
+      if (!changed) continue;
+      accept({ ...turn, changed });
+      return void report({ ...turn, changed });
+    }
+  });
 
   async function make(turn: GameConversationTurn, pressed: boolean) {
     const editor = changeEditor(settingsKey);
@@ -64,10 +99,9 @@ export function settingsChanges({ store, paths, viewerId, settingsKey, accept }:
     /** Only for the answer to a message this page has just sent. */
     makeNow: (turn: GameConversationTurn) => (onlyAsks(turn.message) ? Promise.resolve() : make(turn, false)),
     press: (turn: GameConversationTurn) => make(turn, true),
-    async undo({ change, changed }: GameConversationTurn) {
+    async undo({ changed }: GameConversationTurn) {
       const editor = changeEditor(settingsKey);
-      const made = change && madeChange({ change, changed }, open());
-      if (editor && made) await undoChange(editor, made);
+      if (editor && changed) await undoChange(editor, changed);
     },
     /** Starts work with the words of the message. */
     makeTask: async (turn: GameConversationTurn) => accept(await post(turn, { task: true })),

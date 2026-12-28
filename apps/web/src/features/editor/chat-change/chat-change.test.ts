@@ -67,6 +67,14 @@ describe('a change the chat makes', () => {
     expect(await applyChange(editor, [more], true)).toEqual([{ control: 'hero.speed', from: 2, to: 3 }]);
   });
 
+  // "Faster" twice in a row, or the same value set by hand: the first one is not the second one's work.
+  it('does not take the value for its own when something else set it', async () => {
+    const { editor, line } = open();
+    await applyChange(editor, [faster]);
+    expect(await applyChange(editor, [faster])).toBeUndefined();
+    expect(line([faster])).toEqual({ is: 'waiting', parts: [{ label: 'Speed', from: '3.5', to: '4' }] });
+  });
+
   it('sees an edit by hand that is still being saved', async () => {
     const { editor, speed, byHand } = open();
     const first = byHand('world.gravity', 1);
@@ -154,14 +162,6 @@ describe('Undo beside a reply', () => {
     await undoChange(editor, changed);
     expect(speed()).toBe(4.5);
   });
-});
-
-// The report of a change can be lost. A line that denies it would offer the same step again.
-it('knows a change that was made but never reported', async () => {
-  const { line, byHand } = open({ ...shipped, globals: { 'hero.speed': 3.5 } });
-  expect(line([faster])).toEqual({ is: 'changed', parts: [{ label: 'Speed', from: '3', to: '3.5' }] });
-  await byHand('hero.speed', 3);
-  expect(line([faster])).toMatchObject({ is: 'waiting' });
 });
 
 it('waits for a press where the words only ask', () => {

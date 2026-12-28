@@ -179,10 +179,13 @@ export function saveChanged(db: Db, thread: Thread, id: string, changed: Changed
   return readTurn(db, thread, id)!;
 }
 
-/** Makes a turn that only asked for a change of settings ask for work. */
+/** Makes a turn that only asked for a change of settings ask for work. One that fitted none has nothing left to change. */
 export function saveProposal(db: Db, thread: Thread, id: string, proposal: z.output<typeof WorkProposal>): Turn {
   db.update(turns)
-    .set({ proposalJson: JSON.stringify(proposal) })
+    .set({
+      proposalJson: JSON.stringify(proposal),
+      changedJson: sql`case when ${turns.changeJson} = '[]' then '[]' else ${turns.changedJson} end`,
+    })
     .where(and(inThread(thread), eq(turns.id, id), isNotNull(turns.changeJson), isNull(turns.proposalJson)))
     .run();
   return readTurn(db, thread, id)!;

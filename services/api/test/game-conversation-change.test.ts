@@ -207,3 +207,14 @@ it('asks for a fresh sign-in before a press starts work', async () => {
   expect((await report(id, { task: true })).status).toBe(401);
   expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
 });
+
+it('leaves no open change behind when a wish that fitted no setting becomes a task', async () => {
+  const { deps, send, report } = await setup({ reply: 'More.', change: [{ control: 'admin.x', to: 1 }] });
+  deps.db.update(schema.games).set({ githubOwner: 'example', githubRepo: 'forest', slug: 'forest' }).run();
+  const { id } = await (await send()).json();
+  expect(await (await report(id, { task: true })).json()).toMatchObject({
+    change: [],
+    changed: [],
+    jobId: expect.any(String),
+  });
+});

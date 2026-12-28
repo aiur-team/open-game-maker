@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ControlDecl, DesignDoc, EditorContext } from '@ogm/contracts/browser';
 
 import { ApiError, type ApiInit } from '../../lib/api/client';
+import { UNSAVED_EDITS } from '../../lib/unsaved-edits';
 import { designServer } from '../editor/session-test-fixtures';
 import { createIntent } from '../editor/transactions';
 import { editorAssetDraftKey } from './asset-draft';
@@ -52,10 +53,13 @@ function openChat({
   answers = [],
   stored = [],
   takes = ['context', 'changes'],
+  task = {},
 }: {
   answers?: Partial<GameConversationTurn>[];
   stored?: Partial<GameConversationTurn>[];
   takes?: string[];
+  /** What a press on "Make it a task" leaves of the change. */
+  task?: Partial<GameConversationTurn>;
 }) {
   const { store } = designServer(shipped);
   leave = offerContext(editorAssetDraftKey('g_1', 'main'), {
@@ -80,7 +84,7 @@ function openChat({
         ...faster,
         requestId: String(sent.at(-1)?.requestId ?? 'r_1'),
         seq: 1,
-        ...(body.task ? dragon : body),
+        ...(body.task ? { ...dragon, ...task } : body),
       });
     }
     sent.push(body);
@@ -185,7 +189,7 @@ it('tells only a server that changes settings that this page can', async () => {
 });
 
 it('says when the task could not start, and lets the person try again', async () => {
-  const { say, press } = openChat({ answers: [{ ...faster, change: [] }] });
+  const { say, press } = openChat({ answers: [{ ...faster, change: [] }], task: { change: [], changed: [] } });
   await say('more sparkle');
   await waitFor(() => expect(did()).toContain('Make it a task'));
   api.mockRejectedValueOnce(new ApiError(503, {}));
@@ -194,6 +198,19 @@ it('says when the task could not start, and lets the person try again', async ()
   await press('Make it a task');
   await screen.findByRole('button', { name: /This needs building/u });
   expect(screen.queryByText("I couldn't start that change.")).toBeNull();
+  expect(did()).toBeUndefined();
+});
+
+// A reload in the moment of the change: a line that denied it would offer the same step again.
+it('knows on the next page what this device changed but could not report', async () => {
+  localStorage.setItem(
+    `${UNSAVED_EDITS}owner/changed/turn_1`,
+    JSON.stringify([{ control: 'hero.speed', from: 3, to: 3.5 }]),
+  );
+  const { reports } = openChat({ stored: [faster] });
+  await waitFor(() => expect(did()).toContain('Undone'));
+  expect(reports).toEqual([{ changed: [{ control: 'hero.speed', from: 3, to: 3.5 }] }]);
+  await waitFor(() => expect(localStorage).toHaveLength(0));
 });
 
 // "Faster, and add a dragon": the dragon's line alone would let "faster" pass as done.

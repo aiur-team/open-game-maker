@@ -25,7 +25,8 @@ type DidProps = {
 export function ChatDid({ settingsKey, ...props }: DidProps & { settingsKey: string | undefined }) {
   const editor = useChangeEditor(settingsKey);
   const { turn } = props;
-  if (!turn.change || turn.changing) return null;
+  /* A message that no setting could do and that a press made a task has only the task's line. */
+  if (!turn.change || turn.changing || (!turn.change.length && turn.changed)) return null;
   return editor ? <LiveDid {...props} editor={editor} /> : <Did {...props} />;
 }
 

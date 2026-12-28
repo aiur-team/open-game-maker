@@ -99,34 +99,13 @@ function partsOf(
 const isColour = (control: ControlDecl | undefined, value: Settable) =>
   control?.widget.kind === 'color' ? String(value) : undefined;
 
-/**
- * What the change did. The report of the page that made it can be late or lost: where the design has just what the change
- * makes of the first values, it was made.
- */
-export function madeChange(
-  { change, changed }: TurnChange,
-  editor?: { controls: readonly ControlDecl[]; doc: DesignDoc },
-): readonly ChangedValue[] | undefined {
-  if (changed || !editor) return changed ?? undefined;
-  const made = change.flatMap((step) => {
-    const control = find(editor.controls, step.control);
-    const to = control && nextValue(control.widget, step.from, step);
-    return to === undefined ? [] : [{ control: step.control, from: step.from, to }];
-  });
-  const now = valuesNow(editor.controls, editor.doc, made);
-  const isMade = made.some(({ from, to }) => from !== to) && now.every((value, index) => value === made[index]!.to);
-  return isMade && made.length === change.length ? made : undefined;
-}
-
 /** What the line under a reply says now. Without the open editor it can only repeat what was reported. */
 export function changeLine(
-  turn: TurnChange,
+  { change, changed }: TurnChange,
   editor?: { controls: readonly ControlDecl[]; doc: DesignDoc },
 ): ChangeLine {
   const { controls = [], doc } = editor ?? {};
-  const { change } = turn;
   if (!change.length) return { is: 'unfit' };
-  const changed = madeChange(turn, editor);
   if (!changed) {
     const plan = doc && planChange(change, controls, doc);
     if (!plan) return doc ? { is: 'unfit' } : { is: 'waiting', parts: [] };

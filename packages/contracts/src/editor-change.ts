@@ -51,7 +51,7 @@ function onScale({ min, max, step }: Scale, wanted: number): number {
 
 /** More or less than `now`, by at least one step: "a bit faster" must be seen. At its end the value stays. */
 function moved(scale: Scale, now: number, { times = 1, add = 0 }: ChatStep): number {
-  if (scale.step === undefined && add) return onScale(scale, now + add);
+  if (scale.step === undefined && add) return onScale(scale, Number((now + add).toPrecision(12)));
   const wanted = now * times + add;
   const direction = Math.sign(wanted - now) || Math.sign(times - 1);
   const isFurther = (value: number) => (value - now) * direction > 0;

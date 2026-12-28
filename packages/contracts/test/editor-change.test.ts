@@ -42,6 +42,7 @@ describe('a value stays one the setting may have', () => {
   it('adds exactly what was said where there are no steps', () => {
     expect(next({ kind: 'slider', min: 0, max: 100_000 }, 10_000, { add: 1 })).toBe(10_001);
     expect(next({ kind: 'slider', min: 0, max: 5000 }, 1234, { add: 1 })).toBe(1235);
+    expect(next({ kind: 'slider', min: 0, max: 1 }, 0.1, { add: 0.2 })).toBe(0.3);
   });
 
   // 1.15 times -10 dB is quieter, and 1.15 times a gravity of -10 is stronger.
