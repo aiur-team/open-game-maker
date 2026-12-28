@@ -69,7 +69,9 @@ frame, its controls or its saves.
 
 1. The four-input check passes on the built game: touch, mouse, keyboard and controller each start and play it. Run
    `gm qa reach <built game dir>` (keyboard, touch), and one journey with `click` steps and one with `pad` steps
-   (`gm-qa`, Journeys). When `gm help qa inputs` knows the command, `gm qa inputs <built game dir>` takes the place of all.
+   (`gm-qa`, Journeys). `gm qa inputs <built game dir>` plays all four and is
+   what the release asks for: declare `start` for it, with `hit:<name>` for a button on a canvas
+   ([the input check](https://github.com/aiur-team/open-game-maker/blob/main/docs/reference/input-check.md)).
 2. One journey goes from the title into real play, saves, opens the play address again (`goto`) and is back where it was:
    `gm qa drive --app https://<app>/play/<slug> --journey qa/journeys/first-play.json --viewport phone --out shots/qa`.
 3. Play ten minutes with real input: go through the long dialogs, then hold a direction and walk, not only the menus. At

@@ -3084,6 +3084,19 @@
             ]
           }
         },
+        "shortcuts": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
         "touchGroups": {
           "type": "object",
           "properties": {
@@ -3514,6 +3527,35 @@
         ],
         "additionalProperties": {}
       }
+    },
+    "start": {
+      "type": "object",
+      "properties": {
+        "tap": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "then": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "keys": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "pad": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "tap"
+      ],
+      "additionalProperties": {}
     },
     "screens": {
       "maxItems": 8,
