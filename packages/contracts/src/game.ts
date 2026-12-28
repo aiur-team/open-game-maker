@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { gameAppAbilitiesSchema } from './app-abilities.js';
-import { editorCategoriesSchema } from './editor-categories.js';
+import { editorCategoriesSchema, editorDeclSchema } from './editor-categories.js';
 import { editorPanelSchema, gamePaletteSchema } from './game-editor.js';
 import {
   assetBudgetsSchema,
@@ -24,22 +24,10 @@ import { ownedDataSchema } from './owned-data.js';
 import { portableManifestSchema } from './portable.js';
 
 export * from './editor-categories.js';
-export {
-  arenaEnemySchema,
-  arenaPlacementSchema,
-  CONTROL_ID_PATTERN,
-  controlDeclSchema,
-  editorActionSchema,
-  editorPanelSchema,
-  selectorSchema,
-  widgetSchema,
-  type ArenaPlacement,
-  type ArenaUpdate,
-  type ControlDecl,
-  type EditorAction,
-  type Selector,
-  type Widget,
-} from './game-editor.js';
+export * from './editor-check.js';
+export * from './thing.js';
+export { validateValue, type ValueValidationResult } from './editor-value.js';
+export * from './game-editor.js';
 export {
   backScreens,
   compatibleManifestField,
@@ -90,6 +78,7 @@ export const gameManifestSchema = z.looseObject({
   editorPanels: z.array(editorPanelSchema).max(6).optional(),
   /** The categories the Editor v2 host draws for this game. Its chrome (#3013) replaces `editorPanels`. */
   editorCategories: editorCategoriesSchema.optional(),
+  editor: editorDeclSchema.optional(),
   id: z.string().min(1).max(64),
   /** Semver range of the SDK the game targets. */
   sdk: z.string().min(1).max(64),
@@ -189,6 +178,7 @@ export type GameManifest = z.infer<typeof gameManifestSchema>;
 export const builtGameManifestSchema = gameManifestSchema.extend({
   /** A core that predates the field never checked it, and a bad declaration must not stop the game from loading. */
   editorCategories: compatibleManifestField(gameManifestSchema.shape.editorCategories),
+  editor: compatibleManifestField(gameManifestSchema.shape.editor),
   credits: compatibleManifestField(gameManifestSchema.shape.credits),
   ...builtRoomManifestFields,
   assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),

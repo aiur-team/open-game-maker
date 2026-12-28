@@ -1,6 +1,6 @@
 {
   "id": "restorebound",
-  "sdk": "*",
+  "sdk": "0.0.0-core.46a3427ea788",
   "title": "RestoreBound",
   "genres": ["RPG", "Adventure"],
   "description": "Rescue your family in an RPG.",
@@ -30,6 +30,35 @@
             "behavior": "tap"
           }
         ]
+      },
+      "menu": {
+        "layout": "dpad",
+        "stick": "move",
+        "buttons": [
+          {
+            "action": "confirm",
+            "icon": "confirm",
+            "label": "Confirm",
+            "behavior": "tap"
+          },
+          {
+            "action": "back",
+            "icon": "back",
+            "label": "Back",
+            "behavior": "tap"
+          }
+        ]
+      },
+      "naming": {
+        "layout": "tap",
+        "buttons": [
+          {
+            "action": "confirm",
+            "icon": "confirm",
+            "label": "Confirm",
+            "behavior": "tap"
+          }
+        ]
       }
     },
     "icons": {
@@ -54,7 +83,52 @@
   },
   "tools": [],
   "gizmos": {},
-  "saves": false,
+  "controlBindings": {
+    "ArrowLeft": "move.left",
+    "KeyA": "move.left",
+    "Digit4": "move.left",
+    "Numpad4": "move.left",
+    "ArrowRight": "move.right",
+    "KeyD": "move.right",
+    "Digit6": "move.right",
+    "Numpad6": "move.right",
+    "ArrowUp": "move.up",
+    "KeyW": "move.up",
+    "Digit8": "move.up",
+    "Numpad8": "move.up",
+    "ArrowDown": "move.down",
+    "KeyS": "move.down",
+    "Digit2": "move.down",
+    "Numpad2": "move.down",
+    "Space": "confirm",
+    "Enter": "confirm",
+    "KeyZ": "confirm",
+    "Slash": "back",
+    "KeyX": "back"
+  },
+  "saves": true,
+  "saveSchema": 1,
+  "portable": {
+    "standard": 1,
+    "targets": ["deck", "handheld-android"],
+    "requires": ["dom", "webgl2", "webaudio"],
+    "render": {
+      "default": {
+        "api": "webgl2",
+        "logical": {
+          "w": 320,
+          "h": 240
+        },
+        "fit": "integer"
+      }
+    },
+    "pad": {
+      "confirm": "south",
+      "back": "east"
+    },
+    "text": ["name"],
+    "offlineModes": ["solo"]
+  },
   "overrides": {
     "aliases": {},
     "retired": []
