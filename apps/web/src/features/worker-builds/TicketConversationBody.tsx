@@ -57,7 +57,7 @@ export function TicketConversationBody({
   const count = useRequestsElsewhere(ticket, creatorId);
   const canRead = data.loading ? undefined : data.canReadReviews;
   const picture = useTaskPicture(ticket, creatorId, { read, detail, rows, canRead });
-  const title = detail.data?.title ?? ticket.title;
+  const title = detail.data?.title ?? job?.plan.title ?? ticket.title;
   const game = task && `/g/${encodeURIComponent(task.gameId)}`;
   const details = task && (
     <TaskDetails

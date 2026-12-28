@@ -6,11 +6,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { webkit } from 'playwright';
-import { afterAll, expect, it } from 'vitest';
+import { afterAll, expect, it as inTurn } from 'vitest';
 
 import { INPUT_CASES, INPUT_CHECK_RESULT, inputVerdict, type InputResult } from '../src/qa/input-check.js';
 import { loadedBridgeFixture } from './bridge-fixture.js';
 
+/** Two at a time (`maxConcurrency`): a check mostly waits and watches. */
+const it = inTurn.concurrent;
 const exec = promisify(execFile);
 const fixture = fileURLToPath(new URL('../../../apps/web/e2e/fixtures/bridge-game/', import.meta.url));
 const runner = fileURLToPath(new URL('../dist/app-capture/input-check.js', import.meta.url));
@@ -25,14 +27,25 @@ const playable = INPUT_CASES.filter(({ browser }) => browser === 'chromium' || h
  * - `hangs` stops answering when it is asked for its button a second time, which is when that is being pressed.
  * - `menu` goes from New Game to a choice, whose highlight moves like a hero.
  * - `covered` shows the controls of play on its title, and its stick takes the taps on New Game.
+ * - `thumbs` takes the on-screen controls from a finger only: once it saw a mouse, a held stick does nothing.
+ * - `own` says that it plays with the mouse itself: a press in its picture walks.
+ * - `own-deaf` says the same and only draws a pointer where the mouse is.
+ * - `trap`: in play, Confirm opens a screen without the app's buttons, which only its own drawing would close.
  */
-type Fault = 'deaf' | 'menu' | 'covered' | 'hangs' | undefined;
+type Fault = 'deaf' | 'menu' | 'covered' | 'hangs' | 'trap' | 'thumbs' | 'own' | 'own-deaf' | undefined;
 const script = (fault: Fault) => `
 const root = document.getElementById('canvas');
 root.textContent = '';
 const canvas = root.appendChild(document.createElement('canvas'));
 const context = canvas.getContext('2d');
 let playing = false;
+let mouse = { x: 0, y: 0 };
+let clicked = false;
+addEventListener('pointermove', ({ clientX: x, clientY: y }) => { mouse = { x, y }; if (${fault === 'own-deaf'}) draw(); });
+addEventListener('pointerdown', ({ pointerType }) => {
+  clicked ||= pointerType === 'mouse';
+  if (${fault === 'own'} && playing) walk();
+});
 let hero = 0;
 const area = () => ({ x: innerWidth * 0.1, y: innerHeight * 0.6, width: innerWidth * 0.3, height: 60 });
 const draw = () => {
@@ -44,6 +57,7 @@ const draw = () => {
   const { x, y, width, height } = area();
   if (playing) context.fillRect(innerWidth * 0.2 + hero, innerHeight * 0.4, 60, 60);
   else context.fillRect(x, y, width, height);
+  if (${fault === 'own-deaf'}) context.fillRect(mouse.x - 40, mouse.y - 40, 80, 80);
 };
 const controls = (layout) => send('host.controls', { layout });
 const start = () => { playing = true; controls('${fault === 'menu' ? 'menu' : 'gameplay'}'); draw(); };
@@ -77,12 +91,16 @@ ${
 let read = 0;
 let held = false;
 setInterval(() => {
-  for (const { t, payload } of fixture.messages.slice(read)) {
+  for (const { t, payload, id } of fixture.messages.slice(read)) {
+    /* The check asks for the game's state first. A published game refuses at once; an imported engine never answers and
+       is waited for, some 45 s a way. The phone stands for the second. */
+    if (t === 'test.renderGameToText' && innerWidth > 500) send('test.result', { ok: false, error: 'no state' }, id);
     if (t !== 'input.frame') continue;
     const { actions = {} } = payload;
     const pushed = Math.abs(actions.move?.x ?? 0) > 0.3;
     if (!playing && actions.confirm === true && payload.source !== 'touch') start();
-    else if (playing && pushed && !held) walk();
+    else if (${fault === 'trap'} && playing && actions.confirm === true) controls('none');
+    else if (${fault !== 'trap'} && playing && pushed && !held && !(${fault === 'thumbs'} && clicked)) walk();
     if ('move' in actions) held = pushed;
   }
   read = fixture.messages.length;
@@ -104,6 +122,7 @@ function makeGame(name: string, fault: Fault): string {
       start: { tap: 'hit:start' },
       controlBindings: { Enter: 'confirm', ArrowRight: 'move.right' },
       inputs: {
+        ...(fault?.startsWith('own') ? { mouse: 'game' } : {}),
         actions: { move: 'stick', confirm: 'button' },
         controls: { gameplay: { layout: 'stick', stick: 'move', buttons: [confirm] } },
       },
@@ -149,16 +168,44 @@ it('fails a game whose New Game button takes no tap and no click', async () => {
   expect(inputVerdict(results)).toBe('fail');
 }, 1_500_000);
 
+/* Whoever has a mouse can hold the on-screen stick with it, and one that starts the game may still do nothing there. */
+it.each<[Fault, InputResult['verdict'], string]>([
+  ['thumbs', 'fail', 'presses changed nothing'],
+  ['own', 'pass', 'of the picture changed the game'],
+  ['own-deaf', 'fail', 'presses changed nothing'],
+])(
+  'holds the mouse in play: a game with the fault "%s" is a %s',
+  async (fault, verdict, reason) => {
+    const results = await check(`mouse-${fault}`, fault, ['mouse']);
+    expect(results.at(-1)).toMatchObject({ verdict, reason: expect.stringContaining(reason) });
+  },
+  600_000,
+);
+
 /* New Game answered, and the next menu's highlight moved: that alone once passed for a game that can be played. */
 it('does not take the menu after New Game for play', async () => {
   const results = await check('menu', 'menu', ['touch-tablet-chromium', 'keyboard']);
   for (const result of results.slice(1))
-    expect(result).toMatchObject({ verdict: 'fail', reason: expect.stringContaining('"menu" controls, not in play') });
+    expect(result).toMatchObject({
+      verdict: 'fail',
+      reason: expect.stringContaining('"menu" controls, not in play'),
+    });
 }, 600_000);
 
 it('says when the on-screen controls lie over the start button', async () => {
   const results = await check('covered', 'covered', ['touch-tablet-chromium']);
   expect(results.at(-1)).toMatchObject({ verdict: 'fail', reason: expect.stringContaining('controls lie over it') });
+}, 600_000);
+
+/* A bag the game draws a close for: the hand cannot find that close, so the case proves nothing, and ends soon. */
+it('leaves a screen that a tap opened and no app button closes open, without blaming the game', async () => {
+  const started = Date.now();
+  const results = await check('trap', 'trap', ['touch-tablet-chromium']);
+  expect(results.at(-1)).toMatchObject({
+    verdict: 'inconclusive',
+    reason: expect.stringContaining('a tap on "confirm" opened the "none" screen'),
+  });
+  expect(Date.now() - started).toBeLessThan(300_000);
 }, 600_000);
 
 /*

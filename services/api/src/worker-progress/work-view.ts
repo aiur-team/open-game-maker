@@ -2,6 +2,7 @@ import { workFacts } from '@ogm/builder';
 import type { WorkFacts, WorkRef, WorkRunner } from '@ogm/contracts';
 
 import { aiurOff } from '../app/aiur-switch.js';
+import type { GameRow } from '../games/games.js';
 import type { AppDeps } from '../app/types.js';
 import type { TicketDetailView } from './detail.js';
 import { logIncomplete, sourceError, type FailedReads } from './incomplete-log.js';
@@ -278,4 +279,12 @@ export async function workDetail(
     timeline: [],
     plan: taskPlan(deps.db, job, Number(ticket)),
   };
+}
+
+/** A game in its own repository has its tickets filed in the instance repository when the work runner serves it. */
+export function ticketRepo(deps: AppDeps, game: GameRow): { owner: string; name: string } | undefined {
+  if (!game.githubOwner || !game.githubRepo) return undefined;
+  return workReader(deps) && game.githubPath === ''
+    ? deps.config.instanceRepo
+    : { owner: game.githubOwner, name: game.githubRepo };
 }

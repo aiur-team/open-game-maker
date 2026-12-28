@@ -2,10 +2,11 @@
 import type { CDPSession, Locator, Page } from 'playwright';
 import { HOST_BUTTONS, type HostButton } from '@ogm/contracts/input';
 import { hostControl, labelled } from '../src/qa/host-control';
-import { isPlay, type InputPlan, type InputWay } from '../src/qa/input-check';
+import { isPlay, type InputCase, type InputPlan, type InputWay } from '../src/qa/input-check';
 import { keyboardInputs, touchInputs, type ReachInput } from '../src/qa/reach';
 import { exposeStandardPad } from '../src/qa/standard-pad';
 import { FRAME } from './game-grid';
+import { mouseAim, mouseTouch, PICTURE_PLACES } from './mouse-play';
 import { touchControl } from './playtest-controls';
 
 export type Touch = Pick<CDPSession, 'send'>;
@@ -44,9 +45,16 @@ export function webkitTouch(page: Page): Touch {
   };
 }
 
-/** Runs in the app before its scripts: keeps the name of the control set the game last asked for. */
+/** What presses the on-screen controls in this case: a finger, or the mouse. */
+export async function pointer({ way, browser }: InputCase, page: Page): Promise<Touch | undefined> {
+  if (way === 'mouse') return mouseTouch(page);
+  if (way !== 'touch') return undefined;
+  return browser === 'webkit' ? webkitTouch(page) : page.context().newCDPSession(page);
+}
+
+/** Runs in the app before its scripts: keeps the name of the control set the game last asked for, and counts its messages. */
 export function watchControlSet(): void {
-  const page = window as unknown as { __qaControlSet?: string };
+  const page = window as unknown as { __qaControlSet?: string; __qaHeard?: number };
   const onmessage = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage')!;
   Object.defineProperty(MessagePort.prototype, 'onmessage', {
     ...onmessage,
@@ -55,6 +63,7 @@ export function watchControlSet(): void {
         this,
         handler &&
           function (this: MessagePort, event: MessageEvent) {
+            page.__qaHeard = (page.__qaHeard ?? 0) + 1;
             try {
               const message = (typeof event.data === 'string' ? JSON.parse(event.data) : event.data) as {
                 t?: string;
@@ -76,6 +85,10 @@ export const controlSet = (page: Page): Promise<string> =>
   page.evaluate(() => (window as unknown as { __qaControlSet?: string }).__qaControlSet ?? 'gameplay');
 
 const CONTROLS = 'button[data-action]:visible, [data-stick]:visible, [data-ogm-stick-zone]:visible';
+
+/** How many messages the game has sent the app so far. */
+export const heardCount = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as { __qaHeard?: number }).__qaHeard ?? 0);
 
 /** What the app draws for a thumb right now, by the names of the manifest. */
 export async function shownControls(page: Page): Promise<string[]> {
@@ -113,6 +126,17 @@ const PAD_AXES: Record<string, number[]> = {
   'stick up': [0, -1],
 };
 const PAD_TRIES: HostButton[] = ['south', 'right', 'down', 'left', 'up', 'west', 'north', 'r1', 'r2', 'l1', 'l2'];
+
+/** Going back or opening a menu or a bag leaves play, so it proves no control. */
+const LEAVES_PLAY = /^(back|cancel|menu|pause|quit|exit|bag|inventory|items|map)\b/iu;
+
+/** A control to try. `press` says whether it was there to press, and holds it at least as long as it is given. */
+export type Try = {
+  name: string;
+  /** What has to happen before the picture is watched: a mouse that only moves may change it too. */
+  ready?: () => Promise<void>;
+  press: (atLeast?: number) => Promise<boolean>;
+};
 
 /** One player, who has only this way of playing. */
 export class InputHand {
@@ -274,10 +298,56 @@ export class InputHand {
       throw new Error('its on-screen button is covered or off');
   }
 
-  /** The controls to try in play, one after the other; each says whether it was there to press. */
-  /** A press takes at least as long as it is given. */
-  tries(): { name: string; press: (atLeast?: number) => Promise<boolean> }[] {
+  /** The controls of play the hand leaves alone, by name: none of them was tried, so none of their screens was. */
+  skipped(): string[] {
+    if (this.way === 'controller' || (this.way === 'mouse' && this.plan.ownMouse)) return [];
+    const names =
+      this.way !== 'keyboard'
+        ? touchInputs(Object.values(this.plan.sets)).map(({ name }) => name)
+        : keyboardInputs(Object.keys(this.plan.bindings).length ? this.plan.bindings : USUAL_KEYS).map(
+            ({ name }) => name,
+          );
+    return [...new Set(names.filter((name) => LEAVES_PLAY.test(name)))];
+  }
+
+  /** Taps that may close what a tap opened: an on-screen way back, or the same button again. */
+  closers(opened: string): (() => Promise<boolean>)[] {
+    return [...new Set(['back', 'cancel', 'close', opened])].map((action) => async () => {
+      const button = this.page.locator(`button[data-action=${JSON.stringify(action)}]:visible`);
+      if (!(await button.count())) return false;
+      return (await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)) !== null;
+    });
+  }
+
+  /** The app shows its controls to a mouse from a press in the picture on, and hides them on a key. */
+  async showControls(): Promise<void> {
+    if (this.way !== 'mouse' || this.plan.ownMouse || (await shownControls(this.page)).length) return;
+    await this.#press(await this.#inPicture(0.5, 0.5));
+    await this.page.waitForTimeout(PRESS_MS);
+  }
+
+  async #inPicture(x: number, y: number): Promise<Point> {
+    const box = await this.page.locator(FRAME).boundingBox();
+    if (!box) throw new Error('the game has no place on the screen');
+    return { x: box.x + x * box.width, y: box.y + y * box.height };
+  }
+
+  /** The controls to try in play, one after the other. */
+  tries(): Try[] {
     const hold = (atLeast = 0) => Math.max(HOLD_MS, atLeast);
+    if (this.way === 'mouse' && this.plan.ownMouse)
+      return PICTURE_PLACES.map(({ name, x, y }) => ({
+        name: `the mouse held at the ${name} of the picture`,
+        ready: async () => {
+          const point = await this.#inPicture(x, y);
+          await this.page.mouse.move(point.x, point.y);
+        },
+        press: async (atLeast?: number) => {
+          const point = await this.#inPicture(x, y);
+          await this.page.mouse.click(point.x, point.y, { delay: hold(atLeast) });
+          return true;
+        },
+      }));
     if (this.way === 'controller')
       return [
         ...Object.entries(PAD_AXES).map(([name, axes]) => ({
@@ -290,18 +360,24 @@ export class InputHand {
         })),
       ];
     const inputs: ReachInput[] =
-      this.way === 'touch'
+      this.way !== 'keyboard'
         ? touchInputs(Object.values(this.plan.sets)).filter(({ move }) => move.kind !== 'tap')
         : keyboardInputs(Object.keys(this.plan.bindings).length ? this.plan.bindings : USUAL_KEYS);
-    /* Going back or opening a menu leaves play, so it proves no control. */
     return inputs
-      .filter(({ name }) => !/^(back|cancel|menu|pause|quit|exit)\b/iu.test(name))
+      .filter(({ name }) => !LEAVES_PLAY.test(name))
       .map(({ name, move }) => ({
         name,
+        ready: async () => {
+          if (this.way !== 'mouse' || move.kind === 'key' || move.kind === 'tap') return;
+          await this.showControls();
+          await touchControl(this.page, mouseAim(this.page), move, 0, 0);
+        },
         press: async (atLeast?: number) => {
           if (move.kind === 'key') await this.page.keyboard.press(move.key, { delay: hold(atLeast) });
-          else if (move.kind !== 'tap')
-            return (await touchControl(this.page, this.touch!, move, hold(atLeast))) !== null;
+          else if (move.kind !== 'tap') {
+            const buttonMs = this.way === 'mouse' ? hold(atLeast) : undefined;
+            return (await touchControl(this.page, this.touch!, move, hold(atLeast), buttonMs)) !== null;
+          }
           return true;
         },
       }));
