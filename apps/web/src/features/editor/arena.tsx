@@ -52,6 +52,9 @@ export type ArenaControls = {
   reset(): void;
   /** Take everything out: while editing one step to undo, while playing until Reset puts it back. */
   clear(): void;
+  /** The fight from its start, as Reset and Play; or out of it into the run of the game. Both go on playing. */
+  again(): void;
+  leave(): void;
   /** Go back to editing. With `stay`, the placed things stand where they did; a tested card leaves the arena. */
   stop(stay?: boolean): void;
   close(cancelPending?: boolean): void;
@@ -443,6 +446,15 @@ export function useArena(
     setArenaPlaying(false);
     setPlaying(false);
   };
+  /** Another fight in place of the one that runs. It starts from edit mode only. */
+  const fight = (next: ArenaPlacement[], first?: 'reset') => {
+    const state = current.current;
+    if (!state.playing || !state.frame || state.pending || isHeld()) return;
+    state.frame.setMode('edit');
+    if (first) send(first, next);
+    send('play', next);
+    state.frame.setMode('play');
+  };
   resetRef.current = resetArena;
   usePadReset(playing && !menuOpen, resetRef);
   const controls: ArenaControls = {
@@ -479,10 +491,7 @@ export function useArena(
     play(orRun) {
       const state = current.current;
       if (!available || !state.frame || state.playing || state.pending || isHeld()) return;
-      if (orRun && !played().length) {
-        controls.close();
-        return setPlaying(true);
-      }
+      if (orRun && !played().length) return controls.leave();
       state.generation += 1;
       setError(undefined);
       send('play', played());
@@ -498,15 +507,10 @@ export function useArena(
       controls.play();
     },
     reset: resetArena,
-    clear() {
-      const state = current.current;
-      if (!state.playing) return void edit((layout) => layout.filter((entry) => thingOf(entry).locked));
-      if (!state.frame || state.pending || isHeld()) return;
-      /* A fight starts from edit mode only. */
-      state.frame.setMode('edit');
-      send('play', []);
-      state.frame.setMode('play');
-    },
+    clear: () =>
+      current.current.playing ? fight([]) : void edit((layout) => layout.filter((entry) => thingOf(entry).locked)),
+    again: () => fight(played(), 'reset'),
+    leave: () => void [controls.close(), setPlaying(true)],
     stop: (stay) => (stay && playing && !current.current.tested ? resetArena() : controls.close()),
     close(cancelPending = false) {
       if (!current.current.active && !current.current.closing) return;

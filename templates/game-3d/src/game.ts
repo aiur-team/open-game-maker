@@ -273,6 +273,8 @@ export function createGame(): {
             ? 'restart-scene'
             : 'live';
         },
+        /* The whole simulation is in the save, so the editor can offer "Again". */
+        rewinds: true,
         serialize() {
           const saved = cloneSave(state);
           if (physics) saved.physics = Array.from(physics.snapshot());
@@ -295,9 +297,7 @@ export function createGame(): {
             },
           };
         },
-        pick(nx, ny) {
-          return scene?.pick(nx, ny) ?? [];
-        },
+        pick: (nx, ny) => scene?.pick(nx, ny) ?? [],
         screenToWorld(nx, ny, prefab) {
           return scene?.screenToWorld(nx, ny, selectedId, prefab) ?? null;
         },
