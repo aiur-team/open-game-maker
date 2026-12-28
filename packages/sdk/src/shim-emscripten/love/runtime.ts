@@ -13,6 +13,7 @@ import { createLoveEditor, type LoveDesign } from './design.js';
 import { trackLoveControls } from './controls.js';
 import { isPress } from '../prebuilt-keys.js';
 import { listenLoveRequests, type LoveTextInput } from './messages.js';
+import { createLoveOnline } from './online.js';
 
 /** The part of the frame that host positions refer to. The canvas also stays clear of a phone's safe insets. */
 function hostArea({ fit, minLogical }: GameManifest['presentation']) {
@@ -43,7 +44,12 @@ function connectPointer(
 }
 
 /** What the game's own requests reach while it runs, and whether it is taking text. */
-type LoveHostLink = { external?: HostApi['external']; controls?: HostApi['controls']; typing: boolean };
+type LoveHostLink = {
+  external?: HostApi['external'];
+  controls?: HostApi['controls'];
+  typing: boolean;
+  online: ReturnType<typeof createLoveOnline> | undefined;
+};
 
 function listenRequests(
   link: LoveHostLink,
@@ -62,6 +68,21 @@ function listenRequests(
     (name) => {
       if (name === 'none' || Object.hasOwn(sets, name)) link.controls?.set({ layout: name });
     },
+    (request) => link.online?.request(request),
+  );
+}
+
+type LoveRuntime = Awaited<ReturnType<typeof bootExternalGame>>;
+
+/** The room's messages, once the game runs. */
+function connectRoom(runtime: () => Pick<LoveRuntime, 'send' | 'net' | 'host'> | undefined) {
+  return createLoveOnline(
+    (type, payload) => (runtime()?.send as ((type: string, payload: unknown) => void) | undefined)?.(type, payload),
+    () =>
+      void runtime()
+        ?.net.leaveRoom()
+        .catch(() => undefined),
+    () => runtime()?.host.requestPause?.('more'),
   );
 }
 
@@ -85,7 +106,7 @@ export async function bootLoveGame<D = never>(options: {
   const markPointer = () => void canvas.toggleAttribute(lovePointerMarker, loveControls.pointer() !== undefined);
   const hasPointer = Object.values(sets).some((set) => set.pointer);
   const hasTouch = Object.values(sets).some((set) => set.touchEvents);
-  const link: LoveHostLink = { typing: false };
+  const link: LoveHostLink = { typing: false, online: manifest.net && connectRoom(() => runtime) };
   let entryHost: (() => HostApi['textEntry']) | undefined;
   let usesPad = false;
   const design = options.design && createLoveEditor(manifest, options.design);
@@ -96,10 +117,10 @@ export async function bootLoveGame<D = never>(options: {
       onTextInputActive: loveControls.setTextInputActive,
       hostTextEntry: () => entryHost?.(),
       usesPad: () => usesPad,
-      ...(design ? { onModuleReady: design.ready } : {}),
+      onModuleReady: (module) => [design, link.online].forEach((part) => part?.ready(module)),
     }),
   );
-  const hosted = adapter as ExternalGameAdapter<D>;
+  const hosted = Object.assign(adapter as ExternalGameAdapter<D>, { carriesMatch: !!link.online });
   if (design) hosted.editor = design.editor;
   adapter.input.types = (event) => link.typing && typedKey(event) !== undefined;
   const start = adapter.start;
@@ -137,7 +158,7 @@ export async function bootLoveGame<D = never>(options: {
       }
     }
   };
-  let runtime: Awaited<ReturnType<typeof bootExternalGame>> | undefined;
+  let runtime: LoveRuntime | undefined;
   try {
     runtime = await bootExternalGame({
       manifest,
@@ -146,6 +167,7 @@ export async function bootLoveGame<D = never>(options: {
       ...(options.hostOrigin ? { hostOrigin: options.hostOrigin } : {}),
     });
     if (disposed) throw new Error('LÖVE game stopped during startup');
+    if (link.online) runtime.onNet(link.online.handle);
     // The engine gets each action alone. Only the frames still say what the player pressed it with.
     runtime.onStep((_dt, frames) => {
       for (const { actions, source } of frames)

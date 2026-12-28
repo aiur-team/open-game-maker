@@ -53,17 +53,19 @@ function openChat({
   answers = [],
   stored = [],
   takes = ['context', 'changes'],
+  label = 'Speed',
   task = {},
 }: {
   answers?: Partial<GameConversationTurn>[];
   stored?: Partial<GameConversationTurn>[];
   takes?: string[];
+  label?: string;
   /** What a press on "Make it a task" leaves of the change. */
   task?: Partial<GameConversationTurn>;
 }) {
   const { store } = designServer(shipped);
   leave = offerContext(editorAssetDraftKey('g_1', 'main'), {
-    ...{ chips: [], read: () => context, editor: { controls: [speed], sessionStore: store } },
+    ...{ chips: [], read: () => context, editor: { controls: [{ ...speed, label }], sessionStore: store } },
   });
   const sent: Record<string, unknown>[] = [];
   const reports: unknown[] = [];
@@ -120,6 +122,13 @@ it('changes the setting at once, says it, and takes it back with one press', asy
   expect(await screen.findByRole('button', { name: /This needs building\. Started: Gate dragon/u })).toBeVisible();
   expect(reports.at(-1)).toEqual({ task: true });
   expect(screen.queryByRole('button', { name: 'Make it a task' })).toBeNull();
+});
+
+// A real game has "Fall time at level 1": "level 1 40" reads as one number.
+it('keeps a number in the name of a setting apart from its value', async () => {
+  const { say } = openChat({ answers: [faster], label: 'Speed at level 1' });
+  await say('a bit faster');
+  await waitFor(() => expect(did()).toBe('Speed at level 1: 3 → 3.5Undo'));
 });
 
 // An answer that is only read, on another page or after a reload, must not move anything.

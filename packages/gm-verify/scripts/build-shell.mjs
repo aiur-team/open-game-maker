@@ -32,6 +32,7 @@ await build({
     join(root, 'app-capture', 'sound-resume.ts'),
     join(root, 'app-capture', 'two-devices.ts'),
     join(root, 'app-capture', 'reach.ts'),
+    join(root, 'app-capture', 'input-check.ts'),
   ],
   bundle: true,
   platform: 'node',

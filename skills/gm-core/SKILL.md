@@ -8,8 +8,7 @@ description: Load first in every Game Maker build. Routes the work, keeps the br
 ## The job
 Build the game in `gm scope`. The scope owns theme, art, names, palette and mechanics. Templates, skills, pattern cards and engine references guide implementation. Add only scoped mechanics and suggest new ones in build chat. For loading art and async startup, follow [loading and handover](../gm-ui-hud/references/menus-and-motion.md#loading-and-handover) and run `gm check`.
 
-Before coding, write a five-line plan and a short list titled "defaults I'd reach for." Drop each default or justify it against the scope. Templates are scaffolds, not game designs: do not inherit a theme, entity, HUD, name, or mechanic.
-Play spends no paid API unless `gm policy` says an admin turned it on (default off): bake LLM, voice and media at build time; never put a provider key in the game. Publishing refuses both.
+Before coding, write a five-line plan and a short list titled "defaults I'd reach for." Drop each default or justify it against the scope. Templates are scaffolds, not game designs: do not inherit a theme, entity, HUD, name, or mechanic. Play spends no paid API unless `gm policy` says an admin turned it on (default off): bake LLM, voice and media at build time; never put a provider key in the game. Publishing refuses both.
 
 ## Context docs
 Skills are general; each game, pack and tool has a context doc. Read every one your ticket touches (its `Context:` line) before work, append dated learnings before the PR, and give every ticket you file a `Context:` line: [context-docs.md](references/context-docs.md).
@@ -18,8 +17,7 @@ Skills are general; each game, pack and tool has a context doc. Read every one y
 Skills load from core, then the instance's shared repository, then the game (`.claude/skills/`, names without `gm-`); `gm skills search` finds all three. Where two disagree, follow the later layer. Pack facts go on asset cards or in the set adapter, never in the game. Call adapters for rendering, collision, and maps; keep gameplay in `src/features/`. If the second game on the same set would copy a rule unchanged, note it under `## Promote` for L2. If the second set or dimension reuses adapter code unchanged, propose L1. Until that evidence exists, write the rule once in L3 before promoting it. Pattern cards stay copyable guidance; an ejected adapter becomes game-owned L3 until its package can serve the game again.
 
 ## Choose assets before making them
-Start from approved work: `gm context` lists what this game's earlier tickets got approved (kits, biomes, ground maps, generators); it is inlined below as **Build on this approved work** when it found any. Reuse or extend it, never rebuild it, and say in the workpad what you reused or why none applied. On a UI ticket it also inlines the game's **Game UI library** (`design/ui-library.json`): build UI from those components, never a new copy of one. Reuse means the systems (ground blending, scatter generators, layouts); the palette they draw from widens: search the whole set by kind (`gm-assets`, "Search the whole set for variety") before reusing an approved kit's sprites, and list in the workpad how many kinds per category you used and from which packs. Then use this order and say when you move down a tier:
-(1) installed packs: search, inspect, and make a labelled lineup before choosing; (2) mirrors, when the installed set has no fit; (3) variants: clone a selected source and register the derived asset, never edit an original; (4) made from scratch, only when the first three cannot satisfy the scope. Keep one style family per game. Use `gm assets sheet` for visual choices and record why the chosen items fit.
+Start from approved work: `gm context` lists what this game's earlier tickets got approved (kits, biomes, ground maps, generators); it is inlined below as **Build on this approved work** when it found any. Reuse or extend it, never rebuild it, and say in the workpad what you reused or why none applied. On a UI ticket it also inlines the game's **Game UI library** (`design/ui-library.json`): build UI from those components, never a new copy of one. Reuse means the systems (ground blending, scatter generators, layouts); the palette they draw from widens: search the whole set by kind (`gm-assets`, "Search the whole set for variety") before reusing an approved kit's sprites, and list in the workpad how many kinds per category you used and from which packs. Then use this order and say when you move down a tier: (1) installed packs: search, inspect, and make a labelled lineup before choosing; (2) mirrors, when the installed set has no fit; (3) variants: clone a selected source and register the derived asset, never edit an original; (4) made from scratch, only when the first three cannot satisfy the scope. Keep one style family per game. Use `gm assets sheet` for visual choices and record why the chosen items fit.
 
 **Never re-offer a rejected option.** `design/feedback.json` is the creator's rejection ledger and each entry's rule holds: run `gm options check` before the creator sees options; record a new rejection with `gm options reject`. Give each option its provenance (`gm decide … --provenance <id>=@<file>.json`): the check reads its packs, assets, generator and build time, and a ledger-carrying game refuses an option nobody can check.
 
@@ -69,6 +67,8 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-new-game | Entry skill of the New Game chat agent: the design conversation, first decisions, scope, then tickets, build order and queue (`references/planning.md`, also for tester planners and the Executor). |
 | gm-editor | Entry skill of the editor chat and voice-edit agent: classify one creator request in an existing game and route it. |
 | gm-research | Before scoping a new game, system, setting or redesign, or researching a ticket before building: finding and studying successful games in the genre, OGM inputs, where findings go (wraps research-spike). |
+| gm-improve-game | Making a playable game more satisfying, immersive or rewarding as a whole: play it, research, prototypes compared by playing, a build order. |
+| gm-build-order | Turning a plan, a research project or a list of improvements into ordered tickets: wraps build-order and aiur v1's planner. |
 | gm-core | Starting or resuming any Game Maker build. Your `role:*` labels inlined the rest (`references/roles.md`); this table is the one index of every skill: open any row when its step comes up, or find more with `gm skills search <words>`, `gm skills show <name>`. |
 | gm-assets | Selecting and recording assets for a game or scene. |
 | gm-asset-showcase | Building or verifying a pre-rendered asset-set showcase for the style picker or a review reel. |
@@ -89,7 +89,7 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-reference-qa | Comparing a 3D asset (in Blender and in game) to its reference before review. |
 | gm-release-version | Before merging a game ticket: classify the change and record its concise release note for `gm publish`. |
 | gm-build | Installing or building in the network-off sandbox. |
-| gm-import-game | Planning an external game from a GitHub URL and verifying it in a dedicated private repository. |
+| gm-import-game | Bringing an existing game into OGM: research, first playable version, then one specialist per vertical (screen, controls, menus, online, saves, speed, …). |
 | gm-verify | Checking behavior, visuals, accessibility, performance, or evidence. |
 | gm-qa | QA-ing a hosted build like a player: phone and desktop, journeys, rooms across devices, report. |
 | gm-qa-multiplayer | Playing a complete two-account match with crossed-state evidence and a side-by-side clip. |
@@ -102,7 +102,7 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-combat | Attacks, defence, enemies, damage, i-frames, attack tokens and fair difficulty. |
 | gm-progression | Waves, drafts, economy, difficulty curves, onboarding, saves and unlocks. |
 | gm-genre-platformer | Building or tuning a platformer. |
-| gm-controls | Choosing a new game's on-screen controls, screen by screen: D-pad or floating stick, which buttons, where. |
+| gm-controls | Choosing a new game's one on-screen controller layout: D-pad or floating stick, which buttons, where in the diamond. |
 | gm-input | Input actions, on-screen controls and icons, prompts, buffering, remapping, hold/tap access. |
 | gm-ui-hud | HUD, menus, prompts, banners, damage and pickup feedback on screen, readable text; owns the no-stretch image rule. |
 | gm-glass | OGM app chrome only: the web shell, app menus, editor chrome and app screens. |

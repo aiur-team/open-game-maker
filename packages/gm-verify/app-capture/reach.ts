@@ -4,20 +4,13 @@ import { loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { DesignDoc } from '@ogm/contracts/browser';
-import { errors, type CDPSession, type Page } from 'playwright';
+import type { CDPSession, Page } from 'playwright';
 import { launch } from '../src/browser';
 import { pageExceededMemory } from '../src/browser-scope';
 import { hostControl } from '../src/qa/host-control';
-import {
-  answered,
-  CELL_PX,
-  REACH_RESULT,
-  type Grid,
-  type ReachInput,
-  type ReachRun,
-  type ReachWay,
-} from '../src/qa/reach';
+import { answered, REACH_RESULT, type Grid, type ReachInput, type ReachRun, type ReachWay } from '../src/qa/reach';
 import { serveStatic } from '../src/server';
+import { FRAME, sampleGrid } from './game-grid';
 import { waitForGameShown } from './game-shown';
 import { openShell } from './open-shell';
 import { touchControl } from './playtest-controls';
@@ -50,44 +43,7 @@ const buildJson = (name: string): unknown => JSON.parse(readFileSync(resolve(pla
 const web = fileURLToPath(new URL('./web/', import.meta.url));
 const screenshotTimeout = plan.software ? 30_000 : 10_000;
 
-const FRAME = '.game-frame iframe';
-/* What the app draws over the game moves by itself (a notice leaves, a stick springs back), so it is no answer. */
-const HIDE_APP = '.ogm-glass-toast, [data-action], [data-stick], [data-ogm-stick-zone] { opacity: 0 !important; }';
-
 const PAUSED = '.platform-pause-dialog:is([aria-label="Paused"], [aria-label="Game menu"])';
-
-/** Average brightness per cell. `reader` is a page of its own, so measuring takes no time from the game. */
-async function sampleGrid(page: Page, reader: Page): Promise<Grid> {
-  const png = await page
-    .locator(FRAME)
-    .screenshot({ scale: 'css', timeout: screenshotTimeout, style: HIDE_APP })
-    .catch((error: unknown) => {
-      if (error instanceof errors.TimeoutError)
-        throw new ScreenshotTimeout(`reach: screenshot timed out after ${screenshotTimeout / 1000} seconds`);
-      throw error;
-    });
-  return reader.evaluate(
-    async ({ image, cellPx }) => {
-      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${image}`)).blob());
-      const { width, height } = bitmap;
-      const context = new OffscreenCanvas(width, height).getContext('2d') as OffscreenCanvasRenderingContext2D;
-      context.drawImage(bitmap, 0, 0);
-      const { data } = context.getImageData(0, 0, width, height);
-      const columns = Math.ceil(width / cellPx);
-      const sums = new Array<number>(columns * Math.ceil(height / cellPx)).fill(0);
-      const counts = [...sums];
-      for (let y = 0; y < height; y++)
-        for (let x = 0; x < width; x++) {
-          const cell = Math.floor(y / cellPx) * columns + Math.floor(x / cellPx);
-          const at = (y * width + x) * 4;
-          sums[cell]! += 0.2126 * data[at]! + 0.7152 * data[at + 1]! + 0.0722 * data[at + 2]!;
-          counts[cell]! += 1;
-        }
-      return sums.map((sum, cell) => sum / counts[cell]!);
-    },
-    { image: png.toString('base64'), cellPx: CELL_PX },
-  );
-}
 
 /** Taps one row of the picture, never the app's own buttons over it. An odd number, so an on-off switch stays changed. */
 async function tapRow(page: Page, fraction: number): Promise<boolean> {
@@ -128,7 +84,7 @@ class Hand {
     const grids: Grid[] = [];
     do {
       if (grids.length) await this.page.waitForTimeout(SHOT_GAP_MS);
-      grids.push(await sampleGrid(this.page, this.reader));
+      grids.push(await sampleGrid(this.page, this.reader, screenshotTimeout));
     } while (Date.now() < until);
     return grids;
   }

@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
 import { artifactShot } from './support/artifact-shot';
 import { installBuildRoutes } from './support/build-chat-fixtures';
+import { GAMES_PAGE } from './support/games-page';
 
 /*
  * #3652: a route that threw showed React Router's own page, "Unexpected Application Error!", with the stack below it.
@@ -20,7 +21,7 @@ test('an unknown address says so and leads back to Games', async ({ page }, test
 
   await deadEnd.getByRole('link', { name: 'Your games' }).click();
   // A wide window opens the first game by itself.
-  await expect(page).toHaveURL(/\/all(\?spotlight=[^&]+)?$/);
+  await expect(page).toHaveURL(GAMES_PAGE);
   await expect(page.getByText('Moonlit Door').first()).toBeVisible();
 });
 

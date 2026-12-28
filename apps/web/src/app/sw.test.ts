@@ -220,3 +220,96 @@ describe('a storage that never answers', () => {
     expect(claim).toHaveBeenCalledOnce();
   });
 });
+
+describe('a ranged read of app audio (#4524)', () => {
+  const track = `${origin}/art/music/underground.mp3`;
+  const file = Uint8Array.from({ length: 100 }, (_, index) => index);
+
+  function serving(stored: boolean) {
+    const handlers = new Map<string, (event: unknown) => void>();
+    const kept = new Map<string, Response>();
+    const put = vi.fn(
+      async (request: { url: string } | string, response: Response) =>
+        void kept.set(typeof request === 'string' ? request : request.url, response),
+    );
+    const fetched = vi.fn(async () =>
+      Object.defineProperty(
+        new Response(file.slice(0, 10), { status: 206, headers: { 'content-range': 'bytes 0-9/100' } }),
+        'type',
+        { value: 'basic' },
+      ),
+    );
+    runInNewContext(worker, {
+      URL,
+      Headers,
+      Response,
+      location: { origin },
+      setTimeout,
+      fetch: fetched,
+      caches: {
+        open: async () => ({ put, match: async () => undefined }),
+        match: async (request: { url: string } | string) => {
+          const url = typeof request === 'string' ? request : request.url;
+          if (stored && url === track)
+            return new Response(file, { headers: { 'content-type': 'audio/mpeg', 'content-length': '100' } });
+          return kept.get(url)?.clone();
+        },
+      },
+      self: { addEventListener: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler) },
+    });
+    const ask = async (range: string) => {
+      let answer!: Promise<Response>;
+      handlers.get('fetch')!({
+        request: { method: 'GET', mode: 'cors', url: track, headers: new Headers({ range }) },
+        respondWith: (response: Promise<Response>) => (answer = response),
+        waitUntil: () => undefined,
+      });
+      return answer;
+    };
+    return { ask, fetched, kept, put };
+  }
+
+  it('cuts the asked bytes from the stored file, with a length the page can read', async () => {
+    const { ask, fetched } = serving(true);
+    const part = await ask('bytes=10-19');
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe('bytes 10-19/100');
+    expect(part.headers.get('content-length')).toBe('10');
+    expect(part.headers.get('content-type')).toBe('audio/mpeg');
+    expect([...new Uint8Array(await part.arrayBuffer())]).toEqual([...file.slice(10, 20)]);
+    expect((await ask('bytes=95-')).headers.get('content-range')).toBe('bytes 95-99/100');
+    expect((await ask('bytes=-5')).headers.get('content-range')).toBe('bytes 95-99/100');
+    expect((await ask('bytes=90-500')).headers.get('content-range')).toBe('bytes 90-99/100');
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it('answers a range past the end with 416 and the size', async () => {
+    const { ask } = serving(true);
+    const refused = await ask('bytes=100-120');
+    expect(refused.status).toBe(416);
+    expect(refused.headers.get('content-range')).toBe('bytes */100');
+  });
+
+  it('reads a piece it does not hold from the network, and keeps it for the next visit and offline', async () => {
+    const { ask, fetched, kept } = serving(false);
+    const part = await ask('bytes=0-9');
+    expect(part.status).toBe(206);
+    expect(fetched).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(kept.size).toBe(1));
+    // The Cache API refuses a 206: the piece is kept as a whole response of its own, never as the file.
+    expect([...kept.keys()][0]).not.toBe(track);
+    expect([...kept.values()][0]!.status).toBe(200);
+
+    const again = await ask('bytes=0-9');
+    expect(fetched).toHaveBeenCalledOnce();
+    expect(again.status).toBe(206);
+    expect(again.headers.get('content-range')).toBe('bytes 0-9/100');
+    expect([...new Uint8Array(await again.arrayBuffer())]).toEqual([...file.slice(0, 10)]);
+  });
+
+  it('gives the whole file for a range form it does not read', async () => {
+    const whole = await serving(true).ask('bytes=0-9, 20-29');
+    expect(whole.status).toBe(200);
+    expect((await whole.arrayBuffer()).byteLength).toBe(100);
+  });
+});
