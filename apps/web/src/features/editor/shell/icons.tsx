@@ -87,6 +87,12 @@ const art = {
     </>
   ),
   select: <path d="M5 3l14 8-6 2-2 6z" />,
+  several: (
+    <>
+      <path d="M4 3l11.5 6.5-5 1.7-1.7 5z" />
+      <path d="M18 14v7M14.5 17.5h7" />
+    </>
+  ),
   hand: (
     <>
       <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12" />

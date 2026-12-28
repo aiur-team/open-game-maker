@@ -70,7 +70,7 @@ class Stage {
   saved: Step = this.steps[0]!;
   /** What a drag did to the fight, for its Undo. */
   moves = 0;
-  tool = '';
+  tool = 'Select';
   locked = false;
   /** More to press, and the switches of the fight, for a check of its own. */
   extra: Record<string, Element> = {};
@@ -217,7 +217,11 @@ function elementOf(stage: Stage, key: string): Element | undefined {
     Play: { click: () => stage.mode('play') },
     Edit: { click: () => stage.mode('edit') },
     Trash: { click: () => ([stage.hand, stage.tool] = [false, 'Trash']) },
-    Select: { click: () => (stage.tool = 'Select') },
+    /* The second press selects several, and a tap then lets go of the thing that is selected. */
+    Select: {
+      pressed: stage.tool === 'Select',
+      click: () => (stage.tool = stage.tool === 'Select' ? 'Select several' : 'Select'),
+    },
     Lock: { shown: !stage.locked, click: () => (stage.locked = true) },
     Unlock: { shown: stage.locked, click: () => (stage.locked = false) },
     Delete: { enabled: !stage.locked },

@@ -17,6 +17,9 @@ export type ViewMoves = { press(from: PagePoint): Press; pinch(first: PagePoint,
 export const DRAG_PX = { mouse: 6, touch: 12 };
 
 const pageOf = (event: PointerEvent): PagePoint => ({ x: event.clientX, y: event.clientY });
+/** Shift and Cmd add to what is selected. Ctrl is Cmd where there is none. */
+export type Adds = { shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean };
+export const addsOf = ({ shiftKey, metaKey, ctrlKey }: Adds): boolean => Boolean(shiftKey || metaKey || ctrlKey);
 export const byOf = ({ pointerType }: { pointerType: string }): By => (pointerType === 'touch' ? 'finger' : 'mouse');
 
 /* The fingers on the canvas, whichever of its elements each is on: the surface, the map or a handle. */
@@ -97,7 +100,7 @@ export function useStopped(going: RefObject<unknown>, stop: () => void): void {
  * middle button. Escape, a lost window and whatever else takes the pointer away put things back as they were. Returns
  * the element's pointer handlers.
  */
-export function usePress(begin: (at: PagePoint, by: By) => Press, view?: ViewMoves) {
+export function usePress(begin: (at: PagePoint, by: By, adds: boolean) => Press, view?: ViewMoves) {
   const fingers = useRef(new Map<number, PagePoint>());
   const going = useRef<{ press: Drag } | { pinch?: Pinch }>(undefined);
   const stop = () => {
@@ -130,7 +133,7 @@ export function usePress(begin: (at: PagePoint, by: By) => Press, view?: ViewMov
       const by = byOf(event);
       if (by === 'finger' && crowded()) return;
       const slack = DRAG_PX[mouse ? 'mouse' : 'touch'];
-      going.current = { press: followed(middle ? middle.press(at) : begin(at, by), at, slack) };
+      going.current = { press: followed(middle ? middle.press(at) : begin(at, by, addsOf(event)), at, slack) };
     },
     onPointerMove(event: PointerEvent) {
       if (!fingers.current.has(event.pointerId)) return;

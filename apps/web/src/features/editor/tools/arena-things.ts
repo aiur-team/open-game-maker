@@ -171,6 +171,8 @@ export function arenaThings(shell: EditorShell): PlacedThings {
     disabled: !arena?.available || !free,
     error: arena?.error,
     ids: layout.map(({ id }) => id),
+    all: (kind) =>
+      layout.filter(({ asset, enemy }) => kind === undefined || kind === (asset ?? enemy)).map(({ id }) => id),
     thing(id) {
       const entry = placed(id);
       if (!entry) return undefined;

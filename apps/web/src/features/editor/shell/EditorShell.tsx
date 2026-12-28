@@ -20,7 +20,14 @@ import { loadSnapPrefs, saveSnapPrefs } from '../SnapPrefs';
 import { PlayPanel } from '../play/PlayPanel';
 import { usePlayMark } from '../play/PlayAnswer';
 import { showsTests } from '../test-values';
-import { EditorShellContext, type EditorCrumb, type EditorLeaf, type EditorShell, type EditorThing } from './context';
+import {
+  EditorShellContext,
+  SEVERAL,
+  type EditorCrumb,
+  type EditorLeaf,
+  type EditorShell,
+  type EditorThing,
+} from './context';
 import { useNavState } from './nav-state';
 import { EditorHostsContext } from './panel-parts';
 import { defaultTrail, PanelContent } from './PanelContent';
@@ -165,10 +172,13 @@ export function EditorShell({
   const Properties = slot('properties');
   const properties = category && thing ? <Properties category={category} thing={thing} /> : null;
   const places = categories.some(({ canvas }) => canvas);
-  /* The boards fold the tools on an upright phone unless there are cards to place; a creator's own choice wins. */
+  /* The boards fold the tools on an upright phone unless there are cards to place; a creator's own choice wins.
+     Select stays in reach while it adds one thing after the other. */
   const toolsFolded =
     size === 'portrait' &&
-    (dragging || (nav.collapsed.tools ?? (chip?.kind !== 'assets' || settings !== undefined || thing !== undefined)));
+    (dragging ||
+      (nav.collapsed.tools ??
+        (chip?.kind !== 'assets' || settings !== undefined || (thing !== undefined && thing.id !== SEVERAL))));
   const toolsCollapsed = size === 'portrait' ? toolsFolded : (nav.collapsed.tools ?? false);
   const shows = settings ? 'settings' : thing && size !== 'desktop' ? 'properties' : chip && panelSlot(chip, controls);
   /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). */

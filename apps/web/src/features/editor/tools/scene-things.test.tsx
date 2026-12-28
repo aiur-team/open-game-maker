@@ -85,6 +85,20 @@ it('moves the selected pieces by arrow keys, a cell at a time and as one step, a
   expect(pieces()).toEqual(['crate 0,3', 'floor 1,1', 'floor 2,1']);
 });
 
+it('adds and takes away pieces, selects all of a kind, and everything but the ground', async () => {
+  await open();
+  tool('select');
+  await press([1, 1]);
+  await press([0, 3]);
+  expect(selected()).toEqual(['left', 'crate']);
+  await press([0, 3]);
+  expect(selected()).toEqual(['left']);
+  fireEvent.click(button('All 2'));
+  expect(selected()).toEqual(['left', 'right']);
+  fireEvent.keyDown(document.body, { key: 'a', metaKey: true });
+  expect(selected()).toEqual(['crate']);
+});
+
 describe('Select on an open map scene', () => {
   it('moves the piece that is dragged, as one step of the editor’s Undo', async () => {
     await open();
