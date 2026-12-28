@@ -120,6 +120,8 @@ export async function refreshReleaseData(gameId: string): Promise<void> {
   await queryClient.cancelQueries(staffGames);
   await Promise.all([
     queryClient.invalidateQueries(staffGames),
+    // The menu takes the version number from the list of games.
+    queryClient.invalidateQueries({ queryKey: ['games'] }),
     queryClient.invalidateQueries({ queryKey: releaseKeys.releases(gameId) }),
     queryClient.invalidateQueries({ queryKey: releaseKeys.published(gameId) }),
     queryClient.invalidateQueries({ queryKey: versionKeys.branches(gameId) }),

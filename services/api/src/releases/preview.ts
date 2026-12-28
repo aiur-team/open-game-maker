@@ -163,14 +163,14 @@ async function assembleChangelog(
   // After a rollback players are without the later changes again, so these are listed once more.
   const live = eq(schema.releases.id, sql`(SELECT published_release_id FROM games WHERE id = ${gameId})`);
   const released = deps.db
-    .select({ headRev: schema.overrideSnapshots.headRev })
+    .select({ headRev: schema.overrideSnapshots.headRev, buildId: schema.releases.buildId })
     .from(schema.releases)
     .innerJoin(schema.overrideSnapshots, eq(schema.overrideSnapshots.id, schema.releases.snapshotId))
     .where(and(eq(schema.releases.gameId, gameId), or(live, eq(schema.releases.kind, 'publish'))))
     .orderBy(desc(live), desc(schema.releases.seq))
     .get();
   const afterRev = released?.headRev ?? 0;
-  const edits = await editNotes(deps, runtime.source, build, afterRev);
+  const edits = await editNotes(deps, runtime.source, build, afterRev, !released || released.buildId === build.id);
   const seenSources = new Set<string>();
   const seenText = new Set<string>();
   const candidates = [
@@ -242,8 +242,26 @@ export function requireRollbackTarget(deps: AppDeps, gameId: string, releaseId: 
   return { game, target, snapshot: { ...snapshot, foldSha }, build };
 }
 
-export async function affectedSaves(runtime: ReleaseRuntime, gameId: string, build: BuildRow): Promise<number | null> {
-  return runtime.countSavesAboveSchema(gameId, build.saveSchemaVersion);
+/** The saves that load in the live version and will not in `build`: none between two versions with the same saves. */
+export async function affectedSaves(
+  deps: AppDeps,
+  runtime: ReleaseRuntime,
+  gameId: string,
+  build: BuildRow,
+): Promise<number | null> {
+  const live = deps.db
+    .select({ schema: schema.builds.saveSchemaVersion })
+    .from(schema.games)
+    .innerJoin(schema.releases, eq(schema.releases.id, schema.games.publishedReleaseId))
+    .innerJoin(schema.builds, eq(schema.builds.id, schema.releases.buildId))
+    .where(eq(schema.games.id, gameId))
+    .get();
+  if (live && live.schema <= build.saveSchemaVersion) return 0;
+  const [then, now] = await Promise.all([
+    runtime.countSavesAboveSchema(gameId, build.saveSchemaVersion),
+    live ? runtime.countSavesAboveSchema(gameId, live.schema) : 0,
+  ]);
+  return then === null || now === null ? null : then - now;
 }
 
 export async function rollbackPreview(
@@ -252,5 +270,5 @@ export async function rollbackPreview(
   input: { gameId: string; releaseId: string },
 ) {
   const { build } = requireRollbackTarget(deps, input.gameId, input.releaseId);
-  return { affectedSaves: await affectedSaves(runtime, input.gameId, build) };
+  return { affectedSaves: await affectedSaves(deps, runtime, input.gameId, build) };
 }

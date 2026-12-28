@@ -3,16 +3,24 @@ import type { ChangeNote } from '@ogm/contracts/browser';
 import { ApiError } from '../../../lib/api/client';
 import type { PublishPreview } from './api';
 
-export function changelogText(changelog: { summary: string; items: readonly ChangeNote[] }): string {
-  return [changelog.summary, ...changelog.items.map(({ text }) => text)].filter(Boolean).join('\n\n');
+type Changelog = { summary: string; items: readonly ChangeNote[] };
+
+/** Whether the summary is only the first change once more, as the server makes it. The dialog then shows it once. */
+const repeatsFirst = ({ summary, items }: Changelog) => items[0]?.text === summary;
+
+export function changelogText(changelog: Changelog): string {
+  const texts = changelog.items.map(({ text }) => text);
+  return [...(repeatsFirst(changelog) ? [] : [changelog.summary]), ...texts].filter(Boolean).join('\n\n');
 }
 
-export function changelogFromText(text: string, original: { summary: string; items: readonly ChangeNote[] }) {
+export function changelogFromText(text: string, original: Changelog) {
   if (text === changelogText(original)) return { summary: original.summary, items: [...original.items] };
   const originalItems = original.items.map(({ text: item }) => item).join('\n\n');
   if (originalItems && text.endsWith(`\n\n${originalItems}`))
     return { summary: text.slice(0, -originalItems.length - 2).trim(), items: [...original.items] };
-  const [summary = '', ...blocks] = text.trim().split(/\r?\n[ \t]*\r?\n/u);
+  const all = text.trim().split(/\r?\n[ \t]*\r?\n/u);
+  const [summary = ''] = all;
+  const blocks = repeatsFirst(original) ? all : all.slice(1);
   const texts = blocks.map((block) => block.trim().replace(/^[-•]\s*/u, '')).filter(Boolean);
   const used = new Set<number>();
   const items = texts.map((line, index) => {
@@ -50,8 +58,13 @@ export function isListOutdated(error: unknown): boolean {
 
 export function releaseErrorMessage(error: unknown, fallback = 'Release failed'): string {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : fallback;
-  if (gateReasons(error.body).includes('game changed since the build'))
+  const reasons = refusals(error.body);
+  if (reasons.includes('game changed since the build'))
     return 'The game has changed since this version was built. Your changes go live with the next one.';
+  if (reasons.length) {
+    const more = new Set(reasons).size - 1;
+    return `This version can’t go live: ${reasons[0]}${more ? `, and ${more} more` : ''}.`;
+  }
   if (error.body && typeof error.body === 'object' && 'error' in error.body) {
     const messages: Record<string, string> = {
       invalid_release_version: 'The current release version is invalid. Repair it before publishing.',
@@ -72,17 +85,16 @@ export function releaseErrorMessage(error: unknown, fallback = 'Release failed')
     if (typeof code === 'string' && messages[code]) return messages[code];
   }
   if (typeof error.body === 'string' && error.body !== '') return error.body;
-  if (error.body !== undefined) {
-    try {
-      return JSON.stringify(error.body);
-    } catch {
-      return fallback;
-    }
-  }
-  return fallback;
+  const { error: code, rule } = (error.body ?? {}) as { error?: unknown; rule?: unknown };
+  const detail = [rule, code].find((text) => typeof text === 'string');
+  return detail ? `${fallback}: ${String(detail).replaceAll('_', ' ')}.` : fallback;
 }
 
-function gateReasons(body: unknown): string[] {
-  const { verdict } = (body ?? {}) as { verdict?: { reasons?: { detail: string }[] } };
-  return verdict?.reasons?.map(({ detail }) => detail) ?? [];
+/** Why the release gate, or the check of the assets' rights, refused a version. */
+function refusals(body: unknown): string[] {
+  const { verdict, rights } = (body ?? {}) as {
+    verdict?: { reasons?: { detail: string }[] };
+    rights?: { detail: string }[];
+  };
+  return [...(verdict?.reasons ?? []), ...(Array.isArray(rights) ? rights : [])].map(({ detail }) => detail);
 }

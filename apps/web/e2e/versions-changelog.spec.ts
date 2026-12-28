@@ -146,7 +146,7 @@ test('two quick taps on Roll back only open its question', async ({ browser, bas
   const page = await context.newPage();
   await openVersions(page);
   let rolledBack = 0;
-  await page.route('**/api/v1/games/game/rollback-preview?*', (route) => route.fulfill({ json: { affectedSaves: 0 } }));
+  await page.route('**/api/v1/games/game/rollback-preview?*', (route) => route.fulfill({ json: { affectedSaves: 3 } }));
   await page.route('**/api/v1/games/game/rollback', (route) => {
     rolledBack += 1;
     return route.fulfill({ status: 500 });

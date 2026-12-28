@@ -5,6 +5,7 @@ import {
   editorItems,
   type Build,
   type ChangeNote,
+  type ControlDecl,
   type Patch,
   type Transaction,
 } from '@ogm/contracts';
@@ -13,6 +14,15 @@ import { fold, reduce } from '@ogm/design-log';
 import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import { readTransactions } from '../design/store.js';
+
+/** A value as the editor shows it, or undefined for one that has no short form, such as a map. */
+function shown({ widget }: ControlDecl, value: unknown): string | undefined {
+  if (typeof value === 'boolean') return value ? 'on' : 'off';
+  if (typeof value === 'number' && ['slider', 'count'].includes(widget.kind))
+    return String(Number(value.toPrecision(12)));
+  if (widget.kind === 'choice') return widget.options.find((option) => option.value === value)?.label;
+  return undefined;
+}
 
 /**
  * What the edits after a released revision change for players, by the names the editor shows: the labels saved with them
@@ -23,6 +33,8 @@ export async function editNotes(
   source: BaseDocSource,
   build: Pick<Build, 'id' | 'gameId' | 'branchId'>,
   releasedRev: number,
+  /** Whether players have this build, so that the old values are the ones they know. */
+  sameBuild: boolean,
 ): Promise<ChangeNote[]> {
   const { id: buildId, gameId, branchId } = build;
   const txs = readTransactions(deps.sqlite, branchId, -1, Number.MAX_SAFE_INTEGER);
@@ -48,7 +60,10 @@ export async function editNotes(
   const setting = (id: string, was: Record<string, unknown>, is: Record<string, unknown>) => {
     const control = controls.get(id);
     const [old, now] = [was, is].map((values) => (values[id] === undefined ? control?.default : values[id]));
-    return isDeepStrictEqual(old, now) ? undefined : control?.label;
+    if (!control || isDeepStrictEqual(old, now)) return undefined;
+    const [from, to] = [shown(control, old), shown(control, now)];
+    if (from === undefined || to === undefined) return control.label;
+    return `${control.label}: ${sameBuild ? `${from} → ` : ''}${to}`;
   };
   const textFor = ([root, id, , prop]: Patch['path']): string | undefined => {
     if (root === 'globals') return setting(String(id), before.globals, after.globals);
