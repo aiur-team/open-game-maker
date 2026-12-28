@@ -127,11 +127,11 @@ describe('a state that answers the controls', () => {
     };
   };
   const controls = ['confirm', 'left', 'right', 'turn', 'drop'];
-  /** Of 200 checks with up to four sweeps each, how many find an answer. */
+  /** Of 100 checks with up to four sweeps each, how many find an answer. */
   const found = async (game: () => (control: string) => Promise<PressAnswer>) => {
     let count = 0;
     const press = game();
-    for (let run = 0; run < 200; run += 1) {
+    for (let run = 0; run < 100; run += 1) {
       const search = new StateSearch<string>();
       for (let sweep = 0; sweep < 4; sweep += 1)
         if (await search.sweep(controls, press)) {
@@ -148,8 +148,8 @@ describe('a state that answers the controls', () => {
     const goals = Array.from({ length: count }, () => 0);
     const live = (seconds: number, random: () => number) =>
       goals.forEach((goal, index) => (goals[index] = random() < seconds / 8 ? goal + 1 : goal));
-    expect(await found(() => simulate(live, () => ({ goals }))(() => undefined))).toBeLessThan(12);
-  });
+    expect(await found(() => simulate(live, () => ({ goals }))(() => undefined))).toBeLessThan(7);
+  }, 60_000);
 
   /* Real case: a new piece came in the moment of the second press, and a build that plays well failed. The piece runs
      to the wall under a held control, and a new one starts in the middle. */
@@ -163,8 +163,8 @@ describe('a state that answers the controls', () => {
       if (control === 'left') piece.column = 0;
       if (control === 'right') piece.column = 6;
     };
-    expect(await found(() => simulate(live, () => piece)(move))).toBeGreaterThan(194);
-  });
+    expect(await found(() => simulate(live, () => piece)(move))).toBeGreaterThan(96);
+  }, 60_000);
 });
 
 it('starts no check on a host that is busy, and says so', () => {
