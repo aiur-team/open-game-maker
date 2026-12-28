@@ -28,7 +28,15 @@ import { exposeStandardPad } from '../src/qa/standard-pad';
 import { serveStatic } from '../src/server';
 import { sampleGrid } from './game-grid';
 import { waitForGameShown } from './game-shown';
-import { controlSet, InputHand, setOnScreen, shownControls, watchControlSet, webkitTouch } from './input-hands';
+import {
+  controlSet,
+  heardCount,
+  InputHand,
+  setOnScreen,
+  shownControls,
+  watchControlSet,
+  webkitTouch,
+} from './input-hands';
 import { openShell } from './open-shell';
 
 const LOAD_MS = 180_000;
@@ -61,6 +69,12 @@ const MOVED_SHARE = 0.05;
 const OPENS_IN = 'touch-tablet-chromium';
 /** A press on a bare point says nothing when it misses, so it is made again when nothing answers, as a player does. */
 const TRIES = 3;
+/** How long a screen a tap opened may take to close after the closing tap. */
+const CLOSE_MS = 3_000;
+/** How long play may be gone, with nothing to press, before the round counts as over. */
+const ROUND_OVER_MS = 30_000;
+/** An empty answer that took this long was a timeout, not a game that has no state yet. */
+const SILENT_MS = 5_000;
 
 const [out, planJson] = process.argv.slice(2);
 if (!out || !planJson) throw new Error('missing input check arguments');
@@ -253,10 +267,29 @@ class Player {
    */
   /** How long the game takes to answer now: a second for one picture, on a busy host. */
   #lag = 0;
+  /**
+   * Each question a game lets time out costs the whole timeout. Two in a row (asked only in play, after the game is ready,
+   * so not while it loads) mark it silent: it is not asked until it sends the app anything again.
+   */
+  #timeouts = 0;
+  #silentAt?: number;
   async #timedState(): Promise<StateSample | undefined> {
+    if (this.#silentAt !== undefined) {
+      if ((await heardCount(this.page)) === this.#silentAt) return undefined;
+      this.#silentAt = undefined;
+      this.#timeouts = 0;
+    }
     const asked = Date.now();
     const now = await this.#state();
-    this.#lag = Date.now() - asked;
+    const took = Date.now() - asked;
+    this.#timeouts = !now && took >= SILENT_MS ? this.#timeouts + 1 : 0;
+    if (this.#timeouts >= 2) {
+      this.#silentAt = await heardCount(this.page);
+      console.error(
+        `${this.item.id}: the game gave no state twice in ${Math.round(took / 1000)} s; asked again once it speaks`,
+      );
+    }
+    this.#lag = took;
     return now;
   }
 
@@ -275,9 +308,39 @@ class Player {
     return after && pressAnswer(idle, after);
   }
 
+  /**
+   * After a tap: whether it opened a screen out of play. The hand closes it again with the app's buttons, as a player
+   * would, and the control proves nothing. A close the game draws on its canvas has no name the hand can find, so a
+   * screen it cannot close is no proof either way.
+   */
+  async #leftPlay(name: string): Promise<boolean> {
+    if (this.item.way !== 'touch') return false;
+    const set = await controlSet(this.page);
+    if (isPlay(set, this.#titleSet)) return false;
+    console.error(`${this.item.id}: "${name}" opened the "${set}" screen`);
+    for (const close of this.hand.closers(name)) {
+      if (!(await close())) continue;
+      for (const end = Date.now() + CLOSE_MS; Date.now() < end; await this.page.waitForTimeout(250))
+        if (isPlay(await controlSet(this.page), this.#titleSet)) return true;
+    }
+    throw new Error(
+      `a tap on "${name}" opened the "${set}" screen and no button of the app closes it; a close drawn by the game needs a person`,
+    );
+  }
+
   /** Tries the controls until presses have changed the picture, for good and more than waiting does. */
   async play(): Promise<string> {
-    const tries = this.hand.tries();
+    const left = new Set<string>();
+    const tries = this.hand.tries().map(({ name, press }) => ({
+      name,
+      press: async (atLeast?: number) => {
+        if (left.has(name) || !(await press(atLeast))) return false;
+        if (!(await this.#leftPlay(name))) return true;
+        left.add(name);
+        return false;
+      },
+    }));
+    let outOfPlay = 0;
     const counted: string[] = [];
     const search = new StateSearch<(typeof tries)[number]>();
     let pressed = 0;
@@ -300,7 +363,12 @@ class Player {
         if (counted.length === PRESSES) return [...new Set(counted)].join(' and ');
         if (over()) break;
       }
-      if (pressed === before) await this.page.waitForTimeout(1_000);
+      if (pressed === before) {
+        /* Nothing to press and no play on the screen: the round is over, and waiting out the longest time shows no more. */
+        outOfPlay = isPlay(await controlSet(this.page), this.#titleSet) ? 0 : outOfPlay || Date.now();
+        if (outOfPlay && Date.now() - outOfPlay >= ROUND_OVER_MS) break;
+        await this.page.waitForTimeout(1_000);
+      }
     }
     /* A slow host presses too rarely to say that nothing works, and a round can be over first. Neither is the game's
        fault, and neither is a proof: once more. */
@@ -372,7 +440,11 @@ async function playCase(item: InputCase, server: { url: string }, plan: InputPla
     await player.reachesPlay();
     if (item.way === 'touch') said.push(`controls: ${await player.controlsShown()}`);
     /* A mouse only has to start the game: whoever has one also has the keys, which are played on their own. */
-    if (item.way !== 'mouse') said.push(`${await player.play()} changed the game`);
+    if (item.way !== 'mouse') {
+      said.push(`${await player.play()} changed the game`);
+      const skipped = player.hand.skipped();
+      if (skipped.length) said.push(`not tried, as they leave play: ${skipped.join(', ')}`);
+    }
     await player.still('played');
     await context.close();
     if (took > STARTED_MS) {

@@ -44,9 +44,9 @@ export function webkitTouch(page: Page): Touch {
   };
 }
 
-/** Runs in the app before its scripts: keeps the name of the control set the game last asked for. */
+/** Runs in the app before its scripts: keeps the name of the control set the game last asked for, and counts its messages. */
 export function watchControlSet(): void {
-  const page = window as unknown as { __qaControlSet?: string };
+  const page = window as unknown as { __qaControlSet?: string; __qaHeard?: number };
   const onmessage = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage')!;
   Object.defineProperty(MessagePort.prototype, 'onmessage', {
     ...onmessage,
@@ -55,6 +55,7 @@ export function watchControlSet(): void {
         this,
         handler &&
           function (this: MessagePort, event: MessageEvent) {
+            page.__qaHeard = (page.__qaHeard ?? 0) + 1;
             try {
               const message = (typeof event.data === 'string' ? JSON.parse(event.data) : event.data) as {
                 t?: string;
@@ -76,6 +77,10 @@ export const controlSet = (page: Page): Promise<string> =>
   page.evaluate(() => (window as unknown as { __qaControlSet?: string }).__qaControlSet ?? 'gameplay');
 
 const CONTROLS = 'button[data-action]:visible, [data-stick]:visible, [data-ogm-stick-zone]:visible';
+
+/** How many messages the game has sent the app so far. */
+export const heardCount = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as { __qaHeard?: number }).__qaHeard ?? 0);
 
 /** What the app draws for a thumb right now, by the names of the manifest. */
 export async function shownControls(page: Page): Promise<string[]> {
@@ -113,6 +118,9 @@ const PAD_AXES: Record<string, number[]> = {
   'stick up': [0, -1],
 };
 const PAD_TRIES: HostButton[] = ['south', 'right', 'down', 'left', 'up', 'west', 'north', 'r1', 'r2', 'l1', 'l2'];
+
+/** Going back or opening a menu or a bag leaves play, so it proves no control. */
+const LEAVES_PLAY = /^(back|cancel|menu|pause|quit|exit|bag|inventory|items|map)\b/iu;
 
 /** One player, who has only this way of playing. */
 export class InputHand {
@@ -274,6 +282,27 @@ export class InputHand {
       throw new Error('its on-screen button is covered or off');
   }
 
+  /** The controls of play the hand leaves alone, by name: none of them was tried, so none of their screens was. */
+  skipped(): string[] {
+    if (this.way === 'controller') return [];
+    const names =
+      this.way === 'touch'
+        ? touchInputs(Object.values(this.plan.sets)).map(({ name }) => name)
+        : keyboardInputs(Object.keys(this.plan.bindings).length ? this.plan.bindings : USUAL_KEYS).map(
+            ({ name }) => name,
+          );
+    return [...new Set(names.filter((name) => LEAVES_PLAY.test(name)))];
+  }
+
+  /** Taps that may close what a tap opened: an on-screen way back, or the same button again. */
+  closers(opened: string): (() => Promise<boolean>)[] {
+    return [...new Set(['back', 'cancel', 'close', opened])].map((action) => async () => {
+      const button = this.page.locator(`button[data-action=${JSON.stringify(action)}]:visible`);
+      if (!(await button.count())) return false;
+      return (await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)) !== null;
+    });
+  }
+
   /** The controls to try in play, one after the other; each says whether it was there to press. */
   /** A press takes at least as long as it is given. */
   tries(): { name: string; press: (atLeast?: number) => Promise<boolean> }[] {
@@ -293,9 +322,8 @@ export class InputHand {
       this.way === 'touch'
         ? touchInputs(Object.values(this.plan.sets)).filter(({ move }) => move.kind !== 'tap')
         : keyboardInputs(Object.keys(this.plan.bindings).length ? this.plan.bindings : USUAL_KEYS);
-    /* Going back or opening a menu leaves play, so it proves no control. */
     return inputs
-      .filter(({ name }) => !/^(back|cancel|menu|pause|quit|exit)\b/iu.test(name))
+      .filter(({ name }) => !LEAVES_PLAY.test(name))
       .map(({ name, move }) => ({
         name,
         press: async (atLeast?: number) => {
