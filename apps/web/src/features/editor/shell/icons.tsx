@@ -72,6 +72,13 @@ const art = {
   games: <path d="M15 5l-7 7 7 7" />,
   play: <path d="M8 5.5v13l11-6.5z" />,
   pause: <path d="M8 5v14M16 5v14" />,
+  again: (
+    <>
+      <path d="M4 12a8 8 0 1 1 2.3 5.7" />
+      <path d="M4 20v-5h5" />
+    </>
+  ),
+  close: <path d="M6 6l12 12M18 6L6 18" />,
   step: <path d="M6 5.5v13l9-6.5zM18.5 5.5v13" />,
   'edit-mode': <path d="M4 20h4L19 9l-4-4L4 16z" />,
   undo: (
@@ -87,6 +94,12 @@ const art = {
     </>
   ),
   select: <path d="M5 3l14 8-6 2-2 6z" />,
+  several: (
+    <>
+      <path d="M4 3l11.5 6.5-5 1.7-1.7 5z" />
+      <path d="M18 14v7M14.5 17.5h7" />
+    </>
+  ),
   hand: (
     <>
       <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12" />

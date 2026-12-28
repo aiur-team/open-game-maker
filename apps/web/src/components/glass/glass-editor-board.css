@@ -273,6 +273,11 @@
   color: var(--dark);
   box-shadow: var(--editor-art-7);
 }
+/* Folded while each tap adds or takes away (prototypes/ui/editor-select-many, "folded"). */
+.ev .orb.adding {
+  color: var(--dark);
+  background: var(--gloss), var(--ink);
+}
 .ev .tools .navx {
   width: 42px;
   height: 36px;

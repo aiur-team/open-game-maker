@@ -31,6 +31,9 @@ let held: HeldThing | undefined;
 const heldStates: string[] = [];
 const draws = (window as { __drawsHeld?: boolean }).__drawsHeld === true;
 
+/* A build that can go back to a moment, and starts at others, only where a spec asks for it. */
+const rewinds = (window as { __rewinds?: boolean }).__rewinds === true;
+
 const { module } = createCounterGame();
 const manifest = await (await fetch('./manifest.json')).json();
 const game: GameModule<Design, CounterSave> = {
@@ -38,6 +41,9 @@ const game: GameModule<Design, CounterSave> = {
   manifest,
   designSchema: DesignDocSchema.partial(),
   controls: manifest.controls,
+  ...(rewinds && {
+    scenarios: { 'boss-floor': () => ({ saveSchemaVersion: 1, data: { counter: 5_000, entities: {}, players: [] } }) },
+  }),
   async mount(host, _design, save) {
     const instance: GameInstance<never, CounterSave> = await module.mount(host, { speed: 1, entities: {} }, save);
     const drawsHeld = {
@@ -49,6 +55,7 @@ const game: GameModule<Design, CounterSave> = {
       },
     };
     return Object.assign(instance, draws ? drawsHeld : {}, {
+      rewinds,
       applyDesign({ entities = {}, globals: values = {} }: Design) {
         globals = values;
         level = Object.values(entities).map(({ prefab }) => prefab);

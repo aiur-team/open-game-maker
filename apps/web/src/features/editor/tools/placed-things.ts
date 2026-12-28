@@ -42,7 +42,12 @@ export type PlacedThing = {
 };
 
 /** What a thing holds beside its place. */
-export type Own = { facing?: number | string; thing?: ThingChange; data?: Record<string, unknown> };
+export type Own = { facing?: number | string; thing?: ThingChange; data?: Data | ((now: Data) => Data) };
+type Data = Record<string, unknown>;
+
+/** What a thing has in its fields after a change, which can be another for each. */
+export const dataAfter = (data: NonNullable<Own['data']>, now: unknown): Data =>
+  typeof data === 'function' ? data(isRecord(now) ? now : {}) : data;
 
 /** Something in the creator's hand. */
 export type Held<Change> = {
@@ -60,6 +65,8 @@ export type PlacedThings = {
   error?: string;
   /** What to follow on the canvas. */
   ids: readonly string[];
+  /** Every thing there is, or every one of a kind. A scene leaves its ground out unless it is asked for. */
+  all(kind?: string): readonly string[];
   thing(id: string | undefined): PlacedThing | undefined;
   remove(ids: readonly string[]): void;
   /** Take things in hand at a page point, the first of them by the finger. They move by page pixels. */
@@ -74,7 +81,7 @@ export type PlacedThings = {
   /** Copies things beside themselves, as one step, and selects the copies. */
   copy(ids: readonly string[]): void;
   /** Shows a change in the running game before it is saved. */
-  preview?(id: string, change: Own): Pick<EditorIntent, 'doc' | 'patches'>;
+  preview?(ids: readonly string[], change: Own): Pick<EditorIntent, 'doc' | 'patches'>;
 };
 
 /** The things with what is selected of them. */
@@ -94,6 +101,7 @@ const NOTHING_HELD = { to: () => {}, drop: () => {}, cancel: () => {} };
 const NOTHING: PlacedThings = {
   disabled: true,
   ids: [],
+  all: () => [],
   thing: () => undefined,
   remove: () => {},
   move: () => NOTHING_HELD,
@@ -103,6 +111,13 @@ const NOTHING: PlacedThings = {
   set: () => {},
   copy: () => {},
 };
+
+/** Everything of the kind that is selected, if that is one. */
+export function alike({ all, selection, thing }: CanvasThings): readonly string[] {
+  const kinds = new Set(selection.map((id) => thing(id)?.kind));
+  const [kind] = kinds;
+  return kinds.size === 1 && kind !== undefined ? all(kind) : [];
+}
 
 /** Selects things, here and in the running game. */
 export function useSelect() {

@@ -7,7 +7,7 @@ import { availableParallelism, loadavg } from 'node:os';
 import { gameInputSchema, gameStartSchema } from '@ogm/contracts/game';
 import { HOST_BUTTONS, type HostButton } from '@ogm/contracts/input';
 
-export const INPUT_CHECK_VERSION = 1;
+export const INPUT_CHECK_VERSION = 2;
 
 /** Above this load per core a check tells more about the host than about the game, and slows what else runs there. */
 const BUSY_PER_CORE = 1.5;
@@ -72,6 +72,8 @@ export type InputPlan = {
   keys: string[];
   pad: string[];
   sets: ControlSets;
+  /** The game plays with the mouse itself, so the app never shows its on-screen controls to one (`takesMouse` in the host). */
+  ownMouse: boolean;
   bindings: Record<string, string>;
   /** Action, and the on-screen action that does the same. For the report, since only a person can judge them. */
   shortcuts: [string, string][];
@@ -112,13 +114,25 @@ type LooseManifest = {
 /** Reads a built `manifest.json`. Whatever it leaves out is a problem, never a check that is skipped. */
 export function planInputCheck(manifest: LooseManifest): InputPlan {
   const problems: string[] = [];
-  const plan: InputPlan = { problems, then: [], keys: [], pad: [], sets: {}, bindings: {}, shortcuts: [], text: [] };
+  const plan: InputPlan = {
+    problems,
+    then: [],
+    keys: [],
+    pad: [],
+    sets: {},
+    ownMouse: false,
+    bindings: {},
+    shortcuts: [],
+    text: [],
+  };
   readStart(manifest, plan);
 
   const inputs = gameInputSchema.safeParse(manifest.inputs);
   if (!inputs.success) problems.push('inputs: not valid; run gm check controls');
   const { actions = {}, controls = {}, shortcuts = {} } = inputs.data ?? {};
   plan.sets = controls;
+  plan.ownMouse =
+    inputs.data?.mouse === 'game' || Object.values(controls).some((set) => 'kind' in set && set.kind === 'pointer');
   if (!controls.gameplay) problems.push('inputs.controls has no gameplay set');
   if (!Object.values(controls).some((set) => set.stick || set.secondStick || set.buttons.length))
     problems.push('inputs.controls draws no on-screen control');

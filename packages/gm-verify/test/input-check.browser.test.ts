@@ -6,11 +6,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { webkit } from 'playwright';
-import { afterAll, expect, it } from 'vitest';
+import { afterAll, expect, it as inTurn } from 'vitest';
 
 import { INPUT_CASES, INPUT_CHECK_RESULT, inputVerdict, type InputResult } from '../src/qa/input-check.js';
 import { loadedBridgeFixture } from './bridge-fixture.js';
 
+/** Three at a time (`maxConcurrency`): a check mostly waits and watches. */
+const it = inTurn.concurrent;
 const exec = promisify(execFile);
 const fixture = fileURLToPath(new URL('../../../apps/web/e2e/fixtures/bridge-game/', import.meta.url));
 const runner = fileURLToPath(new URL('../dist/app-capture/input-check.js', import.meta.url));
@@ -25,30 +27,65 @@ const playable = INPUT_CASES.filter(({ browser }) => browser === 'chromium' || h
  * - `hangs` stops answering when it is asked for its button a second time, which is when that is being pressed.
  * - `menu` goes from New Game to a choice, whose highlight moves like a hero.
  * - `covered` shows the controls of play on its title, and its stick takes the taps on New Game.
+ * - `thumbs` takes the on-screen controls from a finger only: once it saw a mouse, a held stick does nothing.
+ * - `own` says that it plays with the mouse itself: a press in its picture walks.
+ * - `own-deaf` says the same and only draws a pointer where the mouse is.
+ * - `faint` has a title that looks almost like play, as on a phone where the button covers little of the picture.
+ * - `letters`: Confirm asks for a name in the app's own text box, and nothing else answers in play.
+ * - `paused`: a key opens the game's pause menu, whose highlight moves, and nothing else answers in play.
+ * - `mortal`: the hero dies four seconds after the start and the title is back. `mortal-deaf` also ignores its controls.
  * - `trap`: in play, Confirm opens a screen without the app's buttons, which only its own drawing would close.
  * - `lost` drops the app's copy of a controller press when its own frame reads no controller (the SDK did, until #4193).
  */
-type Fault = 'deaf' | 'menu' | 'covered' | 'hangs' | 'trap' | 'lost' | undefined;
+type Fault =
+  | 'deaf'
+  | 'menu'
+  | 'covered'
+  | 'hangs'
+  | 'trap'
+  | 'thumbs'
+  | 'own'
+  | 'own-deaf'
+  | 'faint'
+  | 'letters'
+  | 'paused'
+  | 'mortal'
+  | 'mortal-deaf'
+  | 'lost'
+  | undefined;
+/** In play these ignore every control but the one their name tells of. */
+const DEAF: Fault[] = ['trap', 'letters', 'paused', 'mortal-deaf'];
 const script = (fault: Fault) => `
 const root = document.getElementById('canvas');
 root.textContent = '';
 const canvas = root.appendChild(document.createElement('canvas'));
 const context = canvas.getContext('2d');
 let playing = false;
+let mouse = { x: 0, y: 0 };
+let clicked = false;
+let paused = false;
+addEventListener('pointermove', ({ clientX: x, clientY: y }) => { mouse = { x, y }; if (${fault === 'own-deaf'}) draw(); });
+addEventListener('pointerdown', ({ pointerType }) => {
+  clicked ||= pointerType === 'mouse';
+  if (${fault === 'own'} && playing) walk();
+});
 let hero = 0;
 const area = () => ({ x: innerWidth * 0.1, y: innerHeight * 0.6, width: innerWidth * 0.3, height: 60 });
 const draw = () => {
   canvas.width = innerWidth;
   canvas.height = innerHeight;
-  context.fillStyle = playing ? '#3c7a3c' : '#101830';
+  context.fillStyle = paused ? '#7a3c3c' : playing || ${fault === 'faint'} ? '#3c7a3c' : '#101830';
   context.fillRect(0, 0, innerWidth, innerHeight);
   context.fillStyle = '#fff';
   const { x, y, width, height } = area();
   if (playing) context.fillRect(innerWidth * 0.2 + hero, innerHeight * 0.4, 60, 60);
   else context.fillRect(x, y, width, height);
+  if (${fault === 'own-deaf'}) context.fillRect(mouse.x - 40, mouse.y - 40, 80, 80);
 };
 const controls = (layout) => send('host.controls', { layout });
-const start = () => { playing = true; controls('${fault === 'menu' ? 'menu' : 'gameplay'}'); draw(); };
+const start = () => { playing = true; controls('${fault === 'menu' ? 'menu' : 'gameplay'}'); draw();
+  if (${fault?.startsWith('mortal') ?? false}) setTimeout(() => { playing = false; controls('none'); draw(); }, 4_000);
+};
 const walk = () => { hero = (hero + 90) % 180; draw(); };
 let asked = 0;
 window.__gmHitAreas = {
@@ -66,7 +103,8 @@ const opened = setInterval(() => {
 }, 50);
 addEventListener('keydown', ({ code }) => {
   if (!playing && code === 'Enter') start();
-  else if (playing && code === 'ArrowRight') walk();
+  else if (${fault === 'paused'} && playing && code === 'KeyP') { paused = !paused; controls(paused ? 'menu' : 'gameplay'); draw(); }
+  else if (playing && code === 'ArrowRight' && (paused || ${!DEAF.includes(fault)})) walk();
 });
 ${
   fault === 'deaf'
@@ -78,6 +116,7 @@ ${
 }
 let read = 0;
 let held = false;
+let confirmed = false;
 setInterval(() => {
   for (const { t, payload, id } of fixture.messages.slice(read)) {
     /* The check asks for the game's state first. A published game refuses at once; an imported engine never answers and
@@ -89,8 +128,11 @@ setInterval(() => {
     const pushed = Math.abs(actions.move?.x ?? 0) > 0.3;
     if (!playing && actions.confirm === true && payload.source !== 'touch') start();
     else if (${fault === 'trap'} && playing && actions.confirm === true) controls('none');
-    else if (${fault !== 'trap'} && playing && pushed && !held) walk();
+    else if (${fault === 'letters'} && playing && actions.confirm === true && !confirmed)
+      send('host.textEntry.open', { kind: 'name', maxLength: 8 });
+    else if (${!DEAF.includes(fault)} && playing && pushed && !held && !(${fault === 'thumbs'} && clicked)) walk();
     if ('move' in actions) held = pushed;
+    if ('confirm' in actions) confirmed = actions.confirm === true;
   }
   read = fixture.messages.length;
 }, 30);
@@ -109,8 +151,9 @@ function makeGame(name: string, fault: Fault): string {
     JSON.stringify({
       ...manifest,
       start: { tap: 'hit:start' },
-      controlBindings: { Enter: 'confirm', ArrowRight: 'move.right' },
+      controlBindings: { Enter: 'confirm', ArrowRight: 'move.right', ...(fault === 'paused' ? { KeyP: 'look' } : {}) },
       inputs: {
+        ...(fault?.startsWith('own') ? { mouse: 'game' } : {}),
         actions: { move: 'stick', confirm: 'button' },
         controls: { gameplay: { layout: 'stick', stick: 'move', buttons: [confirm] } },
       },
@@ -156,11 +199,45 @@ it('fails a game whose New Game button takes no tap and no click', async () => {
   expect(inputVerdict(results)).toBe('fail');
 }, 1_500_000);
 
+/* Whoever has a mouse can hold the on-screen stick with it, and one that starts the game may still do nothing there. */
+it.each<[Fault, InputResult['verdict'], string]>([
+  ['thumbs', 'fail', 'presses changed nothing'],
+  ['own', 'pass', 'of the picture changed the game'],
+  ['own-deaf', 'fail', 'presses changed nothing'],
+])(
+  'holds the mouse in play: a game with the fault "%s" is a %s',
+  async (fault, verdict, reason) => {
+    const results = await check(`mouse-${fault}`, fault, ['mouse']);
+    expect(results.at(-1)).toMatchObject({ verdict, reason: expect.stringContaining(reason) });
+  },
+  600_000,
+);
+
+/* Each was judged the other way round: by chance, for letters in the app, for a menu, or for a hero who was gone. */
+it.each<[Fault, string, InputResult['verdict'], string]>([
+  ['faint', 'touch-tablet-chromium', 'pass', 'changed the game'],
+  ['letters', 'controller', 'fail', 'presses changed nothing'],
+  ['paused', 'keyboard', 'fail', 'presses changed nothing'],
+  ['mortal', 'touch-tablet-chromium', 'pass', 'changed the game'],
+  ['mortal-deaf', 'keyboard', 'fail', 'presses changed nothing'],
+  ['mortal-deaf', 'touch-tablet-chromium', 'fail', 'presses changed nothing'],
+])(
+  'counts only real play: the game "%s" with %s is a %s',
+  async (fault, way, verdict, reason) => {
+    const results = await check(`${fault}-${way}`, fault, [way]);
+    expect(results.at(-1)).toMatchObject({ verdict, reason: expect.stringContaining(reason) });
+  },
+  900_000,
+);
+
 /* New Game answered, and the next menu's highlight moved: that alone once passed for a game that can be played. */
 it('does not take the menu after New Game for play', async () => {
   const results = await check('menu', 'menu', ['touch-tablet-chromium', 'keyboard']);
   for (const result of results.slice(1))
-    expect(result).toMatchObject({ verdict: 'fail', reason: expect.stringContaining('"menu" controls, not in play') });
+    expect(result).toMatchObject({
+      verdict: 'fail',
+      reason: expect.stringContaining('"menu" controls, not in play'),
+    });
 }, 600_000);
 
 /* Chrome shows the controller to the game's frame too, so a game that needs it there passed; Safari and others hide it. */

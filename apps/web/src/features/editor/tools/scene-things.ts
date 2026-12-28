@@ -22,6 +22,10 @@ function meant(categories: readonly EditorCategory[], boxed: readonly SceneDrawP
   return (standing.length ? standing : raised.length ? raised : boxed).map(({ unit }) => unit);
 }
 
+/** What a piece is one of: the card it was placed from, or its picture. */
+const kindOf = ({ asset, props }: NonNullable<ReturnType<typeof tileAt>>) =>
+  typeof props?.item === 'string' ? props.item : asset;
+
 /**
  * The pieces of the open map scene, by their scene units. The map knows them itself: it draws what is in hand where it
  * would be, and marks the selected ones. A piece that cannot go somewhere stays where it last could.
@@ -43,6 +47,11 @@ export function useScenePieces(): CanvasThings | undefined {
       selectPieces(refsOf(units));
       if (units.length) editorSfx('pickup');
     },
+    all(kind) {
+      const { pieces } = map.drawn();
+      if (kind === undefined) return meant(categories, pieces);
+      return pieces.map(({ unit }) => unit).filter((unit) => kindOf(tileAt(doc, pieceOf(doc, unit)!)!) === kind);
+    },
     thing(unit) {
       const ref = pieceOf(doc, unit);
       const piece = ref && tileAt(doc, ref);
@@ -55,7 +64,7 @@ export function useScenePieces(): CanvasThings | undefined {
       const { x, y } = parseCell(ref.cell);
       return {
         ...{ id: unit, label: own ?? card?.label ?? assetName(asset), asset, moves: true, turns: ways.length > 1 },
-        ...{ kind: typeof item === 'string' ? item : asset, thing: thingOf(piece) },
+        ...{ kind: kindOf(piece), thing: thingOf(piece) },
         chip: chipOf(shell, (entry) => (own === undefined ? entry.asset === asset : entry.id === item)),
         data: isRecord(props.data) ? props.data : {},
         spot: { position: [x, y, 0], ground: [0, 1], step: 1 },

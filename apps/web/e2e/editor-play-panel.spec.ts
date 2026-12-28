@@ -58,7 +58,7 @@ for (const [held, viewport] of [
     await expect(panel, 'folded until it is opened').toHaveCount(0);
     await button(page, 'Play settings').click();
     await expect(panel.getByRole('slider')).toHaveCount(1);
-    await expect(panel.getByRole('button')).toHaveText(['', '', '¼', '½', '1', 'Spawn', 'Clear all']);
+    await expect(panel.getByRole('button')).toHaveText(['', '', '¼', '½', '1', '', 'Spawn', 'Clear all']);
     const { run } = await arenaGame(page);
     const track = panel.getByRole('slider', { name: 'Hearts' });
     const at = await middle(track);

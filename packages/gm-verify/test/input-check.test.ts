@@ -104,6 +104,16 @@ describe('what a manifest has to say', () => {
     expect(planInputCheck({ ...good, controlBindings: undefined }).problems).toEqual(['controlBindings names no key']);
   });
 
+  it('knows a game that takes the mouse itself, as the app does', () => {
+    const inputs = (more: object) => ({ ...good, inputs: { ...good.inputs, ...more } });
+    const pointer = { position: 'aim', primary: 'confirm', secondary: 'back', drag: 'drag', zoom: 'zoom' };
+    const map = { layout: 'tap', kind: 'pointer', buttons: [], pointer };
+    expect(planInputCheck(good).ownMouse).toBe(false);
+    expect(planInputCheck(inputs({ mouse: 'game' })).ownMouse).toBe(true);
+    const actions = { ...good.inputs.actions, aim: 'stick', back: 'button', drag: 'button', zoom: 'axis' };
+    expect(planInputCheck(inputs({ actions, controls: { ...good.inputs.controls, map } })).ownMouse).toBe(true);
+  });
+
   it('starts without a pointer by confirming each step, or as declared', () => {
     const plan = planInputCheck({ ...good, start: { tap: 'New Game>type:Ann>host:done', pad: 'down>south' } });
     expect(blindSteps(plan, 'keyboard')).toEqual(['Enter', 'type:Ann', 'Enter']);

@@ -17,6 +17,7 @@ import {
   around,
   cardLabel,
   chipOf,
+  dataAfter,
   isRecord,
   isTaken,
   movedBy,
@@ -176,7 +177,12 @@ function made(doc: DesignDoc, id: string, { facing, thing, data }: Own, name: st
   }
   const done = thing && 'locked' in thing ? (thing.locked ? 'Locked' : 'Unlocked') : 'Changed';
   const own = thing && ((withThing(entity, thing).props.thing ?? {}) as Record<string, unknown>);
-  return updateThingIntent(doc, id, { ...(own && { thing: own }), ...(data && { data }) }, `${done} ${name}`);
+  return updateThingIntent(
+    doc,
+    id,
+    { ...(own && { thing: own }), ...(data && { data: dataAfter(data, entity.props.data) }) },
+    `${done} ${name}`,
+  );
 }
 
 /** Offers the poses beside these things where the game takes copies of them, the nearest first, until one is taken. */
@@ -235,7 +241,10 @@ function levelChanges(
       const changed = chain(designOf(shell), ids, (now, id) => made(now, id, change, nameOf(id)));
       if (changed.length) void save(shell, changed, changed[0]!.label);
     },
-    preview: (id, change) => made(session.doc, id, change, nameOf(id)),
+    preview(ids, change) {
+      const changed = chain(session.doc, ids, (now, id) => made(now, id, change, nameOf(id)));
+      return { doc: changed.at(-1)?.doc ?? session.doc, patches: changed.flatMap(({ patches }) => patches) };
+    },
     copy(ids) {
       const things = ids.flatMap((id) => designOf(shell).entities[id] ?? []);
       const label = `Copied ${things[0] && labelOf(shell, things[0].prefab)}`;
@@ -286,18 +295,21 @@ export function levelThings(shell: EditorShell): PlacedThings {
       turns: scenery || gizmos.includes('rotateYaw'),
     };
   };
-  const ground: readonly Axis[] = manifest.dimension === '2d' ? [0, 1] : [0, 2];
-  const upward: Axis = manifest.dimension === '2d' ? 2 : 1;
+  const [upward, ground]: [Axis, readonly Axis[]] = manifest.dimension === '2d' ? [2, [0, 1]] : [1, [0, 2]];
+  const isHandled = (entity: Entity) => Object.values(handles(entity)).some(Boolean);
+  const idsOf = (is: (entity: Entity) => boolean) =>
+    Object.values(entities)
+      .filter(is)
+      .map(({ id }) => id);
   const canHold = (id: string) => entities[id] !== undefined && handles(entities[id]).moves;
   return {
     disabled: isLocked(session),
     error: session.error,
     ids: [
       ...session.selection.filter((id) => entities[id]),
-      ...Object.values(entities)
-        .filter((entity) => !session.selection.includes(entity.id) && Object.values(handles(entity)).some(Boolean))
-        .map(({ id }) => id),
+      ...idsOf(isHandled).filter((id) => !session.selection.includes(id)),
     ].slice(0, FOLLOWED),
+    all: (kind) => idsOf(kind === undefined ? isHandled : ({ prefab }) => prefab === kind),
     thing(id) {
       const entity = id === undefined ? undefined : entities[id];
       if (!entity) return undefined;

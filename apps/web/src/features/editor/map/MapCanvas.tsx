@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { SceneDoc } from '@ogm/contracts/browser';
 
 import { sceneImageUrl } from '../scene-media';
-import { byOf, type By } from '../tools/press';
+import { addsOf, byOf, type Adds, type By } from '../tools/press';
 import { parseCell, tileLayersFrontToBack, unitOf, type Cell, type TileRef } from './edit';
 import { afterLift, pinchOf, tapSlack, type Gesture, type PressResult } from './gesture';
 import { drawGround } from './ground';
@@ -11,7 +11,7 @@ import { openingView, type Inset } from './opening-view';
 import { cellCorners, type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
 import { spriteBounds, spritePixelAt } from './sprite-geometry';
 import { createModelPreviewCache } from './model-preview-cache';
-export type MapPointer = { point: Point; cell?: Cell; pick?: TileRef; by?: By };
+export type MapPointer = { point: Point; cell?: Cell; pick?: TileRef; by?: By; adds?: boolean };
 export type { PressResult };
 const NONE: readonly TileRef[] = [];
 
@@ -266,11 +266,11 @@ export function MapCanvas({
     }
   });
 
-  const pointer = (event: { clientX: number; clientY: number; pointerType: string }): MapPointer | undefined => {
+  const pointer = (event: Adds & Pick<PointerEvent, 'clientX' | 'clientY' | 'pointerType'>): MapPointer | undefined => {
     if (!canvas.current || !view) return undefined;
     const point = mapPoint(canvas.current, view, { x: event.clientX, y: event.clientY });
     const cell = pack.cellAt(doc, point);
-    return { point, by: byOf(event), ...(cell ? { cell } : {}), ...pick(point, cell) };
+    return { point, by: byOf(event), adds: addsOf(event), ...(cell ? { cell } : {}), ...pick(point, cell) };
   };
 
   /** The piece drawn on top under a point: tall pieces by their pixels, then the top tile in the cell. */

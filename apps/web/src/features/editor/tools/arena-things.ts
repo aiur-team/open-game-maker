@@ -9,6 +9,7 @@ import {
   around,
   cardLabel,
   chipOf,
+  dataAfter,
   isRecord,
   isTaken,
   movedBy,
@@ -171,6 +172,8 @@ export function arenaThings(shell: EditorShell): PlacedThings {
     disabled: !arena?.available || !free,
     error: arena?.error,
     ids: layout.map(({ id }) => id),
+    all: (kind) =>
+      layout.filter(({ asset, enemy }) => kind === undefined || kind === (asset ?? enemy)).map(({ id }) => id),
     thing(id) {
       const entry = placed(id);
       if (!entry) return undefined;
@@ -207,7 +210,7 @@ export function arenaThings(shell: EditorShell): PlacedThings {
       void change(ids, (entry) => ({
         ...(thing ? withThing(entry, thing) : entry),
         ...(facing === undefined ? {} : { rotationY: Number(facing) }),
-        ...(data && { data }),
+        ...(data && { data: dataAfter(data, entry.data) }),
       })),
     copy: (ids) =>
       void copyBeside(

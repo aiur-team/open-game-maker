@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 import type { EditorField, Entity } from '@ogm/contracts/browser';
 import { canonical } from '@ogm/design-log/browser';
 
@@ -7,15 +5,19 @@ import { GlassDevControl, GlassSegmented, GlassSlider } from '../../../component
 import { EditorFields, fieldDefaults } from '../fields/EditorFields';
 import { controlContext } from '../Inspector';
 import { ButtonRow, PanelButton } from '../settings/ButtonRow';
+import { Action } from './Action';
+import { OneOrAll, useOneOrAll } from './OneOrAll';
 import { hasInput } from '../settings/control-inputs';
 import { keepInputKeys } from '../settings/keys';
 import { SettingRow } from '../settings/SettingRow';
 import { useDraft } from '../settings/use-draft';
-import { EditorIcon, useEditorShell } from '../shell';
-import { isRecord, type CanvasThings, type Own, type PlacedThing } from '../tools/placed-things';
+import { useEditorShell } from '../shell';
+import type { CanvasThings, Own, PlacedThing } from '../tools/placed-things';
 import { PositionRow } from './PositionRow';
 
-type RowProps = { things: CanvasThings; thing: PlacedThing; disabled: boolean };
+/** `among` are the things a value is for, the shown one with them. */
+type RowProps = { things: CanvasThings; thing: PlacedThing; among: readonly PlacedThing[]; disabled: boolean };
+const idsOf = (things: readonly PlacedThing[]) => things.map(({ id }) => id);
 const NO_FIELDS: readonly EditorField[] = [];
 
 /**
@@ -28,16 +30,22 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
   const { disabled } = things;
   const locked = thing.thing.locked === true;
   const fixed = disabled || locked;
+  const oneOrAll = useOneOrAll(things, thing);
+  const { isAll, among = [thing] } = oneOrAll;
+  /* Other rows for the other choice, so a value that still rests is saved for the things it was made for. */
+  const whom = isAll ? 'all' : 'one';
   const entity = things.map ? undefined : editor.session.doc.entities[id];
   return (
     <div className="set" onKeyDown={keepInputKeys}>
       {things.error ? <p role="alert">{things.error}</p> : null}
+      <OneOrAll {...oneOrAll} />
       <div className="fixed" data-locked={locked || undefined}>
-        <PositionRow spot={spot} disabled={fixed} onMove={(to) => things.put(id, to)} />
-        {typeof facing === 'number' ? (
+        {isAll ? null : <PositionRow spot={spot} disabled={fixed} onMove={(to) => things.put(id, to)} />}
+        {isAll ? null : typeof facing === 'number' ? (
           <SliderRow
-            {...{ things, thing, disabled: fixed }}
+            {...{ things, thing, among, disabled: fixed }}
             {...{ label: 'Facing', value: facing, min: 0, max: 345, step: 15 }}
+            read={() => facing}
             say={(degrees) => `${Math.round(degrees)}°`}
             change={(degrees) => ({ facing: degrees })}
           />
@@ -56,71 +64,64 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
         ) : null}
         {chip?.size ? (
           <SliderRow
+            key={`size ${whom}`}
             {...{ things, thing, disabled: fixed }}
+            among={among.filter(({ thing }) => !thing.locked)}
+            read={({ thing }) => thing.size ?? 1}
             {...{ label: 'Size', value: thing.thing.size ?? 1, min: chip.size[0], max: chip.size[1], step: 0.05 }}
             say={(factor) => `${Number(factor.toFixed(2))}×`}
             change={(factor) => ({ thing: { size: factor } })}
           />
         ) : null}
       </div>
-      <Fields things={things} thing={thing} disabled={disabled} />
-      {entity ? <Settings entity={entity} disabled={disabled} /> : null}
-      <ButtonRow>
-        <Action icon="duplicate" disabled={disabled} onClick={() => things.copy([id])}>
-          Copy
-        </Action>
-        <Action
-          icon={locked ? 'unlock' : 'lock'}
-          aria-pressed={locked}
-          disabled={disabled}
-          onClick={() => things.set([id], { thing: { locked: locked ? undefined : true } })}
-        >
-          {locked ? 'Unlock' : 'Lock'}
-        </Action>
-        <Action icon="trash" disabled={fixed} onClick={() => things.remove([id])}>
-          Delete
-        </Action>
-      </ButtonRow>
-      {size === 'desktop' ? null : (
-        <ButtonRow>
-          <PanelButton tone="go" onClick={() => openProperties(undefined)}>
-            Done
-          </PanelButton>
-        </ButtonRow>
+      <Fields key={`fields ${whom}`} things={things} thing={thing} among={among} disabled={disabled} />
+      {entity ? <Settings key={`settings ${whom}`} entity={entity} ids={idsOf(among)} disabled={disabled} /> : null}
+      {isAll ? null : (
+        <>
+          <ButtonRow>
+            <Action icon="duplicate" disabled={disabled} onClick={() => things.copy([id])}>
+              Copy
+            </Action>
+            <Action
+              icon={locked ? 'unlock' : 'lock'}
+              aria-pressed={locked}
+              disabled={disabled}
+              onClick={() => things.set([id], { thing: { locked: locked ? undefined : true } })}
+            >
+              {locked ? 'Unlock' : 'Lock'}
+            </Action>
+            <Action icon="trash" disabled={fixed} onClick={() => things.remove([id])}>
+              Delete
+            </Action>
+          </ButtonRow>
+          {size === 'desktop' ? null : (
+            <ButtonRow>
+              <PanelButton tone="go" onClick={() => openProperties(undefined)}>
+                Done
+              </PanelButton>
+            </ButtonRow>
+          )}
+        </>
       )}
     </div>
-  );
-}
-
-function Action({
-  icon,
-  children,
-  ...props
-}: { icon: 'duplicate' | 'lock' | 'unlock' | 'trash'; children: ReactNode } & Pick<
-  Parameters<typeof PanelButton>[0],
-  'aria-pressed' | 'disabled' | 'onClick'
->) {
-  return (
-    <PanelButton tone="ghost" {...props}>
-      <EditorIcon name={icon} size={16} />
-      {children}
-    </PanelButton>
   );
 }
 
 /** A number of the thing itself. One drag is one step, and the game shows it on the way where it can. */
 function SliderRow({
   things,
-  thing: { id },
+  among,
   disabled,
   label,
   value,
+  read,
   say,
   change,
   ...range
 }: RowProps & {
   label: string;
   value: number;
+  read(thing: PlacedThing): number;
   min: number;
   max: number;
   step: number;
@@ -129,9 +130,9 @@ function SliderRow({
 }) {
   const { preview } = things;
   const { draft, move, row } = useDraft({
-    isSaved: (next) => next === value,
-    save: (next) => things.set([id], change(Number(next))),
-    preview: preview && ((next) => preview(id, change(Number(next)))),
+    isSaved: (next) => among.every((thing) => read(thing) === next),
+    save: (next) => things.set(idsOf(among), change(Number(next))),
+    preview: preview && ((next) => preview(idsOf(among), change(Number(next)))),
   });
   const shown = draft ? Number(draft.value) : value;
   return (
@@ -150,28 +151,30 @@ function SliderRow({
   );
 }
 
-/** What the game declares for the things of its chip. */
-function Fields({ things, thing, disabled }: RowProps) {
-  const { chip, data: saved, id } = thing;
+/** What the game declares for the things of its chip. Only the fields that were changed go to the others. */
+function Fields({ things, thing, among, disabled }: RowProps) {
+  const { chip, data: saved } = thing;
   const fields = chip?.fields ?? NO_FIELDS;
+  /* The game gets every field, so what the panel shows is what it plays. */
+  const after = (edits: unknown) => (data: Record<string, unknown>) => {
+    const next = { ...data, ...fieldDefaults(fields, data), ...(edits as Record<string, unknown>) };
+    return Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined));
+  };
   const { draft, move, pick, row } = useDraft({
-    isSaved: (next) => canonical(next) === canonical(saved),
-    save: (next) => things.set([id], { data: next as Record<string, unknown> }),
+    isSaved: (edits) => among.every(({ data }) => canonical(after(edits)(data)) === canonical(data)),
+    save: (edits) => things.set(idsOf(among), { data: after(edits) }),
   });
   if (!fields.length) return null;
-  const data = isRecord(draft?.value) ? draft.value : saved;
   return (
     <div className="host" {...row}>
       <EditorFields
         fields={fields}
-        values={data}
+        values={draft ? after(draft.value)(saved) : saved}
         disabled={disabled}
         onChange={(field, value) => {
-          /* The game gets every field, so what the panel shows is what it plays. */
-          const next = { ...data, ...fieldDefaults(fields, data), [field]: value };
-          if (value === undefined) delete next[field];
           const kind = fields.find((entry) => entry.id === field)?.kind;
-          (kind === 'slider' || kind === 'range' ? move : pick)(next);
+          const edits = { ...(draft?.value as object | undefined), [field]: value };
+          (kind === 'slider' || kind === 'range' ? move : pick)(edits);
         }}
       />
     </div>
@@ -179,12 +182,14 @@ function Fields({ things, thing, disabled }: RowProps) {
 }
 
 /** The settings of the design that belong to one thing. */
-function Settings({ entity, disabled }: { entity: Entity; disabled: boolean }) {
+function Settings({ entity, ids, disabled }: { entity: Entity; ids: readonly string[]; disabled: boolean }) {
   const { controls, editor } = useEditorShell();
   return controls
     .filter((control) => control.scope !== 'global' && hasInput(control))
     .map((control) => {
       const context = controlContext(control, editor.session.doc, entity);
-      return context ? <SettingRow key={control.id} context={context} disabled={disabled} /> : null;
+      return context ? (
+        <SettingRow key={control.id} context={{ ...context, targets: [...ids] }} disabled={disabled} />
+      ) : null;
     });
 }

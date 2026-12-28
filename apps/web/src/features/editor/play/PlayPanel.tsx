@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent, type ReactNode } from 'react';
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
 import { editorControlSets } from '@ogm/contracts/browser';
 
@@ -15,6 +15,8 @@ import { useEditorShell } from '../shell/context';
 import { EditorIcon } from '../shell/icons';
 import { useSwipe } from '../shell/PanelNav';
 import { useEditorControls } from '../shell/use-controls';
+import { useAgain } from './again';
+import { GoTo, Moments, useMoments } from './Moments';
 import { PlayAnswer } from './PlayAnswer';
 import { usePlayTime } from './time';
 import { PauseButton, TimeRow } from './TimeRow';
@@ -62,12 +64,18 @@ function usePlayParts() {
  */
 export function PlayPanel({ collapsed, onCollapse }: { collapsed: boolean; onCollapse(collapsed: boolean): void }) {
   const { size, editor } = useEditorShell();
+  const { arena } = editor;
   const { list, rows, buttons, alone, compare } = usePlayParts();
-  const hasParts = rows.length > 0 || buttons.length > 0;
-  const time = usePlayTime(editor.frame, alone && hasParts);
+  const moments = useMoments();
+  const goesTo = alone && moments.length > 0;
+  /* undefined until the list was open once: closing it goes back to its row. */
+  const [choosing, setChoosing] = useState<boolean>();
   const isPaused = useRef(false);
-  isPaused.current = time?.paused === true;
   const focusGame = () => editor.frame?.focusGame?.();
+  const again = useAgain(alone, () => isPaused.current || focusGame());
+  const hasParts = rows.length > 0 || buttons.length > 0 || goesTo || (again !== undefined && !arena?.playing);
+  const time = usePlayTime(editor.frame, alone && hasParts);
+  isPaused.current = time?.paused === true;
   const swipe = useSwipe((down) => down && onCollapse(true));
   if (!hasParts) return null;
   if (collapsed)
@@ -98,42 +106,49 @@ export function PlayPanel({ collapsed, onCollapse }: { collapsed: boolean; onCol
         onPointerDownCapture={(event) => backToGame(event, () => isPaused.current || focusGame())}
       >
         {portrait ? <div className="grab" aria-hidden="true" /> : null}
-        <div className="playhead" onKeyDown={goAcross}>
-          <PlayAnswer />
-          <GlassBoardButton
-            className="gb round"
-            aria-label="Fold the play settings"
-            aria-expanded={true}
-            onClick={() => onCollapse(true)}
-          >
-            <EditorIcon name={portrait ? 'down' : 'right'} size={18} />
-          </GlassBoardButton>
-        </div>
-        {time ? <TimeRow time={time} onGoOn={focusGame} /> : null}
-        <div className="scr">
-          <div className="set" onKeyDown={keepInputKeys}>
-            <ListProblems list={list} />
-            {rows.map(({ id, row }) => (
-              <div className="host" key={id}>
-                {row}
-              </div>
-            ))}
-            {pairs.map((pair) => (
-              <ButtonRow key={pair[0]!.id}>
-                {pair.map(({ id, label, disabled, act }) => (
-                  <PanelButton key={id} tone="ghost" disabled={disabled} onClick={act}>
-                    {label}
-                  </PanelButton>
+        {goesTo && choosing ? (
+          <Moments moments={moments} onClose={() => setChoosing(false)} />
+        ) : (
+          <>
+            <div className="playhead" onKeyDown={goAcross}>
+              <PlayAnswer />
+              <GlassBoardButton
+                className="gb round"
+                aria-label="Fold the play settings"
+                aria-expanded={true}
+                onClick={() => onCollapse(true)}
+              >
+                <EditorIcon name={portrait ? 'down' : 'right'} size={18} />
+              </GlassBoardButton>
+            </div>
+            <TimeRow time={time} again={again} onGoOn={focusGame} />
+            <div className="scr">
+              <div className="set" onKeyDown={keepInputKeys}>
+                <ListProblems list={list} />
+                {rows.map(({ id, row }) => (
+                  <div className="host" key={id}>
+                    {row}
+                  </div>
                 ))}
-              </ButtonRow>
-            ))}
-            {compare ? (
-              <ButtonRow>
-                <CompareButton compare={compare} />
-              </ButtonRow>
-            ) : null}
-          </div>
-        </div>
+                {pairs.map((pair) => (
+                  <ButtonRow key={pair[0]!.id}>
+                    {pair.map(({ id, label, disabled, act }) => (
+                      <PanelButton key={id} tone="ghost" disabled={disabled} onClick={act}>
+                        {label}
+                      </PanelButton>
+                    ))}
+                  </ButtonRow>
+                ))}
+                {compare ? (
+                  <ButtonRow>
+                    <CompareButton compare={compare} />
+                  </ButtonRow>
+                ) : null}
+                {goesTo ? <GoTo isBack={choosing === false} onOpen={() => setChoosing(true)} /> : null}
+              </div>
+            </div>
+          </>
+        )}
       </section>
     </FocusZone>
   );
