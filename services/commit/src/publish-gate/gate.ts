@@ -138,10 +138,11 @@ export class RealBoundaryGate implements BoundaryGate {
         return await this.#evaluate(built.input);
       }
 
-      const sha =
-        input.kind === 'release' || input.kind === 'restore_game'
-          ? required(input.sha, 'sha')
-          : (input.sha ?? (await mainHead(github.request, input.repository)));
+      // Going back publishes a version like a release does, so it is checked the same way (#4519).
+      const publishes = input.kind === 'release' || input.kind === 'restore_game';
+      const sha = publishes
+        ? required(input.sha, 'sha')
+        : (input.sha ?? (await mainHead(github.request, input.repository)));
       const tree = await buildTreeInput({
         request: github.request,
         repository: input.repository,
@@ -154,7 +155,7 @@ export class RealBoundaryGate implements BoundaryGate {
       return await this.#evaluate(
         {
           ...tree,
-          ...(input.kind === 'release' || input.kind === 'restore_game'
+          ...(publishes
             ? {
                 fileGrants: readFileGrants(this.#grantsHome, input.repository, {
                   ...input,
@@ -162,10 +163,10 @@ export class RealBoundaryGate implements BoundaryGate {
                 }),
               }
             : {}),
-          ...(input.kind === 'release' && input.privateInstance === true ? { privateInstance: true } : {}),
-          ...(input.kind === 'release' ? { reportAllFindings: true } : {}),
+          ...(publishes && input.privateInstance === true ? { privateInstance: true } : {}),
+          ...(publishes ? { reportAllFindings: true } : {}),
         },
-        input.kind === 'release',
+        publishes,
       );
     } catch (error) {
       if (error instanceof GitHubRateLimitError) throw error;

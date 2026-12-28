@@ -1,0 +1,213 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { buildRefKey } from '@ogm/asset-cdn';
+import { eq } from 'drizzle-orm';
+import { schema } from '@ogm/db';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { startPlayersVersions } from '../src/promotions/players.js';
+import { recordFailedRelease } from '../src/releases/release-check-store.js';
+import { asUser, INTERNAL_TOKEN } from './helpers.js';
+import { store, storeDir, TOKEN, world } from './promotions-world.js';
+import { ids, publish } from './release-fixtures.js';
+
+const PROD = 'https://prod.example.test';
+const running: { stop: () => void }[] = [];
+afterEach(() => {
+  running.splice(0).forEach(({ stop }) => stop());
+  vi.unstubAllEnvs();
+});
+
+/** The studio with its production, and the clock that brings versions there, which a test moves on by hand. */
+async function online() {
+  const w = await world();
+  Object.assign(w.studio.config, { identitySource: 'prod', prodApiUrl: PROD, promotionToken: TOKEN });
+  w.studio.frameRuntimeSource = 'var OGMFrameRuntime = {};';
+  const real = globalThis.fetch;
+  const net = { down: false, posts: [] as string[], before: async () => {} };
+  vi.stubGlobal('fetch', async (input: URL | string, init: RequestInit = {}) => {
+    const url = new URL(input);
+    if (url.origin !== PROD) return real(input, init);
+    if (net.down) throw new TypeError('fetch failed');
+    if (init.method === 'POST') {
+      await net.before();
+      net.posts.push((JSON.parse(String(init.body)) as { version: string }).version);
+    }
+    return w.app.request(url.pathname + url.search, init);
+  });
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  running.push(startPlayersVersions(w.studio, 1_000));
+  /** What the Versions page gets. */
+  const shown = async () => {
+    const answer = await w.studioApp.request(`/api/v1/games/${ids.game}/releases`, { headers: asUser(ids.user) });
+    return ((await answer.json()) as { players: { state: string; version?: string; reason?: string } }).players;
+  };
+  const later = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1_000);
+  const until = (expected: object) => vi.waitFor(async () => expect(await shown()).toEqual(expected));
+  const press = async (path: string, body: object) => {
+    const answer = await w.studioApp.request(`/api/v1/games/${ids.game}/${path}`, {
+      method: 'POST',
+      headers: { ...asUser(ids.user), 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    expect(answer.status, await answer.clone().text()).toBe(201);
+    return (await answer.json()) as { id: string; version: string; buildId: string };
+  };
+  const releaseOf = (buildId: string) =>
+    w.studio.db.select().from(schema.releases).where(eq(schema.releases.buildId, buildId)).get()!;
+  const gmPromote = async () => {
+    const answer = await w.studioApp.request('/internal/operator/games/castle-game/promote', {
+      method: 'POST',
+      headers: { 'x-ogm-internal': INTERNAL_TOKEN },
+    });
+    return (await answer.json()) as { players: { state: string; version?: string } };
+  };
+  return { ...w, net, shown, later, until, press, releaseOf, gmPromote };
+}
+
+it('brings what a person releases and rolls back in the app to players by itself', async () => {
+  const w = await online();
+  expect(await w.shown()).toEqual({ state: 'saving' });
+  await w.until({ state: 'live', version: w.v2.version });
+  expect(await w.open(w.v2)).toEqual({ title: 'Game', design: 200, pass: 200 });
+
+  const back = await w.press('rollback', { releaseId: w.releaseOf(w.v1.buildId).id });
+  // Not "live" before players have it, and it says what they have instead.
+  expect(await w.shown()).toEqual({ state: 'saving', version: w.v2.version });
+  await w.later(2);
+  await w.until({ state: 'live', version: back.version });
+  expect(await w.open({ ...w.v1, version: back.version })).toEqual({ title: 'Game', design: 200, pass: 200 });
+  expect(await w.history()).toEqual([back.version, w.v2.version]);
+});
+
+it('leaves players on the version before while production is down, says so, reports it and tries again', async () => {
+  const w = await online();
+  await w.until({ state: 'live', version: w.v2.version });
+  const attention = join(mkdtempSync(join(tmpdir(), 'players-version-')), 'attention.md');
+  vi.stubEnv('OGM_ASSET_CDN_ATTENTION', attention);
+
+  w.net.down = true;
+  const back = await w.press('rollback', { releaseId: w.releaseOf(w.v1.buildId).id });
+  await w.later(2);
+  await w.until({ state: 'retrying', reason: 'unreachable', version: w.v2.version });
+  expect(await w.open(w.v2)).toEqual({ title: 'Game', design: 200, pass: 200 });
+  await w.later(200);
+  await vi.waitFor(() => expect(readFileSync(attention, 'utf8')).toContain('has not reached players'));
+  await w.later(1_200);
+  // Once for each version, however long it takes.
+  expect(readFileSync(attention, 'utf8').trim().split('\n')).toHaveLength(1);
+
+  w.net.down = false;
+  await w.later(301);
+  await w.until({ state: 'live', version: back.version });
+});
+
+it('uploads files that the store lost before it sends the version', async () => {
+  const w = await online();
+  await w.until({ state: 'live', version: w.v2.version });
+  rmSync(join(storeDir, buildRefKey(ids.game, w.v1.buildId)));
+  const down = vi.spyOn(store, 'put').mockRejectedValue(new Error('store down'));
+  // The store is down at the release, so the version goes live in the studio without its files there.
+  const back = await w.press('rollback', { releaseId: w.releaseOf(w.v1.buildId).id });
+  await w.later(2);
+  await w.until({ state: 'retrying', reason: 'files', version: w.v2.version });
+  expect(await w.open(w.v2)).toMatchObject({ design: 200, pass: 200 });
+  down.mockRestore();
+  await w.later(40);
+  await w.until({ state: 'live', version: back.version });
+});
+
+it('does not undo an operator who went back in production, but brings the next version, and gm promote brings this one', async () => {
+  const w = await online();
+  await w.until({ state: 'live', version: w.v2.version });
+  expect((await w.promote(w.v1)).status).toBe(201);
+  w.net.posts.length = 0;
+  await w.later(61);
+  await w.until({ state: 'held', version: w.v1.version });
+  await w.later(300);
+  expect(w.net.posts).toEqual([]);
+
+  expect((await w.gmPromote()).players).toEqual({ state: 'live', version: w.v2.version });
+  expect((await w.promote(w.v1)).status).toBe(201);
+  const next = (await (await publish(w.studioApp, w.v1.buildId)).json()) as { version: string };
+  await w.later(2);
+  await w.until({ state: 'live', version: next.version });
+});
+
+it('follows the release check back to the version before', async () => {
+  const w = await online();
+  await w.until({ state: 'live', version: w.v2.version });
+  const [good, bad] = [w.releaseOf(w.v1.buildId), w.releaseOf(w.v2.buildId)];
+  expect((await w.promote(w.v1)).status).toBe(201);
+  expect((await w.promote(w.v2)).status).toBe(201);
+  recordFailedRelease(w.studio, bad.id, bad.buildId, 'hash');
+  w.studio.db.update(schema.games).set({ publishedReleaseId: good.id }).run();
+  await w.later(2);
+  await w.until({ state: 'live', version: w.v1.version });
+  expect((await w.history())[0]).toBe(w.v1.version);
+});
+
+it.each([
+  ['a private game', "visibility = 'private'"],
+  ['a coming game', "release_state = 'coming_soon'"],
+  ['a test game', 'test = 1'],
+  ['a delisted game', "delisted_at = '2026-12-24T00:00:00.000Z'"],
+])('sends no version of %s', async (_what, change) => {
+  const w = await online();
+  await w.until({ state: 'live', version: w.v2.version });
+  w.studio.sqlite.exec(`UPDATE games SET ${change}`);
+  w.net.posts.length = 0;
+  w.studio.db
+    .update(schema.games)
+    .set({ publishedReleaseId: w.releaseOf(w.v1.buildId).id })
+    .run();
+  await w.later(120);
+  expect((await w.gmPromote()).players).toEqual({ state: 'here' });
+  expect(w.net.posts).toEqual([]);
+});
+
+it('keeps a studio with an old copy of the database from taking players back', async () => {
+  const w = await online();
+  await w.until({ state: 'live', version: w.v2.version });
+  // Production moved on, with versions that this copy has never heard of.
+  w.prod.sqlite.exec("UPDATE game_promotions SET version = '9.0.0'");
+  w.net.posts.length = 0;
+  await w.later(61);
+  await w.until({ state: 'held', version: '9.0.0' });
+  expect(w.net.posts).toEqual([]);
+});
+
+it('sends each version once when a script asks at the same time, and never an older one after a newer one', async () => {
+  const w = await online();
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  w.net.before = () => gate;
+  await vi.waitFor(async () => expect(await w.shown()).toEqual({ state: 'saving' }));
+  const asked = [w.gmPromote(), w.gmPromote()];
+  // Another version goes live while the first one is on its way.
+  const back = await w.press('rollback', { releaseId: w.releaseOf(w.v1.buildId).id });
+  await w.later(5);
+  open();
+  for (const { players } of await Promise.all(asked)) expect(players).toEqual({ state: 'live', version: back.version });
+  expect(w.net.posts).toEqual([w.v2.version, back.version]);
+  expect(await w.history()).toEqual([back.version, w.v2.version]);
+});
+
+it('takes a game out of sight that went private while its version was on the way', async () => {
+  const w = await online();
+  w.net.before = async () => {
+    w.studio.sqlite.exec("UPDATE games SET visibility = 'private'");
+  };
+  await vi.waitFor(() => expect(w.net.posts).toEqual([w.v2.version]));
+  await vi.waitFor(() =>
+    expect(w.prod.sqlite.prepare('SELECT visibility FROM games').all()).toEqual([{ visibility: 'private' }]),
+  );
+});
+
+it('says nothing about players on a studio that is the production', async () => {
+  const w = await world();
+  const answer = await w.studioApp.request(`/api/v1/games/${ids.game}/releases`, { headers: asUser(ids.user) });
+  expect(await answer.json()).not.toHaveProperty('players');
+});

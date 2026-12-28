@@ -21,14 +21,27 @@ const branches = [
 ];
 
 let path = '';
+let players: object | undefined;
 const Where = () => {
   path = useLocation().pathname;
   return null;
 };
 
+const show = () =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/all']}>
+        <VersionsTool gameId="g1" />
+        <Where />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
 beforeEach(() => {
   const answers = {
-    releases: { releases },
+    get releases() {
+      return { releases, players };
+    },
     branches: { branches },
     builds: { builds: [] },
     previews: { previews: [] },
@@ -41,18 +54,12 @@ beforeEach(() => {
       return new Response(JSON.stringify(answer), { headers: { 'content-type': 'application/json' } });
     }),
   );
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={['/all']}>
-        <VersionsTool gameId="g1" />
-        <Where />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  show();
 });
 
 afterEach(() => {
   cleanup();
+  players = undefined;
   vi.unstubAllGlobals();
 });
 
@@ -91,4 +98,27 @@ it('lists the other versions in rows of the same kind, without a play circle', a
   const others = within(screen.getByRole('list', { name: 'Previews and other versions' }));
   expect(others.getByRole('button', { name: 'Other versions forest' })).toHaveClass(...row.classList);
   expect(others.queryByRole('link')).toBeNull();
+});
+
+// "Live" was on a version that no player had (#4519).
+it('says what players have while a new version is on its way to them, then that it is live', async () => {
+  cleanup();
+  players = { state: 'saving', version: '1' };
+  show();
+  expect(await screen.findByRole('button', { name: /^v2 Saving for players…/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^v1 Live/ })).toBeInTheDocument();
+  players = { state: 'retrying', version: '1', reason: 'unreachable' };
+  const waiting = 'v2 Not with players The players’ server doesn’t answer. Trying again.';
+  expect(await screen.findByRole('button', { name: waiting }, { timeout: 5_000 })).toBeInTheDocument();
+  players = { state: 'live', version: '2' };
+  expect(await screen.findByRole('button', { name: /^v2 Live/ }, { timeout: 5_000 })).toBeInTheDocument();
+  expect(screen.getAllByText('Live')).toHaveLength(1);
+}, 15_000);
+
+it('calls no version live that stays on this server', async () => {
+  cleanup();
+  players = { state: 'here' };
+  show();
+  expect(await screen.findByRole('button', { name: /^v2/ })).toBeInTheDocument();
+  expect(screen.queryByText('Live')).toBeNull();
 });

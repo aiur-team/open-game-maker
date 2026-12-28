@@ -891,8 +891,8 @@ deleting that SHA's report. Follow a run with
 ## Deploy main to Railway prod
 
 Prod's API and rooms run on Railway (#3323). Railway's GitHub auto-deploy stays off, so prod gets only builds that
-passed staging. Prod has the game versions of the copied database; a newer one
-[needs `gm promote`](#bring-a-new-version-of-a-game-to-production).
+passed staging. Prod has the game versions of the copied database; the studio
+[brings newer ones](#bring-a-new-version-of-a-game-to-production).
 
 - `ops/bin/ogm-railway-deploy <sha> [--dry-run]` refuses unless the SHA is on `origin/main` and its MVP preview report
   has no failure (only the items no deploy checks by itself may stay unchecked). It notes each service's current
@@ -950,11 +950,23 @@ verify grants with the shared `OGM_WS_TOKEN_SECRET` and need nothing from the NU
 
 ### Bring a new version of a game to production
 
-`gm publish` makes a version live on the studio and puts its files on the games Worker. Players get it with
-`gm promote <game>`, and `gm promote <game> --rollback` goes back to what production served before
-([command](../reference/cli.md#promote-a-game-version-to-prod)). A version that came with the copied database was never
-promoted: go back to it with `--version <v>`. Production looks for the version's files on the Worker first and then changes
-everything in one step. What players saved stays.
+`gm publish` and the app's Publish, Save as default and Roll back make a version live on the studio. The studio's API then
+brings it to production by itself (#4519): it looks every five seconds, uploads files that the games Worker lacks, and
+sends the version. Production looks for the files first and then changes everything in one step, so players stay on the
+version before until all of it is there. What players saved stays. This covers the games whose files may go to the Worker
+([asset CDN](asset-cdn.md)): listed and released, or named in `OGM_ASSET_CDN_PRIVATE_GAMES`; never a coming, delisted or
+test game. The Versions page shows what players have.
+
+- A failure is tried again after 30 seconds, then ever later, at most every five minutes. `promotion_failed` in the
+  studio's log says why, and the third failure of a version adds a line to `OGM_ASSET_CDN_ATTENTION`.
+- `gm promote <game>` asks the studio to do it now, waits, and fails while players do not have the version. Scripts may run
+  it after a publish: only the studio sends the newest version, so nothing is sent twice.
+- `gm promote <game> --rollback` goes back to what production served before
+  ([command](../reference/cli.md#promote-a-game-version-to-prod)), and the studio leaves it there until the next release or
+  `gm promote <game>`. A version that came with the copied database was never promoted: go back to it with `--version <v>`.
+  To go back for good, use Roll back in the app.
+- A studio that runs on an older copy of the database never takes players back: when production serves a version that the
+  studio does not know, it sends nothing (`promotion_held`). `gm promote <game>` sends its live version all the same.
 
 Set it up once, when the API runs on Railway:
 
@@ -964,7 +976,7 @@ Set it up once, when the API runs on Railway:
    `ogm-railway-env sync` sends to Railway too. Then restart the API here and deploy there.
 
 From then on the studio also sends production its list of games, at most a minute after a change: titles, who sees a game and
-"coming soon". A new game shows up with its first promoted version. `game_listing_not_sent` in the studio's log says why a
+"coming soon". A new game shows up with its first version there. `game_listing_not_sent` in the studio's log says why a
 list did not arrive.
 
 The list also brings each game's card: pictures, trailer and touch controls (#3723). Production has no build folders, so

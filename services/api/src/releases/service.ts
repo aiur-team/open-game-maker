@@ -11,7 +11,6 @@ import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import { readChain, stableId } from '../design/store.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
-import { buildGrantFlag } from '../games/file-grants.js';
 import type { CommitClient } from './commit-client.js';
 import { ReleaseError } from './errors.js';
 import {
@@ -506,8 +505,10 @@ export async function rollback(
   };
   rejectFailedTarget();
   if (build.status !== 'tested') throw new ReleaseError('not_tested', 409);
+  /* Asked before main is written: without its files the version could not go live after that. */
+  await requireReleaseArtifact(deps, build);
   /* Paid APIs may have been turned off, and the repo may have gone public, since the restored release was checked. */
-  await requireReleasePolicy(deps, runtime, build, game).then(() => uploadReleaseArtifact(deps, build));
+  await requireReleasePolicy(deps, runtime, build, game).then(() => uploadReleaseArtifact(deps, build, true));
   const foldSha = snapshot.foldSha;
   const expected = game.publishedReleaseId;
   return withPublishLock(deps, input.gameId, async () => {
@@ -516,8 +517,8 @@ export async function rollback(
     const saves = await affectedSaves(runtime, input.gameId, build);
     const changelog = { summary: `Restores ${target.version}`, items: [] };
     /* Restoring rewrites only this game's folder on main; the tag then points at the commit that did it. */
-    const grants = buildGrantFlag(deps, build);
-    const restored = await runtime.commit.execute({ kind: 'restore_game', gameId: game.id, sha: foldSha, ...grants });
+    const flags = releaseGateFlags(deps, game, build);
+    const restored = await runtime.commit.execute({ kind: 'restore_game', gameId: game.id, sha: foldSha, ...flags });
     if (!restored.ok) throw new ReleaseError('gate_refused', 403, { verdict: restored.verdict });
     forgetUnreleasedSaves(deps, game.id);
     requireCurrentReleasePolicy(deps, game.id, expected, game);
@@ -528,7 +529,7 @@ export async function rollback(
       sha: restored.sha,
       semver: version,
       changelog: changelog.summary,
-      ...releaseGateFlags(deps, game, build),
+      ...flags,
     });
     if (!result.ok) throw new ReleaseError('gate_refused', 403, { verdict: result.verdict });
     const row = appendRelease(deps, runtime, {

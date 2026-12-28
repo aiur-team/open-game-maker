@@ -41,12 +41,13 @@ export async function requireReleaseArtifact(
 export async function uploadReleaseArtifact<T extends { gameId: string; id: string }>(
   deps: AppDeps,
   build: T,
+  goingBack = false,
 ): Promise<T> {
   const directory = buildDir(deps.config.gamesRoot, build.gameId, build.id);
   // A build from before cache plans has no list of its files to upload; frames get it from the games host.
   if (!existsSync(join(directory, 'assets', 'cache-plan.json'))) return build;
   try {
-    await uploadOrServeLocally(deps, directory, build.gameId, build.id);
+    await uploadOrServeLocally(deps, directory, build.gameId, build.id, goingBack);
   } catch (error) {
     if (error instanceof PublishFailure) throw new ReleaseError(error.message, 502);
     throw error;

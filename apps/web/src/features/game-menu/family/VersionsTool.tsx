@@ -18,6 +18,7 @@ import { useSession } from '../../../lib/api/session';
 import { hasOwnerRights } from '../../../routes/admin/guard';
 import { PublishDialog } from '../../../routes/game/releases/PublishDialog';
 import { useReleases } from '../../../routes/game/releases/api';
+import { playersProblem, playersStatus } from '../../../routes/game/releases/players';
 import { RollbackDialog } from '../../../routes/game/releases/RollbackDialog';
 import { useBuilds, useVersionBranches } from '../../../routes/game/versions/api';
 import { NewVersionDialog } from '../../../routes/game/versions/NewVersionDialog';
@@ -68,7 +69,8 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
         queryClient.invalidateQueries({ queryKey: ['games'] }),
       ]),
   });
-  const history = [...(releases.data ?? [])].reverse();
+  const history = [...(releases.data?.releases ?? [])].reverse();
+  const players = releases.data?.players;
   const rows = branches.data ?? [];
   const main = rows.find(({ name }) => name === 'main');
   const others = rows.filter(({ name, status }) => name !== 'main' && status === 'active');
@@ -166,8 +168,8 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
           <VersionRow
             key={release.id}
             name={`v${release.version}`}
-            detail={day(release.publishedAt)}
-            live={index === 0}
+            detail={(index === 0 && playersProblem(players)) || day(release.publishedAt)}
+            status={playersStatus(players, release, index === 0)}
             play={`${gamePath}?build=${encodeURIComponent(release.buildId)}`}
             open={open === release.id}
             onToggle={toggle(release.id)}
