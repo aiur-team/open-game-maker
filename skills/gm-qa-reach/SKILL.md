@@ -41,6 +41,7 @@ That list is a hint, not a failure: an input may have had nothing to do on the s
 
 ## What it does not find
 
+- A start button that takes no tap or click: `gm qa inputs`, which every release has to pass.
 - A screen that reacts but cannot be left. The run goes on until its time is over.
 - A dead screen whose picture keeps changing for good by itself, such as a long scene or a slow pan.
 - A fault behind a screen the run did not reach in its time: start there with `--scenario`.

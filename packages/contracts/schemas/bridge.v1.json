@@ -6217,6 +6217,19 @@
                             "maxLength": 32
                           }
                         },
+                        "shortcuts": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          }
+                        },
                         "touchGroups": {
                           "type": "object",
                           "properties": {
@@ -6648,6 +6661,7 @@
                         "additionalProperties": {}
                       }
                     },
+                    "start": {},
                     "screens": {
                       "maxItems": 8,
                       "type": "array",
@@ -6852,6 +6866,13 @@
                             "continue",
                             "skip",
                             "surrender"
+                          ]
+                        },
+                        "whenPlayerAway": {
+                          "type": "string",
+                          "enum": [
+                            "pause",
+                            "play-on"
                           ]
                         }
                       },
@@ -8452,7 +8473,12 @@
             },
             "payload": {
               "type": "object",
-              "properties": {},
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "maxLength": 32
+                }
+              },
               "additionalProperties": {}
             },
             "replyTo": {

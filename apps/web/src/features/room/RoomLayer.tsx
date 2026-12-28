@@ -3,6 +3,7 @@ import { useEffect, useId } from 'react';
 
 import { GlassButton, GlassPane, GlassRow } from '../../components/glass';
 import { api } from '../../lib/api/client';
+import { playsOn } from './game-room-request';
 import { PhaseScreens } from './PhaseScreens';
 import { RoomEntry } from './RoomEntry';
 import type { RoomSession, RoomSessionSnapshot } from './session';
@@ -63,17 +64,18 @@ export function showsMatchLobby(snapshot: RoomSessionSnapshot | undefined, hasLo
 }
 
 /**
- * Whether a match runs that others play with this player, in a room made for playing. Every page of it waits for every
- * other one, so the editor would stop it for all of them (#3992). A room opened from the editor is for building and
+ * Whether a match runs that others play with this player, in a room made for playing. The editor would stop it for all of
+ * them (#3992), or take away the player whose device leads it. A room opened from the editor is for building and
  * playing together: there it takes everybody along.
  */
 export function playsWithOthers(
   snapshot: RoomSessionSnapshot | undefined,
   room: { initialPhase?: 'editing' | 'playing' } | null | undefined,
-  game: { net?: { authority?: string } } | undefined,
+  game: { net?: { authority?: string; whenPlayerAway?: string } } | undefined,
 ): boolean {
   const lobby = snapshot?.matchLobby;
-  if (room?.initialPhase !== 'playing' || game?.net?.authority !== 'per-seat' || !lobby?.running) return false;
+  if (room?.initialPhase !== 'playing' || !lobby?.running) return false;
+  if (game?.net?.authority !== 'per-seat' && !playsOn(game)) return false;
   return lobby.seats.some(({ userId, forfeited }) => userId !== '' && userId !== snapshot?.you?.userId && !forfeited);
 }
 
