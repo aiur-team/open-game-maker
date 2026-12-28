@@ -91,12 +91,16 @@ it('never shows them for a game with its own pointer play, even on a screen with
       menu: { layout: 'dpad', stick: 'move', buttons: [] },
     },
   };
+  const plain = computer();
   const { layer, overlay, pressInGame } = computer(pointerGame);
   try {
     overlay.setLayout('menu');
+    plain.pressInGame();
     pressInGame();
+    expect(plain.layer.hidden).toBe(false);
     expect(layer.hidden).toBe(true);
   } finally {
+    plain.overlay.dispose();
     overlay.dispose();
   }
 });
@@ -144,12 +148,35 @@ it('takes a mouse hold on a button and a mouse drag on the stick like a finger',
 
 /* A touch device keeps today's rule: a mouse or pen press there counts like a key and hides the controls. */
 it('leaves touch devices as they were', () => {
+  const desk = computer();
   const { layer, overlay, pressInGame } = computer(stickGame, true);
   try {
     expect(layer.hidden).toBe(false);
+    desk.pressInGame();
     pressInGame();
+    expect(desk.layer.hidden).toBe(false);
     expect(layer.hidden).toBe(true);
   } finally {
+    desk.overlay.dispose();
     overlay.dispose();
+  }
+});
+
+/* The play area around the frame, on the host's own page, counts too; so does a pen. */
+it('shows them for a mouse or pen press beside the frame in the play area', () => {
+  for (const pointerType of ['mouse', 'pen']) {
+    const { layer, overlay } = computer();
+    const wrapper = document.createElement('div');
+    const game = document.createElement('div');
+    wrapper.append(game, layer);
+    document.body.append(wrapper);
+    try {
+      const press = new Event('pointerdown', { bubbles: true });
+      Object.assign(press, { pointerType });
+      game.dispatchEvent(press);
+      expect(layer.hidden).toBe(false);
+    } finally {
+      overlay.dispose();
+    }
   }
 });
