@@ -13,7 +13,7 @@ import { rejectSymlinkDirectories, runChild } from '../capture/shell.js';
 import { niceCapture } from '../run/index.js';
 
 /** Seven ways of playing, each loaded, started and played, and once more when the host stalled. */
-const RUN_MS = 60 * 60_000;
+const RUN_MS = 3 * 60 * 60_000;
 
 export const command: GmCommand = {
   name: 'qa inputs',

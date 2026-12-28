@@ -16,7 +16,7 @@ type Results = NonNullable<InputProof['results']>;
 /** Plays the files in `dist` and answers what it found. Tests put their own in its place. */
 export type PlayInputs = (deps: AppDeps, dist: string, out: string) => Promise<Results>;
 
-const RUN_MS = 60 * 60_000;
+const RUN_MS = 3 * 60 * 60_000;
 /** Nothing under a dot folder is ever served. The pictures of a build that failed stay for whoever fixes it. */
 export const picturesOf = (deps: AppDeps, buildId: string) => join(deps.config.gamesRoot, '.input-checks', buildId);
 

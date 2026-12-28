@@ -21,8 +21,8 @@ export type InputException = {
 type Host = { api: string; token: string };
 
 const POLL_MS = 10_000;
-/** One check takes up to an hour, and another may be running. */
-const WAIT_MS = 2.5 * 60 * 60_000;
+/** Most checks take a quarter of an hour; a big game on a slow host takes up to three. */
+const WAIT_MS = 3.5 * 60 * 60_000;
 
 async function ask<T>({ api, token }: Host, path: string, method = 'GET'): Promise<T> {
   const response = await fetch(`${api}/internal/operator/${path}`, {
