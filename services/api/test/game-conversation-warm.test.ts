@@ -92,7 +92,7 @@ describe('claude with a program ready', () => {
   it('sends the message to the waiting program, alone, and starts another for the next', async () => {
     const bin = join(dir, 'cli');
     const script = [
-      'dir="${0%/*}"; echo start >> "$dir/starts"; printf "%s\\n" "$@" > "$dir/args"; read -r line',
+      'dir="${0%/*}"; echo start >> "$dir/starts"; printf "%s\\n" "$@" > "$dir/args.$$"; mv "$dir/args.$$" "$dir/args"; read -r line',
       'printf "%s\\n" "$line" >> "$dir/lines"',
       `printf '{"type":"result","is_error":false,"result":"ok %s","total_cost_usd":0.001,"duration_api_ms":5}\\n' $$`,
     ];
