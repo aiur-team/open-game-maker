@@ -15,21 +15,18 @@ import {
   isPlay,
   leftTitle,
   planInputCheck,
-  pressCounts,
-  PRESSES,
   STARTED_SHARE,
   type InputCase,
   type InputPlan,
   type InputResult,
 } from '../src/qa/input-check';
-import { answered, changedCells, type Grid } from '../src/qa/reach';
-import { pressAnswer, StateSearch, type PressAnswer, type StateSample } from '../src/qa/play-state';
+import { answered, type Grid } from '../src/qa/reach';
 import { exposeStandardPad } from '../src/qa/standard-pad';
 import { serveStatic } from '../src/server';
 import { sampleGrid } from './game-grid';
-import { waitForGameShown } from './game-shown';
-import { GameState } from './game-state';
-import { controlSet, InputHand, pointer, setOnScreen, shownControls, watchControlSet, type Try } from './input-hands';
+import { bridgeReady, waitForGameShown } from './game-shown';
+import { controlSet, controlSets, InputHand, pointer, watchControlSet } from './input-hands';
+import { GameFault, InputPlay } from './input-play';
 import { openShell } from './open-shell';
 
 const LOAD_MS = 180_000;
@@ -37,8 +34,6 @@ const LOAD_MS = 180_000;
 const TITLE_MS = 3_000;
 const IDLE_MS = 2_500;
 const STAY_MS = 1_000;
-/** About as long as a press and the wait after it take. */
-const HELD_MS = 900;
 /**
  * How long a title is watched without a press, and how long a start may take: a title that turns into something else by
  * itself, such as a demo, would otherwise pass for a game that somebody started.
@@ -46,14 +41,6 @@ const HELD_MS = 900;
 const STARTED_MS = 15_000;
 /** A start that loads a level may take longer; then the title is opened again and has to stay for as long. */
 const SLOW_START_MS = 60_000;
-const CONTROLS_MS = 30_000;
-/** How long the controls are tried: an opening scene may play first. */
-const PLAY_MS = 90_000;
-/** A slow or busy browser presses rarely: it gets this many presses all the same, within the longest time. */
-const FAIR_PRESSES = 16;
-const LONGEST_PLAY_MS = 6 * 60_000;
-/** A control is held for two answers of the game, so that no press falls between two pictures. */
-const SLOWEST_ANSWER_MS = 3_000;
 /** Held presses in one direction, some four seconds of walking. */
 const PUSHES = 8;
 /** A highlight that moves in a menu changes some three hundredths of the picture. */
@@ -62,10 +49,8 @@ const MOVED_SHARE = 0.05;
 const OPENS_IN = 'touch-tablet-chromium';
 /** A press on a bare point says nothing when it misses, so it is made again when nothing answers, as a player does. */
 const TRIES = 3;
-/** How long a screen a tap opened may take to close after the closing tap. */
-const CLOSE_MS = 3_000;
-/** How long play may be gone, with nothing to press, before the round counts as over. */
-const ROUND_OVER_MS = 30_000;
+/** How long a press may take to start the next round before it is made again. */
+const AGAIN_MS = 5_000;
 
 const [out, planJson] = process.argv.slice(2);
 if (!out || !planJson) throw new Error('missing input check arguments');
@@ -83,9 +68,6 @@ const screenshotTimeout = software ? 30_000 : 15_000;
 /** The ways to walk by name: keys and buttons of an action, and every direction of any stick. */
 const MOVES = /^(?:move|stick)\b|(?:^|\.)(?:up|down|left|right)\b/iu;
 
-/** The game did not do what a player needs; every other error is the host's. */
-class GameFault extends Error {}
-
 class Player {
   constructor(
     readonly item: InputCase,
@@ -95,7 +77,7 @@ class Player {
     readonly hand: InputHand,
   ) {}
 
-  async #watch(ms: number): Promise<Grid[]> {
+  async watch(ms: number): Promise<Grid[]> {
     const grids: Grid[] = [];
     const until = Date.now() + ms;
     do {
@@ -115,7 +97,7 @@ class Player {
 
   async take(step: string): Promise<void> {
     const blind = this.item.way === 'keyboard' || this.item.way === 'controller' || step.startsWith('@');
-    const idle = blind ? await this.#watch(IDLE_MS / 2) : [];
+    const idle = blind ? await this.watch(IDLE_MS / 2) : [];
     for (let attempt = 1; ; attempt += 1) {
       await this.hand.step(step).catch((error: unknown) => {
         const reason = (error as Error).message.split('\n')[0]!;
@@ -124,18 +106,87 @@ class Player {
       });
       await this.page.waitForTimeout(700);
       if (!blind || step.startsWith('type:') || attempt === TRIES) return;
-      if (answered(idle, await this.#watch(STAY_MS))) return;
+      if (answered(idle, await this.watch(STAY_MS))) return;
     }
+  }
+
+  /** What the start presses on the game's own picture. */
+  get #presses(): string[] {
+    return this.plan.tap!.filter((step) => !step.startsWith('type:') && step !== 'host:done');
+  }
+
+  /** The way from the title into play. Declared keys or buttons go all of it; otherwise the rest is confirmed like the start. */
+  #steps(): { first: string[]; rest: string[] } {
+    const { item, plan } = this;
+    if (item.way !== 'keyboard' && item.way !== 'controller') return { first: plan.tap!, rest: plan.then };
+    const declared = plan[item.way === 'keyboard' ? 'keys' : 'pad'].length > 0;
+    return {
+      first: blindSteps(plan, item.way),
+      rest: declared ? [] : blindSteps({ ...plan, tap: plan.then }, item.way),
+    };
+  }
+
+  /** Whether everything the start presses has left the screen. A bare point never says so. */
+  async #gone(presses: readonly string[]): Promise<boolean> {
+    for (const step of presses) if ((await this.hand.shows(step)) !== false) return false;
+    return true;
+  }
+
+  #setsBefore = 0;
+  /** Whether the game has asked for controls of play since the start, other than the title's. */
+  async #played(): Promise<boolean> {
+    const since = (await controlSets(this.page)).slice(this.#setsBefore);
+    return since.some((set) => set !== this.titleSet && isPlay(set, this.titleSet));
+  }
+
+  /** What the start presses and what was gone once it had: seeing it again means that the title is back. */
+  #marks: string[] = [];
+  async titleBack(): Promise<boolean> {
+    for (const step of this.#marks) if (await this.hand.shows(step)) return true;
+    return false;
+  }
+
+  /** The control set is one of play, the title is not back, and nothing of the app takes the presses. */
+  async inPlay(): Promise<boolean> {
+    if (!isPlay(await controlSet(this.page), this.titleSet) || (await this.hand.covered())) return false;
+    return !(await this.titleBack());
+  }
+
+  /** Starts the next round, from the title if the game went back there, else from a fresh page. Ends as soon as play is there. */
+  async again(): Promise<void> {
+    const [start] = this.#presses;
+    if (!start || (await this.hand.shows(start)) !== true) {
+      await this.page.reload();
+      await bridgeReady(this.page);
+      await waitForGameShown(this.page, LOAD_MS);
+      await this.page.waitForTimeout(TITLE_MS);
+    }
+    const { first, rest } = this.#steps();
+    const steps = [...first, ...rest];
+    for (const step of steps.slice(0, -1))
+      await this.take(step).catch((error: Error) => {
+        /* It started once, so this is no fault of the game. */
+        throw new Error(`the next round did not start: ${error.message}`);
+      });
+    const last = steps.at(-1);
+    const blind = this.item.way === 'keyboard' || this.item.way === 'controller';
+    for (let attempt = 0, end = Date.now() + SLOW_START_MS; Date.now() < end;) {
+      if (last && attempt < TRIES && (!attempt || blind || (await this.titleBack()))) await this.hand.step(last);
+      attempt += 1;
+      const wait = attempt < TRIES ? Date.now() + AGAIN_MS : end;
+      for (; Date.now() < wait; await this.page.waitForTimeout(100)) if (await this.inPlay()) return;
+    }
+    throw new Error('the round was over and the next one did not start');
   }
 
   /** From the title to a started game: another picture, and the button that started it is gone. */
   async start(): Promise<number> {
     const { way } = this.item;
     const own = this.plan.tap!;
-    const presses = own.filter((step) => !step.startsWith('type:') && step !== 'host:done');
+    const presses = this.#presses;
     const last = presses.at(-1);
-    const title = await this.#watch(STARTED_MS);
-    this.#titleSet = await controlSet(this.page);
+    const title = await this.watch(STARTED_MS);
+    this.titleSet = await controlSet(this.page);
     if (!last) return this.#opensInPlay(title).then(() => 0);
     /* What a press has to do must not come by itself. */
     if ((await this.hand.shows(presses[0]!)) === false)
@@ -144,15 +195,18 @@ class Player {
       throw new GameFault(
         'the title changes by itself, so a start is not to be told from it: name the button with hit:',
       );
-    const blind = way === 'keyboard' || way === 'controller';
-    for (const step of blind ? blindSteps(this.plan, way) : own) await this.take(step);
+    const { first, rest } = this.#steps();
+    this.#setsBefore = (await controlSets(this.page)).length;
+    for (const step of first) await this.take(step);
     const pressed = Date.now();
     let took: number;
     for (;;) {
-      const share = leftTitle(title, await this.#watch(STAY_MS));
+      const share = leftTitle(title, await this.watch(STAY_MS));
       const shown = await this.hand.shows(last);
       took = Date.now() - pressed;
       if (share >= STARTED_SHARE && !shown) break;
+      /* On a phone a new screen may change little of the picture, and a round of seconds may be over already. */
+      if ((await this.#gone(presses)) || (await this.#played())) break;
       if (took < SLOW_START_MS) continue;
       const press = { touch: 'tap', mouse: 'click', keyboard: 'keys', controller: 'buttons' }[way];
       throw new GameFault(
@@ -161,12 +215,8 @@ class Player {
           : `the title is still on the screen after ${own.join(' > ')} (${Math.round(share * 100)}% of it changed)`,
       );
     }
-    /* Declared keys or buttons go all the way; otherwise the rest is confirmed like the start. */
-    const rest = !blind
-      ? this.plan.then
-      : this.plan[way === 'keyboard' ? 'keys' : 'pad'].length
-        ? []
-        : blindSteps({ ...this.plan, tap: this.plan.then }, way);
+    for (const step of presses) if ((await this.hand.shows(step)) === false) this.#marks.push(step);
+    if (!this.#marks.length) this.#marks.push(last);
     for (const step of rest) await this.take(step);
     await this.still('started');
     return took;
@@ -174,10 +224,10 @@ class Player {
 
   /** Whether the title, left alone for this long, is still the title. */
   async waitsForPress(ms: number): Promise<boolean> {
-    const first = await this.#watch(STAY_MS);
+    const first = await this.watch(STAY_MS);
     await this.page.waitForTimeout(ms);
     const button = this.plan.tap!.find((step) => !step.startsWith('type:'))!;
-    return (await this.hand.shows(button)) ?? leftTitle(first, await this.#watch(STAY_MS)) < STARTED_SHARE;
+    return (await this.hand.shows(button)) ?? leftTitle(first, await this.watch(STAY_MS)) < STARTED_SHARE;
   }
 
   /**
@@ -198,7 +248,7 @@ class Player {
     let share = 0;
     for (const { press } of moves) {
       for (let push = 0; push < PUSHES; push += 1) await press();
-      share = Math.max(share, leftTitle(first, await this.#watch(STAY_MS)));
+      share = Math.max(share, leftTitle(first, await this.watch(STAY_MS)));
       if (share >= MOVED_SHARE) return void (await this.still('started'));
     }
     throw new GameFault(
@@ -207,146 +257,21 @@ class Player {
   }
 
   /** The control set of the title. */
-  #titleSet = 'gameplay';
+  titleSet = 'gameplay';
 
   async reachesPlay(): Promise<void> {
-    let set = '';
+    let covered = false;
     for (const end = Date.now() + reachMs; Date.now() < end; await this.page.waitForTimeout(500)) {
-      set = await controlSet(this.page);
-      if (isPlay(set, this.#titleSet)) return;
+      if (await this.inPlay()) return;
+      covered = await this.hand.covered();
+      /* The first round may be over already. */
+      if ((await this.#played()) && (await this.titleBack())) return this.again();
     }
+    if (await this.#played()) return this.again();
     throw new GameFault(
-      `the declared way ends on a screen with the "${set}" controls, not in play: go on in start.then`,
-    );
-  }
-
-  async controlsShown(): Promise<string> {
-    let shown: string[] = [];
-    for (const end = Date.now() + CONTROLS_MS; Date.now() < end; await this.page.waitForTimeout(500)) {
-      if (await this.#inPlay()) await this.hand.showControls();
-      shown = await shownControls(this.page);
-      const set = setOnScreen(this.plan, shown, this.#titleSet);
-      if (set) return set;
-    }
-    if (this.item.way === 'mouse' && !(await this.#inPlay()))
-      throw new Error('the click that shows the on-screen controls left play');
-    throw new GameFault(
-      shown.length
-        ? `on-screen controls are missing: only ${shown.join(', ')} of the gameplay set`
-        : 'no on-screen controls after the start',
-    );
-  }
-
-  async #inPlay(): Promise<boolean> {
-    return isPlay(await controlSet(this.page), this.#titleSet);
-  }
-
-  /** How much of the picture changes for good in the same time without a press. */
-  async #waited(): Promise<number> {
-    const idle = await this.#watch(IDLE_MS);
-    await this.page.waitForTimeout(HELD_MS);
-    return changedCells(idle, await this.#watch(STAY_MS));
-  }
-
-  /**
-   * What a press changed in the game's own state that the game did not change by itself just before: a falling piece
-   * changes its row all the time, but its column only for the player. No picture can tell these apart.
-   */
-  #asker?: GameState;
-  get #state(): GameState {
-    return (this.#asker ??= new GameState(this.page, this.item.id));
-  }
-
-  /** What the game's state did before a press and with it. */
-  async #pressSeen({ ready, press }: Try): Promise<PressAnswer | undefined> {
-    await ready?.();
-    const idle: StateSample[] = [];
-    for (let sample = 0; sample < 4; sample += 1) {
-      const now = await this.#state.ask();
-      if (!now) return undefined;
-      idle.push(now);
-      await this.page.waitForTimeout(500);
-    }
-    if (!(await press(Math.min(this.#state.lag * 2, SLOWEST_ANSWER_MS)))) return undefined;
-    await this.page.waitForTimeout(Math.max(300, Math.min(this.#state.lag, SLOWEST_ANSWER_MS)));
-    const after = await this.#state.ask();
-    return after && pressAnswer(idle, after);
-  }
-
-  /**
-   * After a tap: whether it opened a screen out of play. The hand closes it again with the app's buttons, as a player
-   * would, and the control proves nothing. A close the game draws on its canvas has no name the hand can find, so a
-   * screen it cannot close is no proof either way.
-   */
-  async #leftPlay(name: string): Promise<boolean> {
-    if (this.item.way !== 'touch' && this.item.way !== 'mouse') return false;
-    const set = await controlSet(this.page);
-    if (isPlay(set, this.#titleSet)) return false;
-    console.error(`${this.item.id}: "${name}" opened the "${set}" screen`);
-    for (const close of this.hand.closers(name)) {
-      if (!(await close())) continue;
-      for (const end = Date.now() + CLOSE_MS; Date.now() < end; await this.page.waitForTimeout(250))
-        if (await this.#inPlay()) return true;
-    }
-    throw new Error(
-      `a tap on "${name}" opened the "${set}" screen and no button of the app closes it; a close drawn by the game needs a person`,
-    );
-  }
-
-  /** Tries the controls until presses have changed the picture, for good and more than waiting does. */
-  async play(): Promise<string> {
-    const left = new Set<string>();
-    const tries = this.hand.tries().map(({ name, ready, press }): Try => ({
-      name,
-      ready: async () => {
-        if (await this.#inPlay()) await ready?.();
-      },
-      press: async (atLeast?: number) => {
-        /* The mouse always has a picture to press; after a round only play counts. */
-        if (left.has(name) || (this.item.way === 'mouse' && !(await this.#inPlay()))) return false;
-        if (!(await press(atLeast))) return false;
-        if (!(await this.#leftPlay(name))) return true;
-        left.add(name);
-        return false;
-      },
-    }));
-    let outOfPlay = 0;
-    const counted: string[] = [];
-    const search = new StateSearch<Try>();
-    let pressed = 0;
-    const started = Date.now();
-    const over = () => Date.now() - started >= (pressed < FAIR_PRESSES ? LONGEST_PLAY_MS : PLAY_MS);
-    while (!over()) {
-      const before = pressed;
-      const moved = await search.sweep(tries, (control) => this.#pressSeen(control));
-      if (moved) return moved.map(({ name }) => name).join(' and ');
-      for (const { name, ready, press } of tries) {
-        await ready?.();
-        const idle = await this.#watch(IDLE_MS);
-        if (!(await press())) continue;
-        pressed += 1;
-        await this.page.waitForTimeout(300);
-        const changed = changedCells(idle, await this.#watch(STAY_MS));
-        /* WebKit takes seconds for one picture here, too few to tell a press from a falling piece. Chromium does that
-           for the same controls; here the tap that started the game and one answer to a control have to do. */
-        if (this.item.browser === 'webkit' && pressCounts(changed, 0)) return name;
-        if (pressCounts(changed, 0) && pressCounts(changed, await this.#waited())) counted.push(name);
-        if (counted.length === PRESSES) return [...new Set(counted)].join(' and ');
-        if (over()) break;
-      }
-      if (pressed === before) {
-        /* Nothing to press and no play on the screen: the round is over, and waiting out the longest time shows no more. */
-        outOfPlay = (await this.#inPlay()) ? 0 : outOfPlay || Date.now();
-        if (outOfPlay && Date.now() - outOfPlay >= ROUND_OVER_MS) break;
-        await this.page.waitForTimeout(1_000);
-      }
-    }
-    /* A slow host presses too rarely to say that nothing works, and a round can be over first. Neither is the game's
-       fault, and neither is a proof: once more. */
-    if (pressed && pressed < FAIR_PRESSES) throw new Error(`the host managed only ${pressed} presses`);
-    if (!(await this.#inPlay())) throw new Error('the round was over first');
-    throw new GameFault(
-      pressed ? `${pressed} presses changed nothing that would not change by itself` : 'no control could be pressed',
+      covered
+        ? 'the declared way ends on a screen of the app, not in play: go on in start.then'
+        : `the declared way ends on a screen with the "${await controlSet(this.page)}" controls, not in play: go on in start.then`,
     );
   }
 }
@@ -406,9 +331,10 @@ async function playCase(item: InputCase, server: { url: string }, plan: InputPla
     const took = await player.start();
     said.push(plan.tap!.length ? `started with ${item.way}` : 'starts by itself');
     await player.reachesPlay();
+    const play = new InputPlay(player);
     if (item.way === 'touch' || (item.way === 'mouse' && !plan.ownMouse))
-      said.push(`controls: ${await player.controlsShown()}`);
-    said.push(`${await player.play()} changed the game`);
+      said.push(`controls: ${await play.controlsShown()}`);
+    said.push(`${await play.play()} changed the game`);
     const skipped = player.hand.skipped();
     if (skipped.length) said.push(`not tried, as they leave play: ${skipped.join(', ')}`);
     await player.still('played');
