@@ -7,7 +7,6 @@ import {
   type HostToGame,
 } from '@ogm/contracts/bridge';
 import type { HeldAnswer, HeldMove, ReportStillOffset, SceneOpening, TextEntryOptions } from '@ogm/contracts/browser';
-import { OWNED_DATA_PLAY, REPORT_PICTURE } from '@ogm/contracts/owned-data';
 import {
   BridgeError,
   openHostBridge,
@@ -26,7 +25,7 @@ import {
   survivedAsFault,
   type InboundEnvelope,
 } from './bridge-inbound.js';
-import { requestStill } from './capture-still.js';
+import { captureCapabilities, requestStill } from './capture-still.js';
 import { createLiveEditBridge } from './live-edit.js';
 import { openScene } from './scene-opening.js';
 export { canApply } from './bridge-inbound.js';
@@ -103,14 +102,7 @@ export class HostBridge {
       v: 1,
       id: this.nextId(),
       t: 'hello',
-      // Every game for now (#4335): built SDKs read this as "capture no frames", whose report ring grows a WebKit page
-      // by a Worker every 5 s. The host's own private-play rules still follow `options.ownedData`.
-      payload: {
-        ...options.hello,
-        capabilities: [
-          ...new Set([...options.hello.capabilities, OWNED_DATA_PLAY, ...(options.ownedData ? [] : [REPORT_PICTURE])]),
-        ],
-      },
+      payload: { ...options.hello, capabilities: captureCapabilities(options.hello.capabilities, options.ownedData) },
     };
     const factory = options.transportFactory ?? openHostBridge;
     this.transport = factory(options.iframe, {
