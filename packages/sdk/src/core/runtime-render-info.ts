@@ -1,8 +1,6 @@
 import type { GmTestHooks } from '@ogm/contracts';
 import type { NetDiagnostics } from '../net/index.js';
 
-import type { NetDiagnostics } from '../net/index.js';
-
 export const zeroRenderInfo = (): ReturnType<GmTestHooks['renderInfo']> => ({
   calls: 0,
   triangles: 0,
