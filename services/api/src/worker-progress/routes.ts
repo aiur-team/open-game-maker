@@ -45,7 +45,7 @@ import {
 } from '../build-chat/attachments.js';
 import { readBoundedBody } from '../app/read-body.js';
 import { readTicketConversation } from './ticket-conversation.js';
-import { closedOutcome, reviewTickets, workDetail, workReader, workRef, workRows } from './work-view.js';
+import { closedOutcome, reviewTickets, ticketRepo, workDetail, workReader, workRef, workRows } from './work-view.js';
 const AIUR_BODY_BUDGET = 7_500_000;
 const MessageBody = z.object({
   text: z.string().max(10000),
@@ -54,14 +54,6 @@ const MessageBody = z.object({
 });
 const ticketChatKey = (gameId: string, repo: { owner: string; name: string }, ticket: string) =>
   `ticket:${gameId}:${repo.owner.toLowerCase()}/${repo.name.toLowerCase()}:${ticket}`;
-
-// A game in its own repository has its tickets filed in the instance queue repository when the work runner serves it.
-function ticketRepo(deps: AppDeps, game: GameRow): { owner: string; name: string } | undefined {
-  if (!game.githubOwner || !game.githubRepo) return undefined;
-  return workReader(deps) && game.githubPath === ''
-    ? deps.config.instanceRepo
-    : { owner: game.githubOwner, name: game.githubRepo };
-}
 
 export const prefix = '/api/v1';
 const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) => {
