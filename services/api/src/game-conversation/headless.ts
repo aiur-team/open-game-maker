@@ -64,7 +64,8 @@ function scopeRules(input: Input): string[] {
             'them does, add a "change": for each setting its "control" and exactly one of "to" (the new value), "times" ' +
             'or "add" (for more or less than now; "a bit" is about "times": 1.15 or 0.85; never "times" where it is ' +
             'below 0 now). The app makes the change and shows the values, so the reply only says in a few words what ' +
-            'changes, without numbers.',
+            'changes, without numbers. A colour goes in as its hex value. A part of a figure, such as its hat, has no ' +
+            'setting.',
           'Change only what they named: one wish is one setting. Where two settings sound like it, take the one whose ' +
             'label and present value fit all of their words, and leave the other alone; a word such as "at once" in ' +
             'another label is no wish of its own. A second setting needs a second wish in the message. If you cannot ' +

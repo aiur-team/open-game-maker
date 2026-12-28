@@ -42,7 +42,7 @@ export const ChangedValue = z.strictObject({
 });
 export type ChangedValue = z.output<typeof ChangedValue>;
 
-/** Whether the chat may change this setting. What it may not becomes a task. */
+/** Whether the chat may change this setting as it is. Colours of figures are in `chatSettingsOf`. */
 export const isChatSetting = ({ scope, widget }: ControlDecl): boolean =>
   scope === 'global' &&
   (['slider', 'toggle', 'choice', 'color'].includes(widget.kind) ||

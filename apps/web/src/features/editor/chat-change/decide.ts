@@ -1,15 +1,17 @@
 import {
-  isChatSetting,
-  nextValue,
+  chatSettingsOf,
+  chatValue,
+  nextChatValue,
+  OWN_COLOUR,
+  withChatValue,
   type ChangedValue,
+  type ChatSettingDecl,
   type ControlDecl,
   type DesignDoc,
   type OfferedStep,
   type Settable,
 } from '@ogm/contracts/browser';
 import { linkedChanges } from '@ogm/design-log/browser';
-
-import { controlContext } from '../control-context';
 
 /** A turn's change: what the chat offered, and what this or another page made of it. */
 export type TurnChange = { change: readonly OfferedStep[]; changed?: readonly ChangedValue[] | null };
@@ -28,20 +30,37 @@ export type ChangeLine =
   | { is: 'unfit' };
 
 const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
-const find = (controls: readonly ControlDecl[], id: string) =>
-  controls.find((control) => control.id === id && isChatSetting(control));
-const valueOf = (control: ControlDecl, doc: DesignDoc) => controlContext(control, doc, undefined)?.value;
+const settings = new WeakMap<readonly ControlDecl[], ChatSettingDecl[]>();
+export function findSetting(controls: readonly ControlDecl[], id: string): ChatSettingDecl | undefined {
+  let all = settings.get(controls);
+  if (!all) settings.set(controls, (all = chatSettingsOf(controls)));
+  return all.find((setting) => setting.id === id);
+}
+const valueOf = (setting: ChatSettingDecl, doc: DesignDoc) => chatValue(setting, doc.globals);
 
 /** The values the design has now, for the settings of a change. */
 export const valuesNow = (controls: readonly ControlDecl[], doc: DesignDoc, ids: readonly { control: string }[]) =>
   ids.map((step) => {
-    const control = find(controls, step.control);
+    const control = findSetting(controls, step.control);
     return control && valueOf(control, doc);
   });
 
-/** These values with every setting that the game declares to move along with them. */
-export const movedAlong = (controls: readonly ControlDecl[], doc: DesignDoc, values: readonly ChangedValue[]) =>
-  linkedChanges(controls, (id) => doc.globals[id], Object.fromEntries(values.map(({ control, to }) => [control, to])));
+/** What these values are in the game's own settings, with every one that the game declares to move along. */
+export function movedAlong(
+  controls: readonly ControlDecl[],
+  doc: DesignDoc,
+  values: readonly ChangedValue[],
+  /** The design that these values come from: with it, each figure of a group gets back its own colour. */
+  before?: DesignDoc,
+): Record<string, unknown> {
+  const found = values.map(({ control, to }) => ({ setting: findSetting(controls, control)!, to }));
+  const wanted: Record<string, unknown> = {};
+  // A colour for all takes the one of each away, so it goes first: "all blue, and the chief red".
+  const isAll = ({ setting: { look } }: (typeof found)[number]) => look !== undefined && 'group' in look.who;
+  for (const { setting, to } of [...found.filter(isAll), ...found.filter((one) => !isAll(one))])
+    wanted[setting.control.id] = withChatValue(setting, { ...doc.globals, ...wanted }, to, before?.globals);
+  return linkedChanges(controls, (id) => doc.globals[id], wanted);
+}
 
 /** What the change would do to this design. Nothing when a setting is gone or no longer takes the step. */
 export function planChange(
@@ -50,19 +69,22 @@ export function planChange(
   doc: DesignDoc,
 ): ChangedValue[] | undefined {
   const plan = change.flatMap((step) => {
-    const control = find(controls, step.control);
+    const control = findSetting(controls, step.control);
     const from = control && (valueOf(control, doc) as Settable | undefined);
-    const to = control && nextValue(control.widget, from, step);
+    const to = control && nextChatValue(control, from, step);
     return from === undefined || to === undefined ? [] : [{ control: step.control, from, to }];
   });
   if (plan.length !== change.length || !plan.length) return undefined;
   const linked = movedAlong(controls, doc, plan);
-  const isAsked = (id: string) => plan.some(({ control }) => control === id);
+  const isAsked = (id: string) => plan.some(({ control }) => findSetting(controls, control)?.control.id === id);
   return [
     // A setting stops where the last one it pushes has no room left.
-    ...plan.map((value) => ({ ...value, to: linked[value.control] as Settable })),
+    ...plan.map((value) => ({
+      ...value,
+      to: value.control in linked ? (linked[value.control] as Settable) : value.to,
+    })),
     ...Object.entries(linked).flatMap(([id, to]): ChangedValue[] => {
-      const control = isAsked(id) ? undefined : find(controls, id);
+      const control = isAsked(id) ? undefined : findSetting(controls, id);
       return control ? [{ control: id, from: valueOf(control, doc) as Settable, to: to as Settable, tied: true }] : [];
     }),
   ];
@@ -91,9 +113,10 @@ export function onlyAsks(message: string): boolean {
   });
 }
 
-function said(control: ControlDecl | undefined, value: Settable): string {
+function said(control: ChatSettingDecl | undefined, value: Settable): string {
   const { widget } = control ?? {};
   if (widget?.kind === 'choice') return widget.options.find((option) => option.value === value)?.label ?? String(value);
+  if (control?.look && value === OWN_COLOUR) return 'own colour';
   if (typeof value === 'boolean') return value ? 'on' : 'off';
   return String(value);
 }
@@ -104,15 +127,15 @@ function partsOf(
   controls: readonly ControlDecl[],
 ): LinePart[] {
   return values.map(({ control: id, from, to, tied }) => {
-    const control = find(controls, id);
+    const control = findSetting(controls, id);
     const label = control?.label ?? change.find((step) => step.control === id)?.label ?? id;
     if (typeof to !== 'number') return { label, to: said(control, to), colour: isColour(control, to), tied };
     const unit = control?.widget.kind === 'slider' && control.widget.unit ? ` ${control.widget.unit}` : '';
     return { label, from: said(control, from), to: `${said(control, to)}${unit}`, tied };
   });
 }
-const isColour = (control: ControlDecl | undefined, value: Settable) =>
-  control?.widget.kind === 'color' ? String(value) : undefined;
+const isColour = (control: ChatSettingDecl | undefined, value: Settable) =>
+  control?.widget.kind === 'color' && value !== OWN_COLOUR ? String(value) : undefined;
 
 /** What the line under a reply says now. Without the open editor it can only repeat what was reported. */
 export function changeLine(

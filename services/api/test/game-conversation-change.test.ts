@@ -130,6 +130,19 @@ it('reads a step whose unused parts are filled in with nothing', async () => {
   expect(change).toEqual([{ control: 'hero.speed', to: 4, label: 'Speed', from: 3 }]);
 });
 
+it('offers the colours of the figures by name', async () => {
+  const change = [{ control: 'look.things@group:enemy', to: '#2f6bff' }];
+  const { deps, run, send } = await setup({ reply: 'All enemies in blue.', change });
+  const file = join(deps.config.gamesRoot, ids.game, ids.build, 'manifest.json');
+  const kinds = ['scout', 'chief'].map((id) => ({ id, label: `Goblin ${id}`, group: 'enemy' }));
+  const widget = { kind: 'looks', kinds };
+  const looks = { ...{ id: 'look.things', label: 'Colours', scope: 'global', path: '/globals/look.things' }, widget };
+  const manifest = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...manifest, controls: [{ ...looks, default: {} }] }));
+  expect(await (await send()).json()).toMatchObject({ change: [{ ...change[0], label: 'All enemies', from: 'own' }] });
+  expect(run.mock.calls[0]![0]).toContain('"label":"Goblin chief","now":"own"');
+});
+
 it('takes a report of what moved along, and of nothing else', async () => {
   const { send, report } = await setup();
   const { id } = await (await send()).json();

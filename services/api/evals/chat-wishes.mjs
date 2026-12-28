@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
-import { nextValue } from '@ogm/contracts';
+import { chatSettingsOf, chatValue, nextChatValue } from '@ogm/contracts';
 
 import { ownClaude } from '../dist/game-conversation/claude-copy.js';
 import { createHeadlessConversation } from '../dist/game-conversation/headless.js';
@@ -17,11 +17,19 @@ import { claudeTransport } from '../dist/game-conversation/transports.js';
 
 const { values } = parseArgs({ options: { times: { type: 'string', default: '1' }, only: { type: 'string' } } });
 const list = JSON.parse(readFileSync(new URL('chat-wishes.json', import.meta.url), 'utf8'));
-const wishes = list.wishes.filter(({ say }) => !values.only || say.includes(values.only));
+const wishes = list.games
+  .flatMap(({ title, settings, wishes }) => wishes.map((wish) => ({ ...wish, title, declared: settings })))
+  .filter(({ say }) => !values.only || say.includes(values.only));
+const strongest = { red: 0, green: 1, blue: 2 };
+/** Whether a hex value is that colour to the eye: its strongest part. */
+const isColour = (hex, name) => {
+  const parts = [1, 3, 5].map((from) => parseInt(String(hex).slice(from, from + 2), 16));
+  return parts.indexOf(Math.max(...parts)) === strongest[name];
+};
 const starts = [];
 const chat = createHeadlessConversation({
   transports: [claudeTransport({ kind: 'claude' }, ownClaude())],
-  facts: async () => ({ title: 'Blobs' }),
+  facts: async (title) => ({ title }),
   charge: () => {},
   log: (line) => line.event === 'conversation_model_timed' && starts.push(line.startMs),
 });
@@ -36,9 +44,10 @@ function judge(wish, settings, answer) {
   for (const [id, to] of wanted) {
     const step = steps.find(({ control }) => control === id);
     if (!step) return [`left ${id} alone`, false];
-    const { control, now } = settings.find((setting) => setting.control.id === id);
-    const value = nextValue(control.widget, now, step);
-    const isRight = to === 'more' ? value > now : to === 'less' ? value < now : value === to;
+    const { setting, now } = settings.find((one) => one.setting.id === id);
+    const value = nextChatValue(setting, now, step);
+    const isRight =
+      to === 'more' ? value > now : to === 'less' ? value < now : to in strongest ? isColour(value, to) : value === to;
     if (!isRight) return [`set ${id} to ${value}`, false];
   }
   return wish.task && !answer.proposal ? ['started no task', false] : undefined;
@@ -49,24 +58,32 @@ let forbidden = 0;
 const times = [];
 for (let round = 0; round < Number(values.times); round += 1)
   for (const [index, wish] of wishes.entries()) {
-    const settings = list.settings.map(([id, label, widget, value]) => ({
-      control: { id, label, scope: 'global', path: `/globals/${id}`, widget, default: value },
-      now: wish.was?.[id]?.[0] ?? value,
+    const controls = wish.declared.map(([id, label, widget, value]) => ({
+      ...{ id, label, scope: 'global', path: `/globals/${id}`, widget, default: value },
     }));
-    const recent = Object.entries(wish.was ?? {}).map(([control, [to, from]]) => ({
-      s: 20,
-      did: 'set',
-      control,
-      from,
-      to,
-    }));
+    const globals = Object.fromEntries(Object.entries(wish.was ?? {}).map(([id, [now]]) => [id, now]));
+    const settings = chatSettingsOf(controls).map((setting) => ({ setting, now: chatValue(setting, globals) }));
+    const recent = Object.entries(wish.was ?? {})
+      .filter(([, [now]]) => typeof now !== 'object')
+      .map(([control, [to, from]]) => ({
+        s: 20,
+        did: 'set',
+        control,
+        from,
+        to,
+      }));
     // As in the app, where the open chat asks for its history again and again.
     chat.expect('list');
     // Nobody writes the next message at once, and the program for it needs a moment to start.
     await new Promise((resolve) => setTimeout(resolve, times.length ? 2_000 : 4_000));
     const began = Date.now();
     const answer = await chat.answer({
-      ...{ threadKey: 'list', turnId: `${round}-${index}`, gameId: 'g', scope: { kind: 'edit', branch: 'main' } },
+      ...{
+        threadKey: 'list',
+        turnId: `${round}-${index}`,
+        gameId: wish.title,
+        scope: { kind: 'edit', branch: 'main' },
+      },
       ...{ message: wish.say, sentAt: new Date().toISOString(), recent: [], settings },
       context: { v: 1, rev: 1, build: 'b_1', mode: 'edit', ...(recent.length ? { recent } : {}) },
       signal: AbortSignal.timeout(60_000),

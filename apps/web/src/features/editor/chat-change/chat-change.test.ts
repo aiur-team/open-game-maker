@@ -4,7 +4,7 @@ import type { ChangedValue, ControlDecl, DesignDoc, OfferedStep } from '@ogm/con
 
 import { designServer } from '../session-test-fixtures';
 import { createIntent } from '../transactions';
-import { applyChange, undoChange } from './apply';
+import { applyChange, canUndo, undoChange } from './apply';
 import { changeLine, onlyAsks, spokenLine } from './decide';
 
 const control = (id: string, label: string, widget: object, value: unknown) =>
@@ -144,6 +144,75 @@ describe('a change the chat makes', () => {
     expect(await applyChange(editor, [gone], true)).toBeUndefined();
     expect(state().doc).toEqual(shipped);
     expect(line([gone])).toEqual({ is: 'unfit' });
+  });
+});
+
+describe('the colours of figures', () => {
+  const kinds = [
+    { id: 'scout', label: 'Scout', group: 'enemy' },
+    { id: 'chief', label: 'Chief', group: 'enemy' },
+    { id: 'hero', label: 'Hero', group: 'player' },
+  ];
+  const looks = [control('look.things', 'Colours', { kind: 'looks', kinds }, {})];
+  const enemies: OfferedStep = {
+    ...{ control: 'look.things@group:enemy', label: 'All enemies', from: 'own', to: '#2f6bff' },
+  };
+  const chief: OfferedStep = { control: 'look.things@kind:chief', label: 'Chief', from: 'own', to: '#d03030' };
+  const start = (value: object = {}) => {
+    const { store } = designServer({ ...shipped, globals: { 'look.things': value } });
+    const colours = () => store.getState().doc.globals['look.things'];
+    return { store, colours, editor: { controls: looks, sessionStore: store } };
+  };
+
+  it('turns all enemies blue in one step, and back', async () => {
+    const { editor, colours, store } = start();
+    const changed = (await applyChange(editor, [enemies]))!;
+    expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' } });
+    const line = changeLine({ change: [enemies], changed }, { controls: looks, doc: store.getState().doc });
+    expect(line).toEqual({
+      is: 'changed',
+      parts: [{ label: 'All enemies', to: '#2f6bff', colour: '#2f6bff' }],
+    });
+    await undoChange(editor, changed);
+    expect(colours()).toEqual({});
+  });
+
+  // "All" means all, and Undo has to know what each one was.
+  it('takes in the one that had a colour of its own, and gives it back', async () => {
+    const red = { 'kind:chief': { tint: '#d03030' } };
+    const { editor, colours, store } = start(red);
+    const changed = (await applyChange(editor, [{ ...enemies, from: 'mixed' }]))!;
+    expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' } });
+    const hero = { ...store.getState().doc.globals['look.things']!, 'kind:hero': { tint: '#111111' } };
+    const { doc, submit } = store.getState();
+    await submit(createIntent(doc, [{ op: 'set', control: 'look.things', targets: 'global', value: hero }], 'Hero'));
+    expect(canUndo(editor, changed)).toBe(true);
+    await undoChange(editor, changed);
+    // The hero, coloured since, is one of the same setting and stays.
+    expect(colours()).toEqual({ ...red, 'kind:hero': { tint: '#111111' } });
+  });
+
+  it('offers no Undo after a reload that it could not make', async () => {
+    const { editor, colours } = start({ 'group:enemy': { tint: '#2f6bff' } });
+    const changed = [{ control: enemies.control, from: 'mixed', to: '#2f6bff' }];
+    expect(canUndo(editor, changed)).toBe(false);
+    await undoChange(editor, changed);
+    expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' } });
+  });
+
+  it('puts one kind over all, whichever comes first', async () => {
+    const { editor, colours } = start();
+    await applyChange(editor, [chief, enemies]);
+    expect(colours()).toEqual({ 'group:enemy': { tint: '#2f6bff' }, 'kind:chief': { tint: '#d03030' } });
+  });
+
+  it('gives the figures their own colours back', async () => {
+    const { editor, colours, store } = start({ 'group:enemy': { tint: '#2f6bff' } });
+    const change = [{ ...enemies, from: '#2f6bff', to: 'own' }];
+    const changed = (await applyChange(editor, change))!;
+    expect(colours()).toEqual({});
+    const line = changeLine({ change, changed }, { controls: looks, doc: store.getState().doc });
+    expect(spokenLine(line)).toBe('All enemies: own colour.');
   });
 });
 

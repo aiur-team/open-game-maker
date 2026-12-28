@@ -1,11 +1,18 @@
-import type { ChangedValue, ControlDecl, DesignDoc, EditorCommand, OfferedStep } from '@ogm/contracts/browser';
+import {
+  MIXED_COLOURS,
+  type ChangedValue,
+  type ControlDecl,
+  type DesignDoc,
+  type EditorCommand,
+  type OfferedStep,
+} from '@ogm/contracts/browser';
 import type { StoreApi } from 'zustand/vanilla';
 
 import type { EditorSessionState } from '../session';
 import { isLocal } from '../session-history';
 import type { EditStep } from '../session-steps';
 import { createIntent, type EditorIntent } from '../transactions';
-import { isUnmoved, movedAlong, planChange, valuesNow } from './decide';
+import { findSetting, isUnmoved, movedAlong, planChange, valuesNow } from './decide';
 
 /** The open editor, as the chat uses it: the person's own session, with their checks, their lease and their Undo. */
 export type ChangeEditor = { controls: readonly ControlDecl[]; sessionStore: StoreApi<EditorSessionState> };
@@ -14,8 +21,12 @@ const set = ({ control, to }: { control: string; to: unknown }): EditorCommand =
   ...{ op: 'set', control, targets: 'global', value: to },
 });
 /** With what moves along: also a list that a count makes longer, which no line shows. */
-const setAll = (controls: readonly ControlDecl[], doc: DesignDoc, values: readonly ChangedValue[]) =>
-  Object.entries(movedAlong(controls, doc, values)).map(([control, to]) => set({ control, to }));
+const setAll = (
+  controls: readonly ControlDecl[],
+  doc: DesignDoc,
+  values: readonly ChangedValue[],
+  before?: DesignDoc,
+) => Object.entries(movedAlong(controls, doc, values, before)).map(([control, to]) => set({ control, to }));
 const holds = ({ controls, sessionStore }: ChangeEditor, values: readonly ChangedValue[], end: 'from' | 'to') => {
   const now = valuesNow(controls, sessionStore.getState().doc, values);
   return values.every((value, index) => now[index] === value[end]);
@@ -44,24 +55,28 @@ export async function applyChange(
 }
 
 const labels = ({ controls }: ChangeEditor, values: readonly { control: string }[]) =>
-  values.map(({ control }) => controls.find(({ id }) => id === control)?.label ?? control).join(', ');
+  values.map(({ control }) => findSetting(controls, control)?.label ?? control).join(', ');
 
 /** The step in the editor's history that made these values out of the ones before. None after a reload. */
-function stepOf(controls: readonly ControlDecl[], steps: readonly EditStep[], values: readonly ChangedValue[]) {
+function stepOf({ controls, sessionStore }: ChangeEditor, values: readonly ChangedValue[]) {
   const moved = values.filter(({ from, to }) => from !== to);
-  return [...steps]
+  const has = (doc: DesignDoc, end: 'from' | 'to') =>
+    valuesNow(controls, doc, moved).every((value, index) => value === moved[index]![end]);
+  return [...(sessionStore.getState().steps ?? [])]
     .reverse()
     .find(
-      ({ how, entry }) =>
-        how !== 'undo' &&
-        !isLocal(entry) &&
-        entry.beforeDoc !== undefined &&
-        valuesNow(controls, entry.beforeDoc, moved).every((value, index) => value === moved[index]!.from) &&
-        moved.every(({ control, to }) =>
-          entry.commands.some((command) => command.op === 'set' && command.control === control && command.value === to),
-        ),
+      (step): step is EditStep & { entry: EditorIntent & { beforeDoc: DesignDoc } } =>
+        step.how !== 'undo' &&
+        !isLocal(step.entry) &&
+        step.entry.beforeDoc !== undefined &&
+        has(step.entry.beforeDoc, 'from') &&
+        has(step.entry.doc, 'to'),
     );
 }
+
+/** After a reload nobody knows any more which of the enemies had which colour. */
+export const canUndo = (editor: ChangeEditor, values: readonly ChangedValue[]): boolean =>
+  values.every(({ from }) => from !== MIXED_COLOURS) || stepOf(editor, values) !== undefined;
 
 /**
  * Takes the change back while its values stand. As the last step it is the editor's own Undo. Under later steps it is a
@@ -69,27 +84,39 @@ function stepOf(controls: readonly ControlDecl[], steps: readonly EditStep[], va
  */
 export async function undoChange(editor: ChangeEditor, values: readonly ChangedValue[]): Promise<void> {
   const { controls, sessionStore } = editor;
-  const { steps = [], saved, canUndo, undo, edit } = sessionStore.getState();
-  const step = stepOf(controls, steps, values);
+  const { steps = [], saved, canUndo: hasLast, undo, edit } = sessionStore.getState();
+  const step = stepOf(editor, values);
   /* A later change that is still being saved is no step yet, and must not be the one that goes. */
-  if (step && step === steps.at(-1) && canUndo && saved !== 'saving') return undo();
+  if (step && step === steps.at(-1) && hasLast && saved !== 'saving') return undo();
   await edit?.((doc) => {
-    if (!holds(editor, values, 'to')) return undefined;
-    const { inverseCommands, beforeDoc } = step && !isLocal(step.entry) ? step.entry : {};
-    const moved = values.filter(({ from, to }) => from !== to);
-    /* Back to the game's own value where it had that one, not to a copy of it. */
-    const back =
-      inverseCommands ??
-      setAll(
-        controls,
-        doc,
-        moved.map(({ control, from, to }) => ({ control, from: to, to: from })),
-      );
+    if (!holds(editor, values, 'to') || !canUndo(editor, values)) return undefined;
+    const back = backCommands(controls, doc, values, step?.entry);
     const baseValues = Object.fromEntries(
       back.flatMap((command) =>
-        command.op === 'reset' ? [[`${command.control}@global`, beforeDoc?.globals[command.control]]] : [],
+        command.op === 'reset' ? [[`${command.control}@global`, step?.entry.beforeDoc.globals[command.control]]] : [],
       ),
     );
     return createIntent(doc, back, `Undo ${labels(editor, values)}`, { baseValues });
   });
+}
+
+function backCommands(
+  controls: readonly ControlDecl[],
+  doc: DesignDoc,
+  values: readonly ChangedValue[],
+  made?: EditorIntent & { beforeDoc: DesignDoc },
+): EditorCommand[] {
+  const isSince = (command: EditorCommand) =>
+    command.op !== 'invoke' &&
+    JSON.stringify(doc.globals[command.control]) !== JSON.stringify(made?.doc.globals[command.control]);
+  /* The server's own way back gives the game's value again, not a copy of it. The colours of all figures are one
+     setting, so where another figure has a new colour since, only these go back. */
+  if (made?.inverseCommands && !made.commands.some(isSince)) return made.inverseCommands;
+  const moved = values.filter(({ from, to }) => from !== to);
+  return setAll(
+    controls,
+    doc,
+    moved.map(({ control, from, to }) => ({ control, from: to, to: from })),
+    made?.beforeDoc,
+  );
 }

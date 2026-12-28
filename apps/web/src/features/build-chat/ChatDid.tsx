@@ -4,7 +4,7 @@ import { useStore } from 'zustand';
 import type { DesignDoc } from '@ogm/contracts/browser';
 
 import { CatalogueIcon, GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
-import type { ChangeEditor } from '../editor/chat-change/apply';
+import { canUndo, type ChangeEditor } from '../editor/chat-change/apply';
 import { beforeNumber, changeLine, type LinePart } from '../editor/chat-change/decide';
 import { refusalLine } from './chat-work';
 import { chatLimitLine } from './composer-errors';
@@ -33,7 +33,8 @@ export function ChatDid({ settingsKey, ...props }: DidProps & { settingsKey: str
 function LiveDid({ editor, ...props }: DidProps & { editor: ChangeEditor }) {
   const doc = useStore(editor.sessionStore, (state) => state.doc);
   const readOnly = useStore(editor.sessionStore, (state) => state.readOnly);
-  return <Did {...props} open={{ controls: editor.controls, doc }} readOnly={readOnly} />;
+  const hasUndo = canUndo(editor, props.turn.changed ?? []);
+  return <Did {...props} open={{ controls: editor.controls, doc }} readOnly={readOnly} hasUndo={hasUndo} />;
 }
 
 function Did({
@@ -42,7 +43,12 @@ function Did({
   start,
   open,
   readOnly = false,
-}: DidProps & { open?: { controls: ChangeEditor['controls']; doc: DesignDoc }; readOnly?: boolean }) {
+  hasUndo = false,
+}: DidProps & {
+  open?: { controls: ChangeEditor['controls']; doc: DesignDoc };
+  readOnly?: boolean;
+  hasUndo?: boolean;
+}) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const line = changeLine({ change: turn.change!, changed: turn.changed }, open);
@@ -96,7 +102,7 @@ function Did({
           <span>{line.is === 'undone' ? 'Undone' : <Parts parts={line.parts} />}</span>
         </GlassChatStep>
         {line.is === 'undone' && task}
-        {line.is === 'changed' && (
+        {line.is === 'changed' && hasUndo && (
           <GlassButton size="sm" disabled={busy || readOnly} onClick={run(() => changes.undo(turn))}>
             Undo
           </GlassButton>
