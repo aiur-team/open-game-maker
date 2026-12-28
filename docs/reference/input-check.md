@@ -10,7 +10,8 @@ the game's own page:
 | `touch-tablet-*`, `touch-phone-*` (1180x820 and 390x844, WebKit and Chromium) | A tap on the game's own start button starts it. A declared control set is on the screen in full. One of its controls changes the game. Where the game asks for text, a tap opens the keyboard. |
 | `mouse` | A click on the game's own start button starts it. |
 | `keyboard` | Keys alone start it and change the game. |
-| `controller` | A controller, read by the app, starts it and changes the game. |
+| `controller` | A controller, read by the app and by the game's frame as Chrome shows it to both, starts it and changes the game. |
+| `controller-top` | The same, with the controller shown to the app only, as a browser that hides it from frames does. A game must not lose the app's copy of a press. |
 
 ```bash
 gm qa inputs <built game dir>                      # all of them, 5 to 15 minutes

@@ -360,7 +360,8 @@ async function open(
     initScript: watchControlSet,
     onPage: async (opened) => {
       opened.on('crash', () => (health.crashed = true));
-      if (item.way === 'controller') await opened.addInitScript(exposeStandardPad, { buttons: [], axes: [] });
+      if (item.way === 'controller')
+        await opened.addInitScript(exposeStandardPad, { buttons: [], axes: [], topOnly: item.pad === 'top' });
     },
   });
   await waitForGameShown(page, LOAD_MS);
@@ -371,7 +372,10 @@ async function open(
       : item.browser === 'webkit'
         ? webkitTouch(page)
         : await context.newCDPSession(page);
-  return { context, player: new Player(item, plan, page, reader, new InputHand(item.way, page, plan, touch)) };
+  return {
+    context,
+    player: new Player(item, plan, page, reader, new InputHand(item.way, page, plan, touch, item.pad === 'top')),
+  };
 }
 
 const firstLine = (error: unknown): string => (error as Error).message.split('\n')[0]!;

@@ -26,8 +26,9 @@ const playable = INPUT_CASES.filter(({ browser }) => browser === 'chromium' || h
  * - `menu` goes from New Game to a choice, whose highlight moves like a hero.
  * - `covered` shows the controls of play on its title, and its stick takes the taps on New Game.
  * - `trap`: in play, Confirm opens a screen without the app's buttons, which only its own drawing would close.
+ * - `lost` drops the app's copy of a controller press when its own frame reads no controller (the SDK did, until #4193).
  */
-type Fault = 'deaf' | 'menu' | 'covered' | 'hangs' | 'trap' | undefined;
+type Fault = 'deaf' | 'menu' | 'covered' | 'hangs' | 'trap' | 'lost' | undefined;
 const script = (fault: Fault) => `
 const root = document.getElementById('canvas');
 root.textContent = '';
@@ -84,6 +85,7 @@ setInterval(() => {
     if (t === 'test.renderGameToText' && innerWidth > 500) send('test.result', { ok: false, error: 'no state' }, id);
     if (t !== 'input.frame') continue;
     const { actions = {} } = payload;
+    if (${fault === 'lost'} && payload.source === 'gamepad' && !navigator.getGamepads?.()[0]) continue;
     const pushed = Math.abs(actions.move?.x ?? 0) > 0.3;
     if (!playing && actions.confirm === true && payload.source !== 'touch') start();
     else if (${fault === 'trap'} && playing && actions.confirm === true) controls('none');
@@ -159,6 +161,13 @@ it('does not take the menu after New Game for play', async () => {
   const results = await check('menu', 'menu', ['touch-tablet-chromium', 'keyboard']);
   for (const result of results.slice(1))
     expect(result).toMatchObject({ verdict: 'fail', reason: expect.stringContaining('"menu" controls, not in play') });
+}, 600_000);
+
+/* Chrome shows the controller to the game's frame too, so a game that needs it there passed; Safari and others hide it. */
+it('fails a game that loses the controller presses of the app when its frame reads no controller', async () => {
+  const results = await check('lost', 'lost', ['controller', 'controller-top']);
+  const verdict = Object.fromEntries(results.map(({ id, verdict }) => [id, verdict]));
+  expect([verdict.controller, verdict['controller-top']]).toEqual(['pass', 'fail']);
 }, 600_000);
 
 it('says when the on-screen controls lie over the start button', async () => {

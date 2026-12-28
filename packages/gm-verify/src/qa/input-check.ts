@@ -21,7 +21,15 @@ export function hostTooBusy(load = loadavg()[0] ?? 0, cores = availableParalleli
 export const INPUT_CHECK_RESULT = 'inputs.json';
 
 export type InputWay = 'touch' | 'mouse' | 'keyboard' | 'controller';
-export type InputCase = { id: string; way: InputWay; browser: 'webkit' | 'chromium'; width: number; height: number };
+/** `pad: 'top'`: only the app sees the controller, as in a browser that hides it from frames; else every frame does, as Chrome. */
+export type InputCase = {
+  id: string;
+  way: InputWay;
+  browser: 'webkit' | 'chromium';
+  width: number;
+  height: number;
+  pad?: 'top';
+};
 
 /** What the manifest alone shows: a start, and an on-screen control for every action. */
 export const DECLARED = 'declared';
@@ -34,6 +42,8 @@ export const INPUT_CASES: readonly InputCase[] = [
   { id: 'mouse', way: 'mouse', browser: 'chromium', width: 1440, height: 900 },
   { id: 'keyboard', way: 'keyboard', browser: 'chromium', width: 1440, height: 900 },
   { id: 'controller', way: 'controller', browser: 'chromium', width: 1440, height: 900 },
+  /* A press can come twice where both see the pad, and get lost where only the app does. */
+  { id: 'controller-top', way: 'controller', browser: 'chromium', width: 1440, height: 900, pad: 'top' },
 ];
 
 /** Every id a report must hold, once. */
