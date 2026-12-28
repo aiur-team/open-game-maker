@@ -4907,6 +4907,18 @@
             },
             "list": {
               "type": "boolean"
+            },
+            "names": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^(?:t[12]:[a-z0-9][a-z0-9-]*\\/[a-z0-9][a-z0-9/._-]*@[A-Za-z0-9._-]+|t3:[A-Za-z0-9][A-Za-z0-9_-]*\\/[a-z0-9][a-z0-9/._-]*)$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
             }
           },
           "required": [
