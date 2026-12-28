@@ -50,6 +50,11 @@ Review the pinned source SHA and its reachable history from Git objects before c
 
 After rights approval, prepare the adapter that matches the inferred family on a disposable checkout. For the supported Vite path, follow the [browser adapter guide](../gm-input/references/external-game-adapter.md) and pin the core revision and shim. Hand off the reviewed scaffold inputs listed in the [import reference](https://github.com/its-everdred/open-game-maker/blob/main/docs/reference/external-game-import.md#plan-a-private-import), including the manifest, lockfile and lifecycle bridge. Preserve the upstream notices. Record missing features as unsupported and untested features or devices as unchecked. The generated recipe starts with runtime capability `unknown`. Declare only supported features in the manifest and require pass evidence for those claims.
 
+**Every way of playing.** An imported menu often answers only its own keys. In the adapter, make the game's own start
+button answer a tap and a click, map its actions to on-screen controls, and declare `start` (with `hit:<name>` for a
+button on a canvas). Then `gm qa inputs <built game dir>` has to pass ([the input check](https://github.com/aiur-team/open-game-maker/blob/main/docs/reference/input-check.md)). A test in the game's own
+page, with a mouse or with simulated keys, proves none of it: the app's frame and its controls are what players get.
+
 ## 3. Apply and resume on the Executor host
 
 Give the Executor the run ID, full source SHA, plan digest, current stage and blocker, and a protected location for the reviewed evidence. Use these workpad handoffs for the stages that need host authority.

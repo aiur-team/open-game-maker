@@ -93,4 +93,6 @@ Whatever is held at the switch is let go, so a press never carries into the next
 2. Upright and sideways: open every screen in the table's order and look at its set. Step a list one row per tap, hold to
    repeat, walk a full circle, press a button while walking.
 3. Hold a direction while a menu opens and closes: nothing keeps moving.
-4. `gm-qa-mobile` on a real Android phone, before the first Play link.
+4. `gm qa inputs <built game dir>`: starts and plays it with touch, mouse, keyboard and controller, as every release has to
+   ([the input check](https://github.com/aiur-team/open-game-maker/blob/main/docs/reference/input-check.md)).
+5. `gm-qa-mobile` on a real Android phone, before the first Play link.

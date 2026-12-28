@@ -1,0 +1,271 @@
+/** The four ways of playing in `gm qa inputs`: how each one presses a start step and tries a control. */
+import type { CDPSession, Locator, Page } from 'playwright';
+import { HOST_BUTTONS, type HostButton } from '@ogm/contracts/input';
+import { hostControl, labelled } from '../src/qa/host-control';
+import type { InputPlan, InputWay } from '../src/qa/input-check';
+import { keyboardInputs, touchInputs, type ReachInput } from '../src/qa/reach';
+import { exposeStandardPad } from '../src/qa/standard-pad';
+import { FRAME } from './game-grid';
+import { touchControl } from './playtest-controls';
+
+export type Touch = Pick<CDPSession, 'send'>;
+type Point = { x: number; y: number };
+const HOLD_MS = 500;
+const PRESS_MS = 120;
+const STEP_MS = 30_000;
+const TEXT_BOX = 'dialog[data-gm-text-entry][open]';
+
+/** WebKit has no touch protocol: what lies under the thumb gets the pointer events a finger makes. */
+export function webkitTouch(page: Page): Touch {
+  const send = (type: string, points: Point[]) =>
+    page.evaluate(
+      ({ type, point }) => {
+        const held = window as unknown as { __qaThumb?: { target: Element; at: { x: number; y: number } } };
+        if (type === 'touchStart') {
+          const target = document.elementFromPoint(point!.x, point!.y);
+          if (!target) return;
+          held.__qaThumb = { target, at: point! };
+        }
+        const thumb = held.__qaThumb;
+        if (!thumb) return;
+        if (point) thumb.at = point;
+        const name = { touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup' }[type]!;
+        const at = { clientX: thumb.at.x, clientY: thumb.at.y, pointerId: 1, pointerType: 'touch', isPrimary: true };
+        thumb.target.dispatchEvent(
+          new PointerEvent(name, { ...at, bubbles: true, cancelable: true, composed: true, buttons: point ? 1 : 0 }),
+        );
+        if (type === 'touchEnd') delete held.__qaThumb;
+      },
+      { type, point: points[0] },
+    );
+  return {
+    send: ((_method: string, params: { type: string; touchPoints: Point[] }) =>
+      send(params.type, params.touchPoints)) as Touch['send'],
+  };
+}
+
+const CONTROLS = 'button[data-action]:visible, [data-stick]:visible, [data-ogm-stick-zone]:visible';
+
+/** What the app draws for a thumb right now, by the names of the manifest. */
+export async function shownControls(page: Page): Promise<string[]> {
+  const names = await page
+    .locator(CONTROLS)
+    .evaluateAll((controls) =>
+      controls.map(
+        (control) =>
+          control.getAttribute('data-action') ??
+          control.getAttribute('data-stick') ??
+          control.getAttribute('data-ogm-stick-zone')!,
+      ),
+    );
+  return [...new Set(names)];
+}
+
+/** The declared control set that is on the screen in full, if one is. A set without any control is none. */
+export function setOnScreen(plan: InputPlan, shown: readonly string[]): string | undefined {
+  return Object.entries(plan.sets).find(([, set]) => {
+    const wanted = [set.stick, set.secondStick, ...set.buttons.map(({ action }) => action)].filter((name) => !!name);
+    return wanted.length > 0 && wanted.every((name) => shown.includes(name!));
+  })?.[0];
+}
+
+/** For a game that names no keys. It fails for that, but the report should say whether it can be played. */
+const USUAL_KEYS = {
+  ...{ KeyW: 'move.up', KeyS: 'move.down', KeyA: 'move.left', KeyD: 'move.right' },
+  ...{ Space: 'space', KeyE: 'use', Enter: 'confirm' },
+};
+const PAD_AXES: Record<string, number[]> = {
+  'stick right': [1, 0],
+  'stick down': [0, 1],
+  'stick left': [-1, 0],
+  'stick up': [0, -1],
+};
+const PAD_TRIES: HostButton[] = ['south', 'right', 'down', 'left', 'up', 'west', 'north', 'r1', 'r2', 'l1', 'l2'];
+
+/** One player, who has only this way of playing. */
+export class InputHand {
+  constructor(
+    readonly way: InputWay,
+    readonly page: Page,
+    readonly plan: InputPlan,
+    readonly touch: Touch | undefined,
+  ) {}
+
+  /** Presses at a place of the page, as the browser delivers it: whatever covers the button gets the press instead. */
+  async #press(point: Point): Promise<void> {
+    const over = await this.page.evaluate(({ x, y }) => {
+      const top = document.elementFromPoint(x, y);
+      return !top || top.closest('iframe, [data-ogm-touch-surface], dialog')
+        ? null
+        : top.closest('[data-action], [data-stick], [data-ogm-stick-zone]')
+          ? 'controls'
+          : 'app';
+    }, point);
+    if (over)
+      throw new Error(
+        over === 'controls'
+          ? 'the on-screen controls lie over it; show another control set on this screen'
+          : 'something of the app lies over it',
+      );
+    if (this.way === 'touch') await this.page.touchscreen.tap(point.x, point.y);
+    else await this.page.mouse.click(point.x, point.y, { delay: PRESS_MS });
+  }
+
+  async #middle(place: Locator): Promise<Point> {
+    await place.waitFor({ state: 'visible', timeout: STEP_MS });
+    await place.scrollIntoViewIfNeeded({ timeout: STEP_MS });
+    const box = await place.boundingBox();
+    if (!box) throw new Error('it has no place on the screen');
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  }
+
+  #game() {
+    return this.page.frameLocator(FRAME);
+  }
+
+  /** The middle of a button the game draws on its canvas, from the rectangle it gives; null while it is not shown. */
+  async hitArea(name: string): Promise<Point | null> {
+    const frame = await this.page.locator(FRAME).boundingBox();
+    if (!frame) return null;
+    const area = await this.#game()
+      .locator('html')
+      .evaluate((_root, name) => {
+        const areas = (window as unknown as { __gmHitAreas?: Record<string, () => DOMRectInit | null> }).__gmHitAreas;
+        const rect = areas?.[name]?.();
+        return rect ? { ...rect, page: innerWidth } : null;
+      }, name);
+    if (!area || !area.width || !area.height) return null;
+    const scale = frame.width / area.page;
+    return {
+      x: frame.x + (area.x! + area.width / 2) * scale,
+      y: frame.y + (area.y! + area.height / 2) * scale,
+    };
+  }
+
+  /** Whether the thing a step presses is on the screen; undefined for a bare point, which always is. */
+  async shows(step: string): Promise<boolean | undefined> {
+    if (step.startsWith('@') || step.startsWith('type:')) return undefined;
+    if (step.startsWith('hit:')) return (await this.hitArea(step.slice(4))) !== null;
+    if (step.startsWith('host:')) return undefined;
+    return labelled(this.#game(), step).filter({ visible: true }).first().isVisible();
+  }
+
+  /** Words on the game's own page that ask for a start, for a game that says it needs none. */
+  async startButton(): Promise<string | undefined> {
+    const asking = this.#game()
+      .getByText(/^\s*(?:new game|start|start game|play|continue|begin|tap to start|press start|press any key)\s*$/iu)
+      .or(this.#game().getByRole('button', { name: /^(?:new game|start|start game|play|continue|begin)$/iu }))
+      .filter({ visible: true })
+      .first();
+    return (await asking.isVisible()) ? (await asking.textContent())?.trim() || 'a start button' : undefined;
+  }
+
+  async #hit(name: string): Promise<Point> {
+    for (const end = Date.now() + STEP_MS; Date.now() < end; await this.page.waitForTimeout(250)) {
+      const point = await this.hitArea(name);
+      if (point) return point;
+    }
+    throw new Error(`the game gave no place for it (__gmHitAreas.${name})`);
+  }
+
+  async #canvasPoint(step: string): Promise<Point> {
+    const [x, y] = step.slice(1).split(',').map(Number);
+    if (!(x! >= 0 && x! <= 1 && y! >= 0 && y! <= 1)) throw new Error('a point is @x,y with fractions from 0 to 1');
+    const canvas = this.#game().locator('canvas').filter({ visible: true }).first();
+    await canvas.waitFor({ state: 'visible', timeout: STEP_MS });
+    const box = (await canvas.boundingBox())!;
+    return { x: box.x + x! * box.width, y: box.y + y! * box.height };
+  }
+
+  /** Types where the game asks. On touch the tap has to put the caret in a field, or a phone opens no keyboard. */
+  async #type(text: string): Promise<void> {
+    const box = this.page.locator(TEXT_BOX);
+    const own = this.#game().getByRole('textbox').filter({ visible: true }).first();
+    let app: boolean;
+    const keys = this.way === 'mouse' || this.way === 'keyboard';
+    for (const end = Date.now() + (keys ? STEP_MS / 3 : STEP_MS); ; await this.page.waitForTimeout(200)) {
+      app = await box.isVisible();
+      if (app || (await own.isVisible())) break;
+      if (Date.now() < end) continue;
+      if (!keys) throw new Error('the game asked for no text');
+      /* A game may read the keys itself where there is a keyboard. What comes next shows whether it did. */
+      return this.page.keyboard.type(text, { delay: 40 });
+    }
+    if (this.way === 'controller') {
+      if (!app) throw new Error('a controller cannot type in a field of the game; ask with host.textEntry');
+      /* The first press brings the letters, the second takes one. */
+      for (let press = 0; press < 2; press += 1) await this.pad(['south']);
+      return;
+    }
+    const field = app ? box.locator('input') : own;
+    if (this.way !== 'keyboard') await this.#press(await this.#middle(field));
+    const focused = await field.evaluate((input) => input.ownerDocument.activeElement === input);
+    if (!focused)
+      throw new Error(this.way === 'touch' ? 'the tap opened no on-screen keyboard' : 'the field has no focus');
+    await this.page.keyboard.type(text, { delay: 40 });
+    if (!(await field.inputValue()).includes(text)) throw new Error('the typed text did not arrive');
+  }
+
+  async pad(buttons: readonly HostButton[], axes: readonly number[] = [], ms = PRESS_MS): Promise<void> {
+    /* A browser shows the same controller to the app and to the game's frame, and the SDK drops what comes twice. */
+    const show = (state: Parameters<typeof exposeStandardPad>[0]) =>
+      Promise.all(this.page.frames().map((frame) => frame.evaluate(exposeStandardPad, state).catch(() => undefined)));
+    await show({ buttons: buttons.map((name) => HOST_BUTTONS.indexOf(name)), axes });
+    await this.page.waitForTimeout(ms);
+    await show({ buttons: [], axes: [] });
+    await this.page.waitForTimeout(PRESS_MS);
+  }
+
+  /** Takes one step of the declared start, or of the way from there into play. */
+  async step(step: string): Promise<void> {
+    if (step.startsWith('type:')) return this.#type(step.slice(5));
+    if (this.way === 'keyboard') return this.page.keyboard.press(step, { delay: PRESS_MS });
+    if (this.way === 'controller') return this.pad([step as HostButton]);
+    if (step === 'host:done' && this.way === 'mouse' && !(await this.page.locator(TEXT_BOX).isVisible())) return;
+    if (step === 'host:done') return this.#press(await this.#middle(hostControl(this.page, step)!));
+    if (step.startsWith('host:')) return this.#hostAction(step.slice(5));
+    if (step.startsWith('hit:')) return this.#press(await this.#hit(step.slice(4)));
+    if (step.startsWith('@')) return this.#press(await this.#canvasPoint(step));
+    return this.#press(await this.#middle(labelled(this.#game(), step).filter({ visible: true }).first()));
+  }
+
+  /** `host:<action>`: its on-screen button for a finger, its key for whoever sits at a computer. */
+  async #hostAction(action: string): Promise<void> {
+    if (this.way === 'mouse') {
+      const key = Object.entries(this.plan.bindings).find(([, bound]) => bound === action)?.[0];
+      if (!key) throw new Error(`no key is bound to ${action}`);
+      return this.page.keyboard.press(key, { delay: PRESS_MS });
+    }
+    const button = this.page.locator(`button[data-action=${JSON.stringify(action)}]:visible`).first();
+    await button.waitFor({ state: 'visible', timeout: STEP_MS });
+    if (!(await touchControl(this.page, this.touch!, { kind: 'button', action }, HOLD_MS)))
+      throw new Error('its on-screen button is covered or off');
+  }
+
+  /** The controls to try in play, one after the other; each says whether it was there to press. */
+  tries(): { name: string; press: () => Promise<boolean> }[] {
+    if (this.way === 'controller')
+      return [
+        ...Object.entries(PAD_AXES).map(([name, axes]) => ({
+          name,
+          press: () => this.pad([], axes, HOLD_MS).then(() => true),
+        })),
+        ...PAD_TRIES.map((button) => ({ name: button, press: () => this.pad([button]).then(() => true) })),
+      ];
+    const inputs: ReachInput[] =
+      this.way === 'touch'
+        ? touchInputs(Object.values(this.plan.sets)).filter(({ move }) => move.kind !== 'tap')
+        : keyboardInputs(Object.keys(this.plan.bindings).length ? this.plan.bindings : USUAL_KEYS);
+    /* Going back or opening a menu leaves play, so it proves no control. */
+    return inputs
+      .filter(({ name }) => !/^(back|cancel|menu|pause|quit|exit)\b/iu.test(name))
+      .map(({ name, move }) => ({
+        name,
+        press: async () => {
+          if (move.kind === 'key') await this.page.keyboard.press(move.key, { delay: HOLD_MS });
+          else if (move.kind !== 'tap') return (await touchControl(this.page, this.touch!, move, HOLD_MS)) !== null;
+          return true;
+        },
+      }));
+  }
+}

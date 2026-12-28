@@ -135,6 +135,33 @@ export const gameModesSchema = z
   .max(12)
   .refine((modes) => new Set(modes.map((mode) => mode.id)).size === modes.length, 'Mode IDs must be unique');
 
+/* An on-screen control is not the game's own button; `host:done` only takes a text. */
+const START_STEP = /^(?!host:(?!done$)).+$/u;
+const stepsOf = (path: string) => path.split('>').map((step) => step.trim());
+
+/**
+ * How a player starts the game from its title, which the input check of every release plays (#4531). `tap` is what a
+ * finger or a mouse presses on the game's own picture: the text on a button, on a canvas `hit:<name>` (the rectangle that
+ * the game's `__gmHitAreas[name]()` gives, null while it is not shown) or `@x,y` (fractions of the canvas),
+ * `type:<name>` where the game asks for text, `host:done` to take it. `then` goes on into play and may use the
+ * on-screen controls (`host:<action>`). `keys` (key codes) and `pad` (button names) are the same start without a
+ * pointer; left out, each step is Enter, or the button at the bottom of the controller.
+ */
+export const gameStartSchema = z.looseObject({
+  tap: z
+    .string()
+    .min(1)
+    .max(200)
+    .refine(
+      (path) => stepsOf(path).every((step) => START_STEP.test(step)),
+      'A start step is on the game itself, not on an on-screen control',
+    ),
+  then: z.string().min(1).max(300).optional(),
+  keys: z.string().min(1).max(200).optional(),
+  pad: z.string().min(1).max(200).optional(),
+});
+export type GameStart = z.infer<typeof gameStartSchema>;
+
 export const gameScreensSchema = z
   .array(
     z.looseObject({
