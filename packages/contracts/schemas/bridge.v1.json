@@ -6853,6 +6853,13 @@
                             "skip",
                             "surrender"
                           ]
+                        },
+                        "whenPlayerAway": {
+                          "type": "string",
+                          "enum": [
+                            "pause",
+                            "play-on"
+                          ]
                         }
                       },
                       "required": [
