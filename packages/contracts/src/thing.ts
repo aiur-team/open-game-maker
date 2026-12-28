@@ -64,14 +64,11 @@ const isDefault = ([key, value]: [string, unknown]) =>
 export function withThing<T extends object>(holder: T, change: ThingChange): T {
   const entries = Object.entries({ ...thingOf(holder), ...change }).filter((entry) => !isDefault(entry));
   const thing = entries.length ? Object.fromEntries(entries) : undefined;
-  if (isPlacement(holder)) {
-    const { thing: _before, ...rest } = holder as Holder;
-    return (thing ? { ...rest, thing } : rest) as T;
-  }
-  const { thing: _before, ...props } = (holder as Holder).props ?? {};
-  if (thing) return { ...holder, props: { ...props, thing } };
-  if (Object.keys(props).length || !('asset' in holder)) return { ...holder, props };
+  const next = structuredClone(holder) as Holder;
+  const place: Record<string, unknown> = isPlacement(holder) ? next : (next.props ??= {});
+  if (thing) place.thing = thing;
+  else delete place.thing;
   /* A scene piece had no `props` before its first name. */
-  const { props: _empty, ...piece } = holder as Holder;
-  return piece as T;
+  if ('asset' in holder && !isPlacement(holder) && Object.keys(place).length === 0) delete next.props;
+  return next as T;
 }
