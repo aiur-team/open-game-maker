@@ -69,6 +69,8 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-new-game | Entry skill of the New Game chat agent: the design conversation, first decisions, scope, then tickets, build order and queue (`references/planning.md`, also for tester planners and the Executor). |
 | gm-editor | Entry skill of the editor chat and voice-edit agent: classify one creator request in an existing game and route it. |
 | gm-research | Before scoping a new game, system, setting or redesign, or researching a ticket before building: finding and studying successful games in the genre, OGM inputs, where findings go (wraps research-spike). |
+| gm-improve-game | Making a playable game more satisfying, immersive or rewarding as a whole: play it, research, prototypes compared by playing, a build order. |
+| gm-build-order | Turning a plan, a research project or a list of improvements into ordered tickets: wraps build-order and aiur v1's planner. |
 | gm-core | Starting or resuming any Game Maker build. Your `role:*` labels inlined the rest (`references/roles.md`); this table is the one index of every skill: open any row when its step comes up, or find more with `gm skills search <words>`, `gm skills show <name>`. |
 | gm-assets | Selecting and recording assets for a game or scene. |
 | gm-asset-showcase | Building or verifying a pre-rendered asset-set showcase for the style picker or a review reel. |
