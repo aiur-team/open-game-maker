@@ -514,7 +514,7 @@ export async function rollback(
   return withPublishLock(deps, input.gameId, async () => {
     requireCurrentReleasePolicy(deps, game.id, expected, game);
     rejectFailedTarget();
-    const saves = await affectedSaves(runtime, input.gameId, build);
+    const saves = await affectedSaves(deps, runtime, input.gameId, build);
     const changelog = { summary: `Restores ${target.version}`, items: [] };
     /* Restoring rewrites only this game's folder on main; the tag then points at the commit that did it. */
     const flags = releaseGateFlags(deps, game, build);
