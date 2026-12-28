@@ -46,9 +46,9 @@ export function loadGameOptions(gameId: string, options: Options): Values {
   );
 }
 
-/** What the options pages show: the player's values over the manifest defaults. */
-export function shownGameOptions(options: Options, chosen: Values): Values {
-  return { ...Object.fromEntries(options.map((option) => [option.id, option.default])), ...chosen };
+/** What the options pages show: the player's values, else what the game's save holds, else the manifest defaults. */
+export function shownGameOptions(options: Options, chosen: Values, saved: Values = {}): Values {
+  return { ...Object.fromEntries(options.map((option) => [option.id, option.default])), ...saved, ...chosen };
 }
 
 /** The player's values after a page changed `shown` into `next`: only the option that changed becomes a choice. */
@@ -69,20 +69,26 @@ export function storeGamePreference(key: string, value: object | null): void {
  * The options the player set go to the game (`chosen`); the pages show them over the defaults (`shown`). `change`
  * takes a page's next values and `confirm` makes the shown values of these ids choices; both store and return them.
  * A pick the game reports (`gameOption` event) replaces the stored one: the player's latest pick wins (#4500).
+ * What it reports of its save (`gameOptionSaved`) is only shown: the game holds it already (issue 4514).
  */
 export function usePlayerGameOptions(gameId: string, options: Options | undefined, frame: GameFrameController) {
   const [chosen, setChosen] = useState<Values>(() => loadGameOptions(gameId, options ?? []));
   useEffect(() => setChosen(loadGameOptions(gameId, options ?? [])), [gameId, options]);
+  const [saved, setSaved] = useState<Values>({});
   const latest = useRef(chosen);
   latest.current = chosen;
+  useEffect(() => setSaved({}), [frame, gameId]);
   useEffect(
     () =>
       frame.onEvent((kind, payload) => {
-        if (kind !== 'gameOption' || typeof payload !== 'object' || payload === null) return;
+        const fromSave = kind === 'gameOptionSaved';
+        if (!(fromSave || kind === 'gameOption') || typeof payload !== 'object' || payload === null) return;
         const { id, value } = payload as { id?: unknown; value?: unknown };
         const option = options?.find((each) => each.id === id);
+        if (!option || !validGameOption(option, value)) return;
+        if (fromSave) return setSaved((held) => ({ ...held, [option.id]: value }));
         /* A pick already held is not sent back: a game that reports what the host just sent stops there. */
-        if (!option || !validGameOption(option, value) || latest.current[option.id] === value) return;
+        if (latest.current[option.id] === value) return;
         const next = { ...latest.current, [option.id]: value };
         latest.current = next;
         storeGamePreference(gameOptionsKey(gameId), next);
@@ -90,7 +96,7 @@ export function usePlayerGameOptions(gameId: string, options: Options | undefine
       }),
     [frame, gameId, options],
   );
-  const shown = shownGameOptions(options ?? [], chosen);
+  const shown = shownGameOptions(options ?? [], chosen, saved);
   const keep = (next: Values) => {
     setChosen(next);
     storeGamePreference(gameOptionsKey(gameId), next);

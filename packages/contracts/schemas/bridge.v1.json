@@ -9048,7 +9048,8 @@
                     "achievement",
                     "analytics",
                     "checkpoint",
-                    "gameOption"
+                    "gameOption",
+                    "gameOptionSaved"
                   ]
                 },
                 "payload": {}

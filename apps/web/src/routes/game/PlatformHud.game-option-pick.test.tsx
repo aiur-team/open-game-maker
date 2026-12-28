@@ -106,3 +106,36 @@ it('does not send back or store again a pick it already holds', () => {
   expect(vi.mocked(test.frame.setSettings).mock.calls.length).toBe(sent);
   expect(localStorage.getItem('ogm.game-options.v2.game')).toBeNull();
 });
+
+/* A device where the player set nothing yet: the game says what its save holds (issue 4514). */
+it('shows what the save holds without storing it or sending it back', () => {
+  const test = mount();
+  const sent = vi.mocked(test.frame.setSettings).mock.calls.length;
+  act(() => test.event('gameOptionSaved', { id: 'run-style', value: 'tetromino' }));
+  act(() => test.event('gameOptionSaved', { id: 'hints', value: 'yes' }));
+  openOptions();
+  expect(screen.getByLabelText('Pieces')).toHaveValue('tetromino');
+  expect(screen.getByLabelText('Hints')).toBeChecked();
+  expect(stored()).toEqual({});
+  expect(vi.mocked(test.frame.setSettings).mock.calls.length).toBe(sent);
+});
+
+it('makes the manifest default a choice when the player picks it over what the save holds', () => {
+  const test = mount();
+  act(() => test.event('gameOptionSaved', { id: 'run-style', value: 'tetromino' }));
+  openOptions();
+  fireEvent.change(screen.getByLabelText('Pieces'), { target: { value: 'colour-pair' } });
+  expect(screen.getByLabelText('Pieces')).toHaveValue('colour-pair');
+  expect(stored()).toEqual({ 'run-style': 'colour-pair' });
+  expect(test.frame.setSettings).toHaveBeenLastCalledWith(
+    expect.objectContaining({ gameOptions: { 'run-style': 'colour-pair' } }),
+  );
+});
+
+it('keeps showing what the player set on this device over what the save holds', () => {
+  const test = mount();
+  act(() => test.event('gameOption', { id: 'run-style', value: 'colour-pair' }));
+  act(() => test.event('gameOptionSaved', { id: 'run-style', value: 'tetromino' }));
+  openOptions();
+  expect(screen.getByLabelText('Pieces')).toHaveValue('colour-pair');
+});
