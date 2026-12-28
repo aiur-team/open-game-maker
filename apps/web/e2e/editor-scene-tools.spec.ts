@@ -87,7 +87,7 @@ test('Trash, Hand and Edit work on a scene, and a piece goes to the chat', async
 
   await tool(page, 'Edit').click();
   await hand.tap(await cell(6, 9));
-  const opened = touch ? page.getByRole('navigation', { name: 'Breadcrumbs' }) : page.locator('.ev .sect');
+  const opened = page.getByRole('button', { name: /^Name: / });
   await expect(opened).toContainText('Wall');
   const facing = page.getByRole('group', { name: 'Facing' });
   await expect(facing.getByRole('button', { name: 'E' })).toHaveAttribute('aria-pressed', 'true');
