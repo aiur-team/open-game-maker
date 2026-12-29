@@ -32,6 +32,15 @@ export {
   type Role,
   type SkillsConfig,
 } from './roles.js';
+export {
+  ALIASES_PATH,
+  currentSkills,
+  parseSkillAliases,
+  readSkillAliases,
+  skillAlias,
+  type SkillAlias,
+  type SkillAliases,
+} from './skill-aliases.js';
 export { SkillLayerError } from './instance-skills.js';
 export { skillPack, skillPackVersion, type SkillPack } from './skills.js';
 export {
