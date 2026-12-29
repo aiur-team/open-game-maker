@@ -1,6 +1,0 @@
-base 1 FAULT unit 0
-base 2 FAULT unit 0
-base 3 FAULT unit 0
-base 4 FAULT unit 0
-base 5 FAULT unit 0
-base 6 FAULT unit 0

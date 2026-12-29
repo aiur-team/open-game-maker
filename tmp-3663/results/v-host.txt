@@ -1,6 +1,0 @@
-host 1 FAULT unit 0
-host 2 FAULT unit 0
-host 3 FAULT unit 0
-host 4 FAULT unit 0
-host 5 FAULT unit 0
-host 6 FAULT unit 0

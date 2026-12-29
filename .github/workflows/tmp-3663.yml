@@ -10,25 +10,37 @@ defaults:
   run:
     working-directory: tmp-3663
 jobs:
-  variant:
+  linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: base, path: '?' }
-          - { name: nofirst, path: '?first=0' }
-          - { name: host, path: '?layer=host' }
-          - { name: frame, path: '?read=frame' }
-          - { name: unit, path: '?unit=set' }
-          - { name: decode, path: '?decode=1' }
-          - { name: noblur, path: '?blur=0' }
+          - { name: ticket, query: '', env: '' }
+          - { name: host, query: 'layer=host', env: '' }
+          - { name: noblur, query: 'blur=0', env: '' }
+          - { name: cpu, query: '', env: WEBKIT_SKIA_ENABLE_CPU_RENDERING }
     steps:
       - uses: actions/checkout@v4
       - run: cd "$(mktemp -d)" && npm init -y >/dev/null && npm i playwright@1.64.1 && npx playwright install --with-deps webkit && mv node_modules "$GITHUB_WORKSPACE/tmp-3663/"
       - run: |
           node server.mjs & sleep 1
-          node variants.mjs ${{ matrix.name }} '${{ matrix.path }}' | tee results/v-${{ matrix.name }}.txt
+          node linux.mjs ${{ matrix.name }} '${{ matrix.query }}' ${{ matrix.env }}
       - if: always()
-        run: ./save.sh ${{ matrix.name }}
+        run: ./save.sh linux-${{ matrix.name }}
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [desktop, newest, oldest]
+    steps:
+      - uses: actions/checkout@v4
+      - timeout-minutes: 17
+        run: |
+          node server.mjs & sleep 2
+          ./mac.sh ${{ matrix.target }}
+      - if: always()
+        run: ./save.sh mac-${{ matrix.target }}
