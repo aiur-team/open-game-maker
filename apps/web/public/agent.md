@@ -51,12 +51,24 @@ You then have exactly the rights of that person. The sign-in renews itself with 
 it ended, `gm` says so and names the command that helps. `gm logout` ends it for every agent on the computer. If the app
 does not let agents sign in yet, go on without. Never ask the person for a password, a key or a token.
 
+**If you were given an access key** (it starts with `oga1.`), store it before anything else, in place of the link:
+
+```sh
+gm login --key --app <the app> <<'KEY'
+<the access key>
+KEY
+```
+
+Give it on standard input as here, never as an argument. After that `gm` has it, and you need it no more: never write it into
+a file, a commit, a log or a reply. If this computer is signed in already, `gm` says so and keeps that sign-in.
+
 **In a cloud service** each machine is new, so the person stores the sign-in there. On a computer with `gm`, run
-`gm login --for-cloud`, then `gm login --for-cloud --wait`. It shows a token once: the person puts `OGM_AGENT_TOKEN` (a
-secret) and `OGM_APP_ORIGIN` in the settings of the service. Best they run the second command themselves, so that the token
-is in no chat. Never write it into a file, a commit or a log. The service must allow connections to the address of the
-app, which the command names too, and for the install to `github.com`, `release-assets.githubusercontent.com` and `registry.npmjs.org`. The person
-sees and ends every sign-in in the app, in Settings > Agents.
+`gm login --for-cloud`, then `gm login --for-cloud --wait`. It shows a token once; an access key from the app, in
+Settings > Agents, is the same and needs no `gm`. The person puts `OGM_AGENT_TOKEN` (a secret) and `OGM_APP_ORIGIN` in the
+settings of the service. Best they run the second command themselves, so that the token is in no chat. Never write it into a
+file, a commit or a log. The service must allow connections to the address of the app, which the command names too, and for
+the install to `github.com`, `release-assets.githubusercontent.com` and `registry.npmjs.org`. The person sees and ends every
+sign-in in the app, in Settings > Agents.
 
 ## Make a new game
 

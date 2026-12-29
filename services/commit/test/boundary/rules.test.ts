@@ -596,3 +596,10 @@ describe('game folder rule', () => {
     expect(evaluateDiff(input({ files: [file('docs/ops/self-host.md')] }))).toEqual({ allowed: true, reasons: [] });
   });
 });
+
+it('refuses an access key of an agent (#4768)', () => {
+  const content = `use oga1.agt_01JF0000000000000000000000.${'a'.repeat(43)}`;
+  expect(evaluateTree(input({ files: [file('docs/release.md', { content })] })).reasons).toEqual([
+    { code: 'secret', path: 'docs/release.md', detail: 'token-like string at line 1' },
+  ]);
+});

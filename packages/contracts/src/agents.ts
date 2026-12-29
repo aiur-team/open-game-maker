@@ -59,6 +59,14 @@ export const AgentTokenResponseSchema = z.strictObject({
   agentId: AgentIdSchema,
   expiresAt: IsoTime,
 });
+
+/**
+ * An access key is the same credential, made by the person in the app and pasted to an agent (#4768). `clientName` is the
+ * name that the person gave it; this stands where a sign-in names its computer.
+ */
+export const AGENT_KEY_PLACE = 'Access key';
+export const AgentKeyRequestSchema = z.strictObject({ name: ReportedNameSchema });
+
 /** The `error` of a 400 from the poll. Only the first two mean that the agent asks again. */
 export const AGENT_POLL_ERRORS = [
   'authorization_pending',
@@ -111,6 +119,7 @@ export type AgentSignInRequest = z.infer<typeof AgentSignInRequestSchema>;
 export type AgentSignInResponse = z.infer<typeof AgentSignInResponseSchema>;
 export type AgentTokenRequest = z.infer<typeof AgentTokenRequestSchema>;
 export type AgentTokenResponse = z.infer<typeof AgentTokenResponseSchema>;
+export type AgentKeyRequest = z.infer<typeof AgentKeyRequestSchema>;
 export type AgentSignInDetails = z.infer<typeof AgentSignInDetailsSchema>;
 export type AgentSummary = z.infer<typeof AgentSummarySchema>;
 export type AgentListResponse = z.infer<typeof AgentListResponseSchema>;
@@ -130,5 +139,6 @@ export const agentsSchemas = {
   'agents.sign-in.response.v1': AgentSignInResponseSchema,
   'agents.token.request.v1': AgentTokenRequestSchema,
   'agents.token.response.v1': AgentTokenResponseSchema,
+  'agents.key.request.v1': AgentKeyRequestSchema,
   'agents.self.v1': AgentSelfResponseSchema,
 } satisfies Record<string, z.ZodType>;

@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 
 import {
   AGENT_SIGN_IN_TTL_SEC,
+  AgentKeyRequestSchema,
   AgentSignInRequestSchema,
   AgentTokenRequestSchema,
   readAgentUserCode,
@@ -10,6 +11,7 @@ import {
   type AgentSelfResponse,
   type AgentSignInDetails,
   type AgentSignInResponse,
+  type AgentTokenResponse,
 } from '@ogm/contracts/agents';
 import { authorize } from '@ogm/policy';
 
@@ -28,6 +30,7 @@ import { createGuessLimit } from '../short-codes/guess-limit.js';
 import {
   agentsForUser,
   approveSignIn,
+  createKey,
   endAgent,
   exchangeDeviceCode,
   liveAgent,
@@ -42,13 +45,19 @@ export const prefix = '/api/v1';
 /** RFC 8628 leaves the length to the server: long enough to read the page, short for a phone left unlocked. */
 const FRESH_SIGN_IN_MS = 10 * 60_000;
 const STARTS_AN_HOUR = 30;
+const KEYS_AN_HOUR = 30;
 
-type Limits = { start: ReturnType<typeof createRateLimiter>; find: ReturnType<typeof createGuessLimit> };
+type RateLimit = ReturnType<typeof createRateLimiter>;
+type Limits = { start: RateLimit; key: RateLimit; find: ReturnType<typeof createGuessLimit> };
 const limits = new WeakMap<AppDeps, Limits>();
 const smallBody = bodyLimit({ maxSize: 4 * 1024 });
 
 export function setup(deps: AppDeps): void {
-  limits.set(deps, { start: createRateLimiter(STARTS_AN_HOUR), find: createGuessLimit() });
+  limits.set(deps, {
+    start: createRateLimiter(STARTS_AN_HOUR),
+    key: createRateLimiter(KEYS_AN_HOUR),
+    find: createGuessLimit(),
+  });
 }
 
 /** The user in person: their own session, in the app. An agent never signs in, lists or ends an agent. */
@@ -69,6 +78,13 @@ function signInOf(c: Context<ApiBindings>, userId: string): AgentSignInDetails {
 /** Another site, a game frame included, must not answer for the user. */
 function requireApp(c: Context<ApiBindings>): void {
   if (!allowedArtifactRequest(c)) throw new HttpError(403, 'forbidden');
+}
+
+/** Whoever lets an agent in, by approval or by a key, has just proved who they are; an open app is not enough. */
+function requireFreshSignIn(c: Context<ApiBindings>, userId: string): void {
+  const sessionId = c.get('sessionId');
+  if (!sessionId || !provedRecently(c.get('deps').db, sessionId, userId, FRESH_SIGN_IN_MS))
+    throw new HttpError(401, 'fresh_sign_in_required');
 }
 
 function selfOf(c: Context<ApiBindings>): AgentSelfResponse {
@@ -154,9 +170,7 @@ export default routes
     const { db } = c.get('deps');
     const { userId } = person(c);
     const signIn = signInOf(c, userId);
-    const sessionId = c.get('sessionId');
-    if (!sessionId || !provedRecently(db, sessionId, userId, FRESH_SIGN_IN_MS))
-      throw new HttpError(401, 'fresh_sign_in_required');
+    requireFreshSignIn(c, userId);
     if (!approveSignIn(db, signIn.userCode, userId)) throw new HttpError(404, 'agent_sign_in_not_found');
     return c.body(null, 204);
   })
@@ -169,6 +183,18 @@ export default routes
   .get('/me/agents', (c) =>
     c.json({ agents: agentsForUser(c.get('deps').db, person(c).userId) } satisfies AgentListResponse),
   )
+  .post('/me/agents', smallBody, async (c) => {
+    requireApp(c);
+    const deps = c.get('deps');
+    const { userId } = person(c);
+    // Another tab may have changed the account since this page was drawn: the key would act as somebody else.
+    const expected = c.req.header('x-ogm-expected-user-id');
+    if (expected !== undefined && expected !== userId) throw new HttpError(409, 'account_changed');
+    requireFreshSignIn(c, userId);
+    const { name } = await parseBody(c, AgentKeyRequestSchema);
+    if (!limits.get(deps)!.key(userId)) throw new HttpError(429, 'rate_limited');
+    return c.json(createKey(deps.db, userId, name) satisfies AgentTokenResponse, 201);
+  })
   .delete('/me/agents/:agentId', (c) => end(c, person(c).userId, c.req.param('agentId')))
   .get('/me/agent', (c) => c.json(selfOf(c)))
   .delete('/me/agent', (c) => {

@@ -10,6 +10,7 @@ const TOKEN_PATTERNS = [
   /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}/u,
   /\bgithub_pat_[A-Za-z0-9_]{40,}/u,
   /\baiur_[A-Za-z0-9_-]{32,}/u,
+  /\boga1\.agt_[0-9A-Z]{26}\.[A-Za-z0-9_-]{20,}/u,
   /\bwhsec_[A-Za-z0-9+/=]{20,}/u,
   /\bsk-[A-Za-z0-9]{20,}/u,
   /\bAKIA[0-9A-Z]{16}\b/u,

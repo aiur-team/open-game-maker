@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 
 import {
   AGENT_IDLE_DAYS,
+  AGENT_KEY_PLACE,
   AGENT_SIGN_IN_TTL_SEC,
   AGENT_TOKEN_PREFIX,
   AGENT_USER_CODE_ALPHABET,
@@ -98,6 +99,41 @@ export function refuseSignIn(db: Db, userCode: string, nowMs = Date.now()): bool
   );
 }
 
+type NewAgent = Pick<AgentRow, 'userId' | 'clientName' | 'machineName'>;
+
+/** The one place that makes a credential; it is returned here once, and only its hash is kept. */
+function insertAgent(tx: Pick<Db, 'insert'>, agent: NewAgent, nowMs: number): AgentTokenResponse {
+  const { userId, clientName, machineName } = agent;
+  const now = new Date(nowMs);
+  const at = now.toISOString();
+  const agentId = stableId('agt', now);
+  const token = `${AGENT_TOKEN_PREFIX}${agentId}.${secret()}`;
+  const sessionId = randomUUID();
+  const expiresAt = new Date(nowMs + IDLE_MS);
+  tx.insert(schema.session)
+    .values({ id: sessionId, token: secret(), userId, expiresAt, createdAt: now, updatedAt: now })
+    .run();
+  tx.insert(schema.agents)
+    .values({
+      id: agentId,
+      userId,
+      clientName,
+      machineName,
+      tokenHash: hash(token),
+      sessionId,
+      createdAt: at,
+      lastSeenAt: at,
+    })
+    .run();
+  return { token, agentId, expiresAt: expiresAt.toISOString() };
+}
+
+/** An access key (#4768): an agent that its person makes in the app, without a sign-in to approve. */
+export const createKey = (db: Db, userId: string, name: string, nowMs = Date.now()): AgentTokenResponse =>
+  db.transaction((tx) => insertAgent(tx, { userId, clientName: name, machineName: AGENT_KEY_PLACE }, nowMs), {
+    behavior: 'immediate',
+  });
+
 /** One poll. The approved code buys one agent, once. */
 export function exchangeDeviceCode(
   db: Db,
@@ -125,26 +161,7 @@ export function exchangeDeviceCode(
       if (!row.approvedAt || !row.userId) return { error: 'authorization_pending' };
 
       change({ consumedAt: at });
-      const agentId = stableId('agt', now);
-      const token = `${AGENT_TOKEN_PREFIX}${agentId}.${secret()}`;
-      const sessionId = randomUUID();
-      const expiresAt = new Date(nowMs + IDLE_MS);
-      tx.insert(schema.session)
-        .values({ id: sessionId, token: secret(), userId: row.userId, expiresAt, createdAt: now, updatedAt: now })
-        .run();
-      tx.insert(schema.agents)
-        .values({
-          id: agentId,
-          userId: row.userId,
-          clientName: row.clientName,
-          machineName: row.machineName,
-          tokenHash: hash(token),
-          sessionId,
-          createdAt: at,
-          lastSeenAt: at,
-        })
-        .run();
-      return { token, agentId, expiresAt: expiresAt.toISOString() };
+      return insertAgent(tx, { ...row, userId: row.userId }, nowMs);
     },
     { behavior: 'immediate' },
   );

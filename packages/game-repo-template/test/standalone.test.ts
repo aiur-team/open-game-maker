@@ -141,3 +141,8 @@ describe('renderStandaloneTemplate', () => {
     expect(() => renderStandaloneTemplate({ ...ctx, ...override })).toThrow(message);
   });
 });
+
+it('refuses an asset entry that holds an access key of an agent (#4768)', () => {
+  const assets = [{ ...blob, license: 'oga1.agt_fixture' }];
+  expect(() => renderStandaloneTemplate({ ...ctx, assets })).toThrow(/private data/);
+});
