@@ -138,6 +138,7 @@ const build = () =>
   gm(['change', 'build'], {
     home,
     env: {
+      // eslint-disable-next-line no-restricted-properties -- the stand-ins run beside the tools of this machine
       PATH: `${join(root, 'bin')}:${process.env.PATH ?? ''}`,
       ...{ BUILD_ARGS_LOG: join(log, 'args'), BUILD_ENV_LOG: join(log, 'env') },
       ...{ OGM_ASSETS_ROOT: join(root, 'assets-local'), OGM_BLOB_ROOT: join(root, 'blob-store') },
