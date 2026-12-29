@@ -2,8 +2,11 @@
 // Plays a whole online Blobs match with two QA accounts in two phone browsers (#3379, #3424): A hosts in WebKit, B joins
 // in Chromium over a connection that the run cuts and restores.
 //
-// usage: ogm-qa-blobs-online.ts [--public] [--chromium] [--minutes <n>] [--out <dir>]
+// usage: ogm-qa-blobs-online.ts [--app <address>] [--until-match] [--public] [--chromium] [--minutes <n>]
+//                              [--out <dir>]
 //
+//   --app       the app to play in, instead of the host's own QA address
+//   --until-match  stop once the match runs for both players: the short check's part (ogm-qa-short.ts)
 //   --public    run once against the public app instead of the tailnet preview (never set by a hook)
 //   --chromium  both players in Chromium, to look into a fault on a machine too slow for WebKit (never set by a hook)
 //   --minutes   the run's time limit, 6 by default; a longer one stretches every wait with it, for a slow machine
@@ -53,6 +56,8 @@ const STEPS = [
   ['same winner and rematch', steps.finishAndRematch],
   ['leave and return', steps.leaveAndReturn],
 ] as const;
+/** The steps of the short check: a room, a second player, a running match. */
+const UNTIL_MATCH = 3;
 
 function session(role: string): Cookie {
   const dir = process.env.OGM_ENV_DIR || join(homedir(), '.config/ogm/env');
@@ -98,12 +103,12 @@ const fpsSince = (players: Player[], before: number[]) =>
   Promise.all(players.map(async (one, i) => (await view(one)).fps.slice(before[i])));
 
 /** Run the steps in order. Once one does not pass, the ones after it have nothing to stand on. */
-async function run(match: steps.Match, out: string): Promise<StepReport[]> {
+async function run(match: steps.Match, out: string, planned: readonly (typeof STEPS)[number][]): Promise<StepReport[]> {
   const report: StepReport[] = [];
   const players = [match.a, match.b];
   const hands: Promise<unknown>[] = [];
   let over = false;
-  for (const [step, action] of STEPS) {
+  for (const [step, action] of planned) {
     const started = Date.now();
     const before = await Promise.all(players.map(async (one) => (await view(one)).fps.length));
     let outcome: { result: Result; detail: string };
@@ -135,6 +140,8 @@ async function run(match: steps.Match, out: string): Promise<StepReport[]> {
 async function main(): Promise<Result> {
   const { values } = parseArgs({
     options: {
+      app: { type: 'string' },
+      'until-match': { type: 'boolean' },
       public: { type: 'boolean' },
       chromium: { type: 'boolean' },
       minutes: { type: 'string' },
@@ -143,7 +150,8 @@ async function main(): Promise<Result> {
   });
   const open = values.public === true;
   const env = { ...process.env, OGM_QA_ALLOW_PUBLIC: open ? '1' : undefined };
-  const app = open ? qaAppOrigin(env, publicOrigin()) : qaAppOrigin(env);
+  const app = open ? qaAppOrigin(env, values.app ?? publicOrigin()) : qaAppOrigin(env, values.app);
+  const planned = values['until-match'] ? STEPS.slice(0, UNTIL_MATCH) : STEPS;
   const cookies = [session('maker'), session('player')] as const;
   const [host, guest] = await Promise.all(cookies.map((cookie) => api<{ user: { id: string } }>(app, cookie, 'me')));
   if (host!.user.id === guest!.user.id) throw new Blocked('the two QA sessions are one account');
@@ -170,19 +178,23 @@ async function main(): Promise<Result> {
     const attempt = async (host: Cookie, guest: Cookie) => {
       const a = await player(browsers[0]!, app, 'A', host);
       const b = await player(browsers[1]!, app, 'B', guest, link!.url);
-      return run({ app, game, a, b, link: link!, deadline, patience, room: '', invite: '', playing: false }, out);
+      return run(
+        { app, game, a, b, link: link!, deadline, patience, room: '', invite: '', playing: false },
+        out,
+        planned,
+      );
     };
     const report = await attempt(cookies[0], cookies[1]).catch((error: unknown) => {
       if (!(error instanceof Spent)) throw error;
       return attempt(cookies[1], cookies[0]);
     });
-    const result = verdict(report, STEPS.length);
+    const result = verdict(report, planned.length);
     writeFileSync(join(out, 'report.json'), `${JSON.stringify({ result, steps: report }, null, 2)}\n`, { mode: 0o600 });
     const last = report.at(-1)!;
     console.log(
       result === 'pass'
-        ? `blobs-online: all ${STEPS.length} steps passed${values.chromium ? ', both players in Chromium' : ''}`
-        : `blobs-online: ${result} at step ${report.length} of ${STEPS.length}, ${last.step}; pictures and traces in ${out}`,
+        ? `blobs-online: all ${planned.length} steps passed${values.chromium ? ', both players in Chromium' : ''}`
+        : `blobs-online: ${result} at step ${report.length} of ${planned.length}, ${last.step}; pictures and traces in ${out}`,
     );
     return result;
   } finally {
