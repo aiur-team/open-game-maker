@@ -112,6 +112,9 @@ close its ticket; the final PR uses `Closes` after the review and verification a
 `<ref> @ <sha>`, Selection, and one bullet per command with its result. Update the evidence after every push.
 
 Before opening a PR, run the `ce-code-review` skill on the branch's full diff against `main`, fix every finding it rates blocking, and add a `## Review` section to the body: the personas that ran, each blocking finding with the commit that fixed it, and the non-blocking findings left with a one-line reason each. The Executor only checks that the PR does what its ticket says; a PR without `## Review` is sent back unread.
+Without that skill (it ships with the compound-engineering plugin, not with this repository), read your whole diff against
+`main` once yourself, for bugs, for what the ticket asks and for the rules in this file; fix what blocks, and say in
+`## Review` that you read it yourself and no personas ran.
 Every PR body also needs `## Related work` (`Reused:`, `Overlap:`, `Verdict:`) that names each open PR it shares files
 with and the target of the ticket's overlap-review note, and links the ticket with `Closes` or `Refs`. CI checks it
 first, so run the same check before opening or marking ready (it calls `gh api`, so `gh` must be signed in):

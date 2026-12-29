@@ -217,13 +217,10 @@ function importsOnly(code: string, lib: Lib): boolean {
 }
 
 /**
- * Picks the library for a skill from its set or name. Other gamedev skills use what their code imports, Phaser first
- * because 2D is the default; skills that import neither engine are skipped.
+ * Picks the library for a vendored skill from what its code imports, Phaser first because 2D is the default; a skill
+ * that imports neither engine is skipped.
  */
-export function libraryFor(set: string, skillDir: string): Lib | undefined {
-  const skill = basename(skillDir);
-  if (set === 'threejs' || skill.startsWith('threejs-')) return 'three';
-  if (set === 'phaser' || skill.startsWith('phaser-')) return 'phaser';
+function libraryFor(skillDir: string): Lib | undefined {
   const text = walk(skillDir)
     .filter((f) => f.endsWith('.md'))
     .map((f) => readFileSync(f, 'utf8'))
@@ -248,9 +245,24 @@ export interface SetSummary {
   results: ApiCheckResult[];
 }
 
-/** Runs the checker over a vendor root holding `phaser/`, `threejs/` and `gamedev/` sets. */
-export function checkVendorRoot(root: string, allow = loadAllowlist()): SetSummary[] {
-  const summaries: SetSummary[] = [];
+/** The gm skills whose pages are an engine's manual, one page per topic. */
+const MANUALS: Record<string, Lib> = { 'gm-phaser': 'phaser', 'gm-three': 'three' };
+
+function summary(set: string, library: Lib, results: ApiCheckResult[]): SetSummary {
+  const unique = (key: 'classes' | 'methods') => new Set(results.flatMap((r) => r[key])).size;
+  return { set, library, skills: results.length, classes: unique('classes'), methods: unique('methods'), results };
+}
+
+/** Runs the checker over a skills root: the engine manuals, then every set under `vendor/`. */
+export function checkSkills(skills: string, allow = loadAllowlist()): SetSummary[] {
+  const summaries = Object.entries(MANUALS).map(([name, lib]) =>
+    summary(
+      name,
+      lib,
+      checkSkillDir(join(skills, name, 'references'), lib, join(here, 'node_modules', lib), allow[lib]),
+    ),
+  );
+  const root = join(skills, 'vendor');
   for (const set of readdirSync(root).sort()) {
     const setDir = join(root, set);
     if (!statSync(setDir).isDirectory()) continue;
@@ -258,31 +270,23 @@ export function checkVendorRoot(root: string, allow = loadAllowlist()): SetSumma
     for (const skill of readdirSync(setDir).sort()) {
       const skillDir = join(setDir, skill);
       if (!statSync(skillDir).isDirectory()) continue;
-      const lib = libraryFor(set, skillDir);
+      const lib = libraryFor(skillDir);
       if (lib) byLib[lib].push(...checkSkillDir(skillDir, lib, join(here, 'node_modules', lib), allow[lib]));
     }
     for (const library of ['three', 'phaser'] as const) {
       const results = byLib[library];
       if (results.length === 0) continue;
-      const unique = (key: 'classes' | 'methods') => new Set(results.flatMap((r) => r[key])).size;
-      summaries.push({
-        set,
-        library,
-        skills: results.length,
-        classes: unique('classes'),
-        methods: unique('methods'),
-        results,
-      });
+      summaries.push(summary(set, library, results));
     }
   }
   return summaries;
 }
 
 function main(argv: string[]): number {
-  const root = argv.find((a) => !a.startsWith('--')) ?? join(here, '../../skills/vendor');
+  const root = argv.find((a) => !a.startsWith('--')) ?? join(here, '../../skills');
   const listIndex = argv.indexOf('--allowlist');
   const allow = loadAllowlist(listIndex >= 0 ? argv[listIndex + 1] : undefined);
-  const summaries = checkVendorRoot(root, allow);
+  const summaries = checkSkills(root, allow);
   const missing = summaries.flatMap((s) =>
     s.results.flatMap((r) => r.missing.map((m) => ({ ...m, set: s.set, skill: r.skill }))),
   );

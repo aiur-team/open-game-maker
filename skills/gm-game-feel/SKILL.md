@@ -110,8 +110,8 @@ ranges from the card, tuned by outcome (`gm-editor-tuning/references/tune-by-out
 - [Feedback tiers](references/feedback-tiers.md): per-tier numbers for every channel, sound layering, sources.
 - [Controls feel](references/controls-feel.md): acceleration, turning, jump arc, forgiveness windows, sources.
 - [Camera and motion](references/camera-and-motion.md): the right name for a feel note, camera, easing, the usual mistakes.
-- Engine detail on demand: `vendor/gamedev/game-feel` (trauma math, easing), `vendor/phaser/tweens`,
-  `vendor/phaser/cameras`, `vendor/phaser/physics-arcade`, `vendor/gamedev/physics-tuning`.
+- Engine detail on demand: `vendor/gamedev/game-feel` (trauma math, easing), `gm-phaser/references/tweens.md`,
+  `gm-phaser/references/cameras.md`, `gm-phaser/references/physics-arcade.md`, `vendor/gamedev/physics-tuning`.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § In-game UI and HUD skins](../gm-core/references/external-resources.md#in-game-ui-and-hud-skins).
