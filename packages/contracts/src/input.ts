@@ -44,6 +44,15 @@ export const touchContactSchema = z.strictObject({
 });
 export type TouchContact = z.infer<typeof touchContactSchema>;
 
+export const menuPadSchema = z.looseObject({
+  south: z.boolean(),
+  east: z.boolean(),
+  /** From the D-pad or the left stick. */
+  direction: z.enum(['up', 'down', 'left', 'right']).nullable(),
+  confirm: z.enum(['south', 'east']),
+});
+export type MenuPad = z.infer<typeof menuPadSchema>;
+
 export const actionFrameSchema = z.looseObject({
   playerIndex: z
     .number()
@@ -61,6 +70,11 @@ export const actionFrameSchema = z.looseObject({
       sampledAt: z.number().nonnegative().optional(),
     })
     .optional(),
+  /**
+   * What the pad's menu buttons do whatever the control set: `confirm` names the one that confirms, the other goes back.
+   * Not an action: only the SDK's menus read it. Left out while none of it is held.
+   */
+  menuPad: menuPadSchema.optional(),
   /** Release pending input when the host changes or hides a control set. */
   cancelPending: z.boolean().optional(),
   /** The named action carrying relative mouse motion for this input sample. */

@@ -2474,6 +2474,47 @@
                   ],
                   "additionalProperties": false
                 },
+                "menuPad": {
+                  "type": "object",
+                  "properties": {
+                    "south": {
+                      "type": "boolean"
+                    },
+                    "east": {
+                      "type": "boolean"
+                    },
+                    "direction": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "confirm": {
+                      "type": "string",
+                      "enum": [
+                        "south",
+                        "east"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "south",
+                    "east",
+                    "direction",
+                    "confirm"
+                  ],
+                  "additionalProperties": {}
+                },
                 "cancelPending": {
                   "type": "boolean"
                 },
@@ -5042,6 +5083,47 @@
                   ],
                   "additionalProperties": false
                 },
+                "menuPad": {
+                  "type": "object",
+                  "properties": {
+                    "south": {
+                      "type": "boolean"
+                    },
+                    "east": {
+                      "type": "boolean"
+                    },
+                    "direction": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "confirm": {
+                      "type": "string",
+                      "enum": [
+                        "south",
+                        "east"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "south",
+                    "east",
+                    "direction",
+                    "confirm"
+                  ],
+                  "additionalProperties": {}
+                },
                 "cancelPending": {
                   "type": "boolean"
                 },
@@ -7124,6 +7206,47 @@
                         "bindings"
                       ],
                       "additionalProperties": false
+                    },
+                    "menuPad": {
+                      "type": "object",
+                      "properties": {
+                        "south": {
+                          "type": "boolean"
+                        },
+                        "east": {
+                          "type": "boolean"
+                        },
+                        "direction": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "up",
+                                "down",
+                                "left",
+                                "right"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "confirm": {
+                          "type": "string",
+                          "enum": [
+                            "south",
+                            "east"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "south",
+                        "east",
+                        "direction",
+                        "confirm"
+                      ],
+                      "additionalProperties": {}
                     },
                     "cancelPending": {
                       "type": "boolean"

@@ -1513,6 +1513,7 @@ describe('GamepadPoller', () => {
         tick: 10,
         source: 'gamepad',
         browserGamepad: { deviceIndex: 3, bindings: { jump: 'south' }, sampledAt: performance.timeOrigin + 10 },
+        menuPad: { south: true, east: false, direction: null, confirm: 'south' },
         actions: { jump: true },
       });
       expect(raf).toHaveBeenCalledTimes(1);
