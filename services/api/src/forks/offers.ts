@@ -19,6 +19,7 @@ import { activeForkReleases } from './fork-history.js';
 import { canPlayGame, publishedFork } from './fork-tree.js';
 import { isHiddenFrom, userHasOwnerRights } from '../games/review-admin.js';
 import { canManageForks, mayOfferChange } from './permissions.js';
+import { findForksGame } from './forkable.js';
 import { ForkError } from './service.js';
 
 type OfferRow = typeof schema.forkOffers.$inferSelect;
@@ -281,7 +282,7 @@ export async function offerChange(
 
 /** The changes offered back to this game and not yet decided: its owner's only. */
 export function pendingOffers(deps: AppDeps, gameId: string, actor: Actor): ForkOffer[] {
-  const game = findVisibleGame(deps.db, gameId, actor);
+  const game = findForksGame(deps, gameId, actor);
   if (!isOwner(game, actor)) return [];
   const rows = deps.db
     .select()

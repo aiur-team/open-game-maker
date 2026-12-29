@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 import { createLibraryInventory } from '@ogm/asset-cards';
+import { KIT_ASSET, addKitPack } from '../../../../scripts/test/kit-pack.js';
 import { evaluateBoundary } from '../../src/boundary/evaluate.js';
 import { buildDiffInput } from '../../src/boundary/inputs.js';
 import { withVerifiedSources } from '../../src/boundary/verified-sources.js';
@@ -75,7 +76,7 @@ it('checks the selected head lock and 300 KiB asset against the host inventory i
   writeFileSync(join(extracted, 'sheet.png'), bytes);
   const verdict = evaluateBoundary(await withVerifiedSources(added.input, root));
   expect(verdict.allowed).toBe(false);
-  expect(verdict.reasons.some(({ detail }) => detail.includes('inventory mismatch'))).toBe(true);
+  expect(verdict.reasons.some(({ detail }) => detail.includes('library asset bytes must be referenced'))).toBe(true);
 });
 
 it('accepts valid pinned files at both size limits and refuses an oversized snapshot', async () => {
@@ -140,8 +141,8 @@ it('allows removing the final vendored entry and its inventory together', async 
 
 it('checks an unchanged inventory against the host even when the lock has no vendored assets', async () => {
   const root = mkdtempSync(join(tmpdir(), 'boundary-empty-lock-inventory-'));
-  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
-  const inventory = await createLibraryInventory(root, []);
+  const used = addKitPack(root);
+  const inventory = await createLibraryInventory(root, [], { assetIds: [KIT_ASSET] });
   const lock = JSON.stringify({ version: 1, family: 'any', pov: 'side', assets: [] });
   const { request } = fakeRequest(({ route, parameters }) => {
     if (route.endsWith('/contents/{path}')) {
@@ -159,8 +160,42 @@ it('checks an unchanged inventory against the host even when the lock has no ven
     profileNames: [],
     changed: [],
   });
-  mkdirSync(join(root, 'packs', 'omitted', '1', 'extracted'), { recursive: true });
+  writeFileSync(used, 'changed!');
   const verdict = evaluateBoundary(await withVerifiedSources(input, root));
   expect(verdict.allowed).toBe(false);
   expect(verdict.reasons.some(({ detail }) => detail.includes('inventory mismatch'))).toBe(true);
+});
+
+it('refuses an inventory made before the game used a pack, naming the pack', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'boundary-uncovered-pack-'));
+  addKitPack(root);
+  const rights = { uses: ['in-game' as const], audience: 'public' as const, attribution: null };
+  const entry = {
+    id: KIT_ASSET,
+    path: 'item.txt',
+    sha256: createHash('sha256').update('kit item').digest('hex'),
+    source: 'library' as const,
+    license: 'CC0-1.0',
+    rights: { ...rights, redistribution: 'free' as const },
+    added: '2026-12-29',
+  };
+  const input: BoundaryInput = {
+    actor: 'agent',
+    mode: 'diff',
+    blocklist: new Set(),
+    draft: false,
+    files: [],
+    lockfile: { version: 1, family: 'any', pov: 'side', assets: [entry] },
+    inventoryText: await createLibraryInventory(root, []),
+    profileNames: [],
+    visibility: 'private',
+  };
+  const detail = 'asset inventory does not cover kit; run gm assets inventory';
+  for (const library of [root, null])
+    expect(evaluateBoundary(await withVerifiedSources(input, library)).reasons).toContainEqual(
+      expect.objectContaining({ detail }),
+    );
+  input.inventoryText = await createLibraryInventory(root, [], { assetIds: [KIT_ASSET] });
+  for (const library of [root, null])
+    expect((await withVerifiedSources(input, library)).inventoryFailure).toBeUndefined();
 });

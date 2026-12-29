@@ -88,19 +88,19 @@ it.each([
   expect(container.querySelector('[data-fallback]')).toHaveAttribute('data-fallback', gradient);
 });
 
-/* Tickets 5 and 8 are led by the same colour: the lower one leads with its second, and keeps its own gradient. */
+/* Tickets 5 and 6 are led by neighbouring colours: the lower one leads with its second, and keeps its own gradient. */
 it.each([
   ['list', { board: false, desktop: false }],
   ['desktop table', { board: false, desktop: true }],
   ['board', { board: true, desktop: true }],
-])('turns the gradient of a row under one led by the same colour, %s', (_, view) => {
+])('turns the gradient of a row under one led by a colour like its own, %s', (_, view) => {
   const { container } = render(
-    <ActivityWorkViews title="Game" {...view} entries={[entry('5', 'First', {}), entry('8', 'Second', {})]} />,
+    <ActivityWorkViews title="Game" {...view} entries={[entry('5', 'First', {}), entry('6', 'Second', {})]} />,
   );
   const stills = [...container.querySelectorAll<HTMLElement>('[data-fallback]')];
   expect(stills.map(({ dataset }) => [dataset.fallback, dataset.turned])).toEqual([
     ['5', undefined],
-    ['8', 'true'],
+    ['6', 'true'],
   ]);
 });
 

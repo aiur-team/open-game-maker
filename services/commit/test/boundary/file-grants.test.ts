@@ -103,7 +103,7 @@ async function importedGame({
   const base = commit({
     [`${folder}game/main.lua`]: 'return {}\n',
     [`${folder}${metadata}gm.manifest.json`]: '{}\n',
-    [`${folder}${metadata}assets.inventory.json`]: await createLibraryInventory(library, []),
+    [`${folder}${metadata}assets.inventory.json`]: await createLibraryInventory(library, [], { assetIds: [libraryId] }),
     ...lock([]),
   });
   const files = { 'game/hero.txt': hero, 'game/button.txt': button, 'game/places.lua': places };

@@ -45,7 +45,7 @@ it('limits vendored files in the complete game tree to 64 MiB', () => {
   expect(evaluateTree(input).allowed).toBe(true);
 });
 
-it('allows a larger inventory metadata file while retaining the asset size cap', () => {
+it('holds the inventory metadata file to the size cap of any other file', () => {
   const mib = 1024 * 1024;
   const input: BoundaryInput = {
     mode: 'tree',
@@ -53,7 +53,7 @@ it('allows a larger inventory metadata file while retaining the asset size cap',
     blocklist: new Set(),
     draft: false,
     files: [
-      { path: 'assets.inventory.json', status: 'added', bytes: 40 * mib, sha256: '', binary: false },
+      { path: 'assets.inventory.json', status: 'added', bytes: 25 * mib, sha256: '', binary: false },
       { path: 'art/asset.png', status: 'added', bytes: 40 * mib, sha256: '', binary: true },
     ],
     lockfile: null,
@@ -61,28 +61,8 @@ it('allows a larger inventory metadata file while retaining the asset size cap',
     visibility: 'private',
   };
   expect(sizeRule(input)).toEqual([expect.objectContaining({ path: 'art/asset.png' })]);
-  input.lockfile = {
-    version: 1,
-    family: 'any',
-    pov: 'side',
-    assets: [
-      {
-        id: 't3:x/inventory',
-        path: 'assets.inventory.json',
-        sha256: '0'.repeat(64),
-        source: 'vendored',
-        license: 'CC0-1.0',
-        rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
-        added: '2026-12-16',
-      },
-    ],
-  };
+  input.files[0]!.bytes++;
   expect(sizeRule(input)).toContainEqual(
     expect.objectContaining({ path: 'assets.inventory.json', detail: expect.stringContaining('25 MiB') }),
-  );
-  input.lockfile = null;
-  input.files[0]!.bytes = 80 * mib + 1;
-  expect(sizeRule(input)).toContainEqual(
-    expect.objectContaining({ path: 'assets.inventory.json', detail: expect.stringContaining('80 MiB') }),
   );
 });
