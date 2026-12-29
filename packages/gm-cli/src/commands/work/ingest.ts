@@ -1,6 +1,8 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { EXTERNAL_WORKER_LABEL } from '@ogm/contracts';
+
 import { UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { workJsonLines, workRead } from '../../work-io.js';
 import { progressAsk } from '../../work-progress-api.js';
@@ -95,6 +97,7 @@ export const command: GmCommand = {
         // Only app-filed work is queued from here; any other ticket is only ever resumed with its messages.
         const queued =
           labels.includes('source:app') &&
+          !labels.includes(EXTERNAL_WORKER_LABEL) &&
           states.includes('todo') &&
           states.every((s) => s === 'todo' || s === 'queued');
         if (readyOnly) {

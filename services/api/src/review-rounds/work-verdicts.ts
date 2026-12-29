@@ -1,5 +1,5 @@
 import { createWorkEventLog } from '@ogm/builder';
-import type { WorkRef, WorkRunner } from '@ogm/contracts';
+import { EXTERNAL_WORKER_LABEL, type WorkRef, type WorkRunner } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, eq, isNull } from 'drizzle-orm';
 
@@ -11,14 +11,25 @@ import { dispatchRework, type ReworkDelivery } from './rework.js';
 const reviewKey = (roundId: string) => `review-${roundId}`.replace(/[^A-Za-z0-9_.:-]/gu, '-').slice(0, 110);
 
 /** The ticket and game label of a game ticket the work runner owns, or null for an aiur ticket. */
-export function workTicket(db: Db, gameId: string, ticket: string): { ref: WorkRef; slug: string } | null {
+export function workTicket(
+  db: Db,
+  gameId: string,
+  ticket: string,
+): { ref: WorkRef; slug: string; external: boolean } | null {
   const game = db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
   const issue = Number(ticket);
   if (!game?.slug || !game.githubOwner || !game.githubRepo || !Number.isSafeInteger(issue) || issue <= 0) return null;
   const repo = `${game.githubOwner}/${game.githubRepo}`;
-  return isWorkBacked(db, { aiurRepo: repo, aiurIssueNumber: issue })
-    ? { ref: { repo, issue }, slug: game.slug }
-    : null;
+  if (!isWorkBacked(db, { aiurRepo: repo, aiurIssueNumber: issue })) return null;
+  const external = db
+    .select({ id: schema.jobs.id })
+    .from(schema.jobTickets)
+    .innerJoin(schema.jobs, eq(schema.jobs.id, schema.jobTickets.jobId))
+    .where(
+      and(eq(schema.jobs.gameId, gameId), eq(schema.jobTickets.issueNumber, issue), eq(schema.jobs.worker, 'external')),
+    )
+    .get();
+  return { ref: { repo, issue }, slug: game.slug, external: external !== undefined };
 }
 
 /**
@@ -30,11 +41,11 @@ export function workTicket(db: Db, gameId: string, ticket: string): { ref: WorkR
 export function workReworkDelivery(
   db: Db,
   runner: WorkRunner,
-  work: { ref: WorkRef; slug: string },
+  work: { ref: WorkRef; slug: string; external?: boolean },
   roundId: string,
 ): ReworkDelivery {
   const events = createWorkEventLog(db);
-  const { ref, slug } = work;
+  const { ref, slug, external } = work;
   const key = reviewKey(roundId);
   return {
     async findMarker() {
@@ -54,7 +65,8 @@ export function workReworkDelivery(
         repo: ref.repo,
         title: `Review follow-up for #${ref.issue}`,
         body: `The creator reviewed #${ref.issue} (round ${round.id}) and asked for changes. Their notes are this ticket's first app message.`,
-        labels: [`game:${slug}`],
+        // The agent that built the ticket gets the follow-up too: `start` leaves a ticket with this label alone.
+        labels: [`game:${slug}`, ...(external ? [EXTERNAL_WORKER_LABEL] : [])],
         key: `${key}-follow-up`,
       });
       await runner.message(followUp, reason, key);

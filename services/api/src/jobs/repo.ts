@@ -48,6 +48,7 @@ export function toJob(
     start: row.start,
     startAt: row.startAt,
     slot: row.slot,
+    ...(row.worker === 'external' ? { worker: row.worker } : {}),
     plan: JobPlan.parse(JSON.parse(row.plan)),
     reservation: Reservation.parse(JSON.parse(row.reservation)),
     hardCapMicroUsd: row.hardCapMicroUsd,

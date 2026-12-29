@@ -50,6 +50,8 @@ it('queues app work oldest first, resumes a worker with new messages once, and s
       issue(10, ['source:app', 'agent:todo', 'agent:parked']),
       issue(11, ['source:app', 'agent:todo', 'pc:todo']),
       issue(13, ['source:app', 'agent:todo', 'hold']),
+      // Its owner's agent builds it, even when someone labels it for the studio.
+      issue(14, ['source:app', 'agent:todo', 'worker:external']),
     ],
     [comments('o/games', 5)]: posted([pointer('m1')]),
     [comments('o/games', 6)]: posted(['A worker note without a marker'], [pointer('turn-7')]),

@@ -8,6 +8,7 @@ const DEVELOPER = [
   'login',
   'whoami',
   'logout',
+  'new submit',
   'run',
   'test',
   'check',

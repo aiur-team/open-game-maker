@@ -75,6 +75,10 @@
               "key": {
                 "type": "string"
               },
+              "title": {
+                "type": "string",
+                "maxLength": 120
+              },
               "skills": {
                 "type": "array",
                 "items": {

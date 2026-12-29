@@ -33,6 +33,7 @@ import type { AppEvents } from '../app/events.js';
 import { acceptedFor } from './repo.js';
 import { creatorHoldsSlot, runnableQueue } from './creator-slot.js';
 import { SLOT_STATES } from './state.js';
+import { gameDrafts } from '../new-game/drafts.js';
 import { newGameDailyUsage } from './new-game-daily-limit.js';
 
 export class AdmissionRefused extends Error {
@@ -272,6 +273,8 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
 
       if (deps.qaEnergyProbe) throw new HttpError(409, 'qa_energy_probe_fenced');
 
+      // An outside agent builds it, so it takes no slot and reserves nothing; every limit above still counts.
+      const external = request.kind === 'new_game' && gameDrafts.isExternal(deps.db, game.id);
       const slot = request.kind === 'new_game' ? 'new_game' : 'edit';
       const held = deps.db
         .select({ id: schema.jobs.id })
@@ -294,9 +297,10 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
       const state =
         deps.plannerChild ||
         request.start === 'at_reset' ||
-        held >= settings.slots[slot] ||
-        Boolean(earlierReady) ||
-        creatorHoldsSlot(deps.db, actor.userId, deps.defaults.creatorJobLimit ?? 1)
+        (!external &&
+          (held >= settings.slots[slot] ||
+            Boolean(earlierReady) ||
+            creatorHoldsSlot(deps.db, actor.userId, deps.defaults.creatorJobLimit ?? 1)))
           ? 'queued'
           : 'admitted';
       const at = now.toISOString();
@@ -314,6 +318,7 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
           start: request.start,
           startAt: request.start === 'at_reset' ? resetsAt : null,
           slot,
+          ...(external ? { worker: 'external', releasedAt: at } : {}),
           plan: JSON.stringify(request.plan),
           reservation: JSON.stringify(reservation),
           hardCapMicroUsd: Math.round(reservation.amountMicroUsd * settings.hardCapMultiplier),
@@ -343,13 +348,8 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
           mirrorState: 'sent',
         });
       }
-      reserve({
-        db: deps.db,
-        jobId: id,
-        at: now,
-        zone: settings.resetZone,
-        forDay: dayKey(targetAt, settings.resetZone),
-      });
+      const zone = settings.resetZone;
+      if (!external) reserve({ db: deps.db, jobId: id, at: now, zone, forDay: dayKey(targetAt, zone) });
       deps.bindReportCaptures?.(id, true, true);
       return {
         created: true,
