@@ -50,9 +50,13 @@ it('queues app work oldest first, resumes a worker with new messages once, and s
       issue(10, ['source:app', 'agent:todo', 'agent:parked']),
       issue(11, ['source:app', 'agent:todo', 'pc:todo']),
       issue(13, ['source:app', 'agent:todo', 'hold']),
+      /* Claimed or kept for an agent from outside: that agent reads its messages itself. */
+      issue(14, ['source:app', 'agent:in-progress', 'worker:external'], 1),
+      issue(15, ['source:app', 'agent:todo', 'worker:external']),
     ],
     [comments('o/games', 5)]: posted([pointer('m1')]),
     [comments('o/games', 6)]: posted(['A worker note without a marker'], [pointer('turn-7')]),
+    [comments('o/games', 14)]: posted([pointer('m9')]),
     [list('o/core')]: [issue(12, ['source:app', 'agent:todo'])],
   });
   const output: string[] = [];

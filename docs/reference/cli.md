@@ -30,6 +30,36 @@ the computer's own sign-in. The person ends either in Settings > Agents. An app 
 
 These commands never use a studio's internal token, and the studio's commands never use this sign-in.
 
+## Tickets, chat and reviews of the app
+
+```text
+gm work list [--game <game>]
+gm work read <ticket> [--game <game>]
+gm work claim <ticket> [--game <game>]
+gm work start <ticket> [--game <game>] [--max-bytes <n>]
+gm work update <ticket> --percent <n> --reason "<text>" [--game <game>]
+gm work finish <ticket> [--game <game>]
+gm chat read <game>
+gm chat send <game> "<text>" [--ticket <number>]
+gm review ask <ticket> --question "<text>" --option "<label>[=<picture>]"... [--recommend <n>] [--many] [--blocking]
+gm review answer <ticket> <id> [--game <game>] [--wait <seconds>]
+gm inbox [--all] [--read <id>]
+```
+
+They need `gm login` and act with the user's rights; `<game>` is the short name that `gm whoami` shows. `--game` is needed
+only when two games have a ticket of that number, or the ticket is closed.
+
+- `claim` takes a ticket that waits. The labels `agent:in-progress` and `worker:external` then keep the studio's launcher
+  and `gm work ingest` away from it. The claim belongs to the sign-in, so all agents on a computer share it. A ticket that
+  somebody has, or that is on hold, is refused. Only its holder may `update` or `finish` it. `finish` closes it as completed
+  and publishes nothing. There are no claims while aiur hands out the tickets.
+- `start` prints the same text as `gm skills preload`, for the labels the app gives. Pass it on to the subagent that does
+  the ticket.
+- `review ask` puts a question among the requests of the instance's owner, who answers it as any other. Give every option
+  a png, jpg or webp, or none. `review answer` prints the answer; it exits 3 while there is none, and 4 when the owner
+  dismissed the question or the ticket was finished.
+- `inbox` marks nothing as read by itself: the notifications are the person's.
+
 ## Initialize an instance repository
 
 ```text
@@ -586,7 +616,7 @@ Labels may omit imported or also-affects memberships, and a review note may arri
 proof that the registry and reviewer found no other overlap.
 `gm work ingest` is the fleet tick's intake for app-filed work. It prints one queue line (`<kind> <issue>`) for each
 open issue labelled `source:app` and `agent:todo`, allowing `agent:queued` alongside `agent:todo` and excluding any
-other `agent:` state, `hold`, `hold:*` or `pc:*` label. Issues are listed oldest first within each repository. The
+other `agent:` state, `hold`, `hold:*`, `pc:*` or `worker:external` label. Issues are listed oldest first within each repository. The
 `--ready-only` mode lists these issues without reading comments and ignores any `--state` argument. With
 `--state <file>` alone, it also prints
 `<kind> <issue> --resume --note '<text>'` when a ticket a worker already took, whoever filed it, has

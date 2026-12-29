@@ -106,6 +106,8 @@ export type WorkTimelineEntry = { at: string; kind: string; label: string | null
  * - `workflow` → Workflows: the selected definition and current attempts (null or absent when unavailable).
  *   Never infer a definition or gate from tracker phase or worker state labels alone.
  * - `timeline` → Ticket Handling: shared lifecycle events, oldest first (absent when unavailable).
+ * - `claim`, `claimedBy`, `finish` → Agent Runner: an agent that no launcher started takes a waiting ticket, and closes
+ *   it as completed. `who` names it in OGM only. The same agent may repeat either (absent without an event history).
  */
 export interface WorkRunner {
   file(input: { repo: string; title: string; body: string; labels: string[]; key: string }): Promise<WorkRef>;
@@ -118,4 +120,10 @@ export interface WorkRunner {
   history?(ref: WorkRef): Promise<WorkLogEntry[]>;
   workflow?(ref: WorkRef): Promise<WorkWorkflow | null>;
   timeline?(ref: WorkRef): Promise<WorkTimelineEntry[]>;
+  claim?(ref: WorkRef, who: string): Promise<'claimed' | 'taken' | 'held' | 'closed'>;
+  claimedBy?(ref: WorkRef): Promise<string | undefined>;
+  finish?(ref: WorkRef, who: string): Promise<'finished' | 'not_claimed' | 'closed'>;
 }
+
+/** On a ticket that an agent from outside has or is meant to take: nothing in the studio queues it while it is there. */
+export const EXTERNAL_WORKER_LABEL = 'worker:external';

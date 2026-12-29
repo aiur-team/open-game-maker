@@ -27,12 +27,18 @@ export async function fakeApp() {
     live: new Set<string>(),
     /** Every credential and device code ever given, for "never shown" checks. */
     secrets: [] as string[],
+    /** What a signed-in agent is told on other routes, by method and path. */
+    answers: {} as Record<string, [status: number, body?: unknown]>,
+    /** What was sent to those routes. */
+    sent: [] as { line: string; type?: string; bytes: Buffer }[],
     requests: [] as { line: string; authorization?: string; internal?: string }[],
   };
   const server = createServer((request, response) => {
-    let text = '';
-    request.on('data', (chunk) => (text += chunk));
+    const chunks: Buffer[] = [];
+    request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {
+      const bytes = Buffer.concat(chunks);
+      const text = bytes.toString('utf8');
       const line = `${request.method} ${request.url}`;
       const { authorization } = request.headers;
       state.requests.push({ line, authorization, internal: request.headers['x-ogm-internal'] as string | undefined });
@@ -88,6 +94,11 @@ export async function fakeApp() {
             games: [{ id: 'g1', slug: 'star-garden', title: 'Star Garden', abilities: ['play', 'edit'] }],
           }),
         );
+      const answer = state.answers[line];
+      if (answer) {
+        state.sent.push({ line, type: request.headers['content-type'], bytes });
+        return send(...answer);
+      }
       return send(403, { error: 'agent_route_closed' });
     });
   });

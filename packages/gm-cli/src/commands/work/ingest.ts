@@ -1,6 +1,8 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { EXTERNAL_WORKER_LABEL } from '@ogm/contracts';
+
 import { UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { workJsonLines, workRead } from '../../work-io.js';
 import { progressAsk } from '../../work-progress-api.js';
@@ -87,6 +89,8 @@ export const command: GmCommand = {
         if (issue.pull) continue;
         const labels = issue.labels.map((label) => label.toLowerCase());
         const states = labels.filter((label) => label.startsWith('agent:')).map((label) => label.slice(6));
+        /* An agent from outside has it or is to take it, and reads the messages itself (#4697). */
+        if (labels.includes(EXTERNAL_WORKER_LABEL)) continue;
         if (
           labels.some((label) => label === 'hold' || label.startsWith('hold:') || label.startsWith('pc:')) ||
           states.some((s) => s.startsWith('paused'))

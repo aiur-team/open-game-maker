@@ -17,6 +17,7 @@ import {
   split,
   track,
 } from './github-reads.js';
+import { createOutsideClaims } from './outside-claim.js';
 
 /** `start` puts these on the issue; the fleet tick launches open issues carrying `source:app` + `agent:todo`. */
 export const QUEUE_LABELS = ['agent:todo', 'agent:queued', 'source:app'] as const;
@@ -24,7 +25,7 @@ export { SOURCE_LABEL };
 const KEY = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 export type GitHubWorkRunnerDeps = {
-  issues: Pick<IssuesClient, 'ensureLabel' | 'addLabels' | 'setStateLabel'>;
+  issues: Pick<IssuesClient, 'ensureLabel' | 'addLabels' | 'removeLabel' | 'setStateLabel'>;
   request: GitHubRequest;
   events?: WorkEventLog;
   /** The worker's run history in plain words (`createRunLogHistory`); without it the runner has no history read. */
@@ -121,6 +122,18 @@ async function fileOnce(deps: GitHubWorkRunnerDeps, input: Parameters<WorkRunner
   return ref;
 }
 
+/** What the runner can say and do only while it keeps an event history. */
+function withHistory(
+  { events, issues, request }: GitHubWorkRunnerDeps,
+  view: (ref: WorkRef) => Promise<IssueView>,
+): Partial<WorkRunner> {
+  if (!events) return {};
+  return {
+    timeline: async (ref) => events.timeline(ref),
+    ...createOutsideClaims({ issues, request, events, view }),
+  };
+}
+
 /**
  * The MVP `WorkRunner`: GitHub labels are the queue, issue comments carry opaque message pointers, and the issue plus
  * its linked PR is the progress read. Reads use conditional requests, so an unchanged issue costs no rate limit.
@@ -157,7 +170,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
   return {
     ...(deps.history ? { history: deps.history } : {}),
     ...(deps.workflow ? { workflow: deps.workflow } : {}),
-    ...(deps.events ? { timeline: async (ref: WorkRef) => deps.events!.timeline(ref) } : {}),
+    ...withHistory(deps, async (ref) => issueView((await getIssue(ref)).data)),
     file: (input) => fileOnce(deps, input),
 
     start: (ref, key) =>
