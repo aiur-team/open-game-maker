@@ -1,24 +1,15 @@
 import { ROOT_GAME_PATH } from '@ogm/contracts';
 
 import type { GitHubApp } from '../types.js';
-import { GitHubRequestError } from '../github-request.js';
 import type { BoundaryApi } from './api-client.js';
 import type { BlocklistLoader } from './blocklist.js';
 import { BoundaryCheckPoster } from './check-run.js';
-import {
-  provenPinnedArchive,
-  RegistryUnavailableError,
-  withVerifiedPins,
-  withVerifiedLockfile,
-  type CoreEvidence,
-} from './vendored-pins.js';
+import { withVerifiedPins, type CoreEvidence } from './vendored-pins.js';
 import { evaluateDiff } from './evaluate.js';
 import { readFileGrants } from './file-grants.js';
 import { isGameAllowlistPath } from './allowlist-path.js';
 import { BoundaryInputError, buildDiffInput, pullChangedFiles } from './inputs.js';
-import { dependencyLockPath, ogmMetadataPath } from './overlay.js';
-import { scopedLockfile } from './lockfile-scope.js';
-import { verifiedLockfileMetadata } from './lockfile-metadata.js';
+import { withChangedLockfile } from './changed-lockfile.js';
 import { withVerifiedSources } from './verified-sources.js';
 import type { BoundaryCheckRequest, BoundaryGame } from './poller.js';
 
@@ -109,52 +100,20 @@ export class BoundaryChecker {
     });
     if (!built) return;
     built.input = withVerifiedPins(built.input, this.#core);
-    const lockPath = dependencyLockPath(built.input);
-    const packagePath = ogmMetadataPath(built.input, 'package.json');
-    const lock = changed.find((file) => file.filename === lockPath);
-    if (lock?.status === 'added') {
-      built.input = await withVerifiedLockfile(built.input, this.#core.registryFetch);
-    } else if (lock && lock.status === 'modified' && changed.some((file) => file.filename === packagePath)) {
-      const pull = await github.request<{ base: { sha: string }; head: { sha: string } }>(
-        'GET /repos/{owner}/{repo}/pulls/{pull_number}',
-        { ...request.repository, repo: request.repository.name, pull_number: request.pull.number },
-      );
-      if (pull.data.head.sha === request.pull.headSha) {
-        const original = await github
-          .request<{ content: string; encoding: string }>('GET /repos/{owner}/{repo}/contents/{path}', {
-            ...request.repository,
-            repo: request.repository.name,
-            path: lockPath,
-            ref: pull.data.base.sha,
-          })
-          .catch((error: unknown) => {
-            if (error instanceof GitHubRequestError && error.status === 404) return undefined;
-            throw error;
-          });
-        const head = built.input.files.find((file) => file.path === lockPath)?.content;
-        const manifest = built.input.files.find((file) => file.path === packagePath)?.content;
-        if (original?.data.encoding === 'base64' && head !== undefined && manifest !== undefined) {
-          const base = Buffer.from(original.data.content.replaceAll('\n', ''), 'base64').toString('utf8');
-          built.input.scopedRootLockfile = scopedLockfile(
-            base,
-            head,
-            game.path === ROOT_GAME_PATH ? '.' : game.path,
-            manifest,
-            /* A shared repository has no overrides of its own packages, so none may change. */
-            game.path === ROOT_GAME_PATH ? built.input.pinnedArchives : undefined,
-          );
-          if (built.input.scopedRootLockfile) {
-            const proven = provenPinnedArchive(built.input);
-            const metadata = await verifiedLockfileMetadata(base, head, this.#core.registryFetch, proven);
-            if (metadata.unavailable) throw new RegistryUnavailableError();
-            built.input.scopedRootLockfile = metadata.complete;
-            built.input.verifiedLockfileIntegrities = metadata.integrities;
-            built.input.lockfilePackagesOverLimit = metadata.packagesOverLimit;
-            built.input.publicLockfileEmailMatches = metadata.emailMatches;
-          }
-        }
-      }
-    }
+    built.input = await withChangedLockfile(built.input, {
+      request: github.request,
+      repository: request.repository,
+      gamePath: game.path,
+      changed,
+      baseSha: async () => {
+        const pull = await github.request<{ base: { sha: string }; head: { sha: string } }>(
+          'GET /repos/{owner}/{repo}/pulls/{pull_number}',
+          { ...request.repository, repo: request.repository.name, pull_number: request.pull.number },
+        );
+        return pull.data.head.sha === request.pull.headSha ? pull.data.base.sha : undefined;
+      },
+      registryFetch: this.#core.registryFetch,
+    });
     const verdict = evaluateDiff(await withVerifiedSources(built.input, this.#assetsRoot));
     await this.#poster.post(github.request, request.repository, built.headSha, verdict);
   }

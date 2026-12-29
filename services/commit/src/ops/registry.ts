@@ -13,6 +13,7 @@ import { merge } from './merge.js';
 import { release } from './release.js';
 import { restoreGame } from './restore-game.js';
 import { setVisibility } from './set-visibility.js';
+import { submitChange } from './submit-change.js';
 import { updateAssetAllowlist } from './update-asset-allowlist.js';
 
 export async function executeOperation(op: CommitOp, context: OperationContext): Promise<CommitResult> {
@@ -38,6 +39,8 @@ export async function executeOperation(op: CommitOp, context: OperationContext):
         return await createBranch(op, context);
       case 'file_issue':
         return await fileIssue(op, context);
+      case 'submit_change':
+        return await submitChange(op, context);
     }
   } catch (error) {
     if (error instanceof GitHubRateLimitError) {

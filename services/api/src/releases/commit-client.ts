@@ -29,6 +29,8 @@ const SLOW_TIMEOUTS_MS: Partial<Record<CommitOp['kind'], number>> = {
   fold_design: 240_000,
   release: 20 * 60_000,
   restore_game: 20 * 60_000,
+  // Stores and checks every file of the change; handing in the same change again finds what the first attempt made.
+  submit_change: 240_000,
 };
 /*
  * fetch's default dispatcher drops a response whose headers or body take over 300 s (UND_ERR_HEADERS_TIMEOUT), which

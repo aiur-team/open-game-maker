@@ -4,7 +4,7 @@ The only OGM process that writes to GitHub. The API sends it one operation at a 
 `POST http://127.0.0.1:$OGM_COMMIT_PORT/internal/commit` (loopback only, `Bearer $OGM_COMMIT_SERVICE_TOKEN`), and it
 runs that operation as the OGM GitHub App: add a game's folder `games/<slug>/` in the instance repository from its
 template, fold a design transaction onto `main`, fork, merge, tag a release, create a branch, restore one game's folder
-from an earlier commit, or file a bug report (`src/ops/registry.ts`). Every operation is appended to
+from an earlier commit, file a bug report, or take a change made outside the studio (`src/ops/registry.ts`). Every operation is appended to
 `$OGM_DATA_DIR/commit/audit.jsonl`.
 
 Every game in an instance lives in ONE implementation repository (`OGM_INSTANCE_REPO`), under `games/<slug>/`; components
@@ -46,6 +46,21 @@ private standalone game past the rights and street-address rules (`src/boundary/
 It runs as `ogm-commit.service`, installed by `ops/bin/ogm-host-setup.sh` and started through `ops/bin/ogm-run commit`.
 Build it with `pnpm build`; until `services/commit/dist/index.js` exists the unit logs `PLACEHOLDER commit`.
 
+## Source and changes from outside
+
+Whoever may edit a game can open its source and hand in a change, with their own agent too (#4695). They need nothing of
+GitHub, and no address or credential of it is in an answer. The API checks the rights and asks this service:
+
+- `GET /internal/games/:gameId/source?originals=free|all` gives the game's files on `main` as a `.tar.gz`: `source.json`
+  (the contract's `SourceManifest`), then each content under its git id. With `free`, which agents get, asset files stay
+  here unless the game's lock pins them as free to pass on; the manifest marks those `withheld` (`src/source/`).
+- `submit_change` builds the change on `main`, runs the check of a pull request on that commit, and only then opens the
+  pull request from `change/<gameId>/<key>`, with a ticket. If the game's own files on `main` differ from the commit the
+  change was made on, it answers with the new head and those files instead; other games' commits don't matter
+  (`src/ops/submit-change.ts`). A change can't touch `.github/` or, in a shared repository, the root lockfile.
+- `GET /internal/games/:gameId/changes/:n` gives the state of such a pull request and its checks. This service never
+  merges one.
+
 ## GitHub App
 
 Create it at `https://github.com/settings/apps/new` (or under the organization that will own the instance
@@ -64,10 +79,10 @@ Repository permissions, each with the calls that need it:
 
 | Permission | Access | Calls |
 | --- | --- | --- |
-| Contents | Read and write | git blobs, trees, commits (`src/ops/git-data.ts`); refs `POST /repos/{owner}/{repo}/git/refs` (`src/ops/create-game.ts`, `src/ops/create-branch.ts`, `src/ops/release.ts`); move `main` or a game's branch `PATCH .../git/refs/{ref}` (`src/ops/create-game.ts`, `src/ops/fold-design.ts`, `src/ops/restore-game.ts`); tags `POST .../git/tags` (`src/ops/release.ts`); a retried release reads its existing tag `GET .../git/ref/{ref}`, `GET .../git/tags/{tag_sha}` (`src/ops/release.ts`); reads for the boundary check (`src/boundary/inputs.ts`) |
-| Pull requests | Read and write | open a game's pull request and merge it `POST .../pulls`, `PUT .../pulls/{pull_number}/merge` (`src/ops/create-game.ts`, `src/ops/merge.ts`); list open pulls, including the head-scoped list a retried create reuses (`src/ops/create-game.ts`, `src/boundary/poller.ts`); one pull (`src/ops/merge.ts`, `src/boundary/inputs.ts`); its files (`src/boundary/inputs.ts`) |
-| Checks | Read and write | read `ogm/boundary` runs (`src/boundary/check-run.ts:54`); create them (`src/boundary/check-run.ts:91`) |
-| Issues | Read and write | platform bug reports and per-game reports `POST /repos/{owner}/{repo}/issues` (`src/ops/file-issue.ts`); a game's label `POST /repos/{owner}/{repo}/labels` (`src/ops/create-game.ts`) |
+| Contents | Read and write | git blobs, trees, commits (`src/ops/git-data.ts`); refs `POST /repos/{owner}/{repo}/git/refs` (`src/ops/create-game.ts`, `src/ops/create-branch.ts`, `src/ops/release.ts`, `src/ops/submit-change.ts`); move `main` or a game's branch `PATCH .../git/refs/{ref}` (`src/ops/create-game.ts`, `src/ops/fold-design.ts`, `src/ops/restore-game.ts`); tags `POST .../git/tags` (`src/ops/release.ts`); a retried release reads its existing tag `GET .../git/ref/{ref}`, `GET .../git/tags/{tag_sha}` (`src/ops/release.ts`); reads for the boundary check (`src/boundary/inputs.ts`) and a game's source, with `GET .../tarball/{ref}` for a large one (`src/source/game-source.ts`) |
+| Pull requests | Read and write | open a game's pull request and merge it `POST .../pulls`, `PUT .../pulls/{pull_number}/merge` (`src/ops/create-game.ts`, `src/ops/merge.ts`); list open pulls, including the head-scoped list a retried create reuses (`src/ops/create-game.ts`, `src/boundary/poller.ts`); one pull (`src/ops/merge.ts`, `src/boundary/inputs.ts`); its files (`src/boundary/inputs.ts`); open, read and update a change from outside (`src/ops/submit-change.ts`) |
+| Checks | Read and write | read `ogm/boundary` runs (`src/boundary/check-run.ts:54`); create them (`src/boundary/check-run.ts:91`); every check of a change from outside (`src/source/change-state.ts`) |
+| Issues | Read and write | platform bug reports and per-game reports `POST /repos/{owner}/{repo}/issues` (`src/ops/file-issue.ts`); a game's label `POST /repos/{owner}/{repo}/labels` (`src/ops/create-game.ts`); the ticket of a change `GET .../issues/{issue_number}` (`src/ops/submit-change.ts`) |
 | Metadata | Read | mandatory; GitHub requires it for every other permission. |
 
 No organization or account permissions: the service never creates a repository or changes one's visibility, because the
