@@ -1,22 +1,28 @@
-import { rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { schema } from '@ogm/db';
 import { buildDir } from '@ogm/games-host/layout';
 import { eq } from 'drizzle-orm';
 
-import { PUBLISH_ACTOR } from '../app/internal-auth.js';
 import type { AppDeps } from '../app/types.js';
+import { type ReleaseRuntime, registerBuild } from '../releases/service.js';
 import { PublishFailure } from './publish-failure.js';
+import type { BuildReleaseNotes } from './release-notes.js';
 
 type JobRow = typeof schema.jobs.$inferSelect;
+type BuildRow = typeof schema.builds.$inferSelect;
+
+/** Binds a publish job to its content, so that a job with this key never gets another commit or archive. */
+export const publishContentKey = (jobId: string, content: string) => `publish:${jobId}:${content}`;
 
 /**
- * The build an earlier try of this `gm publish` stored before the API restarted (#3694). The upload route checked that
- * the retry carries the same content. A daemon's job may upload another commit later, so its builds are never continued.
+ * The build an earlier try of this `gm publish` stored before the API restarted (#3694). A job without a content key,
+ * such as a daemon's, may upload something else later, so its builds are never continued.
  */
 export function storedBuild(deps: AppDeps, job: JobRow) {
-  if (job.creatorId !== PUBLISH_ACTOR) return undefined;
+  if (!job.idempotencyKey?.startsWith(publishContentKey(job.id, ''))) return undefined;
   return deps.db.select().from(schema.builds).where(eq(schema.builds.jobId, job.id)).get();
 }
 
@@ -35,11 +41,7 @@ export function releasedBuild(deps: AppDeps, job: JobRow): string | undefined {
  * Makes a build that never went live ready to be uploaded again under its own id. The `.complete` marker goes first, so
  * no moment shows a build with files missing. A build stored after it stays live.
  */
-export async function reopenBuild(
-  deps: AppDeps,
-  stored: typeof schema.builds.$inferSelect,
-  liveBuildId: string | null,
-): Promise<{ id: string }> {
+async function reopenBuild(deps: AppDeps, stored: BuildRow, liveBuildId: string | null): Promise<{ id: string }> {
   const setStatus = (status: 'building' | 'failed') =>
     deps.db.update(schema.builds).set({ status }).where(eq(schema.builds.id, stored.id)).run();
   const live =
@@ -53,4 +55,33 @@ export async function reopenBuild(
   await rm(directory, { recursive: true, force: true });
   setStatus('building');
   return { id: stored.id };
+}
+
+/** The build row a staged archive is stored under: the one an earlier try left, or a new one. */
+export async function openBuild(
+  deps: AppDeps,
+  release: ReleaseRuntime,
+  job: JobRow,
+  branch: { id: string; latestBuildId: string | null },
+  input: {
+    stored: BuildRow | undefined;
+    gitSha: string;
+    manifest: { sdk: string };
+    files: string;
+    releaseNotes: BuildReleaseNotes | undefined;
+  },
+): Promise<{ id: string }> {
+  if (input.stored) return reopenBuild(deps, input.stored, branch.latestBuildId);
+  const { saveSchemaVersion } = input.manifest as Record<string, unknown>;
+  const achievements = await readFile(join(input.files, 'achievements.json')).catch(() => Buffer.alloc(0));
+  return registerBuild(deps, release, job.gameId, {
+    branchId: branch.id,
+    gitSha: input.gitSha,
+    jobId: job.id,
+    sdkVersion: input.manifest.sdk,
+    saveSchemaVersion: Number.isSafeInteger(saveSchemaVersion) ? (saveSchemaVersion as number) : 0,
+    achievementCatalogHash: createHash('sha256').update(achievements).digest('hex'),
+    ...(input.releaseNotes ? { releaseNotes: input.releaseNotes } : {}),
+    artifactPath: join(deps.config.gamesRoot, job.gameId),
+  });
 }

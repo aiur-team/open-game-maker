@@ -8,7 +8,9 @@ import { budgetDefaults } from '../budget/accounts.js';
 import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
 import { PUBLISH_ACTOR } from '../app/internal-auth.js';
-import { type PublishOutcome, publishStaged, stageArtifact, withJobLock } from '../builds/publish.js';
+import { type PublishOutcome, publishStaged, stageArtifact } from '../builds/publish.js';
+import { withJobLock } from '../builds/job-lock.js';
+import { publishContentKey, releasedBuild } from '../builds/resume-publish.js';
 import { BadArchive } from '../builds/untar.js';
 import type { GameRow } from '../games/games.js';
 import { markTerminal } from '../jobs/spend-cap.js';
@@ -76,7 +78,7 @@ export function createPublishJob(
   };
   const reservation: Reservation = { amountMicroUsd: 0, sizeClass: 'small', confidence: 'low' };
   const binding = expectedBinding !== undefined ? parsePublishBinding(expectedBinding) : undefined;
-  const idempotencyKey = content === undefined ? null : `publish:${id}:${content}`;
+  const idempotencyKey = content === undefined ? null : publishContentKey(id, content);
   deps.db.transaction(
     (tx) => {
       const stored = tx.select().from(schema.jobs).where(eq(schema.jobs.id, id)).get();
@@ -122,10 +124,23 @@ export function createPublishJob(
   return id;
 }
 
-/** What a publish that already ended answered, for a retry whose first answer was lost. */
-function endedPublish(deps: AppDeps, jobId: string): PublishResult | undefined {
+/** What a publish that already released or ended answered, for a retry whose first answer was lost. */
+function endedPublish(deps: AppDeps, jobId: string, checkId?: string): PublishResult | undefined {
   const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
-  if (!job || !isTerminal(job.state)) return undefined;
+  if (!job) return undefined;
+  if (!isTerminal(job.state)) {
+    // The API stopped between the release and the answer: releasing again would publish a second version.
+    const buildId = releasedBuild(deps, job);
+    if (!buildId) return undefined;
+    if (checkId)
+      deps.db
+        .update(schema.publishChecks)
+        .set({ buildId, publishResult: 'published' })
+        .where(eq(schema.publishChecks.id, checkId))
+        .run();
+    settle(deps, jobId, 'done');
+    return { state: 'done', jobId, buildId };
+  }
   const build = deps.db.select().from(schema.builds).where(eq(schema.builds.jobId, jobId)).get();
   if (job.state === 'done' && build) return { state: 'done', jobId, buildId: build.id };
   const errors = job.failureReasons ? (JSON.parse(job.failureReasons) as string[]) : undefined;
@@ -149,7 +164,7 @@ export async function publishArchive(
   // The same publish sent twice at once runs once; the second send waits for its result.
   return withJobLock(`publish:${id}`, async () => {
     const jobId = createPublishJob(deps, game, gitSha, id, expectedBinding, content);
-    return endedPublish(deps, jobId) ?? runPublish(deps, jobId, gitSha, archive, checkId);
+    return endedPublish(deps, jobId, checkId) ?? runPublish(deps, jobId, gitSha, archive, checkId);
   });
 }
 
@@ -192,14 +207,14 @@ async function runPublish(
 }
 
 // The publisher's own failure path already settles the row; this covers the paths that never reach it.
-function settle(deps: AppDeps, jobId: string): void {
+function settle(deps: AppDeps, jobId: string, state: 'done' | 'failed' = 'failed'): void {
   try {
     const row = deps.db.select({ state: schema.jobs.state }).from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
     if (row === undefined || row.state === 'done' || row.state === 'failed' || row.state === 'cancelled') return;
     markTerminal(
       { db: deps.db, sqlite: deps.sqlite, events: deps.events, defaults: budgetDefaults(deps) },
       jobId,
-      'failed',
+      state,
       { deferRelease: true },
     );
   } catch (error) {

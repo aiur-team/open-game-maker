@@ -4,7 +4,7 @@ import type { LogLine } from './types.js';
 
 export interface ShutdownPlan {
   /** Build uploads and publishes to let finish while the API still serves everything; runs before `stop` (#3694). */
-  publishes?: () => Promise<unknown>;
+  publishes?: () => Promise<unknown> | null;
   /** Publishes get this long; one that is cut continues when it is sent again. */
   publishGraceMs?: number;
   /** Halts timers and pollers; runs first, synchronously. */
@@ -30,8 +30,9 @@ const delay = (ms: number) => new Promise<'timeout'>((resolve) => setTimeout(res
  * the API alive until systemd's SIGKILL 30 s later.
  */
 export async function shutdown(plan: ShutdownPlan): Promise<void> {
-  if (plan.publishes) {
-    const cut = await Promise.race([plan.publishes(), delay(plan.publishGraceMs ?? 180_000)]);
+  const publishes = plan.publishes?.();
+  if (publishes) {
+    const cut = await Promise.race([publishes, delay(plan.publishGraceMs ?? 180_000)]);
     if (cut === 'timeout') plan.log({ event: 'shutdown_publish_cut' });
   }
   const startedAt = Date.now();

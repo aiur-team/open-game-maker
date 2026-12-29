@@ -26,7 +26,7 @@ async function newProcess() {
     import('../../src/design/routes.js'),
     import('../../src/releases/routes.js'),
     import('../builds/fixtures.js'),
-    import('../../src/builds/publish.js'),
+    import('../../src/builds/job-lock.js'),
   ]);
   const start = (deps: AppDeps, runtime: ReleaseRuntime) => {
     design.setup(deps);
@@ -195,13 +195,13 @@ it('refuses the same request id for other content, and repeats a stored refusal'
 
 it('tells a stopping API when the running publish has finished', async () => {
   const game = await listedGame();
-  await game.publishesIdle();
+  expect(game.publishesIdle()).toBeNull();
   const release = Promise.withResolvers<{ ok: true; sha: string }>();
   const execute = vi.spyOn(game.runtime.commit, 'execute').mockImplementationOnce(() => release.promise);
   const answer = game.publish();
   await vi.waitFor(() => expect(execute).toHaveBeenCalled());
   let idle = false;
-  const waiting = game.publishesIdle().then(() => (idle = true));
+  const waiting = game.publishesIdle()!.then(() => (idle = true));
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(idle).toBe(false);
   release.resolve({ ok: true, sha: 'd'.repeat(40) });
