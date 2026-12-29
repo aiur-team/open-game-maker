@@ -9,12 +9,13 @@ import {
   type CatalogIndex,
   type CatalogMediaRole,
 } from '@ogm/asset-cards';
-import { Hono } from 'hono';
+import type { Hono } from 'hono';
 import sharp from 'sharp';
 
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { requireOriginal } from '../asset-originals/policy.js';
+import { catalogAssetFileRoutes } from './asset-files.js';
 import type { CatalogSource } from './cache.js';
 import { streamMedia, type MediaFile } from './byte-range.js';
 import { optimizedThumbnail, type ThumbnailSource } from './thumbnail-cache.js';
@@ -321,7 +322,8 @@ export function catalogMediaRoutes(
   index: () => Promise<CatalogSource | undefined>,
   capability?: () => Promise<boolean>,
 ): Hono<ApiBindings> {
-  return new Hono<ApiBindings>().get('/assets/:id/media/:role', async (c) => {
+  // The original files of an asset (#4694) are served beside its previews.
+  return catalogAssetFileRoutes(assetsRoot).get('/assets/:id/media/:role', async (c) => {
     const { agent } = requirePrincipal(c, ['user']);
     if (!assetsRoot) return c.json({ error: 'not_found' }, 404);
     const catalogue = await index().catch(() => undefined);

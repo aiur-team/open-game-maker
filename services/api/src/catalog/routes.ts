@@ -32,7 +32,6 @@ import {
 import type { ApiBindings } from '../app/types.js';
 import { requirePrincipal } from '../app/principal.js';
 import { audioStyleRoutes } from './audio-styles.js';
-import { catalogAssetFileRoutes } from './asset-files.js';
 import { catalogAssetRoutes } from './assets.js';
 import { catalogCache, type CatalogSource } from './cache.js';
 import { productionCatalog } from './production.js';
@@ -426,7 +425,6 @@ export function catalogRoutes(opts: {
       .route('/', audioStyleRoutes({ assetsRoot: opts.assetsRoot, prefix }))
       .route('/', catalogMediaRoutes(opts.assetsRoot, assets, opts.supportsPrivateTiles))
       .route('/', catalogThumbnailRoutes(opts.assetsRoot, assets, opts.supportsPrivateTiles))
-      .route('/', catalogAssetFileRoutes(opts.assetsRoot))
       .route('/', catalogAssetRoutes(assets, waveforms))
   );
 }
