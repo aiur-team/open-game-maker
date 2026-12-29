@@ -4,12 +4,12 @@ import { gameFolder } from '../paths.js';
 import { refused } from '../result.js';
 import type { CommitResult, GameRepository, GitHubRequest } from '../types.js';
 import type { OperationContext } from './context.js';
-import { excludedFromCopy, gameFolderExists, readGameFolder } from './game-folder.js';
-import { forkBuildFiles, rehomeRefusal } from './fork-files.js';
+import { excludedFromCopy, gameFolderExists } from './game-folder.js';
+import { forkBuildFiles } from './fork-files.js';
+import { readForkSource } from './fork-source.js';
 import { createCommit, createTree, createTreeFromFiles, type ContentFile, type TreeEntry } from './git-data.js';
 import { instanceGameFiles } from './instance-game-files.js';
 import type { ExtractCommitOp } from './operation-types.js';
-import { storedCommit } from './stored-commit.js';
 
 type CommitData = { tree: { sha: string } };
 type Pull = { number: number; title: string };
@@ -149,23 +149,16 @@ async function copiedEntries(
   folder: string,
   base: string,
 ): Promise<CommitResult | { entries: TreeEntry[]; buildFiles: ContentFile[] }> {
-  const source = op.from!;
-  const sourceRepository = await context.repos.resolve(source.gameId);
+  const source = await readForkSource(op.from!, context);
+  if ('ok' in source) return source;
+  const { repository: sourceRepository, sha, entries } = source;
   const sourceGitHub = await context.app.forOwner(sourceRepository.owner);
   const destinationGitHub = sameRepository(sourceRepository, destination)
     ? sourceGitHub
     : await context.app.forOwner(destination.owner);
-  const { sha } = await storedCommit(context, sourceGitHub.request, source.gameId, sourceRepository, source.sha);
-  const { entries, truncated } = await readGameFolder({
-    request: sourceGitHub.request,
-    repository: sourceRepository,
-    sha,
-    gamePath: sourceRepository.path,
-  });
-  if (truncated) return refused('size', 'source game folder is too large to fork');
   const shared = sameRepository(sourceRepository, destination);
-  const refusal = shared ? null : rehomeRefusal(sourceRepository, destination, entries);
-  if (refusal !== null) return refusal;
+  if (!shared && sourceRepository.visibility === 'private' && destination.visibility === 'public')
+    return refused('rights', 'This game’s files are private, and its fork would be stored in a public repository.');
 
   const copied: TreeEntry[] = [];
   let totalBytes = 0;
