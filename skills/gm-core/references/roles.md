@@ -6,7 +6,7 @@ area groups roles, a role names its skills. A role on its own stands for its are
 **A ticket needs an area (`area:<name>`); a role (`role:<name>`) is the writer's hint. The implementer decides: first,
 and again when the problem turns out to be another one, compare the hint with the problem, then take, add or drop
 roles.** `gm skills role <name>` prints a role's skills to load, `gm skills role area:<name>` an area's roles, and
-`gm skills search <words>` finds both.
+`gm skills search <words>` finds both, and the design concepts and game mechanics that go with them.
 
 The pull request says it in one line of this form, with labels separated by commas or `none`:
 `Roles: used <roles>; added <roles>; dropped <roles>`. Used is what the work took, added is what of that the ticket did

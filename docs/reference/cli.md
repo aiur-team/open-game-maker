@@ -894,7 +894,7 @@ gm verify scene <game> <scene> [--under <map.json>@dx,dy] [--view WxH] [--zoom <
 ```text
 gm skills sync [--check] [--force]
 gm skills list
-gm skills search <words…>
+gm skills search <words…> [--kind role|skill|concept|mechanic|page]
 gm skills show <name>
 gm skills role <role or area>
 gm skills config
@@ -923,13 +923,18 @@ table and `config` read it, so the old name keeps working.
 
 `search` and `show` are the on-demand catalog: they read the game repo's installed `.claude/skills/` (the platform
 pack when there is none), then the instance's skills and the game's own. `search` lists the roles that fit the words
-(also the words a creator uses, from `capabilities.json`), then the skills whose name or description holds any of them,
-most hits first (a hit in the name counts twice), and exits 1 when none match. In a checkout of this repository it
+(also the words a creator uses, from `capabilities.json`), the skills whose name or description holds any of them, the
+design concepts with the file and heading that explains each (`gm-core/references/concepts.json`), and game mechanics
+with what the player does, an example game, their roles and a link (`mechanics.json` beside it), and
+the pages of a skill whose title or headings hold any of them. Each line says its kind.
+What has fewer of the words than the best match comes after everything that has as many. `--limit` counts roles and skills;
+at most five concepts, five mechanics and five pages are added, then `+N more` with the command for the rest. `--kind` lists one kind,
+and a label works as a word: `gm skills search --kind mechanic role:combat`. It exits 1 when nothing matches. In a checkout of this repository it
 reads the checkout's own `skills/`. `show` prints a skill's `SKILL.md`, preceded by the `role:*` labels that make it mandatory.
 Discovery never replaces the skills a ticket's labels inline.
 
 `role` prints a role's skills, each with the file to read, or for `area:<name>` the area's roles and those that often go
-with it. `gm context` adds that same list to `gm-core` for a ticket with an area label.
+with it. A role ends with the number of mechanics that carry it and the command that lists them. `gm context` adds that same list to `gm-core` for a ticket with an area label.
 
 `config` prints aiur's `agent.skills` block from `skills/gm-core/references/roles.md`: `preload_max_bytes`, then
 `by_label` with one `game:<slug>` per `games/<slug>/gm.lock.json` under the current directory (`gm-core` plus

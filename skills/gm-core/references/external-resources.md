@@ -519,13 +519,15 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - token-optimizer — Agent token reduction tool · custom · **rejected (custom non-permissive licence)** · 2026-10-21
 - [vercel-labs/agent-skills web-design-guidelines](https://github.com/vercel-labs/agent-skills) — Web design guidelines skill (unpinned remote fetch) · ? · **rejected (fetches mutable remote rules)** · 2026-10-21
 
-## Other (engines, infra, libraries) (97)
+## Other (engines, infra, libraries) (99)
 
 - [Better Auth](https://github.com/better-auth/better-auth) — Auth library chosen for the app · MIT · **in-use** · 2026-10-21 · used by apps/web
 - [Butano](https://github.com/GValiente/butano) — GBA C++ engine House of Loki is built with · zlib · **in-use** · 2026-12-01 · used by game:house-of-loki
 - [Colyseus](https://github.com/colyseus/colyseus) — Multiplayer room server with prediction/rollback · MIT · **in-use** · 2026-10-21 · used by gm-multiplayer-ready
 - [esbuild](https://esbuild.github.io) — JS bundler used to bundle title town · MIT · **in-use** · 2026-10-31
 - [Game Dev Cheat Sheet](https://gamedev-cheatsheet.com/) — 39 animated game-dev concepts with a prompt line each: feel, camera, time, collisions, 3D, textures. Link it; its text, code and animations have no open licence · proprietary · **reference-only** · 2026-12-29 · used by gm-game-feel
+- [500 game mechanics to mix and match](https://davidnorman.dev/game-mixer/) — 500 cards by David Norman: a mechanic, its example game, rule and design question. Names and examples are in [mechanics.json](mechanics.json); link the card's own texts, they have no open licence · proprietary · **reference-only** · 2026-12-29 · used by `gm skills search --kind mechanic`
+- [Game Mechanic Compendium](https://compendium.tallmove.com/) — Mechanics with rules and example games by James West Jr., behind 375 rows of [mechanics.json](mechanics.json) · CC BY 4.0 (credit it) · **in-use** · 2026-12-29 · used by `gm skills search --kind mechanic`
 - [mGBA](https://mgba.io) — GBA emulator hosting House of Loki in browser · MPL-2.0 · **in-use** · 2026-12-01 · used by game:house-of-loki
 - [OpenRouter](https://openrouter.ai) — Model API backend for some aiur workers (bwrap sandbox) · ? · **in-use** · 2026-11-06
 - [Zod](https://github.com/colinhacks/zod) — Schema validation; manifest, bridge messages, JSON Schema · MIT · **in-use** · 2026-10-21

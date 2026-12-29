@@ -8,6 +8,8 @@ import { gm, tempDir } from './helpers.js';
 const FILES = {
   'gm-core/references/roles.md': '| `role:qa` | playtests | gm-qa |\n',
   'gm-core/references/capabilities.json': '{"v":1,"kinds":[]}',
+  'gm-core/references/concepts.json': '{"concepts":[]}',
+  'gm-core/references/mechanics.json': '{"about":"","families":[],"mechanics":[]}',
   'gm-qa/SKILL.md': '---\nname: gm-qa\ndescription: play a build\n---\n# QA\n',
   'gm-qa/references/one-input.md':
     '# One input alone\n\n## Keyboard, then touch\n\nzebra\n\n```sh\n# walrus comment\n```\n',
@@ -29,24 +31,31 @@ function search(...words: string[]) {
 /* #4684: a skill that became a page of another one must still be found by the words of its title and headings. */
 it('finds a page by its title and names the skill and file that hold it', async () => {
   const found = await search('alone');
-  expect(found.out).toEqual(['gm-qa references/one-input.md  One input alone']);
+  expect(found.out).toEqual(['gm-qa/references/one-input.md  page  One input alone']);
 });
 
 it('finds a page by a heading, after the skills that match', async () => {
   const found = await search('keyboard');
   expect(found.out).toEqual([
-    'gm-input  the keyboard and pads',
-    'gm-qa references/one-input.md  One input alone: Keyboard, then touch',
+    'gm-input  skill  the keyboard and pads',
+    'gm-qa/references/one-input.md  page  One input alone',
   ]);
 });
 
 it('names the page in JSON', async () => {
   const found = await search('alone', '--json');
   expect(JSON.parse(found.out[0]!)).toEqual({
-    name: 'gm-qa',
+    kind: 'page',
+    name: 'gm-qa/references/one-input.md',
+    skill: 'gm-qa',
     page: 'references/one-input.md',
     description: 'One input alone',
   });
+});
+
+it('shows pages alone with --kind page', async () => {
+  const found = await search('keyboard', '--kind', 'page');
+  expect(found.out).toEqual(['gm-qa/references/one-input.md  page  One input alone']);
 });
 
 it('does not match body text or comments in code blocks', async () => {
