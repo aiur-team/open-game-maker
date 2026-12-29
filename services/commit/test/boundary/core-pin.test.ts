@@ -251,7 +251,7 @@ const attacks: [string, (game: Game) => void, RegExp][] = [
   ],
   [
     'an address in a game file',
-    (game) => game.write('src/note.ts', '// write to someone@example.org\n'),
+    (game) => game.write('src/note.ts', '// write to someone@example.co.uk\n'),
     /personal information/u,
   ],
 ];
