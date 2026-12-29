@@ -93,8 +93,6 @@ export const hostToGameSchema = z
         mode: z.enum(['play', 'edit', 'test']),
         build: z.enum(['draft', 'test', 'published']),
         startupHold: z.boolean().optional(),
-        /** The editor may ask for a `fresh` still. Never in private play. */
-        freshStills: z.boolean().optional(),
         playerIndex: z
           .number()
           .int()
@@ -112,14 +110,7 @@ export const hostToGameSchema = z
     envelope('host.textEntry.result', z.looseObject({ value: textEntryValueSchema.nullable() })).extend({
       replyTo: messageId,
     }),
-    envelope(
-      'capture.still',
-      z.looseObject({
-        offsetMs: z.literal(REPORT_STILL_OFFSETS_MS),
-        /** With 0: the game as it is now, not the newest picture kept, which can be five seconds old. */
-        fresh: z.boolean().optional(),
-      }),
-    ),
+    envelope('capture.still', z.looseObject({ offsetMs: z.literal(REPORT_STILL_OFFSETS_MS) })),
     envelope('lifecycle.dispose', empty),
     envelope('net.room.detached', empty),
     envelope(
@@ -326,7 +317,6 @@ export const gameToHostSchema = z
         reportCaptureAsync: z.boolean().optional(),
         /** The oldest `capture.still` offset this build answers; builds without it stop at 10 s. */
         reportStillMaxMs: z.number().int().nonnegative().optional(),
-        freshStills: z.boolean().optional(),
         manualAutoSave: z.boolean().optional(),
         startupHold: z.boolean().optional(),
         sceneLoading: z.boolean().optional(),
@@ -393,7 +383,7 @@ export const gameToHostSchema = z
     /** Hides the host Pause control while false (the game shows its own menu); a reload or exit shows it again. */
     envelope('host.pause.visible', z.looseObject({ visible: z.boolean() })),
     /** Ask the host to open its pause menu. */
-    envelope('host.pause', z.looseObject({})),
+    envelope('host.pause', z.looseObject({ page: z.string().max(32).optional() })),
     /**
      * A run is starting: the host shows these `gameOptions` (manifest ids) on a sheet titled `title` and answers with
      * `run.options.closed`. Hosts that show it advertise the `host.runOptions` capability.

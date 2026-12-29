@@ -54,6 +54,18 @@ describe('CommitServiceInstallationLookup', () => {
     await expect(lookupAnswering(404, '{"error":"installation_not_found"}').available()).resolves.toBe(true);
   });
 
+  it('takes only a clear no for an App that is not installed on a repository (#4569)', async () => {
+    const seen: Seen = {};
+    await expect(lookupAnswering(200, '{"installed":false}', seen).installedOn('studio', 'own.game')).resolves.toBe(
+      false,
+    );
+    expect(seen.url).toBe('http://127.0.0.1:4301/internal/repositories/studio/own.game/installation');
+    expect(seen.authorization).toBe('Bearer commit-service-token-for-tests');
+    await expect(lookupAnswering(200, '{"installed":true}').installedOn('studio', 'own-game')).resolves.toBe(true);
+    // A commit service from before this route answers 404.
+    await expect(lookupAnswering(404, '404 Not Found').installedOn('studio', 'own-game')).rejects.toThrow('404');
+  });
+
   it('revalidates a stored installation with the service bearer', async () => {
     const seen: Seen = {};
     await expect(lookupAnswering(200, JSON.stringify({ login: 'octocat' }), seen).revalidate('4242')).resolves.toBe(

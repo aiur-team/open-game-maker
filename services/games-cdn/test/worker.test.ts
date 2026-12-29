@@ -198,6 +198,28 @@ describe('games Worker (#3324)', () => {
   });
 });
 
+describe('games Worker, two builds of one game (#4124)', () => {
+  it('never gives a build the file that another build of the game has under the same name', async () => {
+    const old = await publishBuild('g_two', 'b1', 'old');
+    const next = await publishBuild('g_two', 'b2', 'new');
+    // Back and forth, with the refs and lists of both builds in the Worker's memory.
+    for (const [build, own, other, text] of [
+      ['b1', old, next, 'old'],
+      ['b2', next, old, 'new'],
+      ['b1', old, next, 'old'],
+    ] as const) {
+      const pass = token('g_two', build);
+      const list = await get(`/g/g_two/${build}/files.json`, pass);
+      const { files } = (await list.json()) as { files: Record<string, { key: string }> };
+      // A name is only an entry in the build's own list; the address that a browser keeps carries build and hash.
+      expect(files['hero.png']!.key).toBe(own.hero);
+      expect(await (await get(`/g/g_two/${build}/${own.hero}`, pass)).text()).toBe(text);
+      expect(await status(`/g/g_two/${build}/${other.hero}`, pass)).toBe(404);
+      expect(await status(`/g/g_two/${build}/hero.png`, pass)).toBe(404);
+    }
+  });
+});
+
 describe('games Worker, someone without access (#3324)', () => {
   const [body, signature] = token('g_private').split('.') as [string, string];
   const claims = { g: 'g_private', v: 'b1', u: 'someone', exp: NOW + 600 };

@@ -47,7 +47,7 @@ describe('email detection in asset paths', () => {
   it('checks real addresses in prose and explicit email links', () => {
     expect(reasons('Load sprite@2x.png and assets/poster@12x.webp.')).toEqual([]);
     expect(reasons('Contact <MAILTO:owner@2x.png>')).toHaveLength(1);
-    expect(reasons('Contact owner@2x.example.com or owner@2x.com.')).toHaveLength(1);
+    expect(reasons('Contact owner@2x.example.co.uk or owner@2x.com.')).toHaveLength(1);
     expect(pathRule(boundaryInput('', 'docs/_owner@example.org.webm'))).toHaveLength(1);
     expect(reasons('Email owner@example.org.webm or view assets/capture@session.webm.')).toHaveLength(1);
     expect(reasons('Contact <mailto:owner@example.webm>')).toHaveLength(1);
@@ -58,12 +58,72 @@ describe('email detection in asset paths', () => {
     const content = [
       '{',
       '  "assets": [{"files": [{"path": "assets/sprite@2x.png"}, {"path": "assets/sprite@4x.png"}]}],',
-      '  "note": "Use assets/sprite@2x.png. Contact owner@example.com."',
+      '  "note": "Use assets/sprite@2x.png. Contact owner@example.co.uk."',
       '}',
     ].join('\r\n');
 
     expect(reasons(content, lockPath)).toEqual([
       { code: 'pii', path: lockPath, detail: 'personal information (email address) at line 3' },
+    ]);
+  });
+});
+
+describe('email addresses at domains reserved for tests', () => {
+  it.each([
+    'peer@example.test',
+    'peer@mail.example',
+    'peer@example.invalid',
+    'peer@example.com',
+    'peer@example.net',
+    'peer@example.org',
+    'peer@mail.eu.example.com',
+    'Peer@Example.TEST',
+    'PEER@EXAMPLE.COM',
+    'peer@example.com.',
+    'mailto:peer@example.org',
+    '"peer@example.test",',
+    '<peer@example.test>',
+  ])('allows %s', (address) => {
+    expect(reasons(`Send to ${address}`)).toEqual([]);
+    expect(reasons(address)).toEqual([]);
+  });
+
+  it.each([
+    'peer@example.com.real.org',
+    'peer@example.com.real.org.',
+    'PEER@EXAMPLE.COM.REAL.ORG',
+    'peer@example.test.real.org',
+    'peer@notexample.com',
+    'peer@my-example.com',
+    'peer@example-com.org',
+    'peer@example.co',
+    'peer@example.co.uk',
+    'peer@example.com.au',
+    'peer@example.io',
+    'peer@test.com',
+    'peer@invalid.org',
+    'peer@mail.contest',
+    'peer@mail.tests',
+    'peer@mail.localhost',
+    'peer@mail.real.org',
+    'peer.example.com@real.org',
+    'peer@example.te\u017ft',
+    'peer@example.com\u00e9.real.org',
+    'peer@example.com.\u00e9real.org',
+    'peer@example.com\u3002real.org',
+    'peer@example.com\u200b.real.org',
+    'peer@example.com.-real.org',
+  ])('still refuses %s', (address) => {
+    expect(reasons(`Send to ${address}`)).toEqual([
+      { code: 'pii', path: 'AGENTS.md', detail: 'personal information (email address) at line 1' },
+    ]);
+  });
+
+  it('refuses another address on the same line, and a profile term in a reserved one', () => {
+    expect(reasons('peer@example.test, peer@real.org')).toHaveLength(1);
+    expect(reasons('mailto:peer@example.test?cc=peer@real.org')).toHaveLength(1);
+    expect(piiRule({ ...boundaryInput('peer@example.test'), profileNames: ['peer@example.test'] })).toEqual([
+      expect.objectContaining({ detail: 'personal information (profile term) at line 1' }),
     ]);
   });
 });

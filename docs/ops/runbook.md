@@ -87,6 +87,9 @@ journalctl --user -u ogm-api -f             # follow one unit
 journalctl --user -u 'ogm-*' --since -1h    # everything recent
 ```
 
+Stopping or restarting the API waits up to 3 minutes for a running publish and keeps serving meanwhile. Run
+`ops/bin/ogm-host-setup.sh` once after an update from before #3694, so the installed unit allows that time.
+
 Builder daemons run as `ogm-aiur@<slug>`, one per active game, at most four live; several daemons can share one instance
 repository and each checks only its own `games/<slug>/` out of it. The API's fleet manager (`@ogm/builder`) renders
 `~/.local/share/ogm/daemons/<slug>/` and `~/.config/ogm/env/ogm-aiur@<slug>.env`, starts the
@@ -229,7 +232,10 @@ message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATIO
 `claude,codex`; `kind:<login home>` picks a login, such as `claude:<home>/.claude-2`), so a login at its usage floor
 hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/state/ogm/conversation-codex`, created
 at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
-~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
+~105 s to start, past the 60 s turn. A `claude` entry runs the chats' own copy of
+the CLI, `<home>/.local/state/ogm/conversation-claude/claude`, because every open Claude session updates the shared one and
+leaves it missing for some seconds. The API renews a copy older than 30 days when it starts; delete the file and restart
+the API to do it now. The API logs each failed backend (`conversation_backend_failed`, with its message
 and `ms`) and a fallback's answer (`conversation_backend_answered`). A maker can send 60 messages and 20 pictures an
 hour, and `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps their answered turns per 24 hours. The instance owner
 (`OGM_INSTANCE_OWNER_ID`), admins and maintainers have none of these limits (Kevin, 2026-12-22). They wait only after 20
@@ -238,7 +244,9 @@ by itself does. When one of them passes 500 answers in 24 hours, counted since t
 `conversation_sender_busy` with their user id and no message text: look for such a page.
 `OGM_GAME_CONVERSATION_CHANGES=on` (default off) lets the owner's editor chat on main change the game's declared settings
 at once, with Undo; everything else stays a task. A wish that no setting could do is logged as
-`conversation_change_missing`. `conversation_model_timed` gives each answer's `ms` and how much of it was the CLI's own
+`conversation_change_missing`. While an owner has the
+editor's chat open, up to two `claude` programs (about 135 MB each) wait for a message; they end 90 seconds after the last
+chat closed, and none starts with less than 1.5 GB free. `conversation_model_timed` gives each answer's `ms` and how much of it was the CLI's own
 start (`startMs`).
 The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks
 as a change request starts one job (`chat:<turn>`, counted against the owner's allowance); no other chat answer files
@@ -594,6 +602,14 @@ else changes — the game appears in the games picker and opens from its play li
 Run `gm games register <slug> --repo <owner>/<repo> --folder games/<slug> --title "<title>"` on the API host. It reads the API token from `api.env` and the daemon port from the checkout's `.aiur/config`; the checkout defaults to `~/games/<repo>` and can be set with `--checkout`. The repository origin must match `--repo`. Without `--owner`, a game already registered keeps its owner; a new game takes `OGM_INSTANCE_OWNER_ID` from the API environment, or the one owner of the repository's other games, and is refused when neither settles it. The owner must be a signed-up maker or admin on the allow list. Use `--visibility listed` to show the game in the picker (the default is private). The repository's visibility is read from GitHub with `gh`; when `gh` cannot read it, the command stops and asks for `--repo-visibility public|private`. Repeating the command updates the title, owner, visibility, repository visibility and daemon details for the same game; conflicting slugs or daemon registrations are refused. Daemon endpoint changes are refused while an open or agreed New Game draft uses that repository; finish or abandon the draft before changing the endpoint.
 
 A standalone game whose source is its whole repository (an imported fork, for example) registers with `--folder .`. Its slug is the one you pass, not a folder name; publish builds from the repository root, and the pull-request boundary lets that game's changes touch any file in the repository except protected paths such as workflows. A standalone game never shares its repository with another game: registering one into a repository that already has games is refused, and so is the reverse. Its daemon runs from the operator's full checkout; the fleet does not render a sparse `games/<slug>` profile for it.
+
+Every repository with games must be readable for the API's GitHub identity, the account behind
+`OGM_INTAKE_GITHUB_TOKEN`: add it as a collaborator, and add the repository to the token when it is a fine-grained one,
+with **Issues**, **Pull requests** and **Contents**, each read and write. A private repository answers `404` until
+then, and review rounds of its games wait. `gm games register` and `gm games rebind` check the issues and warn when they
+can't be read. `gm games rebind` also checks
+[the bot account and the GitHub App](../reference/cli.md#point-the-registration-at-the-new-repository). Later the
+attention file (`OGM_ASSET_CDN_ATTENTION`) gets one line for the repository. After the access is given, the next passing play posts the waiting round; `POST .../builds/<build>/prototype-review/retry` posts it at once.
 
 Operator publish can reuse a repository daemon checkout for multiple registered games. Those registrations do not create additional game daemon rows.
 
@@ -1463,8 +1479,11 @@ before considering a return to main-branch serving, since the branch can point t
 ## Check every game plays on prod
 
 `ops/bin/ogm-qa-game-health --repo <checkout>` checks each released game through the real signed-in games list,
-tile, published build, manifest tap path, one input and pause menu. It runs the owner, player, maker and admin sessions
-in WebKit with an iPhone profile and Chromium with an Android profile. The iPhone profile uses emulated DPR 1;
+tile, published build, manifest tap path, one input and pause menu. It runs the player, maker and admin sessions
+in WebKit with an iPhone profile and Chromium with an Android profile. A private game is opened only with the accounts
+that may see it: the admin, and the player or maker if they were given access or the game is in `OGM_MEMBER_GAMES`.
+A run over all games leaves out test games and private games that never had a build (#3749); a test game can still be
+checked by name. The iPhone profile uses emulated DPR 1;
 matrix output and the saved report identify the emulated DPR. Check native-DPR rendering on a physical iPhone separately.
 The checker uses live launch and artifact requests and verifies each session's identity and relationship to the game
 before play. A missing path, wrong or expired session, bridge error, Try again, game asset 403/404 or browser error
@@ -1473,7 +1492,8 @@ The player leg then opens the game a second time through its link (`/g/<id>`), a
 page that opens before the running game closes. `Try again` there is a game failure, also when the API refused the
 request (401 or 403); a 429 or a 5xx leaves the check incomplete, as on the way through the list. A link whose game
 never starts is a failure only on a healthy host: the frame controls, and the game frame's own rate, are read again
-first, and a starved host is inconclusive (exit 75). An unprovisioned maker or admin session is reported as a skipped leg. Session setup errors,
+first, and a starved host is inconclusive (exit 75). An unprovisioned maker or admin session is reported as a skipped leg,
+except the admin's for a private game that no other account may see: nothing would open it. That, session setup errors,
 capture-slot timeouts and browser deadline timeouts report an incomplete check (exit 2). A game that starts directly
 in play declares `"playArea": { "tap": "" }`. An absent tap path is a failure.
 Blank-page and rendered-page frame controls check the host before each leg and again after a first-frame or tap
@@ -1511,8 +1531,9 @@ records the role actually used for each leg. A shared `qa-health-owner.env` take
 owner files. Install the hourly timer with
 `ops/bin/ogm-host-setup.sh`. Deploy runs the matrix; game-publish queues it. Failures append P0 lines to the
 configured Executor attention file and retain a still, console and network log in a unique run directory under
-`assets-local/review/app/game-health/`. A missing player session leaves the check incomplete; missing maker and admin sessions are
-reported as skipped until an operator provisions them.
+`assets-local/review/app/game-health/`. A missing player session leaves the check incomplete, and so does a missing admin
+session when there is a private game that only the admin may see; otherwise missing maker and admin sessions are reported as skipped until an
+operator provisions them.
 Set `OGM_QA_ATTENTION` in `qa-hook.env` to the writable Executor attention file, or configure the remembered
 `attention-path` under the QA state directory. Without a writable destination, requests stay pending and cannot
 alert the Executor.
@@ -1606,7 +1627,8 @@ measured once the picture has stood still for about 1 s (up to 6 s, else the res
 not idle change. Ten shots taken while the input is held also count a compact patch of change that keeps travelling one
 way, however small (a hero walking), unless a patch travels as far in ten idle shots. A change of nearly the whole frame
 is a flash, not movement, unless the view keeps scrolling through the input's shots and not the idle ones (a camera
-following the player). In those ten shots, a pixel whose new colour lies within its neighbours' colours is a camera
+following the player). In a scene that flashes, a held shot is compared with every idle shot and counts by its nearest
+one, and about two thirds of the held shots must differ, so a flash in one shot is not movement (#4400). In those ten shots, a pixel whose new colour lies within its neighbours' colours is a camera
 nudge, not a change (#4382). The frame is measured without OGM's own buttons and stick. A game that reports its state must change that too. The frame alone decides
 for a game that reports none or only its save as one string (#3727), and after OGM's text entry was open, which ends the
 replay that the state is read from. A missing or empty tap path is unchecked. Games that start in play can declare
@@ -1629,7 +1651,8 @@ load average, CPUs, the shell's frame count and the WebGL renderer. A `fail` add
 and the stills. With the internal API configured, the command records the combined result on the API
 (`POST /internal/operator/games/<id>/builds/<build>/play-checks`). The API keeps a record only when a viewport failed or
 the phone portrait play passed, so a run the host could not play never replaces the build's last pass or failure. A
-pass the API did not record (or whose held round still could not post) exits 75 with a `check/host problem` line.
+pass the API did not record exits 75 with a `check/host problem` line. A recorded pass whose held round could not post yet
+is a pass: the command prints why the round waits, and the next passing play posts it.
 
 A published build's prototype review round posts only once its build passed on the phone portrait profile with no
 viewport failing (a landscape play the host could not run does not hold it back): without that pass, `gm publish` reports `prototype review waits: <reason>` and the API holds the round; the next passing play posts

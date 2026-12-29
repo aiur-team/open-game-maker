@@ -1,4 +1,4 @@
-import { HOST_BUTTONS, type ActionFrame, type ActionValue, type HostButton } from '@ogm/contracts/input';
+import { HOST_BUTTONS, type ActionFrame, type ActionValue, type HostButton, type MenuPad } from '@ogm/contracts/input';
 import type { GamepadPoller } from './gamepad.js';
 import type { StandardPad } from './input-profile.js';
 import type { DirectionalButtons, GamepadBinding, PhysicalBinding } from './gamepad-mapping.js';
@@ -26,9 +26,20 @@ export interface GamepadPollerOptions {
   raf?: (callback: FrameRequestCallback) => number;
   cancelRaf?: (handle: number) => void;
   now?: () => number;
+  /** True while a window of the app lies over the game. The game then hears only Start and Select, as system buttons. */
+  appHasPad?: () => boolean;
   onActivity?: (at: number, fresh: boolean) => void;
   onConnection?: (pads: readonly ClaimedPad[]) => void;
   onSystemButton?: (button: GamepadSystemButton, playerIndex: number, input: GamepadSystemInput) => void;
+}
+
+export function browserGamepads(view: Window): readonly (StandardPad | null)[] {
+  try {
+    return view.navigator.getGamepads?.() ?? [];
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'name' in error && error.name === 'SecurityError') return [];
+    throw error;
+  }
 }
 
 export function padSnapshot(pad: StandardPad, playerIndex: number): PadSnapshot {
@@ -76,4 +87,22 @@ export function isActive(value: ActionValue): boolean {
 
 export function sameActions(left: Record<string, ActionValue>, right: Record<string, ActionValue>): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
+}
+
+export type PadInput = { actions: Record<string, ActionValue>; menuPad?: MenuPad | undefined };
+export type SentInput = PadInput & { sentAt: number };
+
+export function sameInput(left: PadInput, right: PadInput): boolean {
+  return sameActions(left.actions, right.actions) && JSON.stringify(left.menuPad) === JSON.stringify(right.menuPad);
+}
+
+export function padFrame(
+  playerIndex: number,
+  at: number,
+  browserGamepad: ActionFrame['browserGamepad'],
+  { actions, menuPad }: PadInput,
+): ActionFrame {
+  const tick = Math.max(0, Math.floor(at));
+  const device = browserGamepad && { browserGamepad };
+  return { playerIndex, tick, source: 'gamepad', ...device, ...(menuPad && { menuPad }), actions };
 }

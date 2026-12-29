@@ -136,3 +136,48 @@ describe('a loading track read as it plays', () => {
     }
   });
 });
+
+describe('the app music read as it plays (#4524)', () => {
+  // NUC's condition for the edge Worker: with its daily requests used up, only the music is missing.
+  it('stays quiet when the edge refuses the app music: no music, one try each, no retries', async () => {
+    fetchMock.mockImplementation(async (url) =>
+      String(url).startsWith('/art/music/')
+        ? new Response('error code: 1027', { status: 429, headers: { 'content-type': 'text/plain' } })
+        : audioResponse(),
+    );
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    window.history.replaceState(null, '', '/');
+    const { sound, ctx } = await loadSound();
+    sound.unlock();
+    const quiet = ctx.sources.filter((source) => source.start.mock.calls.length).length;
+    sound.set('title', 0);
+    for (let i = 0; i < 8; i += 1) await flush();
+    await new Promise((r) => setTimeout(r, 50));
+    const asked = fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/art/music/'));
+    expect(asked).toEqual(['/art/music/underground.mp3', '/art/music/space-cadet.mp3']);
+    expect(ctx.sources.filter((source) => source.start.mock.calls.length).length).toBe(quiet);
+    expect(info.mock.calls.length + warn.mock.calls.length).toBeLessThanOrEqual(2);
+    sound.set('title', 0);
+    for (let i = 0; i < 4; i += 1) await flush();
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/art/music/'))).toHaveLength(2);
+  });
+
+  it('starts the title music from its first piece, from the app itself', async () => {
+    const file = mp3File();
+    serveRanges(file);
+    window.history.replaceState(null, '', '/g/blobs');
+    const { sound, ctx } = await loadSound();
+    sound.unlock();
+    sound.set('loading', 0);
+    for (let i = 0; i < 4; i += 1) await flush();
+    const title = fetchMock.mock.calls.filter(([url]) => url === '/art/music/underground.mp3');
+    expect(title.map(([, init]) => rangeOf(init))[0]).toBe('bytes=0-131071');
+    const fetched = title.reduce((sum, [, init]) => {
+      const [from, to] = rangeOf(init)!.slice(6).split('-').map(Number) as [number, number];
+      return sum + to + 1 - from;
+    }, 0);
+    expect(fetched).toBeLessThan(file.length / 10);
+    expect(ctx.sources.at(-1)!.start).toHaveBeenCalled();
+  });
+});

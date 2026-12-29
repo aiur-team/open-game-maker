@@ -101,6 +101,21 @@ it('gives all the value that one of them has already, but not the size of a lock
   expect(editor.arena().layout.map(({ thing }) => thing?.size)).toEqual([2, undefined, 2]);
 });
 
+it.each([
+  ['This one', 'All 3', [1.5, undefined, undefined]],
+  ['All 3', 'This one', [1.5, 1.5, 1.5]],
+])('saves a value that still rests for %s, though %s is chosen meanwhile', async (first, then, sizes) => {
+  const editor = await open({ placed: spots });
+  await select(editor, 'one');
+  choose(first);
+  /* No blur: a finger on a button leaves the focus where it was. */
+  fireEvent.change(screen.getByRole('slider', { name: 'Size' }), { target: { value: '1.5' } });
+  choose(then);
+  await waitFor(() => expect(editor.arena().layout.map(({ thing }) => thing?.size)).toEqual(sizes));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 700)));
+  expect(editor.arena().layout.map(({ thing }) => thing?.size)).toEqual(sizes);
+});
+
 it('is not there for the only one of its kind', async () => {
   const editor = await open({ placed: { one: spots.one } });
   await select(editor, 'one');

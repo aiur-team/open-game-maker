@@ -1,5 +1,6 @@
 import { REPORT_CAPTURE_MAX_DIMENSION } from '@ogm/contracts/bridge';
 
+import { filterMargin, filterReach, isFiltered, paintScale } from './filter-margin.js';
 import { composeReportFrame, type Bounds, type ReportFramePlan } from './report-frame-worker.js';
 
 function visibleOpacity(element: Element, allowClipped = false): number {
@@ -158,36 +159,6 @@ function visibleBounds(element: HTMLElement, rect: DOMRect): Bounds {
   return bounds;
 }
 
-/** Bound the scale of painted effects through each ancestor transform. */
-function paintScale(node: Element): number | undefined {
-  let scale = 1;
-  for (let parent: Element | null = node; parent; parent = parent.parentElement) {
-    const style = getComputedStyle(parent);
-    if (style.transform && style.transform !== 'none') {
-      try {
-        const matrix = new DOMMatrixReadOnly(style.transform);
-        if (!matrix.is2D) return undefined;
-        scale *= Math.max(1, Math.abs(matrix.a) + Math.abs(matrix.c), Math.abs(matrix.b) + Math.abs(matrix.d));
-      } catch {
-        return undefined;
-      }
-    }
-    if (style.scale && style.scale !== 'none') {
-      const factors = style.scale.split(/\s+/u).map(Number);
-      if (factors.some((factor) => !Number.isFinite(factor))) return undefined;
-      scale *= Math.max(1, ...factors.map(Math.abs));
-    }
-    if (style.rotate && style.rotate !== 'none') scale *= 2;
-    const zoom = style.getPropertyValue('zoom');
-    if (zoom && zoom !== 'normal') {
-      const factor = Number(zoom);
-      if (!Number.isFinite(factor)) return undefined;
-      scale *= Math.max(1, factor);
-    }
-  }
-  return Number.isFinite(scale) ? scale : undefined;
-}
-
 /** Bound simple absolute pseudo-elements; decline layouts whose painted area is unknown. */
 function pseudoCovers(): Bounds[] | undefined {
   const covers: Bounds[] = [];
@@ -199,7 +170,8 @@ function pseudoCovers(): Bounds[] | undefined {
       return undefined;
     if ((owner.borderImageOutset || '').split(/\s+/u).some((value) => Number.parseFloat(value) > 0)) return undefined;
     if (node instanceof SVGSVGElement && !/^(hidden|clip)$/u.test(owner.overflow)) return undefined;
-    if (owner.filter && owner.filter !== 'none') return undefined;
+    const glow = filterMargin(node);
+    if (glow === undefined) return undefined;
     for (const pseudo of ['::before', '::after']) {
       const style = getComputedStyle(node, pseudo);
       if (
@@ -219,7 +191,8 @@ function pseudoCovers(): Bounds[] | undefined {
       )
         return undefined;
       const scale = paintScale(node);
-      if (scale === undefined) return undefined;
+      const ownGlow = filterReach(style.filter);
+      if (scale === undefined || ownGlow === undefined) return undefined;
       const values = [
         style.left,
         style.top,
@@ -234,8 +207,12 @@ function pseudoCovers(): Bounds[] | undefined {
       ];
       if (values.some((value) => value && value !== 'auto' && !/^-?\d+(?:\.\d+)?px$/u.test(value))) return undefined;
       const margin =
+        glow +
         scale *
-        (2 + paintMargin(style) + values.reduce((sum, value) => sum + Math.abs(Number.parseFloat(value) || 0), 0));
+          (2 +
+            ownGlow +
+            paintMargin(style) +
+            values.reduce((sum, value) => sum + Math.abs(Number.parseFloat(value) || 0), 0));
       const rect = node.getBoundingClientRect();
       covers.push({
         left: rect.left - margin,
@@ -286,8 +263,9 @@ function domCovers(canvases: HTMLCanvasElement[]): Bounds[] | undefined {
     const style = getComputedStyle(node);
     const effectMargin = paintMargin(style);
     const scale = effectMargin > 0 ? paintScale(node) : 1;
-    if (scale === undefined) return undefined;
-    const margin = effectMargin * scale;
+    const glow = filterMargin(node);
+    if (scale === undefined || glow === undefined) return undefined;
+    const margin = effectMargin * scale + glow;
     if (canvases.some((canvas) => node.contains(canvas) || canvas.contains(node)) && margin === 0) continue;
     const text = Array.from(node.childNodes).some(
       (child) => child.nodeType === Node.TEXT_NODE && child.textContent?.trim(),
@@ -322,7 +300,7 @@ function domCovers(canvases: HTMLCanvasElement[]): Bounds[] | undefined {
         });
       }
     }
-    if (painted || margin > 0) {
+    if (painted || effectMargin > 0) {
       const rect = node.getBoundingClientRect();
       covers.push({
         left: rect.left - margin,
@@ -389,7 +367,8 @@ function collectCanvasPlan() {
     bounds: visibleBounds(canvas, canvas.getBoundingClientRect()),
   }));
   // An unsupported foreground canvas could obscure pixels in a lower layer.
-  if (candidates.some(({ opacity }) => opacity < 0)) return undefined;
+  // A filter changes how a canvas looks, and can hide it, which its bitmap does not show.
+  if (candidates.some(({ canvas, opacity }) => opacity < 0 || (opacity > 0 && isFiltered(canvas)))) return undefined;
   const layers = candidates
     .filter(
       ({ canvas, rect, bounds, opacity }) =>

@@ -25,3 +25,17 @@ it("keeps a task's window while the page under it rewrites its own address, and 
   expect(window.history.length).toBe(steps);
   router.dispose();
 });
+
+it('closes only the window when Back comes in the same moment as the window (#4652)', async () => {
+  const router = keepConversationInHistory(createBrowserRouter([{ path: '*', element: null }]));
+  await router.navigate('/all');
+  await router.navigate('/g/g_1?mode=edit');
+  openConversation('j_1');
+  expect(entry()?.jobId).toBe('j_1');
+
+  window.history.back();
+  await vi.waitFor(() => expect(useConversation.getState().jobId).toBeUndefined());
+  expect(window.location.pathname).toBe('/g/g_1');
+  expect(entry()).toBeUndefined();
+  router.dispose();
+});

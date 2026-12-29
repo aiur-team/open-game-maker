@@ -14,7 +14,6 @@ import {
   type HostBridgeOptions as TransportOptions,
 } from '@ogm/iframe-bridge';
 
-import { helloPayload } from './hello.js';
 import {
   blocksPrivateGameMessage,
   blocksPrivateHostMessage,
@@ -26,7 +25,7 @@ import {
   survivedAsFault,
   type InboundEnvelope,
 } from './bridge-inbound.js';
-import { requestStill } from './capture-still.js';
+import { captureCapabilities, requestStill } from './capture-still.js';
 import { createLiveEditBridge } from './live-edit.js';
 import { openScene } from './scene-opening.js';
 export { canApply } from './bridge-inbound.js';
@@ -103,7 +102,7 @@ export class HostBridge {
       v: 1,
       id: this.nextId(),
       t: 'hello',
-      payload: helloPayload(options),
+      payload: { ...options.hello, capabilities: captureCapabilities(options.hello.capabilities, options.ownedData) },
     };
     const factory = options.transportFactory ?? openHostBridge;
     this.transport = factory(options.iframe, {
@@ -211,9 +210,9 @@ export class HostBridge {
   }
 
   /** Older and non-SDK games produce no still. None is asked for an offset it does not keep: it would never reply. */
-  captureStill(offsetMs: ReportStillOffset, onMissing?: (reason: string) => void, fresh?: boolean) {
+  captureStill(offsetMs: ReportStillOffset, onMissing?: (reason: string) => void) {
     const ready = this.options.ownedData ? undefined : this.readyPayload;
-    return requestStill({ transport: this.transport, ready, nextId: () => this.nextId() }, offsetMs, onMissing, fresh);
+    return requestStill({ transport: this.transport, ready, nextId: () => this.nextId() }, offsetMs, onMissing);
   }
 
   async restoreSave(

@@ -60,9 +60,6 @@
                 "startupHold": {
                   "type": "boolean"
                 },
-                "freshStills": {
-                  "type": "boolean"
-                },
                 "playerIndex": {
                   "type": "integer",
                   "minimum": 0,
@@ -393,9 +390,6 @@
                     10000,
                     15000
                   ]
-                },
-                "fresh": {
-                  "type": "boolean"
                 }
               },
               "required": [
@@ -2479,6 +2473,47 @@
                     "bindings"
                   ],
                   "additionalProperties": false
+                },
+                "menuPad": {
+                  "type": "object",
+                  "properties": {
+                    "south": {
+                      "type": "boolean"
+                    },
+                    "east": {
+                      "type": "boolean"
+                    },
+                    "direction": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "confirm": {
+                      "type": "string",
+                      "enum": [
+                        "south",
+                        "east"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "south",
+                    "east",
+                    "direction",
+                    "confirm"
+                  ],
+                  "additionalProperties": {}
                 },
                 "cancelPending": {
                   "type": "boolean"
@@ -5048,6 +5083,47 @@
                   ],
                   "additionalProperties": false
                 },
+                "menuPad": {
+                  "type": "object",
+                  "properties": {
+                    "south": {
+                      "type": "boolean"
+                    },
+                    "east": {
+                      "type": "boolean"
+                    },
+                    "direction": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down",
+                            "left",
+                            "right"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "confirm": {
+                      "type": "string",
+                      "enum": [
+                        "south",
+                        "east"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "south",
+                    "east",
+                    "direction",
+                    "confirm"
+                  ],
+                  "additionalProperties": {}
+                },
                 "cancelPending": {
                   "type": "boolean"
                 },
@@ -6223,6 +6299,19 @@
                             "maxLength": 32
                           }
                         },
+                        "shortcuts": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          }
+                        },
                         "touchGroups": {
                           "type": "object",
                           "properties": {
@@ -6654,6 +6743,7 @@
                         "additionalProperties": {}
                       }
                     },
+                    "start": {},
                     "screens": {
                       "maxItems": 8,
                       "type": "array",
@@ -6859,6 +6949,13 @@
                             "skip",
                             "surrender"
                           ]
+                        },
+                        "whenPlayerAway": {
+                          "type": "string",
+                          "enum": [
+                            "pause",
+                            "play-on"
+                          ]
                         }
                       },
                       "required": [
@@ -6948,9 +7045,6 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
-                },
-                "freshStills": {
-                  "type": "boolean"
                 },
                 "manualAutoSave": {
                   "type": "boolean"
@@ -7112,6 +7206,47 @@
                         "bindings"
                       ],
                       "additionalProperties": false
+                    },
+                    "menuPad": {
+                      "type": "object",
+                      "properties": {
+                        "south": {
+                          "type": "boolean"
+                        },
+                        "east": {
+                          "type": "boolean"
+                        },
+                        "direction": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "up",
+                                "down",
+                                "left",
+                                "right"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "confirm": {
+                          "type": "string",
+                          "enum": [
+                            "south",
+                            "east"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "south",
+                        "east",
+                        "direction",
+                        "confirm"
+                      ],
+                      "additionalProperties": {}
                     },
                     "cancelPending": {
                       "type": "boolean"
@@ -8466,7 +8601,12 @@
             },
             "payload": {
               "type": "object",
-              "properties": {},
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "maxLength": 32
+                }
+              },
               "additionalProperties": {}
             },
             "replyTo": {

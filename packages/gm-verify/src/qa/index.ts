@@ -12,3 +12,5 @@ export * from './reach.js';
 export * from './save-round-trip.js';
 export * from './shell-checks.js';
 export * from '../handheld/pad.js';
+export * from './input-check.js';
+export * from './play-state.js';

@@ -8,6 +8,7 @@ import { build } from 'vite';
 
 import { frameFiles } from '../../../services/games-host/src/frame-files';
 import { card, choose, creator, middle, mode, type Point } from './support/editor-arena';
+import { expectForFinger, expectPlayControlsFree, PHONE } from './support/editor-finger';
 import { openShell } from './support/editor-shell';
 import { buildId } from './support/mock-game-api';
 
@@ -137,6 +138,38 @@ for (const name of ['game-2d', 'game-3d'])
     await expect(page.locator('.ogm-glass-toast')).toHaveText('Outside the level');
     await hand.tap(await stage(page, 0.62, 0.42));
     await expect(button('Pause')).toBeVisible();
+  });
+
+for (const name of ['game-2d', 'game-3d'])
+  test(`a finger works a new ${name} on a phone, and the play buttons stay free`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a touch screen');
+    await page.setViewportSize(PHONE);
+    await openTemplate(page, name);
+    await category(page, 'Arena').tap();
+    await expectForFinger(card(page, 'Walker'));
+    await card(page, 'Walker').tap();
+    const hand = await creator(page, true);
+    await hand.tap(await stage(page, 0.62, 0.42));
+    await expect(page.locator('.ev-canvas .selring')).toHaveCount(1);
+
+    await mode(page, 'Play').tap();
+    const button = (label: string) => page.getByRole('button', { name: label, exact: true });
+    await expectForFinger(button('Pause'), button('Play settings'));
+    await expectPlayControlsFree(page);
+    await button('Play settings').tap();
+    await expect(page.getByRole('slider', { name: 'Jump height', exact: true })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Enemies still' })).toBeVisible();
+
+    if (name !== 'game-3d') return;
+    await button('Fold the play settings').tap();
+    await mode(page, 'Edit').tap();
+    await category(page, 'Level').tap();
+    await choose(page, 'Edit');
+    await expectForFinger(button('Play from here'));
+    await button('Play from here').tap();
+    await hand.tap(await stage(page, 0.62, 0.42));
+    await expect(button('Pause')).toBeVisible();
+    await expectPlayControlsFree(page);
   });
 
 test('a new game-multiplayer opens with play and chat', async ({ page }) => {

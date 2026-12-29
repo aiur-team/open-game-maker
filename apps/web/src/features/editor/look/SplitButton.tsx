@@ -31,7 +31,7 @@ export function SplitButton({ compare }: { compare: ReturnType<typeof useCompare
       setOn(false);
     };
     setOn(true);
-    const timer = setTimeout(() => void captureLook(true).then(done, () => done()), SAVED_LOOK_MS);
+    const timer = setTimeout(() => void captureLook().then(done, () => done()), SAVED_LOOK_MS);
     return () => {
       current = false;
       clearTimeout(timer);

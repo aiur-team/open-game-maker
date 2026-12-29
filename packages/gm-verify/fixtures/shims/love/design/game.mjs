@@ -37,7 +37,8 @@ const controls = [
   control('title.text', { kind: 'text', maxLength: 100_000 }, 'Title'),
 ];
 
-const response = await fetch(`./${new URLSearchParams(location.search).get('fixture')}.json`);
+const fixture = new URLSearchParams(location.search).get('fixture');
+const response = await fetch(`./${fixture}.json`);
 const { config } = await response.json();
 const base = createCounterGame().module.manifest;
 await bootLoveGame({
@@ -47,6 +48,7 @@ await bootLoveGame({
     ...base,
     saves: false,
     inputs: { actions: {} },
+    ...(fixture === 'online' ? { net: { authority: 'host', maxSeats: 4, whenPlayerAway: 'play-on' } } : {}),
     editorPanels: [
       { id: 'tuning', controls: controls.map(({ id }) => id), actions: [{ id: 'player.jump', label: 'Jump' }] },
     ],
