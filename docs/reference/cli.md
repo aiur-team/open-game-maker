@@ -498,6 +498,7 @@ gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
 gm work ingest (--state <file> | --ready-only) [--repo <kind>=<owner/name>]... [--json]
 gm work messages <owner/name>#<issue> [--unread] [--api <url>] [--json]
+gm executor waiting | answer <number> "<text>" | status "<text>" [--api <url>] [--json]
 ```
 
 `gm check audio` measures an audio render with ffmpeg's EBU R128 analyzer. It passes integrated loudness from -20 to
@@ -541,6 +542,9 @@ The comment and the note carry only the message keys: the creator's words stay i
 them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.
 With `--unread` it prints only messages no worker has read yet and leaves them unread; the fleet tick uses that to
 decide whether a ticket still needs a run.
+`gm executor waiting` prints the owner's Executor messages that still need an answer, each with its number.
+`gm executor answer <number> "<text>"` puts the answer in the same chat, and `gm executor status "<text>"` replaces the
+note on what is being worked on, which the chat answers from. It reads `api.env` like `gm work messages`.
 In ticket PR mode, pass `--body <file>` and `--base <ref>` to also reject open creator decisions and
 creator-visible changes without a prototype review section (or `Prototype review: none` for code-only changes), and a
 Play link that starts no `scenario=`.
