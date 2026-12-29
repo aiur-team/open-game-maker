@@ -40,7 +40,6 @@ import {
   latestRoundForTicket,
   roundForBuild,
 } from '../review-rounds/store.js';
-import { isChangeCommit } from '../game-source/change-builds.js';
 import { listTasks } from '../tasks/list.js';
 import {
   beginReviewAnswer,
@@ -70,7 +69,7 @@ const Verdict = z
   })
   .strict();
 
-function bindPreviews<T extends { accessId: string; accessExpiresAt: string; sha: string }>(
+function bindPreviews<T extends { accessId: string; accessExpiresAt: string }>(
   c: Context<ApiBindings>,
   game: GameRow,
   previews: T[],
@@ -79,10 +78,7 @@ function bindPreviews<T extends { accessId: string; accessExpiresAt: string; sha
   const deps = c.get('deps');
   const principal = requirePrincipal(c, ['user']);
   if (!canPlayPreview(deps, game, principal)) return [];
-  const editor = canAccessDraft(deps, game, principal) || isReviewAdmin(deps, principal);
-  /* A change from outside is played by its game's editors only: nobody checked it for players (#4698). */
-  const open = editor ? previews : previews.filter(({ sha }) => !isChangeCommit(deps, game.id, sha));
-  return open.map(({ accessId, accessExpiresAt, ...preview }) => {
+  return previews.map(({ accessId, accessExpiresAt, ...preview }) => {
     return deps.config.allowLegacyFrameAssets === true
       ? {
           ...preview,

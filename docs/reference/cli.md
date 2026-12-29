@@ -370,26 +370,6 @@ Some refusals of a private imported game's own files end with the kind of host g
 [let exact files through](../ops/external-game-release-proof.md#files-that-keep-a-game-private), which keeps the game
 private.
 
-### A change from outside
-
-```text
-gm publish <slug> --change <n> [--dry-run] [--json]
-gm versions <slug> [--json]
-gm rollback <slug> <version>
-```
-
-These work for whoever is signed in (`gm login`) and may publish the game; they need no studio host. The studio builds
-each change that is handed in and plays it with the input check. `--dry-run` shows the private preview link, or which
-check refused the change. Without it the command does the next step: it merges exactly the commit that was previewed, the
-studio builds main again, and the finished build goes through the gate of every other build. Exit code 75 means that the
-studio is at work: run the command again. A refusal exits 1, names the check and saves its pictures in
-`.gm/change-<n>/`. A change may use the assets of the library, but it cannot add a font that may not be passed on, or a
-file of the instance's blob store: a preview would hand out the original.
-
-[How the host builds them](../ops/runbook.md#build-changes-from-outside).
-
-### On the studio host
-
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
 games are eligible for automatic release, and private games keep their existing access. On a host with the release

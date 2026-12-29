@@ -142,21 +142,8 @@ it can be read on a small screen; look at it. `gm-verify` and `gm-playtest` say 
 
 ## Publish
 
-A plan for a new game can be handed in, a finished build not yet. Commit the game to a repository the person owns, and
-tell them it is ready to play on their machine.
-
-A change to a game of the studio, once it is handed in, has a number. The studio builds it, puts the licensed files in
-and plays it with touch, mouse, keyboard and controller:
-
-```sh
-gm publish <game> --change <n> --dry-run   # where it is, and the private preview link
-gm publish <game> --change <n>             # publish it; run it again while it exits with 75
-gm versions <game>                         # what players got so far
-gm rollback <game> <version>               # give them an earlier version again
-```
-
-A refusal names the check and saves its picture under `.gm/`. Fix the game and hand the change in again; no check can be
-skipped. Show the person the preview first. Never invite players, and never publish without the person's clear yes.
+A plan can be handed in, a finished build not yet. Commit the game to a repository the person owns, and tell them it is
+ready to play on their machine. Never invite players, and never publish without the person's clear yes.
 
 ## If something is wrong
 

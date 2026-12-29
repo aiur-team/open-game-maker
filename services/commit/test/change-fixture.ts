@@ -94,6 +94,17 @@ export function changeRepository(name: string) {
         return new Blob([
           new Uint8Array(raw(['archive', '--format=tar.gz', '--prefix=repo-0/', String(data.ref)])),
         ]).stream();
+      case 'GET compare/{basehead}': {
+        const [base, head] = String(data.basehead).split('...') as [string, string];
+        try {
+          const [from, to] = [base, head].map((ref) => repo.git(['rev-parse', '--verify', `${ref}^{commit}`]));
+          const shared = repo.git(['merge-base', from!, to!]);
+          if (from === to) return { status: 'identical' };
+          return { status: shared === from ? 'ahead' : shared === to ? 'behind' : 'diverged' };
+        } catch {
+          return missing();
+        }
+      }
       case 'GET pulls':
         return pulls.filter((pull) => pull.state === 'open' && `studio:${pull.head.ref}` === data.head).map(current);
       case 'GET pulls/{pull_number}':

@@ -61,6 +61,8 @@ import {
 } from './store.js';
 import { createDesignStreamHub, formatTransactionFrame, type DesignStreamHub } from './stream.js';
 
+import { isHeldUpload } from '../uploads/store.js';
+
 export const prefix = '/api/v1';
 
 type DesignRuntime = { source: BaseDocSource; stream: DesignStreamHub; lockSlotAssets: SlotAssetLocker };
@@ -764,6 +766,8 @@ const routes = new Hono<ApiBindings>()
     const branch = branchFor(c, game.id);
     const body = await parseBody(c, switchBody);
     const runtime = getDesignRuntime(c.get('deps'));
+    /* Only a release makes an upload main's build. */
+    if (isHeldUpload(c.get('deps'), body.buildId)) throw new HttpError(409, 'build_not_tested');
     try {
       const switched = await switchBranchBuild(c.get('deps').sqlite, runtime.source, branch, body.buildId, {
         actor: principal.userId,

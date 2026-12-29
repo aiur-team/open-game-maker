@@ -1,7 +1,7 @@
 import { userRequest } from '../../account/client.js';
 import { plain } from '../../account/sign-in.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
-import { gameId, refusedBy } from '../../publish-change.js';
+import { gameId, refusedBy } from '../../publish-upload.js';
 import { versionsOf } from '../versions/index.js';
 
 export const command: GmCommand = {

@@ -8,8 +8,8 @@ import { buildDir } from '@ogm/games-host/layout';
 
 import type { AppDeps } from '../app/types.js';
 import { noteAttention } from '../builds/attention.js';
-import { holdsOutsideCode } from '../game-source/outside-code.js';
 import { ReleaseError } from '../releases/errors.js';
+import { uploadRecord } from '../uploads/store.js';
 import { proofOf, storeProof } from './gate.js';
 import { buildFilesHash, type InputProof } from './record.js';
 
@@ -31,6 +31,15 @@ export const stopPlaying = (): void => void playing?.kill();
  */
 const ALONE = ['--map-current-user', '--keep-caps', '-n', 'sh', '-c', 'ip link set lo up && exec "$@"', 'sh'];
 
+/** What the browsers need to start, and none of the keys that the API was given. */
+const bareEnv = () =>
+  Object.fromEntries(
+    ['PATH', 'HOME', 'LANG', 'TMPDIR', 'PLAYWRIGHT_BROWSERS_PATH', 'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR'].flatMap(
+      /* eslint-disable-next-line no-restricted-properties -- passed on by name, not read as a setting */
+      (name) => (process.env[name] === undefined ? [] : [[name, process.env[name]]]),
+    ),
+  );
+
 /** `alone`: the game's own page server is all that the browsers can reach. */
 export const playInBrowsers: PlayInputs = async (_deps, dist, out, alone = false) => {
   const { acquireSlot, INPUT_CHECK_RESULT } = await import('@ogm/gm-verify');
@@ -41,8 +50,8 @@ export const playInBrowsers: PlayInputs = async (_deps, dist, out, alone = false
       const args = [runner, out, JSON.stringify({ dist, software: false, sandbox: alone })];
       const [command, given] = alone ? ['unshare', [...ALONE, process.execPath, ...args]] : [process.execPath, args];
       const child = spawn(command, given, {
-        stdio: 'ignore',
-        timeout: RUN_MS,
+        ...{ stdio: 'ignore', timeout: RUN_MS },
+        ...(alone ? { env: bareEnv() } : {}),
       });
       playing = child;
       // Players and the API come first.
@@ -75,7 +84,7 @@ export async function runInputCheck(
   const out = picturesOf(deps, buildId);
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
-  const alone = holdsOutsideCode(deps, gameId);
+  const alone = uploadRecord(deps, buildId) !== undefined;
   const results = (await play(deps, dist, out, alone)).map((result) => ({
     ...result,
     reason: result.reason.slice(0, 400),

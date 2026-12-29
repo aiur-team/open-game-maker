@@ -6,7 +6,6 @@ import { isComplete, isServableId } from '@ogm/games-host/layout';
 import type { Principal } from '@ogm/contracts';
 import type { AppDeps } from '../app/types.js';
 import { canAccessDraft, canPlayPreview } from './grants.js';
-import { isChangeCommit } from '../game-source/change-builds.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { currentPreview, previewDirectory, type Preview } from '../previews/store.js';
 import { roundForBuild } from '../review-rounds/store.js';
@@ -47,7 +46,6 @@ export async function authorizedPreview(
   if (principal.platformRole === 'qa' || !(canAccessDraft(deps, game, principal) || isReviewAdmin(deps, principal))) {
     if (
       row.answered ||
-      isChangeCommit(deps, gameId, row.sha) ||
       deps.db.select().from(schema.previewDismissals).where(eq(schema.previewDismissals.buildId, buildId)).get()
     )
       return false;

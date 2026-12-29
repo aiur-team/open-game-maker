@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { userRequest } from '../../account/client.js';
 import { plain } from '../../account/sign-in.js';
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
-import { gameId, refusedBy } from '../../publish-change.js';
+import { gameId, refusedBy } from '../../publish-upload.js';
 
 const Release = z.looseObject({
   ...{ id: z.string(), version: z.string(), kind: z.string(), publishedAt: z.string() },

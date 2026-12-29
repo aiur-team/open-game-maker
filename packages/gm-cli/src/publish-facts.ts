@@ -21,8 +21,6 @@ export type Facts = {
   publishedBuildSha: string | null;
   publishedReleaseId: string | null;
   servingBuildId: string | null;
-  /** A change from outside was handed in for this game, so its code is built closed off (#4698). */
-  outsideCode: boolean;
   servingBuildSha: string | null;
   publishedTag: string | null;
   /** Set when the game moved to this repository; the stored commits of its earlier releases then need translating. */
@@ -60,7 +58,6 @@ export async function readFacts(
     latestPrototypeReview?: { sha?: string } | null;
     build?: { gitSha?: string } | null;
     publishedBuild?: { gitSha?: string | null; releaseId?: string; gitTag?: string } | null;
-    outsideCode?: boolean;
     servingBuild?: { id?: string; gitSha?: string | null; releaseId?: string | null } | null;
   };
   try {
@@ -108,7 +105,6 @@ export async function readFacts(
     publishedBuildSha: answer.publishedBuild?.gitSha ?? null,
     publishedReleaseId: answer.publishedBuild?.releaseId ?? null,
     servingBuildId: servingRelease?.id ?? null,
-    outsideCode: answer.outsideCode === true,
     servingBuildSha: movedCommit(move, servingRelease?.gitSha ?? null),
     publishedTag: answer.publishedBuild?.gitTag ?? null,
     ...(move ? { move } : {}),

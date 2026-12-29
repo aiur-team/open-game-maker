@@ -40,6 +40,7 @@ import { musicAdded } from './music-added.js';
 import { proofOf } from '../input-checks/gate.js';
 import { isInstanceOwner } from '../input-checks/owner.js';
 import { askInputCheck } from '../input-checks/run.js';
+import { openUpload } from '../uploads/open.js';
 import { listCheckRecords } from '../builds/check-records.js';
 
 export const prefix = '/';
@@ -272,6 +273,7 @@ const routes = new Hono<ApiBindings>()
     const deps = c.get('deps');
     const gameId = c.req.param('gameId');
     return releaseAction(c, async () => {
+      await openUpload(deps, runtime(c), gameId, buildId);
       try {
         const input = { gameId, buildId, actor: principal.userId, changelog, rev, expectedReleaseId: liveReleaseId };
         return await publish(deps, runtime(c), input);

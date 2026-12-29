@@ -10,6 +10,7 @@ type Call = {
   body?: unknown;
   /** A file instead of a JSON body. */
   file?: { bytes: Uint8Array; type: string; name: string };
+  headers?: Record<string, string>;
   /** For an answer that takes longer than most. */
   timeoutMs?: number;
 };
@@ -25,6 +26,7 @@ export async function appRequest(app: string, path: string, call: Call = {}, tok
   const answer = await request(`${app}/api/v1${path}`, {
     method: call.method ?? (call.body === undefined && !call.file ? 'GET' : 'POST'),
     headers: {
+      ...call.headers,
       ...(token ? { authorization: `Bearer ${token}` } : {}),
       ...(call.body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(call.file ? { 'content-type': call.file.type, 'x-file-name': encodeURIComponent(call.file.name) } : {}),

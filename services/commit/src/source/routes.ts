@@ -5,12 +5,13 @@ import type { RefuseCaller } from '../internal-routes.js';
 import type { OperationContext } from '../ops/context.js';
 import { sourceArchive } from './archive.js';
 import { changeState } from './change-state.js';
+import { commitPlace } from './commit-place.js';
 import { gameSource, SourceTooLargeError } from './game-source.js';
 
 /** Each holds a whole game in memory. */
 const MAX_AT_ONCE = 2;
 
-/** The reads behind opening a game's source and following a change (#4695). The API has checked who asks. */
+/** The reads behind opening a game's source, following a change (#4695) and releasing an upload (#4698). The API has checked who asks. */
 export function registerSourceRoutes(
   app: Hono,
   refuseCaller: RefuseCaller,
@@ -56,6 +57,21 @@ export function registerSourceRoutes(
       return state ? context.json(state) : context.json({ error: 'change_not_found' }, 404);
     } catch {
       return context.json({ error: 'change_unavailable' }, 503);
+    }
+  });
+
+  app.get('/internal/games/:gameId/commits/:sha', async (context) => {
+    const refused = refuseCaller(context);
+    if (refused !== undefined) return refused;
+    const { gameId, sha } = context.req.param();
+    const after = context.req.query('after');
+    if (![sha, after ?? sha].every((id) => /^[0-9a-f]{40}$/u.test(id)))
+      return context.json({ error: 'invalid_request' }, 400);
+    try {
+      const { request, repository } = await targetOf(gameId);
+      return context.json(await commitPlace(request, repository, sha, after));
+    } catch {
+      return context.json({ error: 'commit_unavailable' }, 503);
     }
   });
 }

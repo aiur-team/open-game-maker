@@ -1,16 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-  constants,
-  cpSync,
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readdirSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-} from 'node:fs';
+import { constants, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 
 import { CommandError } from './command.js';
@@ -110,23 +100,4 @@ export function copyRegularTree(from: string, to: string): void {
     mkdirSync(dirname(to), { recursive: true });
     cpSync(from, to, { mode: constants.COPYFILE_FICLONE });
   }
-}
-
-/** Replaces what an earlier build kept; a copy that fails only costs the next build a cold start. */
-export function keepRegularTree(from: string, kept: string, warn: (line: string) => void): void {
-  try {
-    rmSync(`${kept}.next`, { recursive: true, force: true });
-    copyRegularTree(from, `${kept}.next`);
-    rmSync(kept, { recursive: true, force: true });
-    renameSync(`${kept}.next`, kept);
-  } catch (error) {
-    warn(`asset cache not kept: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
-
-/** Reuse generated asset work from the registered checkout; cache entries remain content-addressed and validated. */
-export function seedAssetCache(sourceGame: string, targetGame: string): void {
-  const source = join(sourceGame, '.gm', 'cache', 'assets');
-  if (!existsSync(source)) return;
-  copyRegularTree(source, join(targetGame, '.gm', 'cache', 'assets'));
 }

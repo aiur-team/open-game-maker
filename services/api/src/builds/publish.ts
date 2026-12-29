@@ -49,11 +49,41 @@ const SYSTEM_ACTOR = 'system:builder';
 const SWITCH_ATTEMPTS = 3;
 
 // `.staging` never matches the games-host id pattern, so nothing under it is ever served.
-const stagingRoot = (deps: AppDeps) => join(deps.config.gamesRoot, '.staging');
+export const stagingRoot = (deps: AppDeps) => join(deps.config.gamesRoot, '.staging');
 const stagedDir = (deps: AppDeps, jobId: string) => join(stagingRoot(deps), jobId);
 const completedRoot = (deps: AppDeps) => join(deps.config.gamesRoot, '.completed');
 const displayQueue = (deps: AppDeps) => join(deps.config.gamesRoot, '.display-pending');
 const displayMarker = (deps: AppDeps, buildId: string) => join(displayQueue(deps), buildId);
+
+/** Puts a checked build where it is served from. Nothing points at it yet; `last` can still stop it. */
+export async function storeBuildFiles(
+  deps: AppDeps,
+  build: {
+    gameId: string;
+    buildId: string;
+    previousBuildId: string | null;
+    files: string;
+    manifest: Awaited<ReturnType<typeof prepareBuildArchive>>;
+  },
+  last: () => Promise<void> = async () => undefined,
+): Promise<void> {
+  const { files, manifest, ...ids } = build;
+  const root = deps.config.gamesRoot;
+  const target = buildDir(root, build.gameId, build.buildId);
+  await mkdir(join(root, build.gameId), { recursive: true });
+  await completeBuildCache({
+    ...{ root, files, ...ids, sdkVersion: manifest.sdk, privateAssets: true, uiLibrary: manifest.uiLibrary },
+  });
+  await last();
+  await rename(files, target);
+  await writePendingDisplay(target, manifest);
+}
+
+/** Notes that the build's display images are to be made; the sweep makes those that nobody else does. */
+export async function queueDisplayImages(deps: AppDeps, gameId: string, buildId: string): Promise<void> {
+  await mkdir(displayQueue(deps), { recursive: true });
+  await writeFile(displayMarker(deps, buildId), JSON.stringify({ gameId, buildId }));
+}
 
 function jobRow(deps: AppDeps, jobId: string) {
   return deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
@@ -171,21 +201,9 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       target = buildTarget;
       deps.db.update(schema.builds).set({ artifactPath: buildTarget }).where(eq(schema.builds.id, build.id)).run();
 
-      await mkdir(join(deps.config.gamesRoot, job.gameId), { recursive: true });
-      await completeBuildCache({
-        root: deps.config.gamesRoot,
-        files,
-        gameId: job.gameId,
-        buildId: build.id,
-        previousBuildId,
-        sdkVersion: manifest.sdk,
-        privateAssets: true,
-        uiLibrary: manifest.uiLibrary,
-      });
-      await uploadOrServeLocally(deps, files, job.gameId, build.id).then(() => rename(files, buildTarget));
-      await writePendingDisplay(buildTarget, manifest);
-      await mkdir(displayQueue(deps), { recursive: true });
-      await writeFile(displayMarker(deps, build.id), JSON.stringify({ gameId: job.gameId, buildId: build.id }));
+      const place = { gameId: job.gameId, buildId: build.id, previousBuildId, files, manifest };
+      await storeBuildFiles(deps, place, () => uploadOrServeLocally(deps, files, job.gameId, build.id));
+      await queueDisplayImages(deps, job.gameId, build.id);
       await markComplete(buildTarget);
       const switchTx = await switchToBuild(deps, design, job.gameId, branch.id, build.id);
       switched = true;
@@ -425,7 +443,7 @@ async function publishDisplayImages(
 }
 
 // A creator's edit landing while the switch computes moves the branch head; recompute against the new head.
-async function switchToBuild(
+export async function switchToBuild(
   deps: AppDeps,
   design: ReturnType<typeof getDesignRuntime>,
   gameId: string,

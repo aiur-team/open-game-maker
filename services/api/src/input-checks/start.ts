@@ -1,8 +1,8 @@
 import type { AppDeps } from '../app/types.js';
-import { checkNextPreview } from '../game-source/check-preview.js';
-import { dropOldPreviews } from '../game-source/old-previews.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
 import { noteAttention } from '../builds/attention.js';
+import { checkNextUpload } from '../uploads/check.js';
+import { dropOldUploads } from '../uploads/drop.js';
 import { keepReleasedGames } from './before.js';
 import { inputCheckPublicKey } from './record.js';
 import { inputCheckTurn, stopPlaying } from './run.js';
@@ -27,12 +27,12 @@ export function startInputChecks(deps: AppDeps, intervalMs = 15_000): { stop: ()
   const turn = async () => {
     if (Date.now() - swept >= SWEEP_MS) {
       swept = Date.now();
-      await dropOldPreviews(deps);
+      await dropOldUploads(deps);
     }
     const { hostTooBusy } = await import('@ogm/gm-verify');
     const settle = (gameId: string, buildId: string) =>
       settleWaitingRelease(deps, releaseRuntimeFor(deps), gameId, buildId);
-    await inputCheckTurn(deps, settle, undefined, undefined, hostTooBusy, () => checkNextPreview(deps));
+    await inputCheckTurn(deps, settle, undefined, undefined, hostTooBusy, () => checkNextUpload(deps));
   };
   const look = () =>
     void turn().catch((error: unknown) => deps.log({ event: 'input_check_error', reason: (error as Error).message }));

@@ -29,8 +29,6 @@ units=(ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host
 api_sockets=(ogm-api.socket ogm-api-public.socket)
 
 if [[ $mode == stop ]]; then
-  # The host's owner switches this one on by hand (docs/ops/runbook.md, "Build changes from outside").
-  [[ ! -f $unit_dir/ogm-outside-changes.timer ]] || units+=(ogm-outside-changes.timer)
   for socket in "${api_sockets[@]}"; do
     [[ ! -f $unit_dir/$socket ]] || units=("$socket" "${units[@]}")
   done
