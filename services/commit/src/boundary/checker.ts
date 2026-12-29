@@ -162,16 +162,26 @@ export class BoundaryChecker {
       }
     }
     const verdict = evaluateDiff(await withVerifiedSources(built.input, this.#assetsRoot));
+    return this.#post(github.request, request.repository, head, built, verdict);
+  }
+
+  async #post(
+    request: Parameters<BoundaryCheckPoster['post']>[0],
+    repository: BoundaryCheckRequest['repository'],
+    head: string,
+    built: Awaited<ReturnType<typeof buildDiffInput>>,
+    verdict: ReturnType<typeof evaluateDiff>,
+  ): Promise<'waiting' | undefined> {
     const unrecorded = built.input.unrecordedPins;
     if (!unrecorded) {
       this.#unrecorded.delete(head);
-      await this.#poster.post(github.request, request.repository, built.headSha, verdict);
+      await this.#poster.post(request, repository, built.headSha, verdict);
       return undefined;
     }
     // Without the record the vendored files and their lock entries look foreign too, so the missing record comes first.
     const missing = built.input.pinProblems ?? [];
     const reasons = [...missing, ...verdict.reasons.filter((reason) => !missing.includes(reason))];
-    await this.#poster.post(github.request, request.repository, built.headSha, { ...verdict, reasons }, true);
+    await this.#poster.post(request, repository, built.headSha, { ...verdict, reasons }, true);
     this.#unrecorded.set(head, unrecorded);
     return 'waiting';
   }
