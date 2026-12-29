@@ -14,7 +14,8 @@ sprite live in `gm-sprite-animation`; this skill adds the clone pipeline and its
 
 - **Packs first.** Look for an existing sprite to use, recolour or kitbash (`gm-assets`, `gm-asset-variants`) before
   rendering anything. Clone; never write into a pack directory or over an original.
-- **A generated 2D image is never the production sprite.** Image generation makes review options and references only.
+- **In this lane a generated 2D image is never the production sprite.** It is a review option or a reference. Outside
+  the clone lane, `gm-image-mock` says how a selected image enters a game.
 - **Pack files leave the machine only as mock references** through gm-image-mock's `request-mock.py`, and only for a
   pack whose rights include `style-reference` (the broker checks). Nothing else (fal, video, upscalers) receives a pack
   file or a render that embeds pack pixels. The generation rules in full are in `gm-image-mock` (Generation).
