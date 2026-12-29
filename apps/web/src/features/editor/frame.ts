@@ -1,4 +1,5 @@
 import { startupTimer } from './frame-startup-timer';
+import { restoreDeadline } from './restore-deadline';
 import { frameRenderInfo } from './frame-render-info';
 import { seekFrameReplay } from './frame-replay-seek';
 import { FIRST_FRAME_SILENCE_MS, LOAD_SILENCE_MS, loadWatchdog } from './load-watchdog';
@@ -517,24 +518,14 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         sendDesign(options.design.rev, options.design.doc, []);
         const finish = () => finishStartup(manifest, marks, startupHold, manualAutoSave, { sceneLoading, sceneTry });
         if (!options.startupRestore) return finish();
-        let timer: ReturnType<typeof setTimeout>;
         let restoring = true;
-        let timedOut = false;
         let nativeRestoreDispatched = false;
-        const deadline = new Promise<void>((resolve, reject) => {
-          timer = setTimeout(
-            () => {
-              timedOut = true;
-              reject(new Error('save restore timed out'));
-            },
-            manifest.asyncSaves ? 55_000 : 10_000,
-          );
-          cancelStartupRestore = () => {
-            restoring = false;
-            pendingStartupRestore?.resolve();
-            resolve();
-          };
-        });
+        const deadline = restoreDeadline();
+        cancelStartupRestore = () => {
+          restoring = false;
+          pendingStartupRestore?.resolve();
+          deadline.stop();
+        };
         const restore = Promise.resolve().then(async () => {
           if (startupStopped()) return;
           const save = await options.startupRestore!(manifest);
@@ -546,13 +537,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           }
           nativeRestoreDispatched = true;
           startupRestoreInFlight = true;
+          deadline.sent(manifest);
           try {
             if (!frame.restoreSave) throw new Error('Save restore unavailable');
             await new Promise<void>((resolve, reject) => {
               pendingStartupRestore = { resolve, reject };
               frame.restoreSave!(save, { allowLegacyAck: !manifest.asyncSaves }).then(() => resolve(), reject);
             });
-            if (restoring && !timedOut && !disposed && (currentMode === 'play' || options.onStartupRestored)) {
+            if (
+              restoring &&
+              !deadline.expired() &&
+              !disposed &&
+              (currentMode === 'play' || options.onStartupRestored)
+            ) {
               if (options.onStartupRestored && !designs.confirmed) {
                 throw new Error('startup design was not confirmed');
               }
@@ -563,12 +560,12 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             startupRestoreInFlight = false;
           }
         });
-        void Promise.race([restore, deadline])
+        void Promise.race([restore, deadline.passed])
           .catch((error: unknown) => {
             if (!startupStopped()) {
               if (
                 nativeRestoreDispatched &&
-                (timedOut ||
+                (deadline.expired() ||
                   (error instanceof Error && ['timeout', 'room changed during save restore'].includes(error.message)))
               ) {
                 const roomChanged = error instanceof Error && error.message === 'room changed during save restore';
@@ -602,7 +599,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           })
           .finally(() => {
             restoring = false;
-            clearTimeout(timer);
+            deadline.clear();
             pendingStartupRestore = undefined;
             cancelStartupRestore = undefined;
             if (signOfLife()) finish();

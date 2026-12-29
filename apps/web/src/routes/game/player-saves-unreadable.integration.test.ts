@@ -71,7 +71,10 @@ it('tells a save that does not decode from one that did not arrive', async () =>
   body = 'null';
   await expect(saves.read('game_one', 'auto')).rejects.toMatchObject({ reason: 'decode-failed', revision: 3 });
   online = false;
-  await expect(saves.read('game_one', 'auto')).rejects.toBeInstanceOf(TypeError);
+  await expect(saves.read('game_one', 'auto')).rejects.toMatchObject({
+    name: 'SaveNotFetched',
+    cause: expect.any(TypeError) as unknown,
+  });
 });
 
 it('keeps the unreadable cloud revision with the first save after Start over, and only that one', async () => {

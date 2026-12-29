@@ -27,8 +27,17 @@ export function useFreshStartAfterEditor({
     if (mode === 'edit') frameUsedInEditor.current = frame;
     if (needsSaveRestore) setFrameAttempt((attempt) => attempt + 1);
   }, [frame, mode, needsSaveRestore, setFrameAttempt]);
-  // A fresh frame is also how the player's answer about an unreadable save takes effect.
-  useEffect(() => lendRemount(() => setFrameAttempt((attempt) => attempt + 1)), [setFrameAttempt]);
+  // A fresh frame is also how the player's answer about a save that did not open takes effect.
+  const running = useRef(frame);
+  running.current = frame;
+  useEffect(
+    () =>
+      lendRemount(
+        () => setFrameAttempt((attempt) => attempt + 1),
+        () => running.current,
+      ),
+    [setFrameAttempt],
+  );
   return { frameUsedInEditor, needsSaveRestore };
 }
 
