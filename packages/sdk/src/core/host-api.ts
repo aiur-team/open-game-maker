@@ -279,6 +279,10 @@ export class SdkHostApi implements HostApi {
     this.send('host.pause.visible', { visible });
   }
 
+  setInPlay(inPlay: boolean): void {
+    this.send('host.inPlay', { inPlay });
+  }
+
   requestPause(page?: 'more'): void {
     if (this.textEntryActive) return;
     this.send('host.pause', page ? { page } : {});

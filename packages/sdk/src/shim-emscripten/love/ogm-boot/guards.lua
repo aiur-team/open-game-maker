@@ -70,14 +70,21 @@ if love.keyboard and openURL then
   end
 end
 -- `love.ogm` is there only under OGM. `love.ogm.controls(name)` picks a control set of the manifest for the screen now
--- showing; a game can call it on every update.
+-- showing. `love.ogm.inPlay(false)` says that the player is on the title or in the menus before a game, `true` that a
+-- game is going on. A game can call both on every update.
 if openURL then
-  local shown
+  local shown, playing
   love.ogm = {
     controls = function(name)
       if name == shown then return end
       shown = name
       openURL('ogm-controls:' .. tostring(name))
+    end,
+    inPlay = function(value)
+      value = not not value
+      if value == playing then return end
+      playing = value
+      openURL('ogm-in-play:' .. tostring(value))
     end,
   }
 end
