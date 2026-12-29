@@ -1494,7 +1494,6 @@ describe('GamepadPoller', () => {
       document.dispatchEvent(new Event('visibilitychange'));
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
     }
-
     poller.start();
     poller.start();
     try {

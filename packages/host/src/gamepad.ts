@@ -1,11 +1,4 @@
-import {
-  HOST_BUTTONS,
-  MAX_PLAYERS,
-  type ActionFrame,
-  type ActionValue,
-  type HostButton,
-  type MenuPad,
-} from '@ogm/contracts/input';
+import { HOST_BUTTONS, MAX_PLAYERS, type ActionValue, type HostButton, type MenuPad } from '@ogm/contracts/input';
 
 import type { StandardPad } from './input-profile.js';
 import { GamepadActivity } from './gamepad-activity.js';
@@ -14,14 +7,17 @@ import {
   isActive,
   documentCaptures,
   neutralActions,
+  padFrame,
   padSnapshot,
   sampleSystemBack,
   sameActions,
+  sameInput,
   type ActiveCapture,
   type CaptureGroup,
   type ClaimedPad,
   type FrameCallback,
   type GamepadPollerOptions,
+  type SentInput,
   type SnapshotCallback,
   type SnapshotCapture,
 } from './gamepad-internals.js';
@@ -81,10 +77,7 @@ export class GamepadPoller {
   private readonly newClaims = new Set<number>();
   private readonly systemHeld = new Map<number, Set<HostButton>>();
   private readonly blocked = new Map<number, Set<PhysicalBinding>>();
-  private readonly previous = new Map<
-    number,
-    { actions: Record<string, ActionValue>; menuPad?: MenuPad; sentAt: number }
-  >();
+  private readonly previous = new Map<number, SentInput>();
   private readonly captureGroup: CaptureGroup;
   private readonly ownerDocument: Document | undefined;
   private readonly getGamepads: () => readonly (StandardPad | null)[];
@@ -240,13 +233,7 @@ export class GamepadPoller {
     for (const [playerIndex, previous] of this.previous) {
       const neutral = neutralActions(previous.actions);
       if (this.mode === 'play') {
-        const frame: ActionFrame = {
-          playerIndex,
-          tick: Math.max(0, Math.floor(this.now())),
-          source: 'gamepad',
-          cancelPending: true,
-          actions: neutral,
-        };
+        const frame = { ...padFrame(playerIndex, this.now(), undefined, { actions: neutral }), cancelPending: true };
         for (const callback of this.frameCallbacks) callback(frame);
       }
     }
@@ -370,14 +357,9 @@ export class GamepadPoller {
       if (this.mode === 'play' && previous) {
         const actions = neutralActions(previous.actions);
         if (this.continuous || previous.menuPad || !sameActions(previous.actions, actions)) {
-          const frame: ActionFrame = {
-            playerIndex,
-            tick: Math.max(0, Math.floor(at)),
-            source: 'gamepad',
-            browserGamepad: { deviceIndex, bindings: { ...this.mapping }, sampledAt },
-            actions,
-            ...(this.continuous ? { cancelPending: true } : {}),
-          };
+          const browserGamepad = { deviceIndex, bindings: { ...this.mapping }, sampledAt };
+          const cancel = this.continuous ? { cancelPending: true } : {};
+          const frame = { ...padFrame(playerIndex, at, browserGamepad, { actions }), ...cancel };
           for (const callback of this.frameCallbacks) callback(frame);
         }
       }
@@ -419,23 +401,13 @@ export class GamepadPoller {
         for (const callback of this.snapshotCallbacks) callback(snapshot);
         continue;
       }
-      const actions = this.mapActions(pad);
       const menuPad = readMenuPad(pad, this.blocked.get(pad.index), this.menuConfirm);
+      const input = { actions: this.mapActions(pad), menuPad };
       const previous = this.previous.get(playerIndex);
-      const same =
-        previous &&
-        sameActions(previous.actions, actions) &&
-        JSON.stringify(previous.menuPad) === JSON.stringify(menuPad);
-      if (!this.continuous && same && at - previous.sentAt < 250) continue;
-      this.previous.set(playerIndex, { actions, menuPad, sentAt: at });
-      const frame: ActionFrame = {
-        playerIndex,
-        tick: Math.max(0, Math.floor(at)),
-        source: 'gamepad',
-        browserGamepad: { deviceIndex: pad.index, bindings: { ...this.mapping }, sampledAt },
-        ...(menuPad && { menuPad }),
-        actions,
-      };
+      if (!this.continuous && previous && sameInput(previous, input) && at - previous.sentAt < 250) continue;
+      this.previous.set(playerIndex, { ...input, sentAt: at });
+      const browserGamepad = { deviceIndex: pad.index, bindings: { ...this.mapping }, sampledAt };
+      const frame = padFrame(playerIndex, at, browserGamepad, input);
       for (const callback of this.frameCallbacks) callback(frame);
     }
   }
