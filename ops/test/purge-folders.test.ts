@@ -189,6 +189,7 @@ test('a folder with something like a key in it is never copied', () => {
   const fake = `gh${'p'}_${'a'.repeat(36)}`; // not a key, only the shape of one
   put(join(cache, 'ogm-key', 'notes.txt'), `login ${fake}`);
   put(join(cache, 'ogm-env', '.env'), 'X=1');
+  put(join(cache, 'ogm-named-env', 'env', 'service.env'), 'nothing in it');
   git(repo, 'worktree', 'add', '-q', '--detach', join(cache, 'ogm-commit'));
   put(join(cache, 'ogm-commit', 'c.txt'), fake);
   git(join(cache, 'ogm-commit'), 'add', '.');
@@ -196,9 +197,12 @@ test('a folder with something like a key in it is never copied', () => {
   const log = clean('run');
   assert.match(verdict(log, 'ogm-key'), /^KEEP .*notes\.txt may hold a key/u);
   assert.match(verdict(log, 'ogm-env'), /^KEEP .*\.env is named like a key/u);
+  assert.match(verdict(log, 'ogm-named-env'), /^KEEP .*service\.env is named like a key/u);
   assert.match(verdict(log, 'ogm-commit'), /^KEEP .* may hold a key/u);
   assert.equal(log.includes(fake), false);
   assert.deepEqual(readdirSync(saved), []);
+  const given = clean('run', '--not-needed', join(cache, 'ogm-env', '.env'));
+  assert.match(verdict(given, 'ogm-env'), /^DEL .* copied first 0/u, 'a person looked at that file');
 });
 
 test('logs, scratch and build folders of a checkout need proof too; only an approved folder is judged', () => {

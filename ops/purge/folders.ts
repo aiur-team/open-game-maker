@@ -2,7 +2,7 @@
 // it, its checkouts are clean with every commit on the remote, and each other file has a proved second copy or is copied
 // to the saved-files folder and verified first. Anything else stays, with the reason. The library is never reachable.
 // usage: folders.ts --mode dry|run --home <dir> --saved <dir> --library <dir>... [--list <manifest.tsv>]...
-//        [--folder <extra pattern under home>]... [--only <file with one folder path per line>] [--missing <list to write>] [--skip-rule <id>]... [--repo <checkout>]... [--used-in <dir>]... [--max-save-mb <n per folder>] [--max-total-mb <n per run>]
+//        [--folder <extra pattern under home>]... [--only <file with one folder path per line>] [--missing <list to write>] [--not-needed <file>]... [--skip-rule <id>]... [--repo <checkout>]... [--used-in <dir>]... [--max-save-mb <n per folder>] [--max-total-mb <n per run>]
 // Prints one line per folder: DEL|WOULD|KEEP|NORULE <KB> <rule> <path> <why>, then SUM lines.
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -25,6 +25,7 @@ type Opts = {
   repos: string[];
   usedIn: string[];
   maxSave: number;
+  notNeeded: string[]; // files a person looked at and gave up
   missing?: string | undefined; // where to list the files without a second copy
   budget: number; // bytes all folders of one run may still add to the saved copies
   evidence: Evidence;
@@ -173,7 +174,9 @@ function saveWork(f: Folder, w: Work, label: string, o: Opts): void {
 
 /** Copy what has no second copy yet; the reason to keep the folder when that is too much or fails. */
 function secure(f: Folder, found: Found, o: Opts): string {
-  const missing = found.files.filter((x) => !o.evidence.find(x.c, x.checkout));
+  const missing = found.files.filter(
+    (x) => !o.notNeeded.includes(join(x.from, x.c.rel)) && !o.evidence.find(x.c, x.checkout),
+  );
   if (o.missing)
     for (const x of missing) appendFileSync(o.missing, `${f.path}\t${x.c.bytes}\t${join(x.from, x.c.rel)}\n`);
   const bytes = missing.reduce((n, x) => n + x.c.bytes, 0);
@@ -274,6 +277,7 @@ async function main(): Promise<void> {
       'max-total-mb': { type: 'string', default: '5000' },
       only: { type: 'string' },
       missing: { type: 'string' },
+      'not-needed': list,
       'skip-rule': list,
       'local-remotes': { type: 'boolean', default: false },
     },
@@ -293,6 +297,7 @@ async function main(): Promise<void> {
     repos: v.repo,
     usedIn: v['used-in'],
     missing: v.missing,
+    notNeeded: v['not-needed'],
     maxSave: Number(v['max-save-mb']) * 1e6,
     budget: Number(v['max-total-mb']) * 1e6,
     evidence,
