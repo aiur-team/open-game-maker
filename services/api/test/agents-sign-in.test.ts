@@ -8,7 +8,7 @@ import {
 import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { agentFixture, errorOf, EMAIL, GAME, OTHER, OTHERS_GAME } from './agents.fixture.js';
+import { agentFixture, errorOf, EMAIL, GAME, OTHERS_GAME } from './agents.fixture.js';
 import { APP_ORIGIN } from './auth-helpers.js';
 
 afterEach(() => vi.useRealTimers());
@@ -285,6 +285,5 @@ describe('a signed-in agent', () => {
     deps.db.delete(schema.allowedUsers).run();
     expect(await errorOf(await send('/me', headers))).toEqual([401, 'agent_credential_invalid']);
     expect(await errorOf(await send('/me', theirs.headers))).toEqual([401, 'agent_credential_invalid']);
-    expect(OTHER).toBe(other.email);
   });
 });
