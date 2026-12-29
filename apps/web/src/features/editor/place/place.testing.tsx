@@ -151,6 +151,7 @@ export function openEditor({
   let applied: (result: { phase: 'close'; operationId: string }) => void = () => {};
   let sent = 0;
   const frame = {
+    state: () => ({}),
     editorArena: vi.fn<(update: ArenaUpdate) => string>(() => `arena-${++sent}`),
     onArenaError: (callback: typeof refuse) => ((refuse = callback), () => {}),
     onArenaApplied: (callback: typeof applied) => ((applied = callback), () => {}),
