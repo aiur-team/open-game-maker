@@ -74,3 +74,32 @@ export function isFiltered(node: Element): boolean {
   }
   return false;
 }
+
+/** Bound CSS shadow offsets, spread and blur conservatively on every side.
+ * A blur radius B is a Gaussian with sigma B/2, invisible past 3 sigma (1.5B); 2B leaves headroom.
+ * A translucent shadow hides nothing under it, so only opaque shadows widen the mask. */
+export function paintMargin(style: CSSStyleDeclaration): number {
+  let margin =
+    style.outlineStyle && style.outlineStyle !== 'none'
+      ? Math.max(0, Number.parseFloat(style.outlineWidth) || 0) +
+        Math.max(0, Number.parseFloat(style.outlineOffset) || 0)
+      : 0;
+  for (const shadows of [style.boxShadow, style.textShadow]) {
+    for (const shadow of shadows.split(/,(?![^()]*\))/u)) {
+      if (shadowAlpha(shadow) < 1) continue;
+      const lengths = Array.from(shadow.matchAll(/(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)px/giu), (match) =>
+        Math.abs(Number(match[1])),
+      );
+      margin = Math.max(margin, (lengths[0] ?? 0) + (lengths[1] ?? 0) + 2 * (lengths[2] ?? 0) + (lengths[3] ?? 0));
+    }
+  }
+  return margin;
+}
+
+/** Read a computed shadow's color alpha: rgba(r, g, b, a), color(... / a) or transparent. */
+function shadowAlpha(shadow: string): number {
+  if (/\btransparent\b/u.test(shadow)) return 0;
+  const alpha = /^\s*(?:rgba\((?:[^,()]+,){3}|[a-z-]+\([^()]*\/)\s*(\d*\.?\d+(?:e[+-]?\d+)?)(%?)\s*\)/iu.exec(shadow);
+  if (!alpha) return 1;
+  return Number(alpha[1]) / (alpha[2] ? 100 : 1);
+}
