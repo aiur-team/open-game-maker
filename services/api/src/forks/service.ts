@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { gameFolder, type Build, type CommitOp, type CommitResult } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir } from '@ogm/games-host/layout';
-import { authorize, type Actor } from '@ogm/policy';
+import type { Actor } from '@ogm/policy';
 import { eq } from 'drizzle-orm';
 
 import { copyCatalog } from '../achievements/catalog.js';
@@ -12,12 +12,13 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { initialReleaseFields } from '../builds/release-notes.js';
 import { ensureMainBranch, stableId } from '../design/store.js';
-import { findVisibleGame, gameCreatorNames, getGameAccess, listGames } from '../games/games.js';
+import { findVisibleGame, gameCreatorNames, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
 import { CommitUnavailable } from '../releases/commit-client.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { buildResponse } from './build-response.js';
 import { ForkError, requireRelease } from './fork-source.js';
+import { findForksGame, forkRefusal, requireForkSource } from './forkable.js';
 import { mayOfferChange } from './permissions.js';
 
 type BuildRow = typeof schema.builds.$inferSelect;
@@ -34,15 +35,6 @@ export type ForkResult = {
   build: Build;
   release: null;
 };
-
-// A delisted game is its owner's and admin's only, so nobody else may fork it.
-function requireGame(deps: AppDeps, sourceGameId: string, actor: Actor) {
-  const game = deps.db.select().from(schema.games).where(eq(schema.games.id, sourceGameId)).get();
-  if (!game) throw new ForkError('game_not_found', 404);
-  if (game.delistedAt !== null && game.ownerId !== actor.userId && actor.platformRole !== 'admin')
-    throw new ForkError('game_not_found', 404);
-  return game;
-}
 
 async function executeFork(runtime: ReleaseRuntime, operation: Extract<CommitOp, { kind: 'create_game' }>) {
   let result: CommitResult;
@@ -88,15 +80,7 @@ export async function forkGame(
     actor: Actor;
   },
 ): Promise<ForkResult> {
-  const sourceGame = requireGame(deps, input.sourceGameId, input.actor);
-  const authorization = authorize(input.actor, 'game.fork', {
-    ownerId: sourceGame.ownerId,
-    visibility: sourceGame.visibility,
-    releaseState: sourceGame.releaseState,
-    gameAccess: getGameAccess(deps.db, sourceGame.id, input.actor.userId),
-  });
-  if (!authorization.ok) throw new ForkError(authorization.reason, 403);
-  if (!sourceGame.forkable) throw new ForkError('not_forkable', 403);
+  const sourceGame = requireForkSource(deps, input.sourceGameId, input.actor);
   const source = requireRelease(deps, sourceGame.id, input.releaseId);
   const rights = await runtime.checkRights(source.build.artifactPath, input.visibility);
   if (rights.length) throw new ForkError('rights', 422, { rights });
@@ -185,6 +169,8 @@ export type ForksResult = {
   forkedFrom: { id: string; title: string } | null;
   /** The release "Fork this game" copies: set only when the caller may fork this game now. */
   forkReleaseId: string | null;
+  /** Why the caller cannot fork it now, for the app to say in words; null when they can. */
+  forkRefusal: string | null;
   /** Whether the caller may offer a change of this copy back to its original: they made the copy and can see it. */
   canOffer: boolean;
   forks: Array<{ id: string; title: string; creatorName: string; published: boolean }>;
@@ -195,19 +181,8 @@ export type ForksResult = {
  * play (it is listed, or they were given access); the caller's own copies show from the start, so a maker finds the
  * one they just made.
  */
-/** Whether {@link forkGame} could copy this release: its build is present and its snapshot folded. */
-function forkableRelease(deps: AppDeps, gameId: string, releaseId: string): boolean {
-  try {
-    requireRelease(deps, gameId, releaseId);
-    return true;
-  } catch (error) {
-    if (error instanceof ForkError) return false;
-    throw error;
-  }
-}
-
 export function listForks(deps: AppDeps, gameId: string, actor: Actor): ForksResult {
-  const game = findVisibleGame(deps.db, gameId, actor);
+  const game = findForksGame(deps, gameId, actor);
   const admin = actor.platformRole === 'admin';
   const forks = listGames(deps.db, actor).filter(
     (row) =>
@@ -224,19 +199,11 @@ export function listForks(deps: AppDeps, gameId: string, actor: Actor): ForksRes
       if (!(error instanceof HttpError)) throw error;
     }
   }
-  const canFork =
-    game.forkable &&
-    game.publishedReleaseId !== null &&
-    forkableRelease(deps, game.id, game.publishedReleaseId) &&
-    authorize(actor, 'game.fork', {
-      ownerId: game.ownerId,
-      visibility: game.visibility,
-      releaseState: game.releaseState,
-      gameAccess: getGameAccess(deps.db, game.id, actor.userId),
-    }).ok;
+  const refusal = forkRefusal(deps, game, actor);
   return {
     forkedFrom,
-    forkReleaseId: canFork ? game.publishedReleaseId : null,
+    forkReleaseId: refusal === null ? game.publishedReleaseId : null,
+    forkRefusal: refusal,
     canOffer: forkedFrom !== null && mayOfferChange(deps.db, game, actor),
     forks: forks.map((row) => ({
       id: row.id,

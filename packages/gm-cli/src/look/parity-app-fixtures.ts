@@ -29,6 +29,7 @@ const BASE_MOCKS: Record<string, unknown> = {
   '/api/catalog/style-families': [],
   '/api/catalog/audio-styles': { families: [] },
   '/api/v1/games': { games: [] },
+  '/api/v1/forkable-games': { games: [] },
   '/api/v1/me/commands': { commands: [], question_sessions: [] },
   '/api/v1/me/core-commands': { commands: [], targets: [] },
   '/api/v1/me/tasks': { tasks: [], incomplete: false },
