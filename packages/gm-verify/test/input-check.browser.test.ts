@@ -33,8 +33,8 @@ const playable = INPUT_CASES.filter(({ browser }) => browser === 'chromium' || h
  * - `faint` has a title that looks almost like play, as on a phone where the button covers little of the picture.
  * - `letters`: Confirm asks for a name in the app's own text box, and nothing else answers in play.
  * - `paused`: a key opens the game's pause menu, whose highlight moves, and nothing else answers in play.
- * - `mortal`: the hero dies four seconds after the start and the title is back. `mortal-deaf` also ignores its controls.
- * - `resumes`: the round ends after four seconds on a screen with another button, and it saves while it is played, so a
+ * - `mortal`: the hero dies `ROUND_MS` after the start and the title is back. `mortal-deaf` also ignores its controls.
+ * - `resumes`: the round ends after `ROUND_MS` on a screen with another button, and it saves while it is played, so a
  *   reload brings it back in play. `resumes-over` saves at the end, so a reload brings it back on that screen.
  * - `trap`: in play, Confirm opens a screen without the app's buttons, which only its own drawing would close.
  * - `lost` drops the app's copy of a controller press when its own frame reads no controller (the SDK did, until #4193).
@@ -57,9 +57,15 @@ type Fault =
   | 'resumes'
   | 'resumes-over'
   | undefined;
+/**
+ * How long a round of `mortal` and `resumes` lasts: under the 15 s of a brief round, as short as the shortest real one
+ * we measured (5 s), plus a few seconds. Rounds of 4 s left GitHub's machines one look a round and no time to press.
+ */
+const ROUND_MS = 8_000;
 /** In play these ignore every control but the one their name tells of. */
 const DEAF: Fault[] = ['trap', 'letters', 'paused', 'mortal-deaf'];
 const script = (fault: Fault) => `
+const ROUND_MS = ${ROUND_MS};
 const root = document.getElementById('canvas');
 root.textContent = '';
 const canvas = root.appendChild(document.createElement('canvas'));
@@ -91,11 +97,11 @@ const draw = () => {
 };
 const controls = (layout) => send('host.controls', { layout });
 const start = () => { playing = true; controls('${fault === 'menu' ? 'menu' : 'gameplay'}'); draw();
-  if (${fault?.startsWith('mortal') ?? false}) setTimeout(() => { playing = false; controls('none'); draw(); }, 4_000);
+  if (${fault?.startsWith('mortal') ?? false}) setTimeout(() => { playing = false; controls('none'); draw(); }, ROUND_MS);
   if (!${fault?.startsWith('resumes') ?? false}) return;
   over = false;
   save();
-  setTimeout(() => { playing = false; over = true; if (${fault === 'resumes-over'}) save(); controls('none'); draw(); }, 4_000);
+  setTimeout(() => { playing = false; over = true; if (${fault === 'resumes-over'}) save(); controls('none'); draw(); }, ROUND_MS);
 };
 const walk = () => { hero = (hero + 90) % 180; draw(); };
 let asked = 0;

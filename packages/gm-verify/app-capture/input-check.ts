@@ -83,6 +83,8 @@ class Player {
     readonly hand: InputHand,
     /** Keeps what the case is doing, for one that takes too long. */
     readonly doing: (what: string) => void,
+    /** Time out of play, in which nothing could be pressed. */
+    readonly away: (ms: number) => void = () => undefined,
   ) {}
 
   async watch(ms: number): Promise<Grid[]> {
@@ -300,7 +302,8 @@ class Player {
   }
 }
 
-type Health = { crashed: boolean; doing: string };
+/** `awayMs`: time out of play, which the case gets on top of its time, up to as much again. */
+type Health = { crashed: boolean; doing: string; awayMs: number };
 async function open(
   item: InputCase,
   server: { url: string },
@@ -339,6 +342,7 @@ async function open(
       reader,
       new InputHand(item.way, page, plan, await pointer(item, page), item.pad === 'top'),
       (what) => (health.doing = what),
+      (ms) => (health.awayMs += ms),
     ),
   };
 }
@@ -394,13 +398,17 @@ async function playCase(item: InputCase, server: { url: string }, plan: InputPla
   if (started instanceof Error)
     return { id: item.id, verdict: 'inconclusive', reason: `${item.browser} did not start: ${firstLine(started)}` };
   const browser = started;
-  const health: Health = { crashed: false, doing: 'opening the game' };
+  const health: Health = { crashed: false, doing: 'opening the game', awayMs: 0 };
   const lost = () => (health.crashed = true);
   browser.on('disconnected', lost);
   let timer: NodeJS.Timeout | undefined;
   try {
     const late = new Promise<never>((_resolve, reject) => {
-      const stop = () => reject(new Error(`not done after ${Math.round(caseMs / 1000)} s, while ${health.doing}`));
+      const stop = () => {
+        const left = end + Math.min(health.awayMs, caseMs) - Date.now();
+        if (left > 0) timer = setTimeout(stop, left);
+        else reject(new Error(`not done after ${Math.round(caseMs / 1000)} s, while ${health.doing}`));
+      };
       timer = setTimeout(stop, end - Date.now());
     });
     /* What still runs then ends with the browser. */

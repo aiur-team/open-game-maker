@@ -17,14 +17,25 @@ export async function sampleGrid(page: Page, reader: Page, screenshotTimeout: nu
     ({ frame, app }) => {
       const game = document.querySelector(frame)?.getBoundingClientRect();
       if (!game) return [];
+      /* A shadow reaches past the box by its offset, blur and spread: a notice's soft shadow fades out with it. */
+      const reach = (element: Element) =>
+        Math.max(
+          0,
+          ...getComputedStyle(element)
+            .boxShadow.split(/,(?![^(]*\))/u)
+            .map((shadow) => {
+              const [x = 0, y = 0, blur = 0, spread = 0] = (shadow.match(/-?[\d.]+px/gu) ?? []).map(parseFloat);
+              return Math.abs(x) + Math.abs(y) + blur + Math.max(0, spread);
+            }),
+        );
       return [...document.querySelectorAll(app)]
-        .map((element) => element.getBoundingClientRect())
-        .filter(({ width, height }) => width > 0 && height > 0)
-        .map(({ left, top, right, bottom }) => ({
-          left: left - game.left,
-          top: top - game.top,
-          right: right - game.left,
-          bottom: bottom - game.top,
+        .map((element) => ({ box: element.getBoundingClientRect(), out: reach(element) }))
+        .filter(({ box }) => box.width > 0 && box.height > 0)
+        .map(({ box: { left, top, right, bottom }, out }) => ({
+          left: left - out - game.left,
+          top: top - out - game.top,
+          right: right + out - game.left,
+          bottom: bottom + out - game.top,
         }));
     },
     { frame: FRAME, app: APP },
