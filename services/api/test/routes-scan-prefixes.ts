@@ -41,6 +41,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/api/v1', // game-creation
   '/api/v1/game-drafts',
+  '/api/v1', // game-source
   '/api/v1/admin/gameplay',
   '/api/v1',
   '/api/v1',

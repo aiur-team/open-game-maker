@@ -1,7 +1,8 @@
 ---
 license: Apache-2.0
-source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/web-engines/threejs-materials-lighting/SKILL.md
-modified: true
+metadata:
+  source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/web-engines/threejs-materials-lighting/SKILL.md
+  modified: "true"
 name: threejs-materials-lighting
 description: >
   Light and shade a three.js scene: choose materials (MeshStandardMaterial PBR vs

@@ -142,6 +142,8 @@ export async function buildDiffInput(options: {
   repository: Repository;
   prNumber: number;
   pull?: PullSnapshot;
+  /** The parent of a commit that has no pull request yet. With `pull` and `changed`, no pull request is read. */
+  parentSha?: string;
   actor?: BoundaryActor;
   blocklist: ReadonlySet<string> | null;
   profileNames: string[];
@@ -151,7 +153,7 @@ export async function buildDiffInput(options: {
   fileGrants?: HostFileGrant[] | undefined;
 }): Promise<{ headSha: string; input: BoundaryInput }> {
   let pull = options.pull;
-  let baseSha: string | undefined;
+  let baseSha = options.parentSha;
   if (pull === undefined) {
     const response = await options.request<Pull>('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
       ...options.repository,
@@ -169,7 +171,7 @@ export async function buildDiffInput(options: {
   const tree =
     options.gamePath === '' ? await readCommitTree(options.request, options.repository, pull.headSha) : undefined;
   const ogmDir = tree && detectOverlay(tree, options.gamePath);
-  if (tree) {
+  if (tree && options.parentSha === undefined) {
     const response = await options.request<Pull>('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
       ...options.repository,
       repo: options.repository.name,
@@ -200,7 +202,7 @@ export async function buildDiffInput(options: {
       baseSha = response.data.base?.sha;
     }
     if (baseSha === undefined) throw new BoundaryInputError('pull request base is missing');
-    const fork = await mergeBase(options.request, options.repository, baseSha, pull.headSha);
+    const fork = options.parentSha ?? (await mergeBase(options.request, options.repository, baseSha, pull.headSha));
     const baseTree = tree && (await readCommitTree(options.request, options.repository, fork));
     baseLockfile = await readLockfile(options.request, options.repository, fork, options.gamePath, baseTree);
   }

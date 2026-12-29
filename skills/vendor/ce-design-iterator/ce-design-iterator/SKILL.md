@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: EveryInc/compound-engineering-plugin@13f95ba6392f86aa8dd9b4430b84f0b7523c6c89 plugins/compound-engineering/agents/ce-design-iterator.agent.md
-modified: true
+metadata:
+  source: EveryInc/compound-engineering-plugin@13f95ba6392f86aa8dd9b4430b84f0b7523c6c89 plugins/compound-engineering/agents/ce-design-iterator.agent.md
+  modified: "true"
 name: ce-design-iterator
 description: Iteratively refines a game UI screen (HUD, menu, pause, title) through N capture-compare-fix rounds against its approved design. Use when a game screen's design changes aren't coming together after 1-2 attempts, when it must match its mock or pass gm design parity, or when iterative refinement is requested.
 ---

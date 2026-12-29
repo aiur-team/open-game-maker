@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-loot/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-loot/SKILL.md
+  modified: "false"
 name: gamedev-craft-loot
 description: "Design or evaluate game rewards, drop tables, progression pacing and rarity cues using reproducible simulations and player checks."
 ---
