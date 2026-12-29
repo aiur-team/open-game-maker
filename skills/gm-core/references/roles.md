@@ -99,6 +99,9 @@ Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev
 | `vendor/phaser/tweens/SKILL.md` | eased motion in a Phaser game |
 | `vendor/phaser/cameras/SKILL.md` | follow, shake, or zoom in a Phaser game |
 
+A camera, easing or "built, but feels wrong" note: gm-game-feel's
+[camera and motion](../../gm-game-feel/references/camera-and-motion.md).
+
 `gm-combat`, `gm-progression` and `gm-performance` are the first on-demand skills for gameplay: open them when the
 ticket touches attacks and enemies, pacing and rewards, or frame rate.
 
