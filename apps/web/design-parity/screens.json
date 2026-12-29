@@ -1481,6 +1481,639 @@
         }
       },
       "known": ["390x844 card", "390x844 play", "390x844 logs"]
+    },
+    "admin": {
+      "source": "docs/design/ux-canvas/project/Admin.dc.html",
+      "route": "/admin",
+      "fixture": "admin",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/routes/admin/AdminTools.tsx",
+        "apps/web/src/routes/admin/Users.tsx",
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/AdminTools.tsx",
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/Users.tsx",
+        "apps/web/src/routes/admin/glass-users.css",
+        "apps/web/src/routes/games/game-access.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".studio-page-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "invite": {
+          "design": ".top .acts .orb:first-child",
+          "live": "[aria-label='Invite user']"
+        },
+        "sections": {
+          "design": ".seg",
+          "live": ".glass-users-tabs"
+        },
+        "members": {
+          "design": ".g > div > .sec:nth-child(2) .cap",
+          "live": ".glass-users-active-heading"
+        },
+        "maker": {
+          "design": ".g > div > .sec:nth-child(2) .u:nth-child(2)",
+          "live": ".glass-users-directory section:nth-of-type(1) li:nth-child(2) > *"
+        },
+        "invited": {
+          "design": ".g > div > .sec:nth-child(3) .cap",
+          "live": ".glass-users-directory section:nth-of-type(2) h2"
+        },
+        "invited-player": {
+          "design": ".g > div > .sec:nth-child(3) .u:nth-child(1)",
+          "live": ".glass-users-directory section:nth-of-type(2) li:nth-child(1) > *"
+        },
+        "invited-maker": {
+          "design": ".g > div > .sec:nth-child(3) .u:nth-child(2)",
+          "live": ".glass-users-directory section:nth-of-type(2) li:nth-child(2) > *"
+        },
+        "agents": {
+          "design": ".row[href='BuildOrderDesktop.dc.html']",
+          "live": ".glass-users-agents"
+        },
+        "mail": {
+          "design": ".row[href='AdminMail.dc.html']",
+          "live": ".admin-tool-links [href='/admin/mail']"
+        },
+        "import": {
+          "design": ".row[href='AdminImport.dc.html']",
+          "live": ".admin-tool-links [href='/admin/import']"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 back",
+        "390x844 invite",
+        "390x844 menu",
+        "390x844 maker",
+        "390x844 invited",
+        "390x844 invited-player",
+        "390x844 invited-maker",
+        "390x844 agents",
+        "390x844 mail",
+        "390x844 import"
+      ]
+    },
+    "admin-users": {
+      "source": "docs/design/ux-canvas/project/Users.dc.html",
+      "route": "/admin/users",
+      "fixture": "admin-users",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/routes/admin/Users.tsx",
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/Users.tsx",
+        "apps/web/src/routes/admin/glass-users.css",
+        "apps/web/src/routes/games/game-access.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".studio-page-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "invite": {
+          "design": ".top .acts .orb:first-child",
+          "live": "[aria-label='Invite user']"
+        },
+        "sections": {
+          "design": ".seg",
+          "live": ".glass-users-tabs"
+        },
+        "users": {
+          "design": ".g > div > .sec:nth-child(2) .cap",
+          "live": ".glass-users-active-heading"
+        },
+        "maker": {
+          "design": ".g > div > .sec:nth-child(2) .u:nth-child(3)",
+          "live": ".glass-users-directory section:nth-of-type(1) li:nth-child(3) > *"
+        },
+        "invited": {
+          "design": ".g > div > .sec:nth-child(3) .cap",
+          "live": ".glass-users-directory section:nth-of-type(2) h2"
+        },
+        "invited-player": {
+          "design": ".g > div > .sec:nth-child(3) .u",
+          "live": ".glass-users-directory section:nth-of-type(2) li:nth-child(1) > *"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 back",
+        "390x844 invite",
+        "390x844 menu",
+        "390x844 maker",
+        "390x844 invited",
+        "390x844 invited-player"
+      ]
+    },
+    "admin-invite": {
+      "source": "docs/design/ux-canvas/project/UsersInvite.dc.html",
+      "route": "/admin/users",
+      "fixture": "admin-invite",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/routes/admin/Users.tsx",
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/Users.tsx",
+        "apps/web/src/routes/admin/glass-users.css",
+        "apps/web/src/routes/games/game-access.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".studio-page-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "card": {
+          "design": ".card",
+          "live": ".glass-users-invite-pane"
+        },
+        "email": {
+          "design": ".card .in",
+          "live": ".glass-users-input"
+        },
+        "type": {
+          "design": ".card .sg",
+          "live": ".glass-users-form .ogm-glass-segmented"
+        },
+        "send": {
+          "design": ".btn.blue",
+          "live": ".glass-users-form .glass-users-primary"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 back",
+        "390x844 menu",
+        "390x844 card",
+        "390x844 email",
+        "390x844 type",
+        "390x844 send"
+      ]
+    },
+    "admin-import": {
+      "source": "docs/design/ux-canvas/project/AdminImport.dc.html",
+      "route": "/admin/import",
+      "fixture": "admin-import",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/routes/admin/AdminImport.tsx", "apps/web/src/routes/admin/admin-import.css"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/AdminImport.tsx",
+        "apps/web/src/routes/admin/admin-import.css",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "game-title": {
+          "design": "#im-title",
+          "live": "#admin-import-title"
+        },
+        "folder": {
+          "design": "#im-path",
+          "live": "#admin-import-folder"
+        },
+        "port": {
+          "design": "#im-port",
+          "live": "#admin-import-port"
+        },
+        "checkout": {
+          "design": "#im-co",
+          "live": "#admin-import-checkout"
+        },
+        "game": {
+          "design": ".at-seg:nth-of-type(6)",
+          "live": ".admin-import-visibility:nth-of-type(6)"
+        },
+        "repo": {
+          "design": ".at-seg:nth-of-type(7)",
+          "live": ".admin-import-visibility:nth-of-type(7)"
+        },
+        "import": {
+          "design": ".btn.go",
+          "live": ".admin-import-submit"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 back",
+        "390x844 menu",
+        "390x844 game-title",
+        "390x844 folder",
+        "390x844 port",
+        "390x844 checkout"
+      ]
+    },
+    "admin-mail": {
+      "source": "docs/design/ux-canvas/project/AdminMail.dc.html",
+      "route": "/admin/mail",
+      "fixture": "admin-mail",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/routes/admin/AdminMail.tsx", "apps/web/src/routes/admin/admin-mail.css"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/AdminMail.tsx",
+        "apps/web/src/routes/admin/admin-mail.css",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AdminImport.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "filter": {
+          "design": ".seg",
+          "live": ".settings-glass-content .ogm-glass-segmented"
+        },
+        "sign-in-link": {
+          "design": ".ulist > :nth-child(2)",
+          "live": ".admin-mail-row:nth-child(2)"
+        },
+        "invited": {
+          "design": ".ulist > :nth-child(3)",
+          "live": ".admin-mail-row:nth-child(3)"
+        }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 back",
+        "390x844 menu",
+        "390x844 filter",
+        "390x844 sign-in-link",
+        "390x844 invited"
+      ]
+    },
+    "admin-mail-open": {
+      "source": "docs/design/ux-canvas/project/AdminMailOpen.dc.html",
+      "route": "/admin/mail/m1",
+      "fixture": "admin-mail-open",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "own": ["apps/web/src/routes/admin/AdminMail.tsx", "apps/web/src/routes/admin/admin-mail.css"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/AdminMail.tsx",
+        "apps/web/src/routes/admin/admin-mail.css",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AdminImport.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "details": {
+          "design": ".kv",
+          "live": ".admin-mail-details"
+        },
+        "mark-opened": {
+          "design": ".at-body > .btn",
+          "live": ".settings-glass-content > .ogm-glass-button"
+        }
+      },
+      "known": ["390x844 frame", "390x844 back", "390x844 menu", "390x844 mark-opened"]
+    },
+    "admin-users-landscape": {
+      "source": "docs/design/ux-canvas/project/UsersLandscape.dc.html",
+      "route": "/admin/users",
+      "fixture": "admin-users",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["844x390"],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".studio-page-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "sections": {
+          "design": ".seg",
+          "live": ".glass-users-tabs"
+        },
+        "maker": {
+          "design": ".ulist .u:nth-child(3)",
+          "live": ".glass-users-directory section:nth-of-type(1) li:nth-child(3) > *"
+        },
+        "card": {
+          "design": ".card",
+          "live": ".glass-users-invite-pane"
+        },
+        "email": {
+          "design": ".card .in",
+          "live": ".glass-users-input"
+        },
+        "type": {
+          "design": ".card .sg",
+          "live": ".glass-users-form .ogm-glass-segmented"
+        },
+        "send": {
+          "design": ".btn.blue",
+          "live": ".glass-users-form .glass-users-primary"
+        }
+      },
+      "own": [
+        "apps/web/src/routes/admin/Users.tsx",
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/Users.tsx",
+        "apps/web/src/routes/admin/glass-users.css",
+        "apps/web/src/routes/games/game-access.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "known": [
+        "844x390 frame",
+        "844x390 back",
+        "844x390 menu",
+        "844x390 maker",
+        "844x390 card",
+        "844x390 email",
+        "844x390 type",
+        "844x390 send"
+      ]
+    },
+    "admin-user": {
+      "source": "docs/design/ux-canvas/project/UserType.dc.html",
+      "route": "/admin/users",
+      "fixture": "admin-user",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "sheet": {
+          "design": "[role='dialog']",
+          "live": ".glass-users-sheet"
+        },
+        "initial": {
+          "design": "[role='dialog'] .av",
+          "live": ".glass-users-large"
+        },
+        "name": {
+          "design": "[role='dialog'] h2",
+          "live": ".glass-users-sheet h2"
+        },
+        "type": {
+          "design": "[role='dialog'] .sg",
+          "live": ".glass-users-sheet .ogm-glass-segmented"
+        },
+        "remove": {
+          "design": "[role='dialog'] .danger",
+          "live": ".glass-users-sheet .ogm-tone-danger"
+        },
+        "done": {
+          "design": "[role='dialog'] .blue",
+          "live": ".glass-users-done"
+        }
+      },
+      "own": [
+        "apps/web/src/routes/admin/Users.tsx",
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/glass-users.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/GlassUsers.tsx",
+        "apps/web/src/routes/admin/Users.tsx",
+        "apps/web/src/routes/admin/glass-users.css",
+        "apps/web/src/routes/games/game-access.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "known": [
+        "390x844 frame",
+        "390x844 sheet",
+        "390x844 initial",
+        "390x844 name",
+        "390x844 type",
+        "390x844 remove",
+        "390x844 done"
+      ]
+    },
+    "admin-import-done": {
+      "source": "docs/design/ux-canvas/project/AdminImportDone.dc.html",
+      "route": "/admin/import",
+      "fixture": "admin-import-done",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "back": {
+          "design": ".top .back",
+          "live": ".settings-glass-header .ogm-tone-glass.ogm-size-sm"
+        },
+        "title": {
+          "design": ".top .ttl",
+          "live": ".settings-glass-header h1"
+        },
+        "menu": {
+          "design": ".top .hm",
+          "live": "button[aria-label='Menu']"
+        },
+        "open": {
+          "design": ".at-body > .btn.go",
+          "live": ".settings-glass-content .ogm-tone-go"
+        },
+        "another": {
+          "design": ".at-body > .btn.ghost",
+          "live": ".settings-glass-content .ogm-tone-ghost"
+        }
+      },
+      "own": ["apps/web/src/routes/admin/AdminImport.tsx", "apps/web/src/routes/admin/admin-import.css"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/admin/",
+        "apps/web/src/routes/admin/AdminImport.tsx",
+        "apps/web/src/routes/admin/admin-import.css",
+        "apps/web/src/routes/settings/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AdminImport.dc.html",
+        "apps/web/design-parity/fonts/"
+      ],
+      "known": ["390x844 frame", "390x844 back", "390x844 menu", "390x844 open", "390x844 another"]
     }
   },
   "waiting": {
@@ -1492,15 +2125,9 @@
     "/all/catalogue": ["ABCatalogue"],
     "/all/catalogue/asset/:assetId": ["CatAnim", "CatAudio", "CatModel", "CatMap"],
     "/all/game/:gameId/source": ["ExternalGames"],
-    "/admin": ["Admin"],
-    "/admin/invites": ["UsersInvite"],
-    "/admin/users": ["Users"],
     "/admin/budgets": ["AdminCosts"],
     "/admin/energy": ["ResourcesAdmin"],
     "/admin/resources": ["ResourcesAdmin"],
-    "/admin/import": ["AdminImport"],
-    "/admin/mail": ["AdminMail"],
-    "/admin/mail/:messageId": ["AdminMailOpen"],
     "/g/:gameId/resources": ["Resources"],
     "/g/:gameId/assets": ["ABAllowlist"],
     "/g/:gameId/assets/scope": ["AssetScope"]
@@ -1531,6 +2158,7 @@
     "/s/:code": "Draws nothing: it sends you to the page behind the short link",
     "/join/:inviteToken?": "Signed out it sends you to /signin, which shows the invite; the form for a room's code has no board",
     "/:slug/join/:inviteToken": "Signed out it sends you to /signin, which shows the invite; the form for a room's code has no board",
-    "/game/:gameId/review/:commandId": "Draws nothing: it sends you to the review's short address"
+    "/game/:gameId/review/:commandId": "Draws nothing: it sends you to the review's short address",
+    "/admin/invites": "No board was ever drawn for this list of play and room invites; UsersInvite is the form at /admin/users"
   }
 }
