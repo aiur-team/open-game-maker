@@ -5,6 +5,7 @@ import { useEnergy } from '../../energy/api';
 import { remainingPercent, resourceReadings } from '../../energy/resource-readings';
 import type { EditorBar } from '../GameEditor';
 import { ArenaCloseRetry } from '../ArenaCloseRetry';
+import { songOf } from '../now-playing';
 import { useEditorShell } from './context';
 import { EditorIcon } from './icons';
 
@@ -16,16 +17,19 @@ import { EditorIcon } from './icons';
 export function TopBar({
   bar,
   collapsed,
+  folded,
   onCollapse,
 }: {
   bar: EditorBar;
   collapsed: boolean;
+  /** The panel of the open category shows no rows now. */
+  folded: boolean;
   onCollapse(collapsed: boolean): void;
 }) {
   const { size, categories, playing, editor } = useEditorShell();
   const upright = size === 'portrait';
   const editing = !playing && categories.length > 0;
-  const nav = editing ? <CategoryNav collapsed={collapsed} onCollapse={onCollapse} /> : null;
+  const nav = editing ? <CategoryNav collapsed={collapsed} folded={folded} onCollapse={onCollapse} /> : null;
   const history = editing ? (
     <>
       <GlassBoardButton
@@ -99,7 +103,15 @@ export function TopBar({
 }
 
 /** One category needs no nav: its chips are enough. */
-function CategoryNav({ collapsed, onCollapse }: { collapsed: boolean; onCollapse(collapsed: boolean): void }) {
+function CategoryNav({
+  collapsed,
+  folded,
+  onCollapse,
+}: {
+  collapsed: boolean;
+  folded: boolean;
+  onCollapse(collapsed: boolean): void;
+}) {
   const { categories, category, open } = useEditorShell();
   if (categories.length < 2) return null;
   const shown = collapsed ? categories.filter((entry) => entry === category) : categories;
@@ -115,6 +127,7 @@ function CategoryNav({ collapsed, onCollapse }: { collapsed: boolean; onCollapse
             onClick={() => (collapsed ? onCollapse(false) : open(id))}
           >
             {screenshot ? <img src={screenshot} alt="" /> : <EditorIcon name={icon} />}
+            {folded || id !== category?.id ? <SongMark id={id} /> : null}
           </GlassBoardButton>
         ))}
       </div>
@@ -127,6 +140,18 @@ function CategoryNav({ collapsed, onCollapse }: { collapsed: boolean; onCollapse
         <EditorIcon name={collapsed ? 'right' : 'left'} size={18} />
       </GlassBoardButton>
     </nav>
+  );
+}
+
+/** Says that a song of this category plays in the game, where its row can't. */
+function SongMark({ id }: { id: string }) {
+  const shell = useEditorShell();
+  const category = shell.categories.find((entry) => entry.id === id);
+  const song = category && songOf(shell, category);
+  return song === undefined ? null : (
+    <span className="live" role="img" aria-label={`${song} is playing`}>
+      <EditorIcon name="bars" size={12} stroke={3} />
+    </span>
   );
 }
 

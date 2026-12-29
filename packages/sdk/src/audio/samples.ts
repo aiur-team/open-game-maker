@@ -1,5 +1,6 @@
 import type { AudioBuses, BusName } from './context.js';
 import { matchCachedAsset } from '../assets/cache.js';
+import type { AudioSlot } from './now-playing.js';
 import { MusicStream } from './stream.js';
 
 export interface AudioLoader {
@@ -94,6 +95,8 @@ export interface PlayOptions {
   bus?: BusName;
   at?: number;
   pan?: number;
+  /** The place it plays for, so that the editor can mark it. */
+  slot?: AudioSlot;
 }
 
 export interface AudioHandle {

@@ -104,6 +104,7 @@ function pretendGame(doc: DesignDoc) {
     onArenaApplied: (callback: typeof applied) => ((applied = callback), () => {}),
     setMode: vi.fn(),
     select: vi.fn(),
+    state: () => ({}),
     applyDesign: vi.fn<GameFrameController['applyDesign']>((_rev, next) => {
       showDesign(next);
       report();

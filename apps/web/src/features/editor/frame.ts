@@ -39,9 +39,10 @@ import { FrameDesigns, type DesignRefused } from './frame-designs';
 import { frameCapabilities } from './frame-capabilities';
 import { gameEvents } from './frame-events';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
+import { followReports } from './frame-reports';
 import { FrameSceneWork, type FrameScenes } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
-import { declaredPanelState } from './panel-reports';
+import type { SoundReport } from './now-playing';
 import { ownPauseKeys, pauseSignal } from './pause-keys';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings'> & {
@@ -91,6 +92,8 @@ export type GameFrameState = FrameScenes & {
   runOptions?: Extract<GameToHost, { t: 'host.runOptions' }>['payload'];
   /** Unset until the game reports; a game without the SDK's HD-2D never does. */
   hd2d?: Hd2dReport;
+  /** What plays in the places the creator picks sounds for. Unset for a game that doesn't tell. */
+  playing?: SoundReport;
   editorPanels?: Record<string, { visible: boolean; values?: Record<string, unknown> }>;
 };
 
@@ -736,16 +739,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const stopRootRequest = frame.on('host.root', () => {
     if (!disposed) options.onRootRequest?.();
   });
-  const stopHd2d = frame.on('hd2d.scene', (report) => {
+  const stopReports = followReports(frame, snapshot, (reported) => {
     if (disposed) return;
-    current = { ...current, hd2d: report };
+    current = { ...current, ...reported };
     publish();
-  });
-  const stopEditorPanels = frame.on('editor.panels.set', ({ panels }) => {
-    if (current.manifest) {
-      current = { ...current, editorPanels: declaredPanelState(current.manifest, panels) };
-      publish();
-    }
   });
   const stopRoomMessages = FRAME_ROOM_MESSAGES.map((type) =>
     frame.on(type, (payload) => emitRoomMessage(type, payload)),
@@ -979,8 +976,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       closeSceneWork();
       stopBack();
       stopRootRequest();
-      stopHd2d();
-      stopEditorPanels();
+      stopReports();
       for (const stop of stopRoomMessages) stop();
       if (activePlacement !== undefined) {
         clearTimeout(activePlacement.timer);

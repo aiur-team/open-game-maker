@@ -260,6 +260,27 @@ export const screenReportSchema = z.looseObject({
   ),
 });
 
+const playedPick = z.looseObject({
+  /** The control that holds the pick, and the pick itself. */
+  control: z.string().min(1).max(200),
+  pick: z.string().min(1).max(200),
+  /** The build has no file for it yet. */
+  missing: z.boolean().optional(),
+});
+/** What a build plays in the places that the creator picks sounds for (`editor.playing`). */
+export const nowPlayingSchema = z.looseObject({
+  /** The music now, with the gain and the loop in seconds that the game gives it. `null`: none of a known place. */
+  music: playedPick
+    .extend({
+      vol: z.number().nonnegative().optional(),
+      loop: z.tuple([z.number().nonnegative(), z.number().positive()]).optional(),
+    })
+    .nullable(),
+  /** The effects since the last message. */
+  effects: z.array(playedPick).max(32).optional(),
+});
+export type NowPlaying = z.infer<typeof nowPlayingSchema>;
+
 export const editorPanelSchema = z.looseObject({
   id: z.enum(['map', 'arena', 'visuals', 'characters', 'tuning', 'audio']),
   controls: z.array(z.string().regex(CONTROL_ID_PATTERN)).max(100),

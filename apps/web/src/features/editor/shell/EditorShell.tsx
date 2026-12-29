@@ -217,6 +217,7 @@ export function EditorShell({
             <TopBar
               bar={bar}
               collapsed={nav.collapsed.categories ?? false}
+              folded={nav.collapsed.panel ?? false}
               onCollapse={(collapsed) => nav.setCollapsed('categories', collapsed)}
             />
           </FocusZone>

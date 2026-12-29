@@ -6,7 +6,7 @@ import type { AssetBrowserItem } from '../../../../components/glass';
 import { useSession } from '../../../../lib/api/session';
 import { nameFromId } from '../../asset-slots';
 
-async function catalogueTracks(ids: string[], signal: AbortSignal): Promise<AssetBrowserItem[]> {
+export async function catalogueTracks(ids: string[], signal: AbortSignal): Promise<AssetBrowserItem[]> {
   const found: AssetBrowserItem[] = [];
   let cursor: string | undefined;
   do {

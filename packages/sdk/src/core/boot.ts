@@ -14,7 +14,7 @@ import { createDesignApply } from './design-apply.js';
 import { createNativeSaveOperations, savePrivacy, type SaveFlushOptions } from './native-save-operations.js';
 import { EventRing } from './events.js';
 import { installFaultRelay } from './faults.js';
-import { applyHd2d, linkedHd2d, watchHd2d } from './hd2d-link.js';
+import { applyHd2d, reportHd2d } from './hd2d-link.js';
 import { createLiveEditSession } from './live-edit.js';
 import { shouldQueueLiveEdit } from './live-edit-queue.js';
 import { SdkHostApi } from './host-api.js';
@@ -27,6 +27,7 @@ import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
 import { SeededRng } from './rng.js';
+import { playingReporter } from '../audio/now-playing.js';
 import { GM_PAUSED_FLAG, GM_PAUSE_EVENT } from '../audio/unlock.js';
 import { deliverMenuFrame, setMenuControlInputs } from '../menu/host-frames.js';
 import { createNetController } from '../net/engine-owned.js';
@@ -294,12 +295,17 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   });
   const pointing = createEditorPointing(send);
   const applyDesign = createDesignApply(module, designState, [arena, tools], send);
+  const tellPlaying = playingReporter(send);
+  const setMode: typeof tools.setMode = (active, mode) => {
+    if (mode === 'edit') tellPlaying(active);
+    tools.setMode(active, mode);
+  };
   const liveEdit = createLiveEditSession({
     manifest: module.manifest,
     current: () => runtimeState.current,
     roomAttached: () => roomAttached,
     syncInputHold: syncLocalInputHold,
-    setMode: tools.setMode,
+    setMode,
     arena,
     send,
   });
@@ -493,18 +499,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       });
       runtime.addCleanup(() => cancelAnimationFrame(paintFrame));
     }
-    /* The editor's HD-2D tool reads what the scene renders. A slider drag changes it many times a frame: one report each. */
-    let hd2dReport = false;
-    const reportHd2d = () => {
-      if (hd2dReport) return;
-      hd2dReport = true;
-      queueMicrotask(() => {
-        hd2dReport = false;
-        if (runtimeState.current === runtime) send('hd2d.scene', linkedHd2d()?.state() ?? { doc: null });
-      });
-    };
-    runtime.addCleanup(watchHd2d(reportHd2d));
-    if (linkedHd2d()) reportHd2d();
+    runtime.addCleanup(reportHd2d(send, () => runtimeState.current === runtime));
+    if (runtime.mode === 'edit') tellPlaying(runtime);
     for (const envelope of queued.splice(0)) dispatchRuntime(envelope);
     const trailerCapture =
       build === 'test' &&
@@ -659,7 +655,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'lifecycle.dispose':
           return options.onLifecycleDispose ? options.onLifecycleDispose(() => active.dispose()) : active.dispose();
         case 'mode.set':
-          tools.setMode(active, envelope.payload.mode);
+          setMode(active, envelope.payload.mode);
           liveEdit.syncArenaHold(active);
           return;
         case 'mode:edit':

@@ -37,6 +37,19 @@ A game may name its assets itself with `names: { 't1:pack/track@1': 'Battle 1' }
 that name in the slot, in the asset browser and while it plays, and a search finds both names. Other assets keep the
 catalogue's name.
 
+Say for which place a sound plays, and the editor marks its row while it is heard:
+
+```ts
+const has = id in files;
+audio.music(has ? id : 'default', { vol: 0.4, slot: { control: 'music.floors', pick: id, missing: !has } });
+audio.playOneOf(swings, { slot: { control: 'sfx.sword', pick: id } });
+```
+
+`control` is the id of the control and `pick` the asset id it holds. Set `missing` where this build has no file for the
+pick. When the creator then plays from the editor, the app plays that song with the same `vol` and `loop`, and the game's
+own music is silent, so a song that was just picked is heard before the next version. An effect with `missing` only gets
+the mark "In the next version". `slot` changes nothing in what the game plays, and in a player's own run nothing is sent.
+
 ## Colours of figures
 
 A game that lists its kinds of figures once lets the creator recolour one kind or a whole group ("all enemies blue") as

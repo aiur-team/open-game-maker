@@ -32,6 +32,16 @@ describe('placed things on the bridge', () => {
     expect(screen([{ id: 'goblin', x: 0.25 }])).toBe(false);
   });
 
+  it('says which picked sounds a build plays, and which it has no file for', () => {
+    const playing = (payload: unknown) => accepts(gameToHostSchema, 'editor.playing', payload);
+    const cave = { control: 'music.floors', pick: 't1:example-pack/cave@1' };
+    expect(playing({ music: null })).toBe(true);
+    expect(playing({ music: { ...cave, missing: true, vol: 0.5, loop: [2, 8] }, effects: [cave] })).toBe(true);
+    expect(playing({ music: { control: 'music.floors' } })).toBe(false);
+    expect(playing({ effects: [cave] })).toBe(false);
+    expect(playing({ music: null, effects: Array.from({ length: 33 }, () => cave) })).toBe(false);
+  });
+
   it('names the catalogue asset an arena placement shows', () => {
     const place = (asset?: string) =>
       accepts(hostToGameSchema, 'editor.arena', {

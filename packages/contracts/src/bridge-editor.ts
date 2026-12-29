@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { envelope, messageId } from './bridge-envelope.js';
 import { editorLineSchema, lineIdSchema } from './editor-line.js';
-import { arenaPlacementSchema, screenReportSchema, screenTrackSchema } from './game-editor.js';
+import { arenaPlacementSchema, nowPlayingSchema, screenReportSchema, screenTrackSchema } from './game-editor.js';
 import { poseSchema, targetRefSchema } from './game-runtime.js';
 import { heldAnswerSchema, heldMessageSchema } from './held.js';
 import { sceneLoadedSchema } from './scene-bridge.js';
@@ -76,6 +76,7 @@ export const gameToEditor = [
   envelope('editor.placement', editorOperationResult),
   envelope('editor.held', heldAnswerSchema),
   envelope('editor.screen', screenReportSchema),
+  envelope('editor.playing', nowPlayingSchema),
   envelope('editor.marked', editorOperationResult),
   envelope('editor.started', editorOperationResult),
   envelope('editor.linesFound', z.looseObject({ lines: z.array(editorLineSchema).max(1_000) })),
