@@ -12,6 +12,12 @@ it('tells the shell to hide the Pause control on a game menu and show it again i
   ]);
 });
 
+it('tells the shell whether a game is going on', () => {
+  const send = vi.fn();
+  new SdkHostApi(send, vi.fn()).setInPlay(false);
+  expect(send).toHaveBeenCalledWith('host.inPlay', { inPlay: false });
+});
+
 it('requests the host pause menu', () => {
   const send = vi.fn();
   new SdkHostApi(send, vi.fn()).requestPause();

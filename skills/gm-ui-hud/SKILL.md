@@ -14,7 +14,7 @@ For core UI, the [source size gate](https://github.com/its-everdred/open-game-ma
 
 The host owns the platform HUD: pause, saves, settings (sound and music volume, controls, text size, reduced motion), achievement toasts, bug report, and leaving the game; a game can never remove any of them (spec v0.4). Never draw, restyle, cover, or duplicate it. The game owns only what the game knows:
 score, health, timer, objective, inventory, prompts, and its title, won, and lost screens. Pause is the host's: the SDK
-stops the clock and calls `GameInstance.pause`, then `GameInstance.resume`; the game draws no pause menu of its own. Functional controls stay put (preference `preserve-functional-controls`).
+stops the clock and calls `GameInstance.pause`, then `GameInstance.resume`; the game draws no pause menu of its own. Call `host.setInPlay?.(false)` on the title and the menus before a game and `true` when a game begins: the host opens its pause menu for a player who comes back only from play, and always if the game says nothing. Functional controls stay put (preference `preserve-functional-controls`).
 On-screen controller buttons are the host's too (preference `controller-layer`): declare them through gm-input, never draw them. A game's own UI uses its game UI kit; the host layer drawn over games (`packages/host`: menu orb, pause, controls) uses the OGM UI library (`docs/design/ui-library.md`), and CI's UI library gate covers it.
 
 ## One model per player

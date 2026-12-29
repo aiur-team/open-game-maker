@@ -4,8 +4,9 @@ local open, remove, loadstring, setfenv, pcall = io.open, os.remove, loadstring,
 local listeners, buttons = {}, {}
 
 love.ogm = love.ogm or {}
--- A game may call `controls` wherever `love.ogm` is there, so it is never missing.
+-- A game may call these wherever `love.ogm` is there, so they are never missing.
 love.ogm.controls = love.ogm.controls or function() end
+love.ogm.inPlay = love.ogm.inPlay or function() end
 love.ogm.design = {}
 
 local function take(path)

@@ -52,6 +52,7 @@ const sdkExports = {
     external: { openURL: 1, textInput: 1 } satisfies Record<keyof NonNullable<HostApi['external']>, 1>,
     test: 1,
     setHostPauseVisible: 1,
+    setInPlay: 1,
     requestPause: 1,
     back: { set: 1, on: 1 } satisfies Record<keyof NonNullable<HostApi['back']>, 1>,
     controls: { set: 1, glyph: 1 } satisfies Record<keyof NonNullable<HostApi['controls']>, 1>,

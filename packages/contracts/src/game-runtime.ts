@@ -259,6 +259,11 @@ export interface HostApi {
   test: { register(hooks: GmTestHooks): void };
   /** Hide the host Pause control on the game's own menu screens; it shows by default and again after a reload. */
   setHostPauseVisible?(visible: boolean): void;
+  /**
+   * Say `false` on the title and in the menus before a game, `true` once one is going on. A player who leaves the app
+   * and comes back then finds those menus as they were; in play, or when a game says nothing, the pause menu opens.
+   */
+  setInPlay?(inPlay: boolean): void;
   /** Open the host-owned pause menu, or its page with Invite and Join. The player resumes there. An older app opens its first page. */
   requestPause?(page?: 'more'): void;
   /**
