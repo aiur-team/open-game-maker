@@ -53,7 +53,6 @@ flock -w 3600 "$deploy_lock_fd"
 
 DEPLOY_STARTED="$(date +%s)"
 DEPLOY_DIR="$(mktemp -d)"
-PREVIEW_PID=''
 PROTO_PID=''
 PROTO_LOG=''
 CHECKS_FILE="$DEPLOY_DIR.checks.jsonl"
@@ -89,10 +88,6 @@ cleanup() {
   fi
   if [[ -n "$PROTO_LOG" ]]; then
     rm -f -- "$PROTO_LOG"
-  fi
-  if [[ -n "$PREVIEW_PID" ]]; then
-    kill "$PREVIEW_PID" 2>/dev/null || true
-    wait "$PREVIEW_PID" 2>/dev/null || true
   fi
   rm -rf -- "$DEPLOY_DIR"
   return "$deploy_status"
@@ -308,53 +303,8 @@ fi
 CHECKS_SHA="$(tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner --exclude='./.publish-checks.jsonl' -cf - -C "$DEPLOY_DIR" . | sha256sum | cut -d ' ' -f 1)"
 printf 'deploy step: stage %ds\n' $(($(date +%s) - STAGE_STARTED))
 
-# Serve the staged payload and record a throttled phone visit until the title town reports ready. Runs with errexit
-# off (it is called in a condition), so every failure returns explicitly.
-load_check() {
-  local record_dir preview_log load_log video sheet town_ready
-  record_dir="$(mktemp -d)" || return 1
-  preview_log="$record_dir/preview.log"
-  load_log="$record_dir/loadrec.log"
-  # The bin shim execs node, so PREVIEW_PID is the server itself and cleanup stops it.
-  "$ROOT/apps/web/node_modules/.bin/vite" preview "$ROOT/apps/web" \
-    --host 127.0.0.1 --port 43171 --strictPort --outDir "$DEPLOY_DIR" \
-    >"$preview_log" 2>&1 &
-  PREVIEW_PID=$!
-  for _attempt in {1..40}; do
-    if curl --fail --silent --output /dev/null http://127.0.0.1:43171/; then
-      break
-    fi
-    sleep 0.25
-  done
-  if ! curl --fail --silent --output /dev/null http://127.0.0.1:43171/; then
-    sed -n '1,120p' "$preview_log" >&2
-    return 1
-  fi
-
-  if ! node "$ROOT/apps/web/tools/loadrec.mjs" \
-    "$record_dir" http://127.0.0.1:43171/ "${OGM_DEPLOY_LOAD_SECONDS:-240}" >"$load_log"; then
-    sed -n '1,160p' "$load_log"
-    return 1
-  fi
-  sed -n '1,160p' "$load_log"
-
-  video="$(find "$record_dir" -maxdepth 1 -type f -name '*.webm' | head -n 1)"
-  if [[ -z "$video" ]]; then
-    printf '%s\n' 'load recording did not produce a video' >&2
-    return 1
-  fi
-  sheet="$record_dir/sheet.png"
-  ffmpeg -loglevel error -ss 0 -t 3 -i "$video" \
-    -vf 'fps=12.5,scale=156:-2,tile=10x4' -frames:v 1 "$sheet" || return 1
-
-  town_ready="$(grep ' msg town-ready$' "$load_log" | tail -n 1)"
-  printf 'contact sheet: %s\n' "$sheet"
-  if [[ -z "$town_ready" ]]; then
-    printf '%s\n' 'deploy: load check did not report town-ready' >&2
-    return 1
-  fi
-  printf 'town-ready: %s\n' "$town_ready"
-}
+# A throttled phone visit to the staged payload, until the title town reports ready.
+load_check() { "$ROOT/apps/web/tools/load-check.sh" "$DEPLOY_DIR"; }
 
 total() {
   printf 'deploy step: %s after %ds\n' "$1" $(($(date +%s) - DEPLOY_STARTED))
