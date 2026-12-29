@@ -8,6 +8,10 @@ export type GateInput = {
   files?: { path: string; content: string; mode?: string }[];
   prNumber?: number;
   sha?: string;
+  // A `submit_change` has no pull request yet: the parent of the commit `sha`, and the files that differ, as GitHub
+  // lists them for a pull request.
+  parentSha?: string;
+  changed?: { filename: string; status: 'added' | 'modified' | 'removed'; sha: string }[];
   privateInstance?: true;
   // The API says this build was published with the host's file grants and its game is still private.
   hostFileGrants?: true | undefined;
