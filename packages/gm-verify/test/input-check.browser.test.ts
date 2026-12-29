@@ -34,6 +34,8 @@ const playable = INPUT_CASES.filter(({ browser }) => browser === 'chromium' || h
  * - `letters`: Confirm asks for a name in the app's own text box, and nothing else answers in play.
  * - `paused`: a key opens the game's pause menu, whose highlight moves, and nothing else answers in play.
  * - `mortal`: the hero dies four seconds after the start and the title is back. `mortal-deaf` also ignores its controls.
+ * - `resumes`: the round ends after four seconds on a screen with another button, and it saves while it is played, so a
+ *   reload brings it back in play. `resumes-over` saves at the end, so a reload brings it back on that screen.
  * - `trap`: in play, Confirm opens a screen without the app's buttons, which only its own drawing would close.
  * - `lost` drops the app's copy of a controller press when its own frame reads no controller (the SDK did, until #4193).
  */
@@ -52,6 +54,8 @@ type Fault =
   | 'mortal'
   | 'mortal-deaf'
   | 'lost'
+  | 'resumes'
+  | 'resumes-over'
   | undefined;
 /** In play these ignore every control but the one their name tells of. */
 const DEAF: Fault[] = ['trap', 'letters', 'paused', 'mortal-deaf'];
@@ -70,6 +74,8 @@ addEventListener('pointerdown', ({ pointerType }) => {
   if (${fault === 'own'} && playing) walk();
 });
 let hero = 0;
+let over = false;
+const save = () => send('save.write', { saveSchemaVersion: 1, data: { over } });
 const area = () => ({ x: innerWidth * 0.1, y: innerHeight * 0.6, width: innerWidth * 0.3, height: 60 });
 const draw = () => {
   canvas.width = innerWidth;
@@ -79,19 +85,24 @@ const draw = () => {
   context.fillStyle = '#fff';
   const { x, y, width, height } = area();
   if (playing) context.fillRect(innerWidth * 0.2 + hero, innerHeight * 0.4, 60, 60);
+  else if (over) context.fillRect(innerWidth * 0.6, 0, innerWidth * 0.3, 60);
   else context.fillRect(x, y, width, height);
   if (${fault === 'own-deaf'}) context.fillRect(mouse.x - 40, mouse.y - 40, 80, 80);
 };
 const controls = (layout) => send('host.controls', { layout });
 const start = () => { playing = true; controls('${fault === 'menu' ? 'menu' : 'gameplay'}'); draw();
   if (${fault?.startsWith('mortal') ?? false}) setTimeout(() => { playing = false; controls('none'); draw(); }, 4_000);
+  if (!${fault?.startsWith('resumes') ?? false}) return;
+  over = false;
+  save();
+  setTimeout(() => { playing = false; over = true; if (${fault === 'resumes-over'}) save(); controls('none'); draw(); }, 4_000);
 };
 const walk = () => { hero = (hero + 90) % 180; draw(); };
 let asked = 0;
 window.__gmHitAreas = {
   start: () => {
     while (${fault === 'hangs'} && ++asked > 1);
-    return playing ? null : area();
+    return playing || over ? null : area();
   },
 };
 addEventListener('resize', draw);
@@ -102,7 +113,7 @@ const opened = setInterval(() => {
   if (!playing) controls('${fault === 'covered' ? 'gameplay' : 'none'}');
 }, 50);
 addEventListener('keydown', ({ code }) => {
-  if (!playing && code === 'Enter') start();
+  if (!playing && !over && code === 'Enter') start();
   else if (${fault === 'paused'} && playing && code === 'KeyP') { paused = !paused; controls(paused ? 'menu' : 'gameplay'); draw(); }
   else if (playing && code === 'ArrowRight' && (paused || ${!DEAF.includes(fault)})) walk();
 });
@@ -111,7 +122,8 @@ ${
     ? ''
     : `canvas.addEventListener('click', ({ clientX, clientY }) => {
   const { x, y, width, height } = area();
-  if (!playing && clientX >= x && clientX <= x + width && clientY >= y && clientY <= y + height) start();
+  if (over && clientX >= innerWidth * 0.6 && clientY <= 60) start();
+  else if (!playing && !over && clientX >= x && clientX <= x + width && clientY >= y && clientY <= y + height) start();
 });`
 }
 let read = 0;
@@ -122,11 +134,18 @@ setInterval(() => {
     /* The check asks for the game's state first. A published game refuses at once; an imported engine never answers and
        is waited for, some 45 s a way. The phone stands for the second. */
     if (t === 'test.renderGameToText' && innerWidth > 500) send('test.result', { ok: false, error: 'no state' }, id);
+    if (t === 'save.restore') {
+      send('save.restored', {}, id);
+      over = payload.data.over;
+      playing = !over;
+      controls(over ? 'none' : 'gameplay');
+      draw();
+    }
     if (t !== 'input.frame') continue;
     const { actions = {} } = payload;
     if (${fault === 'lost'} && payload.source === 'gamepad' && !navigator.getGamepads?.()[0]) continue;
     const pushed = Math.abs(actions.move?.x ?? 0) > 0.3;
-    if (!playing && actions.confirm === true && payload.source !== 'touch') start();
+    if (!playing && !over && actions.confirm === true && payload.source !== 'touch') start();
     else if (${fault === 'trap'} && playing && actions.confirm === true) controls('none');
     else if (${fault === 'letters'} && playing && actions.confirm === true && !confirmed)
       send('host.textEntry.open', { kind: 'name', maxLength: 8 });
@@ -151,6 +170,7 @@ function makeGame(name: string, fault: Fault): string {
     JSON.stringify({
       ...manifest,
       start: { tap: 'hit:start' },
+      ...(fault?.startsWith('resumes') ? { saves: true } : {}),
       controlBindings: { Enter: 'confirm', ArrowRight: 'move.right', ...(fault === 'paused' ? { KeyP: 'look' } : {}) },
       inputs: {
         ...(fault?.startsWith('own') ? { mouse: 'game' } : {}),
@@ -160,7 +180,10 @@ function makeGame(name: string, fault: Fault): string {
     }),
   );
   const html = readFileSync(join(game, 'index.html'), 'utf8');
-  const source = html.match(/<script type="module">([\s\S]*?)<\/script>/)![1]!;
+  /* The app gives a save only to a game that holds its start for one, as the SDK does. */
+  const source = html
+    .match(/<script type="module">([\s\S]*?)<\/script>/)![1]!
+    .replace('screenTracking: true,', '$& startupHold: true,');
   writeFileSync(join(game, 'fixture.js'), `${loadedBridgeFixture(source)}\n${script(fault)}`);
   writeFileSync(
     join(game, 'index.html'),
@@ -172,12 +195,12 @@ function makeGame(name: string, fault: Fault): string {
 // eslint-disable-next-line no-restricted-properties -- browser test harness reads its own GL switch
 const software = process.env.GM_VERIFY_SOFTWARE_GL === '1';
 
-async function check(name: string, fault?: Fault, only?: string[]): Promise<InputResult[]> {
+async function check(name: string, fault?: Fault, only?: string[], caseMs?: number): Promise<InputResult[]> {
   const out = join(root, `${name}-out`);
   await exec(process.execPath, [
     runner,
     out,
-    JSON.stringify({ dist: makeGame(name, fault), software, only, reachMs: 10_000 }),
+    JSON.stringify({ dist: makeGame(name, fault), software, only, reachMs: 10_000, caseMs }),
   ]);
   return JSON.parse(readFileSync(join(out, INPUT_CHECK_RESULT), 'utf8')) as InputResult[];
 }
@@ -229,6 +252,27 @@ it.each<[Fault, string, InputResult['verdict'], string]>([
   },
   900_000,
 );
+
+/* The app opens a reloaded game where it was, so the start button never came for the next round. */
+it.each<[Fault]>([['resumes'], ['resumes-over']])(
+  'plays the next round of a game that does not come back on its title: "%s"',
+  async (fault) => {
+    const results = await check(fault!, fault, ['touch-tablet-chromium']);
+    expect(results.at(-1)).toMatchObject({ verdict: 'pass', reason: expect.stringContaining('changed the game') });
+  },
+  900_000,
+);
+
+/* One case ran for ten minutes, and said nothing of what it had been doing. */
+it('ends a case that takes too long and says what it was doing', async () => {
+  const started = Date.now();
+  const results = await check('late', 'mortal-deaf', ['touch-tablet-chromium'], 45_000);
+  expect(results.at(-1)).toMatchObject({
+    verdict: 'inconclusive',
+    reason: expect.stringMatching(/not done after 45 s, while (?:trying|starting|watching|looking)/u),
+  });
+  expect(Date.now() - started).toBeLessThan(70_000);
+}, 300_000);
 
 /* New Game answered, and the next menu's highlight moved: that alone once passed for a game that can be played. */
 it('does not take the menu after New Game for play', async () => {

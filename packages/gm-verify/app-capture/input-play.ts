@@ -19,7 +19,7 @@ const CONTROLS_MS = 30_000;
 const PLAY_MS = 90_000;
 /** A slow or busy browser presses rarely: it gets this many presses all the same, within the longest time. */
 const FAIR_PRESSES = 16;
-const LONGEST_PLAY_MS = 6 * 60_000;
+const LONGEST_PLAY_MS = 4 * 60_000;
 /** A control is held for two answers of the game, so that no press falls between two pictures. */
 const SLOWEST_ANSWER_MS = 3_000;
 /** How long a screen a tap opened may take to close after the closing tap. */
@@ -47,6 +47,8 @@ type Started = {
   titleBack(): Promise<boolean>;
   /** Starts the game once more, up to its first moment of play. */
   again(): Promise<void>;
+  /** Keeps what the case is doing, for one that takes too long. */
+  doing(what: string): void;
 };
 
 export class InputPlay {
@@ -70,6 +72,7 @@ export class InputPlay {
     let shown: string[] = [];
     for (const end = Date.now() + CONTROLS_MS; Date.now() < end; await page.waitForTimeout(500)) {
       await this.#inRound();
+      this.player.doing('looking for the on-screen controls');
       await hand.showControls();
       shown = await shownControls(page);
       const set = setOnScreen(plan, shown, titleSet);
@@ -154,9 +157,10 @@ export class InputPlay {
   }
 
   /** What the game's state did before a press and with it. */
-  async #pressSeen({ ready, press }: Try): Promise<PressAnswer | undefined> {
+  async #pressSeen({ name, ready, press }: Try): Promise<PressAnswer | undefined> {
     const { page } = this.player;
     await this.#inRound();
+    this.player.doing(`trying "${name}" in play`);
     await ready?.();
     const idle: StateSample[] = [];
     for (let sample = 0; sample < 4; sample += 1) {
@@ -179,6 +183,7 @@ export class InputPlay {
   async #trial(control?: Try): Promise<number | undefined> {
     const { page } = this.player;
     await this.#inRound();
+    this.player.doing(control ? `trying "${control.name}" in play` : 'watching play without a press');
     await control?.ready?.();
     const idle = await this.player.watch(this.#brief ? BRIEF_IDLE_MS : IDLE_MS);
     if (control && !(await control.press())) return undefined;
