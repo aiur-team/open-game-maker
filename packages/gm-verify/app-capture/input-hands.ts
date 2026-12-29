@@ -138,9 +138,14 @@ const PAD_TRIES: HostButton[] = ['south', 'right', 'down', 'left', 'up', 'west',
 /** Going back or opening a menu or a bag leaves play, so it proves no control. */
 const LEAVES_PLAY = /^(back|cancel|menu|pause|quit|exit|bag|inventory|items|map)\b/iu;
 
+/** The ways to walk by name: keys and buttons of an action, and every direction of any stick. */
+export const MOVES = /^(?:move|stick)\b|(?:^|\.)(?:up|down|left|right)\b/iu;
+
 /** A control to try. `press` says whether it was there to press, and holds it at least as long as it is given. */
 export type Try = {
   name: string;
+  /** A place in the picture of a game that takes the mouse itself: a second press there may well do nothing. */
+  place?: true;
   /** What has to happen before the picture is watched: a mouse that only moves may change it too. */
   ready?: () => Promise<void>;
   press: (atLeast?: number) => Promise<boolean>;
@@ -388,6 +393,7 @@ export class InputHand {
     if (this.way === 'mouse' && this.plan.ownMouse)
       return PICTURE_PLACES.map(({ name, x, y }) => ({
         name: `the mouse held at the ${name} of the picture`,
+        place: true as const,
         ready: async () => {
           const point = await this.#inPicture(x, y);
           await this.page.mouse.move(point.x, point.y);

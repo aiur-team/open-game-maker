@@ -1,3 +1,5 @@
+import { changedCells, type Grid } from './reach.js';
+
 /** One sample of the game's own state: the shell's replay keyframe (`__ogmHost.game.captureReplay`). */
 export type StateSample = { tick: number; state: unknown };
 
@@ -101,4 +103,27 @@ export class StateSearch<Control> {
     }
     return undefined;
   }
+}
+
+/** A pause menu or a dialogue covers more of the picture than this; a highlight that moves in one, less. */
+export const SCREEN_SHARE = 0.03;
+/** So few cells change in a picture that stands still. */
+const STILL_CELLS = 8;
+
+/**
+ * What two presses of the same button say about it, with the picture before them and after each. `closed`: the second
+ * press brought the old picture back, so the first had opened a screen over the game. `froze`: the game stood still as
+ * soon as the button was pressed, as behind a menu. `same`: the second press did little more. Play goes on to a third
+ * picture instead.
+ */
+export function secondPress(
+  idle: readonly Grid[],
+  first: readonly Grid[],
+  second: readonly Grid[],
+): 'play' | 'closed' | 'froze' | 'same' {
+  const half = changedCells(idle, first) / 2;
+  if (changedCells(idle, second) < half) return 'closed';
+  const moved = (grids: readonly Grid[]) => changedCells(grids.slice(0, 1), grids.slice(-1));
+  if (first.length > 1 && moved(idle) >= SCREEN_SHARE * idle[0]!.length && moved(first) < STILL_CELLS) return 'froze';
+  return changedCells(first, second) < half ? 'same' : 'play';
 }
