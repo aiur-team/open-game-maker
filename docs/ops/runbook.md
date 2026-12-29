@@ -1184,6 +1184,14 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    session cookies, so they stay on the host. `--public` runs it once against the public app, and `--chromium --minutes 28`
    looks into a fault on a machine too slow for the real run; no hook passes either.
 
+   `ops/bin/ogm-qa-short.ts --app <address> [--sha <commit>]` is the short check of a version: sign in, open every
+   released game, write a save and read it back, two players join a room and start a match. It is meant to take about
+   five minutes and stops after ten. It runs on any machine with a built checkout, Playwright's browsers and the QA
+   session files; its header lists them. It answers passed (exit 0), failed (1) or inconclusive (75): a machine that is
+   too slow or too busy, a missing session or an app that does not answer is never a failure. The save goes into slot 3
+   of the QA maker's own game, and each run spends one of an account's ten room invitations a day. Nothing runs it yet
+   (#4132); the long checks stay with the hooks and `ogm-qa-mvp`.
+
    Every app deploy also measures phone performance after signing in the QA creator. The check uses a fresh Chromium
    context for each surface, an Android-sized viewport, 4x CPU slowdown and a 4G network profile (150 ms latency,
    1.6 Mbps down); it is an emulation, not a physical-phone benchmark. Service workers are blocked to prevent writes
