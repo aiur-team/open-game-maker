@@ -16,7 +16,8 @@ import {
   unsupportedGoogleFonts,
 } from './parity-design.js';
 import { blobType } from './parity-design-blobs.js';
-import { appMocks, arriveAt, fixtureFrame, fixtureHead, mockJson } from './parity-app-fixtures.js';
+import { answerFixture } from './parity-app-answer.js';
+import { appMocks, arriveAt, fixtureFrame, fixtureHead } from './parity-app-fixtures.js';
 import type { Rect } from './score.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
@@ -155,29 +156,11 @@ export async function captureApp(
         await route.fulfill({ status: 302, headers: { location: new URL(FONT_STYLESHEET, url).href } });
         return;
       }
-      const frame = fixtureFrame(fixture);
-      if (frame && target.pathname.startsWith('/frame-bootstrap/')) {
-        await route.fulfill({ status: 200, contentType: 'text/html', body: frame });
-        return;
-      }
-      if (target.origin !== new URL(url).origin) {
+      const own = target.origin === new URL(url).origin;
+      if (await answerFixture(route, target, own, fixture, mocks, errors)) return;
+      if (!own) {
         errors.add('external app resource blocked');
         await route.abort();
-        return;
-      }
-      if (target.pathname.startsWith('/auth/') || target.pathname.startsWith('/api/')) {
-        if (target.pathname === '/api/v1/telemetry/client-events' && route.request().method() === 'POST') {
-          await route.fulfill({ status: 204 });
-        } else if (target.pathname === '/api/v1/notifications/stream') {
-          await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
-        } else if (Object.hasOwn(mocks, target.pathname) && route.request().method() === 'GET') {
-          await route.fulfill({ status: 200, json: mocks[target.pathname] });
-        } else if (Object.hasOwn(mocks, `POST ${target.pathname}`) && route.request().method() === 'POST') {
-          await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${target.pathname}`], route.request()) });
-        } else {
-          errors.add(`unmocked app request: ${target.pathname}`);
-          await route.fulfill({ status: 404, json: { error: 'unmocked' } });
-        }
         return;
       }
       // Menu music is host-local and not in the app build; silence it rather than fail the capture.
