@@ -34,9 +34,10 @@ with no readable shape (the first camp, 2026-11-24); every setting ticket starts
 3. Shortlist 3–5 rows. Open each row's private thumbnail (the preview path in the row) and judge the layout against the
    play needs: route shape, loops, a landmark spot, encounter spaces, edges. Keep source images private; Kevin's
    licensed maps may be shown to Kevin on private review surfaces only. Never publish a source preview or expose ids,
-   packs or paths to the creator. The illustrated battle maps are for inspiration in map design only, with source and
-   licence unknown: look, then derive your own layout. The picture itself never goes into a game, a store page, a
-   published page or an outside service, and is never an image-generation reference.
+   packs or paths to the creator. The illustrated battle maps have an unknown source and licence; the owner allows them
+   as inspiration and as pictures in this instance's own games, which only signed-in family and friends play (a tabletop
+   game's board, for example). They never go into a public repository, a public page or trailer, an outside service
+   (image generation included) or a separate download.
 
 ## Get the graph
 
@@ -49,7 +50,7 @@ with no readable shape (the first camp, 2026-11-24); every setting ticket starts
 
 ## Derive a game-owned layout
 
-Inspiration supplies topology, not content or art. Resize, mirror, reorder, combine, or omit rooms and routes as the
+For a derived layout, inspiration supplies topology, not content or art. Resize, mirror, reorder, combine, or omit rooms and routes as the
 game needs, and add what the source lacks (a loop, a shortcut, a landmark, a rest space). Write the result as
 `design/layouts/<scene>.layout.json` with every transformation listed, then follow `gm-level-design` to check it with
 `gm maps check`, block it out, dress it and verify it. If the derived graph still matches the source room for room,
