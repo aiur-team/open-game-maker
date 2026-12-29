@@ -1,7 +1,7 @@
 import { REPORT_CAPTURE_MAX_DIMENSION } from '@ogm/contracts/bridge';
 
 import { filterMargin, filterReach, isFiltered, paintMargin, paintScale } from './filter-margin.js';
-import { frameSides, inFlowBounds, keepsProportions } from './page-parts.js';
+import { frameSides, inFlowBounds, keepsProportions, staysUpright } from './page-parts.js';
 import { hasAmbiguousAncestor } from './stack-order.js';
 import { composeReportFrame, type Bounds, type ReportFramePlan } from './report-frame-worker.js';
 
@@ -74,7 +74,8 @@ function visibleOpacity(element: Element, allowClipped = false): number {
     // Transforms and non-rectangular clips cannot be reproduced safely here.
     if (
       !allowClipped &&
-      [style.transform, style.scale, style.rotate, style.translate].some((value) => value && value !== 'none')
+      [style.transform, style.scale, style.rotate, style.translate].some((value) => value && value !== 'none') &&
+      !(node === element && staysUpright(style))
     )
       moved = true;
     if (

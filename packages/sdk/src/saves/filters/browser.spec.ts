@@ -165,6 +165,19 @@ test('takes a canvas that keeps its proportions in a box of the same ones, and d
   expect(await capture(page, '', 'object-fit:contain;width:160px;height:160px')).toBeUndefined();
 });
 
+test('takes a canvas that is only shifted and resized, and declines one that is turned', async ({ page }) => {
+  const resized = await capture(
+    page,
+    `<button style="${BUTTON}">Play</button>`,
+    'transform-origin:0 0;transform:scale(.5)',
+  );
+  expect(resized!.size).toEqual([WIDTH / 2, HEIGHT / 2]);
+  expect(resized!.leaks).toBe(0);
+  expect(resized!.visible).toBeGreaterThan((WIDTH * HEIGHT) / 8);
+  for (const turned of ['transform:rotate(5deg)', 'transform:scaleX(-1)', 'rotate:5deg'])
+    expect(await capture(page, '', turned)).toBeUndefined();
+});
+
 test('keeps the order of canvases that have their own z-index in a container without one', async ({ page }) => {
   const over =
     '<canvas width="80" height="60" style="position:fixed;z-index:4;left:20px;top:20px;background:#00f"></canvas>';

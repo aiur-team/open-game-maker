@@ -67,3 +67,13 @@ export function keepsProportions(canvas: HTMLCanvasElement, style: CSSStyleDecla
   const { clientWidth, clientHeight } = canvas;
   return Math.abs(clientHeight - (clientWidth * canvas.height) / canvas.width) <= 1;
 }
+
+/** Whether a transform only shifts and resizes, so its box on the page still says where every pixel lies. */
+export function staysUpright(style: CSSStyleDeclaration): boolean {
+  if (style.rotate && style.rotate !== 'none') return false;
+  const factors = !style.scale || style.scale === 'none' ? [] : style.scale.split(/\s+/u).map(Number);
+  if (factors.length > 2 || factors.some((factor) => !(factor > 0))) return false;
+  const matrix = /^matrix\(([^)]+)\)$/u.exec(style.transform)?.[1]?.split(',').map(Number);
+  if (!matrix) return !style.transform || style.transform === 'none';
+  return matrix[0]! > 0 && matrix[1] === 0 && matrix[2] === 0 && matrix[3]! > 0;
+}
