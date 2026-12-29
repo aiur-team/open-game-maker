@@ -41,6 +41,8 @@ export type MultiplayerReport = {
   matches: { load: number; facts?: unknown }[];
   durationMs: number;
   out: string;
+  /** Each browser's screen where joining the room failed: private, because it can show the room's code. */
+  stills?: string[];
 };
 export type MultiplayerOptions = {
   origin: string;
@@ -107,6 +109,32 @@ async function createClient(
   }
 }
 
+/** Keep what each browser showed. A page that cannot be captured must not replace the failure being reported. */
+async function roomStills(pages: QaPage[], dir: string, first: number): Promise<string[]> {
+  const names = pages.map((_, index) => `failed-room-player-${first + index + 1}.png`);
+  const taken = await Promise.allSettled(
+    pages.map((page, index) => withinDeadline(page.screenshot({ path: join(dir, names[index]!) }), 30_000)),
+  );
+  return names.filter((_, index) => taken[index]!.status === 'fulfilled');
+}
+
+type Join = Seating & { code?: string; dir: string; stills: string[] };
+
+/** A failed join names the step it stopped at and keeps what each browser showed. */
+async function joinKeepingStills(pages: QaPage[], options: MultiplayerOptions, join: Join): Promise<Game> {
+  const { dir, stills, ...seats } = join;
+  let step = '';
+  const share = (created: string) => {
+    if (options.roomFile) writeFileSync(options.roomFile, `${created}\n`, { mode: 0o600 });
+  };
+  try {
+    return await joinMultiplayerRoom(pages, { ...options, ...seats, share, step: (name) => (step = name) });
+  } catch (error) {
+    stills.push(...(await roomStills(pages, dir, seats.first)));
+    throw new SetupFailure(step, error);
+  }
+}
+
 function median(values: number[]): number {
   return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 }
@@ -130,8 +158,18 @@ async function playMatch(
   }
 }
 
+class SetupFailure extends Error {
+  constructor(
+    readonly step: string,
+    cause: unknown,
+  ) {
+    super(step, { cause });
+  }
+}
+
 /** Our own message, or Playwright's call and reason: `locator.focus: Timeout 90000ms exceeded`. The rest can hold a URL. */
 function failureReason(error: unknown): string | undefined {
+  if (error instanceof SetupFailure) return [error.step, failureReason(error.cause)].filter(Boolean).join(': ');
   if (error instanceof RoomFailure) return error.message;
   return error instanceof Error ? /^\w+\.\w+: [\w ,]+/u.exec(error.message)?.[0] : undefined;
 }
@@ -178,6 +216,7 @@ export async function qaMultiplayer(browsers: QaBrowser[], options: MultiplayerO
   const seating: Seating = { players, first: options.join ? players - browsers.length : 0 };
   let build: string | undefined;
   let renderers: string[] = [];
+  const stills: string[] = [];
   const check = async <T>(name: string, action: () => Promise<T>): Promise<T> => {
     const at = Date.now();
     try {
@@ -225,15 +264,9 @@ export async function qaMultiplayer(browsers: QaBrowser[], options: MultiplayerO
     const code = options.join
       ? await check('room code from the other machine', () => takeCode(options.roomFile!))
       : undefined;
-    const game: Game = await check('fixed accounts, same room, ready and start', () =>
-      joinMultiplayerRoom(pages, {
-        ...options,
-        ...seating,
-        ...(code ? { code } : {}),
-        share: (created) => {
-          if (options.roomFile) writeFileSync(options.roomFile, `${created}\n`, { mode: 0o600 });
-        },
-      }),
+    const join = { ...seating, ...(code ? { code } : {}), dir, stills };
+    const game = await check('fixed accounts, same room, ready and start', () =>
+      joinKeepingStills(pages, options, join),
     );
     build = pages[0]!.frames().flatMap((frame) => /\/(build_[A-Za-z0-9]+)\//u.exec(frame.url())?.[1] ?? [])[0];
     renderers = await Promise.all(pages.map((page) => rendererString(page)));
@@ -259,6 +292,7 @@ export async function qaMultiplayer(browsers: QaBrowser[], options: MultiplayerO
     matches,
     durationMs: Date.now() - started,
     out: dir,
+    ...(stills.length ? { stills } : {}),
   };
   writeFileSync(join(dir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
   return report;

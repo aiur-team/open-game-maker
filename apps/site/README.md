@@ -8,7 +8,10 @@ Preview the exact redirect file and deploy payload before the operator-approved 
 
 ```sh
 apps/site/tools/deploy.sh --dry-run
+apps/site/tools/deploy.sh --draft   # a copy at an address of its own, free of credits
 apps/site/tools/deploy.sh
 ```
 
 In Netlify, assign `<project-domain>` as the primary domain of this marketing site. Keep `<app-origin>` as the primary domain of the separate `apps/web` site. Do not attach both domains to one Netlify site, and do not deploy from CI.
+
+The home page's "Request an Invite" form is collected by Netlify Forms. Its switch, its list and how to turn it off are in the [runbook](../../docs/ops/runbook.md#invite-requests-on-the-marketing-site).

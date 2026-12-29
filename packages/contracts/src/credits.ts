@@ -48,29 +48,44 @@ export const creditsDocumentSchema = z.strictObject({
 });
 export type CreditsDocument = z.infer<typeof creditsDocumentSchema>;
 
-/** Merge credit documents into one deterministic row per pack, refusing inconsistent metadata. */
-export function mergeCreditsDocuments(documents: readonly CreditsDocument[]): CreditsDocument {
-  const packs = new Map<string, CreditPack>();
+/** A pack's credit without what each document adds to it: entries that differ here are different credits. */
+function creditKey(pack: CreditPack): string {
+  const identity: Partial<CreditPack> = { ...pack };
+  delete identity.aiGenerated;
+  delete identity.contributes;
+  return JSON.stringify(identity);
+}
+
+/** Every different credit in the documents, once each. A pack credited two ways keeps both, so no author drops out. */
+export function collectCreditsDocuments(documents: readonly CreditsDocument[]): CreditsDocument {
+  const credits = new Map<string, CreditPack>();
   for (const pack of documents.flatMap((document) => document.packs)) {
-    const previous = packs.get(pack.pack);
-    const { aiGenerated: previousGenerated, contributes: previousContributes, ...previousIdentity } = previous ?? {};
-    const { aiGenerated: nextGenerated, contributes: nextContributes, ...nextIdentity } = pack;
-    if (previous !== undefined && JSON.stringify(previousIdentity) !== JSON.stringify(nextIdentity)) {
-      throw new Error(`asset pack ${pack.pack} has inconsistent credit metadata`);
-    }
-    const contributes = [...new Set([...(previousContributes ?? []), ...(nextContributes ?? [])])].sort();
-    packs.set(pack.pack, {
+    const key = creditKey(pack);
+    const previous = credits.get(key);
+    const contributes = [...new Set([...(previous?.contributes ?? []), ...(pack.contributes ?? [])])].sort();
+    credits.set(key, {
       ...pack,
-      ...(previousGenerated || nextGenerated ? { aiGenerated: true } : {}),
+      ...(previous?.aiGenerated || pack.aiGenerated ? { aiGenerated: true } : {}),
       ...(contributes.length > 0 ? { contributes } : {}),
     });
   }
   return {
     version: 1,
-    packs: [...packs.values()].sort(
+    packs: [...credits.values()].sort(
       (left, right) => left.license.localeCompare(right.license) || left.title.localeCompare(right.title),
     ),
   };
+}
+
+/** Merge credit documents into one deterministic row per pack, refusing inconsistent metadata. */
+export function mergeCreditsDocuments(documents: readonly CreditsDocument[]): CreditsDocument {
+  const merged = collectCreditsDocuments(documents);
+  const seen = new Set<string>();
+  for (const { pack } of merged.packs) {
+    if (seen.has(pack)) throw new Error(`asset pack ${pack} has inconsistent credit metadata`);
+    seen.add(pack);
+  }
+  return merged;
 }
 
 /** What one lock entry gave the game, read from its file type, id, path and pack; undefined for an unknown file type. */

@@ -287,7 +287,7 @@ describe('a host file grant', () => {
 
   it('leaves every other kind of personal information in the file refused', async () => {
     const game = await importedGame();
-    const content = `${places}-- pat@mail.example, +1 (415) 555-0134, Ada Example\n`;
+    const content = `${places}-- pat@mail.example.co.uk, +1 (415) 555-0134, Ada Example\n`;
     game.commit({ 'game/places.lua': content });
     game.grant([heroGrant, buttonGrant, grant('game/places.lua', content, 'street-address')]);
     const results = await game.checks();

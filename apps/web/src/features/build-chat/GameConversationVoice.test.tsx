@@ -1,14 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import type { VoiceClientOptions } from '@ogm/voice-client';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
+import type { ControlDecl } from '@ogm/contracts/browser';
+
 import { ApiError, type ApiInit } from '../../lib/api/client';
+import { designServer } from '../editor/session-test-fixtures';
 import { agentsStartText } from '../energy/LimitReached';
+import { editorAssetDraftKey, readChatAssets, resetChatAssetDrafts, stageChatAssets } from './asset-draft';
 import { BuildChatDock } from './BuildChatDock';
+import { offerContext } from './context-draft';
 import { GameConversation } from './GameConversation';
 import { chatWorkQueryKey } from './chat-work';
 import { useDock } from './dock';
@@ -100,6 +105,8 @@ beforeEach(() => {
 afterEach(() => {
   client.clear();
   useDock.getState().reset();
+  resetChatAssetDrafts();
+  localStorage.clear();
   vi.unstubAllEnvs();
 });
 
@@ -127,20 +134,21 @@ function prepareReply(
     if (path === '/voice/token') return { token: 'token', url: 'wss://example.test/ws/voice', expires_at: at };
     if (path === threadPath && init?.method === 'POST')
       return reply(init.json as { requestId: string; message: string });
-    if (path.startsWith(`${threadPath}&after=`)) return { messages: [], nextAfter: 0 };
+    if (path.startsWith(`${threadPath}&after=`)) return { messages: [], nextAfter: 0, takes: ['context'] };
     if (path === '/jobs/j_1') return { ...buildChatJob(), id: 'j_1', state: 'admitted' };
     throw new Error(`Unexpected request ${path}`);
   });
 }
 
-async function startCall(composer = document.querySelector<ComposerElement>('aiur-composer')!) {
+/** `words` are what the microphone heard before the call. */
+async function startCall(words = '', composer = document.querySelector<ComposerElement>('aiur-composer')!) {
   await waitFor(() => expect(composer.adapters.voice).toBeDefined());
   const part = (name: string) => composer.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${name}"]`)!;
   fireEvent.click(part('mic'));
   await waitFor(() => expect(part('voice')).toHaveAttribute('aria-label', 'Talk live'));
   expect(part('voice').hidden).toBe(false);
   fireEvent.click(part('voice'));
-  act(() => fake.listeners.get('transcript')?.({ kind: 'final', text: '' }));
+  act(() => fake.listeners.get('transcript')?.({ kind: 'final', text: words }));
   const live = await screen.findByRole('dialog', { name: 'Live voice' });
   act(() => fake.listeners.get('voice:state')?.({ state: 'listening', capabilities: { text: false } }));
   return live;
@@ -182,6 +190,82 @@ it('opens Talk live and speaks the exact saved private reply while ignoring repe
   expect(screen.queryByRole('dialog', { name: 'Live voice' })).not.toBeInTheDocument();
   expect(screen.getByText('Yes, I can hear you.')).toBeVisible();
   expect(fake.cancelSpeech).toHaveBeenCalledTimes(1);
+});
+
+// One utterance: a second one would start while the microphone listens again.
+it('says what a spoken request changed right after the reply', async () => {
+  const speed = { id: 'hero.speed', label: 'Speed', scope: 'global', path: '/globals/hero.speed', default: 3 };
+  const controls = [{ ...speed, widget: { kind: 'slider', min: 0, max: 5, step: 0.5 } }] as ControlDecl[];
+  const { store } = designServer({ schemaVersion: 1, globals: {}, entities: {} });
+  const close = offerContext(editorAssetDraftKey('g_1', 'main'), {
+    ...{ chips: [], read: () => ({ v: 1, rev: 1, build: 'b_1', mode: 'edit' }) },
+    editor: { controls, sessionStore: store },
+  });
+  const change = [{ control: 'hero.speed', label: 'Speed', from: 3, times: 1.15 }];
+  prepareReply(async (body) => ({ ...fixtureReply(body), reply: 'A bit faster.', change }));
+  render(renderChat(<GameConversation {...owner} />));
+  await startCall();
+  utter('A bit faster');
+  await waitFor(() => expect(fake.speech).toHaveBeenCalledWith('A bit faster. Speed 3 to 3.5.', expect.anything()));
+  expect(fake.speech).toHaveBeenCalledOnce();
+  close();
+});
+
+describe('what is attached and open in the editor', () => {
+  const draftKey = editorAssetDraftKey('g_1', 'main');
+  const attach = () => act(() => stageChatAssets(draftKey, [{ id: 'map/crypt/gravestone', name: 'Gravestone' }]));
+  const context = { v: 1, rev: 1, build: 'b_1', mode: 'edit', scene: 'scene-1' } as const;
+  let close = () => {};
+  afterEach(() => close());
+  function openChat(answer: Parameters<typeof prepareReply>[0]) {
+    prepareReply(answer);
+    close = offerContext(draftKey, { chips: [], read: () => context });
+    render(renderChat(<GameConversation {...owner} />));
+  }
+  const sent = () =>
+    fake.api.mock.calls.flatMap(([path, init]) =>
+      path === `${messagePath}?branch=main` && init?.method === 'POST' ? [init.json] : [],
+    );
+  const words = (text: string) => ({ requestId: expect.any(String), message: text, context });
+  const withThing = (text: string) => words(`Asset IDs: ["map/crypt/gravestone"]\n\n${text}`);
+
+  it('goes with the words a call starts with, or with the next ones that are spoken, once', async () => {
+    openChat(async (body) => fixtureReply(body));
+    attach();
+    const live = await startCall('Make this one taller');
+    await waitFor(() => expect(sent()).toEqual([withThing('Make this one taller')]));
+    expect(within(live).getByText('Make this one taller')).toBeInTheDocument();
+    expect(live).not.toHaveTextContent('Asset');
+    expect(readChatAssets(draftKey)).toEqual([]);
+
+    utter('Thank you');
+    attach();
+    utter('And this one red', 'voice-turn-2');
+    await waitFor(() => expect(sent()).toHaveLength(3));
+    expect(sent().slice(1)).toEqual([words('Thank you'), withThing('And this one red')]);
+  });
+
+  it('waits for words when a call starts without any', async () => {
+    openChat(async (body) => fixtureReply(body));
+    attach();
+    await startCall();
+    expect(sent()).toEqual([]);
+    utter('Make this one taller');
+    await waitFor(() => expect(sent()).toEqual([withThing('Make this one taller')]));
+  });
+
+  it.each([
+    ['stays in the box of a message that was refused', new ApiError(403, { error: 'forbidden' }), ['Gravestone'], 0],
+    ['stays with a message that was lost, for its retry', new ApiError(504, {}), [], 1],
+  ])('%s', async (_case, failure, left, retries) => {
+    openChat(() => Promise.reject(failure));
+    attach();
+    await startCall();
+    utter('Make this one taller');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    await waitFor(() => expect(readChatAssets(draftKey).map(({ name }) => name)).toEqual(left));
+    await waitFor(() => expect(screen.queryAllByRole('button', { name: 'Retry message' })).toHaveLength(retries));
+  });
 });
 
 // Voice elsewhere on the page stops this dictation. The creator finishes those words; the chat never sends them alone.

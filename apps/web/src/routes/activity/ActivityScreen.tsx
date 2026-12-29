@@ -1,10 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useQueries, useQueryClient, type Query } from '@tanstack/react-query';
-import { api } from '../../lib/api/client';
 import { blobUrl } from '../../lib/blob-url';
 import type { MemberJob } from '@ogm/contracts';
 import type { TicketDetailView } from '../../features/worker-builds/TicketDetail';
-import { gameRounds } from '../../features/worker-builds/ticket-rounds';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassEmptyState, GlassOrb, GlassPinnedNav } from '../../components/glass';
@@ -20,13 +18,15 @@ import { useWorkers } from '../../features/worker-builds/useWorkers';
 import { workerStatus } from '../../features/worker-builds/worker-status';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
-import { ActivityWorkViews, useActivityDesktop, type ActivityEntry } from './ActivityViews';
+import { ActivityWorkViews, useActivityDesktop, workerPercent, type ActivityEntry } from './ActivityViews';
 import { activityTime, activityWithPlan } from './activity-order';
 import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
 import { ActivityToolbar } from './ActivityToolbar';
-import { jobBucket, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
+import { unread } from '../admin/last-answer';
+import { jobBucket, useActivityArtifacts, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
 import './activity.css';
+import { readList } from '../../lib/api/read-list';
 
 export function ActivityScreen() {
   const { session, creatorId, admin, allGames, jobs, games } = useActivityGames();
@@ -73,12 +73,7 @@ export function ActivityScreen() {
   const roundRequests = scopedGames.flatMap((game) =>
     Array.from({ length: artifactPages }, (_, page) => ({ gameId: game.id, page })),
   );
-  const artifacts = useQueries({
-    queries: roundRequests.map(({ gameId, page }) => ({
-      ...gameRounds(gameId, creatorId, page),
-      refetchInterval: workers.activity.length > 0 ? 60_000 : 300_000,
-    })),
-  });
+  const artifacts = useActivityArtifacts(roundRequests, creatorId, workers.activity.length > 0);
   const { adminJobs, list: activityJobs } = useActivityJobs(scopedGames, { session, creatorId, allGames, jobs });
   const [picked, setConversation] = useState<{ owner: string; target: ConversationTarget }>();
   const scopedJobs = creatorId ? activityJobs.filter((job) => scopedGames.some((game) => game.id === job.gameId)) : [];
@@ -99,7 +94,7 @@ export function ActivityScreen() {
       queryKey: ['activity-ticket-detail', creatorId, gameId, ticket],
       enabled: Boolean(creatorId),
       queryFn: () =>
-        api<TicketDetailView>(
+        readList<TicketDetailView>(
           `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}/detail?activity=1`,
         ),
       refetchInterval: (query: Query<TicketDetailView>) =>
@@ -135,7 +130,7 @@ export function ActivityScreen() {
       time?: number;
       question?: string | null;
       issueUrl?: string | null;
-      worker?: { state?: string; percent: number | null };
+      worker?: (typeof workers.activity)[number]['worker'];
     }
   >();
   const updateCardMedia = (
@@ -155,7 +150,7 @@ export function ActivityScreen() {
     });
   };
   artifacts.forEach((query, index) => {
-    if (query.isError) return;
+    if (unread(query)) return;
     const gameId = roundRequests[index]!.gameId;
     for (const round of query.data?.rounds ?? []) {
       const pending = !round.superseded && !round.verdict;
@@ -166,7 +161,7 @@ export function ActivityScreen() {
     }
   });
   detailQueries.forEach((query, index) => {
-    if (query.isError || !query.data) return;
+    if (unread(query) || !query.data) return;
     const { gameId, ticket } = visibleTickets[index]!;
     const key = `${gameId}:${ticket}`;
     updateCardMedia(key, undefined, undefined, { issueUrl: query.data.issueUrl });
@@ -187,7 +182,7 @@ export function ActivityScreen() {
           ? 'Cancelled'
           : 'Failed'
       : jobStatus(job),
-    percent: job.progressPercent,
+    ...workerPercent({ percent: job.progressPercent, old: job.progressOld }),
     queuePosition: job.position,
     start: activityTime(job.createdAt),
     end: activityTime(completed ? job.terminalAt : job.updatedAt),
@@ -207,7 +202,7 @@ export function ActivityScreen() {
         bucket,
         status: workerStatus(worker.state).label,
         boardColumn: worker.state === 'parked' ? 'backlog' : undefined,
-        percent: worker.percent,
+        ...workerPercent(worker),
         image: card?.image,
         issueUrl: card?.issueUrl,
         note: card?.question ?? worker.last,

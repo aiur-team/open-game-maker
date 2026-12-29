@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { packOf } from '@ogm/asset-cards';
 import { readPublishedCards } from '@ogm/asset-cards/id-lookup';
 import { loadEnv } from '@ogm/config';
-import { creditsDocumentSchema, mergeCreditsDocuments, type CreditsDocument } from '@ogm/contracts';
+import { collectCreditsDocuments, creditsDocumentSchema, type CreditsDocument } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq, inArray } from 'drizzle-orm';
 
@@ -81,7 +81,10 @@ export function creditsRoutes(assetsRoot?: string) {
             .all();
 
     if (query.gameId !== undefined && rows.length === 0) throw new HttpError(404, 'credits_not_found');
-    const credits = mergeCreditsDocuments(await Promise.all(rows.map(({ artifactPath }) => readCredits(artifactPath))));
+    /* Two games can credit one pack differently; the list shows both. */
+    const credits = collectCreditsDocuments(
+      await Promise.all(rows.map(({ artifactPath }) => readCredits(artifactPath))),
+    );
     // Display credits use the build document directly. Enrich legacy documents
     // from the published collections for the credited packs.
     const collectionPacks = credits.packs.filter((pack) => !pack.aiGenerated).map((pack) => pack.pack);

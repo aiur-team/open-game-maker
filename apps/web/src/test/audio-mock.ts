@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 
 // A minimal Web Audio context for jsdom: enough for lib/sound to build its graph and for tests to read gains.
 export const gain = () => ({
-  gain: { value: 1, cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn() },
+  gain: { value: 1, cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn(), setValueAtTime: vi.fn() },
   connect: vi.fn(),
   disconnect: vi.fn(),
 });

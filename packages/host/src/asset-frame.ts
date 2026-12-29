@@ -27,7 +27,7 @@ export function bindAssetFrame(
     createChannel?: () => MessageChannel;
     startBroker?: typeof serveAssetPort;
     timeoutMs?: number;
-    onProgress?: () => void;
+    onProgress?: (opening: number) => void;
     previewTicket?: string;
     liveTicket?: string;
     snapshotId?: string;
@@ -70,8 +70,7 @@ export function bindAssetFrame(
       resolveReady(true);
       return;
     }
-    if (!armed) return dispose();
-    if (loaded || !sandboxed() || !frame.contentWindow) return dispose();
+    if (!armed || loaded || !sandboxed() || !frame.contentWindow) return dispose();
     loaded = true;
     try {
       channel = createChannel();

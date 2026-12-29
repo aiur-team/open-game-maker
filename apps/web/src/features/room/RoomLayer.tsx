@@ -3,6 +3,8 @@ import { useEffect, useId } from 'react';
 
 import { GlassButton, GlassPane, GlassRow } from '../../components/glass';
 import { api } from '../../lib/api/client';
+import { playsOn } from './game-room-request';
+import { MatchWaiting } from './MatchWaiting';
 import { PhaseScreens } from './PhaseScreens';
 import { RoomEntry } from './RoomEntry';
 import type { RoomSession, RoomSessionSnapshot } from './session';
@@ -13,6 +15,8 @@ type BranchLabel = { name: string; version: string };
 type RoomLayerProps = {
   camera: 'follow' | 'free';
   gameTitle: string;
+  /** A guest without edit access, who waits on a card while the host edits. */
+  guestWaits?: boolean;
   lastSaveAt?: string;
   /** Fewest players a match needs; Start waits for them. */
   minPlayers?: number;
@@ -61,23 +65,25 @@ export function showsMatchLobby(snapshot: RoomSessionSnapshot | undefined, hasLo
 }
 
 /**
- * Whether a match runs that others play with this player, in a room made for playing. Every page of it waits for every
- * other one, so the editor would stop it for all of them (#3992). A room opened from the editor is for building and
+ * Whether a match runs that others play with this player, in a room made for playing. The editor would stop it for all of
+ * them (#3992), or take away the player whose device leads it. A room opened from the editor is for building and
  * playing together: there it takes everybody along.
  */
 export function playsWithOthers(
   snapshot: RoomSessionSnapshot | undefined,
   room: { initialPhase?: 'editing' | 'playing' } | null | undefined,
-  game: { net?: { authority?: string } } | undefined,
+  game: { net?: { authority?: string; whenPlayerAway?: string } } | undefined,
 ): boolean {
   const lobby = snapshot?.matchLobby;
-  if (room?.initialPhase !== 'playing' || game?.net?.authority !== 'per-seat' || !lobby?.running) return false;
+  if (room?.initialPhase !== 'playing' || !lobby?.running) return false;
+  if (game?.net?.authority !== 'per-seat' && !playsOn(game)) return false;
   return lobby.seats.some(({ userId, forfeited }) => userId !== '' && userId !== snapshot?.you?.userId && !forfeited);
 }
 
 export function RoomLayer({
   camera,
   gameTitle,
+  guestWaits = false,
   lastSaveAt,
   minPlayers = 1,
   onCamera,
@@ -89,7 +95,7 @@ export function RoomLayer({
   snapshot,
 }: RoomLayerProps) {
   const titleId = useId();
-  const watcher = snapshot?.role === 'peer' && snapshot.phase === 'editing';
+  const watcher = !guestWaits && snapshot?.role === 'peer' && snapshot.phase === 'editing';
   const pin = snapshot?.pin;
   const branch = useQuery({
     queryKey: ['room-branch', pin?.gameId, pin?.branchId],
@@ -161,6 +167,7 @@ export function RoomLayer({
   return (
     <>
       <RoomEntry gameTitle={gameTitle} onLeave={onLeave} rejection={snapshot.rejection} status={snapshot.status} />
+      <MatchWaiting snapshot={snapshot} />
       {watcher && snapshot.presence !== undefined && pin !== undefined ? (
         <WatcherOverlay
           branchName={branch.data?.name ?? pin.branchId}
@@ -175,6 +182,8 @@ export function RoomLayer({
       {snapshot.phase === undefined ? null : (
         <PhaseScreens
           ended={snapshot.ended}
+          /* While the connection is away, `RoomEntry` says so instead. */
+          guestWaits={guestWaits && snapshot.status === 'connected'}
           lastSaveAt={lastSaveAt}
           onLeave={onLeave}
           ownerName={ownerName}

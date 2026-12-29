@@ -143,6 +143,12 @@
   object-fit: cover;
 }
 
+.ticket-chat .ogm-glass-message .build-chat-thumbnails img {
+  height: auto;
+  margin-top: 0;
+  border-radius: 0;
+}
+
 .ticket-chat .ogm-glass-composer {
   margin: 0 12px 18px;
 }
@@ -168,7 +174,7 @@
   .ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog.ticket-chat {
     inset: 0;
     width: 100%;
-    height: 100dvh;
+    height: var(--screen-h, 100dvh);
     max-height: none;
     padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
     border: 0;
@@ -316,7 +322,7 @@
   .ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog.review-ticket-dialog {
     inset: 0;
     width: 100%;
-    height: 100dvh;
+    height: var(--screen-h, 100dvh);
     max-height: none;
     padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
     border: 0;
@@ -338,7 +344,7 @@
   .ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog.ticket-chat {
     inset: 0;
     width: 100%;
-    height: 100dvh;
+    height: var(--screen-h, 100dvh);
     max-height: none;
     border: 0;
     border-radius: 0;

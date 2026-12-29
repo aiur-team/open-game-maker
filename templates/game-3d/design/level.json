@@ -2,7 +2,9 @@
   "schemaVersion": 1,
   "globals": {
     "player.speed": 4,
-    "level.size": 12
+    "player.jump": 5,
+    "level.size": 12,
+    "sound.music": []
   },
   "entities": {
     "spawn_01K8ZTEMP00000000000000001": {

@@ -92,6 +92,8 @@ export function makeDeps(): AppDeps & { lines: LogLine[] } {
       publicOrigin: 'https://api.example.test:8443',
     }),
     events: createAppEvents(log),
+    /* Every other test is about something else than the input check (#4531); input-checks.test.ts removes this. */
+    inputChecks: { cleared: () => true },
     registry: createRegistry(),
     aiurClientForGame: async () => {
       throw new Error('test aiur client not configured');
@@ -148,3 +150,9 @@ export function seedAccounts(deps: AppDeps, users: readonly TestUser[]): void {
       .run();
   }
 }
+
+/** One ticket's own read, answering from the same tickets the tracker's closed list holds. */
+export const lookupIn =
+  (list: NonNullable<AppDeps['registry']['trackerTickets']>): NonNullable<AppDeps['registry']['trackerTicket']> =>
+  async (repo, id) =>
+    (await list(repo, 'closed')).tickets.find((item) => item.ticket === id) ?? null;

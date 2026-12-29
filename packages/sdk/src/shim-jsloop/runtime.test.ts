@@ -296,6 +296,32 @@ describe('JS-loop runtime', () => {
 });
 
 describe('JS-loop runtime', () => {
+  it('asks for held-back sound on a press and a release the host passes on', async () => {
+    const resume = vi.fn(() => new Promise<void>(() => undefined));
+    const context = Object.assign(new EventTarget(), {
+      state: 'suspended' as AudioContextState,
+      destination: {},
+      createGain: () => ({ gain: { value: 0 }, connect: vi.fn(), disconnect: vi.fn() }),
+      resume,
+      suspend: async () => undefined,
+      close: async () => undefined,
+    });
+    const { host } = hostFixture();
+    const game = launchJsLoop(config, host, { loadEntry: async () => undefined });
+    await game.loaded;
+    game.setPaused(false);
+    const bridge = getBridge() as unknown as { audio: ReturnType<typeof createJsLoopAudio> };
+    bridge.audio.register(context as unknown as AudioContext);
+    const send = vi.mocked(host.onInput as (handler: (frame: unknown) => void) => () => void).mock.calls[0]![0];
+
+    send({ playerIndex: 0, actions: {} });
+    expect(resume).not.toHaveBeenCalled();
+    send({ playerIndex: 0, actions: { left: true } });
+    send({ playerIndex: 0, actions: {} });
+    expect(resume).toHaveBeenCalledTimes(2);
+    game.dispose();
+  });
+
   it('keeps audio at zero until user activation and follows host volume, mute and pause', async () => {
     const activation = { isActive: false };
     vi.stubGlobal('navigator', { userActivation: activation });

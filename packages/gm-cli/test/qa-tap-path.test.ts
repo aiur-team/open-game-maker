@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { tapGameStep } from '../src/qa-tap-path.js';
+import { tapGameStep } from '@ogm/gm-verify';
 
 describe('game title tap path', () => {
   it('taps a host control through the shell page', async () => {

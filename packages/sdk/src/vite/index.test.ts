@@ -34,17 +34,14 @@ describe('foldDesignFiles', () => {
     });
   });
 
-  it('leaves the creator feedback ledger and the decision record out of the design doc', () => {
+  it('leaves the creator feedback, the decisions and the spawn points out of the design doc', () => {
     const dir = designDir({
       'a.json': { schemaVersion: 1, globals: { width: 10 }, entities: { [A]: entity(A) } },
       'feedback.json': { schemaVersion: 1, entries: [] },
       'decisions.json': { schemaVersion: 1, decisions: [] },
+      'spawns.json': [{ id: 'spawn-a', x: 96, y: 400 }],
     });
-    expect(foldDesignFiles(dir)).toEqual({
-      schemaVersion: 1,
-      globals: { width: 10 },
-      entities: { [A]: entity(A) },
-    });
+    expect(foldDesignFiles(dir)).toEqual({ schemaVersion: 1, globals: { width: 10 }, entities: { [A]: entity(A) } });
   });
 
   it('excludes visual scope evidence from the published design', () => {
@@ -375,7 +372,7 @@ describe('manifest sdk', () => {
 
   it('records the installed core release when the game declares "*" or nothing', () => {
     expect(built('*', '0.0.0-core.ae5d36c8bf50')).toBe('0.0.0-core.ae5d36c8bf50');
-    expect(built(undefined, '0.0.0-core.ae5d36c8bf50')).toBe('0.0.0-core.ae5d36c8bf50');
+    expect(built(undefined, '0.0.0-core.g004297766747')).toBe('0.0.0-core.g004297766747');
     expect(built('*', '1.2.3-beta.1.core.ae5d36c8bf50')).toBe('1.2.3-beta.1.core.ae5d36c8bf50');
   });
 

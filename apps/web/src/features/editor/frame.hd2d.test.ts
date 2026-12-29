@@ -40,7 +40,8 @@ function mount() {
   });
   options?.onReady?.({ id: 'blobs', title: 'Blobs', inputs: { actions: {} } } as GameManifest, []);
   const report = (payload: object) => listeners.get('hd2d.scene')?.(payload as never);
-  return { controller, frame, states, stops, report, options: options! };
+  const plays = (payload: object) => listeners.get('editor.playing')?.(payload as never);
+  return { controller, frame, states, stops, report, plays, options: options! };
 }
 
 // The lighting panel seeds itself from what the game really renders, so the report has to reach the page's state.
@@ -73,4 +74,17 @@ it('keeps the game running when it rejects an HD-2D edit', () => {
   const { controller, options } = mount();
   options.onError?.({ code: 'hd2d_rejected', message: 'invalid HD-2D scene' } as never);
   expect(controller.state().bridgeState).toBe('ready');
+});
+
+it('publishes which picked sounds the game plays, until it exits', () => {
+  const { controller, states, stops, plays } = mount();
+  expect(controller.state().playing).toBeUndefined();
+  const music = { control: 'music.floors', pick: 't1:example-pack/cave@1' };
+  plays({ music });
+  expect(states.at(-1)?.playing).toEqual({ music, missing: [] });
+  controller.dispose();
+  expect(stops.get('editor.playing')).toHaveBeenCalledOnce();
+  const published = states.length;
+  plays({ music: null });
+  expect(states).toHaveLength(published);
 });

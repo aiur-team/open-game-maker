@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { healthRows, unavailableBuildKey } from './game-health-inventory.ts';
 import { hasPendingRepairs } from './game-health-report.ts';
-import { devices, HealthState, healthHolds, healthIdentity, roles } from './game-health-state.ts';
+import { devices, HealthState, healthHolds, healthIdentity } from './game-health-state.ts';
 import { readApiEnv } from './release-check-host.ts';
 
 async function hasWork(): Promise<boolean> {
@@ -32,7 +32,7 @@ async function hasWork(): Promise<boolean> {
       if (state.needsWork(unavailableBuildKey(row))) return true;
       continue;
     }
-    for (const role of roles)
+    for (const role of row.roles)
       for (const device of devices)
         if (state.needsWork({ game: row.id, build: selectedBuild, release: row.releaseId || '', role, device }))
           return true;

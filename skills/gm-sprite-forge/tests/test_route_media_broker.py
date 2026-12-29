@@ -34,12 +34,12 @@ class BrokerRouteTests(unittest.TestCase):
         wanted = route_media.Wanted(size="900x1950")
         self.assertIsNone(route_media.unsupported_broker("image", route_media.Candidate("broker:image"), wanted))
 
-    def test_unknown_aspects_and_more_than_eight_refs_are_rejected(self):
+    def test_unknown_aspects_and_more_than_four_refs_are_rejected(self):
         candidate = route_media.Candidate("broker:image")
         self.assertIn("native aspects", route_media.unsupported_broker(
             "image", candidate, route_media.Wanted(size="1000x1700")))
-        self.assertIn("at most 8", route_media.unsupported_broker(
-            "image", candidate, route_media.Wanted(size="1024x1024", references=[None] * 9)))
+        self.assertIn("at most 4", route_media.unsupported_broker(
+            "image", candidate, route_media.Wanted(size="1024x1024", references=[None] * 5)))
 
     def test_broker_refuses_caps_it_cannot_enforce_before_writing(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -3,6 +3,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/api/v1',
   '/api/v1/admin',
+  '/api/v1',
   '/api/v1/analytics',
   '/api/v1/artifacts',
   '/api/v1',
@@ -28,6 +29,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/api/v1',
   '/api/v1',
+  '/api/v1',
   '/api/v1/energy',
   '/internal/executor-thread',
   '/api/v1',
@@ -43,6 +45,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/',
   '/internal/sync', // identity-sync
+  '/', // input-checks
   '/internal',
   '/api/v1',
   '/api/v1/jobs',
@@ -63,6 +66,7 @@ export const shippedPrefixes = [
   '/api/v1',
   '/api/v1',
   '/',
+  '/api/v1',
   '/api/v1',
   '/api/v1',
   '/api/v1',

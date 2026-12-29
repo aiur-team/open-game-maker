@@ -2,10 +2,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
 import { sceneryToDesign } from '../scenery/design.js';
 import { paintedSceneryControls } from '../scenery/painted-controls.js';
+import { manifestSource } from './manifest-source.js';
 import { assertNoGameMenu, type BundleFile } from './shell-menu.js';
+import { withStableChunkNames } from './stable-chunks.js';
 import {
   containsPath,
   exceedsBuildArchiveEntryLimit,
@@ -14,7 +15,6 @@ import {
   uiLibraryCspFiles,
   uiLibrarySource,
 } from './ui-library.js';
-
 import {
   AssetsLockSchema,
   codeCreditsSchema,
@@ -57,12 +57,12 @@ export function sceneryArtifact(gameRoot: string, lockFile: string): string | un
 }
 
 /**
- * Files a game keeps in `design/` that are not design docs. The creator feedback ledger (#567) and the decision record
- * (#595) are game data — the creator's rejections and the questions already put to them — so the build must not fold
- * them into the published design doc. The visual scope is verification evidence, not a design doc. The UI library
- * pointer (core #1476) is read by `gm context`, not by the game. The build folds every other `*.json` there.
+ * Files in `design/` that are no design docs: feedback (#567), decisions (#595), the evidence of the visual scope, the
+ * spawn points a multiplayer game's code imports, and the UI library pointer (#1476). The build folds every other JSON.
  */
-export const DESIGN_DIR_NON_DOCS = ['feedback.json', 'decisions.json', 'look-scope.json', 'ui-library.json'];
+export const DESIGN_DIR_NON_DOCS = ['feedback', 'decisions', 'look-scope', 'spawns', 'ui-library'].map(
+  (name) => `${name}.json`,
+);
 
 export function regenerateCredits(
   lockFile: string,
@@ -145,7 +145,7 @@ export function foldDesignFiles(designDir: string): DesignDoc {
  * A packed core release names its core commit in its version: `0.0.0-core.<sha12>`, or `<x>-<pre>.core.<sha12>` when the
  * package version is already a prerelease (packages/core-release/src/version.ts).
  */
-export const CORE_VERSION = /[-.]core\.([0-9a-f]{12})$/;
+export const CORE_VERSION = /[-.]core\.(?:g(?=0\d{11}$))?([0-9a-f]{12})$/;
 
 /** This package's own version: the core release a game installed, or the workspace's `0.0.0`. */
 export function ownSdkVersion(): string {
@@ -237,7 +237,7 @@ export function gmBuildArtifacts(options: {
   let publicDir: string | false | undefined;
   let isBuild = false;
   const preparedOutputs = new WeakSet<BuildStartContext['environment']>();
-  return {
+  return withStableChunkNames({
     name: 'gm-build-artifacts',
     /* After Vite emits the page, so the menu check also reads index.html. */
     enforce: 'post' as const,
@@ -423,10 +423,10 @@ export function gmBuildArtifacts(options: {
       }
       for (const file of library?.files ?? []) this.emitFile({ type: 'asset', ...file });
       if (libraryLock) this.emitFile({ type: 'asset', fileName: UI_LIBRARY_LOCK_FILE, source: libraryLock });
-      this.emitFile({ type: 'asset', fileName: MANIFEST_FILE, source: `${JSON.stringify(manifest, null, 2)}\n` });
+      this.emitFile({ type: 'asset', fileName: MANIFEST_FILE, source: manifestSource(manifest, this) });
       this.emitFile({ type: 'asset', fileName: DESIGN_FILE, source: `${JSON.stringify(design, null, 2)}\n` });
       if (scenery !== undefined) this.emitFile({ type: 'asset', fileName: SCENERY_FILE, source: scenery });
       this.emitFile({ type: 'asset', fileName: CREDITS_FILE, source: `${JSON.stringify(credits, null, 2)}\n` });
     },
-  };
+  });
 }

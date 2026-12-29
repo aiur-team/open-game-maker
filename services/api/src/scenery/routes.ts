@@ -8,13 +8,14 @@ import { loadEnv } from '@ogm/config';
 import { AgreedScope, type AssetsLock } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { HttpError } from '../app/errors.js';
-import { requirePrincipal } from '../app/principal.js';
+import { requireOriginalForAgent, requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { thumbnailUrl } from '../catalog/routes.js';
 import { getChatRow, listCommands } from '../build-chat/store.js';
 import { authorizedGame } from '../games/authorize.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { listEditorPreviews } from '../previews/store.js';
+import { atStoredCommit, noSuchCommit } from '../releases/repository-commit.js';
 import { readGameLock, readSceneryFile, readScenerySource } from './source.js';
 import { scopePaletteItems } from './scope-palette.js';
 import { selectStageMedia } from './stage.js';
@@ -40,6 +41,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     buildId?: string,
   ) {
     const target = checkout(c);
+    const read = (ref?: string) => readScenerySource(target.checkout, target.path, includeUpdatedAt, ref);
     if (buildId) {
       const build = c
         .get('deps')
@@ -54,7 +56,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       const gitSha = build?.gitSha ?? preview?.sha;
       if (!gitSha) throw new HttpError(404, 'scenery_source_unavailable');
       try {
-        return await readScenerySource(target.checkout, target.path, false, gitSha);
+        return await atStoredCommit(c.get('deps'), target.game, gitSha, read);
       } catch {
         throw new HttpError(404, 'scenery_source_unavailable');
       }
@@ -76,13 +78,11 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
             .get();
     if (selected !== 'main' && !branch) throw new HttpError(404, 'scenery_source_unavailable');
     try {
-      return await readScenerySource(
-        target.checkout,
-        target.path,
-        includeUpdatedAt,
-        branch?.name === 'main' ? undefined : branch?.gitRef,
-        branch?.forkGitSha ?? undefined,
-      );
+      return await read(branch?.name === 'main' ? undefined : branch?.gitRef).catch((error: unknown) => {
+        if (branch?.forkGitSha && noSuchCommit(error))
+          return atStoredCommit(c.get('deps'), target.game, branch.forkGitSha, read);
+        throw error;
+      });
     } catch {
       throw new HttpError(404, 'scenery_source_unavailable');
     }
@@ -271,21 +271,16 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       }
       const entry = bundle.lock.assets[Number(match[1])];
       const marker = `/scenery/assets/${index}/${c.req.param('hash')}/`;
-      const pathname = new URL(c.req.url).pathname;
-      const offset = pathname.indexOf(marker);
+      const rest = new URL(c.req.url).pathname.split(marker)[1];
       let path: string | undefined;
       try {
-        if (offset >= 0)
-          path = pathname
-            .slice(offset + marker.length)
-            .split('/')
-            .map(decodeURIComponent)
-            .join('/');
+        path = rest?.split('/').map(decodeURIComponent).join('/');
       } catch {
         throw new HttpError(404, 'scenery_asset_unavailable');
       }
       if (!entry || entry.sha256 !== c.req.param('hash') || !path)
         throw new HttpError(404, 'scenery_asset_unavailable');
+      requireOriginalForAgent(c, entry.rights.redistribution);
       try {
         const bytes = await readSceneryFile({
           root: bundle.root,

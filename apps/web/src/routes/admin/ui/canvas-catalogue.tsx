@@ -79,7 +79,7 @@ function entry(
 
 export const USER_LIST_ENTRY = entry(
   'glass-user-list',
-  ['GlassUserList', 'GlassUserRow'],
+  ['GlassUserList', 'GlassUserRow', 'GlassUserChevron'],
   'Users, members and invitations use divided glass lists with role-coloured avatars.',
   'glass',
   () => (
@@ -186,7 +186,7 @@ function DevControlsDemo() {
   const [action, setAction] = useState('');
   return (
     <div className="ui-demo-stack ui-demo-dev-controls">
-      <GlassDevControl label="Knockback">
+      <GlassDevControl label="Knockback" note="Next floor">
         <GlassSlider
           aria-label="Knockback"
           min={0}

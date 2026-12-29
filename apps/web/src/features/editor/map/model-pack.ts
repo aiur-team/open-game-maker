@@ -1,4 +1,4 @@
-import { cellAt, cellCenter, gridAt, sceneExtent } from '@gm/pack-smallscaleint/scene';
+import { cellAt, cellCenter, gridAt, sceneExtent } from '@gm/sdk/iso';
 import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type ScenePackAdapter } from '@ogm/contracts/browser';
 import type { MapPack, SceneDrawPiece } from './pack';
 import { ELEVATION_PIXELS_PER_UNIT } from './model-projection';

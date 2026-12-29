@@ -1,72 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { BRIDGE_MAX_BYTES, type ArenaPlacement, type GameManifest } from '@ogm/contracts/browser';
+import type { ArenaPlacement } from '@ogm/contracts/browser';
 import { FocusZone, useFocusable } from '../../lib/input';
 import { setPlayMode } from '../../lib/input/gamepad';
 import { pushToast } from '../../lib/notify/slice';
+import type { ArenaControls, ArenaListener, Enemy } from './arena-controls';
+import { keepLocked, tooLongForBridge } from './arena-layout';
 import { usePadReset } from './arena-pad-reset';
+import { forget, type PendingOperation } from './arena-pending';
 import { normalizeFramePoint, stepCursor } from './canvas';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import type { GameFrameController } from './frame';
+import { useTestValues } from './test-values';
 
-export type Enemy = NonNullable<NonNullable<GameManifest['editorPanels']>[number]['arena']>['enemies'][number];
+export type { ArenaControls, Enemy };
 
 const CLOSE_FAILED = 'Could not close the arena. Saving is paused. Use Retry arena close.';
 const RESET_TIMED_OUT = 'Arena reset timed out. Select Reset to try again.';
 const UPDATE_FAILED = 'Could not update the arena. Try again.';
 const ARENA_ACK_TIMEOUT_MS = 5_000;
-
-/** A reset or close the game has not answered yet. */
-type PendingOperation = {
-  phase: 'reset' | 'close';
-  session: number;
-  sequence: number;
-  timer?: ReturnType<typeof setTimeout>;
-  timedOut?: boolean;
-};
-
-/** Told of the layout after each change to it, with the one before; without one where the layout went back by itself. */
-type ArenaListener = (layout: ArenaPlacement[], before?: ArenaPlacement[]) => void;
-
-export type ArenaControls = {
-  active: boolean;
-  selected?: string;
-  layout: ArenaPlacement[];
-  playing: boolean;
-  pending: number;
-  available: boolean;
-  focusSuspended?: boolean;
-  recoveryRequired: boolean;
-  error?: string;
-  /** Show the arena, with what is placed in it. */
-  open(): void;
-  /** Pick what to place. An approved asset is placed under its subcategory, which `enemy` then names. */
-  select(enemy: Enemy, asset?: string): void;
-  /** Put the picked card down; the arena stays open. */
-  disarm(): void;
-  /** Change the layout as one step, opening the arena where it is closed. False where it cannot change now. */
-  edit(change: (layout: ArenaPlacement[]) => ArenaPlacement[]): boolean;
-  watch(listener: ArenaListener): () => void;
-  remove(id: string): void;
-  /** Move a placed thing or replace its data. The game takes the changed layout at once. */
-  update(id: string, change: Partial<Pick<ArenaPlacement, 'position' | 'data'>>): void;
-  /** Start the arena. With `orRun`, one with nothing in it closes instead, and the creator's own run goes on. */
-  play(orRun?: boolean): void;
-  /** Play this layout instead of the placed one, which is kept. Play repeats it until the placed one changes. */
-  test(layout: ArenaPlacement[]): void;
-  reset(): void;
-  /** Go back to editing. With `stay`, the placed things stand where they did; a tested card leaves the arena. */
-  stop(stay?: boolean): void;
-  close(cancelPending?: boolean): void;
-  /** Place the picked card, as one change to the layout: its new id, or nothing where the game has no spot for it. */
-  place(point: { x: number; y: number }): Promise<string | undefined>;
-};
-
-/** The bridge serializes the whole envelope; reserve both maximum identifier lengths. */
-function tooLongForBridge(layout: ArenaPlacement[]) {
-  const id = 'x'.repeat(64);
-  const payload = { phase: 'reset', layout, operationId: id };
-  return JSON.stringify({ v: 1, id, t: 'editor.arena', payload }).length > BRIDGE_MAX_BYTES;
-}
 
 const newThing = (
   { id, asset, data }: Enemy & { asset?: string },
@@ -131,6 +82,7 @@ export function useArena(
   /** The layout each sent change replaced, while the game can still refuse that change. */
   const replaced = useRef(new Map<string, ArenaPlacement[]>());
   const { tell, watch } = useLayoutNews();
+  const { tests, sent } = useTestValues(frame, session, () => current.current.active);
   const operationSequence = useRef(0);
   const recoverySequence = useRef(0);
   const operation = useRef<
@@ -147,6 +99,8 @@ export function useArena(
   current.current.playing = playing;
   current.current.frame = frame;
   current.current.recoveryRequired = recoveryRequired;
+  /** Nothing can be changed now. */
+  const isHeld = () => current.current.closePending || current.current.recoveryRequired;
   const updateClosePending = () => {
     const waiting = [...pendingOperations.current.values()].some((entry) => entry.phase === 'close' && !entry.timedOut);
     current.current.closePending = waiting;
@@ -178,8 +132,7 @@ export function useArena(
     current.current.closing = false;
     current.current.recoveryRequired = false;
     recoverySequence.current = 0;
-    for (const entry of pendingOperations.current.values()) if (entry.timer) clearTimeout(entry.timer);
-    pendingOperations.current.clear();
+    forget(pendingOperations.current);
     replaced.current.clear();
     setPending(0);
     setClosePending(false);
@@ -194,8 +147,7 @@ export function useArena(
       current.current.generation += 1;
       current.current.active = false;
       current.current.closing = false;
-      for (const entry of pendingOperations.current.values()) if (entry.timer) clearTimeout(entry.timer);
-      pendingOperations.current.clear();
+      forget(pendingOperations.current);
     };
   }, [session, frame]);
   useEffect(() => {
@@ -326,8 +278,7 @@ export function useArena(
         state.recoveryRequired = !recovered;
         recoverySequence.current = recovered ? 0 : ++operationSequence.current;
         if (recovered) {
-          for (const entry of pendingOperations.current.values()) if (entry.timer) clearTimeout(entry.timer);
-          pendingOperations.current.clear();
+          forget(pendingOperations.current);
           updateClosePending();
           operation.current = undefined;
         }
@@ -348,7 +299,10 @@ export function useArena(
   const send = (phase: 'edit' | 'play' | 'reset' | 'close', next: ArenaPlacement[]) => {
     const previous = operation.current;
     if (phase === 'edit') current.current.tested = undefined;
-    const id = current.current.frame?.editorArena?.({ phase, layout: structuredClone(next) });
+    const id = current.current.frame?.editorArena?.({
+      ...{ phase, layout: structuredClone(next) },
+      ...(phase === 'play' ? sent() : {}),
+    });
     if (id && phase === 'edit' && next !== current.current.layout) {
       replaced.current.set(id, current.current.layout);
       if (replaced.current.size > 64) replaced.current.delete(replaced.current.keys().next().value!);
@@ -428,7 +382,7 @@ export function useArena(
   /** Gets the arena on screen for editing; the change to its layout is the caller's to send. */
   const enter = () => {
     const state = current.current;
-    if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return false;
+    if (!available || !state.frame || state.playing || isHeld()) return false;
     state.closing = false;
     if (state.active) return true;
     state.arenaSession += 1;
@@ -440,13 +394,7 @@ export function useArena(
   };
   const edit: ArenaControls['edit'] = (change) => enter() && commit(change(current.current.layout));
   const resetArena = () => {
-    if (
-      !current.current.frame ||
-      current.current.pending > 0 ||
-      current.current.closePending ||
-      current.current.recoveryRequired
-    )
-      return;
+    if (!current.current.frame || current.current.pending > 0 || isHeld()) return;
     current.current.generation += 1;
     if (!current.current.recoveryRequired) setError(undefined);
     current.current.frame.setMode('edit');
@@ -455,17 +403,27 @@ export function useArena(
     setArenaPlaying(false);
     setPlaying(false);
   };
+  /** Another fight in place of the one that runs. It starts from edit mode only. */
+  const fight = (next: ArenaPlacement[], first?: 'reset') => {
+    const state = current.current;
+    if (!state.playing || !state.frame || state.pending || isHeld()) return;
+    state.frame.setMode('edit');
+    if (first) send(first, next);
+    send('play', next);
+    state.frame.setMode('play');
+  };
   resetRef.current = resetArena;
   usePadReset(playing && !menuOpen, resetRef);
   const controls: ArenaControls = {
     active,
     selected: selected?.id,
-    layout,
+    ...{ layout, played },
     playing,
     pending: pending + (closePending ? 1 : 0),
     available: available && !closePending,
     focusSuspended: menuOpen,
     recoveryRequired,
+    tests,
     error,
     open() {
       if (current.current.active || !enter()) return;
@@ -487,16 +445,10 @@ export function useArena(
     edit,
     watch,
     remove: (id) => void edit((layout) => layout.filter((entry) => entry.id !== id)),
-    update: (id, change) =>
-      void edit((layout) => layout.map((entry) => (entry.id === id ? { ...entry, ...change } : entry))),
     play(orRun) {
       const state = current.current;
-      if (!available || !state.frame || state.playing || state.pending || state.closePending || state.recoveryRequired)
-        return;
-      if (orRun && !played().length) {
-        controls.close();
-        return setPlaying(true);
-      }
+      if (!available || !state.frame || state.playing || state.pending || isHeld()) return;
+      if (orRun && !played().length) return controls.leave();
       state.generation += 1;
       setError(undefined);
       send('play', played());
@@ -512,6 +464,9 @@ export function useArena(
       controls.play();
     },
     reset: resetArena,
+    clear: () => (current.current.playing ? fight([]) : void edit(keepLocked)),
+    again: () => fight(played(), 'reset'),
+    leave: () => void [controls.close(), setPlaying(true)],
     stop: (stay) => (stay && playing && !current.current.tested ? resetArena() : controls.close()),
     close(cancelPending = false) {
       if (!current.current.active && !current.current.closing) return;
@@ -543,16 +498,7 @@ export function useArena(
       const enemy = state.selected;
       const activeFrame = state.frame;
       const generation = state.generation;
-      if (
-        !available ||
-        menuOpen ||
-        !enemy ||
-        !activeFrame ||
-        state.playing ||
-        state.closePending ||
-        state.recoveryRequired ||
-        state.layout.length >= 500
-      )
+      if (!available || menuOpen || !enemy || !activeFrame || state.playing || isHeld() || state.layout.length >= 500)
         return;
       current.current.pending += 1;
       setPending(current.current.pending);
@@ -564,8 +510,7 @@ export function useArena(
             current.current.frame !== activeFrame ||
             current.current.layout.length >= 500 ||
             current.current.playing ||
-            current.current.closePending ||
-            current.current.recoveryRequired
+            isHeld()
           )
             return;
           if (!position) {

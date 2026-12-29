@@ -203,7 +203,9 @@ it('keeps a remaining sibling actionable after the round is answered and Tasks r
   vi.useRealTimers();
   view.rerender(renderTasks([initial[1]!], []));
   await waitFor(() =>
-    expect(api).toHaveBeenCalledWith(`/games/${game}/review-rounds?includeGameplay=1&historyTicket=42`),
+    expect(api).toHaveBeenCalledWith(`/games/${game}/review-rounds?includeGameplay=1&historyTicket=42`, {
+      signal: expect.any(AbortSignal),
+    }),
   );
   await waitFor(() =>
     expect(screen.getByRole('button', { name: /^How is it\?/ }).querySelector('img')).toHaveAttribute(

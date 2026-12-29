@@ -44,8 +44,9 @@ export interface AppDeps {
     gamesOrigin: string;
     /** Studio: the games Worker, for the pictures and trailers of the games list. */
     gamesCdnOrigin?: string;
-    commitInternalUrl: string;
-    commitServiceToken: string;
+    // Both unset in the prod role, which reaches no commit service.
+    commitInternalUrl?: string;
+    commitServiceToken?: string;
     gameTemplateRef: string;
     // The main instance repository, parsed from OGM_INSTANCE_REPO.
     instanceRepo: { owner: string; name: string };
@@ -58,10 +59,16 @@ export interface AppDeps {
     assetsRoot?: string;
     // Off until #1505 ships private releases and their backfill: the game's tested main build is its playable build.
     artifactReleaseGate?: boolean;
+    /** Studio: the key that signs what the input check found (#4531), made on first use. */
+    inputCheckKeyFile?: string;
+    /** Prod: the public half of the studio's key; without it prod takes no version. */
+    inputCheckPublicKey?: string;
     gameReleaseCheck?: boolean;
     requireGameGrants?: boolean;
     instanceAudience?: 'public' | 'private';
     allowLegacyFrameAssets?: boolean;
+    /** Agents may sign in and act for a user (#4691); unset, their routes and credentials are refused. */
+    agentSignIn?: boolean;
     vapidKeyFile: string;
     assetWatchToken?: string;
     vapidSubject: string;
@@ -71,6 +78,8 @@ export interface AppDeps {
     gameConversationEnabled?: boolean;
     // Answered conversation turns one user may have in any 24 hours; unset is no cap.
     gameConversationDailyTurns?: number;
+    // The editor's chat may change a game's declared settings at once (#4480); unset, every request is work.
+    gameConversationChanges?: boolean;
     // An owner's chat proposal on main files its creator-edit ticket at once; off until the work seam (#3432) owns it.
     chatFilesEdits?: boolean;
     // The Executor's inbox file the aiur-off Executor thread appends handed-off messages to (#3431); unset writes none.
@@ -101,6 +110,8 @@ export interface AppDeps {
     reportBundleMaxBytes: number;
     blobPutMaxBytes: number;
   };
+  /** Tests that are not about the input check (#4531) put this in its place; main.ts never does. */
+  inputChecks?: { cleared(buildId: string): boolean };
   /** Override the review feed log destination for an isolated host. */
   reviewLogPath?: string;
   blobStore: BlobStore;

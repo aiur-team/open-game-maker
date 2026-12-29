@@ -66,6 +66,12 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const posted = (text: string) => ({
+  method: 'POST',
+  headers: { 'idempotency-key': expect.any(String) },
+  json: { text },
+});
+
 describe('BuildChatDock', () => {
   it('remounts chat state when switching jobs', async () => {
     const first = buildChatJob({ id: 'j_first' });
@@ -139,10 +145,7 @@ describe('BuildChatDock', () => {
       await Promise.resolve();
     });
     expect(screen.getByText('Hello from dock')).toBeInTheDocument();
-    expect(api).toHaveBeenCalledWith(`/jobs/${job.id}/chat`, {
-      method: 'POST',
-      json: { text: 'Hello from dock' },
-    });
+    expect(api).toHaveBeenCalledWith(`/jobs/${job.id}/chat`, posted('Hello from dock'));
     await act(async () => {
       resolvePost({ id: 'm_sent', job_id: job.id, at: '', actor: 'creator', kind: 'text', text: 'Hello from dock' });
       await pending;
@@ -170,12 +173,7 @@ describe('BuildChatDock', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['game-jobs', 'g_1'] });
 
     await send('And make it creak');
-    await waitFor(() =>
-      expect(api).toHaveBeenLastCalledWith('/jobs/j_new/chat', {
-        method: 'POST',
-        json: { text: 'And make it creak' },
-      }),
-    );
+    await waitFor(() => expect(api).toHaveBeenLastCalledWith('/jobs/j_new/chat', posted('And make it creak')));
   });
 
   it('identifies the main edit draft after opening a copy of the same game', async () => {

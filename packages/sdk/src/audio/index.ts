@@ -2,9 +2,11 @@ import type { Rng } from '../core/rng.js';
 import { createAudioGraph, type AudioBuses, type BusName, type MusicBusControls } from './context.js';
 import { MusicPlayer, type MusicOptions, type MusicStem } from './music.js';
 import { createNativeAudio, type OgmAudioNative } from './native.js';
+import { withSlots, type AudioSlot } from './now-playing.js';
 import { CueRenderer, type CueMetrics, type RenderOptions } from './render.js';
 import { AudioRelay, type AudioBridge } from './relay.js';
 import { SampleBank, SamplePlayer, type AudioHandle, type AudioLoader, type PlayOptions } from './samples.js';
+import { normalizeSettings } from './settings.js';
 import { SongPlayer, type SongHandle, type SongOptions, type ToneLoader } from './song.js';
 import { trailerCapture, trailerTime } from './trailer.js';
 import { captureMusicBus } from './trailer-bus.js';
@@ -28,6 +30,7 @@ export type {
   AudioBuses,
   AudioHandle,
   AudioLoader,
+  AudioSlot,
   AudioStatus,
   BusName,
   CueMetrics,
@@ -89,7 +92,7 @@ type OfflineAudioWindow = Window & {
 
 export function createAudio(options: CreateAudioOptions): GmAudio {
   const native = (globalThis as { ogm?: { audio?: OgmAudioNative } }).ogm?.audio;
-  if (native) return createNativeAudio(options, native);
+  if (native) return withSlots(createNativeAudio(options, native));
   const win = options.win ?? globalThis.window;
   if (!win) throw new Error('createAudio requires a browser Window');
   const graph = createAudioGraph(win, options.AudioContextCtor);
@@ -236,7 +239,7 @@ export function createAudio(options: CreateAudioOptions): GmAudio {
     onStatus: (callback) => unlock.onStatus(callback),
     play,
     preload: async (ids) => {
-      await Promise.all([...new Set(ids)].map((id) => bank.load(id)));
+      await Promise.all([...new Set(ids)].map((id) => bank.loadMusic(id)));
     },
     playOneOf: (ids, playOptions = {}) => {
       const choices = [...new Set(ids)];
@@ -416,13 +419,5 @@ export function createAudio(options: CreateAudioOptions): GmAudio {
     voice: graph.buses.voice,
     status: () => unlock.status(),
   });
-  return audio;
-}
-
-function normalizeSettings(settings: AudioSettings): AudioSettings {
-  return {
-    mute: settings.mute,
-    volume: Math.max(0, Math.min(1, settings.volume)),
-    musicVolume: Math.max(0, Math.min(1, settings.musicVolume ?? settings.volume)),
-  };
+  return withSlots(audio);
 }

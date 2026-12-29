@@ -2,6 +2,7 @@ import type { AgreedScope, ScopeChoices } from '@ogm/contracts';
 
 import { api } from '../../lib/api/client';
 import { subscribeChat, type StreamedChatMessage } from '../build-chat/stream';
+import { postChatText } from '../build-chat/useBuildChatMessages';
 
 export type ScopeSessionResponse = {
   sessionId: string;
@@ -30,11 +31,7 @@ export const scopeTransport: ScopeTransport = {
   getSession: (gameId, sessionId) => api(`/game-drafts/${encodeURIComponent(sessionId)}`),
   abandonSession: (_gameId, sessionId) =>
     api(`/game-drafts/${encodeURIComponent(sessionId)}/abandon`, { method: 'POST' }).then(() => undefined),
-  postText: (jobId, text, attachments) =>
-    api(`/jobs/${encodeURIComponent(jobId)}/chat`, {
-      method: 'POST',
-      json: { ...(text ? { text } : {}), ...(attachments ? { attachments } : {}) },
-    }),
+  postText: postChatText,
   // A page reads its whole conversation from the start, so even the initial greeting is new to it.
   subscribe: (jobId, onMessage) => subscribeChat(jobId, 0, (message) => onMessage(message, true)),
 };

@@ -10,6 +10,15 @@ export function shortCoreSha(sha: string): string {
 }
 
 /**
+ * The identifier a version carries for a commit: its sha12, with a `g` in front when that would be a number with a
+ * leading zero. Such a version is not semantic, and pnpm drops the zeros when it writes the lockfile.
+ */
+export function coreIdentifier(sha: string): string {
+  const short = shortCoreSha(sha);
+  return /^0\d{11}$/.test(short) ? `g${short}` : short;
+}
+
+/**
  * An immutable version per pinned core commit: `<package version>-core.<sha12>`.
  *
  * The commit is in the version, so the same commit can only ever produce the same version, and a new
@@ -17,13 +26,13 @@ export function shortCoreSha(sha: string): string {
  * already carries a prerelease keeps it and gains a `.core.<sha12>` identifier.
  */
 export function coreVersion(manifestVersion: string, sha: string): string {
-  const short = shortCoreSha(sha);
+  const id = coreIdentifier(sha);
   if (!BASE.test(manifestVersion)) {
     throw new ReleaseError(`manifest version ${manifestVersion} is not a semantic version`);
   }
   const withoutBuild = manifestVersion.split('+')[0] ?? manifestVersion;
-  if (withoutBuild.includes('-')) return `${withoutBuild}.core.${short}`;
-  return `${withoutBuild}-core.${short}`;
+  if (withoutBuild.includes('-')) return `${withoutBuild}.core.${id}`;
+  return `${withoutBuild}-core.${id}`;
 }
 
 export type CorePin = { readonly sha: string };

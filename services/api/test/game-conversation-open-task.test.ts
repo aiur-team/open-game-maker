@@ -1,9 +1,10 @@
-import { createWorkEventLog } from '@ogm/builder';
+import { createWorkEventLog, withJobDispatchLock } from '@ogm/builder';
 import type { JobState, WorkRunner } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import sharp from 'sharp';
 import { expect, it, vi } from 'vitest';
 
+import { setAllowedRole } from '../src/auth/allow-list.js';
 import { createChatJobDirectory } from '../src/build-chat/job-directory.js';
 import { listSince } from '../src/build-chat/store.js';
 import type { GameConversationAdapter } from '../src/game-conversation/adapter.js';
@@ -202,6 +203,23 @@ it('drops a task that is not filed yet when its owner says never mind, twice if 
   expect(runner.cancel).not.toHaveBeenCalled();
 });
 
+it('closes the ticket of a task that was being filed when its owner said stop', async () => {
+  const answer = vi.fn().mockResolvedValue({ reply: 'Stopping it.', stop: true });
+  const { deps, runner, send, chat, jobs } = await setup(answer, 'admitted');
+  const filed = Promise.withResolvers<void>();
+  const filing = withJobDispatchLock(job, () => filed.promise);
+  await send('Stop this, please.');
+  await vi.waitFor(() => expect(answer).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  createWorkEventLog(deps.db).record(ticket, 'ticket.queued', { key: 'intake-42' });
+  deps.db.update(schema.jobs).set({ state: 'filed', aiurRepo: ticket.repo, aiurIssueNumber: ticket.issue }).run();
+  filed.resolve();
+  await filing;
+  await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', 'Stopping it.']));
+  expect(runner.cancel).toHaveBeenCalledExactlyOnceWith(ticket, expect.any(String), `cancel-${job}`);
+  expect(jobs()).toEqual([{ state: 'cancelled' }]);
+});
+
 // A plan's own ticket may already be on GitHub without its job saying so: dropping the job would leave it for an agent.
 it.each(['parked', 'planned'] as const)(
   'never says it stopped a %s task, which the chat cannot stop',
@@ -254,9 +272,10 @@ it.each([
   expect(said('creator')).toHaveLength(20);
 });
 
-it('leaves a message from anyone but the owner to the worker', async () => {
+it('leaves a message from anyone but the owner or an administrator to the worker', async () => {
   const answer = vi.fn().mockResolvedValue({ reply: 'Hello!' });
-  const { send, chat } = await setup(answer);
+  const { deps, send, chat } = await setup(answer);
+  setAllowedRole(deps.db, 'admin@example.test', 'maker');
   expect(await send(question, ids.admin)).not.toHaveProperty('answering');
   expect(chat()).toEqual([['creator', question]]);
   expect(answer).not.toHaveBeenCalled();
@@ -279,7 +298,8 @@ it('answers after a restart what the previous process left without a reply', asy
   const { deps, chat } = await setup(answer);
   const thread = { gameId: ids.game, userId: ids.creator, scope: `task:${job}` };
   beginTurn(deps.db, thread, 'm_asked-before-the-restart', question);
-  // Whoever owned the game before gets nothing more from it.
+  // Whoever was an administrator, or owned the game before, gets nothing more from it.
+  setAllowedRole(deps.db, 'admin@example.test', 'maker');
   beginTurn(deps.db, { ...thread, userId: ids.admin }, 'm_asked-by-a-former-owner', question);
   deps.db
     .update(schema.gameConversationTurns)

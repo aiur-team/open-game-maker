@@ -14,7 +14,7 @@ build with it. A stage that is only judged against the stage before it can never
 
 | # | Stage | What's made | Review (a Command in the deck, media on every option) | Roles |
 |---|---|---|---|---|
-| 1 | **Concepts** | Image, audio and art concepts: looks, characters, music, sound effects, voices (`gm-image-mock`, `gm-audio`, `gm-voiceover`) | Pick or reject per concept: about ten options with images or audio | role:game-design, role:audio |
+| 1 | **Concepts** | Image, audio and art concepts: looks, characters, music, sound effects, voices (`gm-image-mock`, `gm-audio`, `gm-voiceover`) | Pick or reject per concept: images or audio on every option (how many: gm-design-review) | role:game-design, role:audio |
 | 2 | **Dioramas** | Each picked image rebuilt as a diorama from real pack assets in the game's engine and camera; stills beside the concept, plus a feasibility list of what the kit can't match | "Keep this diorama, or change one of these?" (diorama beside concept) | role:3d, role:assets |
 | 3 | **Rendered gameplay clips** | The approved diorama animated into short scripted gameplay videos (a few seconds each: a move, a clear, a chain, a round end) through the real renderer, with the picked audio | Pick per clip (phone-ready MP4) | role:visual |
 | 4 | **Video to real gameplay** | The approved clips implemented as playable slices that look and sound like the clips; the video-to-game study and compare scripts make the side-by-side | Play-then-vote cards beside the approved clip (`gm decide --playable`) | role:gameplay, role:qa |
@@ -115,8 +115,8 @@ What each `phase:prototype` round delivers is in `gm-design-prototype`; each bui
 
 ## Tickets
 
-- File **one ticket per feature**, with `game:<slug>` and every applicable `role:*` from the table. Start it at
-  `phase:mock` / `model:low`; approval advances the same ticket through prototype / medium, build / xhigh and
+- File **one ticket per feature**, with `game:<slug>`, its `area:<name>` and the `role:*` hints of the table. Start
+  it at `phase:mock` / `model:low`; approval advances the same ticket through prototype / medium, build / xhigh and
   polish / high. Rejection stays on the current rung. Never file Review, Continue or Verify follow-ups.
 - Plan the evidence for all five activities in `games/<name>/design/ladder.md`; use the same ticket in every row for
   a feature. Research later activities when their inputs exist. Skeleton work provides scenarios and evidence folders.

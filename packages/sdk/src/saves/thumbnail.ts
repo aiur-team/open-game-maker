@@ -1,9 +1,17 @@
 import { REPORT_CAPTURE_MAX_DIMENSION } from '@ogm/contracts/bridge';
 
+import { filterMargin, filterReach, isFiltered, paintMargin, paintScale } from './filter-margin.js';
+import { frameSides, inFlowBounds, keepsProportions, staysUpright } from './page-parts.js';
+import { hasAmbiguousAncestor } from './stack-order.js';
 import { composeReportFrame, type Bounds, type ReportFramePlan } from './report-frame-worker.js';
 
+/** Stands for a canvas whose pixels a transform moves: its area is known, so it can be masked instead of drawn. */
+const MOVED = -2;
+
+/** The opacity an element is seen with, 0 for a hidden one, below 0 for one the picture cannot reproduce. */
 function visibleOpacity(element: Element, allowClipped = false): number {
   let opacity = 1;
+  let moved = false;
   for (let node: Element | null = element; node; node = node.parentElement) {
     const style = getComputedStyle(node);
     if (
@@ -39,7 +47,7 @@ function visibleOpacity(element: Element, allowClipped = false): number {
     )
       return -1;
     if (!allowClipped && node instanceof HTMLCanvasElement) {
-      if (style.objectFit && style.objectFit !== 'fill') return -1;
+      if (style.objectFit && style.objectFit !== 'fill' && !keepsProportions(node, style)) return -1;
       if (style.backgroundImage && style.backgroundImage !== 'none') return -1;
       const background = style.backgroundColor;
       const solidBackground = background && background !== 'transparent' && background !== 'rgba(0, 0, 0, 0)';
@@ -66,9 +74,10 @@ function visibleOpacity(element: Element, allowClipped = false): number {
     // Transforms and non-rectangular clips cannot be reproduced safely here.
     if (
       !allowClipped &&
-      [style.transform, style.scale, style.rotate, style.translate].some((value) => value && value !== 'none')
+      [style.transform, style.scale, style.rotate, style.translate].some((value) => value && value !== 'none') &&
+      !(node === element && staysUpright(style))
     )
-      return -1;
+      moved = true;
     if (
       !allowClipped &&
       ((style.clipPath && style.clipPath !== 'none') ||
@@ -85,7 +94,7 @@ function visibleOpacity(element: Element, allowClipped = false): number {
       return -1;
     opacity *= Number(style.opacity || 1);
   }
-  return opacity;
+  return moved ? MOVED : opacity;
 }
 
 type StackEntry = { element: HTMLElement; z: number; phase: number };
@@ -158,36 +167,6 @@ function visibleBounds(element: HTMLElement, rect: DOMRect): Bounds {
   return bounds;
 }
 
-/** Bound the scale of painted effects through each ancestor transform. */
-function paintScale(node: Element): number | undefined {
-  let scale = 1;
-  for (let parent: Element | null = node; parent; parent = parent.parentElement) {
-    const style = getComputedStyle(parent);
-    if (style.transform && style.transform !== 'none') {
-      try {
-        const matrix = new DOMMatrixReadOnly(style.transform);
-        if (!matrix.is2D) return undefined;
-        scale *= Math.max(1, Math.abs(matrix.a) + Math.abs(matrix.c), Math.abs(matrix.b) + Math.abs(matrix.d));
-      } catch {
-        return undefined;
-      }
-    }
-    if (style.scale && style.scale !== 'none') {
-      const factors = style.scale.split(/\s+/u).map(Number);
-      if (factors.some((factor) => !Number.isFinite(factor))) return undefined;
-      scale *= Math.max(1, ...factors.map(Math.abs));
-    }
-    if (style.rotate && style.rotate !== 'none') scale *= 2;
-    const zoom = style.getPropertyValue('zoom');
-    if (zoom && zoom !== 'normal') {
-      const factor = Number(zoom);
-      if (!Number.isFinite(factor)) return undefined;
-      scale *= Math.max(1, factor);
-    }
-  }
-  return Number.isFinite(scale) ? scale : undefined;
-}
-
 /** Bound simple absolute pseudo-elements; decline layouts whose painted area is unknown. */
 function pseudoCovers(): Bounds[] | undefined {
   const covers: Bounds[] = [];
@@ -199,7 +178,8 @@ function pseudoCovers(): Bounds[] | undefined {
       return undefined;
     if ((owner.borderImageOutset || '').split(/\s+/u).some((value) => Number.parseFloat(value) > 0)) return undefined;
     if (node instanceof SVGSVGElement && !/^(hidden|clip)$/u.test(owner.overflow)) return undefined;
-    if (owner.filter && owner.filter !== 'none') return undefined;
+    const glow = filterMargin(node);
+    if (glow === undefined) return undefined;
     for (const pseudo of ['::before', '::after']) {
       const style = getComputedStyle(node, pseudo);
       if (
@@ -211,22 +191,17 @@ function pseudoCovers(): Bounds[] | undefined {
         Number(style.opacity || 1) === 0
       )
         continue;
+      const inFlow = inFlowBounds(node, style);
       if (
-        style.position !== 'absolute' ||
-        owner.position === 'static' ||
-        !owner.position ||
+        (!inFlow && (style.position !== 'absolute' || owner.position === 'static' || !owner.position)) ||
         [style.transform, style.scale, style.rotate, style.translate].some((value) => value && value !== 'none')
       )
         return undefined;
       const scale = paintScale(node);
-      if (scale === undefined) return undefined;
+      const ownGlow = filterReach(style.filter);
+      if (scale === undefined || ownGlow === undefined) return undefined;
       const values = [
-        style.left,
-        style.top,
-        style.right,
-        style.bottom,
-        style.width,
-        style.height,
+        ...(inFlow ? [] : [style.left, style.top, style.right, style.bottom, style.width, style.height]),
         style.marginLeft,
         style.marginRight,
         style.marginTop,
@@ -234,9 +209,13 @@ function pseudoCovers(): Bounds[] | undefined {
       ];
       if (values.some((value) => value && value !== 'auto' && !/^-?\d+(?:\.\d+)?px$/u.test(value))) return undefined;
       const margin =
+        glow +
         scale *
-        (2 + paintMargin(style) + values.reduce((sum, value) => sum + Math.abs(Number.parseFloat(value) || 0), 0));
-      const rect = node.getBoundingClientRect();
+          (2 +
+            ownGlow +
+            paintMargin(style) +
+            values.reduce((sum, value) => sum + Math.abs(Number.parseFloat(value) || 0), 0));
+      const rect = inFlow ?? node.getBoundingClientRect();
       covers.push({
         left: rect.left - margin,
         top: rect.top - margin,
@@ -248,35 +227,6 @@ function pseudoCovers(): Bounds[] | undefined {
   return covers;
 }
 
-/** Bound CSS shadow offsets, spread and blur conservatively on every side.
- * A blur radius B is a Gaussian with sigma B/2, invisible past 3 sigma (1.5B); 2B leaves headroom.
- * A translucent shadow hides nothing under it, so only opaque shadows widen the mask. */
-function paintMargin(style: CSSStyleDeclaration): number {
-  let margin =
-    style.outlineStyle && style.outlineStyle !== 'none'
-      ? Math.max(0, Number.parseFloat(style.outlineWidth) || 0) +
-        Math.max(0, Number.parseFloat(style.outlineOffset) || 0)
-      : 0;
-  for (const shadows of [style.boxShadow, style.textShadow]) {
-    for (const shadow of shadows.split(/,(?![^()]*\))/u)) {
-      if (shadowAlpha(shadow) < 1) continue;
-      const lengths = Array.from(shadow.matchAll(/(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)px/giu), (match) =>
-        Math.abs(Number(match[1])),
-      );
-      margin = Math.max(margin, (lengths[0] ?? 0) + (lengths[1] ?? 0) + 2 * (lengths[2] ?? 0) + (lengths[3] ?? 0));
-    }
-  }
-  return margin;
-}
-
-/** Read a computed shadow's color alpha: rgba(r, g, b, a), color(... / a) or transparent. */
-function shadowAlpha(shadow: string): number {
-  if (/\btransparent\b/u.test(shadow)) return 0;
-  const alpha = /^\s*(?:rgba\((?:[^,()]+,){3}|[a-z-]+\([^()]*\/)\s*(\d*\.?\d+(?:e[+-]?\d+)?)(%?)\s*\)/iu.exec(shadow);
-  if (!alpha) return 1;
-  return Number(alpha[1]) / (alpha[2] ? 100 : 1);
-}
-
 /** Cover DOM-painted regions conservatively; DOM content cannot be flattened into the canvas. */
 function domCovers(canvases: HTMLCanvasElement[]): Bounds[] | undefined {
   const covers: Bounds[] = [];
@@ -286,8 +236,9 @@ function domCovers(canvases: HTMLCanvasElement[]): Bounds[] | undefined {
     const style = getComputedStyle(node);
     const effectMargin = paintMargin(style);
     const scale = effectMargin > 0 ? paintScale(node) : 1;
-    if (scale === undefined) return undefined;
-    const margin = effectMargin * scale;
+    const glow = filterMargin(node);
+    if (scale === undefined || glow === undefined) return undefined;
+    const margin = effectMargin * scale + glow;
     if (canvases.some((canvas) => node.contains(canvas) || canvas.contains(node)) && margin === 0) continue;
     const text = Array.from(node.childNodes).some(
       (child) => child.nodeType === Node.TEXT_NODE && child.textContent?.trim(),
@@ -322,7 +273,9 @@ function domCovers(canvases: HTMLCanvasElement[]): Bounds[] | undefined {
         });
       }
     }
-    if (painted || margin > 0) {
+    const sides = painted && !text ? frameSides(node, style, margin) : undefined;
+    if (sides) covers.push(...sides);
+    else if (painted || effectMargin > 0) {
       const rect = node.getBoundingClientRect();
       covers.push({
         left: rect.left - margin,
@@ -333,16 +286,6 @@ function domCovers(canvases: HTMLCanvasElement[]): Bounds[] | undefined {
     }
   }
   return covers;
-}
-
-function hasAmbiguousAncestor(canvas: HTMLCanvasElement): boolean {
-  for (let node = canvas.parentElement; node; node = node.parentElement) {
-    const style = getComputedStyle(node);
-    if (/^(relative|absolute)$/u.test(style.position) && (!style.zIndex || style.zIndex === 'auto')) return true;
-    const parentDisplay = node.parentElement ? getComputedStyle(node.parentElement).display : '';
-    if (/^(inline-)?(flex|grid)$/u.test(parentDisplay) && (!style.zIndex || style.zIndex === 'auto')) return true;
-  }
-  return false;
 }
 
 /** Capture visible canvas layers, keeping unreadable or transparent overlays from hiding the game. */
@@ -389,7 +332,22 @@ function collectCanvasPlan() {
     bounds: visibleBounds(canvas, canvas.getBoundingClientRect()),
   }));
   // An unsupported foreground canvas could obscure pixels in a lower layer.
-  if (candidates.some(({ opacity }) => opacity < 0)) return undefined;
+  // A filter changes how a canvas looks, and can hide it, which its bitmap does not show.
+  if (candidates.some(({ canvas, opacity }) => opacity === -1 || (opacity > 0 && isFiltered(canvas)))) return undefined;
+  const movedMasks: Bounds[] = [];
+  for (const { canvas, rect, opacity } of candidates) {
+    if (opacity !== MOVED) continue;
+    const glow = filterMargin(canvas);
+    const scale = paintScale(canvas);
+    if (glow === undefined || scale === undefined) return undefined;
+    const margin = glow + scale * paintMargin(getComputedStyle(canvas));
+    movedMasks.push({
+      left: rect.left - margin,
+      top: rect.top - margin,
+      right: rect.right + margin,
+      bottom: rect.bottom + margin,
+    });
+  }
   const layers = candidates
     .filter(
       ({ canvas, rect, bounds, opacity }) =>
@@ -417,7 +375,7 @@ function collectCanvasPlan() {
   const height = Math.max(...layers.map(({ bounds }) => bounds.bottom)) - top;
   const domMasks = domCovers(layers.map(({ canvas }) => canvas));
   if (!domMasks) return undefined;
-  return { layers, left, top, width, height, covers: [...pseudoMasks, ...domMasks] };
+  return { layers, left, top, width, height, covers: [...pseudoMasks, ...movedMasks, ...domMasks] };
 }
 
 /** Snapshot the game before compositing clears non-preserved WebGL buffers. */

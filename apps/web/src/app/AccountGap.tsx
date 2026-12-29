@@ -34,7 +34,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
 }
 
 /** Whether a question has been open for so long that the screen has to say something. */
-function useSilence(open: boolean): boolean {
+export function useSilence(open: boolean): boolean {
   const [long, setLong] = useState(false);
   useEffect(() => {
     if (!open) return;

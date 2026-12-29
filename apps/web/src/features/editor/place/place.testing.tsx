@@ -131,12 +131,15 @@ export function openEditor({
   project = vi.fn(async (): Promise<[number, number, number] | null> => [2, 0, 3]),
   validatePlacement = vi.fn(async () => ({ ok: true as const })),
   scene,
+  holds,
   slots = { assets: AssetCards, layers: [PlaceLayer] },
   ...props
 }: Parameters<typeof renderEditor>[0] & {
   project?: (x: number, y: number, prefab?: string) => Promise<[number, number, number] | null>;
   validatePlacement?: GameFrameController['validatePlacement'];
   scene?: string;
+  /** What a build that draws held things answers with; without it the game is an older one. */
+  holds?: Pick<GameFrameController, 'holdThing' | 'releaseThing'>;
 } = {}) {
   usePlacing.setState({}, true);
   const stage = document.createElement('div');
@@ -148,6 +151,7 @@ export function openEditor({
   let applied: (result: { phase: 'close'; operationId: string }) => void = () => {};
   let sent = 0;
   const frame = {
+    state: () => ({}),
     editorArena: vi.fn<(update: ArenaUpdate) => string>(() => `arena-${++sent}`),
     onArenaError: (callback: typeof refuse) => ((refuse = callback), () => {}),
     onArenaApplied: (callback: typeof applied) => ((applied = callback), () => {}),
@@ -155,6 +159,7 @@ export function openEditor({
     select: vi.fn(),
     project,
     validatePlacement,
+    ...(holds ? { drawsHeld: () => true, ...holds } : {}),
   };
   const controller = frame as unknown as GameFrameController;
   // The shell's own helper makes its props; the arena is a hook, so it lives in the tree around the shell.

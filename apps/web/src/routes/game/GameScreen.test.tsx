@@ -10,6 +10,7 @@ import {
   searchHistory,
   renderGame,
   readyPlayFrame,
+  press,
   mockPublishedBuild,
   mockAchievementWrites,
   GameMenuProbe,
@@ -434,13 +435,13 @@ describe('GameScreen', () => {
     expect(recordPlay).not.toHaveBeenCalled();
   });
 
-  it('keeps play-only users out of edit mode and disables edit actions', async () => {
+  it('keeps play-only users out of edit mode', async () => {
     editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', canEdit: false });
     renderGame('/g/game?mode=edit');
     await readyPlayFrame();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('button', { name: 'Leave game' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ask for a change' })).toBeDisabled();
     expect(host.controller.setMode).not.toHaveBeenCalledWith('edit');
   });
   it('plays the published build and ignores a draft link for a player', async () => {
@@ -1480,9 +1481,10 @@ describe('GameScreen', () => {
     renderGame('/g/game?build=build&snapshot=snap_3');
     await readyPlayFrame();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
 
+    expect(screen.getByRole('button', { name: 'Controls' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Invite' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Versions' })).toBeVisible();
   });
 
   it.each([
@@ -1783,8 +1785,7 @@ describe('GameScreen', () => {
         await waitFor(() =>
           expect(role === 'player' ? editorApi.getBuildDesign : editorApi.getDesignSnapshot).toHaveBeenCalled(),
         );
-        fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-        fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+        press('Menu', 'More', 'Share this moment');
         await waitFor(() =>
           expect(editorApi.createPlaySnapshot).toHaveBeenCalledWith(
             'game',
@@ -1824,8 +1825,7 @@ describe('GameScreen', () => {
       });
       await waitFor(() => expect(issued).toBe(2));
       expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
-      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+      press('Menu', 'More', 'Share this moment');
       await waitFor(() =>
         expect(editorApi.createPlaySnapshot).toHaveBeenCalledWith(
           'game',
@@ -1856,8 +1856,7 @@ describe('GameScreen', () => {
     try {
       renderGame('/g/game');
       await readyPlayFrame();
-      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+      press('Menu', 'More', 'Share this moment');
       await waitFor(() => expect(captureSave).toHaveBeenCalled());
       designVersion += 1;
       await act(async () => {
@@ -1886,8 +1885,7 @@ describe('GameScreen', () => {
     try {
       renderGame('/g/game?build=build&snapshot=snap_old');
       await readyPlayFrame();
-      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+      press('Menu', 'More', 'Share this moment');
       await waitFor(() =>
         expect(editorApi.createPlaySnapshot).toHaveBeenCalledWith(
           'game',
@@ -1944,26 +1942,6 @@ describe('GameScreen', () => {
       host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
         bridgeState: 'ready',
         dropped: 0,
-        hd2d: {
-          doc: {
-            version: 1,
-            lighting: {
-              ambient: { color: '#ffffff', intensity: 1 },
-              shafts: {
-                direction: 1.1,
-                color: '#ffd77a',
-                intensity: 0.4,
-                count: 5,
-                cycle: 8,
-                chance: 0.8,
-                when: { weather: ['clear'] },
-              },
-            },
-            focus: { mode: 'depthBands', target: 'player', smoothing: 0.15, strength: 0.6, range: 0.25 },
-            atmosphere: {},
-            particles: { emitters: [], wind: { direction: [1, 0, 0], strength: 1, seed: 1 } },
-          },
-        },
         manifest: {
           id: 'cellar',
           sdk: '^1',
@@ -1981,10 +1959,7 @@ describe('GameScreen', () => {
         },
       });
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Lighting' }));
-    const lightingDraft = screen.getByRole('slider', { name: 'Brightness' });
-    fireEvent.change(lightingDraft, { target: { value: '0.6' } });
-    const mapDraft = screen.getByRole('textbox', { name: 'Map draft' });
+    const mapDraft = await screen.findByRole('textbox', { name: 'Map draft' });
     fireEvent.change(mapDraft, { target: { value: 'unsaved map' } });
     const editorBar = document.querySelector<HTMLElement>('[data-focus-zone="editor-bar"]')!;
     fireEvent.click(within(editorBar).getByRole('button', { name: /^Play$/ }));
@@ -1998,13 +1973,11 @@ describe('GameScreen', () => {
     expect(document.querySelector('[data-game-underlay]')).toHaveAttribute('inert');
     expect(editorUnderlay).not.toBeVisible();
     expect(document.querySelector('.game-screen.is-editing')).not.toBeNull();
-    expect(lightingDraft).toHaveValue('0.6');
     expect(mapDraft).toHaveValue('unsaved map');
     expect(host.controller.setMode).toHaveBeenLastCalledWith('edit');
     expect(host.controller.pause).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Return to editor' }));
     expect(editorUnderlay).toBeVisible();
-    expect(screen.getByRole('slider', { name: 'Brightness' })).toHaveValue('0.6');
     expect(screen.getByRole('textbox', { name: 'Map draft' })).toHaveValue('unsaved map');
     expect(host.controller.setMode).toHaveBeenLastCalledWith('play');
     expect(host.controller.resume).toHaveBeenCalled();
@@ -2021,14 +1994,8 @@ describe('GameScreen', () => {
     await waitFor(() => expect(container.querySelector('.game-screen.is-playing')).toBeInTheDocument());
     await readyPlayFrame();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(screen.getAllByRole('button', { name: 'Leave game' })[0]).toBeVisible();
-    if (capability === 'player') {
-      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Ask for a change' })).toBeNull();
-    } else {
-      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-      expect(screen.getByRole('button', { name: 'Ask for a change' })).toBeDisabled();
-    }
+    expect(screen.getByRole('button', { name: 'Leave game' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(container.querySelector('.edit-workspace-chat')).toBeNull();
   });
 
@@ -2216,7 +2183,7 @@ describe('GameScreen', () => {
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
     expect(container.querySelector('.game-screen.is-playing')).toBeVisible();
     expect(container.querySelector('.play-bar')).not.toBeInTheDocument();
-    expect(screen.getByText('Goblin Cellar').closest('.game-loading-cover')).toBeInTheDocument();
+    expect(screen.getByText('Goblin Cellar').closest('.game-loading-logo-area')).toBeInTheDocument();
     expect(screen.queryByText('Draft')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Leave game' })).not.toBeInTheDocument();
 
@@ -2224,7 +2191,7 @@ describe('GameScreen', () => {
 
     expect(screen.getByRole('button', { name: 'Leave game' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Ask for a change' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     expect(screen.getByRole('button', { name: 'Invite' })).toBeVisible();
     await waitFor(() =>
       expect(host.mountGameFrame).toHaveBeenCalledWith(
@@ -2256,7 +2223,7 @@ describe('GameScreen', () => {
   });
 
   it('asks for a change in the build chat for this game and branch', async () => {
-    renderGame();
+    renderGame('/g/game?mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ask for a change' }));
@@ -2274,7 +2241,7 @@ describe('GameScreen', () => {
       { id: 'b_main', name: 'main' },
       { id: 'b_side', name: 'side' },
     ];
-    renderGame('/g/game?v=b_main');
+    renderGame('/g/game?v=b_main&mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
 
@@ -2645,7 +2612,7 @@ describe('GameScreen', () => {
     );
   });
 
-  it.each(['ready-timeout', 'first-frame-stalled'])(
+  it.each(['ready-timeout', 'first-frame-stalled', 'load-no-progress'])(
     'reloads a frame after %s once before showing Try again',
     async (code) => {
       // On a busy host the entry module can outlast the ready timeout once; Kevin saw Try again before the title.
@@ -2907,7 +2874,7 @@ describe('GameScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
     await waitFor(() => expect(host.controller.resume).toHaveBeenCalledOnce());
     expect(host.controller.menuResume).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('group', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Paused' })).not.toBeInTheDocument();
     focus.mockRestore();
   });
 
@@ -3080,7 +3047,7 @@ describe('GameScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
 
-    expect(screen.getByRole('group', { name: 'Menu' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Game menu' })).toBeVisible();
     expect(host.controller.pause).not.toHaveBeenCalled();
   });
 
@@ -3224,11 +3191,6 @@ describe('GameScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
-    const ask = screen.getByRole('button', { name: 'Ask for a change' });
-    expect(ask).toBeDisabled();
-    fireEvent.click(ask);
-
-    expect(useDock.getState().draft).toBeUndefined();
   }, 10_000);
 
   it('drives watcher revisions and modes through the fake room hook', async () => {
@@ -3345,6 +3307,8 @@ describe('GameScreen', () => {
 
   it.each(['main', 'b_side'])('editor actions on %s', { timeout: 15000 }, async (branch) => {
     branchList.value = [{ id: 'b_side', name: 'side' }];
+    const doc = { schemaVersion: 1, globals: { 'hero.speed': 1 }, entities: {} };
+    editorApi.getEditorBaseline.mockResolvedValue({ rev: 4, buildId: 'build', doc, overrides: [], released: true });
     host.mountGameFrame.mockImplementationOnce(() => host.controller);
     editorApi.getDesignSnapshot.mockResolvedValue({
       rev: 4,
@@ -3412,23 +3376,12 @@ describe('GameScreen', () => {
     const after = modeOrders.findIndex((order) => order > actionOrder);
     expect(modeCalls[before]).toEqual(['edit']);
     expect(modeCalls[after]).toEqual(['play']);
-    const save = screen.getByRole('button', { name: 'Save as default' });
     if (branch === 'main') {
-      fireEvent.click(save);
-      await waitFor(() =>
-        expect(fallbackAdmission.admitJob).toHaveBeenCalledWith(
-          expect.objectContaining({
-            branchId: 'main',
-            plan: expect.objectContaining({ summary: expect.stringContaining('hero.speed') }),
-          }),
-        ),
-      );
-    } else {
-      expect(save).toBeDisabled();
-      expect(save).toHaveAccessibleDescription('Agent edits are only available on the main version.');
-      fireEvent.click(save);
-      expect(fallbackAdmission.admitJob).not.toHaveBeenCalled();
-    }
+      fireEvent.click(screen.getByRole('button', { name: 'Save as default' }));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    } else expect(screen.queryByRole('button', { name: 'Save as default' })).toBeNull();
+    // It used to ask a coding agent.
+    expect(fallbackAdmission.admitJob).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
     await waitFor(() =>
       expect(editorApi.postTransaction).toHaveBeenCalledWith(

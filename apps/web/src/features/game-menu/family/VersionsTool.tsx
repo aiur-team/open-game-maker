@@ -5,18 +5,20 @@ import { Link, useNavigate } from 'react-router';
 import type { Release } from '@ogm/contracts/browser';
 
 import {
+  GlassButton,
   GlassMenuItem,
   GlassPlayButton,
   GlassRow,
   GlassSegmented,
-  GlassStatus,
   GlassUserList,
 } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
+import { hasOwnerRights } from '../../../routes/admin/guard';
 import { PublishDialog } from '../../../routes/game/releases/PublishDialog';
 import { useReleases } from '../../../routes/game/releases/api';
+import { playersProblem, playersStatus } from '../../../routes/game/releases/players';
 import { RollbackDialog } from '../../../routes/game/releases/RollbackDialog';
 import { useBuilds, useVersionBranches } from '../../../routes/game/versions/api';
 import { NewVersionDialog } from '../../../routes/game/versions/NewVersionDialog';
@@ -24,13 +26,17 @@ import { canCreateVersion, publishableBuild } from '../../../routes/game/version
 import '../../../routes/game/versions/versioning.css';
 import { AGENT_EDITS_REQUIRE_MAIN } from '../../build-chat/edit';
 import { getGame } from '../../editor/api';
-import { Fold } from './Fold';
 import { PreviewsFold } from './PreviewsFold';
 import { changelogReleases } from './release-history';
 import { ReleaseChangelog } from './ReleaseChangelog';
+import { VersionRow } from './VersionRow';
 import './versions-tool.css';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+/** A version that the owner let out without a passed input check says so. */
+const versionDetail = ({ publishedAt, unchecked }: Release) =>
+  unchecked ? `${day(publishedAt)} · Unchecked, by ${unchecked.by}: ${unchecked.reason}` : day(publishedAt);
 
 type Visibility = 'private' | 'soon' | 'live';
 const VISIBILITY: { value: Visibility; icon: string; label: string; change: object }[] = [
@@ -67,7 +73,8 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
         queryClient.invalidateQueries({ queryKey: ['games'] }),
       ]),
   });
-  const history = [...(releases.data ?? [])].reverse();
+  const history = [...(releases.data?.releases ?? [])].reverse();
+  const players = releases.data?.players;
   const rows = branches.data ?? [];
   const main = rows.find(({ name }) => name === 'main');
   const others = rows.filter(({ name, status }) => name !== 'main' && status === 'active');
@@ -122,14 +129,14 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
                   {option.label}
                 </>
               ),
-              /* Only the owner may change who is listed; an admin may still show or hide the Soon card. */
-              disabled: option.value !== 'soon' && game.data!.ownerId !== userId,
+              /* Whoever lacks the owner's rights may still show or hide the Soon card. */
+              disabled: option.value !== 'soon' && !hasOwnerRights(game.data!, userId),
             }))}
             onValueChange={(value) => {
               const option = VISIBILITY.find((item) => item.value === value)!;
               if (visibility !== option.value) setVisibility.mutate(option.change);
-              /* A non-owner's only way back out of Soon is pressing it again. */
-              else if (option.value === 'soon' && game.data!.ownerId !== userId)
+              /* Their only way back out of Soon is pressing it again. */
+              else if (option.value === 'soon' && !hasOwnerRights(game.data!, userId))
                 setVisibility.mutate({ releaseState: 'released', preserveVisibility: true });
             }}
           />
@@ -138,8 +145,13 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
       {setVisibility.isError ? <p role="alert">Couldn’t change who can play.</p> : null}
       <GlassUserList className="mf-versions-list" label="Versions">
         {main ? (
-          <Fold grouped open={open === 'main'} onToggle={toggle('main')} title="Main">
-            {playLink(`${gamePath}?v=${encodeURIComponent(main.id)}&mode=play`, 'main', 'Main', 'Newest build')}
+          <VersionRow
+            name="Main"
+            play={`${gamePath}?v=${encodeURIComponent(main.id)}&mode=play`}
+            open={open === 'main'}
+            onToggle={toggle('main')}
+            onNavigate={onNavigate}
+          >
             {button(
               () => setPublishing(eligible?.id),
               'publish',
@@ -154,55 +166,45 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
               'A copy to try ideas apart from main',
               !canCreateVersion(rows),
             )}
-          </Fold>
+          </VersionRow>
         ) : null}
         {history.map((release, index) => (
-          <Fold
+          <VersionRow
             key={release.id}
-            grouped
+            name={`v${release.version}`}
+            detail={(index === 0 && playersProblem(players)) || versionDetail(release)}
+            status={playersStatus(players, release, index === 0)}
+            play={`${gamePath}?build=${encodeURIComponent(release.buildId)}`}
             open={open === release.id}
             onToggle={toggle(release.id)}
-            title={
-              <>
-                v{release.version}
-                {index === 0 ? (
-                  <GlassStatus tone="done" className="mf-pill">
-                    Live
-                  </GlassStatus>
-                ) : null}
-              </>
-            }
-            sub={day(release.publishedAt)}
+            onNavigate={onNavigate}
           >
-            <div className="mf-version-play">
-              <GlassPlayButton to={`${gamePath}?build=${encodeURIComponent(release.buildId)}`} onClick={onNavigate} />
-            </div>
+            {index > 0 ? (
+              <GlassButton
+                size="sm"
+                aria-label={`Roll back to v${release.version}`}
+                onClick={() => setRollback(release)}
+              >
+                <Icon name="rollback" />
+                Roll back
+              </GlassButton>
+            ) : null}
             <ReleaseChangelog releases={changelogReleases(history, index)} />
-            {index > 0
-              ? button(
-                  () => setRollback(release),
-                  'rollback',
-                  `Roll back to v${release.version}`,
-                  `Players get v${release.version} again`,
-                )
-              : null}
-          </Fold>
+          </VersionRow>
         ))}
       </GlassUserList>
-      <div className="mf-rows">
+      <GlassUserList className="mf-versions-other" label="Previews and other versions">
         <PreviewsFold
           gameId={gameId}
           open={open === 'previews'}
           onToggle={toggle('previews')}
           onNavigate={onNavigate}
         />
-        <Fold
+        <VersionRow
+          name="Other versions"
+          detail={others.map(({ name }) => name).join(' · ')}
           open={open === 'other'}
           onToggle={toggle('other')}
-          icon="versions"
-          tint="var(--purple-b)"
-          title="Other versions"
-          sub={others.map(({ name }) => name).join(' · ')}
         >
           {others.map((branch) => (
             <div key={branch.id}>
@@ -222,8 +224,8 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
           ))}
           {/* Merge, archive and the release log stay on the Versions screen. */}
           {link(`${gamePath}/versions`, 'versions', 'Manage versions')}
-        </Fold>
-      </div>
+        </VersionRow>
+      </GlassUserList>
       {rollback ? (
         <RollbackDialog
           gameId={gameId}

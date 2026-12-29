@@ -43,7 +43,10 @@ describe('a card on an open scene', () => {
     expect(button('Floor')).toHaveAttribute('aria-pressed', 'true');
     await press([1, 2]);
     expect(Object.entries(present().objects)).toEqual([
-      [expect.any(String), { asset: FLOOR, layer: 'objects', pose: { x: 1, y: 2 }, rotation: 0 }],
+      [
+        expect.any(String),
+        { asset: FLOOR, layer: 'objects', pose: { x: 1, y: 2 }, rotation: 0, props: { item: 'floor' } },
+      ],
     ]);
     expect(present().layers).toEqual({ objects: { kind: 'objects', order: 0 } });
     expect(useOpenMap.getState().selection).toEqual([

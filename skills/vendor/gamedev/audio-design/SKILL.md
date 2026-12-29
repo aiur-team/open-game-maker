@@ -116,7 +116,7 @@ export function createDuck(ctx: AudioContext, musicBus: GainNode, master: AudioN
 
 export function duckMusic(ctx: AudioContext, duck: GainNode, active: boolean): void {
   const now = ctx.currentTime;
-  const target = active ? 10 ** (-12 / 20) : 1; // -12 dB while voice plays
+  const target = active ? 0.5 : 1; // while voice plays; the depth is owned by gm-audio/references/mix-levels.md
   duck.gain.cancelScheduledValues(now);
   duck.gain.setValueAtTime(duck.gain.value, now);
   duck.gain.setTargetAtTime(target, now, active ? 0.01 : 0.12); // fast attack, ~400 ms release

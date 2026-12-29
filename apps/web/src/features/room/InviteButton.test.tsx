@@ -89,7 +89,7 @@ it('shows the room code and shares the URL from a separate user gesture', async 
   );
 
   const invite = screen.getByRole('button', { name: 'Invite' });
-  expect(invite).toHaveClass('ogm-glass-orb');
+  expect(invite).toHaveClass('ogm-glass-menu-item');
   fireEvent.click(invite);
   expect(await screen.findByText('0123')).toBeVisible();
   expect(mockedShare).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ it('shows the room code and shares the URL from a separate user gesture', async 
     method: 'POST',
     json: { branchId: 'main', buildId: 'build', maxPlayers: 4, protocol: 2, initialPhase: 'playing' },
   });
-  expect(mockedApi).toHaveBeenCalledWith('/rooms/room-1/invites', { method: 'POST', json: {} });
+  expect(mockedApi).toHaveBeenCalledWith('/rooms/room-1/invites?link=short', { method: 'POST', json: {} });
   expect(mockedShare).toHaveBeenCalledWith('https://maker.test/join/one');
   expect(onRoomCreated).toHaveBeenCalledWith(created, expect.any(Function));
 });
@@ -147,7 +147,10 @@ it('creates a fresh room after the mounted control leaves its old room', async (
   fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
 
   expect(await screen.findByText('1586')).toBeVisible();
-  expect(mockedApi.mock.calls.map(([path]) => path)).toEqual(['/games/game/rooms', '/rooms/new-room/invites']);
+  expect(mockedApi.mock.calls.map(([path]) => path)).toEqual([
+    '/games/game/rooms',
+    '/rooms/new-room/invites?link=short',
+  ]);
 });
 
 it('keeps a newly created room for retry when the final checkpoint fails', async () => {
@@ -187,7 +190,7 @@ it('keeps a newly created room for retry when the final checkpoint fails', async
   fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
   expect(await screen.findByText('0123')).toBeVisible();
   expect(onRoomCreated).toHaveBeenCalledTimes(2);
-  expect(mockedApi.mock.calls.map(([path]) => path)).toEqual(['/games/game/rooms', '/rooms/room-1/invites']);
+  expect(mockedApi.mock.calls.map(([path]) => path)).toEqual(['/games/game/rooms', '/rooms/room-1/invites?link=short']);
 });
 
 it('does not reuse another account’s pending room or invitation', async () => {
@@ -211,9 +214,9 @@ it('does not reuse another account’s pending room or invitation', async () => 
   expect(onRoomCreated).toHaveBeenLastCalledWith(roomB, expect.any(Function));
   expect(mockedApi.mock.calls.map(([path]) => path)).toEqual([
     '/games/game/rooms',
-    '/rooms/room-a/invites',
+    '/rooms/room-a/invites?link=short',
     '/games/game/rooms',
-    '/rooms/room-b/invites',
+    '/rooms/room-b/invites?link=short',
   ]);
 });
 

@@ -192,6 +192,73 @@ def missing_sources(sources, extracted, existing):
             yield missing[0]
 
 
+def audio_sources(extracted):
+    """The pack's sounds, without the vendor's preview and demo files."""
+    sources = []
+    for source in tracks(extracted):
+        relative = source.relative_to(extracted)
+        if source.resolve() != source:
+            raise ValueError(f"audio aliases are not allowed: {relative}")
+        if {"preview", "previews", "demo", "demos", "watermarked"} & {
+            part.casefold() for part in relative.parent.parts
+        }:
+            continue
+        sources.append(source)
+    return sources
+
+
+def record_copies(pack, extracted):
+    """List a byte-identical copy as a companion on its sound's card; unlisted, the catalogue shows it as a silent extra."""
+    groups = {}
+    for source in audio_sources(extracted):
+        groups.setdefault(source_stem(source.relative_to(extracted)), []).append(source)
+    groups = [group for group in groups.values() if len(group) > 1]
+    if not groups:
+        return 0
+    owners = {}
+    for path in sorted((pack / "cards").rglob("*.card.json")):
+        card = json.loads(path.read_text())
+        for file in card.get("source", {}).get("files", []):
+            owners[file["path"]] = (path, card, file["sha256"])
+    changed, copies = {}, 0
+    for group in groups:
+        names = [source.relative_to(extracted).as_posix() for source in group]
+        carded = {owners[name][2]: owners[name] for name in names if name in owners}
+        for source, name in zip(group, names, strict=True):
+            if name in owners or not carded:
+                continue
+            digest = "sha256:" + sha256(source)
+            path, card, _ = carded.get(digest, (None, None, None))
+            if card is None or any(card["provenance"].get(field, {}).get("locked") for field in ("*", "source")):
+                continue
+            card["source"]["files"].append({"path": name, "sha256": digest, "bytes": source.stat().st_size,
+                                            "format": source.suffix[1:].lower(), "role": "companion"})
+            changed[path] = card
+            copies += 1
+    if changed:
+        with TemporaryDirectory(prefix=".sfx-cards-", dir=pack) as temporary:
+            staged = []
+            for row, (path, card) in enumerate(changed.items()):
+                candidate = Path(temporary) / f"{row}.card.json"
+                candidate.write_text(json.dumps(card, indent=2) + "\n")
+                staged.append((candidate, path))
+            validate_cards(pack, [candidate for candidate, _ in staged])
+            for candidate, path in staged:
+                candidate.replace(path)
+    return copies
+
+
+def validate_cards(pack, paths):
+    validation = subprocess.run(
+        ["node", str(VALIDATOR), "--no-fixtures", "--paths-stdin"], text=True, capture_output=True,
+        input=json.dumps([str(pack / "collection.card.json"), *map(str, paths)]),
+    )
+    if validation.returncode:
+        problems = [line for line in validation.stdout.splitlines() if line.startswith("FAIL")]
+        message = "\n".join(problems) or validation.stderr
+        raise ValueError(f"{pack.name}: card validation failed\n{message[-3000:]}")
+
+
 def discover(pack):
     if pack.is_symlink() or (pack / "pack.json").is_symlink() or (pack / "collection.card.json").is_symlink():
         raise ValueError(f"pack metadata aliases are not allowed: {pack.name}")
@@ -212,16 +279,7 @@ def discover(pack):
     if not extracted.is_dir():
         raise ValueError(f"extracted audio is missing: {pack.name}")
     existing = audio_rights.source_cards(pack, extracted)
-    sources = []
-    for source in tracks(extracted):
-        relative = source.relative_to(extracted)
-        if source.resolve() != source:
-            raise ValueError(f"audio aliases are not allowed: {relative}")
-        if {"preview", "previews", "demo", "demos", "watermarked"} & {
-            part.casefold() for part in relative.parent.parts
-        }:
-            continue
-        sources.append(source)
+    sources = audio_sources(extracted)
     existing_ids = {card["id"] for cards in existing.values() for card in cards}
     return collection["id"], extracted, list(missing_sources(sources, extracted, existing)), existing_ids
 
@@ -266,14 +324,7 @@ def publish(pack, entries):
             candidate.write_text(json.dumps(card, indent=2) + "\n")
             staged.append((candidate, target))
         if staged:
-            validation = subprocess.run(
-                ["node", str(VALIDATOR), "--no-fixtures", "--paths-stdin"], text=True, capture_output=True,
-                input=json.dumps([str(pack / "collection.card.json"), *(str(path) for path, _ in staged)]),
-            )
-            if validation.returncode:
-                problems = [line for line in validation.stdout.splitlines() if line.startswith("FAIL")]
-                message = "\n".join(problems) or validation.stderr
-                raise ValueError(f"{pack.name}: card validation failed\n{message[-3000:]}")
+            validate_cards(pack, [path for path, _ in staged])
         for candidate, target in staged:
             target.parent.mkdir(parents=True, exist_ok=True)
             os.link(candidate, target)
@@ -305,7 +356,9 @@ def main(argv=None):
             collection, extracted, sources, existing_ids = discover(pack)
             if args.write:
                 publish(pack, new_cards(pack, collection, extracted, sources, existing_ids))
-            print(json.dumps({"pack": pack.name, "missing": len(sources), "written": len(sources) if args.write else 0}))
+            copies = record_copies(pack, extracted) if args.write else 0
+            print(json.dumps({"pack": pack.name, "missing": len(sources), "written": len(sources) if args.write else 0,
+                              "copies": copies}))
     except (KeyError, OSError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile, ET.ParseError) as error:
         parser.exit(1, f"{error}\n")
 

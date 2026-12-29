@@ -12,10 +12,12 @@ type ScreenInput = {
   phaseAt: number;
   ownerName: string;
   ended?: EndedReason;
+  /** A guest without edit access has nothing to see while the host edits. */
+  guestWaits?: boolean;
 };
 
 export type PhaseScreen = {
-  kind: 'none' | 'migrating' | 'paused' | 'ended';
+  kind: 'none' | 'waiting' | 'migrating' | 'paused' | 'ended';
   title: string;
   countdownUntil?: number;
 };
@@ -23,6 +25,7 @@ export type PhaseScreen = {
 export function screenFor(input: ScreenInput): PhaseScreen {
   switch (input.phase) {
     case 'editing':
+      return input.guestWaits ? { kind: 'waiting', title: 'Waiting' } : { kind: 'none', title: '' };
     case 'playing':
       return { kind: 'none', title: '' };
     case 'migrating':
@@ -64,7 +67,7 @@ export function PhaseScreens({ lastSaveAt, now = Date.now, onLeave, ...input }: 
         <h2>{screen.title}</h2>
         {remaining === undefined ? null : <p>{remaining} seconds</p>}
         {lastSaveAt ? <p>Last autosave {new Date(lastSaveAt).toLocaleTimeString()}</p> : null}
-        {screen.kind === 'ended' ? (
+        {screen.kind === 'ended' || screen.kind === 'waiting' ? (
           <GlassButton tone="go" size="lg" onClick={onLeave}>
             Leave
           </GlassButton>

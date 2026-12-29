@@ -38,6 +38,30 @@
   border: 3px solid var(--acc);
   box-shadow: 0 0 18px color-mix(in srgb, var(--acc) 60%, transparent);
 }
+.ev-canvas .ent .selring[data-locked] {
+  border-color: var(--ink-2);
+  border-style: dashed;
+  box-shadow: none;
+}
+/* A spot the game refuses (prototypes/ui/editor-select-many, "red"). */
+.ev-canvas .ent .selring[data-refused] {
+  --acc: var(--red);
+}
+/* The lock on a thing's ring (prototypes/ui/editor-properties, `.mark`). */
+.ev-canvas .ent .mark {
+  position: absolute;
+  left: 50%;
+  bottom: -12px;
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  border-radius: 13px;
+  color: var(--ink);
+  background: var(--dark);
+  box-shadow: inset 0 0 0 2px var(--ink-2);
+}
 .ev-canvas .hdl {
   position: absolute;
   width: 36px;
@@ -95,10 +119,11 @@
   inset: 0;
 }
 
-/* A running game keeps its HUD below the bar (its top padding, 50px row and an 8px gap): the host adds this to safe.top. */
-.edit-workspace:has(> .ogm-board.ev[data-playing]) .game-frame {
+/* The game keeps its HUD below the bar (its top padding, 50px row and an 8px gap): the host adds this to safe.top, in Edit
+   as in Play, so nothing moves between them. A framed game already stands below the bar. */
+.edit-workspace:has(> .ogm-board.ev:not([data-framed])) .game-frame {
   --game-cover-top: 72px;
 }
-.edit-workspace:has(> .ogm-board.ev[data-playing][data-size='landscape']) .game-frame {
+.edit-workspace:has(> .ogm-board.ev[data-size='landscape']:not([data-framed])) .game-frame {
   --game-cover-top: 66px;
 }

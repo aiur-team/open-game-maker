@@ -108,11 +108,12 @@ import { useDock } from '../../features/build-chat/dock';
 import { GameScreen } from './GameScreen';
 
 function GameMenuProbe() {
-  const { controls, open, setOpen } = useGameMenu();
+  const { controls, open, setOpen, hostsPlayMenu } = useGameMenu();
   return (
     <aside data-testid="game-menu-probe">
       <button type="button" aria-label="Menu" onClick={() => setOpen(!open)} />
-      {open && controls ? (
+      {/* Over a game to play the button opens the pause menu instead, as StudioMenu's does. */}
+      {open && controls && !hostsPlayMenu ? (
         <div role="group" aria-label="Menu">
           {controls.actions.map((action) => (
             <button

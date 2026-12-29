@@ -43,6 +43,59 @@ describe('a card on the running game', () => {
   });
 });
 
+describe('a drag', () => {
+  const steps = ['drag the placed thing', 'Undo puts the dragged thing back', 'drag a card in'];
+  const onMap = ['drag the placed piece', 'Undo puts the dragged piece back', 'drag a card in'];
+
+  it.each([
+    ['a mouse', false],
+    ['a finger', true],
+  ])('moves the placed thing and brings a card in with %s, in a fight and on a map', async (_, touch) => {
+    for (const [place, wanted] of [
+      [arenaCards, steps],
+      [mapCards, [...onMap, 'Undo takes the dragged card back']],
+    ] as const) {
+      const editor = fakeEditor(place, { touch, takes: ({ y }) => y > 100 });
+      await walk(editor);
+      expect(editor.failed()).toEqual([]);
+      expect(editor.passed()).toEqual(expect.arrayContaining([...wanted]));
+      expect(editor.stage.fight).toBe(0);
+      expect(editor.stage.scenes).toEqual([]);
+    }
+  });
+
+  it('fails where the thing does not follow, and goes on with the next step', async () => {
+    for (const [place, step] of [
+      [arenaCards, steps[0]],
+      [mapCards, onMap[0]],
+    ] as const) {
+      const editor = fakeEditor(place, { drags: false });
+      await walk(editor);
+      expect(editor.failed()).toEqual([`${step}: dragging the placed thing did not move it`]);
+      expect(editor.passed()).toContain('drag a card in');
+    }
+  });
+
+  it('does not move what is locked', async () => {
+    const editor = fakeEditor(arenaCards);
+    await walk(editor);
+    expect(editor.passed()).toContain('lock a placed thing');
+    expect(editor.stage.locked).toBe(false);
+    const loose = fakeEditor(arenaCards, { locks: false });
+    await walk(loose);
+    expect(loose.failed()).toEqual(['lock a placed thing: it was dragged away while it was locked']);
+  });
+
+  it('fails where a card cannot be dragged in', async () => {
+    const editor = fakeEditor(arenaCards, { carries: false });
+    await walk(editor);
+    expect(editor.failed()).toEqual([
+      'drag a card in: the card was let go over the stage and nothing was placed within 20 s',
+    ]);
+    expect(editor.passed()).toEqual(expect.arrayContaining(steps.slice(0, 2)));
+  });
+});
+
 describe('a card of a category with map scenes', () => {
   it('goes on a new scene, which is gone afterwards', async () => {
     const editor = fakeEditor(mapCards);

@@ -12,6 +12,10 @@ import { scanText } from './inventory-text.js';
 const EMAIL =
   /(?<![A-Z0-9._%+@-])[A-Z0-9][A-Z0-9._%+-]*@[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?)*\.[A-Z]{2,}(?![A-Z0-9@_%+-]|\.[A-Z0-9])/iu;
 const EMAILS = new RegExp(EMAIL.source, 'giu');
+// Domains reserved for tests and documentation (RFC 2606, RFC 6761) and names below them; no mailbox can exist there.
+const RESERVED_DOMAIN = /(?:^|\.)(?:example\.(?:com|net|org)|example|invalid|test)$/u;
+// EMAIL reads ASCII domains only, so a match can end inside a longer name (example.com.é.org): refuse when it may go on.
+const DOMAIN_MAY_CONTINUE = /^\.*(?:-|_|\P{ASCII})/u;
 const PHONE = /(?:\+\d{1,3}[\s.-])?(?:\(\d{2,4}\)|\d{2,4})[\s.-]\d{3,4}[\s.-]\d{4}\b/u;
 const ID_TOKEN = /[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)+/gu;
 const DOTTED_HEX_TOKEN = /\b(?=[a-z0-9_]*[a-z_])[a-z0-9_]+(?:[.-][a-z0-9_]+)+\b/giu;
@@ -46,6 +50,11 @@ function hasPhone(line: string): boolean {
     .replace(ID_TOKEN, (token) => (/[a-z_]/iu.test(token) || UUID.test(token) ? ' ' : token))
     .replace(MIXED_NUMERIC_TOKEN, (token) => (token.includes('-') && token.includes('.') ? ' ' : token));
   return PHONE.test(withoutIds);
+}
+
+function isReservedAddress(address: string, following: string): boolean {
+  const domain = address.slice(address.lastIndexOf('@') + 1).toLowerCase();
+  return RESERVED_DOMAIN.test(domain) && !DOMAIN_MAY_CONTINUE.test(following);
 }
 
 const isUpstreamLicense = (path: string, prefixes: readonly string[], sha256: string | undefined) =>
@@ -87,6 +96,7 @@ export const piiRule: BoundaryRule = (input) => {
             const isMailto = line.slice(Math.max(0, match.index - 7), match.index).toLowerCase() === 'mailto:';
             return (
               (isMailto || !isAssetFilename(match[0])) &&
+              !isReservedAddress(match[0], line.slice(match.index + match[0].length)) &&
               !publicEmails?.has(`${index + 1}:${match.index}:${match[0].toLowerCase()}`)
             );
           });

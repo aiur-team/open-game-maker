@@ -1,14 +1,29 @@
+import { createUnplayable } from './audio-unplayable.js';
+
+/* A piece started after its time would, natively, play from its beginning behind the clock and overlap the next piece,
+   which keeps its slot: the music would skip. Play it from where the clock has reached instead. */
+function onTime(context: BaseAudioContext, args: unknown[]): unknown[] {
+  const [when, offset = 0, duration] = args;
+  const late = typeof when === 'number' && when > 0 ? context.currentTime - when : 0;
+  if (!(late > 0) || typeof offset !== 'number') return args;
+  return [0, offset + late, ...(typeof duration === 'number' ? [Math.max(0, duration - late)] : [])];
+}
+
 /** Keeps mirrored start and stop calls ordered around host-side AudioBuffer decoding. */
 export function createSourceScheduling(
   context: AudioContext,
   sources: Set<AudioScheduledSourceNode>,
   isClosed: () => boolean,
+  never: (source: AudioNode) => void,
   onStart?: () => void,
 ) {
   const pendingBuffers = new WeakMap<AudioBufferSourceNode, Promise<void>>();
   const pendingStarts = new WeakSet<AudioBufferSourceNode>();
   const startsAt = new WeakMap<AudioNode, number>();
+  /* Pieces of a streamed track (sdk audio/stream.ts), timed back to back. */
+  const pieces = new WeakSet<AudioBufferSourceNode>();
   let started = false;
+  const unplayable = createUnplayable(never);
 
   const signal = (source: AudioNode) => {
     if (started) return;
@@ -27,12 +42,15 @@ export function createSourceScheduling(
     onStart?.();
   };
 
-  const invoke = (owner: AudioNode, name: string, args: unknown[]) => {
+  const invoke = (owner: AudioNode, name: string, given: unknown[]) => {
+    const args = name === 'start' && pieces.has(owner as AudioBufferSourceNode) ? onTime(context, given) : given;
     const method = (owner as unknown as Record<string, unknown>)[name];
-    if (typeof method !== 'function') return;
+    const starting = name === 'start' && !sources.has(owner as AudioScheduledSourceNode);
+    if (unplayable.takes(owner, name, starting) || typeof method !== 'function') return;
     try {
       method.apply(owner, args);
     } catch {
+      if (starting) unplayable.fail(owner);
       return;
     }
     if (name === 'start' && owner instanceof AudioScheduledSourceNode) {
@@ -43,8 +61,17 @@ export function createSourceScheduling(
   };
 
   return {
-    assign(source: AudioNode, buffer: Promise<AudioBuffer | null> | undefined) {
-      if (!buffer || !(source instanceof AudioBufferSourceNode)) return;
+    /** `once`: a piece of a streamed track. */
+    assign(
+      source: AudioNode,
+      ref: { buffer: number; once?: unknown },
+      buffers: ReadonlyMap<number, Promise<AudioBuffer | null>>,
+    ) {
+      if (!(source instanceof AudioBufferSourceNode)) return;
+      unplayable.want(source);
+      const buffer = buffers.get(ref.buffer);
+      if (!buffer) return;
+      if (ref.once === true) pieces.add(source);
       const assignment = buffer.then((decoded) => {
         if (isClosed() || !decoded || source.buffer) return;
         try {

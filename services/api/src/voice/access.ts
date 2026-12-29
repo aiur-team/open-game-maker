@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { roleForEmail } from '../auth/allow-list.js';
 import { normalizeEmail, parseEmailList } from '../auth/access.js';
 import { getGameAccess } from '../games/games.js';
+import { userHasOwnerRights } from '../games/review-admin.js';
 import { gameDrafts } from '../new-game/drafts.js';
 import { hasConversationBranch } from '../game-conversation/branch.js';
 
@@ -19,11 +20,12 @@ export function voiceActor(db: Db, target: VoiceTarget, instanceOwnerId?: string
   const role = roleForEmail(db, user.email);
   if (!role || role === 'player' || role === 'qa') return null;
   const env = loadEnv('api', { OGM_MAINTAINER_EMAILS: { kind: 'string', required: false } });
-  const platformRole = parseEmailList(env.OGM_MAINTAINER_EMAILS).has(normalizeEmail(user.email))
-    ? 'maintainer'
-    : role === 'admin'
+  const platformRole =
+    role === 'admin'
       ? 'admin'
-      : 'none';
+      : parseEmailList(env.OGM_MAINTAINER_EMAILS).has(normalizeEmail(user.email))
+        ? 'maintainer'
+        : 'none';
   const actor: Actor = {
     userId: user.id,
     capability: 'creator',
@@ -44,7 +46,7 @@ export function voiceActor(db: Db, target: VoiceTarget, instanceOwnerId?: string
   const game = db.select().from(schema.games).where(eq(schema.games.id, target.game_id)).get();
   if (!game || (game.delistedAt !== null && game.ownerId !== user.id && platformRole === 'none')) return null;
   if (target.kind === 'game_conversation') {
-    if (game.ownerId !== user.id || !hasConversationBranch(db, game.id, target.branch_id)) return null;
+    if (!userHasOwnerRights(db, game, user.id) || !hasConversationBranch(db, game.id, target.branch_id)) return null;
   }
   return authorize(actor, 'game.edit', {
     ownerId: game.ownerId,

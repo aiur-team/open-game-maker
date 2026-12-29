@@ -60,6 +60,7 @@ test('Look detail does not show the studio logo or menu', async ({ page }, testI
   await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
   const back = page.getByRole('button', { name: 'Back', exact: true });
   await expect(back).toBeVisible();
+  expect((await back.boundingBox())!.y).toBeCloseTo(12, 0);
   await attachState(page, testInfo, 'look-detail-portrait');
   await back.click();
   await expect(page.getByRole('heading', { name: 'Vibe' })).toBeVisible();
@@ -112,7 +113,7 @@ test('sound effects, pack filters, and review retain their controls', async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Effects, 1 assets' }).click();
   await page.getByRole('button', { name: 'Combat, 1 assets' }).click();
-  await expect(page.getByRole('button', { name: 'Select Chime' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Select Chime' })).toBeVisible();
   await page.getByRole('button', { name: 'Review Chime' }).click();
   const review = page.getByRole('dialog', { name: 'Chime' });
   await expect(review.getByRole('button', { name: 'Thumbs up' })).toBeVisible();

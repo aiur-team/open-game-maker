@@ -19,11 +19,11 @@ const labelsFor = (ask: string) => routeLabels(routeAsk(ask, readCapabilities(SK
 it('prints the default UI labels for newly covered asks', async () => {
   const game = await gm(['skills', 'route', 'Add an inventory screen']);
   expect(game.code).toBe(0);
-  expect(game.out[0]).toBe('role:ui');
+  expect(game.out[0]).toBe('area:look role:ui');
 
   const app = await gm(['skills', 'route', 'Improve the app component']);
   expect(app.code).toBe(0);
-  expect(app.out[0]).toBe('build-lane:web role:ui');
+  expect(app.out[0]).toBe('area:software role:app build-lane:web role:ui');
 });
 
 it.each([
@@ -54,7 +54,7 @@ describe('gm skills route', () => {
       { kind: 'a', labels: ['role:ui'], match: ['menu'] },
       { kind: 'b', labels: ['role:painter'], match: ['Menu'] },
     ];
-    expect(checkCapabilities(kinds, [{ label: 'role:ui', skills: ['gm-core'] }], [])).toEqual([
+    expect(checkCapabilities(kinds, [{ label: 'role:ui', work: 'menus', skills: ['gm-core'] }], [])).toEqual([
       'b: role:painter is not a mapped label',
       'b: "Menu" is already a\'s',
     ]);
@@ -72,6 +72,7 @@ describe('gm skills route', () => {
     expect(labelsFor("Account screen with role and 'View the app as' from the approved design")).toEqual([
       'role:ui',
       'role:design',
+      'role:app',
       'build-lane:web',
     ]);
   });
@@ -91,12 +92,12 @@ describe('gm skills route', () => {
   it.each(['app component', 'app components', 'app page', 'app panel', 'app dashboard'])(
     'routes an %s to the app and UI skills',
     (ask) => {
-      expect(labelsFor(`Improve the ${ask}`)).toEqual(['build-lane:web', 'role:ui']);
+      expect(labelsFor(`Improve the ${ask}`)).toEqual(['role:app', 'build-lane:web', 'role:ui']);
     },
   );
 
   it('routes an app inventory screen to the app skills as well as UI', () => {
-    expect(labelsFor('Add an app inventory screen')).toEqual(['role:ui', 'build-lane:web']);
+    expect(labelsFor('Add an app inventory screen')).toEqual(['role:ui', 'role:app', 'build-lane:web']);
   });
 
   it('does not route a game web component to the app skills', () => {
@@ -122,18 +123,19 @@ describe('gm skills route', () => {
   it('prints the labels first, then each kind with the words it matched', async () => {
     const result = await gm(['skills', 'route', 'Blobs: block clears get their own sound']);
     expect(result.code).toBe(0);
-    expect(result.out).toEqual(['role:audio', 'audio  role:audio  (sound)']);
+    expect(result.out).toEqual(['area:sound role:audio', 'audio  role:audio  (sound)']);
     const json = await gm(['skills', 'route', '--json', 'new pause menu']);
     expect(JSON.parse(json.out[0]!)).toEqual({
-      labels: ['role:ui'],
+      area: 'area:look',
+      labels: ['area:look', 'role:ui'],
       routes: [{ kind: 'game-ui', labels: ['role:ui'], hits: ['menu'] }],
     });
   });
 
-  it('exits 1 when no kind matches, so a filer picks roles by hand', async () => {
+  it('exits 1 when no kind matches, so a filer picks the area by hand', async () => {
     const result = await gm(['skills', 'route', 'bump the lockfile']);
     expect(result.code).toBe(1);
-    expect(result.err).toEqual(['no kind of work matched: pick role labels from gm-core/references/roles.md']);
+    expect(result.err).toEqual(['no kind of work matched: pick an area from gm-core/references/roles.md']);
   });
 });
 

@@ -7,3 +7,9 @@
   min-width: 0;
   padding: 0 16px;
 }
+/* Resume is the longer word (3.5em): the pause menu's pill keeps its triangle and drops the word first. */
+@container (max-width: calc(38px + 3.6em)) {
+  .ogm-play-fill[aria-label='Resume'] > .ogm-play-label {
+    display: none;
+  }
+}

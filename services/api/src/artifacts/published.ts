@@ -1,5 +1,7 @@
 import type { AppDeps } from '../app/types.js';
+import { buildHistory } from '../design/snapshot.js';
 import { closedByFileGrants } from '../games/file-grants.js';
+import { cleared, clearedAt, playersHad } from '../input-checks/gate.js';
 import {
   failedReleasePrefix,
   failedReleaseSnapshotPrefix,
@@ -55,17 +57,48 @@ function releasedBuild(deps: AppDeps, gameId: string) {
     .get(gameId, releaseCheckPrefix);
 }
 
+/** Whether people who did not make this build may play it: it passed the input check (#4531), or was released. */
+const openToPlayers = (deps: AppDeps, gameId: string, buildId: string): boolean =>
+  cleared(deps, buildId) || playersHad(deps, gameId, buildId);
+
+/**
+ * Main's build for people who did not make it: the newest one that passed the input check (#4531), or that was released,
+ * which is asked for the same. `rev` is the last design it had, set only when main has a newer build by now.
+ */
+function playersMainBuild(deps: AppDeps, gameId: string): { buildId: string; rev?: number } | undefined {
+  const open = (buildId: string) => openToPlayers(deps, gameId, buildId);
+  const newest = mainBuild(deps, gameId)?.build_id;
+  if (newest && open(newest)) return { buildId: newest };
+  const main = deps.sqlite
+    .prepare<[string], { id: string }>(
+      `SELECT br.id FROM branches br JOIN games g ON g.id = br.game_id
+       WHERE g.id = ? AND g.delisted_at IS NULL AND br.name = 'main'`,
+    )
+    .get(gameId);
+  if (!main) return undefined;
+  const whole = deps.sqlite.prepare<[string]>(
+    "SELECT 1 FROM builds WHERE id = ? AND status = 'tested' AND artifact = 'present'",
+  );
+  return buildHistory(deps.sqlite, main.id).find(
+    ({ buildId }) =>
+      buildId !== newest && whole.get(buildId) && releaseCheck(deps, buildId) !== 'failed' && open(buildId),
+  );
+}
+
 /* The version players get. `released` says that its release decides the design as well, not the head of main.
  * With the release gate off, a listed game plays its live release: every publish moves main first, so main can hold a
  * build whose release was refused (#3731). Any other game plays main's tested build: a private game's newest builds
- * reach its family without a release, and before #1473 no game had one (#1505). */
-export function playerBuild(deps: AppDeps, gameId: string): { buildId: string; released: boolean } | undefined {
+ * reach its family without a release once they passed the input check, and before #1473 no game had one (#1505). */
+export function playerBuild(
+  deps: AppDeps,
+  gameId: string,
+): { buildId: string; released: boolean; rev?: number } | undefined {
   const release = releasedBuild(deps, gameId);
   if (deps.config.artifactReleaseGate) return release && { buildId: release.build_id, released: true };
   if (release?.visibility === 'listed' && !releaseFailed(deps, release.release_id))
     return { buildId: release.build_id, released: true };
-  const main = mainBuild(deps, gameId);
-  return main && { buildId: main.build_id, released: false };
+  const main = playersMainBuild(deps, gameId);
+  return main && { ...main, released: false };
 }
 
 export function currentPublishedBuild(deps: AppDeps, gameId: string): string | undefined {
@@ -76,6 +109,10 @@ export function currentPublishedBuild(deps: AppDeps, gameId: string): string | u
 export function newestBuild(deps: AppDeps, gameId: string): string | undefined {
   return deps.config.artifactReleaseGate ? currentPublishedBuild(deps, gameId) : mainBuild(deps, gameId)?.build_id;
 }
+
+/** Whether anybody, its makers included, can play the game at all. */
+export const hasPlayableBuild = (deps: AppDeps, gameId: string): boolean =>
+  (currentPublishedBuild(deps, gameId) ?? newestBuild(deps, gameId)) !== undefined;
 
 /* A player may hold either the current published build or the released one: with the release gate off a private game
  * plays main while the play shell can still frame its release (#3422). */
@@ -96,7 +133,19 @@ export const SUPERSEDED_BUILD_GRACE_MS = 2 * 60 * 60_000;
  * Follow the live release's predecessors because failed-release recovery can skip releases in sequence order. With the
  * release gate off, main's next build replaces every build of a game that plays main, and one that was never released. */
 export function recentlySupersededBuild(deps: AppDeps, gameId: string, buildId: string, now = Date.now()): boolean {
-  if (releaseCheck(deps, buildId) === 'failed' || closedByFileGrants(deps.db, buildId)) return false;
+  const supersededAt = buildSupersededAt(deps, gameId, buildId);
+  return supersededAt !== undefined && now - supersededAt < SUPERSEDED_BUILD_GRACE_MS;
+}
+
+/** When a newer build replaced one players were served; undefined if none did or the build was revoked. Without
+ * `mainFallback` only a replaced release counts, never a build that was only on main. */
+export function buildSupersededAt(
+  deps: AppDeps,
+  gameId: string,
+  buildId: string,
+  mainFallback = true,
+): number | undefined {
+  if (releaseCheck(deps, buildId) === 'failed' || closedByFileGrants(deps.db, buildId)) return undefined;
   const gateOff = !deps.config.artifactReleaseGate;
   const release = deps.sqlite
     .prepare<[string, string, number, string, string], { superseded_at: string | null }>(
@@ -127,23 +176,34 @@ export function recentlySupersededBuild(deps: AppDeps, gameId: string, buildId: 
   `,
     )
     .get(gameId, buildId, gateOff ? 1 : 0, failedReleasePrefix, failedReleaseSnapshotPrefix);
-  const row =
-    release ??
-    (gateOff
-      ? deps.sqlite
-          .prepare<[string, string, number], { superseded_at: string | null }>(
-            `
-    SELECT MIN(n.created_at) AS superseded_at FROM games g
+  if (release) return instant(release.superseded_at);
+  if (!gateOff || !mainFallback || !openToPlayers(deps, gameId, buildId)) return undefined;
+  const newer = deps.sqlite
+    .prepare<[string, string, number], { id: string; created_at: string }>(
+      `
+    SELECT n.id, n.created_at FROM games g
     JOIN branches br ON br.game_id = g.id AND br.name = 'main'
     JOIN builds b ON b.id = ? AND b.game_id = g.id AND b.branch_id = br.id
     JOIN builds n ON n.game_id = g.id AND n.branch_id = br.id AND n.created_at > b.created_at
     WHERE g.id = ? AND g.delisted_at IS NULL AND b.status = 'tested' AND b.artifact = 'present'
       AND n.status = 'tested' AND n.artifact = 'present'
       AND NOT (? AND EXISTS (SELECT 1 FROM releases r WHERE r.game_id = g.id AND r.build_id = b.id))
+      AND NOT EXISTS (SELECT 1 FROM releases rb WHERE rb.game_id = g.id AND rb.kind = 'rollback' AND rb.build_id <> b.id
+        -- A build that never had a release counts as rolled back past by any rollback published after it was made.
+        AND COALESCE(rb.seq > (SELECT MAX(r.seq) FROM releases r WHERE r.game_id = g.id AND r.build_id = b.id),
+          rb.published_at > b.created_at))
   `,
-          )
-          .get(buildId, gameId, playerBuild(deps, gameId)?.released ? 1 : 0)
-      : undefined);
-  const supersededAt = row?.superseded_at ? Date.parse(row.superseded_at) : NaN;
-  return Number.isFinite(supersededAt) && now - supersededAt < SUPERSEDED_BUILD_GRACE_MS;
+    )
+    .all(buildId, gameId, playerBuild(deps, gameId)?.released ? 1 : 0);
+  // Players moved on when a newer build was opened to them, which can be long after it was made; one that never was
+  // replaced nothing.
+  const moved = newer
+    .filter(({ id }) => openToPlayers(deps, gameId, id))
+    .map(({ id, created_at }) => Math.max(Date.parse(created_at), clearedAt(deps, id) ?? 0));
+  return moved.length ? Math.min(...moved) : undefined;
+}
+
+function instant(iso: string | null): number | undefined {
+  const at = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(at) ? at : undefined;
 }

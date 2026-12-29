@@ -1,10 +1,11 @@
 import {
   cpSync,
   existsSync,
-  mkdirSync,
+  lstatSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmdirSync,
   rmSync,
@@ -12,12 +13,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 import { loadFamilies } from '@ogm/asset-cards';
 import { canonicalStyleFamily } from '@ogm/contracts';
+import { CLAUDE_MD } from '@ogm/game-repo-template';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { resolveContainedPath } from '../../context.js';
 import {
   CORE_RELEASE_SET_PATH,
@@ -26,20 +28,60 @@ import {
   resolveCoreDependencies,
 } from '../../core-release-set.js';
 import { isEmptyDirectory } from '../../filesystem.js';
+import type { SharedAdapter } from '../../instance-pins/new-game.js';
+import { repositoryName } from '../../instance-pins/repository.js';
 import { AGENTS_MD } from '../../skills/agents-md.js';
 import { gmCliVersion, locatePackAdapterPackage, locateSkillPack, locateTemplates } from '../../skills/pack.js';
 
 const TEMPLATES = new Set(['game-2d', 'game-3d', 'game-multiplayer']);
 const GAME_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-function copyContents(source: string, destination: string): void {
-  for (const entry of readdirSync(source)) {
-    cpSync(join(source, entry), join(destination, entry), { recursive: true });
+function writeGuidance(gameDir: string): void {
+  writeFileSync(join(gameDir, 'AGENTS.md'), AGENTS_MD);
+  writeFileSync(join(gameDir, 'CLAUDE.md'), CLAUDE_MD);
+}
+
+/** The template may come from the repository `gm new` runs in; a link there would send what is written next elsewhere. */
+function assertOwnFiles(gameDir: string): void {
+  for (const name of ['package.json', 'tsconfig.json', 'AGENTS.md', 'CLAUDE.md', 'gm.lock.json', 'vendor'])
+    if (lstatSync(join(gameDir, name), { throwIfNoEntry: false })?.isSymbolicLink())
+      throw new UsageError(`the template's ${name} is a link`, 'hold the file itself in the template');
+}
+
+/** Copying a link that leads nowhere fails with a system error, and one that leads to itself can end the process. */
+function assertNoBrokenLinks(source: string, folder = source): void {
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) assertNoBrokenLinks(source, path);
+    else if (entry.isSymbolicLink() && !existsSync(path))
+      throw new UsageError(
+        `the template's ${relative(source, path)} is a broken link`,
+        'hold the file itself in the template',
+      );
   }
 }
 
-/** Style ids come from the same registry `gm assets search` reads. */
-function validateStyle(family: string | undefined, set: string | undefined): void {
+/** Building an adapter takes seconds, in which the folder found before it can be replaced by a link to elsewhere. */
+function assertSameFolder(gamesRoot: string): void {
+  if (!lstatSync(gamesRoot, { throwIfNoEntry: false })?.isDirectory() || realpathSync(gamesRoot) !== gamesRoot)
+    throw new UsageError(`${gamesRoot} changed while gm new ran`, 'check that it is a folder, then run gm new again');
+}
+
+function placeGame(gamesRoot: string, staging: string, destination: string): void {
+  assertSameFolder(gamesRoot);
+  if (existsSync(destination)) rmdirSync(destination);
+  renameSync(staging, destination);
+}
+
+function copyTemplate(source: string, destination: string): void {
+  for (const entry of readdirSync(source)) {
+    cpSync(join(source, entry), join(destination, entry), { recursive: true });
+  }
+  assertOwnFiles(destination);
+}
+
+/** Style ids come from the same registry `gm assets search` reads. Only the instance's own set may be missing there. */
+function validateStyle(family: string | undefined, set: string | undefined, mayBeUnlisted = false): void {
   const families = loadFamilies();
   if (family && !families.some((entry) => entry.id === family)) {
     const parent = families.find((entry) => entry.sets.some((entry) => entry.id === family));
@@ -53,6 +95,7 @@ function validateStyle(family: string | undefined, set: string | undefined): voi
   }
   if (!set) return;
   const parent = families.find((entry) => entry.sets.some((entry) => entry.id === set));
+  if (!parent && mayBeUnlisted) return;
   if (!parent) {
     throw new UsageError(
       `unknown style set "${set}"`,
@@ -65,6 +108,19 @@ function validateStyle(family: string | undefined, set: string | undefined): voi
       `use --family ${parent.id}`,
     );
   }
+}
+
+/** The instance's shared repository, when the operator named one: never a file of the repository `gm new` runs in. */
+function sharedRepository(ctx: GmContext, flag: unknown): string | null {
+  const name = flag ?? (ctx.env?.OGM_SHARED_REPO || undefined);
+  return name === undefined ? null : repositoryName(name, flag === undefined ? 'OGM_SHARED_REPO' : '--instance', 'new');
+}
+
+/** The instance's adapter wins over core's of the same name; a set that the instance does not have comes from core. */
+async function adapterOfInstance(ctx: GmContext, repository: string, set: string): Promise<SharedAdapter | null> {
+  if (!GAME_SLUG.test(set)) return null;
+  const { sharedAdapter } = await import('../../instance-pins/new-game.js');
+  return sharedAdapter(ctx, repository, set);
 }
 
 function adapterVersion(cwd: string, set: string): string {
@@ -207,15 +263,21 @@ const PACK_CAMERA_POV = new Map<string, string>([
 export const command: GmCommand = {
   name: 'new',
   summary: 'add a scaffold-only game to the instance repository',
-  usage: '<game-2d|game-3d|game-multiplayer> <slug> [--family id] [--set id] [--pov id]',
+  usage: '<game-2d|game-3d|game-multiplayer> <slug> [--family id] [--set id [--instance <owner/name>]] [--pov id]',
   example: 'new game-2d my-game --family isometric-2d --set smallscaleint --pov side',
   flags: {
     family: { type: 'string', help: 'record the chosen style-family id' },
     set: { type: 'string', help: 'pin one registered style-set adapter' },
+    instance: {
+      type: 'string',
+      help: "the instance's shared repository, asked for the adapter before core (default OGM_SHARED_REPO)",
+    },
     pov: { type: 'string', help: 'record the chosen point-of-view id' },
   },
   async run(ctx, args, flags) {
     if (args.length !== 2) throw new UsageError('gm new needs a template and game slug', 'gm help new');
+    if (flags.instance !== undefined && !flags.set)
+      throw new UsageError('--instance is where the adapter of --set comes from', 'gm help new');
     const [template, requested] = args;
     if (!TEMPLATES.has(template)) throw new UsageError(`unknown template "${template}"`, 'gm help new');
     if (!GAME_SLUG.test(requested)) {
@@ -238,29 +300,39 @@ export const command: GmCommand = {
     const set = typeof flags.set === 'string' ? flags.set : undefined;
     const camera = typeof flags.pov === 'string' ? flags.pov : undefined;
     const pov = camera && camera !== 'undetermined' ? (PACK_CAMERA_POV.get(camera) ?? camera) : undefined;
-    validateStyle(family, set);
-    if (set && !existsSync(join(locateSkillPack(ctx.cwd, ctx.skillsDir), `gm-set-${set}`, 'SKILL.md'))) {
+    const repository = set ? sharedRepository(ctx, flags.instance) : null;
+    validateStyle(family, set, repository !== null);
+    const shared = set && repository ? await adapterOfInstance(ctx, repository, set) : null;
+    if (!shared) validateStyle(family, set);
+    if (repository && !shared) ctx.out(`note: ${repository} has no @gm/pack-${set}, so this game takes core's`);
+    if (
+      set &&
+      !shared?.hasSkill &&
+      !existsSync(join(locateSkillPack(ctx.cwd, ctx.skillsDir), `gm-set-${set}`, 'SKILL.md'))
+    ) {
       throw new UsageError(
         `style set "${set}" has no installed skill`,
         'choose a set supported by this Game Maker installation',
       );
     }
 
-    mkdirSync(dirname(destination), { recursive: true });
+    assertNoBrokenLinks(source);
+    assertSameFolder(gamesRoot);
     let core: CoreScaffold;
-    const staging = mkdtempSync(join(dirname(destination), '.gm-new-stage-'));
+    const staging = mkdtempSync(join(gamesRoot, '.gm-new-stage-'));
     try {
-      copyContents(source, staging);
+      copyTemplate(source, staging);
       nameGamePackage(staging, requested);
       removeCoreWorkspaceReferences(staging);
       // The core repository's templates link core sources with workspace:*; an instance repository has
       // no core checkout to link to, so the released specifiers from its version set replace them.
-      core = await resolveStagedCoreDeps(staging, dirname(gamesRoot), set !== undefined);
+      core = await resolveStagedCoreDeps(staging, dirname(gamesRoot), set !== undefined && !shared);
       // A pinned style adapter installs its released version when the set has one; the local manifest
       // version only applies to a core checkout, where the adapter is a workspace link. A set that lists
       // the game's other core packages but not the adapter cannot install the game, so refuse instead of
       // writing a bare local version no registry serves.
-      if (set) {
+      if (shared) (await import('../../instance-pins/new-game.js')).vendorAdapter(ctx, staging, shared);
+      else if (set) {
         const releasedAdapter = core.packages[`@gm/pack-${set}`];
         if (releasedAdapter !== undefined) {
           pinAdapter(staging, set, releasedAdapter);
@@ -273,7 +345,7 @@ export const command: GmCommand = {
           pinAdapter(staging, set, adapterVersion(ctx.cwd, set));
         }
       }
-      writeFileSync(join(staging, 'AGENTS.md'), AGENTS_MD);
+      writeGuidance(staging);
       writeFileSync(
         join(staging, 'gm.lock.json'),
         `${JSON.stringify(
@@ -291,8 +363,7 @@ export const command: GmCommand = {
           2,
         )}\n`,
       );
-      if (existsSync(destination)) rmdirSync(destination);
-      renameSync(staging, destination);
+      placeGame(gamesRoot, staging, destination);
     } finally {
       if (existsSync(staging)) rmSync(staging, { recursive: true, force: true });
     }

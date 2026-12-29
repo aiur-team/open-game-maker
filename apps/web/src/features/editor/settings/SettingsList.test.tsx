@@ -70,6 +70,7 @@ function openSettings({
     defaults: { schemaVersion: 1, globals: {}, entities } as never,
     frame,
     onCommand,
+    onPanelSave: vi.fn(),
     ...props,
   });
   if (category.settings) fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -282,7 +283,13 @@ describe('the buttons under the settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
     expect(ids(onPanelRevert)).toEqual(['game.speed', 'game.floors']);
     fireEvent.click(screen.getByRole('button', { name: 'Save as default' }));
-    expect(ids(onPanelSave)).toEqual(['game.speed', 'game.floors']);
+    expect(onPanelSave).toHaveBeenCalledOnce();
+  });
+
+  it('has no Save as default where players have no version to replace', () => {
+    openSettings({ globals: { 'game.speed': 3 }, onPanelSave: undefined });
+    expect(screen.getByRole('button', { name: 'Revert' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Save as default' })).toBeNull();
   });
 
   it('has nothing to revert or save while nothing is changed', () => {
@@ -310,15 +317,18 @@ describe('the buttons under the settings', () => {
     expect(arena.reset).toHaveBeenCalled();
   });
 
-  it('moves between Revert and Save as default with Left and Right', () => {
+  it('moves between Revert, Compare and Save as default with Left and Right', () => {
     openSettings({ globals: { 'game.speed': 3 } });
     const revert = screen.getByRole('button', { name: 'Revert' });
     const save = screen.getByRole('button', { name: 'Save as default' });
     act(() => save.focus());
+    const compare = screen.getByRole('button', { name: 'Compare' });
     fireEvent.keyDown(save, { key: 'ArrowLeft' });
+    expect(compare).toHaveFocus();
+    fireEvent.keyDown(compare, { key: 'ArrowLeft' });
     expect(revert).toHaveFocus();
     fireEvent.keyDown(revert, { key: 'ArrowRight' });
-    expect(save).toHaveFocus();
+    expect(compare).toHaveFocus();
   });
 });
 

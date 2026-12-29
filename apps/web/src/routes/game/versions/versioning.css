@@ -11,8 +11,14 @@
   z-index: 50;
 }
 
-.app-chrome:has(.versioning-screen) > .studio-menu-control {
+.app-chrome:has(.versioning-screen) > .studio-menu-control,
+.app-chrome:has(.release-screen) > .studio-logo {
   z-index: 51;
+}
+
+/* Level with the page and after it in the document, so a chat opened here lies over it. */
+.app-chrome:has(.versioning-screen) .build-chat-dock {
+  z-index: 50;
 }
 
 .versioning-head {

@@ -1,14 +1,20 @@
 import type { NetSeat } from '@ogm/contracts';
+import { formatWaitingLabel, WAIT_LABEL_AFTER_MS, WAIT_RING_AFTER_MS } from '@ogm/contracts/net-waiting';
+
+export { formatWaitingLabel, WAIT_LABEL_AFTER_MS, WAIT_RING_AFTER_MS };
 
 /**
  * How long this seat has waited for another seat's input (#3379). A tick runs only once every seat's input for it is
  * here; `input-timing.ts` keeps these waits rare.
  */
 export const ASK_AGAIN_AFTER_MS = 500;
-/** Show a subtle loading ring only after this wait; shorter pauses stay invisible (#3881). */
-export const WAIT_RING_AFTER_MS = 300;
-/** Name the late player(s) once a wait lasts at least this long (#3881). */
-export const WAIT_LABEL_AFTER_MS = 1_000;
+
+/** The other seats whose input a match waits for. A forfeited seat's last frame repeats, the same for everyone. */
+export function playingPeers(seats: readonly NetSeat[], localSeat: number): number[] {
+  return seats
+    .filter((seat) => seat.seat !== localSeat && seat.userId !== '' && !seat.forfeited && !seat.spectator)
+    .map((seat) => seat.seat);
+}
 
 /** Read-only view of whom a held per-seat match is waiting for and since when. */
 export interface NetWaiting {
@@ -29,19 +35,6 @@ export interface WaitDisplay {
 const NO_DISPLAY: WaitDisplay = Object.freeze({ ring: false, label: null });
 const RING_ONLY: WaitDisplay = Object.freeze({ ring: true, label: null });
 
-export function formatWaitingLabel(
-  waitingSeats: readonly number[],
-  seats: readonly Pick<NetSeat, 'seat' | 'name'>[] = [],
-): string {
-  const names = waitingSeats.map(
-    (seat) => seats.find((entry) => entry.seat === seat)?.name.trim() || `Player ${seat + 1}`,
-  );
-  if (names.length === 0) return '';
-  if (names.length === 1) return `Waiting for ${names[0]}`;
-  if (names.length === 2) return `Waiting for ${names[0]} and ${names[1]}`;
-  return `Waiting for ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-}
-
 /** Maps a `gm.net.waiting` value and seat table to the shared ring/label thresholds. */
 export function describeWaiting(
   waiting: NetWaiting | null,
@@ -57,6 +50,9 @@ export class InputWait {
   private waitCount = 0;
   private heldSince: number | undefined;
   private heldSeats: readonly number[] = [];
+
+  /** `changed` hears the waited-for seats each time they change, and `[]` when the wait ends. */
+  constructor(private readonly changed: (seats: readonly number[]) => void = () => undefined) {}
 
   get waits(): number {
     return this.waitCount;
@@ -99,7 +95,14 @@ export class InputWait {
     return true;
   }
 
+  /** A new match: its waits count from 0, and a wait still shown ends. */
+  reset(): void {
+    this.stepped();
+    this.waitCount = 0;
+  }
+
   stepped(): void {
+    if (this.heldSeats.length > 0) this.changed([]);
     this.waitingSince = undefined;
     this.heldSince = undefined;
     this.heldSeats = [];
@@ -109,6 +112,8 @@ export class InputWait {
     if (this.heldSince === undefined) this.heldSince = nowMs;
     const unique = [...new Set(seats)];
     unique.sort((left, right) => left - right);
+    const same = unique.length === this.heldSeats.length && unique.every((seat, at) => seat === this.heldSeats[at]);
     this.heldSeats = unique;
+    if (!same) this.changed(unique);
   }
 }

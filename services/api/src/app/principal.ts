@@ -97,7 +97,10 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
       const catalogueBrowse = c.req.method === 'POST' && c.req.path === '/api/catalog/browser';
       const snapshot = c.req.method === 'POST' && /^\/api\/v1\/games\/[^/]+\/snapshots$/u.test(c.req.path);
       const ownName = c.req.method === 'PATCH' && c.req.path === '/api/v1/me/name';
-      if (!read && !grant && !catalogueBrowse && !snapshot && !ownName) throw new HttpError(403, 'qa_read_only');
+      // Ending the session the request carries is the one way to shut off a leaked cookie before it expires.
+      const signOut = c.req.method === 'POST' && c.req.path === '/auth/sign-out';
+      if (!read && !grant && !catalogueBrowse && !snapshot && !ownName && !signOut)
+        throw new HttpError(403, 'qa_read_only');
     }
     await next();
     if (principal?.kind === 'user') {
@@ -153,4 +156,14 @@ export function makersOnly(): MiddlewareHandler<ApiBindings> {
     }
     await next();
   };
+}
+
+/**
+ * The one decision about which originals an agent may read: those whose licence lets files be passed on. Previews always
+ * may leave, and so do the files inside a game's build, which whoever may play it gets. The instance's own setting for it (#4694) belongs here.
+ */
+export function requireOriginalForAgent(c: Context<ApiBindings>, redistribution: string | undefined): void {
+  const principal = c.get('principal');
+  if (principal.kind === 'user' && principal.agent && redistribution !== 'free')
+    throw new HttpError(403, 'asset_original_restricted');
 }

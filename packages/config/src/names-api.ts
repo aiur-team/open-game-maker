@@ -24,6 +24,13 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     doc: 'bearer token for studio to prod game promotion (unset: promotion is off)',
   },
   {
+    name: 'OGM_INPUT_CHECK_PUBLIC_KEY',
+    unit: 'api',
+    kind: 'string',
+    prod: true,
+    doc: "the studio's public key, from `gm qa inputs --exceptions` (unset: prod takes no new game version)",
+  },
+  {
     name: 'OGM_PROD_API_URL',
     unit: 'api',
     kind: 'url',
@@ -54,6 +61,12 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     unit: 'api',
     kind: 'int',
     doc: 'answered chat turns per user per 24 hours, except the instance owner and admins (default 200)',
+  },
+  {
+    name: 'OGM_GAME_CONVERSATION_CHANGES',
+    unit: 'api',
+    kind: 'string',
+    doc: "the editor's chat changes declared settings at once when on (default off)",
   },
   { name: 'OGM_WORK_RUNNER', unit: 'api', kind: 'string', doc: 'github (label queue, default) or aiur dispatch' },
   {

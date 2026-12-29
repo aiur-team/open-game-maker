@@ -9,8 +9,7 @@
         "tuning.godmode",
         "tuning.maxstats",
         "tuning.bossesonly",
-        "tuning.music",
-        "tuning.sfx"
+        "tuning.speed"
       ],
       "actions": [
         {
@@ -24,13 +23,47 @@
       ]
     }
   ],
+  "editorCategories": [
+    {
+      "id": "tuning",
+      "label": "Tuning",
+      "icon": "sliders",
+      "subcategories": [
+        {
+          "id": "run",
+          "label": "Run",
+          "kind": "controls",
+          "controls": ["tuning.difficulty", "tuning.startfloor", "tuning.bossesonly"],
+          "actions": [
+            {
+              "id": "tuning.clearsave",
+              "label": "Clear save"
+            },
+            {
+              "id": "tuning.newrun",
+              "label": "New run"
+            }
+          ]
+        },
+        {
+          "id": "cheats",
+          "label": "Cheats",
+          "kind": "controls",
+          "controls": ["tuning.autoaim", "tuning.godmode", "tuning.maxstats"]
+        }
+      ],
+      "settings": {
+        "controls": ["tuning.speed"]
+      }
+    }
+  ],
   "id": "house-of-loki",
-  "sdk": "*",
+  "sdk": "0.0.0-core.eee9aeafd59f",
   "title": "The House of Loki",
   "genres": ["Adventure"],
-  "description": "A GBA adventure by Adam.",
+  "description": "A GBA adventure.",
   "tags": ["Single player"],
-  "logoInArt": true,
+  "logo": "media/logo.png",
   "loading": {
     "portrait": "media/loading-portrait.png",
     "landscape": "media/loading-landscape.png"
@@ -52,30 +85,33 @@
     "controls": {
       "gameplay": {
         "layout": "stick",
+        "buttonLayout": "diamond",
         "stick": "move",
         "buttons": [
           {
             "action": "a",
             "icon": "attack",
-            "label": "Shoot",
-            "behavior": "hold"
+            "label": "Shoot (A)",
+            "behavior": "hold",
+            "slot": "bottom",
+            "primary": true
           },
           {
             "action": "b",
             "icon": "potion",
-            "label": "Bomb",
+            "label": "Bomb (B)",
             "behavior": "tap"
           },
           {
             "action": "l",
             "icon": "run",
-            "label": "Dash",
+            "label": "Dash (L)",
             "behavior": "hold"
           },
           {
             "action": "r",
             "icon": "rotate-cw",
-            "label": "Respin",
+            "label": "Respin (R)",
             "behavior": "tap"
           }
         ]
@@ -130,7 +166,7 @@
     "KeyZ": "b",
     "KeyA": "l",
     "KeyS": "r",
-    "Enter": "start",
+    "Enter": "a",
     "Backspace": "select"
   },
   "saves": true,
@@ -138,7 +174,42 @@
     "aliases": {},
     "retired": []
   },
-  "playArea": false,
+  "images": {
+    "tile": {
+      "mode": "per-ratio",
+      "variants": {
+        "phone-portrait": "media/thumbnail.png",
+        "phone-landscape": "media/thumbnail.png",
+        "tablet-portrait": "media/thumbnail.png",
+        "tablet-landscape": "media/thumbnail.png",
+        "desktop": "media/thumbnail.png"
+      }
+    },
+    "loading": {
+      "mode": "per-ratio",
+      "variants": {
+        "phone-portrait": "media/loading-phone-portrait.webp",
+        "phone-landscape": "media/loading-phone-landscape.webp",
+        "tablet-portrait": "media/loading-tablet-portrait.webp",
+        "tablet-landscape": "media/loading-tablet-landscape.webp",
+        "desktop": "media/loading-desktop.webp"
+      }
+    },
+    "title": {
+      "mode": "per-ratio",
+      "variants": {
+        "phone-portrait": "media/loading-phone-portrait.webp",
+        "phone-landscape": "media/loading-phone-landscape.webp",
+        "tablet-portrait": "media/loading-tablet-portrait.webp",
+        "tablet-landscape": "media/loading-tablet-landscape.webp",
+        "desktop": "media/loading-desktop.webp"
+      }
+    }
+  },
+  "playArea": {
+    "disabled": true,
+    "tap": "host:a>host:b"
+  },
   "controls": [
     {
       "id": "tuning.difficulty",
@@ -228,32 +299,18 @@
       "default": false
     },
     {
-      "id": "tuning.music",
-      "label": "Music",
+      "id": "tuning.speed",
+      "label": "Emulation speed",
       "scope": "global",
-      "path": "/globals/tuning/musicPercent",
+      "path": "/globals/tuning/speed",
       "widget": {
         "kind": "slider",
-        "min": 0,
-        "max": 100,
+        "min": 1,
+        "max": 2,
         "step": 1,
-        "unit": "%"
+        "unit": "x"
       },
-      "default": 45
-    },
-    {
-      "id": "tuning.sfx",
-      "label": "Sound effects",
-      "scope": "global",
-      "path": "/globals/tuning/sfxPercent",
-      "widget": {
-        "kind": "slider",
-        "min": 0,
-        "max": 100,
-        "step": 1,
-        "unit": "%"
-      },
-      "default": 70
+      "default": 1
     }
   ]
 }

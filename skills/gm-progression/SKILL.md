@@ -15,7 +15,7 @@ scope still owns which mechanics exist; this skill decides when they arrive and 
 | Attacks, enemy tells, attack tokens, hurtboxes, encounter rhythm inside a fight | `gm-combat` |
 | Critical path, gating and landmarks in space | `gm-level-design` |
 | Meters, banners, edge indicators | `gm-ui-hud`; music layers and ducking: `gm-audio` |
-| Tunables and editor panels | `gm-editor-tuning` |
+| Tunables and editor categories | `gm-editor-tuning` |
 | The playtest pass and feel checklist | `gm-playtest`; hosted build and journeys: `gm-qa` |
 | Rooms, seats and shared randomness | `gm-multiplayer-ready` |
 

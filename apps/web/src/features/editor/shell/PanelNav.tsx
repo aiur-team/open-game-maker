@@ -1,6 +1,15 @@
-import { Fragment, useRef, type PointerEvent, type ReactNode, type RefCallback } from 'react';
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  type PointerEvent,
+  type ReactNode,
+  type RefCallback,
+  type RefObject,
+} from 'react';
 
 import { GlassBoardButton } from '../../../components/glass';
+import { ThingHead } from '../properties/ThingHead';
 import { useEditorShell, type EditorCrumb } from './context';
 import { EditorIcon } from './icons';
 
@@ -15,8 +24,10 @@ type PanelNavProps = {
   toolsRef: RefCallback<HTMLElement>;
   chipsRef: RefCallback<HTMLElement>;
   children: ReactNode;
-  /** Under the cards on desktop: the picked thing's properties. */
+  /** Under the cards on desktop: the picked thing's properties, or what Edit has without one. */
   section?: ReactNode;
+  /** Without a desktop's room, `children` are that section and take the cards' place. */
+  bare?: boolean;
 };
 
 /**
@@ -33,7 +44,7 @@ export function PanelNav(props: PanelNavProps) {
 const SWIPE = 48;
 
 /** Swiping the drawer's handle, header or chips down folds it, and up opens it. Its content scrolls instead. */
-function useSwipe(onSwipe: (down: boolean) => void) {
+export function useSwipe(onSwipe: (down: boolean) => void) {
   const from = useRef<{ x: number; y: number }>(undefined);
   return {
     onPointerDown: ({ target, clientX, clientY }: PointerEvent) => {
@@ -52,8 +63,7 @@ function useSwipe(onSwipe: (down: boolean) => void) {
   };
 }
 
-function Drawer({ collapsed, onCollapse, children, ...panel }: PanelNavProps) {
-  const { thing } = useEditorShell();
+function Drawer({ collapsed, onCollapse, children, bare, ...panel }: PanelNavProps) {
   const swipe = useSwipe((down) => {
     if (down !== collapsed) onCollapse(down);
   });
@@ -75,32 +85,30 @@ function Drawer({ collapsed, onCollapse, children, ...panel }: PanelNavProps) {
   return (
     <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...swipe}>
       <div className="grab" aria-hidden="true" />
-      <Header {...panel} onCollapse={() => onCollapse(true)} />
-      {thing ? null : <Chips {...panel} />}
+      <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
+      {bare ? null : <Chips {...panel} />}
       <div className="scr">{children}</div>
     </section>
   );
 }
 
-function RightPanel({ onCollapse, children, section, ...panel }: PanelNavProps) {
+function RightPanel({ onCollapse, children, section, bare, ...panel }: PanelNavProps) {
   const { thing, openProperties } = useEditorShell();
   return (
     <section className="pane strong rp" data-editor-nav="right" aria-label="Catalogue">
-      <Header {...panel} onCollapse={() => onCollapse(true)} />
-      {thing && !section ? null : <Chips {...panel} />}
+      <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
+      {bare ? null : <Chips {...panel} />}
       <div className="scr">{children}</div>
-      {thing && section ? (
+      {section ? (
         <div className="sect">
-          <div className="hd">
-            <span className="h3">{thing.label}</span>
-            <GlassBoardButton
-              className="gb round"
-              aria-label="Close properties"
-              onClick={() => openProperties(undefined)}
-            >
-              <EditorIcon name="down" size={18} />
-            </GlassBoardButton>
-          </div>
+          {thing ? (
+            <ThingHead
+              key={thing.id}
+              thing={thing}
+              close="Close properties"
+              onClose={() => openProperties(undefined)}
+            />
+          ) : null}
           <div className="scr">{section}</div>
         </div>
       ) : null}
@@ -156,15 +164,46 @@ function Strip({ group, gear, onCollapse }: PanelNavProps) {
   );
 }
 
+/**
+ * A path too long for its row shows its end, where the creator is, as the asset browser's does (#3880). The row also
+ * narrows when a card in hand adds a button beside it.
+ */
+function useShownEnd(row: RefObject<HTMLElement | null>, path: string) {
+  useLayoutEffect(() => {
+    const element = row.current;
+    if (!element) return;
+    const show = () => {
+      element.scrollLeft = element.scrollWidth;
+    };
+    show();
+    if (typeof ResizeObserver === 'undefined') return;
+    const resize = new ResizeObserver(show);
+    resize.observe(element);
+    return () => resize.disconnect();
+  }, [row, path]);
+}
+
+/** Where a thing's properties have the panel, its name does too. */
+function Head({ bare, ...header }: Parameters<typeof Header>[0] & { bare?: boolean }) {
+  const { thing } = useEditorShell();
+  return bare && thing ? (
+    <ThingHead key={thing.id} thing={thing} close="Collapse the panel" onClose={header.onCollapse} />
+  ) : (
+    <Header {...header} />
+  );
+}
+
 function Header({ trail, toolsRef, onCollapse }: Pick<PanelNavProps, 'trail' | 'toolsRef'> & { onCollapse(): void }) {
   const { category, open, openSettings, settings, size } = useEditorShell();
+  const path = useRef<HTMLElement>(null);
+  useShownEnd(path, [category?.label, ...trail.map(({ label }) => label)].join('/'));
   if (!category) return null;
   /* From an open scene's settings the category is one step up, at its own settings. */
   const up = () => (settings === 'scene' ? openSettings('category') : open(category.id));
   const crumbs: readonly EditorCrumb[] = [{ label: category.label, open: up }, ...trail];
   return (
     <div className="ab-navrow">
-      <nav className="ab-crumbs" aria-label="Breadcrumbs">
+      <nav ref={path} className="ab-crumbs" aria-label="Breadcrumbs">
         {crumbs.map((crumb, index) => {
           const here = index === crumbs.length - 1;
           return (

@@ -137,7 +137,7 @@ it('downloads each file once: none on the next visit, and only the changed ones 
       hero.headers.get('x-ogm-transformed-integrity'),
       hero.headers.get('x-ogm-asset-content-type'),
     ]).toEqual(['hero', 'identity', 'image/png']);
-  expect(progress).toHaveBeenCalledWith(true);
+  expect(progress).toHaveBeenCalledWith(4, 4);
   expect(asked).toEqual(['files.json', `${sha('page')}.bin`, `${sha('hero')}.bin`]);
   await settle();
 
@@ -152,6 +152,26 @@ it('downloads each file once: none on the next visit, and only the changed ones 
   const newer = await open(token, progress, 'b2');
   for (const path of ['index.html', 'a/hero.png', 'copy.png']) expect((await newer(path)).status).toBe(200);
   expect(next.asked).toEqual(['files.json', `${sha('new page')}.bin`]);
+});
+
+it('gives each version its own script under a name that both share, whichever ran last (#4124)', async () => {
+  const lazy = 'assets/lazy.chunk.js';
+  const main = 'assets/index.chunk.js';
+  const versions = { b1: { [main]: 'run 1', [lazy]: 'lazy' }, b2: { [main]: 'run 2', [lazy]: 'lazy' } };
+  const asked: string[][] = [];
+  for (const build of ['b1', 'b2', 'b1'] as const) {
+    const server = worker(versions[build]);
+    const files = await open(token, vi.fn(), build);
+    for (const [path, text] of Object.entries(versions[build])) expect(await (await files(path)).text()).toBe(text);
+    await settle();
+    asked.push(server.asked);
+  }
+  // The device keeps scripts by hash: the new version downloads the changed one alone, and going back downloads none.
+  expect(asked).toEqual([
+    ['files.json', `${sha('run 1')}.bin`, `${sha('lazy')}.bin`],
+    ['files.json', `${sha('run 2')}.bin`],
+    ['files.json'],
+  ]);
 });
 
 it('takes a new list as soon as the build was uploaded again', async () => {

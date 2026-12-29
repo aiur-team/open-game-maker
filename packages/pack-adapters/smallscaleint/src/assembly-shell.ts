@@ -1,7 +1,7 @@
+import { buildingLayout, type BoundaryEdge } from '@gm/sdk/iso';
+import type { Cell } from '@gm/sdk/proc';
+
 import { edgeRun } from './assembly-edge.js';
-import { buildingLayout } from './building-layout.js';
-import type { BoundaryEdge } from './boundary.js';
-import type { Cell } from './placement.js';
 
 const PACK = 't1:smallscaleint-fantasy-tileset-2d-isometric/tiles/environment';
 const asset = (slug: string) => `${PACK}/${slug}@2026-11-01`;

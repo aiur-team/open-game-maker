@@ -4,6 +4,7 @@ import { refused } from '../result.js';
 import type { OperationContext } from './context.js';
 import { gameFolderExists } from './game-folder.js';
 import type { ExtractCommitOp } from './operation-types.js';
+import { storedCommit } from './stored-commit.js';
 
 // Tags are namespaced by the game's folder so two games in one repository can each have v1.0.0.
 export function releaseTag(slug: string, semver: string): string {
@@ -13,15 +14,16 @@ export function releaseTag(slug: string, semver: string): string {
 export async function release(op: ExtractCommitOp<'release'>, context: OperationContext): Promise<CommitResult> {
   const repository = await context.repos.resolve(op.gameId);
   const github = await context.app.forOwner(repository.owner);
+  const { sha } = await storedCommit(context, github.request, op.gameId, repository, op.sha);
   const folder = repository.path;
-  if (!(await gameFolderExists({ request: github.request, repository, sha: op.sha, gamePath: folder }))) {
+  if (!(await gameFolderExists({ request: github.request, repository, sha, gamePath: folder }))) {
     return refused('path', 'release commit does not contain the game folder', folder);
   }
   const verdict = await context.gate.evaluate({
     kind: op.kind,
     gameId: op.gameId,
     repository,
-    sha: op.sha,
+    sha,
     gamePath: folder,
     ...(op.privateInstance === true ? { privateInstance: true } : {}),
     hostFileGrants: op.hostFileGrants,
@@ -35,7 +37,7 @@ export async function release(op: ExtractCommitOp<'release'>, context: Operation
     repo: repository.name,
     tag,
     message: op.changelog,
-    object: op.sha,
+    object: sha,
     type: 'commit',
     tagger: identity,
   });
@@ -48,7 +50,7 @@ export async function release(op: ExtractCommitOp<'release'>, context: Operation
     });
   } catch (error) {
     if (error instanceof GitHubRequestError && error.status === 422) {
-      const existing = await existingTagSha(github.request, repository, tag, op.sha);
+      const existing = await existingTagSha(github.request, repository, tag, sha);
       return existing ? { ok: true, sha: existing } : refused('denylist', 'tag exists');
     }
     throw error;

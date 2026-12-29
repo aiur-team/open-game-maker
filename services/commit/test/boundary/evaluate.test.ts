@@ -71,7 +71,7 @@ describe('boundary evaluator', () => {
     const release = input({ draft: false, profileNames: [...terms, 'Alice Example'], files: [notes] });
     expect(evaluateTree(release)).toEqual({ allowed: true, reasons: [] });
 
-    const withPersonalDetails = `${content}\nBrowser profile for player profile: Alice Example (alice@example.com).`;
+    const withPersonalDetails = `${content}\nBrowser profile for player profile: Alice Example (alice@example.co.uk).`;
     expect(
       evaluateTree({
         ...release,

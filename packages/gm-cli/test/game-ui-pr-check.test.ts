@@ -48,7 +48,7 @@ function fixture(withLibrary = true) {
     out() {},
   } as GmContext;
   const body =
-    'Refs #10\n\n## Related work\nReused: kit\nOverlap: none\nVerdict: build\n\n## UI review\nImpeccable: Checked contrast and hierarchy against the approved screen.\n';
+    'Refs #10\n\nRoles: used none; added none; dropped none\n\n## Related work\nReused: kit\nOverlap: none\nVerdict: build\n\n## UI review\nImpeccable: Checked contrast and hierarchy against the approved screen.\n';
   file('pr.md', body);
   return {
     root,

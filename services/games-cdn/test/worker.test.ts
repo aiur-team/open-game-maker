@@ -14,6 +14,7 @@ import {
 } from '../../../packages/asset-cdn/src/frame.js';
 import { publishBuildObjects } from '../../../packages/asset-cdn/src/publish.js';
 import { FsCdnTarget } from '../../../packages/asset-cdn/src/target.js';
+import { FRAME_OBSERVER, FRAME_OBSERVER_FILE } from '../../games-host/src/frame-observer.js';
 import { handle, type Bucket, type Edge, type Env } from '../src/index.js';
 
 const SECRET = 'a-test-secret-of-at-least-32-bytes!!';
@@ -35,25 +36,48 @@ let env: Env;
 /** Every object the Worker read. */
 const reads: string[] = [];
 
-/** An R2 binding over the directory store. */
+const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', mp3: 'audio/mpeg' };
+
+/** Every part the Worker asked R2 to cut. */
+const cuts: string[] = [];
+
+/** An R2 binding over the directory store, which cuts a `bytes=` range or an `{ offset, length }` part, as R2 does. */
 const bucket: Bucket = {
-  async get(key) {
+  async get(key, options) {
     reads.push(key);
     const bytes = await readFile(join(root, key)).catch(() => null);
     if (!bytes) return null;
+    const range = options?.range;
+    const asked = range instanceof Headers ? /^bytes=(\d*)-(\d*)$/u.exec(range.get('range') ?? '') : null;
+    let offset = !asked ? 0 : asked[1] ? Number(asked[1]) : bytes.length - Number(asked[2]);
+    let end = asked?.[1] && asked[2] ? Math.min(Number(asked[2]), bytes.length - 1) : bytes.length - 1;
+    if (range && !(range instanceof Headers)) [offset, end] = [range.offset, range.offset + range.length - 1];
+    if (range) cuts.push(`${offset}-${end}`);
+    if (offset > end || end >= bytes.length) throw new Error('InvalidRange'); // R2 refuses a part it cannot cut
     return {
-      body: new Blob([bytes]).stream(),
+      body: new Blob([bytes.subarray(offset, end + 1)]).stream(),
       size: bytes.length,
-      httpMetadata: { contentType: key.endsWith('.html') ? 'text/html; charset=utf-8' : 'image/png' },
+      ...(range && (asked || !(range instanceof Headers)) ? { range: { offset, length: end - offset + 1 } } : {}),
+      httpMetadata: { contentType: TYPES[key.split('.').pop()!] ?? 'image/png' },
       text: async () => bytes.toString('utf8'),
     };
+  },
+  async head(key) {
+    const bytes = await readFile(join(root, key)).catch(() => null);
+    return bytes && { size: bytes.length };
   },
 };
 
 /** Publishes a build whose files hold `text`, with a page of its own, and returns the names of its objects. */
-async function publishBuild(gameId: string, buildId: string, text: string, runtimeSource = RUNTIME) {
+async function publishBuild(
+  gameId: string,
+  buildId: string,
+  text: string,
+  runtimeSource = RUNTIME,
+  extra: { path: string; bytes: Buffer }[] = [],
+) {
   const build = await mkdtemp(join(tmpdir(), 'games-cdn-build-'));
-  const files = { 'index.html': `<script>${text}</script>`, 'hero.png': text };
+  const files = { 'index.html': `<script>${text}</script>`, 'hero.png': text, 'media/track.mp3': `${text} track` };
   const entries = Object.entries(files).map(([path, body]) => ({
     url: path,
     sourcePath: path,
@@ -61,12 +85,18 @@ async function publishBuild(gameId: string, buildId: string, text: string, runti
     bytes: body.length,
   }));
   await mkdir(join(build, 'assets'));
+  await mkdir(join(build, 'media'));
   for (const [path, body] of Object.entries(files)) await writeFile(join(build, path), body);
   await writeFile(join(build, 'assets', 'cache-plan.json'), JSON.stringify({ version: 1, entries }));
   const { manifest } = await publishBuildObjects(store, build);
-  const frameFiles = () => [];
+  const frameFiles = () => extra;
   const ref = await publishFrameObjects(store, build, { gameId, buildId, manifest, runtimeSource, frameFiles });
-  return { ...ref, page: `${sha(files['index.html'])}.html`, hero: `${sha(text)}.png` };
+  return {
+    ...ref,
+    page: `${sha(files['index.html'])}.html`,
+    hero: `${sha(text)}.png`,
+    track: `${sha(files['media/track.mp3'])}.mp3`,
+  };
 }
 
 const get = (path: string, t?: string, method = 'GET', now = NOW) =>
@@ -83,7 +113,7 @@ beforeAll(async () => {
   secret = await publishBuild('g_private', 'b1', 'private hero art');
   listed = await publishBuild('g_listed', 'b1', 'listed hero art');
 });
-beforeEach(() => void (reads.length = 0));
+beforeEach(() => void (reads.length = cuts.length = 0));
 
 describe('games Worker (#3324)', () => {
   it('serves a build its entry, its file list and its files with a play token', async () => {
@@ -129,6 +159,64 @@ describe('games Worker (#3324)', () => {
     await publishBuild('g_again', 'b1', 'x', 'var OGMFrameRuntime = 2;');
     expect(await page(NOW + 59)).toBe(before);
     expect(await page(NOW + 60)).toBe(frameObjects('var OGMFrameRuntime = 2;').entry.bytes.toString());
+  });
+
+  it('serves a build its audio in parts, and whole after a part (#4416)', async () => {
+    const path = `${ORIGIN}/g/g_private/b1/${secret.track}?t=${token('g_private')}`;
+    const ask = (range?: string) => handle(new Request(path, range ? { headers: { range } } : undefined), env, NOW);
+    const whole = 'private hero art track';
+    const part = await ask('bytes=8-11');
+    expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([
+      206,
+      `bytes 8-11/${whole.length}`,
+      'hero',
+    ]);
+    expect([part.headers.get('content-length'), part.headers.get('accept-ranges')]).toEqual(['4', 'bytes']);
+    expect(part.headers.get('content-type')).toBe('audio/mpeg');
+    // The app reads it from another origin, and needs the whole length from the first part.
+    expect(part.headers.get('access-control-expose-headers')).toContain('Content-Range');
+    expect(await (await ask('bytes=-5')).text()).toBe('track');
+    const full = await ask();
+    expect([full.status, full.headers.get('content-length'), await full.text()]).toEqual([200, '22', whole]);
+    // A part past the end is refused here, as games-host refuses it, and never reaches R2. HEAD gets the whole length.
+    for (const outside of ['bytes=22-', 'bytes=9-3', 'bytes=-0']) {
+      const past = await ask(outside);
+      expect([past.status, past.headers.get('content-range'), await past.text()]).toEqual([416, 'bytes */22', '']);
+    }
+    expect(cuts).toEqual(['8-11', '17-21']);
+    const head = await handle(new Request(path, { method: 'HEAD', headers: { range: 'bytes=0-1' } }), env, NOW);
+    expect([head.status, head.headers.get('content-length'), head.headers.get('content-range')]).toEqual([
+      200,
+      '22',
+      null,
+    ]);
+    // The entry and the file list are never cut.
+    for (const name of ['index.html', 'files.json']) {
+      const url = `${ORIGIN}/g/g_private/b1/${name}?t=${token('g_private')}`;
+      expect((await handle(new Request(url, { headers: { range: 'bytes=0-1' } }), env, NOW)).status).toBe(200);
+    }
+  });
+});
+
+describe('games Worker, two builds of one game (#4124)', () => {
+  it('never gives a build the file that another build of the game has under the same name', async () => {
+    const old = await publishBuild('g_two', 'b1', 'old');
+    const next = await publishBuild('g_two', 'b2', 'new');
+    // Back and forth, with the refs and lists of both builds in the Worker's memory.
+    for (const [build, own, other, text] of [
+      ['b1', old, next, 'old'],
+      ['b2', next, old, 'new'],
+      ['b1', old, next, 'old'],
+    ] as const) {
+      const pass = token('g_two', build);
+      const list = await get(`/g/g_two/${build}/files.json`, pass);
+      const { files } = (await list.json()) as { files: Record<string, { key: string }> };
+      // A name is only an entry in the build's own list; the address that a browser keeps carries build and hash.
+      expect(files['hero.png']!.key).toBe(own.hero);
+      expect(await (await get(`/g/g_two/${build}/${own.hero}`, pass)).text()).toBe(text);
+      expect(await status(`/g/g_two/${build}/${other.hero}`, pass)).toBe(404);
+      expect(await status(`/g/g_two/${build}/hero.png`, pass)).toBe(404);
+    }
   });
 });
 
@@ -262,6 +350,8 @@ describe('games Worker, pictures of a card (#3723)', () => {
     expect([picture.status, await picture.text()]).toEqual([200, 'a cover']);
     expect(picture.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
     expect(picture.headers.get('etag')).toBe(`"${file.slice(0, 64)}"`);
+    // #4416: another origin reads the length of a part, so that a loading track can be read as it plays.
+    expect(picture.headers.get('access-control-expose-headers')).toContain('Content-Range');
     const gone = `${sha('another')}.png`;
     expect(await status(`/card/${gone}`, pass(gone))).toBe(404);
   });
@@ -280,14 +370,42 @@ describe('games Worker, pictures of a card (#3723)', () => {
     const first = await ask(pass());
     expect([first.headers.get('x-ogm-edge'), await first.text()]).toEqual([null, 'a cover']);
     await Promise.all(work);
+    // As an entry kept before #4416, without the exposed length.
+    for (const answer of kept.values()) answer.headers.delete('access-control-expose-headers');
     reads.length = 0;
     const second = await ask(pass(file, NOW + 9000));
     expect([second.headers.get('x-ogm-edge'), await second.text()]).toEqual(['hit', 'a cover']);
     expect(second.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(second.headers.get('access-control-expose-headers')).toContain('Content-Range');
     expect(reads).toEqual([]);
     expect((await ask(pass(file, NOW - 1))).status).toBe(403);
     // The address that the edge keeps it under is no way in.
     for (const address of kept.keys()) expect((await handle(new Request(address), env, NOW, edge)).status).toBe(404);
+  });
+
+  it('keeps the whole file at the edge after a request for a part (#4416)', async () => {
+    const kept = new Map<string, Response>();
+    const work: Promise<unknown>[] = [];
+    const edge: Edge = {
+      cache: {
+        match: async (request) => kept.get((request as Request).url)?.clone(),
+        put: async (address, answer) => void kept.set(address as string, answer),
+      },
+      waitUntil: (task) => void work.push(task),
+    };
+    const ask = (range?: string) =>
+      handle(
+        new Request(`${ORIGIN}/card/${file}?t=${pass()}`, range ? { headers: { range } } : undefined),
+        env,
+        NOW,
+        edge,
+      );
+    const part = await ask('bytes=2-4');
+    expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([206, 'bytes 2-4/7', 'cov']);
+    await Promise.all(work);
+    expect([...kept.values()].map((answer) => answer.status)).toEqual([200]);
+    const full = await ask();
+    expect([full.status, full.headers.get('x-ogm-edge'), await full.text()]).toEqual([200, 'hit', 'a cover']);
   });
 
   it.each([
@@ -304,5 +422,56 @@ describe('games Worker, pictures of a card (#3723)', () => {
       expect(await status(`/g/g_1/b_card/${path}`, pass())).toBe(403);
     expect(await status(`/card/${hero}`, pass())).toBe(403);
     expect(await status(`/g/g_1/b_card/${hero}`, token('g_1', 'b_card'))).toBe(200);
+  });
+});
+
+describe('games Worker, the platform observer in every build (#4535)', () => {
+  type Files = Record<string, { key: string; bytes: number }>;
+  const OLD = 'old observer';
+  const current = `${sha(FRAME_OBSERVER)}.js`;
+  const stored = async (key: string) => (JSON.parse(await readFile(join(root, key), 'utf8')) as { files: Files }).files;
+  const served = async (path: string, t: string) => {
+    const response = await get(path, t);
+    return { text: await response.clone().text(), files: ((await response.json()) as { files: Files }).files };
+  };
+
+  it('serves the current observer to a build uploaded with an older one, and every other build as it was stored', async () => {
+    const old = await publishBuild('g_old', 'b1', 'old art', RUNTIME, [
+      { path: FRAME_OBSERVER_FILE, bytes: Buffer.from(OLD) },
+    ]);
+    const t = token('g_old');
+    const before = await stored(old.files);
+    const { text, files } = await served('/g/g_old/b1/files.json', t);
+    // Only the observer's entry changes; the build's own files keep their bytes and their objects.
+    expect(files[FRAME_OBSERVER_FILE]).toEqual({ key: current, bytes: Buffer.byteLength(FRAME_OBSERVER) });
+    const others = (list: Files) => JSON.stringify({ ...list, [FRAME_OBSERVER_FILE]: undefined });
+    expect(others(files)).toBe(others(before));
+    // Its key is the hash of what is served, which the app checks.
+    const script = await get(`/g/g_old/b1/${current}`, t);
+    expect(script.headers.get('content-type')).toBe('text/javascript');
+    expect(sha(await script.text())).toBe(current.slice(0, 64));
+    // The app asks with the hash of the list it keeps: the one it got here, or the stored one from before the change.
+    expect(await status(`/g/g_old/b1/files.json?have=${sha(text)}`, t)).toBe(204);
+    expect(await status(`/g/g_old/b1/files.json?have=${old.files.slice(0, 64)}`, t)).toBe(200);
+    // A frame that read the stored list before the switch still loads the build's own observer.
+    const own = await get(`/g/g_old/b1/${before[FRAME_OBSERVER_FILE]!.key}`, t);
+    expect(await own.text()).toBe(OLD);
+
+    // A build uploaded with the current observer is served as it was stored, so an older Worker loads it too.
+    const now = await publishBuild('g_now', 'b1', 'new art', RUNTIME, [
+      { path: FRAME_OBSERVER_FILE, bytes: Buffer.from(FRAME_OBSERVER) },
+    ]);
+    const tNow = token('g_now');
+    const { text: nowText } = await served('/g/g_now/b1/files.json', tNow);
+    expect(nowText).toBe(await readFile(join(root, now.files), 'utf8'));
+    expect(await status(`/g/g_now/b1/files.json?have=${now.files.slice(0, 64)}`, tNow)).toBe(204);
+    // The bucket holds the observer that the stored list names: a Worker from before this change serves it from there.
+    expect((await stored(now.files))[FRAME_OBSERVER_FILE]!.key).toBe(current);
+    expect(await readFile(join(root, current), 'utf8')).toBe(FRAME_OBSERVER);
+
+    // A build without an observer is served exactly as it was stored.
+    const { text: plain } = await served('/g/g_private/b1/files.json', token('g_private'));
+    expect(plain).toBe(await readFile(join(root, secret.files), 'utf8'));
+    expect(await status(`/g/g_private/b1/${current}`, token('g_private'))).toBe(404);
   });
 });

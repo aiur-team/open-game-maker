@@ -27,6 +27,8 @@ export type EditorIntent = {
   inverseCommands?: EditorCommand[];
   strictBefore?: DesignDoc;
   strictBuildId?: string;
+  /** The play it was made in. */
+  play?: number;
   commands: EditorCommand[];
   patches: Patch[];
   inverse: Patch[];
@@ -191,6 +193,42 @@ export function updateSceneryTransformIntent(
   return { label, beforeDoc: doc, commands, patches, inverse: inverses, doc: apply(doc, patches) };
 }
 
+/**
+ * Changes what a thing itself holds beside its place: the values of `thing.ts`, and those of its card's fields. An empty
+ * one is taken off, so that a thing of the build is as the build has it once nothing is set.
+ */
+export function updateThingIntent(
+  doc: DesignDoc,
+  entityId: string,
+  change: { thing?: Record<string, unknown>; data?: Record<string, unknown> },
+  label: string,
+): EditorIntent {
+  const entity = doc.entities[entityId];
+  if (entity === undefined) throw new InvalidEditorIntentError(`entity ${entityId} does not exist`);
+  const patches: Patch[] = [];
+  const inverse: Patch[] = [];
+  for (const [key, value] of Object.entries(change)) {
+    const path = ['entities', entityId, 'props', key];
+    const previous = entity.props[key];
+    const isEmpty = Object.keys(value).length === 0;
+    if (isEmpty && previous === undefined) continue;
+    patches.push(isEmpty ? { op: 'remove', path } : { op: previous === undefined ? 'add' : 'replace', path, value });
+    inverse.unshift(
+      previous === undefined ? { op: 'remove', path } : { op: isEmpty ? 'add' : 'replace', path, value: previous },
+    );
+  }
+  /* A thing that has no place of its own must not get one, or it would stay changed after Undo. */
+  const pose = entity.props.pose === undefined ? {} : { pose: entity.props.pose };
+  const command: EditorCommand = {
+    op: 'invoke',
+    command: 'entity.transform',
+    args: { entityId, ...pose, ...change },
+    targets: [entityId],
+  };
+  validateIntentPatches(patches, inverse);
+  return { label, beforeDoc: doc, commands: [command], patches, inverse, doc: apply(doc, patches) };
+}
+
 export function coalesceIntents(intents: readonly EditorIntent[], label: string): EditorIntent {
   if (intents.length === 0) throw new InvalidEditorIntentError('cannot coalesce an empty intent list');
 
@@ -240,6 +278,16 @@ export function replayIntent(intent: EditorIntent, doc: DesignDoc): EditorIntent
     current = next.doc;
   }
   return replayed.length === 1 ? replayed[0]! : coalesceIntents(replayed, intent.label);
+}
+
+/** Saves the edit that is made on this design, if there is one and it can be saved. */
+export async function madeOn(
+  { doc, readOnly }: { doc: DesignDoc; readOnly: boolean },
+  make: (doc: DesignDoc) => EditorIntent | undefined,
+  save: (intent: EditorIntent) => Promise<void>,
+): Promise<void> {
+  const intent = readOnly ? undefined : make(doc);
+  if (intent) await save(intent);
 }
 
 export function toTransactionBody(intent: EditorIntent, context: TransactionContext): TransactionBody {
@@ -311,6 +359,14 @@ function replayCommand(
     return deleteEntityIntent(doc, stringArg(args, 'entityId'), label);
   }
   if (command.command === 'entity.transform') {
+    const [thing, data] = [asRecord(args?.thing), asRecord(args?.data)];
+    if (thing || data)
+      return updateThingIntent(
+        doc,
+        stringArg(args, 'entityId'),
+        { ...(thing && { thing }), ...(data && { data }) },
+        label,
+      );
     const pose = poseSchema.safeParse(args?.pose);
     if (!pose.success) throw new InvalidEditorIntentError('entity.transform pose is invalid');
     if (Array.isArray(args?.scale) && args.scale.length === 3 && args.scale.every((part) => typeof part === 'number')) {

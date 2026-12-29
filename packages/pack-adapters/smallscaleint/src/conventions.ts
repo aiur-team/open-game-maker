@@ -1,3 +1,5 @@
+import { CATEGORY_LAYERS, type Layer } from '@gm/sdk/iso';
+
 /** A pack fact and how it was measured. */
 export interface Fact<T> {
   value: T;
@@ -6,8 +8,6 @@ export interface Fact<T> {
 
 export const DIRECTIONS = ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'] as const;
 export type Direction = (typeof DIRECTIONS)[number];
-
-export type Layer = 'floor' | 'wall' | 'roof' | 'decor';
 
 const angles: Fact<Record<Direction, number>> = {
   value: { E: 0, NE: 45, N: 90, NW: 135, W: 180, SW: 225, S: 270, SE: 315 },
@@ -98,7 +98,7 @@ const facingSuffixes: Fact<Record<'E' | 'N' | 'S' | 'W', string>> = {
 };
 
 const categoryLayers: Fact<Record<string, Layer>> = {
-  value: { Ground: 'floor', Wall: 'wall', Door: 'wall', Roof: 'roof' },
+  value: CATEGORY_LAYERS,
   verified: 'tileset categories from the Environment/ file names; every other category is decor',
 };
 
@@ -115,7 +115,3 @@ export const conventions = {
   facingSuffixes,
   categoryLayers,
 } as const;
-
-export function layerForCategory(category: string): Layer {
-  return categoryLayers.value[category] ?? 'decor';
-}

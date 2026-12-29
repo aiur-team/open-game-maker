@@ -18,10 +18,9 @@ const { acquireSlot, launch, pageExceededMemory, recordPlayCheck, watchReviewCra
 }));
 vi.mock('../src/qa-play-report.js', () => ({ recordPlayCheck }));
 vi.mock('../src/qa-resume-check.js', async () => (await import('./short-resume-limits.js')).shortLimits);
-vi.mock('@ogm/gm-verify', () => ({
+vi.mock('@ogm/gm-verify', async (original) => ({
+  tapGameStep: (await original<typeof import('@ogm/gm-verify')>()).tapGameStep,
   acquireSlot,
-  hostControl: () => undefined,
-  labelled: (game: { getByText: () => { or: () => unknown } }) => game.getByText().or(),
   launchWebkit: launch,
   pageExceededMemory,
   watchReviewCrash,
@@ -772,30 +771,28 @@ describe('qa play-check published build', () => {
           let now = Date.now();
           vi.spyOn(Date, 'now').mockImplementation(() => (now += 100));
         }
-        const before = await sharp(await flat('#000'))
-          .composite([
-            {
-              input: await sharp(await flat('#fff'))
-                .resize(16, 32)
-                .toBuffer(),
-              left: 16,
-              top: 0,
-            },
-          ])
-          .png()
-          .toBuffer();
-        const moved = await sharp(await flat('#fff'))
-          .composite([
-            {
-              input: await sharp(await flat('#000'))
-                .resize(16, 32)
-                .toBuffer(),
-              left: 16,
-              top: 0,
-            },
-          ])
-          .png()
-          .toBuffer();
+        // Half the drawn block changes on input: changing the whole frame at once would be a flash (#4382).
+        const block = async (back: string, front: string, height: number) =>
+          sharp(await flat(back))
+            .composite([
+              {
+                input: await sharp(await flat(front))
+                  .resize(16, height)
+                  .toBuffer(),
+                left: 16,
+                top: 0,
+              },
+            ])
+            .png()
+            .toBuffer();
+        const [before, moved, flipped] = await Promise.all([
+          block('#000', '#fff', 32),
+          block('#000', '#fff', 16),
+          block('#fff', '#000', 32),
+        ]);
+        // The input's two shots come after play.png, the wait for a still picture and the idle baseline.
+        const shotAt = (n: number) =>
+          unsettledInput ? [before, flipped][n % 2]! : n >= 20 && n <= 29 && !unverifiedInput ? moved : before;
         let contextCount = 0;
         const absentBoundingBox = vi.fn(async () => {
           throw new Error('Playwright waits for an absent locator');
@@ -918,10 +915,7 @@ describe('qa play-check published build', () => {
                       };
                     },
                   },
-            screenshot: async () => {
-              shots += 1;
-              return (unsettledInput ? shots % 2 === 0 : shots === 6 && !unverifiedInput) ? moved : before;
-            },
+            screenshot: async () => shotAt((shots += 1)),
             keyboard: { down: vi.fn(), up: vi.fn() },
             mouse: { move: vi.fn(), down: vi.fn(), up: vi.fn() },
           };

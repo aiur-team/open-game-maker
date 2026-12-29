@@ -4,6 +4,7 @@ import { api, ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { useSession } from '../../lib/api/session';
 import { refetchOnWake } from '../../lib/awake';
+import { untilAnswered } from '../admin/last-answer';
 import { clearGamesDenial, denyGames, gamesDenialEpoch, gamesDenied, readGames, saveGames } from './gamesCache';
 import type { GameSummary } from './types';
 
@@ -17,10 +18,10 @@ export function useGames(role: 'creator' | 'player' | undefined, refreshMs?: num
   return useQuery({
     queryKey: ['games', userId, role],
     enabled: role !== undefined,
-    refetchInterval: ({ state }) =>
-      state.data?.some((game) => game.logoStatus === 'pending' || game.creationStatus === 'creating')
+    refetchInterval: (query) =>
+      query.state.data?.some((game) => game.logoStatus === 'pending' || game.creationStatus === 'creating')
         ? 5000
-        : (refreshMs ?? false),
+        : untilAnswered(query) || (refreshMs ?? false),
     // The title fetched the list just before (WarmGames), and a player's list stays hidden while it is fetched again.
     staleTime: FRESH_MS,
     // Coming back to the app reads it again as before, however fresh the title left it.

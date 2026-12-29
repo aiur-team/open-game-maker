@@ -20,6 +20,8 @@ export const executorMessages = sqliteTable(
     replyTo: integer('reply_to'),
     createdAt: text('created_at').notNull(),
     deliveredAt: text('delivered_at'),
+    // Set on the owner's message when it is handed to the Executor, cleared by the Executor's answer.
+    waitingSince: text('waiting_since'),
     usageMicroUsd: integer('usage_micro_usd'),
   },
   (table) => [

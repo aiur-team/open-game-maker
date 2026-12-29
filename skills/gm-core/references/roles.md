@@ -1,39 +1,106 @@
 # Ticket roles
 
-Every game ticket carries `game:<slug>` and one or more `role:*` labels. aiur inlines each label's mandatory skills at
-the start of the ticket (`agent.skills.by_label`), so the labels decide what the worker knows before it reads a file.
-Pick roles by the work the ticket does; a ticket that spans two kinds of work gets both.
+Every game ticket carries `game:<slug>` and `area:<name>`, and may carry `role:<name>` labels. Two levels, no more: an
+area groups roles, a role names its skills. A role on its own stands for its area.
 
-This table is the one source: `gm skills config` prints the aiur config from it, the builder writes its role labels
-into each game daemon's config, and `gm plan check` refuses a ticket whose roles are not in it.
+**A ticket needs an area (`area:<name>`); a role (`role:<name>`) is the writer's hint. The implementer decides: first,
+and again when the problem turns out to be another one, compare the hint with the problem, then take, add or drop
+roles.** `gm skills role <name>` prints a role's skills to load, `gm skills role area:<name>` an area's roles, and
+`gm skills search <words>` finds both.
+
+The pull request says it in one line of this form, with labels separated by commas or `none`:
+`Roles: used <roles>; added <roles>; dropped <roles>`. Used is what the work took, added is what of that the ticket did
+not name, dropped is what the ticket named and the work did not need.
+
+A workflow labels a ticket that has no area with what `gm skills label` finds in its title, and leaves labels a person
+set alone. `area:unsure` means nothing matched: the start text then lists every area and role, and the agent picks.
+`gm skills preload --ticket <n>` prints that start text for any agent aiur does not start.
+
+aiur inlines the skills of each label at the start (`agent.skills.by_label`): an area gives gm-core, and `gm context`
+adds the area's short list to it; a role gives its mandatory skills. Nothing is inherited or merged.
+
+These tables are the one source: `gm skills config` prints the aiur config from them, the builder writes its labels
+into each game daemon's config, and `gm plan check` refuses a ticket whose area or role is not in them.
+
+### area:play
+
+Often with: `role:ui`, `role:vfx`, `role:audio`, `role:3d`
 
 | Label | Work | Mandatory skills |
 |---|---|---|
-| `role:visual` | screens, HUD, menus, look and layout | gm-core, impeccable, gm-verify, gm-pixel-art, gm-ui-hud, gm-image-mock, gm-dream-loop |
-| `role:3d` | models, rigs, clips, scenes, cameras and 3D assets | gm-core, gm-3d, gm-reference-qa, gm-verify |
-| `role:gameplay` | rules, controls, entities, maps and game feel | gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest |
+| `role:gameplay` | rules, controls, entities, camera follow, maps and game feel | gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest |
 | `role:controls` | input actions, controller and touch controls, remapping, focus and pause | gm-core, gm-controls, gm-input, gamedev-craft-controls, gm-game-feel, gm-verify |
 | `role:combat` | attacks, defence, enemies, damage, difficulty and hit feel | gm-core, gm-combat, gm-game-feel, gm-input, gm-editor-tuning, gm-verify, gm-qa |
 | `role:progression` | waves, drafts, economy, difficulty, onboarding, saves and unlocks | gm-core, gm-progression, gm-editor-tuning, gm-playtest, gm-qa |
+| `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa, gm-qa-multiplayer, gamedev-craft-coop |
+
+### area:world
+
+Often with: `role:visual`, `role:sprite`, `role:vfx`, `role:gameplay`
+
+| Label | Work | Mandatory skills |
+|---|---|---|
 | `role:setting` | maps, levels, ground, paths, lighting and environment dressing | gm-core, gm-map-inspiration, gm-level-design, gm-assets, gm-design-loop, gm-verify, gm-image-mock |
-| `role:audio` | music, sound effects and voice | gm-core, gm-audio, gm-voiceover, gamedev-craft-audio |
-| `role:concept` | image mocks, art direction and concept rounds | gm-core, gm-design-mock, gm-image-mock, gm-assets, gm-verify |
-| `role:sprite` | 2D sprites, sheets, frame timing and pixel finish | gm-core, gm-sprite-animation, gm-pixel-art, gm-asset-variants, gm-verify |
+| `role:3d` | models, rigs, clips, 3D scenes, cameras and assets | gm-core, gm-3d, gm-reference-qa, gm-verify |
+| `role:assets` | pack adapters, variants and showcases | gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop |
+
+### area:look
+
+Often with: `role:controls`, `role:3d`, `role:assets`, `role:audio`
+
+| Label | Work | Mandatory skills |
+|---|---|---|
+| `role:visual` | art style, palette, key art and the finish of a whole picture | gm-core, impeccable, gm-verify, gm-pixel-art, gm-ui-hud, gm-image-mock, gm-dream-loop |
 | `role:ui` | HUD, menus, prompts, on-screen controls and readable text | gm-core, gm-design-loop, impeccable, gm-ui-hud, gm-input, gm-verify, gamedev-craft-feedback, gamedev-craft-onboarding, gamedev-craft-visual-readability |
 | `role:design` | a screen built from an approved design source, matched part for part | gm-core, gm-design-implement, gm-design-loop, impeccable, gm-ui-hud, gm-verify |
+| `role:concept` | image mocks, art direction and concept rounds | gm-core, gm-design-mock, gm-image-mock, gm-assets, gm-verify |
+| `role:sprite` | 2D sprites, sheets, frame timing and pixel finish | gm-core, gm-sprite-animation, gm-pixel-art, gm-asset-variants, gm-verify |
 | `role:vfx` | effects, shaders, post-processing, frame rate and quality tiers | gm-core, gm-vfx, gm-performance, gm-verify, gamedev-craft-frame-pacing, gamedev-craft-loading |
-| `role:qa` | playtests, journeys and verification | gm-core, gm-qa, gm-verify, gm-playtest, gamedev-craft-playtesting, gamedev-craft-audit |
-| `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa, gm-qa-multiplayer, gamedev-craft-coop |
+
+### area:sound
+
+Often with: `role:combat`, `role:gameplay`, `role:vfx`
+
+| Label | Work | Mandatory skills |
+|---|---|---|
+| `role:audio` | music, sound effects and voice | gm-core, gm-audio, gm-voiceover, gamedev-craft-audio |
+
+### area:plan
+
+Often with: `role:concept`, `role:setting`, `role:gameplay`
+
+| Label | Work | Mandatory skills |
+|---|---|---|
 | `role:game-design` | scope, flow, plans and creator options | gm-core, gm-research, gm-new-game, gm-image-mock |
-| `role:assets` | pack adapters, variants and showcases | gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop |
-| `role:import-game` | pinned external game imports and private Play verification | gm-core, gm-import-game |
+| `role:import-game` | existing games brought into OGM: research, first playable version, one specialist per vertical | gm-core, gm-import-game |
+
+### area:check
+
+Often with: `role:controls`, `role:multiplayer`, `role:ui`, `role:vfx`
+
+| Label | Work | Mandatory skills |
+|---|---|---|
+| `role:qa` | playtests, journeys and verification | gm-core, gm-qa, gm-verify, gm-playtest, gamedev-craft-playtesting, gamedev-craft-audit |
+
+### area:software
+
+Often with: `role:ui`, `role:design`, `role:qa`, `role:multiplayer`
+
+| Label | Work | Mandatory skills |
+|---|---|---|
+| `role:app` | the web app: its screens, editor, chat, settings and studio pages | gm-core, gm-glass, impeccable, gm-design-implement |
+| `role:service` | the API, rooms server, database, jobs, sign-in and hosting | gm-core, gm-research, gm-qa |
+| `role:tooling` | the gm CLI, CI, scripts, checks and skills | gm-core, gm-research |
+
+## Every role
 
 Every role set starts with gm-core: its [Load when… index](../SKILL.md#load-when) lists every other skill and its
 [Other tools](../SKILL.md#other-tools) every tool (gm CLI, generators, packs and catalogue, vendored skills, host steps).
 
 ## Routing an ask
 
-Filing a ticket, run `gm skills route "<title and body>"` and add the labels it prints. Its table,
+Filing a ticket, run `gm skills route "<title and body>"` and add the labels it prints: the area, and up to three roles
+with the words that matched. A weak match gives the area only; add no role you are not sure of. Its table,
 [capabilities.json](capabilities.json), maps each kind of work to its labels, with the words that identify it and, where
 skills compete (UI and design), why the chosen set wins and the evidence. A screen built from an approved design source
 gets `role:design` as well as `role:ui`; an OGM app screen gets `build-lane:web` (gm-glass). When a bake-off picks a
@@ -98,6 +165,9 @@ Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev
 | `vendor/phaser/physics-arcade/SKILL.md` | movement and collision in a Phaser game |
 | `vendor/phaser/tweens/SKILL.md` | eased motion in a Phaser game |
 | `vendor/phaser/cameras/SKILL.md` | follow, shake, or zoom in a Phaser game |
+
+A camera, easing or "built, but feels wrong" note: gm-game-feel's
+[camera and motion](../../gm-game-feel/references/camera-and-motion.md).
 
 `gm-combat`, `gm-progression` and `gm-performance` are the first on-demand skills for gameplay: open them when the
 ticket touches attacks and enemies, pacing and rewards, or frame rate.

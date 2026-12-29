@@ -14,6 +14,8 @@ export type SceneGameState = {
   shown?: string;
   /** The room this floor was made with. */
   room?: string;
+  /** The cell the player of that floor started at. */
+  from?: { x: number; y: number };
   pool: readonly SceneEntry[];
 };
 
@@ -33,6 +35,7 @@ function check({ doc }: SceneHead, fields: SceneFields) {
 
 /** Its hearts stand where Goblin Cellar's do: in the top left corner, under whatever the host says is covered there. */
 const hearts = Object.assign(document.createElement('div'), { id: 'hearts', textContent: '♥♥♥♥♥' });
+hearts.setAttribute('data-gm-hud', '');
 hearts.style.cssText = 'position:fixed;left:16px;top:14px;font:28px/1 sans-serif;color:crimson';
 
 const runtime = await boot(
@@ -65,9 +68,11 @@ const runtime = await boot(
           game.shown = head.doc.scene;
           return check(head, fields);
         },
-        tryScene(head: SceneHead, fields: SceneFields) {
+        /* Its player is a number of hearts, so where it starts is only said. */
+        playFrom: () => ({ ok: true as const }),
+        tryScene(head: SceneHead, fields: SceneFields, from?: { x: number; y: number }) {
           const verdict = check(head, fields);
-          if (!verdict) game.room = head.doc.scene;
+          if (!verdict) Object.assign(game, { room: head.doc.scene, from });
           return verdict;
         },
       });

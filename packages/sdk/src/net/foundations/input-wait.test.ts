@@ -62,3 +62,17 @@ it('shows nothing under 0.3 s, a ring at 0.3 s, and player names at 1 s', () => 
   });
   expect(formatWaitingLabel([1, 2, 3], seats)).toBe('Waiting for Bob, Carol and Player 4');
 });
+
+it('hears the waited-for seats only when they change, and an empty list when the wait ends or a match restarts', () => {
+  const heard: (readonly number[])[] = [];
+  const wait = new InputWait((seats) => heard.push(seats));
+  wait.blocked(1_000, [2, 1]);
+  wait.blocked(1_016, [1, 2]);
+  wait.blocked(1_033, [2]);
+  wait.stepped();
+  wait.stepped();
+  wait.holding(2_000, [3]);
+  wait.reset();
+  expect(heard).toEqual([[1, 2], [2], [], [3], []]);
+  expect(wait.waits).toBe(0);
+});

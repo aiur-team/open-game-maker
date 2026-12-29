@@ -2,7 +2,7 @@
  * The Back rule of the play check (#2180): every screen but the title and live play shows the host Back, and the game
  * menu has Leave game.
  */
-import { tapGameStep } from './qa-tap-path.js';
+import { tapGameStep } from '@ogm/gm-verify';
 import { reachTitle, SETTLE_MS } from './qa-title.js';
 
 export { forgetAway } from './qa-title.js';

@@ -24,6 +24,106 @@ const toggle: ControlDecl = {
   default: false,
 };
 
+describe('validateValue of several numbers, options or rows', () => {
+  const decl = (widget: ControlDecl['widget'], value: unknown = undefined) => ({ widget, default: value });
+  const answer = (widget: ControlDecl['widget'], value: unknown, own?: unknown) => {
+    const result = validateValue(decl(widget, own), value);
+    return result.ok ? 'ok' : result.reason;
+  };
+
+  /* A game loops from low to high; a reversed range would never end or never start. */
+  it('takes a range only with its low end first', () => {
+    const range = { kind: 'range', min: 1, max: 9, step: 1 } as const;
+    expect([[2, 5], [5, 5], [5, 2], [0, 5], [2, 5.5], [2], ['2', 5]].map((value) => answer(range, value))).toEqual([
+      'ok',
+      'ok',
+      'range',
+      'range',
+      'range',
+      'type',
+      'type',
+    ]);
+  });
+
+  /* A removed option must not survive in a save. */
+  it('takes only known choices, each once', () => {
+    const choices = { kind: 'choices', options: ['a', 'b'].map((value) => ({ value, label: value })) } as const;
+    const widget = { ...choices, options: [...choices.options] };
+    expect([[], ['b', 'a'], ['a', 'c'], ['a', 'a'], 'a'].map((value) => answer(widget, value))).toEqual([
+      'ok',
+      'ok',
+      'option',
+      'duplicate',
+      'type',
+    ]);
+  });
+
+  it('takes a curve that keeps its direction, with equal neighbours', () => {
+    const curve = { kind: 'curve', min: 2, max: 60, step: 1, shape: 'falling', length: 3 } as const;
+    expect(
+      [[48, 38, 40], [48, 14, 14], [48, 38], [48, 38, 1], [], [48, null, 3]].map((value) => answer(curve, value)),
+    ).toEqual(['range', 'ok', 'range', 'range', 'type', 'type']);
+    expect(answer({ ...curve, shape: 'rising' }, [3, 3, 9])).toBe('ok');
+    /* A length control is another value, so any number of values may be right here. */
+    expect(answer({ ...curve, length: { control: 'rules.levels' } }, [48])).toBe('ok');
+  });
+
+  const rivals = {
+    kind: 'table',
+    rowLabel: 'label',
+    columns: [
+      { key: 'thinkTicks', label: 'Thinks', widget: { kind: 'slider', min: 5, max: 60, step: 1 }, share: true },
+    ],
+  } as ControlDecl['widget'];
+  const rows = [
+    { label: 'Easy', thinkTicks: 40, weights: [1, 2] },
+    { label: 'Hard', thinkTicks: 8, weights: [4, 9] },
+  ];
+
+  it('takes a table with the rows the game has, and a key that is no column', () => {
+    const [easy, hard] = rows;
+    expect(answer(rivals, [{ ...easy, thinkTicks: 30 }, hard], rows)).toBe('ok');
+    /* The game reads rows by level. */
+    expect(answer(rivals, [...rows, hard], rows)).toBe('range');
+    expect(answer(rivals, [{ ...easy, thinkTicks: 4 }, hard], rows)).toBe('range');
+    expect(answer(rivals, [{ label: 'Easy' }, hard], rows)).toBe('type');
+    expect(answer(rivals, [{ thinkTicks: 9 }, hard], rows)).toBe('type');
+  });
+
+  it('refuses weights that are all 0', () => {
+    const slider = { kind: 'slider', min: 0, max: 9 } as const;
+    const column = { key: 'weight', label: 'Weight', widget: slider, share: true } as const;
+    const loot = { kind: 'table', rowLabel: 'label', columns: [column] } as ControlDecl['widget'];
+    const loots = (...weights: number[]) => weights.map((weight) => ({ label: 'Coin', weight }));
+    expect([answer(loot, loots(0, 1)), answer(loot, loots(0, 0))]).toEqual(['ok', 'range']);
+  });
+
+  it("takes the light of a game's scenes, up to what one message to the game holds", () => {
+    const light = (length: number) => ({ version: 1, note: 'x'.repeat(length) });
+    const of = (count: number, length: number) =>
+      Object.fromEntries(Array.from({ length: count }, (_, index) => [`scene-${index}`, light(length)]));
+    const widget = { kind: 'hd2d' } as const;
+    expect(answer(widget, {})).toBe('ok');
+    expect(answer(widget, { forest: light(6000) })).toBe('ok');
+    expect(answer(widget, of(40, 2000))).toBe('ok');
+    expect(answer(widget, of(41, 10))).toBe('range');
+    expect(answer(widget, of(1, 16 * 1024))).toBe('range');
+    expect(answer(widget, of(10, 12_000))).toBe('range');
+    expect(answer(widget, { ['x'.repeat(65)]: light(1) })).toBe('range');
+    expect(answer(widget, { forest: 'red' })).toBe('type');
+    expect(answer(widget, [light(1)])).toBe('type');
+  });
+
+  it('takes changed lines that fit on one line', () => {
+    const lines = { kind: 'lines', maxLength: 12 } as const;
+    expect(answer(lines, { 'town.baker.1': 'Warm rolls!' })).toBe('ok');
+    for (const text of ['', ' Warm', 'Warm\nrolls', 'Warm rolls for all'])
+      expect(answer(lines, { 'town.baker.1': text })).toBe('range');
+    expect(answer(lines, { ['x'.repeat(121)]: 'Hi' })).toBe('range');
+    expect(answer(lines, ['Hi'])).toBe('type');
+  });
+});
+
 describe('validateValue', () => {
   it('requires an asset ID and an animation clip for an asset slot', () => {
     const animation: ControlDecl = { ...toggle, widget: { kind: 'asset', assetKind: 'animation' } };
@@ -33,6 +133,29 @@ describe('validateValue', () => {
     expect(validateValue(music, { id: 't3:game/music', clip: 'Slash' })).toEqual({ ok: false, reason: 'type' });
     expect(validateValue(music, { id: '../music' })).toEqual({ ok: false, reason: 'type' });
     expect(validateValue(music, { id: 't3:game/music' })).toEqual({ ok: true });
+  });
+  it('takes only colours for known groups and well-formed kinds', () => {
+    const looks: ControlDecl = {
+      ...toggle,
+      widget: { kind: 'looks', kinds: [{ id: 'scout', label: 'Scout', group: 'enemy' }] },
+    };
+    const tint = '#2f6bff';
+    expect(validateValue(looks, {})).toEqual({ ok: true });
+    expect(validateValue(looks, { 'group:enemy': { tint }, 'kind:scout': { tint } })).toEqual({ ok: true });
+    /* The build may have dropped the kind: refusing it would lose every other colour with it. */
+    expect(validateValue(looks, { 'kind:ogre': { tint } })).toEqual({ ok: true });
+    const many = Object.fromEntries(Array.from({ length: 61 }, (_, at) => [`kind:k${at}`, { tint }]));
+    for (const value of [
+      null,
+      { 'group:boss': { tint } },
+      { scout: { tint } },
+      { 'kind:No Spaces': { tint } },
+      { [`kind:${'k'.repeat(65)}`]: { tint } },
+      { 'group:enemy': { tint: 'blue' } },
+      { 'group:enemy': { tint, size: 2 } },
+      many,
+    ])
+      expect(validateValue(looks, value)).toEqual({ ok: false, reason: 'type' });
   });
   it('takes a list of different picks for a pool, and none when the pool is empty', () => {
     const pool: ControlDecl = { ...toggle, widget: { kind: 'asset', assetKind: 'music', list: true } };

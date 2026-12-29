@@ -1,5 +1,6 @@
-import type { SaveData, Viewport } from '@ogm/contracts';
+import type { ActionFrame, SaveData, Viewport } from '@ogm/contracts';
 
+import { isPress } from '../shim-emscripten/prebuilt-keys.js';
 import type { ShimHostV1, ShimRuntimeV1 } from '../shim-core/index.js';
 import { createAudioContextController as createJsLoopAudio } from '../shim-core/web/audio-context.js';
 import { fitFrame } from '../shim-core/web/fit.js';
@@ -226,8 +227,18 @@ class JsLoopSession implements JsLoopRuntime {
     this.sync();
   }
 
+  private pressed = false;
+
+  /* OGM's buttons and a controller are no gesture inside this frame, so each press and release asks for sound. */
+  private readonly passInput = (frame: Pick<ActionFrame, 'actions' | 'playerIndex' | 'cancelPending'>): void => {
+    const pressed = Object.values(frame.actions).some(isPress);
+    if (pressed || this.pressed) this.audio.hostPress();
+    this.pressed = pressed;
+    this.dispatchInput(frame as ActionFrame);
+  };
+
   private subscribe(): void {
-    this.cleanups.push(this.host.settings.onChange(this.audio.setVolume), this.host.onInput(this.input.dispatch));
+    this.cleanups.push(this.host.settings.onChange(this.audio.setVolume), this.host.onInput(this.passInput));
     this.cleanups.push(
       this.host.viewport.onChange(() => {
         this.resize();

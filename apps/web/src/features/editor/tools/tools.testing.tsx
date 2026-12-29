@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentType } from 'react';
 import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { useStore } from 'zustand';
@@ -103,12 +104,14 @@ function pretendGame(doc: DesignDoc) {
     onArenaApplied: (callback: typeof applied) => ((applied = callback), () => {}),
     setMode: vi.fn(),
     select: vi.fn(),
+    state: () => ({}),
     applyDesign: vi.fn<GameFrameController['applyDesign']>((_rev, next) => {
       showDesign(next);
       report();
     }),
     pickAt: vi.fn<(x: number, y: number) => Promise<TargetRef[]>>(async () => []),
     project: vi.fn(async (x: number, y: number): Promise<[number, number, number] | null> => positionAt(x, y)),
+    validatePlacement: vi.fn<GameFrameController['validatePlacement']>(async () => ({ ok: true })),
     trackThings: vi.fn((ids: readonly string[]) => {
       tracked = ids;
       said.clear();
@@ -176,6 +179,18 @@ function savedSession(doc: DesignDoc, frame: GameFrameController) {
   return { sessionStore, posted };
 }
 
+type ToolsProps = Omit<Parameters<typeof renderEditor>[0] & object, 'session'> & {
+  /** The open category. */
+  at?: string;
+  placed?: Record<string, readonly [number, number]>;
+  doc?: DesignDoc;
+  properties?: ComponentType<{ category: EditorCategory; thing: EditorThing }>;
+  /** For a game that draws what is held. */
+  holds?: Pick<GameFrameController, 'holdThing' | 'releaseThing'>;
+};
+
+const SaysWhose = ({ thing }: { thing: EditorThing }) => <p>{thing.label} here</p>;
+
 /**
  * The editor's canvas and tool nav over a pretend game, with the real arena, session and shell. The stage is 400 by 800
  * at (0, 44), and `placed` are brutes in the arena by where they stand on the picture.
@@ -186,18 +201,18 @@ export async function openTools({
   placed = {},
   doc = crates({}),
   manifest,
+  properties = SaysWhose,
+  holds,
   ...props
-}: Omit<Parameters<typeof renderEditor>[0] & object, 'session'> & {
-  /** The open category. */
-  at?: string;
-  placed?: Record<string, readonly [number, number]>;
-  doc?: DesignDoc;
-} = {}) {
+}: ToolsProps = {}) {
   const { stage, picture } = pretendStage();
   const game = pretendGame(doc);
-  const controller = game.controller as unknown as GameFrameController;
+  const controller = Object.assign(
+    game.controller,
+    holds && { drawsHeld: () => true, ...holds },
+  ) as unknown as GameFrameController;
   const { sessionStore, posted } = savedSession(doc, controller);
-  const session = () => sessionStore.getState();
+  const session = sessionStore.getState;
   // The shell's own helper makes its props; the arena is a hook, so it lives in the tree around the shell.
   const { shell, unmount } = renderEditor({ categories, size, ...props });
   unmount();
@@ -226,7 +241,7 @@ export async function openTools({
         slots={{
           tools: Tools,
           canvas: Canvas,
-          properties: ({ thing }: { thing: EditorThing }) => <p>{thing.label} here</p>,
+          properties,
         }}
       />
     );

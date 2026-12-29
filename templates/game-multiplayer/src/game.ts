@@ -1,7 +1,6 @@
 import type {
   ActionFrame,
   GameInstance,
-  GameManifest,
   GameModule,
   MultiplayerHooksV2,
   NetSeat,
@@ -12,8 +11,8 @@ import type {
 import { toUnits } from '@gm/sdk/net';
 import { z } from 'zod';
 
-import gmManifest from '../gm.manifest.json' with { type: 'json' };
 import { hud } from './hud.js';
+import { controls, manifest } from './manifest.js';
 import {
   addPlayer,
   applyInput,
@@ -57,8 +56,8 @@ export const designSchema = z.object({
     })
     .default({ 'player.speed': 160, 'level.width': 1280 }),
   entities: z.record(z.string(), entitySchema).default({
-    plat_1: {
-      id: 'plat_1',
+    platform_01K8ZTEMP00000000000000001: {
+      id: 'platform_01K8ZTEMP00000000000000001',
       prefab: 'platform',
       level: 'main',
       origin: 'build',
@@ -158,62 +157,13 @@ function hitsPlatform(
 }
 
 function playerById(state: SimulationState, id: string) {
-  for (const player of state.players.values()) {
-    if (player.id === id) return player;
-  }
-  return undefined;
+  return [...state.players.values()].find((player) => player.id === id);
 }
 
 export const game: GameModule<PlatformDesign, PlatformSave> = {
-  manifest: {
-    id: gmManifest.id,
-    sdk: '*',
-    title: 'Grey-box Multiplayer',
-    inputs: {
-      actions: { move: 'stick', jump: 'button' },
-      controls: {
-        gameplay: {
-          layout: 'stick',
-          stick: 'move',
-          buttons: [{ action: 'jump', icon: 'jump', label: 'Jump', behavior: 'tap' }],
-        },
-      },
-    },
-    presentation: { orientation: 'landscape', minLogical: { w: 640, h: 480 }, fit: 'fixed' },
-    view: 'side',
-    dimension: '2d',
-    capabilities: gmManifest.capabilities,
-    maxPlayers: gmManifest.maxPlayers,
-    net: gmManifest.net as GameManifest['net'],
-    palette: {
-      categories: [{ id: 'level', label: 'Level', kind: 'items' }],
-      items: [{ prefab: 'platform', label: 'Platform', category: 'level' }],
-    },
-    tools: ['select', 'place'],
-    gizmos: { platform: ['translate'] },
-    grid: { size: 16, units: 'px' },
-    saves: true,
-    overrides: { aliases: {}, retired: [] },
-  },
+  manifest,
   designSchema,
-  controls: [
-    {
-      id: 'player.speed',
-      label: 'Player speed',
-      scope: 'global',
-      path: '/globals/player.speed',
-      widget: { kind: 'slider', min: 60, max: 400, step: 10, unit: 'px/s' },
-      default: 160,
-    },
-    {
-      id: 'level.width',
-      label: 'Level width',
-      scope: 'global',
-      path: '/globals/level.width',
-      widget: { kind: 'count', min: 640, max: 4096, semantics: 'param' },
-      default: 1280,
-    },
-  ],
+  controls,
   async mount(_host, initialDesign, save): Promise<GameInstance<PlatformDesign, PlatformSave>> {
     const context: TemplateContext = {
       design: structuredClone(initialDesign),

@@ -38,6 +38,7 @@ import {
   answerReport,
   BuildNotTested,
   getReport,
+  invalidManifest,
   ManifestInvalid,
   switchBranchBuild,
   effectiveTransactions,
@@ -45,7 +46,7 @@ import {
 import { addedSlotAssets, containsCatalogueId, createSlotAssetLocker, type SlotAssetLocker } from './slot-assets.js';
 import { snapshotAt } from './snapshot.js';
 import { answerAgain, inverseCommandsAt } from './repeats.js';
-import { publishedSnapshotForPlay, publishedSnapshotWithRelease } from './published-snapshot.js';
+import { publishedSnapshotForPlay, publishedSnapshotWithRelease, roomHeldDesign } from './published-snapshot.js';
 import { capturedSnapshotDesign, isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
 import { issueSnapshotPermit } from '../snapshots/permit.js';
 import {
@@ -124,10 +125,6 @@ function stableRouteParam(c: Parameters<typeof requirePrincipal>[0], name: strin
   const parsed = StableIdSchema.safeParse(routeParam(c, name));
   if (!parsed.success) throw new HttpError(400, 'invalid_request', undefined, parsed.error.issues);
   return parsed.data;
-}
-
-function invalidManifest(error: ManifestInvalid): HttpError {
-  return new HttpError(422, 'build_manifest_invalid', undefined, { buildId: error.buildId });
 }
 
 function ownedGame(c: Parameters<typeof requirePrincipal>[0]): {
@@ -602,10 +599,10 @@ const routes = new Hono<ApiBindings>()
         game.releaseState === 'coming_soon' &&
         hasGameGrant(deps.db, game.id, principal.userId) &&
         branch.latestBuildId === null;
-      if (!emptyEarlyAccess && (!current || current.buildId !== branch.latestBuildId))
-        throw new HttpError(403, 'not_allowed');
+      const theirs = current && (current.buildId === branch.latestBuildId || current.rev !== undefined);
+      if (!emptyEarlyAccess && !theirs) throw new HttpError(403, 'not_allowed');
       // Without a release that decides, the main branch is the playable game.
-      const design = await snapshotAt(deps.sqlite, source, branch.id);
+      const design = await snapshotAt(deps.sqlite, source, branch.id, current?.rev);
       return c.json(await playerDesign(c, game, design, branch.id, issuedAt));
     }
     const design = await snapshotAt(deps.sqlite, source, branch.id, query.rev === 'head' ? undefined : query.rev);
@@ -655,6 +652,8 @@ const routes = new Hono<ApiBindings>()
       if (!canAccessDraft(deps, game, principal)) throw new HttpError(404, 'build_not_found');
       return c.json(await withBuildWasmRuntime(source, game.id, design));
     }
+    const held = await roomHeldDesign(deps, source, game.id, buildId, principal.userId, release);
+    if (held) return c.json(held, 200, { 'Cache-Control': 'private, no-store' });
     if (release !== undefined) {
       const { design, branchId, releaseId } = await publishedSnapshotForPlay(deps, source, game, buildId, release);
       return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
@@ -667,7 +666,7 @@ const routes = new Hono<ApiBindings>()
         return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
       }
       const branch = resolveBranch(deps.sqlite, game.id, 'main');
-      const design = await snapshotAt(deps.sqlite, source, branch.id);
+      const design = await snapshotAt(deps.sqlite, source, branch.id, current.rev);
       return c.json(await playerDesign(c, game, design, branch.id, issuedAt));
     }
     if (principal.platformRole === 'none' && !isCurrentGameEditor(deps, game, principal)) {

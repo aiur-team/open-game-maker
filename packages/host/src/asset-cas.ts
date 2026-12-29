@@ -4,6 +4,7 @@
  */
 import { BATCH_TYPE, batchable, batchPath, pickBatch, readBatch, type BatchFile } from './asset-batch.js';
 import { cdnKey, readCdnBlob, validCdnRoot } from './asset-cdn-read.js';
+import type { ReportBytes } from './asset-opening.js';
 import { openStorage, SILENCE_MS } from './asset-storage.js';
 
 const CACHE_NAME = 'ogm-cas-v1';
@@ -29,13 +30,16 @@ export type StoreClaim = { save(body: ArrayBuffer, type: string): void; release(
 /** Hashes being fetched now, shared by every frame: a second request waits and reads the stored copy. */
 export const inflight = new Map<string, Promise<void>>();
 
-/** Answers a frame's requests, or leaves one to the caller with a claim to store its bytes. */
-export type FrameStore = (
+/**
+ * Answers a frame's requests, or leaves one to the caller with a claim to store its bytes. `index` has the build's files
+ * where they are known before the first request.
+ */
+export type FrameStore = ((
   request: { path: string; range?: string; limit: number },
   headers: Headers,
   signal: AbortSignal,
-  progress?: (receivedBytes?: boolean) => void,
-) => Promise<{ response?: Response; claim?: StoreClaim }>;
+  progress?: ReportBytes,
+) => Promise<{ response?: Response; claim?: StoreClaim }>) & { index?: PlanIndex };
 
 type LoadedPlan = { index: PlanIndex | null; body: ArrayBuffer; headers: Headers };
 export type FetchFile = (path: string, headers: Headers, signal?: AbortSignal) => Promise<Response>;
@@ -71,7 +75,7 @@ async function fetchWhole(
   headers: Headers,
   signal: AbortSignal,
   fetchFile: FetchFile,
-  progress: (receivedBytes?: boolean) => void,
+  progress: ReportBytes,
 ): Promise<CachedBlob | null> {
   const whole = new Headers(headers);
   whole.delete('range');
@@ -95,7 +99,7 @@ async function fetchWhole(
       return null;
     }
     chunks.push(next.value);
-    progress(true);
+    progress(received, size);
   }
   // A short body is not the planned file: the frame gets its range from the network instead.
   if (received !== size) return null;
@@ -211,6 +215,8 @@ export function frameHashStore(
     liveTicket?: string;
     /** The asset CDN root (`https://…/`): a planned shared blob is read there first, then from the NUC (#3307). */
     cdnRoot?: string;
+    /** Told which files the build has before one of them is served. */
+    onPlan?: (index: PlanIndex) => void;
     /** The requests waiting behind this one. */
     waiting?: readonly WaitingRequest[];
   },
@@ -230,6 +236,7 @@ export function frameHashStore(
   };
   return async ({ path, range, limit }, headers, signal, progress = () => undefined) => {
     const loaded = await (plan ??= loadPlan(scope, headers, fetchFile).catch(() => ((plan = undefined), null)));
+    if (loaded?.index) scope.onPlan?.(loaded.index);
     if (loaded && path === PLAN_PATH && !range)
       return { response: new Response(loaded.body.slice(0), { status: 200, headers: loaded.headers }) };
     const hash = hashForPath(loaded?.index ?? null, path);

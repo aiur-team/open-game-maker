@@ -8,7 +8,8 @@
       "gameplay": {
         "layout": "stick",
         "stick": "move",
-        "buttons": [{ "action": "a", "icon": "action", "label": "Light", "behavior": "tap" }]
+        "buttonLayout": "diamond",
+        "buttons": [{ "action": "a", "icon": "action", "label": "Light", "behavior": "tap", "slot": "bottom" }]
       }
     }
   },

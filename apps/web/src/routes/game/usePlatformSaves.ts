@@ -93,7 +93,6 @@ export function usePlatformSaves({
     saves,
     saveApi,
   });
-  const savesAvailable = slots !== undefined;
   const [saveBusy, setSaveBusy] = useState(false);
   const saveAction = useRef<SaveAction | undefined>(undefined);
   const slotsRef = useRef(slots);
@@ -132,8 +131,9 @@ export function usePlatformSaves({
     saveApi,
     saveSchema,
     saves,
-    savesAvailable,
+    savesAvailable: slots !== undefined,
     saveWritesDisabled,
+    inRoom: !restartForSave /* absent in room play */,
     toast,
     manualRestoreFrame,
     saveAction,

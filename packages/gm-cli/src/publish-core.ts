@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 export function coreOf(manifestFile: string): string | undefined {
   try {
     const sdk = (JSON.parse(readFileSync(manifestFile, 'utf8')) as { sdk?: unknown }).sdk;
-    const match = typeof sdk === 'string' ? /[-.]core\.([0-9a-f]{12})$/.exec(sdk) : null;
+    const match = typeof sdk === 'string' ? /[-.]core\.(?:g(?=0\d{11}$))?([0-9a-f]{12})$/.exec(sdk) : null;
     return match?.[1];
   } catch {
     return undefined;

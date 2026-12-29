@@ -344,6 +344,12 @@
   font-size: calc(16px * var(--ogm-text-scale, 1));
   line-height: 1.4;
 }
+.ngf.cat .smp[data-loading] {
+  justify-self: start;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: transparent;
+}
 .ngf.cat .frow .nm {
   font: 700 calc(12px * var(--ogm-text-scale, 1))/1.3 var(--body);
 }

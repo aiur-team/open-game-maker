@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +14,12 @@ describe('blocklist loader', () => {
     expect(parseBlocklist(`# generated\n${first}  12  a.bin\nnot-a-hash  4  no\n${second}  9  b.bin\n`)).toEqual(
       new Set([first, second]),
     );
+  });
+
+  it('ignores an empty file in an older list, so an empty .gitkeep passes', () => {
+    const real = 'a'.repeat(64);
+    const empty = createHash('sha256').update('').digest('hex');
+    expect(parseBlocklist(`${empty}  0  pack/.gitkeep\n${real}  12  pack/a.bin\n`)).toEqual(new Set([real]));
   });
 
   it('reloads when the file changes and warns once while unavailable', async () => {

@@ -16,7 +16,9 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   accounts: both,
   achievements: both,
   admin: both,
-  analytics: studio,
+  // Studio only: prod mounts nothing that an agent could sign in with, so it knows no agent.
+  agents: studio,
+  analytics: both,
   artifacts: studio,
   'asset-allowlist': studio,
   'asset-scope': studio,
@@ -33,7 +35,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   catalog: studio,
   commands: studio,
   'commit-boundary': studio,
-  'creator-analytics': studio,
+  'creator-analytics': both,
   'creator-promotions': studio,
   credits: both,
   design: studio,
@@ -41,6 +43,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   'design-reset': studio,
   devices: both,
   'editor-library': studio,
+  'editor-saved': studio,
   energy: studio,
   'executor-replies': studio,
   'executor-thread': studio,
@@ -56,6 +59,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   github: studio,
   health: both,
   'identity-sync': both,
+  'input-checks': studio,
   internal: studio,
   invites: both,
   'job-commands': studio,
@@ -72,6 +76,8 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   promotions: both,
   // The studio's design routes answer the same address, from the build folders.
   'published-design': prod,
+  // Moments of the live version, kept and opened on prod at the studio's addresses (#3738).
+  'published-moments': prod,
   qa: studio,
   releases: both,
   reports: both,
@@ -81,10 +87,11 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   saves: both,
   scenery: studio,
   scenes: studio,
+  'short-codes': both,
   snapshots: studio,
   'supported-games': studio,
   tasks: studio,
-  telemetry: studio,
+  telemetry: both,
   'ticket-workflow': studio,
   users: both,
   voice: studio,
@@ -95,7 +102,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
 // Contexts prod mounts read-only: their GET and HEAD routes plus these player writes (`METHOD /path` in the context).
 export const prodReadOnly: Readonly<Record<string, readonly string[]>> = {
   games: ['POST /games/:id/play'],
-  'identity-sync': [],
+  'identity-sync': ['POST /intake/taken'],
   releases: [],
 };
 
@@ -110,7 +117,11 @@ export const prodOnlyRoutes: Readonly<Record<string, readonly string[]>> = {
     'PUT /games/:id/early-access/:userId',
     'DELETE /games/:id/early-access/:userId',
   ],
+  // What players' apps send; prod keeps it for the studio, which alone reads it (#3738).
+  analytics: ['POST /events'],
+  'creator-analytics': ['POST /games/:gameId/play-events'],
   reports: ['POST /', 'POST /:id/bundle'],
+  telemetry: ['POST /client-events'],
   users: ['GET /', 'POST /', 'PATCH /:email', 'DELETE /:email', 'POST /:email/invite'],
 };
 

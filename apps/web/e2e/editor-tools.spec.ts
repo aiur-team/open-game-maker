@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { arenaGame, card, cell, creator, middle, openArena, tool, type Point } from './support/editor-arena';
+import { arenaGame, card, cell, choose, creator, middle, openArena, tool, type Point } from './support/editor-arena';
 
 /* The four tools on what is placed in the arena of a real SDK game (#3015): with real touches, and with the mouse. */
 
@@ -24,7 +24,7 @@ async function placed(page: Page, hand: { tap(at: Point): Promise<void> }) {
     await hand.tap(await cell(page, column, 4));
     await expect.poll(layout).toHaveLength(index + 1);
     /* What was placed is selected, and on desktop its settings then cover the cards. */
-    await tool(page, 'Select').click();
+    await choose(page, 'Select');
     await hand.tap(await cell(page, 4.6, 4));
     await expect(rings(page)).toHaveCount(0);
   }
@@ -50,34 +50,44 @@ test('Select, Trash and Edit work on what is placed, and Undo takes each change 
   await hand.tap(await at(3));
   await expect.poll(selected).toEqual([scout]);
   await expect(rings(page)).toHaveCount(1);
+  /* The ring lies around what it marks, though the game ends above the chat bar. */
+  const [ring, spot] = [await middle(rings(page)), await at(3)];
+  expect(Math.hypot(ring.x - spot.x, ring.y - spot.y)).toBeLessThan(3);
   await hand.drag(await at(3), await at(4));
   await expect.poll(layout).toEqual([BOTH[0], ['scout', 4, 4]]);
   await undo.click();
   await expect.poll(layout).toEqual(BOTH);
 
-  /* A box around both, from empty ground, and one drag onto Trash deletes them as one step. */
-  await hand.drag(await at(4.6), await at(1, 2));
-  await expect.poll(selected).toEqual([brute, scout]);
-  await expect(rings(page)).toHaveCount(2);
+  /* The mouse draws a box around both, from empty ground, and one drag onto Trash deletes them as one step. A finger
+     draws no box (#4432), and drags the one it selected there. */
+  const mouse = project.name !== 'phone';
+  if (mouse) await hand.drag(await at(4.6), await at(1, 2));
+  else {
+    /* The scout's Move handle lies over the brute until the scout is let go. */
+    await hand.tap(await at(4.6));
+    await expect(rings(page)).toHaveCount(0);
+    await hand.tap(await at(2));
+  }
+  await expect.poll(selected).toEqual(mouse ? [brute, scout] : [brute]);
+  await expect(rings(page)).toHaveCount(mouse ? 2 : 1);
   await hand.down(await at(2));
   await hand.move(await middle(tool(page, 'Trash')));
   await expect(tool(page, 'Trash')).toHaveAttribute('aria-pressed', 'true');
   await hand.up();
-  await expect.poll(layout).toEqual([]);
+  await expect.poll(layout).toEqual(mouse ? [] : [BOTH[1]]);
   await undo.click();
   await expect.poll(layout).toEqual(BOTH);
 
-  await tool(page, 'Trash').click();
+  await choose(page, 'Trash');
   await hand.tap(await at(2));
   await expect.poll(layout).toEqual([BOTH[1]]);
   await undo.click();
   await expect.poll(layout).toEqual(BOTH);
 
-  await tool(page, 'Edit').click();
+  await choose(page, 'Edit');
   await hand.tap(await at(2));
   await expect.poll(selected).toEqual([brute]);
-  const opened =
-    project.name === 'phone' ? page.getByRole('navigation', { name: 'Breadcrumbs' }) : page.locator('.ev .sect');
+  const opened = page.getByRole('button', { name: /^Name: / });
   await expect(opened).toContainText('Goblin Brute');
   expect(await layout()).toEqual(BOTH);
 });
@@ -89,7 +99,7 @@ test('Hand moves and zooms the picture and nothing in it', async ({ page }, { pr
   const [thing, beside] = [await cell(page, 2, 4), await cell(page, 3, 4)];
   const home = await picture(page);
 
-  await tool(page, 'Hand').click();
+  await choose(page, 'Hand');
   await hand.tap(thing);
   await hand.drag(thing, { x: thing.x + 40, y: thing.y + 30 });
   await expect.poll(() => picture(page)).toEqual({ ...home, x: home.x + 40, y: home.y + 30 });
@@ -112,7 +122,7 @@ test('Hand moves and zooms the picture and nothing in it', async ({ page }, { pr
   expect(await layout()).toEqual(BOTH);
 
   /* The other tools find things where the picture has gone. */
-  await tool(page, 'Select').click();
+  await choose(page, 'Select');
   await hand.tap(await cell(page, 2, 4));
   await expect.poll(selected).toEqual([brute]);
 });
@@ -180,6 +190,8 @@ test('a keyboard and a controller reach all four tools', async ({ page }, { proj
   const hand = await creator(page, false);
   await placed(page, hand);
   await hand.tap(await cell(page, 2, 4));
+  /* From another tool, so Select is chosen as well. */
+  await choose(page, 'Edit');
   await expect(page.locator('.ev .sect')).toContainText('Goblin Brute');
 
   /* The shoulder button goes from nav to nav, also out of the open properties. */

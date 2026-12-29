@@ -1,0 +1,15 @@
+{
+  "id": "asset-open-review-bulk",
+  "date": "2026-12-25",
+  "quote": "Let's make the default so that if you click on the image directly, if it's a category, it just opens the category subcategory assets. If it is a asset on its own, it opens the asset modal that has the notes and thumb buttons. If it's either, the top right button should open the modal to review that particular category or asset. And we should have a new button with an icon only that enters the bulk select mode, making the top right circle a checkbox. For bulk select, let's just use an icon that shows like 3 list items and 3 dots next to it. And then to be able to visually differentiate between a category versus an asset, let's perhaps use a different border color or something. That's where I would defer to your judgment, just to visually show what's going to open up into a subcategory or not. Ensure bulk select works between and across categories and subcategories.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/4048",
+  "scope": "role:ui",
+  "topic": "asset-open-review-bulk",
+  "value": "picture-opens-corner-reviews-bulk-checks-across-levels",
+  "owner_ticket": 4048,
+  "check": {
+    "kind": "review-only",
+    "reason": "A preference rule runs on game output, so CI holds this one in the app's own tests: asset-browser-bulk.test.tsx (picture, corner button, checkboxes and the stack of what opens), across-levels.test.tsx (one selection across categories, albums and searches) and e2e/asset-browser-bulk.spec.ts at phone and desktop sizes. Review any new card or row in the shared browser for the same three rules."
+  },
+  "status": "active"
+}

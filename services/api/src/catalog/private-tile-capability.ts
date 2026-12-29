@@ -2,8 +2,12 @@ import { PRIVATE_CATALOGUE_TILE_MARKER } from '@ogm/contracts';
 
 const pending = new Map<string, Promise<boolean>>();
 
-/** Coalesce a burst of tiles but never cache a capability across requests or service restarts. */
-export function supportsPrivateTiles(baseUrl: string, token: string): Promise<boolean> {
+/**
+ * Coalesce a burst of tiles but never cache a capability across requests or service restarts. Without a configured
+ * commit service there is nothing to ask, so no private tile is served.
+ */
+export function supportsPrivateTiles(baseUrl: string | undefined, token: string | undefined): Promise<boolean> {
+  if (!baseUrl || !token) return Promise.resolve(false);
   const key = `${baseUrl}\0${token}`;
   const prior = pending.get(key);
   if (prior) return prior;

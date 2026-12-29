@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 
 import { GlassDevAction, GlassDevControlGroup, GlassDevPanelActions } from '../../../components/glass';
 import { useTrackPlayer } from '../../../components/glass/asset-browser/track-player';
-import { isSoundSlot, slotPicks, soundKind, withoutPick } from '../asset-slots';
+import { isSoundSlot, ownName, slotPicks, soundKind, withoutPick } from '../asset-slots';
 import { DevPanelControls } from '../DevPanelControls';
 import type { ControlContext } from '../Inspector';
+import { soundKey, useSounding } from '../now-playing';
 import { SearchAssets } from '../SearchAssets';
 import { useEditorControls, useEditorShell, type EditorPanelProps } from '../shell';
 import { SlotBrowser } from '../SlotBrowser';
@@ -29,9 +30,15 @@ export default function Sound({ subcategory: { controls, actions = [] } }: Edito
   const others = list.contexts.filter(({ control }) => !isSoundSlot(control));
   const kind = slots[0] && soundKind(slots[0].control);
 
+  const { heard, missing } = useSounding({ editor });
   const tracks = useTracks(slots.flatMap((slot) => slotPicks(slot).map(({ id }) => id)));
   const rowsOf = (slot: ControlContext): SoundRow[] =>
-    slotPicks(slot).map(({ id }) => ({ ...tracks.track(id), id: `${slot.control.id} ${id}`, asset: id }));
+    slotPicks(slot).map(({ id }) => {
+      const track = tracks.track(id);
+      const name = ownName(slot.control, id) ?? track.name;
+      const key = soundKey({ control: slot.control.id, pick: id });
+      return { ...track, name, id: key, asset: id, live: heard.has(key), waits: missing.has(key) };
+    });
   const player = useTrackPlayer(slots.flatMap(rowsOf));
   /* A page over the editor has no button to stop a track with. */
   useEffect(() => {

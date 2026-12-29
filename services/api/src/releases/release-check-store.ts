@@ -9,6 +9,14 @@ const passedRevisionPrefix = 'game-release-check-rev:';
 const refusedPromotionPrefix = 'game-release-promotion-refused:';
 export const releaseCheckActor = 'u_00000000000000000000000000';
 
+/** What another look can change: the release goes on waiting. */
+export const ASK_AGAIN = new Set([
+  'design_superseded',
+  'release_check_required',
+  'release_policy_changed',
+  'input_check_required',
+]);
+
 type ReleaseCheck = 'pending' | 'passed' | 'failed';
 
 export function releaseCheck(deps: AppDeps, buildId: string): ReleaseCheck | undefined {
@@ -133,12 +141,16 @@ export function recordFailedRelease(deps: AppDeps, releaseId: string, buildId: s
     .run(failedReleasePrefix + releaseId, failedReleaseSnapshotPrefix + buildId + ':' + designHash);
 }
 
+export function requireNoFailedCheck(deps: AppDeps, buildId: string, designRev: number): void {
+  if (candidateRevisionFailed(deps, buildId, designRev)) throw new ReleaseError('release_check_failed', 409);
+}
+
 export function requireReleaseCheck(deps: AppDeps, buildId: string, designRev?: number): void {
   const check = releaseCheck(deps, buildId);
   if (check === 'failed') throw new ReleaseError('release_check_failed', 409);
   if (designRev === undefined || !deps.config.gameReleaseCheck) return;
   if (!releaseCheckEnabled(deps)) throw new ReleaseError('artifact_release_gate_required', 409);
-  if (candidateRevisionFailed(deps, buildId, designRev)) throw new ReleaseError('release_check_failed', 409);
+  requireNoFailedCheck(deps, buildId, designRev);
   if (check === 'passed' && passedReleaseRevision(deps, buildId) === designRev) return;
   recordReleaseCheck(deps, buildId, 'pending');
   throw new ReleaseError('release_check_required', 409);

@@ -1,10 +1,9 @@
 import { schema, type Db } from '@ogm/db';
-import { and, eq, notInArray, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
-import { PUBLISH_ACTOR } from '../app/internal-auth.js';
 import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
-import { hasPendingOperatorRelease } from './publish.js';
+import { refuseWhilePublishing } from './publish.js';
 
 type Registration = {
   title: string;
@@ -41,19 +40,7 @@ export function updateOperatorRegistration(
           ? sql`lower(${schema.games.githubOwner}) = ${body.repo.owner.toLowerCase()}
                 AND lower(${schema.games.githubRepo}) = ${body.repo.name.toLowerCase()}`
           : eq(schema.games.id, liveGame.id);
-        const publishing = tx
-          .select({ id: schema.jobs.id })
-          .from(schema.jobs)
-          .innerJoin(schema.games, eq(schema.games.id, schema.jobs.gameId))
-          .where(
-            and(
-              scope,
-              eq(schema.jobs.creatorId, PUBLISH_ACTOR),
-              notInArray(schema.jobs.state, ['done', 'failed', 'cancelled']),
-            ),
-          )
-          .get();
-        if (publishing || hasPendingOperatorRelease(tx, scope)) throw new HttpError(409, 'publish_binding_in_use');
+        refuseWhilePublishing(tx, scope);
       }
       tx.update(schema.gameDaemons)
         .set({ port: daemon.port, checkoutPath: daemon.checkoutPath, unit: daemon.unit, envFile: daemon.envFile })

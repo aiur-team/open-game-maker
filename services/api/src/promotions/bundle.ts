@@ -12,6 +12,9 @@ import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import type { GameRow } from '../games/games.js';
 import { PublishedCard, storeCard } from '../games/published-card.js';
+import { clearance } from '../input-checks/gate.js';
+import { filesHash, readStudioProof, SignedInputProof } from '../input-checks/record.js';
+import { keepReplacedDesign } from '../published-design/kept.js';
 import { releaseDesign } from '../published-design/store.js';
 import { cardOf } from './cards.js';
 
@@ -39,6 +42,8 @@ export const PromotionBundle = z.object({
   /** The build's CDN manifest, byte for byte. */
   manifest: z.string().min(2),
   card: PublishedCard.optional(),
+  /** The studio's signed word that people may play this build (#4531). */
+  inputCheck: SignedInputProof.optional(),
 });
 export type PromotionBundle = z.infer<typeof PromotionBundle>;
 
@@ -81,7 +86,12 @@ export async function readBundle(
     .get();
   const all = new Map([...used, ...(main ? [main] : [])].map((branch) => [branch.id, branch]));
   const card = await cardOf(deps, game.id, build.id);
-  return { game, branches: [...all.values()], build, snapshot, release, design, manifest, ...(card ? { card } : {}) };
+  const inputCheck = clearance(deps, build.id)?.signed;
+  return {
+    ...{ game, branches: [...all.values()], build, snapshot, release, design, manifest },
+    ...(card ? { card } : {}),
+    ...(inputCheck ? { inputCheck } : {}),
+  };
 }
 
 /** The bundle must be about one game, one build and one version, or prod would point at something else. */
@@ -101,6 +111,17 @@ export function bundleFits(bundle: PromotionBundle, gameId: string, version: str
   );
 }
 
+/** Prod: the studio's own word, for exactly these files, that people may play this build. */
+export function bundleCleared(publicKey: string, bundle: PromotionBundle): boolean {
+  const proof = readStudioProof(publicKey, bundle.inputCheck);
+  return (
+    proof?.passed === true &&
+    proof.gameId === bundle.game.id &&
+    proof.buildId === bundle.build.id &&
+    proof.files === filesHash(bundle.manifest)
+  );
+}
+
 /**
  * Prod: the game as the studio lists it; `keep` names columns (as undefined) that stay as they are here. A game that prod
  * delisted stays delisted, whatever the studio says.
@@ -108,7 +129,7 @@ export function bundleFits(bundle: PromotionBundle, gameId: string, version: str
 export function putGame(
   db: Db,
   row: typeof schema.games.$inferInsert,
-  keep: { visibility?: undefined; releaseState?: undefined } = {},
+  keep: { visibility?: undefined; releaseState?: undefined; ownerId?: undefined } = {},
 ): void {
   const { games } = schema;
   // Undefined leaves a column alone: the pointer moves last, and a logo that is still being chosen stays in the studio.
@@ -131,7 +152,8 @@ export function applyBundle(db: Db, bundle: PromotionBundle, now: Date): void {
   const { build, snapshot, release } = bundle;
   const { id } = bundle.game;
   const live = db.select({ releaseId: games.publishedReleaseId }).from(games).where(eq(games.id, id)).get()?.releaseId;
-  putGame(db, bundle.game);
+  // A version from before a change of owner, or one on its way meanwhile, must not bring the old owner back (#4676).
+  putGame(db, bundle.game, { ownerId: undefined });
   for (const branch of bundle.branches) {
     // Prod has no drafts. Where the release gate is off, main's latest build is what players get.
     const row = { ...branch, latestBuildId: branch.name === 'main' ? build.id : null };
@@ -154,6 +176,7 @@ export function applyBundle(db: Db, bundle: PromotionBundle, now: Date): void {
     .values({ ...release, publishedAt: now.toISOString(), predecessorReleaseId: live ?? null })
     .onConflictDoNothing({ target: releases.id })
     .run();
+  keepReplacedDesign(db, id, { releaseId: release.id, buildId: build.id }, now);
   const design = { gameId: id, releaseId: release.id, buildId: build.id, designJson: bundle.design };
   db.insert(publishedDesigns).values(design).onConflictDoUpdate({ target: publishedDesigns.gameId, set: design }).run();
   if (bundle.card) storeCard(db, id, bundle.card);

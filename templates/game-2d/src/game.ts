@@ -1,8 +1,9 @@
-import type { ActionFrame, GameInstance, GameModule, Patch, SaveData } from '@ogm/contracts';
+import type { ActionFrame, GameInstance, GameModule, Patch } from '@ogm/contracts';
 import type { AssetLoader } from '@gm/sdk/assets';
 import { z } from 'zod';
 
-import { manifest } from './manifest.js';
+import { createArena, type Arena } from './arena.js';
+import { controls, manifest } from './manifest.js';
 import {
   addPlayer,
   applyInput,
@@ -49,9 +50,11 @@ export const designSchema = z.object({
   globals: z
     .looseObject({
       'player.speed': z.number().min(60).max(400).default(160),
+      'player.jump': z.number().min(200).max(800).default(420),
       'level.width': z.number().int().min(640).max(4096).default(1280),
+      'sound.music': z.array(z.looseObject({ id: z.string() })).default([]),
     })
-    .default({ 'player.speed': 160, 'level.width': 1280 }),
+    .default({ 'player.speed': 160, 'player.jump': 420, 'level.width': 1280, 'sound.music': [] }),
   entities: z.record(z.string(), z.union([entitySchema, sceneryEntitySchema])).default({
     spawn_01K8ZTEMP00000000000000001: {
       id: 'spawn_01K8ZTEMP00000000000000001',
@@ -87,6 +90,7 @@ export interface TemplateContext {
   state: SimulationState;
   paused: boolean;
   disposed: boolean;
+  arena: Arena;
   lifecycle?: {
     pause(): void;
     resume(): void;
@@ -102,6 +106,7 @@ export interface TemplateContext {
   editing?: () => boolean;
   sceneryAssets?: AssetLoader;
   updateScenery?: () => void;
+  updateMusic?: () => void;
   pickScenery?: (x: number, y: number) => string[];
   sceneryScreen?: (position: [number, number, number], parallax: number) => { x: number; y: number } | null;
   advance(dt: number, frames: ActionFrame[]): void;
@@ -174,38 +179,27 @@ export function cameraView(
   };
 }
 
+/** Where a point of the level is on the picture; before there is one, the point itself. */
+const onScreen = ({ view }: TemplateContext, point: [number, number, number]) =>
+  view?.worldToScreen(point) ?? { x: point[0], y: point[1] };
+
 export const game: GameModule<PlatformDesign, PlatformSave> = {
   manifest,
   designSchema,
-  controls: [
-    {
-      id: 'player.speed',
-      label: 'Player speed',
-      scope: 'global',
-      path: '/globals/player.speed',
-      widget: { kind: 'slider', min: 60, max: 400, step: 10, unit: 'px/s' },
-      default: 160,
-    },
-    {
-      id: 'level.width',
-      label: 'Level width',
-      scope: 'global',
-      path: '/globals/level.width',
-      widget: { kind: 'count', min: 640, max: 4096, semantics: 'param' },
-      default: 1280,
-    },
-  ],
-  async mount(_host, initialDesign, save): Promise<GameInstance<PlatformDesign, PlatformSave>> {
+  controls,
+  async mount(host, initialDesign, save): Promise<GameInstance<PlatformDesign, PlatformSave>> {
     const context: TemplateContext = {
       design: structuredClone(initialDesign),
       state: save ? restoreSimulation(initialDesign, save.data) : createSimulation(initialDesign),
       paused: false,
       disposed: false,
+      arena: createArena(host),
       camera: { mode: 'follow' },
       advance(dt, frames) {
         if (context.paused || context.disposed) return;
         for (const frame of frames) applyInput(context.state, frame);
         stepSimulation(context.state, context.design, dt);
+        context.arena.step(context.state, context.design, dt);
       },
     };
     activeContext = context;
@@ -229,15 +223,15 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
         context.design = structuredClone(next);
         context.state.platforms = platformsFromDesign(next);
         context.updateScenery?.();
+        context.updateMusic?.();
         const restart = patches.some(
           ({ path }) => path[0] === 'entities' || (path[0] === 'globals' && path[1] === 'level.width'),
         );
         if (restart) context.lifecycle?.restartScene({ width: next.globals['level.width'] });
         return restart ? 'restart-scene' : 'live';
       },
-      serialize(): SaveData<PlatformSave> {
-        return { saveSchemaVersion: 1, data: serializeSimulation(context.state) };
-      },
+      rewinds: true, // The whole simulation is in the save, so the editor can offer "Again".
+      serialize: () => ({ saveSchemaVersion: 1, data: serializeSimulation(context.state) }),
       restore(saved) {
         context.state = restoreSimulation(context.design, saved.data);
       },
@@ -256,7 +250,7 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
           nx * game.manifest.presentation.minLogical.w,
           ny * game.manifest.presentation.minLogical.h,
         ];
-        const targets = [];
+        const targets = context.arena.pick(x, y).map((id) => ({ id, kind: 'entity' as const }));
         for (const player of context.state.players.values()) {
           if (Math.abs(x - player.pos.x) <= 14 && y >= player.pos.y && y <= player.pos.y + 40) {
             targets.push({ id: player.id, kind: 'entity' as const });
@@ -294,18 +288,12 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
             ? (context.sceneryScreen?.(pose.position, typeof parallax === 'number' ? parallax : 1) ?? null)
             : null;
         }
+        const walker = context.arena.position(id);
+        if (walker) return onScreen(context, walker);
         const player = playerById(context.state, id);
-        if (player) {
-          return (
-            context.view?.worldToScreen([player.pos.x, player.pos.y, 0]) ?? {
-              x: player.pos.x,
-              y: player.pos.y,
-            }
-          );
-        }
+        if (player) return onScreen(context, [player.pos.x, player.pos.y, 0]);
         const platform = context.state.platforms.find((candidate) => candidate.id === id);
-        if (!platform) return null;
-        return context.view?.worldToScreen([platform.x, platform.y, 0]) ?? { x: platform.x, y: platform.y };
+        return platform ? onScreen(context, [platform.x, platform.y, 0]) : null;
       },
       setCamera(mode, target) {
         if (target !== undefined && !entityPosition(context.state, target)) {
@@ -313,6 +301,8 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
         }
         context.camera = { mode, target };
       },
+      editorArena: (update) => context.arena.update(update, context.state, context.design),
+      setTest: (values) => context.arena.keepStill(values['test.still'] === true),
       validatePlacement(prefab, pose) {
         if (prefab.startsWith('scenery:')) {
           try {
@@ -322,8 +312,9 @@ export const game: GameModule<PlatformDesign, PlatformSave> = {
             return { ok: false, reason: 'asset unavailable' };
           }
         }
-        if (prefab !== 'platform') return { ok: false, reason: 'unknown prefab' };
         const [x, y] = pose.position;
+        if (prefab === 'walker') return context.arena.fits(x, y, context.design);
+        if (prefab !== 'platform') return { ok: false, reason: 'unknown prefab' };
         if (x < 80 || x > context.design.globals['level.width'] - 80 || y < 0 || y > GROUND_Y - 24) {
           return { ok: false, reason: 'outside level bounds' };
         }

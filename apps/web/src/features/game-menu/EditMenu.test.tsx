@@ -15,28 +15,6 @@ vi.mock('../worker-builds/useWorkers', () => ({
 }));
 vi.mock('../build-chat/jobs', () => ({ useMyJobs: () => ({ jobs: [] }) }));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'u1' } } }) }));
-vi.mock('../energy/api', () => ({
-  WINDOW_LABELS: { day: 'Today', week: 'This week', month: 'This month' },
-  useEnergy: () => ({
-    data: {
-      level: 'healthy',
-      preference: 'balanced',
-      windows: [],
-      services: [],
-      sources: [
-        {
-          id: 'claude:week',
-          label: 'Claude',
-          usedPercent: 62,
-          resetsAt: null,
-          basis: 'reported',
-          observedAt: null,
-          stale: false,
-        },
-      ],
-    },
-  }),
-}));
 vi.mock('../worker-builds/ReviewInbox', () => ({
   ReviewInbox: ({ initialReview, onClose }: { initialReview?: WorkerReview; onClose(): void }) => (
     <div role="dialog" aria-label="Review inbox">
@@ -174,20 +152,6 @@ describe('edit menu (#1326)', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('shows resource amounts by category and leaves missing gas unknown', () => {
-    renderMenu();
-    fireEvent.click(screen.getByRole('button', { name: 'More' }));
-    expect(screen.getByRole('link', { name: 'Minerals 38%, Gas –' })).toHaveAttribute('href', '/settings/energy');
-  });
-
-  it('removes the energy link while the menu is closed', () => {
-    const { rerender } = renderMenu();
-    fireEvent.click(screen.getByRole('button', { name: 'More' }));
-    expect(screen.getByLabelText('Minerals 38%, Gas –')).toBeInTheDocument();
-    rerender({ open: false });
-    expect(screen.queryByLabelText('Minerals 38%, Gas –')).toBeNull();
-  });
-
   it('offers Ask for a change when nothing is in progress', () => {
     const { onClose, ask } = renderMenu({ cards: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Ask for a change' }));
@@ -297,4 +261,29 @@ it('renders a persistent editor setting as a switch', () => {
   fireEvent.click(toggle);
   expect(onSelect).toHaveBeenCalledOnce();
   expect(onClose).not.toHaveBeenCalled();
+});
+
+// Kevin, 2026-12-22: "remove catalogue, reousrces, combine invite + share on same row"; "make sign out always last".
+it('puts Share beside Invite in More, then the account with Sign out last', () => {
+  const onShare = vi.fn();
+  const { onClose } = renderMenu({
+    admin: true,
+    onAsk: vi.fn(),
+    actions: [
+      { id: 'snapshot', label: 'Share this moment', icon: 'send', onSelect: onShare },
+      { id: 'export', label: 'Export', icon: 'download', onSelect: vi.fn() },
+    ],
+    utility: <button type="button">Invite</button>,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
+  const more = document.querySelector<HTMLElement>('.mf-more')!;
+  expect(
+    [...more.querySelectorAll('button, a')].map((row) => row.getAttribute('aria-label') ?? row.textContent),
+  ).toEqual(['Share this moment', 'Invite', 'Export', 'Ask', 'Settings', 'Admin', 'Sign out']);
+  const share = within(more).getByRole('button', { name: 'Share this moment' });
+  expect(share).toHaveTextContent(/^Share$/); /* The words fit half a row; the name says what it shares. */
+  expect(share.parentElement).toContainElement(within(more).getByRole('button', { name: 'Invite' }));
+  fireEvent.click(share);
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(onShare).toHaveBeenCalledOnce();
 });

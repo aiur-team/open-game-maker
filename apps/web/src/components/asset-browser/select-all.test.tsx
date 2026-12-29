@@ -14,7 +14,8 @@ afterEach(() => {
 });
 
 const slow = { timeout: 30_000 };
-const selectAll = (title: string) => screen.findByRole('button', { name: `Select all of ${title}` }, { timeout: 5000 });
+const selectAll = (title: string) =>
+  screen.findByRole('checkbox', { name: `Select all of ${title}` }, { timeout: 5000 });
 const selected = (count: number) => waitFor(() => expect(selectionBar().getByText(String(count))).toBeVisible());
 
 it('selects a whole view, past the page on screen, and lets go of it without asking again', slow, async () => {
@@ -39,32 +40,35 @@ it('selects one album whole, or every album through the category above them', sl
   fireEvent.click(await selectAll('Chip'));
   await selected(60);
   expect(pages).toContainEqual(expect.objectContaining({ packs: ['chip'], kinds: ['music', 'sfx'], limit: 500 }));
-  expect(await selectAll('Chip')).toHaveAttribute('aria-pressed', 'true');
-  expect(await selectAll('Beats')).toHaveAttribute('aria-pressed', 'false');
-  expect(await selectAll('Chiptune')).toHaveAttribute('aria-pressed', 'mixed');
+  expect(await selectAll('Chip')).toHaveAttribute('aria-checked', 'true');
+  expect(await selectAll('Beats')).toHaveAttribute('aria-checked', 'false');
+  expect(await selectAll('Chiptune')).toHaveAttribute('aria-checked', 'mixed');
 
   fireEvent.click(await selectAll('Chiptune'));
   await selected(62);
   for (const title of ['Chiptune', 'Chip', 'Beats'])
-    expect(await selectAll(title)).toHaveAttribute('aria-pressed', 'true');
+    expect(await selectAll(title)).toHaveAttribute('aria-checked', 'true');
 
   fireEvent.click(await selectAll('Beats'));
   await selected(60);
-  expect(await selectAll('Chiptune')).toHaveAttribute('aria-pressed', 'mixed');
+  expect(await selectAll('Chiptune')).toHaveAttribute('aria-checked', 'mixed');
 });
 
 it('gives a single open album one control, not two', slow, async () => {
   stubCatalogue(packAssets('Chip', 'music', 3));
   openStep('audio', 'music', 'chiptune', 'chip');
   await selectAll('Chip');
-  expect(screen.getAllByRole('button', { name: /^Select all of/ })).toHaveLength(1);
+  expect(screen.getAllByRole('checkbox', { name: /^Select all of/ })).toHaveLength(1);
 });
 
 it('rates a category too big to select as one thing, and refuses a filtered list that big', slow, async () => {
   const { pages } = stubCatalogue([...packAssets('Knight', 'sprite', 501), ...packAssets('Mage', 'sprite', 1)]);
   openStep('visual', 'pixel', 'people');
-  await press('Rate all of People');
-  const review = within(screen.getByRole('dialog', { name: 'People' }));
+  await press('Select all of People');
+  await selected(502);
+  expect(choices()).toEqual({ People: 'want' });
+  await press('Add a note to the selection');
+  const review = within(screen.getByRole('dialog', { name: '502 selected' }));
   fireEvent.click(review.getByRole('button', { name: 'Thumbs down' }));
   fireEvent.click(review.getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(choices()).toEqual({ People: 'avoid' }));
@@ -80,6 +84,7 @@ it('rates a category too big to select as one thing, and refuses a filtered list
 it('rates an album too big to select as one thing', slow, async () => {
   stubCatalogue([...packAssets('Beats', 'music', 2), ...packAssets('Chip', 'music', 501)]);
   openStep('audio', 'music', 'chiptune');
+  await press('Select several');
   await press('Rate all of Chip');
   const review = within(screen.getByRole('dialog', { name: 'Chip' }));
   expect(review.queryByRole('button', { name: 'Select all of Chip' })).toBeNull();
@@ -88,39 +93,44 @@ it('rates an album too big to select as one thing', slow, async () => {
   await waitFor(() => expect(choices()).toEqual({ Chip: 'avoid' }));
   expect(screen.getByTestId<HTMLDataElement>('choices').value).toContain('["audio","music","chiptune","chip"]');
   expect(screen.getByRole('button', { name: 'Rate all of Chip, thumbs down' })).toBeVisible();
+  await press('Select several');
+  fireEvent.click(await selectAll('Chip'));
+  await selected(501);
   expect(await selectAll('Beats')).toBeVisible();
 });
 
-const openGame = (path: readonly string[], packs?: readonly string[]) =>
+const openGame = async (path: readonly string[], packs?: readonly string[]) => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AssetBrowser surface="allowlist" game={{ id: 'game', name: 'Sample' }} initialPath={path} initialPacks={packs} />
     </QueryClientProvider>,
   );
+  await press('Select several');
+};
 
-it('stops at the 100 assets the server saves at once when a game keeps the ratings', slow, async () => {
-  stubCatalogue([...packAssets('Knight', 'sprite', 101), ...packAssets('Mage', 'sprite', 1)]);
-  openGame(['visual', 'pixel', 'people'], ['knight']);
+it('stops at 500 assets when a game keeps the ratings, which has none for a whole category', slow, async () => {
+  stubCatalogue([...packAssets('Knight', 'sprite', 501), ...packAssets('Mage', 'sprite', 1)]);
+  await openGame(['visual', 'pixel', 'people'], ['knight']);
   fireEvent.click(await selectAll('People'));
-  expect(await screen.findByText('Select up to 100 assets at a time')).toBeVisible();
+  expect(await screen.findByText('Select up to 500 assets at a time')).toBeVisible();
 });
 
 /** Two albums that both start on the first page and both go on past it. */
-const twoAlbums = () => {
-  const beats = packAssets('Beats', 'music', 60);
-  const chip = packAssets('Chip', 'music', 60);
+const twoAlbums = (size = 60) => {
+  const beats = packAssets('Beats', 'music', size);
+  const chip = packAssets('Chip', 'music', size);
   return beats.flatMap((track, index) => [track, chip[index]!]);
 };
 
 it('adds a second album only when it still fits', slow, async () => {
-  stubCatalogue(twoAlbums());
-  openGame(['audio', 'music', 'chiptune']);
+  stubCatalogue(twoAlbums(260));
+  await openGame(['audio', 'music', 'chiptune']);
   fireEvent.click(await selectAll('Beats'));
-  await selected(60);
+  await selected(260);
   fireEvent.click(await selectAll('Chip'));
-  expect(await screen.findByText('Select up to 100 assets at a time')).toBeVisible();
-  await selected(60);
-  expect(await selectAll('Chip')).toHaveAttribute('aria-pressed', 'false');
+  expect(await screen.findByText('Select up to 500 assets at a time')).toBeVisible();
+  await selected(260);
+  expect(await selectAll('Chip')).toHaveAttribute('aria-checked', 'false');
 });
 
 it('loads two albums side by side, whatever else is tapped meanwhile', slow, async () => {
@@ -129,7 +139,7 @@ it('loads two albums side by side, whatever else is tapped meanwhile', slow, asy
   const [beats, chip] = [await selectAll('Beats'), await selectAll('Chip')];
   fireEvent.click(beats);
   fireEvent.click(chip);
-  fireEvent.click(screen.getByRole('button', { name: 'Select Chip 1' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Chip 1' }));
   fireEvent.click(screen.getByRole('button', { name: 'Review Beats 2' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Beats 2' })).getByRole('button', { name: 'Done' }));
   await selected(120);
@@ -140,10 +150,10 @@ it('leaves out an asset that was unticked while its list was loading', slow, asy
   openStep('visual', 'pixel', 'knights');
   await press('Select Knight 1');
   fireEvent.click(await selectAll('Knights'));
-  fireEvent.click(screen.getByRole('button', { name: 'Select Knight 1' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Knight 1' }));
   await selected(59);
   expect(choices()['Knight 1']).toBeUndefined();
-  expect(await selectAll('Knights')).toHaveAttribute('aria-pressed', 'mixed');
+  expect(await selectAll('Knights')).toHaveAttribute('aria-checked', 'mixed');
 });
 
 it('leaves out an unticked asset from every list that was still loading', slow, async () => {
@@ -153,7 +163,7 @@ it('leaves out an unticked asset from every list that was still loading', slow, 
   const [album, everything] = [await selectAll('Chip'), await selectAll('Chiptune')];
   fireEvent.click(album);
   fireEvent.click(everything);
-  fireEvent.click(screen.getByRole('button', { name: 'Select Chip 1' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Chip 1' }));
   await selected(119);
   expect(choices()['Chip 1']).toBeUndefined();
 });
@@ -187,7 +197,8 @@ it('takes only what a filter leaves in the list', slow, async () => {
 it('lets go of an album from the same window that selected it', slow, async () => {
   stubCatalogue(twoAlbums());
   openStep('audio', 'music', 'chiptune');
-  await press('Review Chip');
+  await press('Select several');
+  await press('Rate all of Chip');
   const circle = () =>
     within(screen.getByRole('dialog', { name: 'Chip' })).getByRole('button', { name: 'Select all of Chip' });
   fireEvent.click(circle());

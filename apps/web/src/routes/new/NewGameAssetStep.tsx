@@ -1,3 +1,4 @@
+import { NEW_GAME_KINDS } from '@ogm/contracts/browser';
 import { useRef } from 'react';
 import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
 import { SelectionVoteContext } from '../../components/asset-browser/use-asset-selection';
@@ -7,7 +8,6 @@ import { CatalogueDetailScreen } from '../catalogue-detail/CatalogueDetailScreen
 import { newGameVisualRoot, NEW_GAME_VISUAL_KINDS, type StyleChoice } from './catalog';
 import type { useNewGameAssetChoices } from './useNewGameAssetChoices';
 
-const SOUND_KINDS = ['music', 'sfx'];
 const SOUND_ROOT = ['audio'];
 
 export function NewGameAssetStep({
@@ -49,7 +49,7 @@ export function NewGameAssetStep({
             starterPicks={!sound}
             onPathChange={onPathChange}
             query={sound ? query : ''}
-            kinds={sound ? SOUND_KINDS : selectedLook && NEW_GAME_VISUAL_KINDS}
+            kinds={sound ? NEW_GAME_KINDS.sound : selectedLook && NEW_GAME_VISUAL_KINDS}
             audioLayout={sound || undefined}
             draft={{
               ratings: sound ? assets.soundRatings : assets.assetRatings,
