@@ -28,6 +28,7 @@ export function compactLibraryInventory(
   records: readonly InventoryRecord[],
   sourceIds: readonly string[],
   sources: readonly Source[],
+  packs: readonly string[] = [],
 ): InventoryContent {
   if (inventoryHasPrivateData(sources)) throw new Error('private source metadata cannot be included in inventory');
   const sorted = [...records].sort((a, b) => {
@@ -57,7 +58,8 @@ export function compactLibraryInventory(
     Buffer.from(values[at]!, 'hex').copy(packed, at * 32);
   }
   return {
-    version: 3,
+    version: 4,
+    packs: [...new Set(packs)].sort(),
     sourceIds: [...new Set(sourceIds)].sort(),
     recordsSha256: stream.digest('hex'),
     hashes: packed.toString('base64'),
@@ -70,7 +72,8 @@ export function serializeLibraryInventory(
   records: readonly InventoryRecord[],
   sourceIds: readonly string[],
   sources: readonly Source[],
+  packs: readonly string[] = [],
 ): string {
-  const content = compactLibraryInventory(records, sourceIds, sources);
+  const content = compactLibraryInventory(records, sourceIds, sources, packs);
   return JSON.stringify({ ...content, sha256: inventoryDigest(content) });
 }
