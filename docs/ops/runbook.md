@@ -87,6 +87,9 @@ journalctl --user -u ogm-api -f             # follow one unit
 journalctl --user -u 'ogm-*' --since -1h    # everything recent
 ```
 
+Stopping or restarting the API waits up to 3 minutes for a running publish and keeps serving meanwhile. Run
+`ops/bin/ogm-host-setup.sh` once after an update from before #3694, so the installed unit allows that time.
+
 Builder daemons run as `ogm-aiur@<slug>`, one per active game, at most four live; several daemons can share one instance
 repository and each checks only its own `games/<slug>/` out of it. The API's fleet manager (`@ogm/builder`) renders
 `~/.local/share/ogm/daemons/<slug>/` and `~/.config/ogm/env/ogm-aiur@<slug>.env`, starts the

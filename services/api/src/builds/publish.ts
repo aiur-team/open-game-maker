@@ -38,6 +38,7 @@ import {
 } from './build-validation.js';
 import { readStagedRelease } from './release-notes.js';
 import { PublishFailure, uploadOrServeLocally } from './publish-failure.js';
+import { releasedBuild, reopenBuild, storedBuild } from './resume-publish.js';
 
 // Jobs whose merged PR must become a playable build before the job is done; a scope job ships no build.
 export const BUILD_KINDS = ['new_game', 'feature', 'repair'] as const;
@@ -53,7 +54,12 @@ const displayQueue = (deps: AppDeps) => join(deps.config.gamesRoot, '.display-pe
 const displayMarker = (deps: AppDeps, buildId: string) => join(displayQueue(deps), buildId);
 const jobLocks = new Map<string, Promise<void>>();
 
-async function withJobLock<T>(jobId: string, operation: () => Promise<T>): Promise<T> {
+/** Settles once no upload or publish runs, so a stopping API can let them finish (#3694). */
+export async function publishesIdle(): Promise<void> {
+  while (jobLocks.size > 0) await Promise.all(jobLocks.values());
+}
+
+export async function withJobLock<T>(jobId: string, operation: () => Promise<T>): Promise<T> {
   const previous = jobLocks.get(jobId) ?? Promise.resolve();
   let release!: () => void;
   const current = new Promise<void>((resolve) => {
@@ -161,6 +167,12 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
   const noteCheck = (values: Partial<typeof schema.publishChecks.$inferInsert>) =>
     checkId && deps.db.update(schema.publishChecks).set(values).where(eq(schema.publishChecks.id, checkId)).run();
   try {
+    const released = releasedBuild(deps, job);
+    if (released) {
+      noteCheck({ buildId: released, publishResult: 'published' });
+      settle(deps, jobId, 'done');
+      return { state: 'done', buildId: released };
+    }
     if (deps.config.gameReleaseCheck && !deps.config.artifactReleaseGate)
       throw new PublishFailure('artifact_release_gate_required');
     const { staged, files, releaseNotes } = await readStagedRelease(deps, job, stagedDir(deps, jobId));
@@ -169,22 +181,30 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     const achievements = await readFile(join(files, 'achievements.json')).catch(() => Buffer.alloc(0));
     const published = await withArtifactMutation(async () => {
       const branch = resolveBranch(deps.sqlite, job.gameId, job.branchId);
+      const stored = storedBuild(deps, job);
+      if (stored && stored.id === branch.latestBuildId) {
+        buildId = stored.id;
+        switched = true;
+        return { branchId: branch.id, branchName: branch.name, buildId: stored.id };
+      }
       const refusal = checkId && legacyAssetRightsFailure(deps, job, branch.name, files, releaseNotes);
       if (refusal) throw refusal;
       const previousBuildId = branch.latestBuildId;
       const gitSha = (await readFile(join(staged, 'git-sha'), 'utf8')).trim();
       if (previousBuildId && (await arrivedLate(deps, job, previousBuildId, gitSha)))
         return { supersededBy: previousBuildId };
-      const build = registerBuild(deps, release, job.gameId, {
-        branchId: branch.id,
-        gitSha,
-        jobId,
-        sdkVersion: manifest.sdk,
-        saveSchemaVersion: Number.isSafeInteger(saveSchemaVersion) ? (saveSchemaVersion as number) : 0,
-        achievementCatalogHash: createHash('sha256').update(achievements).digest('hex'),
-        ...(releaseNotes ? { releaseNotes } : {}),
-        artifactPath: join(deps.config.gamesRoot, job.gameId),
-      });
+      const build = stored
+        ? await reopenBuild(deps, stored, previousBuildId)
+        : registerBuild(deps, release, job.gameId, {
+            branchId: branch.id,
+            gitSha,
+            jobId,
+            sdkVersion: manifest.sdk,
+            saveSchemaVersion: Number.isSafeInteger(saveSchemaVersion) ? (saveSchemaVersion as number) : 0,
+            achievementCatalogHash: createHash('sha256').update(achievements).digest('hex'),
+            ...(releaseNotes ? { releaseNotes } : {}),
+            artifactPath: join(deps.config.gamesRoot, job.gameId),
+          });
       buildId = build.id;
       const buildTarget = buildDir(deps.config.gamesRoot, job.gameId, build.id);
       target = buildTarget;
@@ -224,11 +244,13 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       await updateBuild(deps, release, published.buildId, 'failed');
       throw refusal;
     }
-    scheduleDisplayImages(deps, displayTarget, displayMarker(deps, published.buildId), manifest);
+    // A continued build keeps its marker, and the sweep makes its images.
+    if (published.switchTx)
+      scheduleDisplayImages(deps, displayTarget, displayMarker(deps, published.buildId), manifest);
     void precompressBuild(deps.config.gamesRoot, displayTarget).catch((error: unknown) =>
       deps.log({ event: 'build_precompress_failed', buildId: published.buildId, reason: errorName(error) }),
     );
-    design.stream.publish(published.branchId, published.switchTx.transaction);
+    if (published.switchTx) design.stream.publish(published.branchId, published.switchTx.transaction);
     // Old hooks can preserve an editor build without making it playable.
     await updateBuild(deps, release, published.buildId, checkId ? 'tested' : 'failed');
     const { game, branch } = buildListing(deps, job.gameId, published.branchId);
