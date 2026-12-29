@@ -112,7 +112,7 @@ Anchors, other languages, the screen stack and loading are in [menus and motion]
 vendor reference suggests owning pause, settings, or device safe areas; the HUD model wins over its event-driven HUD.
 
 For layouts and typography, open `.claude/skills/vendor/frontend-design/frontend-design/SKILL.md`.
-For a DOM HUD or menu critique, use impeccable's `critique` or `audit` (gm-core sets it up).
+For a DOM HUD or menu critique, use impeccable's `critique` or `audit` (`gm-build` sets its environment).
 For both tools, the game's approved targets, the one-accent rule and the app's prototype palette tokens win over their suggestions. Leave the host's HUD alone.
 
 ## Other skills and tools

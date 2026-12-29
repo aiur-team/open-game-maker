@@ -52,5 +52,6 @@ Reversals (the later rule wins):
 - Executor-only stills became the worker's own `gm look shell` and production capture; host stills are off.
 - A losing arm stopping after one or two tries became a scored plateau rule (best-so-far, then a technique change,
   then escalation). The numbers: an experiment arm keeps going while it improves and stops when every tier scores 8 or
-  more, after three changes of under 0.3 each, or when another arm beats it by 1 or more. A ticket with an unmet note
+  more, at the plateau in [gm-verify](../../gm-verify/verification-gates.md#matching-concept-art), or when another arm
+  beats it by 1 or more. A ticket with an unmet note
   from the creator never stops on this rule: it keeps iterating with structural changes.
