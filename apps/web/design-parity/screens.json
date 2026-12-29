@@ -1508,6 +1508,8 @@
   "none": {
     "/welcome": "No board was ever drawn",
     "/connect/github": "No board was ever drawn",
+    "/connect/agent": "No board was ever drawn; it uses the glass library alone",
+    "/settings/agents": "No board was ever drawn; it repeats the Devices list",
     "/play/:ref": "No board was ever drawn for a shared link; the game itself is PlayView",
     "/live/:slug/:ticket": "No board was ever drawn",
     "/*": "No board was ever drawn",

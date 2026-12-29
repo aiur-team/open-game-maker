@@ -60,10 +60,7 @@ export const apiEnvSpec = {
   // The host-wide fal ledger that skills/gm-sprite-forge/scripts/fal3d.py books every call in (#1217).
   OGM_FAL_LEDGER: { kind: 'path', default: join(homedir(), '.local', 'share', 'ogm', 'fal-ledger.json') },
   // One line per production Netlify deploy, appended by apps/web/tools/deploy.sh; Energy counts its credits.
-  OGM_NETLIFY_DEPLOY_LOG: {
-    kind: 'path',
-    default: join(homedir(), '.local', 'share', 'ogm', 'netlify-deploys.log'),
-  },
+  OGM_NETLIFY_DEPLOY_LOG: { kind: 'path', default: join(homedir(), '.local', 'share', 'ogm', 'netlify-deploys.log') },
   // The voice host's env file; Energy reads its ElevenLabs key to show the character quota.
   OGM_VOICE_ENV_FILE: { kind: 'path', default: join(homedir(), '.config', 'ogm', 'env', 'voice-host.env') },
   OGM_VAPID_SUBJECT: { kind: 'string' },
@@ -81,6 +78,8 @@ export const apiEnvSpec = {
   OGM_VOICE_QUESTIONS_AT: { kind: 'int', default: '5' },
   ...publishingEnvSpec,
   OGM_ENFORCE_FRAME_ASSET_AUTH: { kind: 'bool', required: false },
+  // Agents may sign in and act for a user (#4691); unset, their routes and credentials are refused.
+  OGM_AGENT_SIGN_IN: { kind: 'bool', required: false },
 } as const;
 
 // Identity sync (#3322): the promotion token, the prod API URL and whether the studio takes identities from prod.

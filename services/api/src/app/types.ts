@@ -67,6 +67,8 @@ export interface AppDeps {
     requireGameGrants?: boolean;
     instanceAudience?: 'public' | 'private';
     allowLegacyFrameAssets?: boolean;
+    /** Agents may sign in and act for a user (#4691); unset, their routes and credentials are refused. */
+    agentSignIn?: boolean;
     vapidKeyFile: string;
     assetWatchToken?: string;
     vapidSubject: string;
