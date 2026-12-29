@@ -6,8 +6,11 @@ import { useAwayPause } from './away-pause';
 
 export function fakeFrame() {
   const saveListeners = new Set<(save: SaveData<unknown>) => void>();
+  const said: { inPlay?: boolean } = {};
   const frame = {
+    state: () => said,
     pause: vi.fn(),
+    resume: vi.fn(),
     restoreSave: vi.fn(),
     onSaveWrite: vi.fn((callback: (save: SaveData<unknown>) => void) => {
       saveListeners.add(callback);
@@ -21,7 +24,7 @@ export function fakeFrame() {
   const write = (save: SaveData<unknown> & { reason?: string }) => {
     for (const listener of saveListeners) listener(save);
   };
-  return { frame, controller: frame as unknown as GameFrameController, write };
+  return { frame, said, controller: frame as unknown as GameFrameController, write };
 }
 
 export function setVisibility(state: DocumentVisibilityState): void {

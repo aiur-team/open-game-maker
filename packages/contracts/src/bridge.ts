@@ -19,6 +19,7 @@ import {
 import { sceneRequestSchema, sceneResultSchema } from './scene-bridge.js';
 export { SCENE_LOADING_UNAVAILABLE } from './scene-bridge.js';
 import { editorToGame, gameToEditor } from './bridge-editor.js';
+import { gamePlayState } from './bridge-play.js';
 import { gameNetMessages, seatMessages } from './bridge-seat.js';
 import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
@@ -365,8 +366,7 @@ export const gameToHostSchema = z
     ),
     ...gameToEditor,
     envelope('hd2d.scene', hd2dReportSchema),
-    /** Hides the host Pause control while false (the game shows its own menu); a reload or exit shows it again. */
-    envelope('host.pause.visible', z.looseObject({ visible: z.boolean() })),
+    ...gamePlayState,
     /** Ask the host to open its pause menu. */
     envelope('host.pause', z.looseObject({ page: z.string().max(32).optional() })),
     /**

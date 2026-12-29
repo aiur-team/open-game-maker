@@ -87,7 +87,7 @@ export function selectStartupSave({
   if (restorePlayer) {
     if (unavailable) return unavailableSaveOptions(reportError);
     const away = readAway(gameId, buildId, playerId, { userId: playerId, branch });
-    if (away) {
+    if (away && away.inPlay !== false) {
       awayHold.current = true;
       openMenu(true);
     }

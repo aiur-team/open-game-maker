@@ -345,7 +345,6 @@ export function GameScreen({
     [gameId],
   );
   const awayHold = useRef(false);
-  const requestEarlyRoomPause = useRef<() => void>(() => {});
   const [mountedFrame, setMountedFrame] = useState<{ controller: GameFrameController; recordsPlayEvents: boolean }>();
   const frameController = mountedFrame?.controller;
   const [sceneFrame, setSceneFrame] = useState<{
@@ -1005,11 +1004,12 @@ export function GameScreen({
     setCloseLocked,
     setMenuOpen,
   });
-  requestEarlyRoomPause.current = () => requestRoomPause(true);
   useEffect(() => {
     if (roomId !== undefined && awayHold.current && frameState.bridgeState === 'ready') frameController?.pause();
   }, [frameController, frameState.bridgeState, roomId]);
   const waits = useMatchWait({ room, frame: frameController, frameShown, awayHold, setCloseLocked, setMenuOpen });
+  const awayFrame =
+    mode === 'play' && !isolatedPlay && !snapshotId && !saveUnavailable && !waits ? frameController : undefined;
   useEarlyAwayHold(
     mode === 'play' && !isSlice && !pageAlone && !waits,
     !awaySaveIsolated && roomId === undefined ? gameId : '',
@@ -1017,12 +1017,12 @@ export function GameScreen({
     () => {
       if (scenePreviewActive && roomId === undefined) frameRef.current?.pause();
       setMenuOpen(true);
-      if (roomId !== undefined) {
-        requestEarlyRoomPause.current();
-        setCloseLocked(true);
-      }
+      if (roomId === undefined) return;
+      requestRoomPause(true);
+      setCloseLocked(true);
     },
     playerId,
+    roomId === undefined ? awayFrame : undefined,
   );
   const reportGameLoad = useCallback(
     (measurement: GameLoadMeasurement, result: 'ok' | 'fail') => {
@@ -1925,8 +1925,7 @@ export function GameScreen({
     }
   }, [snapshotId, snapshotLoaded, snapshotRestored]);
   const { onSaveSnapshot, onSavePersisted, resetAway } = useAwayPause({
-    /* A slice and a snapshot run keep no away save: reopening either starts from its link again. */
-    frame: mode === 'play' && !isolatedPlay && !snapshotId && !saveUnavailable && !waits ? frameController : undefined,
+    frame: awayFrame,
     gameId: awaySaveIsolated || saveUnavailable ? '' : gameId,
     playerId,
     buildId: isolatedPlay || snapshotId ? undefined : runningBuildId,
@@ -1945,6 +1944,7 @@ export function GameScreen({
       awayHold.current = false;
       setCloseLocked(false);
     },
+    mayResume: () => !editMenuOpenRef.current && !awayHold.current,
   });
 
   useEffect(() => setSavedScene(undefined), [gameId, mode, openScene]);

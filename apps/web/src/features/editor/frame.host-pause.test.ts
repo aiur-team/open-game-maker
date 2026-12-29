@@ -71,6 +71,7 @@ function mount(
   const requestRoot = () => listeners.get('host.root')?.({} as never);
   return {
     controller,
+    listeners,
     states,
     stops,
     tell,
@@ -322,6 +323,16 @@ it('reports the game asking to hide and show the host Pause control', () => {
   tell(true);
   expect(controller.state().hostPauseVisible).toBe(true);
   expect(states.at(-1)?.hostPauseVisible).toBe(true);
+});
+
+it('knows whether the game is in play from its latest word, and nothing before it', () => {
+  const { controller, listeners } = mount();
+  expect(controller.state().inPlay).toBeUndefined();
+  listeners.get('host.inPlay')?.({ inPlay: false } as never);
+  expect(controller.state().inPlay).toBe(false);
+  listeners.get('host.inPlay')?.({ inPlay: true } as never);
+  expect(controller.state().inPlay).toBe(true);
+  controller.dispose();
 });
 
 it('stops listening when the game exits, so a late message cannot hide the control', () => {

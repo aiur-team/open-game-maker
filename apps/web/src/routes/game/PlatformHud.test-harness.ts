@@ -31,6 +31,7 @@ export function frameHarness() {
       observeSaveWrite = callback;
       return vi.fn();
     }),
+    state: vi.fn(() => ({ bridgeState: 'ready', dropped: 0 })),
     pause: vi.fn(),
     restoreSave: vi.fn(async (save) => save),
     confirmSaveRecovery: vi.fn(),

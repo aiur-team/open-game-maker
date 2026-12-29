@@ -8713,6 +8713,48 @@
             },
             "t": {
               "type": "string",
+              "const": "host.inPlay"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "inPlay": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "inPlay"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
               "const": "host.pause"
             },
             "payload": {
