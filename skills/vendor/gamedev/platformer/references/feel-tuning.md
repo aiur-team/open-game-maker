@@ -55,13 +55,13 @@ export function stepVertical(state: { y: number; vy: number }, g: number, dt: nu
 | Jump height | vertical reach | 2–5 tiles | Keep below the player's *commit* comfort. |
 | Time to apex | weight/snappiness | 0.25–0.45 s | Lower = snappier, "tighter". |
 | Fall multiplier | floatiness on descent | 1.3–2.2× | The single biggest "feel" lever. |
-| Coyote time | post-ledge grace | 0.05–0.15 s | ~3–9 frames at 60 Hz. |
-| Jump buffer | pre-land grace | 0.08–0.18 s | Forgive early presses. |
+| Coyote time | post-ledge grace | `gm-game-feel/references/controls-feel.md` | |
+| Jump buffer | pre-land grace | `gm-game-feel/references/controls-feel.md` | Forgive early presses. |
 | Variable-jump cut | tap vs hold height | ×0.3–0.6 of vy | Cut only while rising. |
 | Apex hang | air control at top | ×0.4–0.6 g near apex | Define apex as `|vy| < hang_threshold`. |
 | Max fall speed | terminal velocity | clamp | Prevents tunneling and runaway speed. |
 | Ground accel | time to top speed | 0.03–0.12 s | Instant = arcadey; longer = momentum. |
-| Air control | steering mid-jump | 0.5–1.0× ground | <1 gives committed arcs. |
+| Air control | steering mid-jump | `gm-game-feel/references/controls-feel.md` | <1 gives committed arcs. |
 | Coyote-after-jump lockout | prevents double jumps | consume timers | Zero both timers on jump. |
 
 ## 3. Apex hang and fast-fall

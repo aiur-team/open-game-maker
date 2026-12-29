@@ -8,11 +8,12 @@ inventory entries and selects a screen when its source, a declared resource, or 
 commits from the merge base of the supplied revision and HEAD, not uncommitted files. Add a screen only after its design is approved and its
 fixture and offline resources are reproducible.
 
-Every address of the app is in `screens.json` once: as the `route` of a screen, under `waiting` with the boards it still
-has to be tied to, or under `none` with the reason it has no design. A test of the web app compares the three with the
-router, so a new page has to say which one it is. Move an address from `waiting` to `screens` with its fixture (in
-`packages/gm-cli/src/look/parity-app-everyday.ts`) and one part per thing a person would notice. One entry has one board,
-so a landscape or desktop board gets its own entry. A board is compared at the size it was drawn for.
+Every address of the app is in `screens.json`: as the `route` of a screen, under `waiting` with the boards it still has
+to be tied to (also when another of its boards is tied already), or under `none` with the reason it has no design. A
+test of the web app compares the three with the router, so a new page has to say which one it is. Move an address from
+`waiting` to `screens` with its fixture (in `packages/gm-cli/src/look/parity-app-everyday.ts` or
+`parity-app-new-game.ts`) and one part per thing a person would notice. One entry has one board, so a landscape or
+desktop board gets its own entry. A board is compared at the size it was drawn for.
 
 `known/` has one picture for each size of a screen that differs from its design on main: the design, the app and the
 difference (black where they are the same). It is the check's own sheet, `parity-<screen>-<size>.png`, saved as WebP.

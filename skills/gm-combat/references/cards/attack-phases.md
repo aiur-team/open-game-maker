@@ -4,7 +4,7 @@ aliases: [attack, frame-data, startup, recovery, cancel, combo, input-buffer, wi
 engine: both
 tokens: ~750
 tunables:
-  - { name: startupFrames, range: [3, 24], unit: frames, from: "jab vs heavy (enemy wind-up: 24 and up)" }
+  - { name: startupFrames, range: [3, 24], unit: frames, from: "jab vs heavy (enemy wind-up: 28 and up, gm-combat encounters)" }
   - { name: activeFrames, range: [2, 6], unit: frames, from: "precise vs forgiving swing" }
   - { name: recoveryFrames, range: [8, 30], unit: frames, from: "safe vs committal" }
   - { name: cancelFrame, range: [4, 14], unit: frames, from: "fluid vs deliberate (recovery frame where a cancel opens)" }

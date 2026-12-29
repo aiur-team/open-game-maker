@@ -28,7 +28,7 @@ play, scale with quality tiers, and prove it with numbers on a stress scenario.
 ## Fixed step, interpolated render
 
 The SDK runtime already steps simulation at a fixed 60 Hz (`FixedClock`, `STEP_MS`) and clamps a long frame to 50 ms
-(at most three catch-up steps, so a stall can never spiral). Keep it that way:
+(at most three catch-up steps, so a stall can never spiral; online rooms: see the reference below). Keep it that way:
 
 1. Game rules, movement, timers, cooldowns and hit-stop run in `runtime.onStep` and count ticks, never in
    `onFrame` with `dt`. The same inputs give the same game on every device, which `gm test` and replays rely on.

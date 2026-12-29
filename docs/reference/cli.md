@@ -193,6 +193,29 @@ The preview names each one that is missing, and `--json` carries all three in `a
 (GitHub or the commit service did not answer). `--apply` checks again and refuses to move the game while any is
 `missing`, unless you pass `--allow-missing-access`. An `unknown` one only warns.
 
+## Give a game to another owner
+
+```text
+gm games owner <slug> --to <account id> [--api <url>]
+```
+
+On the studio host, `gm games owner` changes a game's owner and nothing else, on the studio and on production. It needs
+no new version of the game. The new owner must be a maker or admin who has signed up, on both. The change is refused while
+an operator publish or its release is open. Links to the game's files that the studio gave out stop working. Players'
+access, saves and versions stay, and administrators keep the owner's rights. It uses the studio's `OGM_PROMOTION_TOKEN`.
+
+The command prints the owner before as the command that goes back, and then where production stands:
+
+- `production has it`.
+- `production does not have this game`: no version of it went there yet. Its first one brings the owner along.
+- `this studio has no production server`.
+
+Production goes first, because the studio copies owners from there every five minutes. When production says no
+(`production_refused`, for example because the account is not a maker there) or does not answer
+(`production_unreachable`), the studio is not changed and the command exits with 1. After `production_unreachable`, run
+the same command again: production may have taken the change although its answer was lost. A repeated command changes
+nothing.
+
 ## Shared packages of an instance
 
 An instance can keep what its games share, such as pack adapters, in one private repository of its own: a pnpm workspace
@@ -861,6 +884,7 @@ gm skills sync [--check] [--force]
 gm skills list
 gm skills search <words…>
 gm skills show <name>
+gm skills role <role or area>
 gm skills config
 gm skills route <ask text…>
 ```
@@ -879,21 +903,26 @@ edited pack files but still preserves files the pack did not install. `list` pri
 recorded in the lock, core's before the instance's, then the game's own.
 
 `search` and `show` are the on-demand catalog: they read the game repo's installed `.claude/skills/` (the platform
-pack when there is none), then the instance's skills and the game's own. `search` lists skills whose name or description holds any of the words, most hits first (a hit in
-the name counts twice), and exits 1 when none match. `show` prints a skill's `SKILL.md`, preceded by the `role:*` labels that make it mandatory.
+pack when there is none), then the instance's skills and the game's own. `search` lists the roles that fit the words
+(also the words a creator uses, from `capabilities.json`), then the skills whose name or description holds any of them,
+most hits first (a hit in the name counts twice), and exits 1 when none match. In a checkout of this repository it
+reads the checkout's own `skills/`. `show` prints a skill's `SKILL.md`, preceded by the `role:*` labels that make it mandatory.
 Discovery never replaces the skills a ticket's labels inline.
+
+`role` prints a role's skills, each with the file to read, or for `area:<name>` the area's roles and those that often go
+with it. `gm context` adds that same list to `gm-core` for a ticket with an area label.
 
 `config` prints aiur's `agent.skills` block from `skills/gm-core/references/roles.md`: `preload_max_bytes`, then
 `by_label` with one `game:<slug>` per `games/<slug>/gm.lock.json` under the current directory (`gm-core` plus
-`gm-set-<set>`), then every role label with its mandatory skills. Run it from the instance root and paste it into the
-instance's `.aiur/config`. The builder writes the role labels into each game daemon's config itself; it has no record
+`gm-set-<set>`), then every area label (`gm-core` only) and every role label with its mandatory skills. Run it from the instance root and paste it into the
+instance's `.aiur/config`. The builder writes the area and role labels into each game daemon's config itself; it has no record
 of a game's set, so the `game:<slug>` label is not in a daemon's config.
 
 `route` reads an ask (a ticket's title and body, a creator request) against the capability table in
-`skills/gm-core/references/capabilities.json` and prints the labels to file it with on the first line, then each kind
-of work it read as, with its labels and the words that matched. A filer adds those labels so the role's skills load
-without anyone remembering them. It matches whole words only, and exits 1 when no kind matches; then pick roles from
-`roles.md` by hand. `--json` prints `{ labels, routes }`.
+`skills/gm-core/references/capabilities.json` and prints the labels to file it with on the first line: the area and
+up to three roles. Each kind of work behind them follows, with its labels and the words that matched. A weak match, a
+word too broad for a role, gives the area only. It matches whole words only, and exits 1 when no kind matches; then pick
+an area from `roles.md` by hand. `--json` prints `{ area, labels, routes }`.
 
 The game builder uses the same table when it files a creator feature. It uses explicitly selected game roles when
 supplied and otherwise reads the title and the individual ticket's acceptance text. It includes the plan summary
@@ -1010,15 +1039,15 @@ leaves an old list standing. A sibling whose timeline cannot be read is skipped 
 (bounded to five minutes), so aiur's skill preload inlines the block in the worker's prompt; a failure never stops the
 turn. `--limit` caps the tickets and the decisions listed (default 10).
 
-## Check ticket roles
+## Check ticket areas and roles
 
 ```text
 gm plan check --tickets <issues.json> [--game <slug>] [--first-playable] [--max-tickets <count>]
 ```
 
 `gm plan check` reads `--tickets` (from `gh issue list --json number,title,labels`) and fails each ticket that lacks
-exactly one `game:<slug>` label or one or more `role:*` labels from `skills/gm-core/references/roles.md`, or that
-carries a role the table does not list. The roles come from the platform skill pack (`GM_SKILLS_DIR` overrides it),
+exactly one `game:<slug>` label or an `area:*` or `role:*` label from `skills/gm-core/references/roles.md`, or that
+carries an area or role the tables do not list. They come from the platform skill pack (`GM_SKILLS_DIR` overrides it),
 the same table the builder uses. The new-game parent (`request:new-game`) is skipped, and with `--game` so is a ticket
 carrying exactly one other game's label. It prints one line per failing ticket (or `plan ok`), `--json` prints the
 report, and it exits 1 on any failure or when no ticket was left to check.

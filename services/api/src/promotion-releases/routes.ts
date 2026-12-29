@@ -7,6 +7,7 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { FsBaseDocSource } from '../design/base-doc.js';
 import { findGameBySlugOrId } from '../games/slug.js';
+import { giveGame } from '../operator/give-game.js';
 import { readBundle } from '../promotions/bundle.js';
 import { verifiedManifest } from '../promotions/manifest.js';
 import { promoteNow } from '../promotions/players.js';
@@ -16,9 +17,10 @@ export const prefix = '/internal/operator';
 
 // What `gm promote` (#3321) reads on the studio: each release `gm publish` made, with the CDN manifest its build
 // uploaded and HEAD-verified (#3307); everything prod needs to play one of them (#3723); and where it records the
-// `promoted` stage of the edit turnaround clock (#3311).
+// `promoted` stage of the edit turnaround clock (#3311). `gm games owner` (#4676) changes the owner here and on prod.
 
 const BundleQuery = z.object({ version: z.string().min(1).max(64) }).strict();
+const OwnerBody = z.object({ ownerId: z.string().min(1).max(128) }).strict();
 const PromotedBody = z.object({ ticket: z.number().int().positive(), version: z.string().min(1).max(64) }).strict();
 
 function game(c: Context<ApiBindings>) {
@@ -61,6 +63,11 @@ export default new Hono<ApiBindings>()
     const players = await promoteNow(deps, row.id);
     if (!players) throw new HttpError(409, 'promotion_not_configured');
     return c.json({ gameId: row.id, players });
+  })
+  .post('/games/:ref/owner', async (c) => {
+    const row = game(c);
+    const { ownerId } = await parseBody(c, OwnerBody);
+    return c.json(await giveGame(c.get('deps'), row.id, ownerId));
   })
   .post('/games/:ref/promotions/promoted', async (c) => {
     const row = game(c);
