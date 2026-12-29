@@ -26,9 +26,11 @@ import { asBrowserItem, browserAllowed, browserPage, isAllowed, type BrowseParam
 import type { AssetGroup } from './asset-groups';
 import { artistName, browserCategory, startingAssets } from './browser-categories';
 import { groupChoices } from './group-choices';
+import { titleOf } from './titles';
 import { useAllowlist } from './use-allowlist';
 import { useAssetRatings, type RatingsDraft } from './use-asset-ratings';
 import { useAssetSelection } from './use-asset-selection';
+import { branchPage, browserPlace } from './effects-branch';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 import { usePackFilter } from './use-pack-filter';
 import { useNotice } from './use-notice';
@@ -76,18 +78,6 @@ type Props = {
   reviewDraftKey?: string;
 };
 
-const titles: Record<string, string> = {
-  visual: 'Visual',
-  audio: 'Audio',
-  animation: 'Animation',
-  pixel: 'Pixel art',
-  lowpoly: 'Low poly',
-  flat2d: '2D',
-  hd: 'HD',
-  sfx: 'SFX',
-  ui: 'UI',
-  smallscaleint: 'SSI (SmallScaleInt)',
-};
 const views = [
   ['iso', 'Isometric'],
   ['topdown', 'Top-down'],
@@ -101,7 +91,6 @@ const cameras = [
 ] as const;
 type Camera = (typeof cameras)[number][0];
 const sorts = { pack: 'az', az: 'za', za: 'pack' } as const;
-const titleOf = (id: string) => titles[id] ?? id.replace(/-/g, ' ').replace(/^./, (initial) => initial.toUpperCase());
 const emptyPath: readonly string[] = [];
 const emptySelection: readonly AssetBrowserItem[] = [];
 /** One request to a game takes this many assets, whether it saves reviews or fills a slot. */
@@ -125,7 +114,7 @@ export function AssetBrowser({
   use = 'all',
   kinds,
   initialPath = emptyPath,
-  rootPath = emptyPath,
+  rootPath: homePath = emptyPath,
   starterPicks,
   initialPacks = emptyPath,
   assetTypes = emptyPath,
@@ -153,7 +142,7 @@ export function AssetBrowser({
   const query = screenQuery ?? search.query;
   const [localPath, setPath] = useState(initialPath);
   const requestedPath = onPathChange ? initialPath : localPath;
-  const path = rootPath.every((id, index) => requestedPath[index] === id) ? requestedPath : rootPath;
+  const { rootPath, path } = browserPlace(homePath, requestedPath);
   const [scope, setScope] = useState(initialScope);
   const [sort, setSort] = useState<AssetBrowserSort>('pack');
   const [view, setView] = useState<View>();
@@ -204,11 +193,11 @@ export function AssetBrowser({
         ? true
         : undefined,
   };
-  const queryKey = ['asset-browser', user, game?.id, browseInput];
+  const queryKey = ['asset-browser', user, game?.id, browseInput, homePath[0]];
   const enabled = !game || !!approved || scope === 'all';
   const result = useInfiniteQuery({
     queryKey,
-    queryFn: ({ pageParam, signal }) => browserPage(browseInput, pageParam, signal),
+    queryFn: ({ pageParam, signal }) => branchPage(homePath, browseInput, pageParam, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled,
@@ -325,7 +314,7 @@ export function AssetBrowser({
   });
   useEffect(() => () => leaving.current?.(), []);
   function open(next: readonly string[]) {
-    if (!rootPath.every((id, index) => next[index] === id)) return;
+    if (browserPlace(homePath, next).path !== next) return;
     if (onPathChange) onPathChange(next);
     else setPath(next);
     if (surface !== 'catalogue' || game || next.length === 0) setPacks([]);
@@ -375,7 +364,7 @@ export function AssetBrowser({
   if (sort !== 'pack') categories.sort((a, b) => (sort === 'az' ? 1 : -1) * a.label.localeCompare(b.label));
   const labels = new Map(first?.trail.map(({ id, label }) => [id, label]));
   const breadcrumbs = [
-    { id: 'assets', label: 'Assets', onClick: () => open(rootPath) },
+    { id: 'assets', label: 'Assets', onClick: () => open(homePath) },
     ...path
       .map((id, index) => ({
         id,

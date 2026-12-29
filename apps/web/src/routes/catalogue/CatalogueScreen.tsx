@@ -59,6 +59,7 @@ function browsePath(params: URLSearchParams): string[] {
   }
   if (kind === 'audio') return ['audio'];
   if (kind === 'animation') return ['animation'];
+  if (kind === 'effect') return ['vfx'];
   if (kind === 'tool') return ['tools'];
   if (style) return ['visual', legacyLooks[style] ?? style];
   return kind ? ['visual'] : [];
@@ -160,7 +161,8 @@ export function CatalogueScreen() {
           initialPacks={initialPacks}
           assetTypes={params.has('sub') && params.get('sub') !== 'all' ? [params.get('sub')!] : params.getAll('ftype')}
           initialTag={params.get('ftag') ?? undefined}
-          kinds={kind && legacyKinds.has(kind) ? [kind] : undefined}
+          // VFX holds effects of every kind of card.
+          kinds={kind && kind !== 'effect' && legacyKinds.has(kind) ? [kind] : undefined}
           // What New Game's chat waits for stays out of the creator's own chat.
           reviewDraftKey={!context && from?.startsWith('/new') ? newGameAssetDraftKey : undefined}
           onPathChange={changePath}
