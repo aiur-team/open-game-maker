@@ -11,8 +11,8 @@ fixture and offline resources are reproducible.
 Every address of the app is in `screens.json`: as the `route` of a screen, under `waiting` with the boards it still has
 to be tied to (also when another of its boards is tied already), or under `none` with the reason it has no design. A
 test of the web app compares the three with the router, so a new page has to say which one it is. Move an address from
-`waiting` to `screens` with its fixture (in `packages/gm-cli/src/look/parity-app-everyday.ts` or
-`parity-app-new-game.ts`) and one part per thing a person would notice. One entry has one board, so a landscape or
+`waiting` to `screens` with its fixture (in `packages/gm-cli/src/look/`: `parity-app-everyday.ts`, `parity-app-new-game.ts` or
+`parity-app-work.ts`) and one part per thing a person would notice. One entry has one board, so a landscape or
 desktop board gets its own entry. A board is compared at the size it was drawn for.
 
 `known/` has one picture for each size of a screen that differs from its design on main: the design, the app and the
@@ -26,8 +26,8 @@ The fixture signs in a synthetic creator, mocks the app APIs, visits `/new`, and
 approved pictures. The fixture removes the initial title-screen poster
 and its preloads from the served app shell because they require host-local title-town assets and disappear before `/new` is visible. The app's
 JavaScript, CSS and route are otherwise the built app. Unexpected API calls, failed resources, external requests and
-missing parts are errors. Inline image data, including CSS backgrounds, is rejected because it cannot be verified by
-the resource capture.
+missing parts are errors. Inline image data is rejected, except in CSS when the browser can decode it.
+The castle town behind the title is only on the host, so the boards' picture of it stands in.
 
 The `new-game-logo` entry uses the [NgLogo canvas](../../../docs/design/ux-canvas/project/NgLogo.dc.html) at
 390×844 ([Kevin approved the board in #3049](https://github.com/its-everdred/open-game-maker/issues/3049#issuecomment-7806440433)).
