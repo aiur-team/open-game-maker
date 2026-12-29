@@ -8,8 +8,9 @@ import { rejectSymlinkDirectories } from '../commands/capture/shell.js';
 import { appScreens, type AppScreen } from './app-screens.js';
 import { APP_BUILD_RECEIPT, verifiedAppBuild } from './parity-app-build.js';
 import { buildFingerprint } from './parity-build.js';
-import { captureDesign, designFile, designPath, designUrl, serveDesign } from './parity-design.js';
-import { captureApp, FONT_STYLESHEET, serveApp } from './parity-app-live.js';
+import { designFile, designPath, designUrl, serveDesign } from './parity-design.js';
+import { captureApp, serveApp } from './parity-app-live.js';
+import { captureMock } from './parity-app-mock.js';
 import { scoreParityFrame, type ParityFrame } from './parity-parts.js';
 import { cleanHead } from './run-provenance.js';
 import { image } from './score.js';
@@ -27,26 +28,6 @@ function committedResource(root: string, head: string, path: string): boolean {
   if (entries.length !== 1) return false;
   const [metadata, found] = entries[0]!.split('\t');
   return found === name && /^100(?:644|755) blob /.test(metadata!);
-}
-
-/** The picture he approved at one size, in the shape a drawn design has. Its parts are six bands, so a small change in
- * one place can't hide in the average of the whole screen. */
-function approvedPicture(root: string, pattern: string, width: number, height: number) {
-  const path = `/${pattern.replace('{size}', `${width}x${height}`)}`;
-  const image = readFileSync(designFile(root, path));
-  const digest = createHash('sha256').update(image).digest('hex');
-  const h = height / 6;
-  const bands = Array.from(
-    { length: 6 },
-    (_, at) => [`band ${at + 1} of 6`, { x: 0, y: at * h, w: width, h }] as const,
-  );
-  return {
-    image,
-    parts: Object.fromEntries(bands),
-    assets: { [path]: digest },
-    assetsVerified: true,
-    errors: [] as string[],
-  };
 }
 
 /** Capture app pages separately from the game-frame path, but use the same pixel and part scores. */
@@ -135,14 +116,7 @@ export async function appParity(
             notDesigned.push(`${width}x${height}`);
             continue;
           }
-          const mock = entry.picture
-            ? approvedPicture(root, entry.picture, width, height)
-            : await captureDesign(browser, design, width, height, clock, {
-                fontStylesheet: FONT_STYLESHEET,
-                parts: Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, part.design])),
-                strictResources: true,
-                requiredFonts: entry.fonts,
-              });
+          const mock = await captureMock(browser, root, entry, design, width, height, clock);
           for (const error of mock.errors) errors.add(error);
           if (!mock.assetsVerified) errors.add('design assets could not be verified');
           for (const [path, digest] of Object.entries(mock.assets)) {

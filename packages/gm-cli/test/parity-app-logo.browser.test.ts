@@ -7,10 +7,10 @@ import { APP_BUILD_RECEIPT } from '../src/look/parity-app-build.js';
 import { gm, tempDir } from './helpers.js';
 
 const style = '<style>body{margin:0;background:#eee}header{height:40px}button{width:70px;height:30px}</style>';
-// The app marks every option of the chat with the same `data-part`; only the mapped parts have to be unique.
 const logo =
-  '<header class="new-logo-head">Logo</header><div data-part="logo-options"><button aria-label="Logo 1" aria-pressed="true">A</button></div>';
-const appLogo = `${logo}<div data-part="logo-options"></div>`;
+  '<header class="new-logo-head">Logo</header><div><button aria-label="Logo 1" aria-pressed="true">A</button></div>';
+// The app marks every option of the chat with the same `data-part`; only the mapped parts have to be unique.
+const appLogo = `${logo}${'<div data-part="logo-options"></div>'.repeat(2)}`;
 
 const composer =
   '<header class="new-logo-head">Logo</header><input aria-label="Describe your logo"><button id="send" aria-label="Send">&uarr;</button>';

@@ -106,16 +106,12 @@ export function freezeAnimations(ms: number): void {
   }
 }
 
-/**
- * Artboard annotations are unique, visible CSS-pixel boxes. Parts inside the host layer are the host's, not the game's.
- * With `names`, only those count: the app marks more than its design has, some of it on every item of a list.
- */
+/** Artboard annotations are unique, visible CSS-pixel boxes. Parts inside the host layer are the host's, not the game's. */
 export function designParts(names?: string[]): Record<string, Rect> {
   const parts: Record<string, Rect> = Object.create(null) as Record<string, Rect>;
   for (const element of document.querySelectorAll('[data-part]')) {
-    if (element.closest('[data-host]')) continue;
     const name = element.getAttribute('data-part')?.trim();
-    if (names && !names.includes(name ?? '')) continue;
+    if (element.closest('[data-host]') || (names && !names.includes(name ?? ''))) continue;
     if (!name || Object.hasOwn(parts, name)) throw new Error(`empty or duplicate data-part: ${name ?? ''}`);
     const box = element.getBoundingClientRect();
     parts[name] = { x: box.x, y: box.y, w: box.width, h: box.height };
