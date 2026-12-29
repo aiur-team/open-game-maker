@@ -13,6 +13,7 @@ import {
   mountsIn,
   prodAllowsRoute,
 } from './roles.js';
+import { passToStudio, passUnknownGame } from './studio-pass.js';
 import type { ApiBindings, AppDeps } from './types.js';
 
 type RoutesModule = {
@@ -45,8 +46,10 @@ export async function scanRoutes(
   const mountedRoutes = new Map<string, string>();
   opts.deps.config.production = opts.role === 'prod';
   // Hono answers with the first matching handler, so these registrations win over any context's route.
-  if (opts.role === 'prod') for (const path of byteRoutes) app.all(path, bytesNotServedHere);
-  else if (opts.deps.config.identitySource === 'prod')
+  if (opts.role === 'prod') {
+    for (const path of byteRoutes) app.all(path, bytesNotServedHere);
+    app.all('/api/v1/games/:gameId/*', passUnknownGame);
+  } else if (opts.deps.config.identitySource === 'prod')
     for (const [method, path] of identityWriteRoutes) app.on(method, path, identityFromProd);
 
   const contexts = readdirSync(root, { withFileTypes: true })
@@ -83,15 +86,20 @@ export async function scanRoutes(
     }
 
     if (opts.role === 'prod') {
-      for (const route of routes)
-        if (!prodAllowsRoute(context, route.method, route.routePath))
-          app.on(route.method, route.path, (c) => c.notFound());
+      for (const { method, path, routePath } of routes) {
+        if (prodAllowsRoute(context, method, routePath)) continue;
+        if (path.startsWith('/api/')) app.on(method, path, passToStudio);
+        app.on(method, path, (c) => c.notFound());
+      }
     }
     (module.setup as ((deps: AppDeps, role?: ApiRole) => void) | undefined)?.(opts.deps, opts.role);
     app.route(prefix, module.default as Hono<ApiBindings>);
     for (const route of routes) mountedRoutes.set(route.key, mountedFile);
     mounted.push({ prefix, file: mountedFile });
   }
+
+  // After every route of prod, so nothing that prod serves itself asks the studio.
+  if (opts.role === 'prod') app.all('/api/*', passToStudio);
 
   return { mounted };
 }

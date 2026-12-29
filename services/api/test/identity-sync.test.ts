@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { copyIsFresh, notePull } from '../src/identity-sync/age.js';
 import { createApp } from '../src/app/app.js';
 import type { ApiRole } from '../src/app/roles.js';
 import { scanRoutes } from '../src/app/routes-scan.js';
@@ -122,7 +123,11 @@ describe('prod to studio identity sync', () => {
     expect(rows(studio, 'SELECT token_hash FROM invitations')).toEqual([{ token_hash: 'synced:inv_1' }]);
 
     const before = identityTables(studio);
+    // One that changes nothing still says that the copy is up to date (#4734).
+    notePull(studio.deps.db, 0);
+    expect(copyIsFresh(studio.deps.db)).toBe(false);
     expect(await pull()).toEqual({ changed: false, cursor: expect.any(String) });
+    expect(copyIsFresh(studio.deps.db)).toBe(true);
     expect(identityTables(studio)).toEqual(before);
 
     prod.sql(`DELETE FROM game_grants`);

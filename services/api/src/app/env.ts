@@ -1,6 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { ConfigError, loadEnv, withPlatformPort } from '@ogm/config';
+import { identityEnvSpec, validateIdentityEnv } from './identity-env.js';
 import { publishingEnvSpec, validatePublishingEnv } from './publishing-env.js';
 import { aiurEnvSpec } from './aiur-env.js';
 import { loadRoleEnv } from './role-env.js';
@@ -33,9 +34,7 @@ export const apiEnvSpec = {
   OGM_ASSETS_ROOT: { kind: 'path', required: false },
   OGM_GAMES_ORIGIN: { kind: 'url' },
   OGM_INTERNAL_TOKEN: { kind: 'secret' },
-  OGM_PROMOTION_TOKEN: { kind: 'secret', required: false },
-  OGM_PROD_API_URL: { kind: 'url', required: false },
-  OGM_IDENTITY_SOURCE: { kind: 'string', required: false },
+  ...identityEnvSpec,
   OGM_ARTIFACT_PROOF_SECRET: { kind: 'secret' },
   OGM_ASSET_WATCH_TOKEN: { kind: 'secret', required: false },
   OGM_JOB_TOKEN_SECRET: { kind: 'secret' },
@@ -80,13 +79,6 @@ export const apiEnvSpec = {
   // Agents may sign in and act for a user (#4691); unset, their routes and credentials are refused.
   OGM_AGENT_SIGN_IN: { kind: 'bool', required: false },
 } as const;
-
-// Identity sync (#3322): the promotion token, the prod API URL and whether the studio takes identities from prod.
-export const identitySyncConfig = (env: ReturnType<typeof loadApiEnv>) => ({
-  promotionToken: env.OGM_PROMOTION_TOKEN,
-  prodApiUrl: env.OGM_PROD_API_URL,
-  identitySource: env.OGM_IDENTITY_SOURCE,
-});
 
 export function loadApiEnv(source?: Record<string, string | undefined>) {
   const env = loadRoleEnv(apiEnvSpec, withPlatformPort('OGM_PUBLIC_API_PORT', source));
@@ -145,6 +137,7 @@ export function loadApiEnv(source?: Record<string, string | undefined>) {
   if (voiceUrl !== undefined && env.OGM_VOICE_INTERNAL_SECRET === undefined) {
     throw new ConfigError('api', ['OGM_VOICE_INTERNAL_SECRET'], []);
   }
+  validateIdentityEnv(env);
   const configuredAllowance = loadEnv(
     'api',
     { OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD: { kind: 'int', required: false } },

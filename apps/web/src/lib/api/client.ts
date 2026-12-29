@@ -21,6 +21,16 @@ export class ApiError extends Error {
   }
 }
 
+/** The server of the makers' work didn't answer. Playing goes on without it (#4734). */
+export function studioAway(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 503 &&
+    (error.body as { error?: unknown } | null | undefined)?.error === 'studio_unavailable'
+  );
+}
+export const STUDIO_AWAY = 'Editing isn’t available right now.';
+
 export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   const response = await apiFetch(path, init);
   const responseBody = await readBody(response, init.maxResponseBytes);

@@ -3,11 +3,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { registerTestApi } from '../../app/testHook';
-import { GlassButton, GlassOrb } from '../../components/glass';
+import { GlassOrb } from '../../components/glass';
 import { useAdminMe } from '../admin/api';
 import { hasOwnerRights, requireAdmin } from '../admin/guard';
 import { useSession } from '../../lib/api/session';
-import { ApiError } from '../../lib/api/client';
+import { ApiError, studioAway } from '../../lib/api/client';
 import { set as setMusic } from '../../lib/sound';
 import { GameCell } from './GameCell';
 import {
@@ -27,6 +27,7 @@ import { useSpotlightStage } from './spotlight-repaint';
 import { startTrailer, stopTrailers } from './trailerVideo';
 import { useModerationDirectory } from './useModerationDirectory';
 import { Tile } from './Tile';
+import { EditingRetry, RetryLine } from './RetryLine';
 import { TransitionGrid } from './TransitionGrid';
 import { sortGames } from './sort-games';
 import { isGameSetupIncomplete, type GameSummary, type JobView } from './types';
@@ -165,7 +166,7 @@ export function GamesScreen({
     library: games,
     publishedVersion,
     directoryFailed,
-    directoryUnavailable,
+    studioAway: directoryAway,
     retryDirectory,
   } = useModerationDirectory(
     useForkableGames(realGames, libraryDenied || denied ? undefined : role),
@@ -179,7 +180,8 @@ export function GamesScreen({
   const setupBlocked = selected && isGameSetupIncomplete(selected);
   const branchesQuery = useBranches(selected?.delistedAt || setupBlocked ? null : (selected?.id ?? null));
   const branches = branchesQuery.data ?? [];
-  const showRetry = gamesQuery.isError || branchesQuery.isError;
+  const editingAway = canCreate && (directoryAway || [jobsQuery, branchesQuery].some(({ error }) => studioAway(error)));
+  const showRetry = gamesQuery.isError || (branchesQuery.isError && !editingAway);
   const gridRef = useRef<HTMLDivElement>(null);
   const pendingRects = useRef<TileRects | null>(null);
   const pendingFocusId = useRef<string | null>(null);
@@ -393,9 +395,7 @@ export function GamesScreen({
       ref={screenRef}
       className={`games-screen glass-controls${fitsThumbnailRow ? ' games-single-row' : ''}${selected ? ' is-open' : ''}`}
     >
-      {directoryFailed && (
-        <RetryLine message="Couldn’t refresh delisted games." onRetry={() => void retryDirectory()} />
-      )}
+      <EditingRetry {...{ editingAway, directoryFailed, retryDirectory }} queries={[jobsQuery, branchesQuery]} />
       {gamesQuery.isError && games.length === 0 ? (
         <RetryLine onRetry={() => void gamesQuery.refetch()} />
       ) : (
@@ -462,7 +462,7 @@ export function GamesScreen({
                           sharedCover
                           onPlay={setupBlocked ? undefined : () => open(selectedIndex ?? -1, 'play')}
                           onEdit={
-                            canCreate && !directoryUnavailable && selected.canEdit && !setupBlocked
+                            canCreate && selected.canEdit && !setupBlocked
                               ? () => open(selectedIndex ?? -1, 'edit')
                               : undefined
                           }
@@ -486,7 +486,7 @@ export function GamesScreen({
         </>
       )}
 
-      {!selected && canCreate && !directoryUnavailable && !editLoading && !libraryDenied && !denied && (
+      {!selected && canCreate && !editLoading && !libraryDenied && !denied && (
         <GlassOrb tone="create" size="fab" className="games-new" aria-label="New game" onClick={() => navigate('/new')}>
           <span className="plus" aria-hidden="true">
             <svg viewBox="0 0 16 16" width="14" height="14">
@@ -496,16 +496,5 @@ export function GamesScreen({
         </GlassOrb>
       )}
     </div>
-  );
-}
-
-function RetryLine({ message = 'Couldn’t refresh the library.', onRetry }: { message?: string; onRetry(): void }) {
-  return (
-    <p className="games-retry" role="alert">
-      {message}{' '}
-      <GlassButton size="sm" onClick={onRetry}>
-        Try again
-      </GlassButton>
-    </p>
   );
 }

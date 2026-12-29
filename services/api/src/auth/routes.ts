@@ -8,7 +8,7 @@ import { countAllowedUsers, isAllowedEmail, seedAllowList, signInRoleForEmail } 
 import { createAuth, type Auth } from './auth.js';
 import { loadAuthEnv, parsePreviewOrigins, type AuthEnv } from './env.js';
 import { selectMailSender } from './mail.js';
-import { sessionResolver } from './principal.js';
+import { sessionResolver, statementResolver } from './principal.js';
 import { createUserDirectory } from './user-directory.js';
 import { signWsToken } from './ws-token.js';
 
@@ -46,6 +46,7 @@ export function setup(deps: AppDeps): void {
   };
   deps.registry.userDirectory ??= createUserDirectory(deps.sqlite);
   deps.registry.principalResolvers.push(
+    statementResolver((email) => signInRoleForEmail(deps.db, email), maintainers),
     sessionResolver(auth, deps.sqlite, (email) => signInRoleForEmail(deps.db, email), maintainers),
   );
   deps.log({
