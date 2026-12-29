@@ -17,10 +17,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: ticket-page, path: ticket.html }
-          - { name: ticketlayer-frame, path: '?layer=ticket' }
-          - { name: ticketlayer-slow, path: '?layer=ticket&read=slow' }
-          - { name: hostlayer-slow, path: '?read=slow' }
+          - { name: base, path: '?' }
+          - { name: nofirst, path: '?first=0' }
+          - { name: host, path: '?layer=host' }
+          - { name: frame, path: '?read=frame' }
+          - { name: unit, path: '?unit=set' }
+          - { name: decode, path: '?decode=1' }
+          - { name: noblur, path: '?blur=0' }
     steps:
       - uses: actions/checkout@v4
       - run: cd "$(mktemp -d)" && npm init -y >/dev/null && npm i playwright@1.64.1 && npx playwright install --with-deps webkit && mv node_modules "$GITHUB_WORKSPACE/tmp-3663/"

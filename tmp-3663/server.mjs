@@ -16,6 +16,6 @@ createServer((req, res) => {
   } else {
     res.setHeader('content-type', 'text/html');
     res.setHeader('cache-control', 'no-store');
-    res.end(readFileSync(url.pathname === '/ticket.html' ? 'ticket.html' : 'page.html'));
+    res.end(readFileSync('page.html'));
   }
 }).listen(3663, '127.0.0.1');
