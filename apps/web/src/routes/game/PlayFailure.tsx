@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import { GlassButton } from '../../components/glass';
+import { STUDIO_AWAY, studioAway } from '../../lib/api/client';
 import { useLocalNetworkWords } from '../../features/live-preview/local-network';
 import { PlayLinkMessage } from '../play/PlayScreen';
 import { playLinkDenial } from '../play/api';
@@ -36,16 +37,20 @@ export function PlayFailure({
   game,
   code = '',
   accessError,
+  editError,
   onRetry,
 }: {
   game: LoadingGame;
   code?: string;
   /** Why the server did not hand over the game. A refusal reads as on the game's short address. */
   accessError?: unknown;
+  /** Why the design being edited did not arrive. */
+  editError?: unknown;
   onRetry(): void;
 }) {
   const denial = playLinkDenial(accessError);
-  const reason = code in REASONS ? REASONS[code] : 'The game could not load.';
+  const away = [accessError, editError].some(studioAway);
+  const reason = away ? STUDIO_AWAY : code in REASONS ? REASONS[code] : 'The game could not load.';
   const known = Boolean(game.title);
   /* What only the player can change. Once he has, the game starts by itself. */
   const note = useLocalNetworkWords(denial === 'unavailable' && !FINAL.has(code), 0);

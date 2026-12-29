@@ -2445,7 +2445,7 @@ export function GameScreen({
       !(isScopeRoute && verified && !me.isError && !account.isError) ? (
         <PlayFailure
           game={stillGame}
-          code={frameState.errorCode}
+          {...{ code: frameState.errorCode, editError: design.error }}
           accessError={game.isError ? game.error : undefined}
           onRetry={() => {
             if (game.isError) void game.refetch();

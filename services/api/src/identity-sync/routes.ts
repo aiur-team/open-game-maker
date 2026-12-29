@@ -10,6 +10,7 @@ import { parseBody } from '../app/validate.js';
 import { prodReportKey, recordProdReport, reportForStudio } from '../reports/from-prod.js';
 import { IntakeItem, PAGE, storeFromProd, takenByStudio, waitingForStudio } from '../prod-intake/store.js';
 import { findReport } from '../reports/store.js';
+import { notePull } from './age.js';
 import { applyIdentitySnapshot, parseSnapshot, readIdentitySnapshot, snapshotCursor } from './snapshot.js';
 
 // Prod answers the pulls with OGM_PROMOTION_TOKEN; the studio's host timer (ops/bin/ogm-sync-identities) asks its own
@@ -55,7 +56,10 @@ export default new Hono<ApiBindings>()
     const since = db.select().from(schema.appMeta).where(eq(schema.appMeta.key, CURSOR_KEY)).get()?.value ?? '';
     const body = await askProd(deps, `identities?since=${encodeURIComponent(since)}`);
     if (typeof body.cursor !== 'string') throw new HttpError(502, 'identity_source_failed', 'no cursor');
-    if (body.rows === null) return c.json({ changed: false, cursor: body.cursor });
+    if (body.rows === null) {
+      notePull(db);
+      return c.json({ changed: false, cursor: body.cursor });
+    }
     let snapshot;
     try {
       snapshot = parseSnapshot(body.rows);
@@ -69,6 +73,7 @@ export default new Hono<ApiBindings>()
         .values({ key: CURSOR_KEY, value: cursor })
         .onConflictDoUpdate({ target: schema.appMeta.key, set: { value: cursor } })
         .run();
+      notePull(db);
       return applied;
     })();
     return c.json({ changed: true, cursor, counts });
