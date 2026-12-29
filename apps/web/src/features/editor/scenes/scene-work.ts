@@ -110,7 +110,7 @@ function inTurn<T>(key: string, task: () => Promise<T>): Promise<T> {
   return turn;
 }
 
-function sceneSprites(opened: EditorScene, packAdapter: string): Sprites {
+export function sceneSprites(opened: EditorScene, packAdapter: string): Sprites {
   const sprites: Sprites = { ...opened.sprites };
   for (const [id, model] of Object.entries(opened.models ?? {})) {
     if (packAdapter === SCENE_MODEL_PACK_ADAPTER || !sprites[id]) sprites[id] = { facings: {}, model };

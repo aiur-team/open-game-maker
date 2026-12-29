@@ -10,7 +10,6 @@ import {
   GlassInput,
 } from '../../../components/glass';
 import { pushToast } from '../../../lib/notify/slice';
-import { getEditorScene } from '../api';
 import { SearchAssets } from '../SearchAssets';
 import { EditorIcon, PanelTools, useEditorShell, type EditorPanelProps } from '../shell';
 import {
@@ -23,18 +22,12 @@ import {
   type SceneDecision,
 } from './scene-api';
 import { useGoTo } from './go-to';
-import { draftNote, isEmptyScene, refusedNow, settingsNote } from './scene-note';
+import { draftNote, refusedNow, settingsNote } from './scene-note';
+import { ScenePicture } from './ScenePicture';
 import { canCreateScene, sceneTitle } from './scene-source';
-import {
-  readScene,
-  reopenScene,
-  saveScene,
-  setSceneDeleted,
-  useDeletedScenes,
-  useSceneWork,
-  type SceneWork,
-} from './scene-work';
+import { readScene, reopenScene, saveScene, setSceneDeleted, useDeletedScenes, useSceneWork } from './scene-work';
 import { TryScene } from './TryScene';
+import { useBlank } from './use-blank';
 
 const newestFirst = (left: ListedScene, right: ListedScene) =>
   right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id);
@@ -273,13 +266,18 @@ function SceneRow({
   /* One only just started is a plain draft (V2SceneNew.dc.html). It needs a reason once it should be in the pool. */
   const why = blank && !scene.inPool ? undefined : refusedNow(scene.refused, scene, work);
   const refused = onOpen !== undefined && why !== undefined && why === scene.refused;
-  const art = refused ? <Refused /> : blank ? null : picture;
+  const art = blank ? null : <ScenePicture gameId={gameId} scene={scene} fallback={refused ? null : picture} />;
   return (
     <GlassEditorTrack
       {...track}
       name={sceneName(scene)}
       dimmed={!onOpen || refused}
-      art={<span className="ab-art">{art}</span>}
+      art={
+        <span className="ab-art">
+          {art}
+          {refused ? <Refused /> : null}
+        </span>
+      }
       onOpen={onOpen}
     >
       <span className="ab-tsub">
@@ -287,19 +285,6 @@ function SceneRow({
       </span>
     </GlassEditorTrack>
   );
-}
-
-/**
- * Whether nothing is on a scene yet: on its canvas once it was opened here. A refused one that wasn't is read, so that
- * the game's reason for an empty scene doesn't make it look broken.
- */
-function useBlank(gameId: string, scene: ListedScene, { drawing }: SceneWork, openable: boolean) {
-  const saved = useQuery({
-    queryKey: [...sceneList(gameId).queryKey, scene.id, 'blank', scene.rev],
-    queryFn: ({ signal }) => getEditorScene(gameId, scene.id, signal).then(({ doc }) => isEmptyScene(doc)),
-    enabled: openable && !drawing && !scene.inPool && scene.refused !== undefined,
-  });
-  return drawing ? isEmptyScene(drawing.history.present) : saved.data === true;
 }
 
 /** The boards' warning over the picture of a scene the game refuses. */
