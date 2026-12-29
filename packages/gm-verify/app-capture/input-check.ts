@@ -51,16 +51,22 @@ const OPENS_IN = 'touch-tablet-chromium';
 const TRIES = 3;
 /** How long a press may take to start the next round before it is made again. */
 const AGAIN_MS = 5_000;
+/** One case with both its tries: whatever it was doing then, it proves nothing. */
+const CASE_MS = 5 * 60_000;
 
 const [out, planJson] = process.argv.slice(2);
 if (!out || !planJson) throw new Error('missing input check arguments');
-/** A big game loads its world only now, for minutes on a slow host. A test of a menu that never ends waits less. */
+/**
+ * A big game loads its world only now, for minutes on a slow host; a start that ends in a menu has to fail before the
+ * case is cut off. Tests wait less for either.
+ */
 const {
   dist,
   software,
   only,
-  reachMs = 5 * 60_000,
-} = JSON.parse(planJson) as { dist: string; software: boolean; only?: string[]; reachMs?: number };
+  reachMs = 4 * 60_000,
+  caseMs = CASE_MS,
+} = JSON.parse(planJson) as { dist: string; software: boolean; only?: string[]; reachMs?: number; caseMs?: number };
 const buildJson = (name: string): unknown => JSON.parse(readFileSync(resolve(dist, name), 'utf8'));
 const web = fileURLToPath(new URL('./web/', import.meta.url));
 const screenshotTimeout = software ? 30_000 : 15_000;
@@ -75,6 +81,8 @@ class Player {
     readonly page: Page,
     readonly reader: Page,
     readonly hand: InputHand,
+    /** Keeps what the case is doing, for one that takes too long. */
+    readonly doing: (what: string) => void,
   ) {}
 
   async watch(ms: number): Promise<Grid[]> {
@@ -152,17 +160,29 @@ class Player {
     return !(await this.titleBack());
   }
 
-  /** Starts the next round, from the title if the game went back there, else from a fresh page. Ends as soon as play is there. */
+  /**
+   * Opens the game as for somebody who never played it. After a mere reload the app brings back the round it kept, in
+   * play or on its last screen. It writes that while its page closes, so all of it is cleared from another page.
+   */
+  async #openFresh(): Promise<void> {
+    const { page } = this;
+    const game = page.url();
+    const empty = new URL('/qa-empty', game).href;
+    await page.route(empty, (route) => route.fulfill({ contentType: 'text/html', body: '' }));
+    await page.goto(empty);
+    await page.evaluate(() => sessionStorage.clear());
+    await page.context().setStorageState({ cookies: [], origins: [] });
+    await page.goto(game);
+    await bridgeReady(page);
+    await waitForGameShown(page, LOAD_MS);
+    await page.waitForTimeout(TITLE_MS);
+  }
+
+  /** Starts the next round, from the title if the game went back there, else from a fresh one. Ends as soon as play is there. */
   async again(): Promise<void> {
+    this.doing('starting the next round');
     const [start] = this.#presses;
-    if (!start || (await this.hand.shows(start)) !== true) {
-      await this.page.reload();
-      await bridgeReady(this.page);
-      await waitForGameShown(this.page, LOAD_MS);
-      await this.page.waitForTimeout(TITLE_MS);
-      /* The app opens a reloaded game paused. */
-      if (await this.hand.uncover()) await this.page.waitForTimeout(TITLE_MS);
-    }
+    if (!start || (await this.hand.shows(start)) !== true) await this.#openFresh();
     const { first, rest } = this.#steps();
     const steps = [...first, ...rest];
     for (const step of steps.slice(0, -1))
@@ -183,6 +203,7 @@ class Player {
 
   /** From the title to a started game: another picture, and the button that started it is gone. */
   async start(): Promise<number> {
+    this.doing('starting the game');
     const { way } = this.item;
     const own = this.plan.tap!;
     const presses = this.#presses;
@@ -262,6 +283,7 @@ class Player {
   titleSet = 'gameplay';
 
   async reachesPlay(): Promise<void> {
+    this.doing('waiting for play after the start');
     let covered = false;
     for (const end = Date.now() + reachMs; Date.now() < end; await this.page.waitForTimeout(500)) {
       if (await this.inPlay()) return;
@@ -278,7 +300,7 @@ class Player {
   }
 }
 
-type Health = { crashed: boolean };
+type Health = { crashed: boolean; doing: string };
 async function open(
   item: InputCase,
   server: { url: string },
@@ -287,6 +309,7 @@ async function open(
   plan: InputPlan,
   health: Health,
 ) {
+  health.doing = 'opening the game';
   const { title } = buildJson('manifest.json') as { title?: string };
   const { page, context } = await openShell(browser, {
     game: { dist },
@@ -301,61 +324,89 @@ async function open(
     initScript: watchControlSet,
     onPage: async (opened) => {
       opened.on('crash', () => (health.crashed = true));
-      if (item.way === 'controller') await opened.addInitScript(exposeStandardPad, { buttons: [], axes: [] });
+      if (item.way === 'controller')
+        await opened.addInitScript(exposeStandardPad, { buttons: [], axes: [], topOnly: item.pad === 'top' });
     },
   });
   await waitForGameShown(page, LOAD_MS);
   await page.waitForTimeout(TITLE_MS);
   return {
     context,
-    player: new Player(item, plan, page, reader, new InputHand(item.way, page, plan, await pointer(item, page))),
+    player: new Player(
+      item,
+      plan,
+      page,
+      reader,
+      new InputHand(item.way, page, plan, await pointer(item, page), item.pad === 'top'),
+      (what) => (health.doing = what),
+    ),
   };
 }
 
 const firstLine = (error: unknown): string => (error as Error).message.split('\n')[0]!;
 
-async function playCase(item: InputCase, server: { url: string }, plan: InputPlan): Promise<InputResult> {
+/** Plays the case to its end and gives what it found; throws for everything else than a pass. */
+async function playThrough(
+  item: InputCase,
+  server: { url: string },
+  browser: Browser,
+  plan: InputPlan,
+  health: Health,
+): Promise<string> {
+  const said: string[] = [];
+  /* A page of the same browser reads the pictures: a second browser beside WebKit has crashed it here. */
+  const reader = await (await browser.newContext()).newPage();
+  const { context, player } = await open(item, server, browser, reader, plan, health);
+  await player.still('title');
+  const took = await player.start();
+  said.push(plan.tap!.length ? `started with ${item.way}` : 'starts by itself');
+  await player.reachesPlay();
+  const play = new InputPlay(player);
+  if (item.way === 'touch' || (item.way === 'mouse' && !plan.ownMouse))
+    said.push(`controls: ${await play.controlsShown()}`);
+  said.push(`${await play.play()} changed the game`);
+  const skipped = player.hand.skipped();
+  if (skipped.length) said.push(`not tried, as they leave play: ${skipped.join(', ')}`);
+  await player.still('played');
+  await context.close();
+  if (took > STARTED_MS) {
+    const idle = await open(item, server, browser, reader, plan, health);
+    health.doing = 'watching the title without a press';
+    if (!(await idle.player.waitsForPress(took)))
+      throw new GameFault('the title goes on by itself, so the press proved nothing');
+    await idle.context.close();
+  }
+  if (item.way === 'touch')
+    for (const path of plan.text) {
+      const other = await open(item, server, browser, reader, plan, health);
+      health.doing = `typing at ${path[0]}`;
+      for (const step of path) await other.player.take(step);
+      await other.context.close();
+      said.push(`typed at ${path[0]}`);
+    }
+  return said.join('; ');
+}
+
+async function playCase(item: InputCase, server: { url: string }, plan: InputPlan, end: number): Promise<InputResult> {
   const started = await (item.browser === 'webkit' ? launchWebkit() : launch(software, true)).catch(
     (error: unknown) => error as Error,
   );
   if (started instanceof Error)
     return { id: item.id, verdict: 'inconclusive', reason: `${item.browser} did not start: ${firstLine(started)}` };
   const browser = started;
-  const said: string[] = [];
-  const health: Health = { crashed: false };
+  const health: Health = { crashed: false, doing: 'opening the game' };
   const lost = () => (health.crashed = true);
   browser.on('disconnected', lost);
+  let timer: NodeJS.Timeout | undefined;
   try {
-    /* A page of the same browser reads the pictures: a second browser beside WebKit has crashed it here. */
-    const reader = await (await browser.newContext()).newPage();
-    const { context, player } = await open(item, server, browser, reader, plan, health);
-    await player.still('title');
-    const took = await player.start();
-    said.push(plan.tap!.length ? `started with ${item.way}` : 'starts by itself');
-    await player.reachesPlay();
-    const play = new InputPlay(player);
-    if (item.way === 'touch' || (item.way === 'mouse' && !plan.ownMouse))
-      said.push(`controls: ${await play.controlsShown()}`);
-    said.push(`${await play.play()} changed the game`);
-    const skipped = player.hand.skipped();
-    if (skipped.length) said.push(`not tried, as they leave play: ${skipped.join(', ')}`);
-    await player.still('played');
-    await context.close();
-    if (took > STARTED_MS) {
-      const idle = await open(item, server, browser, reader, plan, health);
-      if (!(await idle.player.waitsForPress(took)))
-        throw new GameFault('the title goes on by itself, so the press proved nothing');
-      await idle.context.close();
-    }
-    if (item.way === 'touch')
-      for (const path of plan.text) {
-        const other = await open(item, server, browser, reader, plan, health);
-        for (const step of path) await other.player.take(step);
-        await other.context.close();
-        said.push(`typed at ${path[0]}`);
-      }
+    const late = new Promise<never>((_resolve, reject) => {
+      const stop = () => reject(new Error(`not done after ${Math.round(caseMs / 1000)} s, while ${health.doing}`));
+      timer = setTimeout(stop, end - Date.now());
+    });
+    /* What still runs then ends with the browser. */
+    const reason = await Promise.race([playThrough(item, server, browser, plan, health), late]);
     if (health.crashed || (await pageExceededMemory(browser))) throw new Error('the browser crashed');
-    return { id: item.id, verdict: 'pass', reason: said.join('; ') };
+    return { id: item.id, verdict: 'pass', reason };
   } catch (error) {
     /* A tab that dies in the middle of a step looks like a button that does nothing. Its own event can come just after. */
     await new Promise((settle) => setTimeout(settle, 1_000));
@@ -376,6 +427,7 @@ async function playCase(item: InputCase, server: { url: string }, plan: InputPla
     const load = `load ${loadavg()[0]!.toFixed(0)}`;
     return { id: item.id, verdict: 'inconclusive', reason: `could not play (${load}): ${reason}` };
   } finally {
+    clearTimeout(timer);
     browser.off('disconnected', lost);
     await browser.close();
   }
@@ -408,9 +460,14 @@ if (plan.tap) {
     for (const item of INPUT_CASES) {
       if (only && !only.includes(item.id)) continue;
       const started = Date.now();
-      let result = await playCase(item, server, plan);
-      /* A stalled GPU or a busy host says nothing about the game: once more. */
-      if (result.verdict === 'inconclusive') result = await playCase(item, server, plan);
+      const end = started + caseMs;
+      let result = await playCase(item, server, plan, end);
+      /* A stalled GPU or a busy host says nothing about the game: once more, in the time that is left. */
+      if (result.verdict === 'inconclusive' && Date.now() < end) {
+        const { reason } = result;
+        result = await playCase(item, server, plan, end);
+        if (result.verdict === 'inconclusive' && Date.now() >= end) result.reason += `; the first try: ${reason}`;
+      }
       results.push(result);
       console.error(`${item.id} ${result.verdict} in ${Math.round((Date.now() - started) / 1000)} s: ${result.reason}`);
       keep();
