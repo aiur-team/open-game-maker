@@ -15,8 +15,8 @@ const BLOBS = readFileSync(path('../references/examples/blobs-ladder.md'), 'utf8
 /* #660, Kevin 2026-11-08: every game is prototyped concepts → dioramas → clips → real gameplay → iterations, with a
    creator review at each stage, so no stage is judged against a target the kit was never checked to reach. */
 describe('check-ladder', () => {
-  it('passes the Blobs worked example', () => {
-    expect(checkLadder(BLOBS)).toEqual([]);
+  it('passes the Blobs worked example, also with a role:combat feature (#4684)', () => {
+    for (const plan of [BLOBS, BLOBS.replace('role:qa |', 'role:qa, role:combat |')]) expect(checkLadder(plan)).toEqual([]);
   });
 
   it('requires system ownership and a convergence prototype for each stream', () => {
@@ -67,13 +67,6 @@ describe('check-ladder', () => {
       .toContain('Standard tickets: UI library needs one ticket, role:ui and blockers');
     expect(checkLadder(BLOBS.replace('| game:blobs, role:ui | Flow: Blobs |', '| game:blobs, role:ui | |')))
       .toContain('Standard tickets: UI library needs one ticket, role:ui and blockers');
-  });
-
-  /* #4684: planning files combat as role:combat, so the ladder check must know that role. */
-  it('accepts a feature that also carries role:combat', () => {
-    const combat = BLOBS.replace(/(\| chains +\|[^|]*\| game:blobs)/, '$1, role:combat');
-    expect(combat).not.toBe(BLOBS);
-    expect(checkLadder(combat)).toEqual([]);
   });
 
   it('rejects a ticket shared by two features', () => {
