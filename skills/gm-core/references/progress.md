@@ -12,6 +12,11 @@ that number with the ticket.
 ## How
 - On the host: `gm work progress <owner/name>#<issue> <percent> "<reason>"`; the Executor adds `--agent executor`.
 - In an aiur run without that command: emit aiur's `progress` event with the percent, the reason as its `label`.
+- The question comes by itself: `gm work progress --turn-end` is this repository's Stop hook. It asks when a turn ends
+  after ten quiet minutes, on the ticket the branch names (`aiur/42`, `fix/42-words`), and never on one that is closed,
+  on hold or waiting for the creator. Answer with a number; ending the turn without one is recorded as `no_report`.
+- In a cloud session, which cannot reach the host: these commands do not work there; the app shows the stage of your pull
+  request instead.
 - No number to give, or the report fails: `gm work progress <owner/name>#<issue> --failed <step> --error "<what>"`.
 
 The reason is one short line: what is done and what is left. No secrets, keys or names of private games.

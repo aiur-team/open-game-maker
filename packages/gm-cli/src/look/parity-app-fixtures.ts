@@ -5,6 +5,7 @@ import { LOGO_FIXTURES, type AppFixture } from './parity-app-logo.js';
 import { NEW_GAME_FIXTURES } from './parity-app-new-game.js';
 import { ADMIN_FIXTURES } from './parity-app-admin.js';
 import { ASSET_FIXTURES } from './parity-app-assets.js';
+import { ARENA_FIXTURES } from './parity-app-editor-arena.js';
 import { LIBRARY_FIXTURES } from './parity-app-library.js';
 import { WORK_FIXTURES } from './parity-app-work.js';
 
@@ -20,6 +21,7 @@ const FIXTURES: Record<string, AppFixture> = {
   ...ADMIN_FIXTURES,
   ...LIBRARY_FIXTURES,
   ...ASSET_FIXTURES,
+  ...ARENA_FIXTURES,
 };
 const fixtureOf = (name: string) => (Object.hasOwn(FIXTURES, name) ? FIXTURES[name] : undefined);
 
