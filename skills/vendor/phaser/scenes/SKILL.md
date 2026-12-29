@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: phaserjs/phaser@f84916099a9fac952679fc71a978fea2e60eafcb skills/scenes/SKILL.md
-modified: false
+metadata:
+  source: phaserjs/phaser@f84916099a9fac952679fc71a978fea2e60eafcb skills/scenes/SKILL.md
+  modified: "false"
 name: scenes
 description: "Use this skill when working with Phaser 4 scenes. Covers scene lifecycle methods, scene transitions, parallel scenes, scene communication, sleeping, pausing, restarting, and the SceneManager. Triggers on: Scene, scene lifecycle, preload, create, update, scene transition, SceneManager."
 ---

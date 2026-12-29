@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: CloudAI-X/threejs-skills@0e181866f095b5f06d005133876e926515390d95 skills/threejs-animation/SKILL.md
-modified: false
+metadata:
+  source: CloudAI-X/threejs-skills@0e181866f095b5f06d005133876e926515390d95 skills/threejs-animation/SKILL.md
+  modified: "false"
 name: threejs-animation
 description: "Keyframe, skeletal and morph-target animation, procedural motion and clip blending, on WebGL or with WebGPU and TSL. Use when animating objects, playing glTF animations, posing bones, driving morph targets, or mixing and crossfading clips."
 ---

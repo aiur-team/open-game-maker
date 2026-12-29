@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: phaserjs/phaser@f84916099a9fac952679fc71a978fea2e60eafcb skills/input-keyboard-mouse-touch/SKILL.md
-modified: false
+metadata:
+  source: phaserjs/phaser@f84916099a9fac952679fc71a978fea2e60eafcb skills/input-keyboard-mouse-touch/SKILL.md
+  modified: "false"
 name: input-keyboard-mouse-touch
 description: "Use this skill when handling user input in Phaser 4. Covers keyboard keys, mouse clicks and movement, touch events, pointer handling, drag and drop, hit areas, interactive objects, and gamepad support. Triggers on: keyboard, mouse, touch, pointer, drag, drop, click, input, gamepad, cursor keys."
 ---

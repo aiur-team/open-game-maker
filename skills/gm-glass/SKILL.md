@@ -1,6 +1,6 @@
 ---
 name: gm-glass
-description: Load when changing the Open Game Maker web app itself (apps/web): shell, catalogue, menus, settings, chat, editor chrome, review or play-view chrome. Applies the approved OGM Glass system and the creator's app UI rules; it does not govern a game's own art, HUD or controls (gm-ui-hud, gm-input).
+description: Load when changing the Open Game Maker web app itself (apps/web), its shell, catalogue, menus, settings, chat, editor chrome, review or play-view chrome. Applies the approved OGM Glass system and the creator's app UI rules; it does not govern a game's own art, HUD or controls (gm-ui-hud, gm-input).
 ---
 
 # OGM Glass web work

@@ -1,6 +1,6 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 
-import type { Principal } from '@ogm/contracts';
+import type { Principal, SourceOriginals } from '@ogm/contracts';
 
 import { HttpError } from './errors.js';
 import { sameSecret } from './internal-auth.js';
@@ -162,8 +162,11 @@ export function makersOnly(): MiddlewareHandler<ApiBindings> {
  * The one decision about which originals an agent may read: those whose licence lets files be passed on. Previews always
  * may leave, and so do the files inside a game's build, which whoever may play it gets. The instance's own setting for it (#4694) belongs here.
  */
+export function originalsFor(principal: Principal): SourceOriginals {
+  return principal.kind === 'user' && principal.agent ? 'free' : 'all';
+}
+
 export function requireOriginalForAgent(c: Context<ApiBindings>, redistribution: string | undefined): void {
-  const principal = c.get('principal');
-  if (principal.kind === 'user' && principal.agent && redistribution !== 'free')
+  if (originalsFor(c.get('principal')) === 'free' && redistribution !== 'free')
     throw new HttpError(403, 'asset_original_restricted');
 }

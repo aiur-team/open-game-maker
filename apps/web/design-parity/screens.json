@@ -2114,6 +2114,511 @@
         "apps/web/design-parity/fonts/"
       ],
       "known": ["390x844 frame", "390x844 back", "390x844 menu", "390x844 open", "390x844 another"]
+    },
+    "admin-resources": {
+      "source": "docs/design/ux-canvas/project/ResourcesAdmin.dc.html",
+      "route": "/admin/resources",
+      "fixture": "admin-resources",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".rs-screen .top [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".rs-screen .top h1"
+        },
+        "scope": {
+          "design": ".top .sub",
+          "live": ".rs-screen .top .sub"
+        },
+        "menu": {
+          "design": ".top [aria-label='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "meters": {
+          "design": ".rs-top",
+          "live": ".rs-screen .rs-top"
+        },
+        "breakdown": {
+          "design": ".rs-main .seg",
+          "live": ".rs-screen .rs-main .seg"
+        },
+        "qa-spent": {
+          "design": ".rs-main .rs-col > .row:nth-child(4)",
+          "live": ".rs-screen .rs-main .rs-col > .row:nth-child(4)"
+        }
+      },
+      "own": [
+        "apps/web/src/features/energy/ResourcesScreen.tsx",
+        "apps/web/src/features/energy/ResourceBalances.tsx",
+        "apps/web/src/features/energy/resource-readings.ts",
+        "apps/web/src/features/energy/resource-dollars.ts",
+        "apps/web/src/features/energy/ResourceRows.tsx",
+        "apps/web/src/features/energy/resources.css",
+        "apps/web/src/features/energy/resources-board.css",
+        "apps/web/src/features/energy/ResourceAdmin.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/energy/ResourceAdmin.tsx",
+        "apps/web/src/features/energy/ResourceBalances.tsx",
+        "apps/web/src/features/energy/ResourceRows.tsx",
+        "apps/web/src/features/energy/ResourcesScreen.tsx",
+        "apps/web/src/features/energy/resources-board.css",
+        "apps/web/src/features/energy/resources.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/Resources.dc.html",
+        "docs/design/ux-canvas/project/resources.css",
+        "docs/design/ux-canvas/project/workcard.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "known": ["390x844 frame", "390x844 meters", "390x844 breakdown", "390x844 qa-spent"]
+    },
+    "games-resources": {
+      "source": "docs/design/ux-canvas/project/ResourcesGames.dc.html",
+      "route": "/settings/energy?from=games",
+      "fixture": "games-resources",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".rs-screen .top [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".rs-screen .top h1"
+        },
+        "scope": {
+          "design": ".top .sub",
+          "live": ".rs-screen .top .sub"
+        },
+        "menu": {
+          "design": ".top [aria-label='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "meters": {
+          "design": ".rs-top",
+          "live": ".rs-screen .rs-top"
+        },
+        "by-game": {
+          "design": ".rs-main .cap",
+          "live": ".rs-screen .rs-main .cap"
+        },
+        "goblin-cellar": {
+          "design": ".rs-main .rs-col > .row:nth-child(2)",
+          "live": ".rs-screen .rs-main .rs-col > .row:nth-child(2)"
+        },
+        "blobs-vs-blocks": {
+          "design": ".rs-main .rs-col > .row:nth-child(3)",
+          "live": ".rs-screen .rs-main .rs-col > .row:nth-child(3)"
+        },
+        "restorebound": {
+          "design": ".rs-main .rs-col > .row:nth-child(4)",
+          "live": ".rs-screen .rs-main .rs-col > .row:nth-child(4)"
+        },
+        "dusk-helm": {
+          "design": ".rs-main .rs-col > .row:nth-child(5)",
+          "live": ".rs-screen .rs-main .rs-col > .row:nth-child(5)"
+        }
+      },
+      "own": [
+        "apps/web/src/features/energy/ResourcesScreen.tsx",
+        "apps/web/src/features/energy/ResourceBalances.tsx",
+        "apps/web/src/features/energy/resource-readings.ts",
+        "apps/web/src/features/energy/resource-dollars.ts",
+        "apps/web/src/features/energy/ResourceRows.tsx",
+        "apps/web/src/features/energy/resources.css",
+        "apps/web/src/features/energy/resources-board.css",
+        "apps/web/src/features/energy/ResourceGames.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/energy/ResourceBalances.tsx",
+        "apps/web/src/features/energy/ResourceGames.tsx",
+        "apps/web/src/features/energy/ResourceRows.tsx",
+        "apps/web/src/features/energy/ResourcesScreen.tsx",
+        "apps/web/src/features/energy/resources-board.css",
+        "apps/web/src/features/energy/resources.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/Resources.dc.html",
+        "docs/design/ux-canvas/project/resources.css",
+        "docs/design/ux-canvas/project/workcard.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "known": [
+        "390x844 frame",
+        "390x844 meters",
+        "390x844 by-game",
+        "390x844 goblin-cellar",
+        "390x844 blobs-vs-blocks",
+        "390x844 restorebound",
+        "390x844 dusk-helm"
+      ]
+    },
+    "game-resources": {
+      "source": "docs/design/ux-canvas/project/Resources.dc.html",
+      "route": "/g/cellar/resources",
+      "fixture": "game-resources",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".rs-screen .top [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".rs-screen .top h1"
+        },
+        "scope": {
+          "design": ".top .sub",
+          "live": ".rs-screen .top .sub"
+        },
+        "menu": {
+          "design": ".top [aria-label='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "meters": {
+          "design": ".rs-top",
+          "live": ".rs-screen .rs-top"
+        },
+        "this-game": {
+          "design": ".rs-tot",
+          "live": ".rs-screen .rs-tot"
+        },
+        "working-now": {
+          "design": ".rs-main .sec > .cap",
+          "live": ".rs-screen .rs-main .sec > .cap"
+        },
+        "torch-light-flicker": {
+          "design": ".rs-main .sec .row:nth-of-type(2)",
+          "live": ".rs-screen .rs-main .sec .row:nth-of-type(2)"
+        },
+        "cellar-door-sound": {
+          "design": ".rs-main .sec .row:nth-of-type(3)",
+          "live": ".rs-screen .rs-main .sec .row:nth-of-type(3)"
+        },
+        "rat-swarm": {
+          "design": ".rs-main .sec .row:nth-of-type(4)",
+          "live": ".rs-screen .rs-main .sec .row:nth-of-type(4)"
+        },
+        "previous-work": {
+          "design": ".rs-more",
+          "live": ".rs-screen .rs-more"
+        }
+      },
+      "own": [
+        "apps/web/src/features/energy/ResourcesScreen.tsx",
+        "apps/web/src/features/energy/ResourceBalances.tsx",
+        "apps/web/src/features/energy/resource-readings.ts",
+        "apps/web/src/features/energy/resource-dollars.ts",
+        "apps/web/src/features/energy/ResourceRows.tsx",
+        "apps/web/src/features/energy/resources.css",
+        "apps/web/src/features/energy/resources-board.css",
+        "apps/web/src/features/energy/ResourceGames.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/features/energy/",
+        "apps/web/src/features/energy/ResourceBalances.tsx",
+        "apps/web/src/features/energy/ResourceGames.tsx",
+        "apps/web/src/features/energy/ResourceRows.tsx",
+        "apps/web/src/features/energy/ResourcesScreen.tsx",
+        "apps/web/src/features/energy/resources-board.css",
+        "apps/web/src/features/energy/resources.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/resources.css",
+        "docs/design/ux-canvas/project/workcard.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "known": [
+        "390x844 frame",
+        "390x844 meters",
+        "390x844 this-game",
+        "390x844 working-now",
+        "390x844 torch-light-flicker",
+        "390x844 cellar-door-sound",
+        "390x844 rat-swarm",
+        "390x844 previous-work"
+      ]
+    },
+    "source": {
+      "source": "docs/design/ux-canvas/project/ExternalGames.dc.html",
+      "route": "/all/game/blobs/source",
+      "fixture": "source",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "back": {
+          "design": ".top .orb",
+          "live": ".external-game .top .orb"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".external-game .top .h1"
+        },
+        "game": {
+          "design": ".top .sub",
+          "live": ".external-game .top .sub"
+        },
+        "update": {
+          "design": ".ex-update",
+          "live": ".external-game .ex-update"
+        },
+        "later": {
+          "design": ".ex-update .btn.ghost",
+          "live": ".external-game .ex-update .btn.ghost"
+        },
+        "integrate": {
+          "design": ".ex-update .btn.info",
+          "live": ".external-game .ex-update .btn.info"
+        },
+        "source-rows": {
+          "design": ".sec:nth-of-type(2) .ex-list",
+          "live": ".external-game .sec:nth-of-type(2) .ex-list"
+        },
+        "coverage": {
+          "design": ".sec:nth-of-type(3) .ex-list",
+          "live": ".external-game .sec:nth-of-type(3) .ex-list"
+        }
+      },
+      "own": [
+        "apps/web/src/routes/external-game/ExternalGameScreen.tsx",
+        "apps/web/src/components/glass/external-games-board.css"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/components/glass/external-games-board.css",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/external-game/",
+        "apps/web/src/routes/external-game/ExternalGameScreen.tsx",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/chat.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "known": ["390x844 back", "390x844 update"]
+    },
+    "catalogue": {
+      "source": "docs/design/ux-canvas/project/ABCatalogue.dc.html",
+      "route": "/all/catalogue",
+      "fixture": "catalogue",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".catalogue-back"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".catalogue-header h1"
+        },
+        "menu": {
+          "design": ".top [aria-label='Menu']",
+          "live": "button[aria-label='Menu']"
+        },
+        "search": {
+          "design": ".gf.search",
+          "live": ".catalogue-header .catalogue-search"
+        },
+        "crumb": {
+          "design": ".ab-crumb",
+          "live": ".glass-asset-browser .asset-browser-crumb"
+        },
+        "visual": {
+          "design": ".ab-cell:nth-child(1) .tile",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(1) .catalogue-tile"
+        },
+        "audio": {
+          "design": ".ab-cell:nth-child(2) .tile",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(2) .catalogue-tile"
+        },
+        "animation": {
+          "design": ".ab-cell:nth-child(3) .tile",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(3) .catalogue-tile"
+        },
+        "review-visual": {
+          "design": ".ab-cell:nth-child(1) .ab-rv",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(1) .asset-browser-review-circle"
+        }
+      },
+      "own": [
+        "apps/web/src/routes/catalogue/CatalogueScreen.tsx",
+        "apps/web/src/routes/catalogue/catalogue-screen.css",
+        "apps/web/src/components/asset-browser/AssetBrowser.tsx"
+      ],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/asset-browser/",
+        "apps/web/src/components/asset-browser/AssetBrowser.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/catalogue/",
+        "apps/web/src/routes/catalogue/CatalogueScreen.tsx",
+        "apps/web/src/routes/catalogue/catalogue-screen.css",
+        "apps/web/src/routes/game/allowlist/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AssetBrowser.dc.html",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "known": [
+        "390x844 frame",
+        "390x844 back",
+        "390x844 title",
+        "390x844 menu",
+        "390x844 search",
+        "390x844 crumb",
+        "390x844 visual",
+        "390x844 review-visual",
+        "390x844 audio",
+        "390x844 animation"
+      ]
+    },
+    "allowed-assets": {
+      "source": "docs/design/ux-canvas/project/ABAllowlist.dc.html",
+      "route": "/g/dusk/assets",
+      "fixture": "allowed-assets",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "parts": {
+        "back": {
+          "design": ".top [aria-label='Back']",
+          "live": ".allowlist-head [aria-label='Back']"
+        },
+        "title": {
+          "design": ".top .h1",
+          "live": ".allowlist-head h1"
+        },
+        "game": {
+          "design": ".ab-game",
+          "live": ".allowlist-screen .asset-browser-game"
+        },
+        "scope": {
+          "design": ".ab-ctx .ab-seg",
+          "live": ".allowlist-screen .asset-browser-context .ogm-glass-segmented"
+        },
+        "crumbs": {
+          "design": ".ab-crumbs",
+          "live": ".allowlist-screen .asset-browser-crumbs"
+        },
+        "filter": {
+          "design": ".ab-tools > :first-child",
+          "live": ".allowlist-screen .asset-browser-tools [aria-label='Filter']"
+        },
+        "sort": {
+          "design": ".ab-tools > :last-child",
+          "live": ".allowlist-screen .asset-browser-tools [aria-label^='Sort']"
+        },
+        "warrior": {
+          "design": ".ab-cell:nth-child(1) .tile",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(1) .catalogue-tile"
+        },
+        "enemy": {
+          "design": ".ab-cell:nth-child(2) .tile",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(2) .catalogue-tile"
+        },
+        "review-warrior": {
+          "design": ".ab-cell:nth-child(1) .ab-rv",
+          "live": ".glass-asset-browser .asset-browser-card-wrap:nth-child(1) .asset-browser-review-circle"
+        }
+      },
+      "own": ["apps/web/src/routes/game/allowlist/", "apps/web/src/components/asset-browser/AssetBrowser.tsx"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/src/app/",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/asset-browser/",
+        "apps/web/src/components/asset-browser/AssetBrowser.tsx",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/icons.ts",
+        "apps/web/src/main.tsx",
+        "apps/web/src/routes/catalogue/",
+        "apps/web/src/routes/game/allowlist/",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/proto.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/AssetBrowser.dc.html",
+        "docs/design/ux-canvas/project/asset-browser.css",
+        "docs/design/ux-canvas/project/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "known": [
+        "390x844 frame",
+        "390x844 back",
+        "390x844 title",
+        "390x844 game",
+        "390x844 scope",
+        "390x844 crumbs",
+        "390x844 filter",
+        "390x844 sort",
+        "390x844 warrior",
+        "390x844 review-warrior",
+        "390x844 enemy"
+      ]
     }
   },
   "waiting": {
@@ -2121,15 +2626,8 @@
     "/g/:gameId": ["V2CellarArena", "V2CellarSound", "V2SettingsArena", "V2NavCollapsed"],
     "/settings/account": ["SettingsHierarchy"],
     "/settings/devices": ["SettingsHierarchy"],
-    "/settings/energy": ["Resources"],
-    "/all/catalogue": ["ABCatalogue"],
     "/all/catalogue/asset/:assetId": ["CatAnim", "CatAudio", "CatModel", "CatMap"],
-    "/all/game/:gameId/source": ["ExternalGames"],
     "/admin/budgets": ["AdminCosts"],
-    "/admin/energy": ["ResourcesAdmin"],
-    "/admin/resources": ["ResourcesAdmin"],
-    "/g/:gameId/resources": ["Resources"],
-    "/g/:gameId/assets": ["ABAllowlist"],
     "/g/:gameId/assets/scope": ["AssetScope"]
   },
   "none": {
@@ -2161,6 +2659,7 @@
     "/join/:inviteToken?": "Signed out it sends you to /signin, which shows the invite; the form for a room's code has no board",
     "/:slug/join/:inviteToken": "Signed out it sends you to /signin, which shows the invite; the form for a room's code has no board",
     "/game/:gameId/review/:commandId": "Draws nothing: it sends you to the review's short address",
-    "/admin/invites": "No board was ever drawn for this list of play and room invites; UsersInvite is the form at /admin/users"
+    "/admin/invites": "No board was ever drawn for this list of play and room invites; UsersInvite is the form at /admin/users",
+    "/admin/energy": "An older page that nothing leads to; its board, ResourcesAdmin, is the page at /admin/resources"
   }
 }

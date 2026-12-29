@@ -5,6 +5,17 @@ import { BoundaryVerdict, CommitOp, CommitResult, GAMES_ROOT, gameFolder } from 
 
 const operations = [
   {
+    kind: 'submit_change',
+    gameId: 'g_1',
+    base: 'a'.repeat(40),
+    title: 'Open the gate',
+    description: '',
+    files: [
+      { path: 'src/main.js', content: 'dHdvCg==', mode: '100755' },
+      { path: 'src/old.js', removed: true },
+    ],
+  },
+  {
     kind: 'create_game',
     gameId: 'game-1',
     slug: 'castle-game',

@@ -1,7 +1,8 @@
 ---
 license: Apache-2.0
-source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/disciplines/camera-systems/SKILL.md
-modified: true
+metadata:
+  source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/disciplines/camera-systems/SKILL.md
+  modified: "true"
 name: camera-systems
 description: >
   Build game cameras that feel good — 2D follow with a deadzone, look-ahead, smoothing, and
