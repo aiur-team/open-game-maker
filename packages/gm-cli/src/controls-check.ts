@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { gameManifestSchema } from '@ogm/contracts/game';
-import { readControlInputs } from './controls-manifest.js';
+import { readControlInputs, setsWithoutPadMapping } from './controls-manifest.js';
 
 /* "Press E to open", "Hold X", "TAP A!", "press [e]": a verb, then one letter ending the phrase or followed by "to". */
 const LETTER_PROMPT =
@@ -22,14 +22,8 @@ export function checkControls(game: string): string[] {
   const parsed = gameManifestSchema.shape.inputs.safeParse(inputs);
   if (!parsed.success) return ['gm.manifest.json: invalid inputs or forbidden self-drawn touch controls'];
   const { actions, controls } = parsed.data;
-  const errors: string[] = [];
+  const errors = setsWithoutPadMapping(inputs, Object.keys(controls ?? {}));
   if (!controls?.gameplay) errors.push('gm.manifest.json: inputs.controls must declare a gameplay set');
-  // The host maps a controller from these alone once they exist, so a set without an entry gets a dead controller.
-  const padMappings = (inputs as { externalGamepadMappings?: unknown }).externalGamepadMappings;
-  if (padMappings && typeof padMappings === 'object')
-    for (const name of Object.keys(controls ?? {}))
-      if (!Object.hasOwn(padMappings, name))
-        errors.push(`inputs.externalGamepadMappings: ${name} has no entry, so a controller does nothing there`);
   for (const [name, set] of Object.entries(controls ?? {})) {
     const needStick = set.layout !== 'tap';
     if (needStick && (!set.stick || actions[set.stick] !== 'stick'))
