@@ -115,8 +115,8 @@ What each `phase:prototype` round delivers is in `gm-design-prototype`; each bui
 
 ## Tickets
 
-- File **one ticket per feature**, with `game:<slug>` and every applicable `role:*` from the table. Start it at
-  `phase:mock` / `model:low`; approval advances the same ticket through prototype / medium, build / xhigh and
+- File **one ticket per feature**, with `game:<slug>`, its `area:<name>` and the `role:*` hints of the table. Start
+  it at `phase:mock` / `model:low`; approval advances the same ticket through prototype / medium, build / xhigh and
   polish / high. Rejection stays on the current rung. Never file Review, Continue or Verify follow-ups.
 - Plan the evidence for all five activities in `games/<name>/design/ladder.md`; use the same ticket in every row for
   a feature. Research later activities when their inputs exist. Skeleton work provides scenarios and evidence folders.
