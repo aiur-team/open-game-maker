@@ -1565,7 +1565,19 @@
           "design": ".set .two",
           "live": ".set .two"
         }
-      }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 drawer",
+        "390x844 path",
+        "390x844 pool",
+        "390x844 scene-picture",
+        "390x844 scene-name",
+        "390x844 scene-note",
+        "390x844 remove",
+        "390x844 refused-picture",
+        "390x844 refused-note"
+      ]
     },
     "editor-scene-settings": {
       "source": "docs/design/ux-canvas/project/V2SceneSettings.dc.html",
@@ -1646,7 +1658,16 @@
           "design": ".set .two",
           "live": ".set .two"
         }
-      }
+      },
+      "known": [
+        "390x844 frame",
+        "390x844 drawer",
+        "390x844 path",
+        "390x844 type",
+        "390x844 theme",
+        "390x844 floors",
+        "390x844 how-often"
+      ]
     }
   },
   "waiting": {

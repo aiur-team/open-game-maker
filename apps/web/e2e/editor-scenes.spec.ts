@@ -66,6 +66,7 @@ test('a creator builds a scene, and only one the game accepts plays', async ({ p
   await expect(picture).toHaveCount(0);
   await place(page, 'Wall', -2);
   await expect(row(drafts)).toContainText('Draft: no doorway');
+  await expect(picture).toBeVisible();
   const first = await drawn(picture);
   expect(first.solid, 'the wall is on it').toBeGreaterThan(100);
   await tryIt.click();
