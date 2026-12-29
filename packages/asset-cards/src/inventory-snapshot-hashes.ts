@@ -53,12 +53,17 @@ export function inventoryMatches(
   return matches;
 }
 
-/** Issue a scoped rights-boundary proof without exposing mutable inventory internals. */
+/**
+ * Issue a scoped rights-boundary proof without exposing mutable inventory internals. The inventory knows only the
+ * game's packs: `hostMatches` adds what a search of the whole host library found (`libraryMatches`).
+ */
 export function verifyInventoryHashes(
   inventory: LibraryInventory,
   hashes: ReadonlySet<string>,
   sizes?: ReadonlySet<number>,
   atlasEntries: readonly LockEntry[] = [],
+  hostMatches: Iterable<string> = [],
 ): LibraryVerification {
-  return issueLibraryVerification(hashes, sizes, atlasEntries, inventoryMatches(inventory, hashes, atlasEntries));
+  const matches = new Set([...inventoryMatches(inventory, hashes, atlasEntries), ...hostMatches]);
+  return issueLibraryVerification(hashes, sizes, atlasEntries, matches);
 }

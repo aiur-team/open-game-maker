@@ -35,6 +35,8 @@ export type WorkerBuild = {
   /** Derived from the ticket's blockers and hold labels; shown beside its state, never as a state of its own. */
   blocked?: boolean;
   held?: boolean;
+  /** Set on open work that only the Tasks list reads (#4028), with the task whose window it opens, if any. */
+  listed?: { kind: 'ticket' | 'pull'; gameTitle: string; opens?: { ticket: string; title: string } };
 };
 
 export function combinedPercent(workers: readonly WorkerBuild[]): number | null {

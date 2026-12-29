@@ -11,13 +11,15 @@ export function shardFiles(
   files: string[],
   timings: Record<string, number>,
   shard: { current: number; total: number },
+  /** Seconds of tests that only the first shard runs. */
+  reserved = 0,
 ): string[] {
   const known = Object.values(timings).sort((a, b) => a - b);
   const fallback = known.length ? known[Math.floor(known.length / 2)]! : 1;
   const weighted = files
     .map((file) => ({ file, seconds: timings[file] ?? fallback }))
     .sort((a, b) => b.seconds - a.seconds || a.file.localeCompare(b.file));
-  const loads = Array.from({ length: shard.total }, () => 0);
+  const loads = Array.from({ length: shard.total }, (_, index) => (index === 0 ? reserved : 0));
   const assigned: string[][] = loads.map(() => []);
   for (const { file, seconds } of weighted) {
     const lightest = loads.indexOf(Math.min(...loads));

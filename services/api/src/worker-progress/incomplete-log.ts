@@ -22,7 +22,7 @@ export function logIncomplete(
   log: (line: LogLine) => void,
   gameId: string,
   sources: IncompleteSources,
-  event: 'game_workers_incomplete' | 'game_plan_incomplete' = 'game_workers_incomplete',
+  event: 'game_workers_incomplete' | 'game_plan_incomplete' | 'open_work_incomplete' = 'game_workers_incomplete',
 ): void {
   const list = `${event}:${gameId}`;
   const key = JSON.stringify(sources);

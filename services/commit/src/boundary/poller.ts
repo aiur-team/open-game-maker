@@ -13,13 +13,14 @@ export type BoundaryCheckRequest = {
   games: BoundaryGame[];
 };
 
-export type BoundaryCheck = (request: BoundaryCheckRequest) => Promise<void>;
+/** Resolves to 'waiting' for a head whose refusal can still change, so that the poller asks again. */
+export type BoundaryCheck = (request: BoundaryCheckRequest) => Promise<unknown>;
 type Log = (line: Record<string, unknown>) => void;
 type Pull = { number: number; draft: boolean; head: { sha: string } };
 const POLL_CONCURRENCY = 4;
 const MAX_SEEN_HEADS = 10_000;
 
-// Pull heads this process already checked without error. A head's verdict never changes, so later polls skip it and
+// Pull heads this process already checked without error. Its verdict no longer changes, so later polls skip it and
 // spend no GitHub requests on it (#2360); a head whose check failed is retried on the next poll.
 export class SeenPullHeads {
   readonly #keys = new Set<string>();
@@ -99,12 +100,12 @@ export async function runBoundaryPoll(options: {
         if (options.seen?.has(repository, pull) === true) return;
 
         try {
-          await options.check({
+          const result = await options.check({
             repository,
             pull: { number: pull.number, draft: pull.draft, headSha: pull.head.sha },
             games,
           });
-          options.seen?.add(repository, pull);
+          if (result !== 'waiting') options.seen?.add(repository, pull);
         } catch (error) {
           options.log({
             event: 'boundary-poll-error',

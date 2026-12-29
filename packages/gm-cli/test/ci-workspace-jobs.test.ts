@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
@@ -47,4 +49,58 @@ it('still runs the checks inside the pre-scripts it turns off', () => {
   const checks = steps.indexOf('node .github/scripts/prebuilt-checks.mjs');
   expect(checks).toBeGreaterThan(-1);
   expect(checks).toBeLessThan(steps.findIndex((run) => run.includes('enable-pre-post-scripts=false')));
+});
+
+/** Runs a package script with a stand-in for each command, and gives the commands it started. */
+function runScript(path: string, script: string, env: Record<string, string>, failing = '') {
+  const dir = mkdtempSync(join(tmpdir(), 'ogm-browser-script-'));
+  try {
+    const log = join(dir, 'calls');
+    for (const name of ['bash', 'node', 'playwright', 'pnpm', 'vite', 'vitest'])
+      writeFileSync(
+        join(dir, name),
+        `#!/bin/sh\necho "${name} $*" >> "${log}"\ncase "${name} $*" in ${failing || 'none'}*) exit 1;; esac\n`,
+        { mode: 0o755 },
+      );
+    const command = JSON.parse(readFileSync(join(root, path, 'package.json'), 'utf8')).scripts[script] as string;
+    const { status } = spawnSync('/bin/sh', ['-c', command], { env: { PATH: dir, ...env } });
+    return { status, calls: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [] };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+const builds = (calls: string[]) => calls.filter((call) => /^pnpm .*\b(?:build|prepare:browser)\b/.test(call));
+
+it('uses the restored build in the browser jobs on CI and builds everywhere else', () => {
+  for (const path of ['packages/gm-verify', 'apps/web']) {
+    const ci = runScript(path, 'pretest:browser', { CI: '1' });
+    expect(ci.status, path).toBe(0);
+    expect(builds(ci.calls), path).toEqual([]);
+    expect(builds(runScript(path, 'pretest:browser', {}).calls), path).toHaveLength(1);
+  }
+  // The tests serve games from another port than the restored web app asks, so only that app is bundled again.
+  const { calls } = runScript('apps/web', 'pretest:browser', { CI: '1' });
+  expect(calls.slice(-2)).toEqual(['vite build', 'node e2e/support/stage-prototype-fixture.mjs']);
+  expect(runScript('apps/web', 'pretest:browser', { CI: '1' }, "'vite build'").status).toBe(1);
+});
+
+it('runs the unsharded web browser tests in exactly one shard, and fails that shard with them', () => {
+  const unsharded = (shard: string) =>
+    runScript('apps/web', 'test:browser', { OGM_WEB_E2E_SHARD: shard }).calls.filter((call) =>
+      /^(?:vitest run|playwright test --config system)/.test(call),
+    ).length;
+  const shards = (
+    JSON.parse(readFileSync(join(root, '.github/browser-shards.json'), 'utf8')) as { web_shard?: string }[]
+  ).flatMap(({ web_shard: shard }) => shard ?? []);
+  expect(shards.length).toBeGreaterThan(1);
+  expect(shards.map(unsharded)).toEqual(shards.map((_, index) => (index === 0 ? 2 : 0)));
+  expect(unsharded('')).toBe(2);
+  for (const shard of shards) {
+    const run = (failing: string) =>
+      runScript('apps/web', 'test:browser', { OGM_WEB_E2E_SHARD: shard }, failing).status;
+    expect(run('')).toBe(0);
+    expect(run("'node e2e/support/run-browser-tests.mjs'")).toBe(1);
+  }
+  for (const failing of ["'vitest run'", "'playwright test --config system'"])
+    expect(runScript('apps/web', 'test:browser', { OGM_WEB_E2E_SHARD: shards[0]! }, failing).status).toBe(1);
 });

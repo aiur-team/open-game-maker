@@ -24,11 +24,12 @@ export const command: GmCommand = {
     try {
       text = await createLibraryInventory(root, lock.assets.flatMap(derivativeSourceIds), {
         assetIds: lock.assets.map((entry) => entry.id),
+        onPack: ({ pack, index, total }) => ctx.out(`[${index}/${total}] ${pack}`),
       });
     } catch (error) {
       throw new UsageError(
         `cannot create asset inventory: ${error instanceof Error ? error.message : 'library unavailable'}`,
-        'check the complete host asset library',
+        "check this game's packs in the host asset library",
       );
     }
     await writeGeneratedText(join(metadata, LIBRARY_INVENTORY_FILE), text);

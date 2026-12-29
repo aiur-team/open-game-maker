@@ -7,6 +7,8 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
+import { publishedBuilds } from '../artifacts/published.js';
+import { mayFork } from '../forks/forkable.js';
 import { mapImagePaths, type DisplayImage } from '../builds/display-images.js';
 import { findGame, findVisibleGame, mayReachTestGame } from './games.js';
 import { restrictedAssets } from './listing.js';
@@ -180,12 +182,28 @@ export function publicCardMedia(gameId: string, media: Media | undefined, apiOri
   };
 }
 
+/** A private game's card shows its published build, never a draft; every other card keeps its usual build. */
+export function cardBuilds(deps: AppDeps, games: ReturnType<typeof findGame>[]) {
+  const published = games.filter((game) => game.visibility === 'private' && game.releaseState !== 'coming_soon');
+  const usual = games.filter((game) => !published.includes(game)).map((game) => game.id);
+  const builds = new Map(published.length ? publishedBuilds(deps).map((row) => [row.game_id, row.build_id]) : []);
+  return [
+    ...gameMediaBuilds(deps, usual),
+    ...published.map((game) => ({
+      gameId: game.id,
+      draftBuildId: null,
+      buildId: builds.get(game.id) ?? null,
+    })),
+  ];
+}
+
 function canViewTestCard(game: ReturnType<typeof findGame>, principal: Principal): boolean {
   return !game.test || (principal.kind === 'user' && mayReachTestGame(game, actorFromPrincipal(principal)));
 }
 
 function canViewRestrictedCard(deps: AppDeps, gameId: string, principal: Principal): boolean {
   if (principal.kind !== 'user') return false;
+  if (mayFork(deps, findGame(deps.db, gameId), actorFromPrincipal(principal))) return true;
   try {
     findVisibleGame(deps.db, gameId, actorFromPrincipal(principal));
     return true;
@@ -202,14 +220,15 @@ export async function readPublicCardImage(
   principal: Principal,
 ): Promise<{ bytes: Buffer; type: string }> {
   const game = findGame(deps.db, gameId);
+  const forkable = principal.kind === 'user' && mayFork(deps, game, actorFromPrincipal(principal));
   if (
     game.delistedAt !== null ||
-    game.releaseState !== 'coming_soon' ||
+    (game.releaseState !== 'coming_soon' && !forkable) ||
     !canViewTestCard(game, principal) ||
     !/^[A-Za-z0-9_-]{1,2048}$/u.test(token)
   )
     throw new HttpError(404, 'image_not_found');
-  const [selected] = gameMediaBuilds(deps, [gameId]);
+  const [selected] = cardBuilds(deps, [game]);
   if (!selected?.buildId) throw new HttpError(404, 'image_not_found');
   const { buildId } = selected;
   const media = (await gameMedia(deps, [gameId], undefined, undefined, [selected])).get(gameId);
