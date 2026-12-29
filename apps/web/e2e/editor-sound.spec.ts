@@ -306,19 +306,33 @@ test('marks the song that the game plays, and plays a new one in its place until
   await expect(live('Boss floor')).toHaveCount(0);
   await show('floors');
 
+  /* Folded, the panel shows no rows: the category says it. */
+  const mark = page.getByRole('img', { name: 'Dark Whispers is playing' });
+  await expect(mark).toHaveCount(0);
+  await button(page.locator('.ev'), 'Collapse the panel').click();
+  await expect(mark).toBeVisible();
+  await show('folded');
+  await page.getByRole('button', { name: /^(?:Show|Expand) the panel$/u }).click();
+  await expect(mark).toHaveCount(0);
+
   await game((running) => running.enter('boss'));
   await expect(live('Boss floor')).toBeVisible();
   await expect(live('Floors')).toHaveCount(0);
   await expect(waits('Boss floor')).toBeVisible();
   await show('boss');
-  expect(await songs()).toEqual([]);
 
+  const gameVolume = () => game((running) => running.musicVolume());
+  await game((running) => running.enter('floors'));
+  await expect(live('Floors')).toBeVisible();
   await mode('Play').click();
+  await expect.poll(gameVolume).toBeGreaterThan(0);
+  expect(await songs()).toEqual([]);
+  await game((running) => running.enter('boss'));
   await expect.poll(songs).toEqual([{ loopEnd: 1, stopped: false }]);
-  await expect.poll(() => game((running) => running.musicVolume())).toBe(0);
+  await expect.poll(gameVolume).toBe(0);
   await game((running) => running.enter('floors'));
   await expect.poll(songs).toEqual([{ loopEnd: 1, stopped: true }]);
-  await expect.poll(() => game((running) => running.musicVolume())).toBeGreaterThan(0);
+  await expect.poll(gameVolume).toBeGreaterThan(0);
 
   await mode('Edit').click();
   await expect(live('Floors')).toBeVisible();

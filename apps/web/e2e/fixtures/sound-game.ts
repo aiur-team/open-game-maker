@@ -22,7 +22,8 @@ const audio = createAudio({
 });
 function play() {
   const control = places[place];
-  const value = globals[control] as Pick | Pick[] | null | undefined;
+  const shipped = game.controls!.find(({ id }) => id === control)!.default;
+  const value = (control in globals ? globals[control] : shipped) as Pick | Pick[] | null | undefined;
   const pick = (Array.isArray(value) ? value[0] : value)?.id;
   if (!pick) return audio.music(null);
   const missing = !pick.includes(SHIPPED);
@@ -53,6 +54,7 @@ const game: GameModule<Design, never> = {
   },
 };
 await boot(game, { hostOrigin: new URL(document.referrer).origin, build: 'test' });
+play();
 Object.assign(window, {
   __soundGame: {
     enter(next: keyof typeof places) {
@@ -62,3 +64,5 @@ Object.assign(window, {
     musicVolume: () => musicVolume,
   },
 });
+// The games host's frame observer reports a real game's first drawn frame; see solo-sdk-game.ts.
+window.dispatchEvent(new Event('gm-frame-ready'));
