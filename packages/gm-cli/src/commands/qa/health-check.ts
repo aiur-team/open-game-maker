@@ -49,7 +49,7 @@ import {
 } from '../../qa-play-route.js';
 import { GameLinkStalled, linkPage, openGameLink, pageWatch } from '../../qa-game-link.js';
 import { tapGameStep } from '@ogm/gm-verify';
-import { checkHostMenu } from '../../qa-host-menu.js';
+import { checkHostMenu, hostMenuButton } from '../../qa-host-menu.js';
 import { healthChromiumDns } from '../../qa-health-dns.js';
 import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-control.js';
 import { healthContext } from '../../qa-phone-context.js';
@@ -668,7 +668,7 @@ export const command: GmCommand = {
             (!Number.isSafeInteger(afterRevision) || (afterRevision as number) <= (beforeRevision as number))
           )
             throw new Error('game did not acknowledge an input-driven state change');
-          await page.getByRole('button', { name: 'Menu', exact: true }).tap({ timeout: 30_000 });
+          await hostMenuButton(page).tap({ timeout: 30_000 });
           await page
             .getByRole('dialog', { name: /^(Paused|Game menu|Menu)$/u })
             .waitFor({ state: 'visible', timeout: 15_000 });

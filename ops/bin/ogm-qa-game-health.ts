@@ -18,7 +18,7 @@ import {
   reportUnavailableBuild,
   retryPendingRepairs,
 } from './game-health-report.ts';
-import { devices, HealthState, healthHolds, healthIdentity } from './game-health-state.ts';
+import { devices, failureName, HealthState, healthHolds, healthIdentity } from './game-health-state.ts';
 import { readApiEnv, ReleaseCheckHost, releaseChecksEnabled } from './release-check-host.ts';
 
 function attentionPath(): string | undefined {
@@ -404,7 +404,7 @@ async function main(): Promise<number> {
     return exit;
   } catch (error) {
     try {
-      const line = `Game health check incomplete: ${error instanceof Error ? error.name : 'Error'}`;
+      const line = `Game health check incomplete: ${failureName(error)}`;
       process.stdout.write(`${line}\n`);
       appendFileSync(attention, `${new Date().toISOString()} ${line}\n`, { mode: 0o600 });
     } catch {}

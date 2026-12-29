@@ -264,8 +264,16 @@ each message is stored and answered on the same backends when `OGM_GAME_CONVERSA
 the next start. A pointed-element comment, an ask the answer marks for the Executor, a failed answer, or any message when
 the chats are off is appended to `OGM_EXECUTOR_INBOX` (such as `<home>/.local/state/ogm/scratch/exec-attention.txt`)
 as `<UTC> chat <pos> <text> [Sent from Open Game Maker: …] [attachments: sha256:…]`; attachments are blob-store hashes.
-The Executor replies into the thread with `POST /internal/executor-thread/messages` on the private API port, header
-`x-ogm-internal: <OGM_INTERNAL_TOKEN>`, body `{"text": "…", "reply_to": <pos>}`.
+The inbox line only wakes a reader; set the variable once something follows that file. Every message handed over also
+waits in the database, with or without an inbox. Without one, the chat says that the message is saved and the answer
+comes later.
+
+On the host, `gm executor waiting` lists the waiting messages with their `<pos>`, and
+`gm executor answer <pos> "<text>"` puts the answer in the same chat (an open voice call speaks it). Keep
+`gm executor status "<text>"` current with a few plain lines on what is being worked on: the chat answers "what are you
+working on?" from that note alone and says how old it is. Until it is set for the first time, the chat says that it has
+no note. Put nothing private in it. The command calls `/internal/executor-thread` on the private API port with
+`OGM_INTERNAL_TOKEN` from `api.env`.
 
 With `OGM_EXECUTOR_INBOX` set, a player's bug report that the owner approves is appended to the same file as
 `<UTC> report <report id> game <game id> approved`, and no repair job starts. The line holds no player name or text; the

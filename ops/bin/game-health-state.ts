@@ -68,10 +68,10 @@ export async function healthIdentity(): Promise<string> {
   const apiPort = process.env.OGM_API_PORT || readEnv('api.env').OGM_API_PORT;
   if (!apiPort || !/^\d{1,5}$/u.test(apiPort) || Number(apiPort) < 1 || Number(apiPort) > 65535)
     throw new Error('API port unavailable');
-  const once = (url: string) =>
-    fetch(url, { redirect: 'error', headers: { 'cache-control': 'no-cache' }, signal: AbortSignal.timeout(10_000) });
-  // A browser run blocks this process for minutes; a pooled keep-alive socket the server closed meanwhile fails once
-  // ("other side closed"), and a second request opens a new one.
+  // A browser run blocks this process for minutes, and a kept-alive socket the server closed meanwhile fails the next
+  // request ("other side closed"). So every request opens its own.
+  const headers = { 'cache-control': 'no-cache', connection: 'close' };
+  const once = (url: string) => fetch(url, { redirect: 'error', headers, signal: AbortSignal.timeout(10_000) });
   const request = (url: string) => once(url).catch(() => once(url));
   const [app, host, api] = await Promise.all([
     request(`${origin}/ogm-build.json`),
@@ -85,6 +85,12 @@ export async function healthIdentity(): Promise<string> {
   if (games.service !== 'games-host') throw new Error('games host identity unavailable');
   if (service.service !== 'api') throw new Error('API identity unavailable');
   return validIdentity(`${web.sha} ${games.version} ${service.version}`);
+}
+
+/** An error's name, and the network's own code when a request failed: "TypeError" alone says nothing about it. */
+export function failureName(error: unknown): string {
+  const code = (error as { cause?: { code?: unknown } } | null)?.cause?.code;
+  return `${error instanceof Error ? error.name : 'Error'}${typeof code === 'string' ? ` (${code})` : ''}`;
 }
 
 function validIdentity(value: string): string {

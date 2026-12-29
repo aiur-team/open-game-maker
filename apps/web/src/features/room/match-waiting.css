@@ -1,0 +1,28 @@
+/* Whom an online match waits for (issue 3881): small, at the top edge, and never in the way of a touch. No blur: over
+   a game's canvas it breaks the picture in Linux WebKit (issue 3663). */
+.match-waiting {
+  position: absolute;
+  top: max(8px, var(--safe-t));
+  left: 50%;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 32px);
+  padding: 2px 12px 2px 2px;
+  border-radius: 999px;
+  translate: -50% 0;
+  background: color-mix(in srgb, var(--night) 78%, transparent);
+  color: var(--cream);
+  font-size: calc(14px * var(--ogm-text-scale, 1));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* The library's working dots, tighter: they sit in a pill, not in a chat. */
+.match-waiting > .ogm-glass-working {
+  flex: none;
+  padding: 8px 10px;
+}
