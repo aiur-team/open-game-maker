@@ -16,6 +16,8 @@ export function renderRedirects(appOrigin) {
     `/auth/*  ${appOrigin}/auth/:splat  302!`,
     `/api/*  ${appOrigin}/api/:splat  302!`,
     `/docs  /docs/index.html  200`,
+    // The agent page answers here itself (status 200), so a client that follows no redirect reads it too.
+    `/agent  ${appOrigin}/agent.md  200!`,
     `/:slug  ${appOrigin}/play/:slug  302`,
     '',
   ].join('\n');

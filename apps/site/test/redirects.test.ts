@@ -24,7 +24,7 @@ describe('marketing-site redirects', () => {
     const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
     const directories = readdirSync(publicDir, { withFileTypes: true }).filter((entry) => entry.isDirectory());
     for (const entry of directories) expect(isReservedGameSlug(entry.name), entry.name).toBe(true);
-    for (const page of ['docs', 'setup']) expect(isReservedGameSlug(page), page).toBe(true);
+    for (const page of ['agent', 'docs', 'setup']) expect(isReservedGameSlug(page), page).toBe(true);
   });
   it.each(['docs-prototype', 'docsprototype'])('reserves the site path and its alias: %s', (page) => {
     expect(isReservedGameSlug(page)).toBe(true);
@@ -38,6 +38,7 @@ describe('marketing-site redirects', () => {
       '/auth/*  https://app.example/auth/:splat  302!',
       '/api/*  https://app.example/api/:splat  302!',
       '/docs  /docs/index.html  200',
+      '/agent  https://app.example/agent.md  200!',
       '/:slug  https://app.example/play/:slug  302',
     ]);
   });

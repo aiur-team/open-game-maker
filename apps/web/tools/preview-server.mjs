@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL, URL } from 'node:url';
 
 import { previewRedirects } from './preview-redirects.mjs';
-import { HASHED_ASSET, sendStatic } from './preview-static.mjs';
+import { HASHED_ASSET, TYPES, sendStatic } from './preview-static.mjs';
 
 /** `from to status[!]` lines; rules whose source is a whole origin (alias 301s) never match a path, so they are dropped. */
 export function parseRedirects(text) {
@@ -69,31 +69,6 @@ export function parseHeaders(text) {
   }
   return blocks;
 }
-
-const TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json',
-  '.webmanifest': 'application/manifest+json',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-  '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2',
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
-  '.mp3': 'audio/mpeg',
-  '.ogg': 'audio/ogg',
-  '.wasm': 'application/wasm',
-  '.gz': 'application/gzip',
-  '.glb': 'model/gltf-binary',
-  '.txt': 'text/plain; charset=utf-8',
-};
 
 export const isBareHttpsOrigin = (v) => v.startsWith('https://') && URL.canParse(v) && new URL(v).origin === v;
 export function createPreviewServer({ dir, api }) {
