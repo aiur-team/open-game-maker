@@ -1,6 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
+import { appMocks } from '../src/look/parity-app-fixtures.js';
 import { LOGO_FIXTURES } from '../src/look/parity-app-logo.js';
 
 it("reaches NgLogo's sample state: the opening request waits, the creator's message gets the board word marks", () => {
@@ -35,4 +36,18 @@ it("reaches NgLogo's sample state: the opening request waits, the creator's mess
   expect(LOGO_FIXTURES['new-game-logo-typed']?.head).toBe(fixture.head);
   // Kevin, 2026-12-19 removed the fonts dialog, so no fixture opens it.
   expect(LOGO_FIXTURES['new-game-logo-fonts']).toBeUndefined();
+});
+
+it('has the requests of every screen tied to its design, and the pictures they ask for', () => {
+  const file = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
+  const { screens } = JSON.parse(readFileSync(file('apps/web/design-parity/screens.json'), 'utf8')) as {
+    screens: Record<string, { fixture: string }>;
+  };
+  for (const { fixture } of Object.values(screens)) {
+    const pictures = JSON.stringify(appMocks(fixture)).match(/\/_blob\/[0-9a-f]+/g) ?? [];
+    expect(
+      pictures.filter((path) => !existsSync(file(`docs/design/ux-canvas${path}`)) && !existsSync(file(path.slice(1)))),
+      fixture,
+    ).toEqual([]);
+  }
 });

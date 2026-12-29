@@ -110,7 +110,7 @@ it('selects the real app screen when its canvas, offline resources or visible ap
   const before = git('rev-parse', 'HEAD');
   commit({
     'prototypes/ogm-glass/NgGenre.html': 'old export',
-    'docs/design/ux-canvas/project/SignIn.dc.html': 'unregistered artboard',
+    'docs/design/ux-canvas/project/Settings.dc.html': 'unregistered artboard',
   });
   const result = await gm(['design', 'changed', before, '--app'], { cwd: root });
   expect(result.code, result.err.join('\n')).toBe(0);
