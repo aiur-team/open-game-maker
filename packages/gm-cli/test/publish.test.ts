@@ -903,6 +903,20 @@ describe('gm publish', () => {
     expect(existsSync(join(home, '.cache', 'ogm', 'publish-assets', 'blobs', 'link'))).toBe(false);
   });
 
+  /* #4760: a release helper ends a long play check, and gm with it: 46 GB of work folders stayed behind in two days. */
+  it('has deleted its work folder, stage and archive before the play check starts', async () => {
+    const home = hostHome();
+    const seen = join(home, 'left-during-play-check');
+    const play = join(bin, 'list-publish-folder');
+    writeFileSync(play, `#!/bin/sh\nls -A "${home}/.local/state/ogm/publish" > "${seen}"\n`, { mode: 0o755 });
+    uploadAnswer = { status: 201, body: '{"state":"done","jobId":"j_clean","buildId":"build_clean"}' };
+
+    const run = await publish(['blobs', '--sha', staleSha, '--api', api], { home, env: { OGM_QA_GAME_PLAY: play } });
+
+    expect(run.code).toBe(0);
+    expect(readFileSync(seen, 'utf8')).toBe('');
+  });
+
   /* #1281: the published review card plays the slice the merged PR reviewed, so its scenario rides on the build. */
   it('does not create a prototype review when all merged work is changed per notes', async () => {
     git(origin, 'switch', '-q', 'main');
