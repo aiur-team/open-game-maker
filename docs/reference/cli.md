@@ -572,8 +572,8 @@ open issue labelled `source:app` and `agent:todo`, allowing `agent:queued` along
 other `agent:` state, `hold`, `hold:*` or `pc:*` label. Issues are listed oldest first within each repository. The
 `--ready-only` mode lists these issues without reading comments and ignores any `--state` argument. With
 `--state <file>` alone, it also prints
-`<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
-it has not delivered. Only an owner's, member's or collaborator's comment counts. The `--state` file remembers delivered message keys; messages posted before a launch ride with
+`<kind> <issue> --resume --note '<text>'` when a ticket a worker already took, whoever filed it, has
+`<!-- ogm-msg:<key> -->` comments it has not delivered: an answer to an in-app review card is one. Only an owner's, member's or collaborator's comment counts. The `--state` file remembers delivered message keys; messages posted before a launch ride with
 it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
 The comment and the note carry only the message keys: the creator's words stay in the API. `gm work messages` prints
 them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.

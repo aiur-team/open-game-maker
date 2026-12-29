@@ -24,6 +24,7 @@ const studioLoops = [
   'builder/intake/file-job',
   'api/jobs/work-poller',
   'api/jobs/work-dispatch', // review verdicts
+  'api/jobs/work-dispatch', // dismissed review cards
   'api/game-drafts/cleanup',
   'api/jobs/scheduler',
   'api/jobs/planner-terminals',
