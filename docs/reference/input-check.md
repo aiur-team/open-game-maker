@@ -10,8 +10,8 @@ the game's own page:
 | `touch-tablet-*`, `touch-phone-*` (1180x820 and 390x844, WebKit and Chromium) | A tap on the game's own start button starts it. A declared control set is on the screen in full. One of its controls changes the game. Where the game asks for text, a tap opens the keyboard.                                                                                                                                                                                                      |
 | `mouse`                                                                       | A click on the game's own start button starts it. The on-screen controls, which the app shows to a mouse after a press in the picture, are there in full, and one of them, held with the mouse, changes the game. A game that plays with the mouse itself (`"inputs": { "mouse": "game" }` or a pointer set) shows none to it: there the mouse, held in the game's picture, has to change the game. |
 | `keyboard`                                                                    | Keys alone start it and change the game.                                                                                                                                                                                                                                                                                                                                                            |
-| `controller` | A controller, read by the app and by the game's frame as Chrome shows it to both, starts it and changes the game. |
-| `controller-top` | The same, with the controller shown to the app only, as a browser that hides it from frames does. A game must not lose the app's copy of a press. |
+| `controller`                                                                  | A controller, read by the app and by the game's frame as Chrome shows it to both, starts it and changes the game.                                                                                                                                                                                                                                                                                   |
+| `controller-top`                                                              | The same, with the controller shown to the app only, as a browser that hides it from frames does. A game must not lose the app's copy of a press.                                                                                                                                                                                                                                                   |
 
 ```bash
 gm qa inputs <built game dir>                      # all of them, 5 to 15 minutes
@@ -26,9 +26,11 @@ row, each time more than the most that eight waits of the same length changed.
 
 A game may show the controls of play on its own pause menu too. So a button that changes much of the picture (3% or more)
 is pressed again: when that brings the old picture back, does nothing more, or the game stands still behind it, the
-button opened a screen and proves nothing, and the reason names it (`"look (KeyP)" only opened a screen`). In rounds of a
-few seconds the last proof has to come from a round in which nothing else was pressed. A menu smaller than 3% of the
-picture is not told from play: name another control set for it.
+button opened a screen and proves nothing, and the reason names it (`"look (KeyP)" only opened a screen`). The game's own
+prompt for that button ("A: NEXT") is play: the next press turns its page or lets the game go on, and one more does not
+just bring it back. A button named for help never counts that way, however many pages its screen has.
+In rounds of a few seconds the last proof has to come from a round in which nothing else was pressed. A menu smaller than
+3% of the picture is not told from play: name another control set for it.
 
 A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing. Time
 in which nothing can be pressed, while a round ends and the next one starts, comes on top, up to five minutes more.

@@ -110,6 +110,8 @@ export const SCREEN_SHARE = 0.03;
 /** So few cells change in a picture that stands still. */
 const STILL_CELLS = 8;
 
+const moved = (grids: readonly Grid[]): number => changedCells(grids.slice(0, 1), grids.slice(-1));
+
 /**
  * What two presses of the same button say about it, with the picture before them and after each. `closed`: the second
  * press brought the old picture back, so the first had opened a screen over the game. `froze`: the game stood still as
@@ -123,7 +125,27 @@ export function secondPress(
 ): 'play' | 'closed' | 'froze' | 'same' {
   const half = changedCells(idle, first) / 2;
   if (changedCells(idle, second) < half) return 'closed';
-  const moved = (grids: readonly Grid[]) => changedCells(grids.slice(0, 1), grids.slice(-1));
   if (first.length > 1 && moved(idle) >= SCREEN_SHARE * idle[0]!.length && moved(first) < STILL_CELLS) return 'froze';
   return changedCells(first, second) < half ? 'same' : 'play';
 }
+
+/**
+ * How much a second press changed, although `secondPress` took the first for one that opened a screen: a prompt such as
+ * "A: NEXT" answers with another page or lets play go on, where a list of controls stands still or closes. 0 when it did
+ * nothing a list would not do. The caller compares it with a wait of the same length.
+ */
+export function promptAnswer(
+  what: ReturnType<typeof secondPress>,
+  idle: readonly Grid[],
+  first: readonly Grid[],
+  second: readonly Grid[],
+): number {
+  if (what !== 'closed') return changedCells(first, second);
+  /* The old picture is back but for a mark, as after a blow. In a picture that lives, the mark may be anything. */
+  return moved(idle) < STILL_CELLS ? changedCells(idle, second) : 0;
+}
+
+/** Whether one more press brought the screen back that the first press had opened: a button that only opens and closes it. */
+export const screenBack = (first: readonly Grid[], second: readonly Grid[], third: readonly Grid[]): boolean =>
+  /* Where the game went on by itself in between, the screen lies over another picture, and stands still again. */
+  moved(second) >= STILL_CELLS ? moved(third) < STILL_CELLS : changedCells(first, third) < STILL_CELLS;

@@ -34,6 +34,8 @@ const playable = INPUT_CASES.filter(({ browser }) => browser === 'chromium' || h
  * - `letters`: Confirm asks for a name in the app's own text box, and nothing else answers in play.
  * - `paused`: a key opens the game's pause menu, whose highlight moves, and nothing else answers in play.
  * - `paused-play`: the same, but the game shows the controls of play on its pause menu too.
+ * - `prompt`: a turn-based game: Confirm opens "A: NEXT  B: SKIP", turns its pages and goes on. Nothing else answers.
+ * - `prompt-deaf`: the same, but the prompt never answers a press. `list`: Confirm opens and closes a list of controls.
  * - `mortal`: the hero dies `ROUND_MS` after the start and the title is back. `mortal-deaf` also ignores its controls.
  * - `resumes`: the round ends after `ROUND_MS` on a screen with another button, and it saves while it is played, so a
  *   reload brings it back in play. `resumes-over` saves at the end, so a reload brings it back on that screen.
@@ -53,6 +55,9 @@ type Fault =
   | 'letters'
   | 'paused'
   | 'paused-play'
+  | 'prompt'
+  | 'prompt-deaf'
+  | 'list'
   | 'mortal'
   | 'mortal-deaf'
   | 'lost'
@@ -65,7 +70,30 @@ type Fault =
  */
 const ROUND_MS = 8_000;
 /** In play these ignore every control but the one their name tells of. */
-const DEAF: Fault[] = ['trap', 'letters', 'paused', 'paused-play', 'mortal-deaf'];
+const DEAF: Fault[] = ['trap', 'letters', 'paused', 'paused-play', 'prompt', 'prompt-deaf', 'list', 'mortal-deaf'];
+/** The pages Confirm goes through, one a press, before play goes on. */
+const PAGES: Partial<Record<NonNullable<Fault>, string[]>> = {
+  prompt: ['A WOLF BLOCKS THE WAY', 'IT HAS NOT SEEN YOU'].map((line) => `${line}|A: NEXT  B: SKIP`),
+  'prompt-deaf': ['A WOLF BLOCKS THE WAY|A: FIGHT'],
+  list: ['CONTROLS|STICK: WALK|A: USE|B: BACK|X: BAG|Y: MAP'],
+};
+/** Its own prompt or list, drawn on the canvas in words. */
+const pagesScript = (fault: Fault) => `
+const pages = ${JSON.stringify((fault && PAGES[fault]) ?? [])};
+let shown = -1;
+const turn = () => {
+  if (shown < 0 || ${fault !== 'prompt-deaf'}) shown = shown + 1 < pages.length ? shown + 1 : -1;
+  draw();
+};
+const drawPage = () => {
+  if (shown < 0) return;
+  context.fillStyle = '#101830';
+  context.fillRect(innerWidth * 0.1, innerHeight * 0.1, innerWidth * 0.8, innerHeight * 0.5);
+  context.fillStyle = '#fff';
+  context.font = '24px sans-serif';
+  pages[shown].split('|').forEach((line, row) =>
+    context.fillText(line, innerWidth * 0.15, innerHeight * 0.1 + 40 * (row + 1), innerWidth * 0.7));
+};`;
 const script = (fault: Fault) => `
 const ROUND_MS = ${ROUND_MS};
 const root = document.getElementById('canvas');
@@ -74,8 +102,7 @@ const canvas = root.appendChild(document.createElement('canvas'));
 const context = canvas.getContext('2d');
 let playing = false;
 let mouse = { x: 0, y: 0 };
-let clicked = false;
-let paused = false;
+let [clicked, paused] = [false, false];${pagesScript(fault)}
 addEventListener('pointermove', ({ clientX: x, clientY: y }) => { mouse = { x, y }; if (${fault === 'own-deaf'}) draw(); });
 addEventListener('pointerdown', ({ pointerType }) => {
   clicked ||= pointerType === 'mouse';
@@ -96,6 +123,7 @@ const draw = () => {
   if (playing) context.fillRect(innerWidth * 0.2 + hero, innerHeight * 0.4, 60, 60);
   else if (over) context.fillRect(innerWidth * 0.6, 0, innerWidth * 0.3, 60);
   else context.fillRect(x, y, width, height);
+  drawPage();
   if (${fault === 'own-deaf'}) context.fillRect(mouse.x - 40, mouse.y - 40, 80, 80);
 };
 const controls = (layout) => send('host.controls', { layout });
@@ -158,6 +186,7 @@ setInterval(() => {
     else if (${fault === 'trap'} && playing && actions.confirm === true) controls('none');
     else if (${fault === 'letters'} && playing && actions.confirm === true && !confirmed)
       send('host.textEntry.open', { kind: 'name', maxLength: 8 });
+    else if (pages.length && playing && actions.confirm === true && !confirmed) turn();
     else if (${!DEAF.includes(fault)} && playing && pushed && !held && !(${fault === 'thumbs'} && clicked)) walk();
     if ('move' in actions) held = pushed;
     if ('confirm' in actions) confirmed = actions.confirm === true;
@@ -256,6 +285,11 @@ it.each<[Fault, string, InputResult['verdict'], string]>([
   ['letters', 'controller', 'fail', 'presses changed nothing'],
   ['paused', 'keyboard', 'fail', 'presses changed nothing'],
   ['paused-play', 'keyboard', 'fail', '"look (KeyP)" only opened a screen'],
+  ['prompt', 'touch-phone-chromium', 'pass', 'confirm changed the game'],
+  ['prompt', 'mouse', 'pass', 'confirm changed the game'],
+  ['prompt', 'controller-top', 'pass', 'south changed the game'],
+  ['prompt-deaf', 'mouse', 'fail', '"confirm" only opened a screen'],
+  ['list', 'mouse', 'fail', '"confirm" only opened a screen'],
   ['mortal', 'touch-tablet-chromium', 'pass', 'changed the game'],
   ['mortal-deaf', 'keyboard', 'fail', 'presses changed nothing'],
   ['mortal-deaf', 'touch-tablet-chromium', 'fail', 'presses changed nothing'],
