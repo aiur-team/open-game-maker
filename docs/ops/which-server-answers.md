@@ -49,6 +49,7 @@ there. A visitor or a player gets the same answer either way, and nothing of the
 | **Chat** about a game: in the editor, while playing, on a finished task | `GET`, `POST /api/v1/games/:id/conversation/messages`, `POST …/conversation/uploads` | `game-conversation` |
 | Chat of a running task | `/api/v1/jobs`, `/jobs/:job`, its `/chat…`, `/message`, `/cancel`, `/pause`, `/resume` | `jobs`, `build-chat` |
 | Conversation of a ticket | `/api/v1/games/:id/tickets/:n/{conversation,detail,workflow,timeline,model,stills}`, `/core/tickets/:n/{conversation,state}` | `worker-progress`, `ticket-workflow`, `commands` |
+| Work on a ticket from outside, with `gm` | `/api/v1/games/:id/tickets/:n/{labels,claim,progress,finish,reviews…}` | `agent-work` |
 | Chat with the executor | `/api/v1/me/executor/thread`, `…/messages`, `…/uploads` | `executor-thread` |
 | **Voice:** speak a message, live call | `POST /api/v1/voice/dictation-token`, `/voice/token`, `/voice/client-error`; then a socket to the address the token names (`/ws/voice`) | `voice`, voice host |
 | **New Game:** talk the idea through | `/api/v1/game-drafts…` | `game-drafts` |

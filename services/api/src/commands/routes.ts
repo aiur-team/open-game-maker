@@ -14,7 +14,7 @@ import { authorizedCreatorReviewGame, authorizedReviewGame } from '../games/auth
 import { isReviewAdmin } from '../games/review-admin.js';
 import { reviewDecisionFields, reviewMessage, reviewProblem } from '../reviews/review-answer.js';
 import { tryRecordReview } from '../reviews/store.js';
-import { answerReportApproval, isReportDecision } from '../reports/approval.js';
+import { answerKept, dismissKept } from './kept.js';
 import { toGameCommand } from './aiur.js';
 import { currentRung, deliverQueuedAdvance, queueAdvance } from './advance.js';
 import { queueReviewDelivery, deliverReview, deliverVerifiedReview, type ReviewDelivery } from './review-delivery.js';
@@ -61,6 +61,8 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     const origin = gameInboxSource(deps.db, game.id);
     const { version } = await parseBody(c, z.object({ version: z.number().int().positive() }));
+    const kept = dismissKept(c, game, c.req.param('decisionId'), version);
+    if (kept) return kept;
     const command = await findGameCommand(deps, game, c.req.param('decisionId'));
     if (!command) throw new HttpError(404, 'command_not_found');
     if (command.version !== version) throw new HttpError(409, 'command_changed');
@@ -177,10 +179,8 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     const body = await parseBody(c, AnswerCommandBody);
     const decisionId = c.req.param('decisionId');
-    if (isReportDecision(decisionId)) {
-      const { userId } = requirePrincipal(c, ['user']);
-      return c.json(await answerReportApproval(deps, game, userId, decisionId, body));
-    }
+    const kept = await answerKept(c, game, decisionId, body);
+    if (kept) return kept;
     // A game with no daemon row has no aiur instance to answer to; that is a conflict, not a server error.
     const client = await deps.aiurClientForGame(game.id).catch((error: unknown) => {
       if (error instanceof HttpError) throw new HttpError(409, aiurOff(deps) ? 'aiur_off' : 'daemon_not_found');
