@@ -8,7 +8,7 @@ import { loadEnv } from '@ogm/config';
 import { AgreedScope, type AssetsLock } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { HttpError } from '../app/errors.js';
-import { requireOriginalForAgent, requirePrincipal } from '../app/principal.js';
+import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { thumbnailUrl } from '../catalog/routes.js';
 import { getChatRow, listCommands } from '../build-chat/store.js';
@@ -16,7 +16,7 @@ import { authorizedGame } from '../games/authorize.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { listEditorPreviews } from '../previews/store.js';
 import { atStoredCommit, noSuchCommit } from '../releases/repository-commit.js';
-import { readGameLock, readSceneryFile, readScenerySource } from './source.js';
+import { readGameLock, readSceneryFile, readScenerySource, requireLockedOriginal } from './source.js';
 import { scopePaletteItems } from './scope-palette.js';
 import { selectStageMedia } from './stage.js';
 import { latestSceneryEdit } from './edit-time.js';
@@ -280,7 +280,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       }
       if (!entry || entry.sha256 !== c.req.param('hash') || !path)
         throw new HttpError(404, 'scenery_asset_unavailable');
-      requireOriginalForAgent(c, entry.rights.redistribution);
+      await requireLockedOriginal(c, assetsRoot, entry, path);
       try {
         const bytes = await readSceneryFile({
           root: bundle.root,

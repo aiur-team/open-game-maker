@@ -68,7 +68,7 @@ gates the current sheet. A missing declaration is unchecked, never a profile pas
 Posting a round for the creator (`gm review post`, playable rounds, the prototype review) is `gm-design-review`;
 the gates in `verification-gates.md` still run before shipping.
 Use phone-safe H.264 for MP4s: `-profile:v main -level:v 4.1 -r <fps>`.
-For a black, flat or incorrect model, read `vendor/gamedev/threejs-materials-lighting/SKILL.md`.
+For a black, flat or incorrect model, read `gm-three/references/materials-lighting.md`.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).

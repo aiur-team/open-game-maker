@@ -107,8 +107,8 @@ is unchecked. Never claim every device.
 ## Reference
 
 Open `.claude/skills/vendor/gamedev/game-ui-ux/SKILL.md` for anchors, focus order, and the screen stack, and
-`.claude/skills/vendor/phaser/scale-and-responsive/SKILL.md` or
-`.claude/skills/vendor/phaser/text-and-bitmaptext/SKILL.md` only for engine details. The host contract wins when a
+`.claude/skills/gm-phaser/references/scale-and-responsive.md` or
+`.claude/skills/gm-phaser/references/text-and-bitmaptext.md` only for engine details. The host contract wins when a
 vendor reference suggests owning pause, settings, or device safe areas; the HUD model wins over its event-driven HUD.
 
 For layouts and typography, open `.claude/skills/vendor/frontend-design/frontend-design/SKILL.md`.

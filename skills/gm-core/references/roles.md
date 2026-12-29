@@ -6,7 +6,7 @@ area groups roles, a role names its skills. A role on its own stands for its are
 **A ticket needs an area (`area:<name>`); a role (`role:<name>`) is the writer's hint. The implementer decides: first,
 and again when the problem turns out to be another one, compare the hint with the problem, then take, add or drop
 roles.** `gm skills role <name>` prints a role's skills to load, `gm skills role area:<name>` an area's roles, and
-`gm skills search <words>` finds both.
+`gm skills search <words>` finds both, and the design concepts and game mechanics that go with them.
 
 The pull request says it in one line of this form, with labels separated by commas or `none`:
 `Roles: used <roles>; added <roles>; dropped <roles>`. Used is what the work took, added is what of that the ticket did
@@ -116,29 +116,28 @@ Skills stay general. What one game, pack or tool has taught us is in its context
 `docs/<slug>/CONTEXT.md`, `docs/packs/<pack>.md`; core `docs/tools/<tool>.md`), named on the ticket's `Context:` line
 and read before work (gm-core, Context docs). The set skill is only the adapter route; its pack doc holds the learnings.
 
-## Recommended vendored skills
+## Recommended manuals and vendored skills
 
-A role's recommended skills are loaded on demand: open one when the step it names comes up. They never replace the
-role's mandatory skills, which are inlined at the start. Paths are relative to `.claude/skills/`; each vendored skill is
-also installed flat under its own name (`.claude/skills/threejs-lighting/`), so a skill index lists it.
+A role's recommended pages are loaded on demand: open one when the step it names comes up. They never replace the
+role's mandatory skills, which are inlined at the start. Paths are relative to `.claude/skills/`.
 
-Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev` rows suit both.
+Three.js games load the `gm-three` rows, Phaser games the `gm-phaser` rows; `gamedev` rows suit both.
 
 ### role:3d
 
 | Skill | Load when |
 |---|---|
-| `vendor/threejs/threejs-lighting/SKILL.md` | adding or tuning lights, shadows, or environment lighting |
-| `vendor/threejs/threejs-materials/SKILL.md` | choosing or tuning a material |
-| `vendor/threejs/threejs-textures/SKILL.md` | colour spaces, UVs, or texture memory |
-| `vendor/threejs/threejs-postprocessing/SKILL.md` | bloom, ambient occlusion, or another screen effect |
-| `vendor/threejs/threejs-performance/SKILL.md` | draw calls, instancing, LOD, or a frame budget |
-| `vendor/gamedev/threejs-scene-setup/SKILL.md` | the renderer, scene, resize, or render loop |
-| `vendor/gamedev/threejs-materials-lighting/SKILL.md` | a model that looks black, flat, or wrong |
+| `gm-three/references/lighting.md` | adding or tuning lights, shadows, or environment lighting |
+| `gm-three/references/materials.md` | choosing or tuning a material |
+| `gm-three/references/textures.md` | colour spaces, UVs, or texture memory |
+| `gm-three/references/postprocessing.md` | bloom, ambient occlusion, or another screen effect |
+| `gm-three/references/performance.md` | draw calls, instancing, LOD, or a frame budget |
+| `gm-three/references/scene-setup.md` | the renderer, scene, resize, or render loop |
+| `gm-three/references/materials-lighting.md` | a model that looks black, flat, or wrong |
 | `vendor/gamedev/camera-systems/SKILL.md` | a follow, orbit, or framing camera |
-| `vendor/threejs/threejs-animation/SKILL.md` | the mixer, crossfades, or `SkeletonUtils.clone` |
-| `vendor/threejs/threejs-loaders/SKILL.md` | loading GLB, textures, or Draco/Meshopt data |
-| `vendor/gamedev/threejs-gltf-loading/SKILL.md` | a GLB that loads wrong (scale, axes, skins) |
+| `gm-three/references/animation.md` | the mixer, crossfades, or `SkeletonUtils.clone` |
+| `gm-three/references/loaders.md` | loading GLB, textures, or Draco/Meshopt data |
+| `gm-three/references/gltf-loading.md` | a GLB that loads wrong (scale, axes, skins) |
 
 `gm-dream-loop` matches a whole render to approved concept art; open it for look milestones.
 
@@ -147,10 +146,10 @@ Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev
 | Skill | Load when |
 |---|---|
 | `vendor/gamedev/game-ui-ux/SKILL.md` | HUD, menus, anchors, safe areas, or focus order |
-| `vendor/threejs/threejs-postprocessing/SKILL.md` | a screen effect in a three.js game |
-| `vendor/phaser/scale-and-responsive/SKILL.md` | scaling and aspect in a Phaser game |
-| `vendor/phaser/text-and-bitmaptext/SKILL.md` | readable text in a Phaser game |
-| `vendor/phaser/filters-and-postfx/SKILL.md` | a screen effect in a Phaser game |
+| `gm-three/references/postprocessing.md` | a screen effect in a three.js game |
+| `gm-phaser/references/scale-and-responsive.md` | scaling and aspect in a Phaser game |
+| `gm-phaser/references/text-and-bitmaptext.md` | readable text in a Phaser game |
+| `gm-phaser/references/filters-and-postfx.md` | a screen effect in a Phaser game |
 | `vendor/frontend-design/frontend-design/SKILL.md` | layout and type of menus, HUD and app screens; the approved targets and the app's prototype palette tokens win |
 | `vendor/sprite-forge/generate2dsprite/SKILL.md` | a 2D sprite no pack has (images through the broker: gm-asset-variants, Generation) |
 | `vendor/video-to-game/references/study-the-video.md` | the creator's clip is the look to match, or a build is compared with it |
@@ -161,10 +160,10 @@ Three.js games load the `threejs` rows, Phaser games the `phaser` rows; `gamedev
 |---|---|
 | `vendor/gamedev/game-feel/SKILL.md` | trauma math or easing behind gm-game-feel's numbers |
 | `vendor/gamedev/input-systems/SKILL.md` | actions, buffering, coyote time, rebinding, or touch |
-| `vendor/phaser/input-keyboard-mouse-touch/SKILL.md` | pointer, keyboard, or touch input in a Phaser game |
-| `vendor/phaser/physics-arcade/SKILL.md` | movement and collision in a Phaser game |
-| `vendor/phaser/tweens/SKILL.md` | eased motion in a Phaser game |
-| `vendor/phaser/cameras/SKILL.md` | follow, shake, or zoom in a Phaser game |
+| `gm-phaser/references/input-keyboard-mouse-touch.md` | pointer, keyboard, or touch input in a Phaser game |
+| `gm-phaser/references/physics-arcade.md` | movement and collision in a Phaser game |
+| `gm-phaser/references/tweens.md` | eased motion in a Phaser game |
+| `gm-phaser/references/cameras.md` | follow, shake, or zoom in a Phaser game |
 
 A camera, easing or "built, but feels wrong" note: gm-game-feel's
 [camera and motion](../../gm-game-feel/references/camera-and-motion.md).
@@ -178,9 +177,9 @@ ticket touches attacks and enemies, pacing and rewards, or frame rate.
 |---|---|
 | `vendor/gamedev/game-feel/SKILL.md` | trauma math or easing curves behind gm-game-feel's tiers |
 | `vendor/gamedev/physics-tuning/SKILL.md` | a fixed step, tunnelling, or continuous collision |
-| `vendor/phaser/tweens/SKILL.md` | eased motion in a Phaser game |
-| `vendor/phaser/cameras/SKILL.md` | shake or camera push in a Phaser game |
-| `vendor/phaser/physics-arcade/SKILL.md` | hitboxes and knockback in a Phaser game |
+| `gm-phaser/references/tweens.md` | eased motion in a Phaser game |
+| `gm-phaser/references/cameras.md` | shake or camera push in a Phaser game |
+| `gm-phaser/references/physics-arcade.md` | hitboxes and knockback in a Phaser game |
 
 ### role:qa
 
@@ -213,19 +212,19 @@ ticket touches attacks and enemies, pacing and rewards, or frame rate.
 | `vendor/gamedev/game-ui-ux/SKILL.md` | HUD anchors, safe areas, focus order, or the screen stack |
 | `vendor/gamedev/input-systems/SKILL.md` | rebinding or buffering |
 | `vendor/frontend-design/frontend-design/SKILL.md` | type and layout of menus and HUD; the approved targets win |
-| `vendor/phaser/scale-and-responsive/SKILL.md` | scaling and aspect in a Phaser game |
-| `vendor/phaser/text-and-bitmaptext/SKILL.md` | readable text in a Phaser game |
-| `vendor/phaser/input-keyboard-mouse-touch/SKILL.md` | pointer, keyboard, or touch input in a Phaser game |
+| `gm-phaser/references/scale-and-responsive.md` | scaling and aspect in a Phaser game |
+| `gm-phaser/references/text-and-bitmaptext.md` | readable text in a Phaser game |
+| `gm-phaser/references/input-keyboard-mouse-touch.md` | pointer, keyboard, or touch input in a Phaser game |
 
 ### role:vfx
 
 | Skill | Load when |
 |---|---|
-| `vendor/threejs/threejs-performance/SKILL.md` | draw calls, instancing, or a frame budget |
-| `vendor/threejs/threejs-postprocessing/SKILL.md` | bloom or another screen effect in a three.js game |
-| `vendor/threejs/threejs-shaders/SKILL.md` | a custom shader |
-| `vendor/phaser/particles/SKILL.md` | emitters in a Phaser game (cap with `maxAliveParticles`) |
-| `vendor/phaser/filters-and-postfx/SKILL.md` | a screen effect in a Phaser game |
+| `gm-three/references/performance.md` | draw calls, instancing, or a frame budget |
+| `gm-three/references/postprocessing.md` | bloom or another screen effect in a three.js game |
+| `gm-three/references/shaders.md` | a custom shader |
+| `gm-phaser/references/particles.md` | emitters in a Phaser game (cap with `maxAliveParticles`) |
+| `gm-phaser/references/filters-and-postfx.md` | a screen effect in a Phaser game |
 | `vendor/gamedev/physics-tuning/SKILL.md` | the fixed step behind render interpolation |
 
 ### role:setting
@@ -234,7 +233,7 @@ ticket touches attacks and enemies, pacing and rewards, or frame rate.
 |---|---|
 | `vendor/gamedev/level-design/SKILL.md` | blockout, gating, or encounter spaces |
 | `vendor/gamedev/procedural-gen/SKILL.md` | scattered or generated dressing |
-| `vendor/phaser/tilemaps/SKILL.md` | a tile-based level in a Phaser game |
+| `gm-phaser/references/tilemaps.md` | a tile-based level in a Phaser game |
 
 Open `gm-hd2d` when the game uses `@gm/sdk/hd2d`, and `gm-design-implement` (`references/scene-clone.md`) for the build round of an approved scene mock.
 
@@ -243,7 +242,7 @@ Open `gm-hd2d` when the game uses `@gm/sdk/hd2d`, and `gm-design-implement` (`re
 | Skill | Load when |
 |---|---|
 | `vendor/gamedev/audio-design/SKILL.md` | buses, ducking, adaptive music, or SFX variation |
-| `vendor/phaser/audio-and-sound/SKILL.md` | playing sound in a Phaser game |
+| `gm-phaser/references/audio-and-sound.md` | playing sound in a Phaser game |
 
 Open `gm-game-feel` for the timing a hit, combo or pickup sound lines up with, and `gm-trailer` for a review clip with
 game audio.
@@ -255,7 +254,7 @@ game audio.
 | `vendor/gamedev-craft/gamedev-craft-vertical-slice/SKILL.md` | scoping a first playable or public demo |
 | `vendor/gamedev/prototype-fast/SKILL.md` | a timeboxed slice that answers one question |
 | `vendor/gamedev/level-design/SKILL.md` | blockout, pacing, gating, or encounters |
-| `vendor/phaser/tilemaps/SKILL.md` | a tile-based level in a Phaser game |
+| `gm-phaser/references/tilemaps.md` | a tile-based level in a Phaser game |
 | `vendor/video-to-game/references/study-the-video.md` | the creator's clip is the look to match |
 
 ### role:assets

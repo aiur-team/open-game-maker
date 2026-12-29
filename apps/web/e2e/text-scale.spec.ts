@@ -32,6 +32,8 @@ function wrappedButtons(page: Page) {
       )
       .filter((el) => {
         if (el.scrollWidth > el.clientWidth + 1) return true;
+        // A row of a card list grows with its text, like the linked rows beside it; a pill does not.
+        if (el.matches('.settings-row')) return false;
         return [...el.childNodes, ...el.querySelectorAll('span')].some((node) => {
           const range = document.createRange();
           range.selectNodeContents(node);

@@ -21,7 +21,7 @@ it('names only skills and commands that exist', async () => {
 
   const commands = await loadCommands(COMMANDS_DIR);
   const named = [...page.matchAll(/(?:`|^)gm ([a-z]+(?: [a-z]+)?)/gmu)].map((match) => match[1]!);
-  expect(named).toContain('skills show');
+  for (const name of ['skills show', 'skills route', 'skills role', 'skills search']) expect(named).toContain(name);
   for (const name of named)
     expect(commands.has(name) || commands.has(name.split(' ')[0]!) || name === 'help', `gm ${name}`).toBe(true);
 });

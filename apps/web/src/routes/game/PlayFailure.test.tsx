@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../../lib/api/client';
 import { PlayFailure } from './PlayFailure';
 
 afterEach(cleanup);
@@ -33,4 +34,10 @@ it('keeps the plain dark page for a game the app knows nothing about', () => {
   expect(container.querySelector('.game-loading-cover')).toBeNull();
   expect(screen.getByRole('alert')).toHaveTextContent(/^The game could not load\.Try again$/u);
   expect(screen.getByRole('alert')).not.toHaveAttribute('data-ogm-theme');
+});
+
+it('says that editing is away when the makers’ server did not answer', () => {
+  const away = new ApiError(503, { error: 'studio_unavailable' });
+  render(<PlayFailure game={{ title: '' }} editError={away} onRetry={vi.fn()} />);
+  expect(screen.getByRole('alert')).toHaveTextContent(/^Editing isn’t available right now\.Try again$/u);
 });

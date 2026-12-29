@@ -22,6 +22,13 @@ export const OGM_AUTH_ENV_NAMES: readonly EnvName[] = [
     prod: true,
     doc: 'shared API and games-host key for authenticated asset requests',
   },
+  {
+    name: 'OGM_AGENT_TOKEN',
+    unit: 'gm',
+    // Not a `secret`: ogm-env-init makes up a value for those, and any value here stands in for the computer's sign-in.
+    kind: 'string',
+    doc: 'the sign-in of a cloud agent, from gm login --for-cloud; goes with OGM_APP_ORIGIN (optional)',
+  },
   { name: 'OGM_ASSET_WATCH_TOKEN', unit: 'api', kind: 'secret', doc: 'scoped asset watcher credential' },
   { name: 'OGM_JOB_TOKEN_SECRET', unit: 'api', kind: 'secret', prod: true, doc: 'HMAC key for gmj1 job tokens' },
   {

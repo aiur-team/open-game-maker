@@ -6,7 +6,8 @@ import { isAssetOriginRequest } from '../artifacts/asset-token.js';
 import type { ApiBindings } from './types.js';
 
 const allowMethods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
-const allowHeaders = [
+/** Every header the app sends; prod passes these on to the studio too (studio-pass.ts). */
+export const allowHeaders = [
   'accept',
   'authorization',
   'content-encoding',

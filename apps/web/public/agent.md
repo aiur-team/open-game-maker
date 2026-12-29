@@ -37,8 +37,26 @@ replace what it shows.
 
 ## Sign in
 
-There is no sign-in yet, and you need none to read the skills or to build and play a game on this machine. Never ask the
-person for a password, a key or a token.
+You need none to read the skills or to build and play a game on this machine. For what the app does, sign in once on each
+computer; every agent and subagent there then shares it:
+
+```sh
+gm login --app <the app>   # prints a link and a code, and returns
+gm login --wait            # after you showed both to the person: waits until they approved
+gm whoami                  # whom you act for, and their games
+```
+
+The app is the address you read this page from; if that was GitHub, ask the person for the address of theirs.
+You then have exactly the rights of that person. The sign-in renews itself with use and ends after 30 days without; when
+it ended, `gm` says so and names the command that helps. `gm logout` ends it for every agent on the computer. If the app
+does not let agents sign in yet, go on without. Never ask the person for a password, a key or a token.
+
+**In a cloud service** each machine is new, so the person stores the sign-in there. On a computer with `gm`, run
+`gm login --for-cloud`, then `gm login --for-cloud --wait`. It shows a token once: the person puts `OGM_AGENT_TOKEN` (a
+secret) and `OGM_APP_ORIGIN` in the settings of the service. Best they run the second command themselves, so that the token
+is in no chat. Never write it into a file, a commit or a log. The service must allow connections to the address of the
+app, which the command names too, and for the install to `github.com`, `release-assets.githubusercontent.com` and `registry.npmjs.org`. The person
+sees and ends every sign-in in the app, in Settings > Agents.
 
 ## Make a new game
 
@@ -48,10 +66,19 @@ person for a password, a key or a token.
 3. Turn the result into small steps that each leave something to play: `gm-build-order`. Make the core loop playable
    first, in plain shapes.
 4. For each step open the skill that owns the subject, build it, play it, and show the person.
-5. If you use subagents, give each one the skill for its part, by name.
+5. If you use subagents, give each one the role for its part and the skills of that role.
 
-`gm skills show <name>` prints a skill and `gm skills search <words>` finds one. When a skill speaks of the Executor, a
-workpad, tickets or the host, it means our studio's own set-up: do the work itself and skip that step.
+Every job has a role, and a role names the skills to read. Find yours before you start:
+
+```sh
+gm skills route "sound effects on menu taps"   # the roles that fit an ask
+gm skills role audio                           # the skills of a role, with the file of each
+gm skills search touch controls                # roles and skills by word
+gm skills show gm-audio                        # one skill
+```
+
+When a skill speaks of the Executor, a workpad, tickets or the host, it means our studio's own set-up: do the work
+itself and skip that step.
 
 To change a game that exists, start from `gm-editor` instead of step 2.
 

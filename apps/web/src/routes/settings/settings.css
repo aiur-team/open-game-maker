@@ -234,6 +234,9 @@
 .settings-device-confirm > h2 {
   padding: 0;
 }
+.settings-device-confirm > p {
+  overflow-wrap: anywhere;
+}
 .settings-device-actions {
   display: flex;
   flex-wrap: wrap;

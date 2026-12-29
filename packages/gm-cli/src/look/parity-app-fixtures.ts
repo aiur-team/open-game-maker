@@ -1,4 +1,5 @@
 import { openTaskMessages } from '../qa-review-checks.js';
+import { EDITOR_FIXTURES } from './parity-app-editor.js';
 import { EVERYDAY_FIXTURES } from './parity-app-everyday.js';
 import { LOGO_FIXTURES, type AppFixture } from './parity-app-logo.js';
 import { NEW_GAME_FIXTURES } from './parity-app-new-game.js';
@@ -14,6 +15,7 @@ type Page = Awaited<ReturnType<Browser['newPage']>>;
 const FIXTURES: Record<string, AppFixture> = {
   ...LOGO_FIXTURES,
   ...EVERYDAY_FIXTURES,
+  ...EDITOR_FIXTURES,
   ...NEW_GAME_FIXTURES,
   ...WORK_FIXTURES,
   ...ADMIN_FIXTURES,

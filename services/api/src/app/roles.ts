@@ -21,6 +21,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   analytics: both,
   artifacts: studio,
   'asset-allowlist': studio,
+  'asset-originals': studio,
   'asset-scope': studio,
   'asset-updates': studio,
   auth: both,
@@ -153,6 +154,22 @@ export const byteRoutes: readonly string[] = [
 ];
 
 export const bytesNotServedHere = (c: Context<ApiBindings>) => c.json({ error: 'bytes_not_served_here' }, 404);
+
+// With OGM_STUDIO_API_URL set, prod passes every API route that it doesn't serve itself, by the tables above, on to the
+// studio for makers and administrators (#4734), except what starts with one of these:
+export const neverPassedOn: readonly string[] = [
+  // Services sign in here with secrets of their own.
+  '/api/v1/internal/',
+  '/api/v1/reports/triage/',
+  // An agent signs in on the studio and gets a session there (#4691).
+  '/api/v1/agents/',
+  '/api/v1/me/agents',
+  // Bytes, and passes to them that hold a session of the studio.
+  '/api/v1/artifacts/',
+  '/api/v1/blobs/',
+  // The studio's outbox holds sign-in links.
+  '/api/v1/admin/mail',
+];
 
 // With OGM_IDENTITY_SOURCE=prod the studio holds a copy of prod's accounts, allow list and grants (#3322), so the
 // routes that write them refuse here; the copy changes only through the sync.

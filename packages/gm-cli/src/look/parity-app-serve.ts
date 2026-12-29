@@ -24,8 +24,8 @@ const LOCAL_FILES =
   /^\/(?:apps\/web\/design-parity\/(?:fonts|new-game-logo)|docs\/design\/ux-canvas\/project\/(?:prod|previews|assets)|_blob)\//;
 /* The castle town is baked on the host and is not in the repository, so the boards' picture of it stands in. */
 const TOWN_POSTER = /^\/town\/models\/bake\/poster-(?:portrait|landscape)\.webp$/;
-/* The paper behind the editor's game is also only on the host; the game covers it. */
-const EDITOR_PAPER = '/proto/demo/assets/img/paper-bg.png';
+/* So is the paper a game lies on until it draws; the game covers it. */
+const PAPER = '/proto/demo/assets/img/paper-bg.png';
 const TOWN_PICTURE = '/_blob/e7af61b610195a54addaee9173fe3a3e';
 
 /** Serve the actual built app and only its registered SPA route, plus the local parity fonts and fixture images. */
@@ -41,7 +41,7 @@ export async function serveApp(
       const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
       let file: string;
       if (LOCAL_FILES.test(pathname)) file = designFile(root, pathname);
-      else if (TOWN_POSTER.test(pathname) || pathname === EDITOR_PAPER) file = designFile(root, TOWN_PICTURE);
+      else if (TOWN_POSTER.test(pathname) || pathname === PAPER) file = designFile(root, TOWN_PICTURE);
       else {
         const requested = pathname === routePath || pathname === '/' ? '/index.html' : pathname;
         file = realpathSync(join(base, requested));

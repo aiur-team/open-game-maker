@@ -5,6 +5,13 @@
   --k: var(--aqua-b);
 }
 
+/* The version and the plays go under a title that needs the whole line. */
+.games-screen .games-title-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
 .games-screen :is(.games-plays-pill, .games-version-pill) {
   background: var(--ogm-glass-card-fill-hi);
 }

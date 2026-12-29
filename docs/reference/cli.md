@@ -13,6 +13,23 @@ For a developer without a studio. It needs the [released `gm`](../ops/core-packa
 which carries the packages a game installs. It makes the game as a repository of its own, or opens the one that is there,
 installs the skills and prints the next steps. `gm help` lists what such a developer uses; `gm help studio` lists the rest.
 
+## Sign in to an app
+
+```text
+gm login [--app <address>] [--wait] [--for-cloud]
+gm whoami [--json]
+gm logout
+```
+
+`gm login` prints a link and a code and returns; `gm login --wait` finishes once the person approved. One sign-in serves
+every agent of that user on the computer, with exactly the person's rights. The credential is in the system keychain
+(`security` on macOS, `secret-tool` on Linux) or, without one, in `~/.config/ogm/agent/credential.json`, which only the user
+can read. Each use renews it. `gm login --for-cloud` makes a separate one, shown once and not kept: store it in the cloud
+service as the secret `OGM_AGENT_TOKEN`, with the address of the app as `OGM_APP_ORIGIN`. Where these are set, they win over
+the computer's own sign-in. The person ends either in Settings > Agents. An app allows this once `OGM_AGENT_SIGN_IN` is on.
+
+These commands never use a studio's internal token, and the studio's commands never use this sign-in.
+
 ## Initialize an instance repository
 
 ```text
@@ -894,7 +911,7 @@ gm verify scene <game> <scene> [--under <map.json>@dx,dy] [--view WxH] [--zoom <
 ```text
 gm skills sync [--check] [--force]
 gm skills list
-gm skills search <words…>
+gm skills search <words…> [--kind role|skill|concept|mechanic]
 gm skills show <name>
 gm skills role <role or area>
 gm skills config
@@ -904,7 +921,7 @@ gm skills preload (--ticket <number> | --labels <a,b>) [--max-bytes <n>]
 ```
 
 `sync` installs the platform's shared `gm-*` runtime skills, the one `gm-set-<set>` skill recorded in `gm.lock.json`,
-and the vendored engine references under `.claude/skills/`. With no recorded set, it installs no set skill. With
+and the vendored skills under `.claude/skills/vendor/`, which the gm skills link by path. With no recorded set, it installs no set skill. With
 `OGM_SHARED_DIR` it adds the skills of the instance's shared repository, by the same rules; without it, those installed
 earlier stay ([order and clashes](../layers.md#core-instance-game)).
 Workspace-only package metadata, TypeScript config, and skill tests stay in the platform repository. Relative links
@@ -924,13 +941,17 @@ table and `config` read it, so the old name keeps working.
 
 `search` and `show` are the on-demand catalog: they read the game repo's installed `.claude/skills/` (the platform
 pack when there is none), then the instance's skills and the game's own. `search` lists the roles that fit the words
-(also the words a creator uses, from `capabilities.json`), then the skills whose name or description holds any of them,
-most hits first (a hit in the name counts twice), and exits 1 when none match. In a checkout of this repository it
+(also the words a creator uses, from `capabilities.json`), the skills whose name or description holds any of them, the
+design concepts with the file and heading that explains each (`gm-core/references/concepts.json`), and game mechanics
+with what the player does, an example game, their roles and a link (`mechanics.json` beside it). Each line says its kind.
+What has fewer of the words than the best match comes after everything that has as many. `--limit` counts roles and skills;
+at most five concepts and five mechanics are added, then `+N more` with the command for the rest. `--kind` lists one kind,
+and a label works as a word: `gm skills search --kind mechanic role:combat`. It exits 1 when nothing matches. In a checkout of this repository it
 reads the checkout's own `skills/`. `show` prints a skill's `SKILL.md`, preceded by the `role:*` labels that make it mandatory.
 Discovery never replaces the skills a ticket's labels inline.
 
 `role` prints a role's skills, each with the file to read, or for `area:<name>` the area's roles and those that often go
-with it. `gm context` adds that same list to `gm-core` for a ticket with an area label.
+with it. A role ends with the number of mechanics that carry it and the command that lists them. `gm context` adds that same list to `gm-core` for a ticket with an area label.
 
 `config` prints aiur's `agent.skills` block from `skills/gm-core/references/roles.md`: `preload_max_bytes`, then
 `by_label` with one `game:<slug>` per `games/<slug>/gm.lock.json` under the current directory (`gm-core` plus

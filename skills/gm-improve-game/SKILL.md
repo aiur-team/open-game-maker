@@ -100,6 +100,7 @@ stay in separate lists.
 Rank the moments by how often and how strongly players meet them, the distance to what they could be, and cost. For the
 top three to five, write at least three directions that differ in kind, not in amount, one of which takes stimuli away.
 Say what each does to its neighbours: a louder hit makes the next one quieter.
+For a direction that changes a rule, look through `gm skills search --kind mechanic <words>` first.
 
 Build each as a playable variant behind a scenario or URL knob on the same build (`gm-editor-tuning`), with the current
 version as one of the variants. Load the skill of what you touch: `gm-game-feel`, `gm-audio`, `gm-vfx`,

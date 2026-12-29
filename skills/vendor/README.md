@@ -1,13 +1,15 @@
 # Vendored skills
 
-Reference skills for Phaser 4.2 and three.js r186, and three art and design tool sets, copied at pinned commits
-(`skills.lock`):
+Game-development reference skills and art and design tool sets, copied at pinned commits (`skills.lock`). The engine
+manuals, pinned in the same lock, are pages of two gm skills with their licences and changes beside them:
+`../gm-phaser/` (the 28 official Phaser 4.2 skills, `phaserjs/phaser`, MIT) and `../gm-three/` (11 CloudAI-X three.js r186
+skills, MIT; `threejs-react-three-fiber` and `threejs-asset-pipeline` are left out), each with the pages of `gamedev/` for
+its engine (Apache-2.0).
 
 - `anykit/`: AnyKit prop-kit method (MIT): Tripo and Meshy image-to-3D on fal, pick per item, normalise; its fal client is replaced by `gm-sprite-forge/scripts/fal3d.py`.
 - `anymachine/`: AnyMachine reference-based Blender prop and machine method (MIT), with asset-specific check examples.
-- `phaser/`: the 28 official Phaser skills (`phaserjs/phaser`, MIT).
-- `threejs/`: 11 CloudAI-X three.js skills (MIT); `threejs-react-three-fiber` and `threejs-asset-pipeline` are left out.
-- `gamedev/`: 17 awesome-gamedev skills (Apache-2.0) with every code block rewritten to TypeScript.
+- `gamedev/`: 12 of the 17 awesome-gamedev skills (Apache-2.0) with every code block rewritten to TypeScript; the other
+  five are the engine pages above.
 - `sprite-forge/`: the five Sprite Forge skills (`0x0funky/agent-sprite-forge` v0.4.0, MIT) with their Python scripts.
 - `video-to-game/`: the clip study and compare scripts of `lovisdotio/video-to-game` (MIT), and its fal asset guide for the 3D arms.
 - `sprite-stacking/`: the sprite-stacking skill (`danielwh2/sprite-stacking`, MIT): four orthographic pixel views carved into

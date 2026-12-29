@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { checkSkillDir, checkVendorRoot, type Lib } from './check-api-names.js';
+import { checkSkillDir, checkSkills, type Lib } from './check-api-names.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtures = join(here, 'fixtures');
@@ -50,8 +50,8 @@ describe('checkSkillDir', () => {
   });
 });
 
-describe('vendored tree', () => {
-  const summaries = checkVendorRoot(join(here, '../../skills/vendor'));
+describe('engine manuals and vendored skills', () => {
+  const summaries = checkSkills(join(here, '../../skills'));
 
   it('names only classes and methods that exist in phaser 4.2.1 and three 0.186.1', () => {
     const missing = summaries.flatMap((s) =>
@@ -60,11 +60,10 @@ describe('vendored tree', () => {
     expect(missing).toEqual([]);
   });
 
-  it('checks every Phaser and CloudAI skill and the engine-specific gamedev skills', () => {
+  it('checks every page of the engine manuals, and the gamedev skills that use an engine', () => {
     const skills = (set: string, library: Lib) => summaries.find((s) => s.set === set && s.library === library)?.skills;
-    expect(skills('phaser', 'phaser')).toBe(28);
-    expect(skills('threejs', 'three')).toBe(11);
-    expect(skills('gamedev', 'phaser')).toBeGreaterThanOrEqual(2);
-    expect(skills('gamedev', 'three')).toBeGreaterThanOrEqual(3);
+    expect(skills('gm-phaser', 'phaser')).toBe(40);
+    expect(skills('gm-three', 'three')).toBe(17);
+    expect(skills('gamedev', 'phaser')).toBeGreaterThanOrEqual(1);
   });
 });

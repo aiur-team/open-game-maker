@@ -2,7 +2,7 @@
 
 `apps/site` builds the project marketing site: the splash at `/` and the self-hosting guide at `/setup`. It is a separate Netlify site from every hosted Open Game Maker instance.
 
-Create a Netlify site for the marketing build and write its site ID to `apps/site/.netlify-site-id`. Set `OGM_PUBLIC_APP_ORIGIN=<app-origin>` in `~/.config/ogm/env/web.env`; the deploy uses that value for the “Sign in” destination and redirects `/games`, `/new`, `/signin`, `/auth/*`, and `/api/*` to the try-it instance.
+Create a Netlify site for the marketing build and write its site ID to `apps/site/.netlify-site-id`. Set `OGM_PUBLIC_APP_ORIGIN=<app-origin>` in `~/.config/ogm/env/web.env`; the deploy uses that value for the “Sign in” destination and redirects `/games`, `/new`, `/signin`, `/auth/*`, and `/api/*` to the try-it instance. `/agent` serves that instance's `/agent.md`.
 
 Preview the exact redirect file and deploy payload before the operator-approved deploy:
 

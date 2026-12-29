@@ -45,8 +45,8 @@ after_create: |
           [ ! -L "$dir" ] || { echo "unsafe skill directory" >&2; exit 1; }
         done
         mkdir -p .claude/skills .codex/skills .agents/skills
-        rm -rf .claude/skills/gm-*
-        find .codex/skills .agents/skills -maxdepth 1 -xtype l -lname '../../.claude/skills/gm-*' -delete
+        rm -rf .claude/skills/gm-* .claude/skills/vendor
+        find .claude/skills .codex/skills .agents/skills -maxdepth 1 -xtype l \( -lname '../../.claude/skills/gm-*' -o -lname '../../.claude/skills/vendor/*' -o -lname 'vendor/*' \) -delete
         tar -xzf .gm/context/skills.tgz -C .claude/skills
         for skill in .claude/skills/gm-*; do
           [ -f "$skill/SKILL.md" ] || continue
@@ -275,8 +275,8 @@ before_run: |
       [ ! -L "$dir" ] || { echo "unsafe skill directory" >&2; exit 1; }
     done
     mkdir -p .claude/skills .codex/skills .agents/skills
-    rm -rf .claude/skills/gm-*
-    find .codex/skills .agents/skills -maxdepth 1 -xtype l -lname '../../.claude/skills/gm-*' -delete
+    rm -rf .claude/skills/gm-* .claude/skills/vendor
+    find .claude/skills .codex/skills .agents/skills -maxdepth 1 -xtype l \( -lname '../../.claude/skills/gm-*' -o -lname '../../.claude/skills/vendor/*' -o -lname 'vendor/*' \) -delete
     tar -xzf $context_path/skills.tgz -C .claude/skills || exit 1
     for skill in .claude/skills/gm-*; do
       [ -f "$skill/SKILL.md" ] || continue

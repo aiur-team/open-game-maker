@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { SceneEntry } from '@ogm/contracts';
 
@@ -41,6 +41,13 @@ async function place(page: Page, piece: string, x: number) {
   await page.getByRole('button', { name: 'Scenes', exact: true }).click();
 }
 
+/** A row's picture, and how many of its pixels show something. */
+const drawn = (picture: Locator) =>
+  picture.evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    return { image: canvas.toDataURL(), solid: data.filter((value, index) => index % 4 === 3 && value > 40).length };
+  });
+
 test('a creator builds a scene, and only one the game accepts plays', async ({ page }) => {
   const { call, game } = await openSceneEditor(page, ['doorway', 'wall']);
   const pool = page.getByRole('region', { name: 'Dungeon pool' });
@@ -54,14 +61,21 @@ test('a creator builds a scene, and only one the game accepts plays', async ({ p
   await expect(row(drafts).locator('.ab-tsub')).toHaveText('Draft');
   const tryIt = page.getByRole('button', { name: 'Try it' });
 
+  /* V2SceneNew and V2ScenePool.dc.html: an empty picture, then the scene's own, dimmed under the warning. */
+  const picture = page.locator('.ab-track', { hasText: 'Crypt hall' }).locator('.ab-art > canvas');
+  await expect(picture).toHaveCount(0);
   await place(page, 'Wall', -2);
   await expect(row(drafts)).toContainText('Draft: no doorway');
+  await expect(picture).toBeVisible();
+  const first = await drawn(picture);
+  expect(first.solid, 'the wall is on it').toBeGreaterThan(100);
   await tryIt.click();
   await expect(page.locator('.ogm-glass-toast')).toHaveText('Crypt hall: no doorway');
   expect(await game()).toMatchObject({ mode: 'edit', pool: [] });
 
   await place(page, 'Doorway', 2);
   await expect(row(drafts)).toContainText(/Draft$/u);
+  await expect.poll(async () => (await drawn(picture)).image, 'the doorway too').not.toBe(first.image);
   await tryIt.click();
   await expect.poll(game).toMatchObject({ mode: 'play', room: 'scene-1', pool: [] });
   await page.getByRole('button', { name: 'Edit', exact: true }).click();

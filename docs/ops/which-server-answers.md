@@ -34,8 +34,10 @@ In the tables, `:id` is a game.
 
 ## Only the home server answers
 
-**On the public address every request below gets a 404 `not_found`,** whoever asks. On the home server a game's owner,
-the people who may edit it and admins get an answer.
+On the home server a game's owner, the people who may edit it and admins get an answer. **On the public address** it
+depends on [two settings](#makers-on-the-public-address): with both, production passes the requests below on
+to the home server for makers and administrators. With one of them blank, which is the default, every one of them gets a 404 `not_found`
+there. A visitor or a player gets the same answer either way, and nothing of theirs reaches the home server.
 
 | Feature | Requests | API context |
 | --- | --- | --- |
@@ -56,16 +58,52 @@ the people who may edit it and admins get an answer.
 | Assets | `/api/v1/games/:id/assets/…`, `/editor/library`, `/editor/originals` | `asset-allowlist`, `asset-scope`, `editor-library` |
 | Versions and forks | `/api/v1/games/:id/branches…`, `/forks`, `/fork`, `/offers…`, `GET /api/v1/forkable-games` | `branches`, `forks` |
 | Publish, restore | `POST /api/v1/games/:id/publish`, `/rollback`. The studio then [brings the version to production](runbook.md#bring-a-new-version-of-a-game-to-production) | `releases` |
-| **Admin:** mail, budgets, settings, builds, intake, all games, import | `/api/v1/admin/{mail,budget,allowances,settings,gameplay,builds,intake,game-imports}…`, `/admin/games` but for early access | `admin`, `gameplay` |
+| **Admin:** mail, budgets, settings, builds, intake, all games, import | `/api/v1/admin/{mail,budget,allowances,settings,gameplay,assets,builds,intake,game-imports}…`, `/admin/games` but for early access | `admin`, `gameplay`, `asset-originals` |
 | GitHub connection | `/api/v1/github/…` | `github` |
 
 In the chat about a game only the owner gets answers. Admins and editors see "Only the game's owner can chat with its
 agent."
 
-**The app doesn't hide these features on the public address yet** (open on #3723). Some screens open with nothing in
-them or say "Try again" (editor, versions, catalogue, activity, mail); Budgets says "Not allowed". Use the private
-preview for this work. Some of these requests also come from screens that work: a signed-in player's games list and game
-ask for `/budget/status`, `/jobs`, `/games/:id/commands`, `/branches` and `/scene-access`, and do without an answer.
+## Makers on the public address
+
+`services/api/src/app/studio-pass.ts` passes a request on when production has no answer of its own for it (`roles.ts`) and
+the person is signed in there with a session and may make games. There is no second list: a new route of the studio is passed
+on by itself, unless its address is under `neverPassedOn` in `roles.ts`.
+
+- **Who asks** goes along as one signed header, good for one request, once, for a minute. Its key,
+  `OGM_STUDIO_STATEMENT_KEY`, serves nothing else, and the header holds only for the home server at `OGM_STUDIO_API_URL`.
+  No cookie and no token of production goes along.
+- **The home server decides again** with its own copy of the accounts, which it pulls every five minutes. When the
+  last pull that worked is more than 15 minutes ago, whether or not it changed anything, it answers 503 as below. It takes
+  the header only with both settings and `OGM_IDENTITY_SOURCE=prod`. An administrator counts as one only if both sides say
+  so.
+- **A game that production doesn't have,** one without a version for players, is asked for there too: all of
+  `/api/v1/games/:id/…`. A game that production has never waits for the home server.
+- **When the home server doesn't answer** within five seconds, the answer is 503 `studio_unavailable`, and the app says
+  "Editing isn’t available right now." A change is sent only after a sign of life.
+  When its answer is lost on the way, or takes more than five minutes, that is 504 `studio_answer_lost`: the change may have
+  been made. Playing, saves and rooms go on.
+
+Turn it on, once the tunnel and the identity sync run ([runbook](runbook.md)):
+
+1. In `api.env`, set `OGM_STUDIO_API_URL` to the public address of the home server's API: `https`, no path, the listener
+   that refuses `/internal`. Set `OGM_STUDIO_STATEMENT_KEY` to a new random key of 32 bytes or more. Restart the API there.
+2. `ogm-railway-env sync` sends both to production; deploy the API there.
+
+Turn it off at once: blank either one in `api.env` and restart the API there. The home server then takes no such request, and makers
+on the public address read that editing isn't available. To get the 404 back, remove it on Railway too, because the sync never
+clears one, and deploy.
+
+Not on the public address, also with the settings on:
+
+| What | Why |
+| --- | --- |
+| The running picture of a version that players don't have yet, in the editor and in a review; pictures from the home server's blob store, such as those in chats | these are files, which production never serves, and their passes (`/api/v1/artifacts/…`) hold a session of the home server |
+| Live voice | the token arrives; the call then goes straight to the address in `OGM_VOICE_WS_URL`, so it works only if that address is public |
+| A new game in the games list before its first version | the list is production's own. The game's address and its tasks open |
+| Publish | the request is passed on, but the page before it (`/releases`, `/publish-preview`, `/publish-checks`) is production's own, which knows only released versions |
+| Admin: mail | the home server's outbox holds sign-in links |
+| Approving an agent | an agent signs in on the home server |
 
 ## How this was checked
 

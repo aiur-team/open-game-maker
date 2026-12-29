@@ -2,6 +2,8 @@ import { areaText } from '@ogm/game-repo-template';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { areasFor, layeredCatalog, rolesFor } from '../../skills/catalog.js';
+import { readMechanics } from '../../skills/design.js';
+import { locateSkillPack } from '../../skills/pack.js';
 
 export const command: GmCommand = {
   name: 'skills role',
@@ -26,12 +28,16 @@ export const command: GmCommand = {
       name: skill,
       file: catalog.find((entry) => entry.name === skill)?.file ?? null,
     }));
+    const { mechanics } = readMechanics(locateSkillPack(ctx.cwd, ctx.skillsDir));
+    const count = mechanics.filter(({ roles: has }) => has.includes(role.label)).length;
     if (ctx.json) {
-      ctx.out(JSON.stringify({ ...role, skills }));
+      ctx.out(JSON.stringify({ ...role, skills, mechanics: count }));
       return EXIT.ok;
     }
     ctx.out([role.label, role.area, role.work].filter(Boolean).join('  '));
     for (const skill of skills) ctx.out(`${skill.name}  ${skill.file ?? 'not installed here: gm skills sync'}`);
+    const list = `  (gm skills search --kind mechanic ${role.label} --limit ${count})`;
+    ctx.out(`${count} mechanics${count > 0 ? list : ''}`);
     return EXIT.ok;
   },
 };

@@ -25,6 +25,8 @@ type DeferredSave = { data: WireSave; migration: boolean; settle: (posted: boole
 type Drop = keyof BridgeStats['dropped'];
 const zeroStats = (): BridgeStats => ({ dropped: { tooLarge: 0, rateLimited: 0, invalid: 0 }, sent: 0, received: 0 });
 const captureLimit = REPORT_CAPTURE_MAX_CHARS + 1024;
+/** The start of a save sent as text, as every SDK writes it: readable without parsing what is over the limit. */
+const TEXT_SAVE = /^\{"v":1,"id":"[^"]{1,64}","t":"save\.write"/;
 /** Saved tile grids and object maps can outgrow the ordinary envelope limit. */
 export const LARGE_SCENE_MAX_CHARS = 16 * 1024 * 1024;
 
@@ -147,7 +149,8 @@ export class PortBridge implements Bridge {
     const capture = large && data.length <= captureLimit && Array.from(this.pending.values()).some((pending) => pending.type === 'capture.still');
     if (large && !scene && !capture) return this.drop('tooLarge');
     if (large && !this.largeMessageBucket.take(this.now())) return this.drop('rateLimited');
-    if (!this.bucket.take(this.now())) return this.drop('rateLimited');
+    /* The sender takes a save as written once it is posted, so in a rush saves have the small budget of their own. */
+    if (!this.bucket.take(this.now()) && !(TEXT_SAVE.test(data) && this.saveBucket.take(this.now()))) return this.drop('rateLimited');
     let env: Envelope<string, unknown> | null;
     try {
       const raw: unknown = JSON.parse(data);
