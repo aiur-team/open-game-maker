@@ -20,13 +20,21 @@ const PLAY_MS = 90_000;
 /** A slow or busy browser presses rarely: it gets this many presses all the same, within the longest time. */
 const FAIR_PRESSES = 16;
 const LONGEST_PLAY_MS = 4 * 60_000;
+/** Time out of play (a round that ends, the next that starts) does not count against the time for presses, up to this. */
+const MOST_AWAY_MS = LONGEST_PLAY_MS;
+/** In brief rounds, so many waits are measured before a press can count, as a burst may come only now and then. */
+const QUIET_LOOKS = 8;
+/** How long a round that just started may play its opening scene before a wait or a press counts, at most a third of the last round. */
+const SETTLE_MS = 6_000;
+/** A picture that changes fewer cells than a press has to has settled. */
+const SETTLED_CELLS = 8;
 /** A control is held for two answers of the game, so that no press falls between two pictures. */
 const SLOWEST_ANSWER_MS = 3_000;
 /** How long a screen a tap opened may take to close after the closing tap. */
 const CLOSE_MS = 3_000;
 /** How long play may be gone before the round counts as over: a scene may come between. */
 const ROUND_OVER_MS = 30_000;
-/** Rounds of a few seconds are compared over short windows, so one control has to count this often, with one miss. */
+/** Rounds of a few seconds are compared over short windows, so one control has to count this often in a row. */
 const BRIEF_HITS = 4;
 /** So many rounds may end in the middle of one look at the picture. */
 const CUT_ROUNDS = 3;
@@ -49,6 +57,8 @@ type Started = {
   again(): Promise<void>;
   /** Keeps what the case is doing, for one that takes too long. */
   doing(what: string): void;
+  /** Time out of play, in which nothing could be pressed: it does not count against the case. */
+  away(ms: number): void;
 };
 
 export class InputPlay {
@@ -58,10 +68,15 @@ export class InputPlay {
   readonly #closed = new Set<string>();
   #pressed = 0;
   #roundAt = Date.now();
-  /** The shortest round that ended without a press being the cause, once one did. */
+  /** The last round that ended without a press being the cause, once one did. */
   #life?: number;
-  /** The most that waiting changed in brief rounds. */
+  /** The most that waiting changed in brief rounds, and how many waits that was. */
   #quiet = 0;
+  #looks = 0;
+  /** How long a press took, so that a wait to compare with takes as long. */
+  #pressMs = HELD_MS;
+  /** Time out of play so far. */
+  #awayMs = 0;
 
   constructor(readonly player: Started) {
     this.#state = new GameState(player.page, player.item.id);
@@ -95,18 +110,35 @@ export class InputPlay {
   async #inRound(): Promise<void> {
     const { page } = this.player;
     if (await this.player.inPlay()) return;
-    const lasted = Date.now() - this.#roundAt;
+    const from = Date.now();
+    const lasted = from - this.#roundAt;
     const patience = this.#life === undefined ? ROUND_OVER_MS : CLOSE_MS;
     for (const end = Date.now() + patience; Date.now() < end; await page.waitForTimeout(250)) {
       if (await this.player.titleBack()) break;
-      if (await this.player.inPlay()) return;
+      if (await this.player.inPlay()) return this.#away(from);
     }
-    this.#life = Math.min(this.#life ?? lasted, lasted);
+    /* The last round, not the shortest: one that ended as nobody pressed says little about the rounds of a player. */
+    this.#life = lasted;
+    this.#away(from);
     await this.#again();
   }
 
+  #away(from: number): void {
+    const ms = Date.now() - from;
+    this.#awayMs += ms;
+    this.player.away(ms);
+  }
+
   async #again(): Promise<void> {
+    const from = Date.now();
     await this.player.again();
+    /* The scene that opens a round is no waiting in play: measured as such, it would outweigh every press after. */
+    const settle = Math.min(SETTLE_MS, (this.#life ?? SETTLE_MS * 3) / 3);
+    for (const end = Date.now() + settle; Date.now() < end && (await this.player.inPlay());) {
+      const first = await this.player.watch(STAY_MS);
+      if (changedCells(first, await this.player.watch(STAY_MS)) < SETTLED_CELLS) break;
+    }
+    this.#away(from);
     this.#roundAt = Date.now();
   }
 
@@ -186,8 +218,10 @@ export class InputPlay {
     this.player.doing(control ? `trying "${control.name}" in play` : 'watching play without a press');
     await control?.ready?.();
     const idle = await this.player.watch(this.#brief ? BRIEF_IDLE_MS : IDLE_MS);
+    const pressed = Date.now();
     if (control && !(await control.press())) return undefined;
-    await page.waitForTimeout(control ? 300 : HELD_MS);
+    if (control) this.#pressMs = Date.now() - pressed + 300;
+    await page.waitForTimeout(control ? 300 : this.#pressMs);
     const changed = changedCells(idle, await this.player.watch(this.#brief ? BRIEF_STAY_MS : STAY_MS));
     return (await this.player.inPlay()) ? changed : undefined;
   }
@@ -207,13 +241,18 @@ export class InputPlay {
     if (waited === undefined) return false;
     if (!this.#brief) return pressCounts(changed, waited);
     this.#quiet = Math.max(this.#quiet, waited);
+    for (this.#looks += 1; this.#looks < QUIET_LOOKS; this.#looks += 1) {
+      const more = await this.#wholeTrial();
+      if (more === undefined) return false;
+      this.#quiet = Math.max(this.#quiet, more);
+    }
     return pressCounts(changed, this.#quiet);
   }
 
   /** In rounds of a few seconds: the same control again and again, since two short looks agree by chance. */
   async #answersAgain(control: Try): Promise<boolean> {
     let hits = 1;
-    for (let test = 1; hits < BRIEF_HITS && test - hits <= 1; test += 1) {
+    for (let test = 1; hits < BRIEF_HITS && test === hits; test += 1) {
       const changed = await this.#wholeTrial(control);
       if (changed !== undefined && (await this.#counts(changed))) hits += 1;
     }
@@ -241,7 +280,9 @@ export class InputPlay {
     const counted: string[] = [];
     const search = new StateSearch<Try>();
     const started = Date.now();
-    const over = () => Date.now() - started >= (this.#pressed < FAIR_PRESSES ? LONGEST_PLAY_MS : PLAY_MS);
+    const over = () =>
+      Date.now() - started - Math.min(this.#awayMs, MOST_AWAY_MS) >=
+      (this.#pressed < FAIR_PRESSES ? LONGEST_PLAY_MS : PLAY_MS);
     while (!over()) {
       const before = this.#pressed;
       const moved = this.#brief ? undefined : await search.sweep(tries, (control) => this.#pressSeen(control));

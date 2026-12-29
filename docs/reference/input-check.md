@@ -21,9 +21,11 @@ gm qa inputs <built game dir> --only mouse,keyboard   # while fixing; never a pa
 Only play counts: a press in the app's own text box or menu, on the title, or on a screen that is not play (a pause menu,
 a bag, a result) proves nothing. When a round is over, the check starts the game again: from its title or, when the start
 button is not on the screen, as for a player who never opened the game, since the app would bring the last round back. A
-round may be as short as four seconds; then one control has to answer in four rounds with at most one miss.
+round may be as short as four seconds; while the last round was that short, one control has to answer four times in a
+row, each time more than the most that eight waits of the same length changed.
 
-A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing.
+A case takes at most five minutes, a second try included. After that it is inconclusive and says what it was doing. Time
+in which nothing can be pressed, while a round ends and the next one starts, comes on top, up to five minutes more.
 
 Whether a press changed the game is judged from photographs of the game's frame. The squares under the app's own controls
 and notices do not count, as those move by themselves. The page is never changed to take a photograph.
