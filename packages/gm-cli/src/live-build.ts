@@ -68,9 +68,8 @@ export async function buildLiveSnapshot(
       const path = join(versions, entry.name);
       if (statSync(path).mtimeMs < Date.now() - 60 * 60 * 1000) rmSync(path, { recursive: true, force: true });
     }
-    const childEnv: NodeJS.ProcessEnv = { ...env, NODE_ENV: 'production' };
+    const childEnv: NodeJS.ProcessEnv = { ...env, NODE_ENV: 'production', OGM_AGENT_TOKEN: undefined };
     delete childEnv.OGM_INTERNAL_TOKEN;
-    delete childEnv.OGM_AGENT_TOKEN;
     delete childEnv.OGM_HOOK_SECRET_FILE;
     const { name: scriptName, script } = liveBuildScript(game, fork);
     if (!script) throw new Error('the game has no build script');
