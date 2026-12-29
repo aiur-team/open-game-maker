@@ -1,7 +1,9 @@
-"""Resumable local VTT map tagging, one inference per place + look and one search card per image.
+"""Resumable local VTT map tagging: one inference per layout, one search card per variation.
 
-Run after vtt_maps.py records and previews. OGM_ASSETS_ROOT selects the private library.
+Run after vtt_library.py scan and build. OGM_ASSETS_ROOT selects the private library.
 Run gm maps index after tagging to publish the new cards to search.
+A checkpoint belongs to the picture that was looked at, so regrouping or renaming a place never repeats an inference.
+To tag on another machine: --jobs writes the open pictures, vtt_tag_jobs.py answers them, --answers imports those.
 """
 import argparse
 import fcntl
@@ -9,14 +11,13 @@ import json
 import os
 import re
 import sys
-from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtt_maps as V
 import vtt_tag_arms as A
-from vtt_tag_cards import atomic_json, card_path, check_card_access, grant_allows, invalidate_stale_cards, model_rights, publish_cards
+from vtt_tag_cards import atomic_json, card_path, check_card_access, drop_orphan_cards, grant_allows, invalidate_stale_cards, model_rights, publish_cards
 
 TAG_VERSION = 2
 QWEN_MODEL = "Qwen/Qwen3-VL-2B-Instruct"
@@ -24,11 +25,11 @@ CLIP_MODEL = "openai/clip-vit-large-patch14"
 
 
 def groups(records, selection=None):
-    """Keep areas separate; a drawn grid is the only variant that shares the same model judgment."""
+    """(record, looked-at variation, all variations). The plainest variation is looked at unless another already was."""
     seen = set()
     for record in records.values():
-        looks = defaultdict(list)
-        for variation in record["variations"]:
+        members = record["variations"]
+        for variation in members:
             for key in (record["id"], variation["id"]):
                 if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", key):
                     raise ValueError(f"invalid map or variation id: {key}")
@@ -36,27 +37,19 @@ def groups(records, selection=None):
             if pair in seen:
                 raise ValueError(f"duplicate map variation id: {pair}")
             seen.add(pair)
-            look = V.slug(variation["look"])
-            if not look:
-                raise ValueError(f"empty look id: {pair}")
-            looks[look].append(variation)
-        for members in looks.values():
-            if selection and not any(f"{record['id']}:{v['id']}" in selection for v in members):
-                continue
-            eligible = [v for v in members if not selection or f"{record['id']}:{v['id']}" in selection]
-            canonical = min(eligible, key=lambda v: (v["gridded"], v["id"]))
-            if not selection:
-                # A previous exact-image bake-off rerun may have used the gridded member. Reuse that look's
-                # complete answer while its exact source still belongs to the same group.
-                try:
-                    prior = json.loads(checkpoint(record, canonical).read_text())
-                    if isinstance(prior, dict) and prior.get("version") == TAG_VERSION:
-                        canonical = next((v for v in members if v["id"] == prior.get("variation")), canonical)
-                except (OSError, ValueError):
-                    pass
-            yield record, canonical, members
+        chosen = [v for v in members if not selection or f"{record['id']}:{v['id']}" in selection]
+        if chosen:
+            looked_at = [v for v in chosen if complete_checkpoint(v)]
+            yield record, (looked_at or chosen)[0], members
     if selection and selection - seen:
         raise ValueError(f"unknown map variations: {sorted(selection - seen)}")
+
+
+def complete_checkpoint(variation):
+    try:
+        return json.loads(checkpoint(variation).read_text()).get("status") == "complete"
+    except (OSError, ValueError, AttributeError):
+        return False
 
 
 def checked_path(path):
@@ -67,24 +60,22 @@ def checked_path(path):
 
 
 def verify_group(record, canonical, members):
-    """Before vision input, check collection and per-image cards and all measured preview inputs."""
+    """Before vision input, check collection and per-image cards and that every preview belongs to its measured image."""
     check_card_access(V.COLL.parent / "cards" / f"{record['id']}.card.json")
     for variation in members:
         check_card_access(card_path(record, variation))
-        source = checked_path(V.COLL / variation["file"])
-        if (not source.is_file() or not re.fullmatch(r"[a-f0-9]{64}", variation.get("sha256", ""))
-                or source.stat().st_size != variation["bytes"] or V.sha256(source) != variation["sha256"]):
-            raise ValueError(f"missing measured source: {record['id']}:{variation['id']}")
         path = V.safe_preview(V.ASSETS, variation["preview"])
-        if (not variation["preview"].startswith("private/previews/") or not path.is_file()
+        if (not re.fullmatch(r"[a-f0-9]{64}", variation.get("sha256", ""))
+                or not variation["preview"].startswith("private/previews/") or not path.is_file()
                 or not path.name.startswith(variation["sha256"][:16] + "-")):
             raise ValueError(f"missing private preview: {record['id']}:{variation['id']}")
-    return {"map": record["id"], "variation": canonical["id"], "source_sha256": canonical["sha256"],
+    return {"source_sha256": canonical["sha256"],
             "preview_sha256": V.sha256(V.safe_preview(V.ASSETS, canonical["preview"]))}
 
 
-def checkpoint(record, canonical):
-    return checked_path(V.COLL / "tags" / record["id"] / f"{V.slug(canonical['look'])}.tags.json")
+def checkpoint(variation):
+    digest = variation["sha256"]
+    return checked_path(V.COLL / "tags" / digest[:2] / f"{digest[:16]}.tags.json")
 
 
 def cached_result(path, identity):
@@ -94,8 +85,6 @@ def cached_result(path, identity):
             return None
         if (result["status"], result["tagger"], result["model"]) not in (
                 ("complete", "qwen", QWEN_MODEL), ("fallback", "clip-fallback", CLIP_MODEL)):
-            return None
-        if (result["map"], result["variation"]) != (identity["map"], identity["variation"]):
             return None
         if (result["record"] != path.relative_to(V.COLL).as_posix() or not isinstance(result["at"], str)):
             return None
@@ -124,24 +113,21 @@ def make_result(group, identity, raw, evidence, stats, fallback=False):
         tags, reasons, dropped = raw.copy(), evidence["empty_reasons"].copy(), evidence.get("dropped", [])
     else:
         return None
-    by_code = A.apply_look(tags, A.code_fields(record, canonical)["look_words"])
-    for key in by_code:
-        reasons.pop(key, None)
     if not A.complete_tags(tags, reasons):
         return None
-    path = checkpoint(record, canonical)
+    path = checkpoint(canonical)
     return {"version": TAG_VERSION, "status": "fallback" if fallback else "complete",
             "tagger": "clip-fallback" if fallback else "qwen", "model": CLIP_MODEL if fallback else QWEN_MODEL,
             "map": record["id"], "variation": canonical["id"], "look": canonical["look"],
             "record": path.relative_to(V.COLL).as_posix(), "at": datetime.now(timezone.utc).isoformat(),
             "input": identity, "tags": tags, "empty_reasons": reasons, "dropped": dropped,
-            "set_by_code": by_code, "code": A.code_fields(record, canonical),
+            "code": A.code_fields(record, canonical),
             "evidence": evidence, "tokens": stats.get("tokens")}
 
 
 def save_result(group, result):
     record, canonical, members = group
-    atomic_json(checkpoint(record, canonical), result)
+    atomic_json(checkpoint(canonical), result)
     publish_cards(record, members, result)
 
 
@@ -167,7 +153,38 @@ def infer(pending, identities, arm, fallback=False):
     return complete
 
 
-def batch(selection=None, fallback=True, qwen=None, clip=None):
+def write_jobs(path):
+    """The pictures that still need a look, for vtt_tag_jobs.py on a machine with a GPU."""
+    check_collection()
+    jobs = []
+    for record, canonical, members in groups(V.load_records()):
+        identity = verify_group(record, canonical, members)
+        cached = cached_result(checkpoint(canonical), identity)
+        if not cached or cached["status"] != "complete":
+            jobs.append({"key": identity["preview_sha256"], "preview": Path(canonical["preview"]).name,
+                         "title": A.title_of(record, canonical),
+                         "path": str(V.safe_preview(V.ASSETS, canonical["preview"]))})
+    path.write_text("".join(json.dumps(job) + "\n" for job in jobs))
+    return {"jobs": len(jobs)}
+
+
+def answers_arm(path):
+    """An arm that replays answers made elsewhere by the same model, matched by the bytes of the preview."""
+    answers = {answer["key"]: answer for line in path.read_text().splitlines() if (answer := json.loads(line))}
+
+    def arm(items):
+        for _, variation, stats in items:
+            answer = answers.get(V.sha256(V.safe_preview(V.ASSETS, variation["preview"])))
+            if not answer:
+                yield {}, {"status": "failed", "error": "no answer yet"}
+                continue
+            evidence = answer["evidence"]
+            stats["tokens"] = {name: sum(a[name] for a in evidence["attempts"]) for name in ("input", "output")}
+            yield answer["tags"], evidence
+    return arm
+
+
+def check_collection():
     collection = V.COLL.parent / "collection.card.json"
     if (V.COLL.resolve() != V.ASSETS.resolve() / "inspiration" / V.COLL_SLUG / V.VERSION
             or collection.is_symlink()):
@@ -178,7 +195,13 @@ def batch(selection=None, fallback=True, qwen=None, clip=None):
         raise ValueError("map collection does not permit local vision processing")
     for path in checked_path(V.COLL / "records").glob("*.map.json"):
         checked_path(path)
-    planned = list(groups(V.load_records(), selection))
+
+
+def batch(selection=None, fallback=True, qwen=None, clip=None):
+    check_collection()
+    records = V.load_records()
+    planned = list(groups(records, selection))
+    drop_orphan_cards(records.values())
     identities, pending, completed, fallback_cached = {}, [], set(), {}
     for group in planned:
         record, canonical, members = group
@@ -190,7 +213,7 @@ def batch(selection=None, fallback=True, qwen=None, clip=None):
             invalidate_stale_cards(record, members)
             continue
         identities[key] = identity
-        cached = cached_result(checkpoint(record, canonical), identity)
+        cached = cached_result(checkpoint(canonical), identity)
         if cached and cached["status"] == "complete":
             publish_cards(record, members, cached)
             completed.add(key)
@@ -222,13 +245,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--select", help="Comma-separated map:variation pairs (all looks by default)")
     parser.add_argument("--device", choices=("cpu", "cuda"), default=os.environ.get("OGM_MAP_TAG_DEVICE", "cpu"))
+    parser.add_argument("--jobs", type=Path, help="Only write the open pictures to this job list")
+    parser.add_argument("--answers", type=Path, help="Import answers of vtt_tag_jobs.py instead of running the model")
     parser.add_argument("--no-fallback", action="store_true", help="Skip CLIP if Qwen cannot complete a look")
     args = parser.parse_args()
     os.environ["OGM_MAP_TAG_DEVICE"] = args.device
     lock_path = checked_path(V.COLL / ".tag-batch.lock")
     with lock_path.open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        result = batch(set(args.select.split(",")) if args.select else None, not args.no_fallback)
+        if args.jobs:
+            print(json.dumps(write_jobs(args.jobs)), flush=True)
+            return 0
+        result = batch(set(args.select.split(",")) if args.select else None, not (args.no_fallback or args.answers),
+                       qwen=answers_arm(args.answers) if args.answers else None)
     print(json.dumps(result), flush=True)
     return 1 if result["failed"] or result["fallback"] else 0
 

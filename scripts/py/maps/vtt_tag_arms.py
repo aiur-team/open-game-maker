@@ -16,24 +16,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtt_maps as V  # noqa: E402
 
-from vtt_tag_fields import VOCAB, MULTI, SINGLE, SYN, coerce
+from vtt_tag_fields import VOCAB, MULTI, SINGLE, SYN, apply_look, coerce
 from vtt_qwen import QwenTagger, QwenTagError, complete_tags
-
-
-def apply_look(tags: dict, look_words) -> list:
-    """The variation's file name says Day, Night, Winter, Flood...: code knows these, so they override any model.
-    Returns the fields code set."""
-    set_by_code = []
-    for w in look_words:
-        w = SYN.get(w, w)
-        for k in ("time_of_day", "season"):
-            if w in VOCAB[k] and tags.get(k) != w:
-                tags[k] = w
-                set_by_code.append(k)
-        if w in VOCAB["weather"] and w not in tags.get("weather", []):
-            tags["weather"] = [w, *[x for x in tags.get("weather", []) if x != "clear"]][:MULTI["weather"]]
-            set_by_code.append("weather")
-    return set_by_code
 
 
 def selected(select: str):
@@ -42,6 +26,10 @@ def selected(select: str):
         m, v = pair.split(":")
         r = recs[m]
         yield r, next(x for x in r["variations"] if x["id"] == v)
+
+
+def title_of(r, v):
+    return f"{r['title']} - {v['look']}"
 
 
 def code_fields(r, v):
@@ -179,7 +167,7 @@ def arm_qwen(items):
     tagger = QwenTagger(threads())
     for r, v, stats in items:
         im = preview(v)
-        tags, evidence = tagger.tag(im)
+        tags, evidence = tagger.tag(im, title_of(r, v))
         stats["tokens"] = {name: sum(a[name] for a in evidence["attempts"]) for name in ("input", "output")}
         yield tags, evidence
 

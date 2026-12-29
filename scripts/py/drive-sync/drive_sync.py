@@ -35,6 +35,9 @@ import zlib
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from drop_parts import MB, DropParts, raise_alarm
+
 REPO = Path(__file__).resolve().parents[3]
 ASSETS_LOCAL = REPO / "assets-local"
 FOLDER_MIME = "application/vnd.google-apps.folder"
@@ -42,7 +45,6 @@ NATIVE_PREFIX = "application/vnd.google-apps."  # Docs, Sheets, shortcuts...: no
 SCOPE = "https://www.googleapis.com/auth/drive.readonly"
 FILE_FIELDS = "id,name,mimeType,parents,md5Checksum,size,modifiedTime,trashed"
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,200}$")
-MB = 1024 * 1024
 MAX_DOWNLOAD_ATTEMPTS = 3
 C3_STANDARD = "docs/research/v0.5/C3-asset-metadata-standard.md"
 
@@ -56,7 +58,9 @@ DEFAULTS = {
     "poll_seconds": 45,                                  # 30-60 recommended
     "quiet_seconds": 180,                                # a drop is settled after this long unchanged
     "max_file_mb": 4096,
-    "max_drop_mb": 16384,
+    "max_part_mb": 16384,                                # a bigger drop is fetched in parts, one per poll
+    "min_free_mb": 153600,                               # a drop waits rather than leave a drive with less than this
+    "stores": [],                                        # folders on other drives for drops the inbox's drive can't hold
     "max_unpacked_mb": 32768,                            # per archive, from its own listing
     "max_archive_members": 200000,
     "max_compression_ratio": 200,                        # zip-bomb guard, per member over 1 MB
@@ -65,6 +69,8 @@ DEFAULTS = {
     "log": "~/.local/state/ogm/drive-sync/drive-sync.log",
     "notify": ["log", "desktop"],                        # any of: log, desktop, command
     "notify_command": [],                                # argv; title and body are appended
+    "alarm_command": [],                                 # argv; one line is appended when a drop needs somebody
+    "stalled_hours": 2,                                  # a queued drop without an intake receipt this long is an alarm
 }
 CONFIG_PATH = "~/.config/ogm/drive-sync.toml"
 
@@ -84,6 +90,8 @@ def load_config(path: str | None = None, need_folder: bool = True) -> dict:
         cfg.update(tomllib.loads(p.read_text()))
     elif need_folder:
         sys.exit(f"config not found: {p} (copy scripts/py/drive-sync/drive-sync.example.toml there)")
+    if "max_drop_mb" in cfg:  # renamed 2026-12: it no longer refuses a drop
+        cfg["max_part_mb"] = cfg.pop("max_drop_mb")
     unknown = set(cfg) - set(DEFAULTS)
     if unknown:
         sys.exit(f"unknown config keys in {p}: {sorted(unknown)}")
@@ -91,6 +99,7 @@ def load_config(path: str | None = None, need_folder: bool = True) -> dict:
         cfg["credentials"] = os.environ["OGM_DRIVE_SA_KEY"]
     for k in ("credentials", "inbox", "state", "log"):
         cfg[k] = Path(cfg[k]).expanduser().resolve()
+    cfg["stores"] = [Path(store).expanduser().resolve() for store in cfg["stores"]]
     return validate_config(cfg, need_folder)
 
 
@@ -106,6 +115,8 @@ def validate_config(cfg: dict, need_folder: bool = True) -> dict:
         sys.exit("config: poll_seconds must be between 10 and 3600 (30-60 recommended)")
     if cfg["quiet_seconds"] < 0:
         sys.exit("config: quiet_seconds must be >= 0")
+    if any(_inside(store, REPO) for store in cfg["stores"]):
+        sys.exit("config: stores must live outside the repo")
     bad = set(cfg["notify"]) - set(NOTIFIERS)
     if bad:
         sys.exit(f"config: unknown notify kinds {sorted(bad)}; use {sorted(NOTIFIERS)}")
@@ -459,17 +470,6 @@ def iso(t: float | None) -> str | None:
     return None if t is None else datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="seconds")
 
 
-def safe_component(name: str, fallback: str) -> str:
-    n = name.replace("/", "_").replace("\\", "_").replace("\x00", "").strip()
-    if n in ("", ".", ".."):
-        n = fallback
-    return n[:200]
-
-
-def slug(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:48] or "drop"
-
-
 class _HashWriter:
     def __init__(self, out):
         self.out, self.md5, self.n = out, hashlib.md5(), 0
@@ -560,7 +560,7 @@ def create_intake_ticket(cfg, record_path, record, marker):
 
 # ---------------------------------------------------------------- the syncer
 
-class Syncer:
+class Syncer(DropParts):
     """State machine for drops.
 
     file status: pending (needs download) | downloaded | skipped (Google-native)
@@ -569,9 +569,9 @@ class Syncer:
     """
 
     def __init__(self, client, cfg, st, notify, now=time.time, dry_run=False, save=lambda: None,
-                 ticket_filer=None):
+                 ticket_filer=None, alarm=lambda text: True):
         self.c, self.cfg, self.st, self.notify, self.now = client, cfg, st, notify, now
-        self.dry, self.save, self.ticket_filer = dry_run, save, ticket_filer
+        self.dry, self.save, self.ticket_filer, self.alarm = dry_run, save, ticket_filer, alarm
         self.root = cfg["folder_id"]
         if st.get("root_id") not in (None, self.root):
             sys.exit(f"state file belongs to folder {st['root_id']}, config says {self.root}; "
@@ -645,6 +645,7 @@ class Syncer:
             log.info("drop %r: change seen (was %s); waiting %ss for it to settle",
                      name, d["status"], self.cfg["quiet_seconds"])
         d.update(status="pending", last_changed=self.now(), name=name, kind=kind, attempts=0)
+        d.pop("alarmed_at", None)
         d.pop("note", None)
 
     def observe(self, f: dict) -> bool:
@@ -749,6 +750,8 @@ class Syncer:
         self.save()
         if not self.dry and self.ticket_filer:
             self.file_pending_tickets()
+        if not self.dry:
+            self.raise_alarms()
 
     def file_pending_tickets(self) -> None:
         queue = self.cfg["inbox"] / "queue.jsonl"
@@ -789,7 +792,7 @@ class Syncer:
         for did, d in list(self.drops.items()):
             if d["status"] != "pending" or self.now() - d["last_changed"] < self.cfg["quiet_seconds"]:
                 continue
-            if self.verify(did) or d["status"] != "pending":
+            if self.still_full(d) or self.verify(did) or d["status"] != "pending":
                 continue  # changed on the second look: the quiet period starts again
             recs = [self.files[f] for f in self.files_of(did)]
             todo = [r for r in recs if r["status"] == "pending"]
@@ -798,12 +801,12 @@ class Syncer:
                 d["note"] = f"waiting for Drive checksum: {', '.join(waiting[:3])}"
                 continue
             big = [r["name"] for r in todo if r["size"] > self.cfg["max_file_mb"] * MB]
-            total = sum(r["size"] for r in todo)
-            if big or total > self.cfg["max_drop_mb"] * MB:
+            if big:
                 d["status"] = "rejected"
-                d["note"] = (f"over max_file_mb: {', '.join(big[:3])}" if big
-                             else f"drop is {total // MB} MB > max_drop_mb")
+                d["note"] = f"over max_file_mb: {', '.join(big[:3])}"
                 self.notify("Drive drop too large", f"{d['name']}: {d['note']}. Not downloaded.")
+                continue
+            if not self.has_room(did, d):
                 continue
             d["status"], d["settled_at"] = "ready", self.now()
 
@@ -819,25 +822,22 @@ class Syncer:
             log.info("drop %r: nothing new to download (%s)", d["name"],
                      "content unchanged" if had else "only Google-native files")
             return
-        stamp = datetime.fromtimestamp(self.now(), timezone.utc).strftime("%Y%m%d-%H%M%S")
-        qname = f"{stamp}-{slug(d['name'])}-{did[:8]}"
-        qroot = self.cfg["inbox"] / "quarantine"
         nbytes = sum(self.files[f]["size"] for f in todo)
         if self.dry:
-            log.info("[dry-run] drop %r: would download %d file(s), %d bytes, into %s",
-                     d["name"], len(todo), nbytes, qroot / qname)
+            log.info("[dry-run] drop %r: would download %d file(s), %d bytes", d["name"], len(todo), nbytes)
             return
-        qroot.mkdir(parents=True, exist_ok=True)
-        n = 1
-        while (qroot / qname).exists():
-            n += 1
-            qname = f"{stamp}-{slug(d['name'])}-{did[:8]}-{n}"
-        qdir = qroot / qname
         try:
-            qdir.mkdir()  # fresh and empty, every time
+            if not d.get("open"):
+                d["open"] = {"name": self.open_quarantine(did, d, nbytes), "fetched": {}}
+            qname = d["open"]["name"]
+            qdir = self.cfg["inbox"] / "quarantine" / qname
+            if not self.fetch_part(d, todo, self.paths(fids), qdir):
+                self.save()
+                return  # still ready: the next poll fetches the next part
             manifest = self._download_drop(did, d, fids, qdir, qname)
         except Exception as e:
-            shutil.rmtree(qdir, ignore_errors=True)
+            if d.get("open") and not d["open"]["fetched"]:
+                self.discard_quarantine(d.pop("open")["name"])
             d["attempts"] = d.get("attempts", 0) + 1
             log.exception("drop %r: download attempt %d failed", d["name"], d["attempts"])
             if d["attempts"] >= MAX_DOWNLOAD_ATTEMPTS:
@@ -845,6 +845,7 @@ class Syncer:
                 self.notify("Drive drop failed", f"{d['name']}: {d['note']}")
             self.save()
             return
+        del d["open"]
         for f in todo:
             self.st["processed"][f] = self.files[f]["md5"]
             self.files[f]["status"], self.files[f]["quarantine"] = "downloaded", qname
@@ -863,7 +864,7 @@ class Syncer:
                     f"quarantine; license unknown until reviewed.{flag}")
 
     def _download_drop(self, did, d, fids, qdir, qname) -> dict:
-        used: set[str] = set()
+        paths = self.paths(fids)
         entries, skipped, problems, warnings, licenses = [], [], [], [], []
         for fid in sorted(fids, key=lambda f: self.rel_parts(f)):
             rec = self.files[fid]
@@ -872,15 +873,12 @@ class Syncer:
             if rec["status"] == "skipped":
                 skipped.append({**base, "reason": "Google-native file (Docs/Sheets/shortcut): not downloaded"})
                 continue
-            parts = [safe_component(p, fid[:8]) for p in self.rel_parts(fid)]
-            rel = PurePosixPath(*parts)
-            if str(rel) in used:
-                rel = rel.with_name(f"{rel.stem}~{fid[:8]}{rel.suffix}")
-            used.add(str(rel))
+            rel = PurePosixPath(paths[fid])
             entry = {**base, "path": str(rel), "kind": kind_of(rec["name"])}
             if rec["status"] == "pending":
+                rel = PurePosixPath(self.fetched(d, fid)["path"])
+                entry["path"] = str(rel)
                 dest = qdir / "files" / rel
-                self._download_verified(fid, rec, dest)
                 entry.update(downloaded=True, **inspect_file(dest, rec["name"], self.cfg))
                 a, note = entry.get("archive"), ""
                 if entry["executable"]:
@@ -944,6 +942,7 @@ class Syncer:
     def _download_verified(self, fid, rec, dest: Path) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
         part = dest.with_name(dest.name + ".part")
+        part.unlink(missing_ok=True)  # left by a stopped run
         with open(part, "xb") as fh:
             w = _HashWriter(fh)
             self.c.download(fid, w, self.cfg["max_file_mb"] * MB)
@@ -984,7 +983,8 @@ def cmd_run(args) -> None:
     save = (lambda: None) if args.dry_run else (lambda: save_state(cfg["state"], st))
     syncer = Syncer(client, cfg, st, make_notifier(cfg) if not args.dry_run else
                     (lambda t, b: log.info("[dry-run] would notify %s: %s", t, b)),
-                    dry_run=args.dry_run, save=save, ticket_filer=file_intake_ticket)
+                    dry_run=args.dry_run, save=save, ticket_filer=file_intake_ticket,
+                    alarm=lambda text: raise_alarm(cfg, text))
     while True:
         try:
             syncer.poll()

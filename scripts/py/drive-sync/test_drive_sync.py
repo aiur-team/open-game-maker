@@ -129,7 +129,7 @@ class Base(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
         self.cfg = dict(ds.DEFAULTS, folder_id=ROOT, quiet_seconds=180, inbox=self.tmp / "inbox",
-                        state=self.tmp / "state.json", log=self.tmp / "log", notify=[])
+                        state=self.tmp / "state.json", log=self.tmp / "log", notify=[], min_free_mb=0)
         self.drive = FakeDrive()
         self.clock = Clock()
         self.st = ds.new_state()

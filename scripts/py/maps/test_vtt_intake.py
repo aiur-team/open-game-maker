@@ -17,6 +17,13 @@ import vtt_tag_arms as A
 import vtt_tag_batch as B
 
 
+def png(colour):
+    from PIL import Image
+    stream = io.BytesIO()
+    Image.new("RGB", (24, 12), colour).save(stream, format="PNG")
+    return stream.getvalue()
+
+
 class IntakeTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -44,23 +51,38 @@ class IntakeTest(unittest.TestCase):
                                     "usage_rights": V.DEFAULT_RIGHTS, "license_files": [], "files": files, **extra}))
         return path
 
-    def test_moved_file_verified_and_newer_revision_cannot_be_rolled_back(self):
-        path, data = "Maps/Old.png", b"first"
+    @unittest.skipUnless(importlib.util.find_spec("PIL") and importlib.util.find_spec("numpy"), "image worker dependencies")
+    def test_moved_file_is_read_in_place_and_newer_revision_cannot_be_rolled_back(self):
+        path, data = "Maps/Old.png", png("red")
         old = self.entry(path, data, "file")
         a = self.manifest("a", 0, [old], [(path, data)])
         moved = {**old, "path": "Maps/Folder/New.png", "downloaded": False, "previous_quarantine": "a"}
         b = self.manifest("b", 1, [moved])
-        I.ingest(b)
-        self.assertEqual((V.COLL / "extracted" / path).read_bytes(), data)
-        updated = self.entry(path, b"updated", "file")
-        c = self.manifest("c", 2, [updated], [(path, b"updated")])
-        I.ingest(c)
-        I.ingest(a)
-        self.assertEqual((V.COLL / "extracted" / path).read_bytes(), b"updated")
+        self.assertEqual(I.ingest(b, workers=1), [])
+        self.assertEqual([r["folder"] for r in V.load_records().values()], ["Folder"])
+        updated = self.entry(path, png("green"), "file")
+        c = self.manifest("c", 2, [updated], [(path, png("green"))])
+        I.ingest(c, workers=1)
+        I.ingest(a, workers=1)
+        record = next(iter(V.load_records().values()))
+        self.assertEqual(record["variations"][0]["sha256"], hashlib.sha256(png("green")).hexdigest())
+        self.assertFalse((V.COLL / "extracted").exists())
         pack = json.loads((V.COLL / "pack.json").read_text())
         self.assertEqual(pack["usage_rights"]["processing"], "local-only")
         self.assertEqual(pack["license"], "unknown")
-        self.assertEqual(pack["intake_files"]["file"]["revision"], 2)
+
+    def test_drop_folder_may_live_on_a_larger_drive_but_its_files_may_not_be_links(self):
+        path, data = "Maps/Notes.pdf", b"notes"
+        manifest = self.manifest("big", 0, [self.entry(path, data, "file")], [(path, data)])
+        elsewhere = V.ASSETS / "other-drive"
+        manifest.parent.rename(elsewhere)
+        manifest.parent.symlink_to(elsewhere)
+        self.assertEqual(I.ingest(manifest, workers=1), [])
+        real = elsewhere / "files" / path
+        real.rename(elsewhere / "outside.pdf")
+        real.symlink_to(elsewhere / "outside.pdf")
+        with self.assertRaisesRegex(ValueError, "no verified copy"):
+            I.ingest(manifest, workers=1)
 
     def test_refuses_unverified_bytes_rights_and_unsafe_zip(self):
         path, data = "Maps/Test.png", b"fake"
@@ -68,17 +90,14 @@ class IntakeTest(unittest.TestCase):
         blocked = self.manifest("rights", 0, [entry], [(path, data)], usage_rights={})
         with self.assertRaisesRegex(ValueError, "allow private local"):
             I.ingest(blocked)
-        mismatch = self.manifest("mismatch", 1, [entry], [(path, b"wrong")])
-        with self.assertRaisesRegex(ValueError, "mismatch"):
-            I.ingest(mismatch)
+        mismatch = self.manifest("mismatch", 1, [entry], [(path, b"evil")])
+        self.assertIn("bytes differ", I.ingest(mismatch, workers=1)[0])
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w") as z:
             z.writestr("../GL_Bridge_Day.png", b"x")
         path, data = "Maps/Bridge [varies] (Gridless).zip", archive.getvalue()
         unsafe = self.manifest("unsafe", 2, [self.entry(path, data, "zip")], [(path, data)])
-        with self.assertRaisesRegex(ValueError, "unsafe archive"):
-            I.ingest(unsafe)
-        self.assertFalse((V.COLL.parent / "collection.card.json").exists())
+        self.assertIn("unsafe archive", " ".join(I.ingest(unsafe, workers=1)))
         card = V.COLL.parent / "collection.card.json"
         card.write_text(json.dumps({"status": "quarantined", "rights": V.DEFAULT_RIGHTS}))
         with self.assertRaisesRegex(ValueError, "collection rights"):
@@ -86,11 +105,6 @@ class IntakeTest(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec("PIL") and importlib.util.find_spec("numpy"), "image worker dependencies")
     def test_new_loose_image_pipeline_resumes_and_indexes_fallback_before_retry(self):
-        from PIL import Image
-        def png(colour):
-            stream = io.BytesIO()
-            Image.new("RGB", (24, 12), colour).save(stream, format="PNG")
-            return stream.getvalue()
         outputs = []
         inference = []
         use_fallback = False
@@ -147,8 +161,7 @@ class IntakeTest(unittest.TestCase):
         self.assertEqual(outputs[-1], 2)
         use_fallback = False
         I.process_revision(b, "gm", run=run)
-        self.assertEqual(inference, [("first", "original-gridless"), ("second", "original-gridless"),
-                                     ("second", "original-gridless")])
+        self.assertEqual(inference, [("first", "original"), ("second", "original"), ("second", "original")])
         for record in V.load_records().values():
             for variation in record["variations"]:
                 self.assertTrue(variation["preview"].startswith("private/previews/"))

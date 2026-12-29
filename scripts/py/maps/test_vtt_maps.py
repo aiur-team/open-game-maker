@@ -7,11 +7,8 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 import sys
-import tempfile
 import unittest
-import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -51,15 +48,6 @@ class NamesTest(unittest.TestCase):
         self.assertEqual(V.parse_vtt_name("Dragon Ship - Engine Room - Background Day [Roll20]"),
                          {"map": "Dragon Ship - Engine Room", "variant": "Background Day", "platform": "Roll20"})
 
-    def test_second_area_is_not_a_look(self) -> None:
-        """`Lower City Winter` beside `Winter` is the Lower City area in winter, so it gets its own record; a
-        one-off look such as `Empty Bridge` stays a look of the main area."""
-        out = V.split_areas(["Winter", "Rain", "Empty Bridge", "Lower City Winter", "Lower City Rain", "Lower City Bridge Day"])
-        self.assertEqual(out["Lower City Winter"], ("Lower City", "Winter"))
-        self.assertEqual(out["Lower City Bridge Day"], ("Lower City", "Bridge Day"))
-        self.assertEqual(out["Empty Bridge"], (None, "Empty Bridge"))
-        self.assertEqual(out["Winter"], (None, "Winter"))
-
 
 class VttTest(unittest.TestCase):
     def test_structure_is_measured(self) -> None:
@@ -79,41 +67,6 @@ class VttTest(unittest.TestCase):
     def test_embedded_image_type(self) -> None:
         self.assertEqual(V.vtt_image(uvtt())[1], ".webp")
         self.assertIsNone(V.vtt_image(uvtt(image="")))
-
-
-class RecordsTest(unittest.TestCase):
-    def test_drop_becomes_grouped_records(self) -> None:
-        """A drop's zips and VTT files end as one record per place with all its variations, and a byte-identical
-        VTT exported for two platforms is kept once."""
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            q = tmp / "q"
-            files = q / "files" / "Maps"
-            files.mkdir(parents=True)
-            (q / "manifest.json").write_text(json.dumps({"integrity_ok": True, "drop_id": "x", "revision": 0, "license_files": []}))
-            with zipfile.ZipFile(files / "Viaduct Exchange [60x20] (Gridless).zip", "w") as z:
-                for n in ["Original_Day", "Winter", "Rain", "Lower_City_Winter", "Lower_City_Rain"]:
-                    z.writestr(f"GL_ViaductExchange_{n}.jpeg", b"jpg")
-                z.writestr("../evil.jpeg", b"x")
-            for plat in ("OBR", "Roll20"):
-                (files / f"Barrow Throne - Original Day [{plat}].uvtt").write_text(json.dumps(uvtt()))
-            old = V.COLL
-            V.COLL = tmp / "lib" / "vtt-maps" / "v1"
-            try:
-                V.intake([q])
-                V.records()
-                recs = V.load_records()
-            finally:
-                V.COLL = old
-            self.assertEqual(sorted(recs), ["barrow-throne", "viaduct-exchange", "viaduct-exchange-lower-city"])
-            self.assertEqual(sorted(v["look"] for v in recs["viaduct-exchange"]["variations"]), ["Original Day", "Rain", "Winter"])
-            self.assertEqual(recs["viaduct-exchange-lower-city"]["cells"], [60, 20])
-            self.assertEqual(len(recs["barrow-throne"]["vtt"]), 1)
-            self.assertEqual(recs["barrow-throne"]["variations"][0]["from"], "vtt")
-            self.assertFalse((tmp / "lib" / "evil.jpeg").exists())
-            pack = json.loads((tmp / "lib" / "vtt-maps" / "v1" / "pack.json").read_text())
-            self.assertEqual(pack["usage_rights"]["processing"], "local-only")
-            self.assertIn("awaiting-license", pack["flags"])
 
 
 class CoerceTest(unittest.TestCase):
@@ -141,6 +94,13 @@ class CoerceTest(unittest.TestCase):
         self.assertEqual(tags["season"], "winter")
         A.apply_look(tags, ["flood"])
         self.assertEqual(tags["weather"], ["flood"])
+
+    def test_look_named_after_a_place_adds_that_place(self) -> None:
+        """One look is taken per layout, so the desert version of a village must still be found under desert."""
+        tags = {"environments": ["village", "grassland", "road"], "light_sources": ["sunlight", "torch"]}
+        A.apply_look(tags, ["desert", "night"])
+        self.assertEqual(tags["environments"], ["desert", "village", "grassland"])
+        self.assertEqual(tags["light_sources"], ["moonlight", "torch"])
 
 
 if __name__ == "__main__":

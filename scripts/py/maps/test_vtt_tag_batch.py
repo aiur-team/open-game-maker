@@ -46,7 +46,7 @@ class BatchTest(unittest.TestCase):
         preview = V.safe_preview(V.ASSETS, key, create=True)
         preview.write_bytes(b"synthetic preview")
         variation = {"id": identifier, "look": look, "gridded": gridded,
-                     "file": path.relative_to(V.COLL).as_posix(), "bytes": path.stat().st_size, "sha256": digest,
+                     "file": f"Maps/{path.name}", "bytes": path.stat().st_size, "sha256": digest, "format": "png",
                      "preview": key, "width_px": 100, "height_px": 50, "opaque_share": 1.0}
         self.record["variations"].append(variation)
         self.write_record()
@@ -68,29 +68,47 @@ class BatchTest(unittest.TestCase):
     def cards(self):
         return [json.loads(card_path(self.record, v).read_text()) for v in self.record["variations"]]
 
-    def test_exact_selection_propagates_to_variants_then_resumes(self):
-        result = B.batch({"bridge:day-gridded"}, qwen=self.qwen, fallback=False)
-        self.assertEqual(result, {"looks": 1, "images": 2, "complete": 1, "fallback": 0, "failed": 0})
+    def test_one_look_covers_every_variation_and_keeps_their_own_words(self):
+        result = B.batch(qwen=self.qwen, fallback=False)
+        self.assertEqual(result, {"looks": 1, "images": 3, "complete": 1, "fallback": 0, "failed": 0})
         self.assertEqual(self.calls, ["day-gridded"])
-        self.assertEqual(B.batch(qwen=self.qwen, fallback=False)["complete"], 2)
-        self.assertEqual(self.calls, ["day-gridded", "night-gridless"])
         cards = self.cards()
         self.assertEqual(len({card["id"] for card in cards}), 3)
         self.assertEqual(len({card["source"]["content_hash"] for card in cards}), 3)
         self.assertTrue(all(card["rights"]["uses"] == ["vision-input"] for card in cards))
         self.assertTrue(all(card["rights"]["processing"] == "local-only" for card in cards))
         self.assertIn("day", cards[0]["describe"]["hints"])
-        self.assertIn("day", cards[1]["describe"]["hints"])
         self.assertIn("night", cards[2]["describe"]["hints"])
-        self.assertEqual(B.batch(qwen=self.qwen, fallback=False)["complete"], 2)
-        self.assertEqual(len(self.calls), 2)
+        self.assertNotIn("day", cards[2]["describe"]["hints"])
+
+    def test_looked_at_picture_is_reused_after_regrouping(self):
+        B.batch({"bridge:night-gridless"}, qwen=self.qwen, fallback=False)
+        self.record["id"], self.record["title"] = "bridge-main", "Bridge main"
+        (V.COLL / "records" / "bridge.map.json").unlink()
+        (V.COLL / "records" / "bridge-main.map.json").write_text(json.dumps(self.record))
+        self.assertEqual(B.batch(qwen=self.qwen, fallback=False)["complete"], 1)
+        self.assertEqual(self.calls, ["night-gridless"])
+        self.assertEqual(sorted(p.name for p in (V.COLL.parent / "cards").iterdir()), ["bridge", "bridge-main"])
+        self.assertEqual(list((V.COLL.parent / "cards" / "bridge").iterdir()), [])
+
+    def test_answers_from_another_machine_match_the_preview_bytes(self):
+        jobs, answers = Path(self.tmp.name) / "jobs", Path(self.tmp.name) / "answers"
+        self.assertEqual(B.write_jobs(jobs), {"jobs": 1})
+        job = json.loads(jobs.read_text())
+        tags, evidence = answer()
+        evidence["attempts"] = [{"input": 1, "output": 2}]
+        answers.write_text(json.dumps({"key": "0" * 64, "tags": tags, "evidence": evidence}) + "\n")
+        self.assertEqual(B.batch(qwen=B.answers_arm(answers), fallback=False)["failed"], 1)
+        answers.write_text(json.dumps({"key": job["key"], "tags": tags, "evidence": evidence}) + "\n")
+        self.assertEqual(B.batch(qwen=B.answers_arm(answers), fallback=False)["complete"], 1)
+        self.assertEqual(B.write_jobs(jobs), {"jobs": 0})
 
     def test_fallback_is_labelled_and_replaced_when_qwen_recovers(self):
         def clip(items):
             for _ in items:
                 yield {"map_type": "castle", "description": "A castle in a forest"}, {}
         result = B.batch(qwen=self.failures, clip=clip)
-        self.assertEqual(result["fallback"], 2)
+        self.assertEqual(result["fallback"], 1)
         self.assertEqual(result["complete"], 0)
         self.assertTrue(all("clip-fallback" in card["provenance"]["describe"]["tool"] for card in self.cards()))
         for path in (V.COLL / "tags").rglob("*.tags.json"):
@@ -98,26 +116,25 @@ class BatchTest(unittest.TestCase):
             self.assertEqual(cached["status"], "fallback")
             self.assertIn("levels", cached["empty_reasons"])
             self.assertTrue(A.complete_tags(cached["tags"], cached["empty_reasons"]))
-        self.assertEqual(B.batch(qwen=self.qwen)["complete"], 2)
+        self.assertEqual(B.batch(qwen=self.qwen)["complete"], 1)
         self.assertTrue(all("qwen" in card["provenance"]["describe"]["tool"] for card in self.cards()))
 
     def test_cutoff_cannot_publish_and_preview_change_invalidates_old_result(self):
-        self.assertEqual(B.batch(qwen=self.qwen, fallback=False)["complete"], 2)
-        variation = self.record["variations"][1]
+        self.assertEqual(B.batch(qwen=self.qwen, fallback=False)["complete"], 1)
+        variation = self.record["variations"][0]
         V.safe_preview(V.ASSETS, variation["preview"]).write_bytes(b"changed preview")
         result = B.batch(qwen=self.failures, fallback=False)
         self.assertEqual(result["failed"], 1)
-        self.assertEqual(result["complete"], 1)
-        self.assertEqual([c["status"] for c in self.cards()], ["draft", "draft", "tagged"])
+        self.assertEqual([c["status"] for c in self.cards()], ["draft"] * 3)
 
-    def test_source_change_or_missing_preview_is_blocked_without_inference(self):
-        self.assertEqual(B.batch(qwen=self.qwen, fallback=False)["complete"], 2)
+    def test_missing_preview_is_blocked_without_inference(self):
+        self.assertEqual(B.batch(qwen=self.qwen, fallback=False)["complete"], 1)
         self.calls.clear()
-        (V.COLL / self.record["variations"][0]["file"]).write_bytes(b"new source")
+        V.safe_preview(V.ASSETS, self.record["variations"][2]["preview"]).unlink()
         result = B.batch(qwen=self.qwen, fallback=False)
         self.assertEqual(result["failed"], 1)
         self.assertEqual(self.calls, [])
-        self.assertEqual([c["status"] for c in self.cards()], ["draft", "draft", "tagged"])
+        self.assertEqual([c["status"] for c in self.cards()], ["draft"] * 3)
 
     def test_collection_without_vision_rights_never_reaches_model(self):
         path = V.COLL.parent / "collection.card.json"
@@ -153,7 +170,7 @@ class BatchTest(unittest.TestCase):
         path.write_text(json.dumps({"status": "quarantined"}))
         result = B.batch(qwen=self.qwen, fallback=False)
         self.assertEqual(result["failed"], 1)
-        self.assertEqual(self.calls, ["night-gridless"])
+        self.assertEqual(self.calls, [])
         self.assertEqual(json.loads(path.read_text())["status"], "quarantined")
 
     def test_unrecognised_selection_fails_before_loading_model(self):
@@ -161,13 +178,13 @@ class BatchTest(unittest.TestCase):
             B.batch({"bridge:missing"}, qwen=self.qwen)
         self.assertEqual(self.calls, [])
 
-    def test_new_gridless_member_reuses_existing_look(self):
+    def test_new_variation_reuses_the_look(self):
         self.record["variations"].pop(1)
         self.write_record()
         self.assertEqual(B.batch(qwen=self.qwen, fallback=False)["images"], 2)
         self.add_variation("day-gridless", "Day", False)
         self.assertEqual(B.batch(qwen=self.qwen, fallback=False)["images"], 3)
-        self.assertEqual(self.calls, ["day-gridded", "night-gridless"])
+        self.assertEqual(self.calls, ["day-gridded"])
         self.assertEqual(len(self.cards()), 3)
 
 
