@@ -765,7 +765,8 @@ for (const viewport of [
           { timeout: 120_000 },
         )
         .toBe('ready');
-      await expect(page.getByLabel('Game editor')).toBeVisible({ timeout: 120_000 });
+      const categories = page.getByRole('navigation', { name: 'Categories' });
+      await expect(categories).toBeVisible({ timeout: 120_000 });
       const gameFrame = () =>
         page
           .frames()
@@ -789,15 +790,14 @@ for (const viewport of [
           return apply.apply(this, args);
         };
       });
-      await page.getByLabel('Game editor').tap();
-      await page.getByRole('button', { name: 'Light', exact: true }).tap();
+      await categories.getByRole('button', { name: 'Level', exact: true }).tap();
+      await page.getByRole('button', { name: 'Settings', exact: true }).tap();
       await page.getByRole('button', { name: 'Night', exact: true }).tap();
       await expect
         .poll(() => system.editorTransactions(), { timeout: 30_000 })
         .toEqual(
           expect.arrayContaining([
             expect.objectContaining({
-              label: 'Changed scenery light',
               commands: expect.arrayContaining([
                 expect.objectContaining({ op: 'set', control: 'scenery.lighting', targets: 'global', value: 'night' }),
               ]),
@@ -815,7 +815,6 @@ for (const viewport of [
           };
           return { tick, mode };
         });
-      await page.getByRole('button', { name: 'Select', exact: true }).tap();
       await expect.poll(async () => (await snapshot()).mode).toBe('edit');
       const beforePlay = (await snapshot()).tick;
       await page.getByRole('button', { name: 'Play', exact: true }).tap();

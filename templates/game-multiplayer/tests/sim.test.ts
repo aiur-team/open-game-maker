@@ -91,6 +91,7 @@ describe('platformer simulation', () => {
 });
 
 describe('2D game module', () => {
+  const [platform] = Object.keys(defaultDesign.entities) as [string];
   const host = {} as HostApi;
 
   it('serializes and restores equal state', async () => {
@@ -184,9 +185,8 @@ describe('2D game module', () => {
     const restartScene = vi.fn();
     connectPhaserLifecycle({ pause: vi.fn(), resume: vi.fn(), dispose: vi.fn(), restartScene });
     const next = structuredClone(defaultDesign);
-    next.entities.plat_1!.props.x = 480;
-    const patch: Patch = { op: 'replace', path: ['entities', 'plat_1', 'props', 'x'], value: 480 };
-
+    next.entities[platform]!.props.x = 480;
+    const patch: Patch = { op: 'replace', path: ['entities', platform, 'props', 'x'], value: 480 };
     expect(instance.applyDesign(next, [patch])).toBe('restart-scene');
     expect(restartScene).toHaveBeenCalledOnce();
   });
@@ -212,8 +212,8 @@ describe('2D game module', () => {
       worldToScreen: ([x, y]) => ({ x: x - 100, y: y - 50 }),
     };
 
-    expect(instance.pick?.(0, 0)).toEqual([{ id: 'plat_1', kind: 'entity' }]);
-    expect(instance.worldToScreen?.('plat_1')).toEqual({ x: 300, y: 270 });
+    expect(instance.pick?.(0, 0)).toEqual([{ id: platform, kind: 'entity' }]);
+    expect(instance.worldToScreen?.(platform)).toEqual({ x: 300, y: 270 });
   });
 });
 

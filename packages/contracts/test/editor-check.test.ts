@@ -119,3 +119,9 @@ describe('a declared editor', () => {
     expect(gameManifestSchema.safeParse(bad).error?.issues[0]?.path).toEqual(['editor', 'play']);
   });
 });
+
+it('has no warning about a setting of one thing, which is among the properties of that thing', () => {
+  const example = broken(dialogue, 'editorCategories/0/subcategories/1/controls', []);
+  const ofOneThing = { ...example.controls[1], scope: 'instance', path: '/props/health' };
+  expect(check({ ...example, controls: [example.controls[0]!, ofOneThing] })).toEqual([]);
+});
