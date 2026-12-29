@@ -1,6 +1,6 @@
 ---
 name: gm-map-inspiration
-description: Load for every map, level, dungeon, camp, town, room network, or terrain build. Searches the CC3+ inspiration layouts agent-side, derives a new game-owned layout from one, and renders it only with the game's chosen visual set; gm-level-design then makes it play.
+description: Load for every map, level, dungeon, camp, town, room network, or terrain build. Searches the private inspiration maps agent-side, derives a new game-owned layout from one, and renders it only with the game's chosen visual set; gm-level-design then makes it play.
 ---
 
 # Map inspiration
@@ -24,14 +24,19 @@ with no readable shape (the first camp, 2026-11-24); every setting ticket starts
    and one by a feature the play needs (`--feature bridge`, `--feature water`, `--secret`). Facet values:
    `--scale battlemap|building|settlement|region|world`, `--flow linear|branching|hub-and-spoke|loop|maze|open`,
    `--grid square|hex|none`, `--size tiny…huge`, repeatable `--biome` and `--feature`; `--rooms 3-5`, `--loops N` and
-   `--levels N` only match rows with a layout graph.
+   `--levels N` only match rows with a layout graph. Two private sets answer together: drawn plans from map-making
+   software (dungeons, buildings, towns, regions) and illustrated battle maps (single places seen from above, with day,
+   night, season and event versions). Compare candidates from both. A row stands for one layout; `other_variations` says
+   how many more versions it has, and `--variations` lists each one (`--variations harbour night`).
 2. Read the warnings. "CLIP search unavailable" means text ranking only: widen with synonyms (camp, bivouac, clearing,
    glade). An empty result on `--rooms` or `--loops` usually means no row has a graph yet, not that no map fits: drop
    those flags and filter by eye. "no map index yet" means run `gm maps index`.
 3. Shortlist 3–5 rows. Open each row's private thumbnail (the preview path in the row) and judge the layout against the
    play needs: route shape, loops, a landmark spot, encounter spaces, edges. Keep source images private; Kevin's
    licensed maps may be shown to Kevin on private review surfaces only. Never publish a source preview or expose ids,
-   packs or paths to the creator.
+   packs or paths to the creator. The illustrated battle maps are for inspiration in map design only, with source and
+   licence unknown: look, then derive your own layout. The picture itself never goes into a game, a store page, a
+   published page or an outside service, and is never an image-generation reference.
 
 ## Get the graph
 
