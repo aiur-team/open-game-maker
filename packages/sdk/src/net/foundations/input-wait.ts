@@ -9,6 +9,13 @@ export { formatWaitingLabel, WAIT_LABEL_AFTER_MS, WAIT_RING_AFTER_MS };
  */
 export const ASK_AGAIN_AFTER_MS = 500;
 
+/** The other seats whose input a match waits for. A forfeited seat's last frame repeats, the same for everyone. */
+export function playingPeers(seats: readonly NetSeat[], localSeat: number): number[] {
+  return seats
+    .filter((seat) => seat.seat !== localSeat && seat.userId !== '' && !seat.forfeited && !seat.spectator)
+    .map((seat) => seat.seat);
+}
+
 /** Read-only view of whom a held per-seat match is waiting for and since when. */
 export interface NetWaiting {
   /** Missing or offline seat indices holding the next tick, in ascending order. */

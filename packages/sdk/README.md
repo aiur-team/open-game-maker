@@ -482,6 +482,12 @@ primary seat's call counts, repeated calls are harmless, and outside a running r
 can come late, keep the match's `gm.net.epoch` and pass it, `gm.net.requestEnd(epoch)`: a late call then never ends
 the next match.
 
+In a per-seat match, call `gm.net.between(true)` when nothing the local player steers is moving, as when a piece has
+landed and the next one has not appeared yet, and `gm.net.between(false)` when it moves again. The match then catches
+up with the other seats only in those gaps, so a falling piece never speeds up, and it stretches such a gap a little for
+a seat that is behind instead of holding in the middle of a fall. Only when ticks run changes, never what is in them. A
+game that never calls it plays as before, and so does one that names no gap for 10 s or falls 1 s behind.
+
 Use `gm.net.primarySeat` to identify the room's elected primary: the editor's `role` can belong to a different session.
 Before a match it is `null` when no connected seat is eligible. During a match it retains the room's last elected
 primary until the room elects another; `onSeats` fires when that primary changes.

@@ -9,7 +9,7 @@ import { createNetController, type NetController } from '../index.js';
 import { createVersusGame, type VersusGame } from './versus-game.js';
 
 /**
- * Two browsers and a room, in virtual time: each client runs the real live loop on its own uneven frames, and the
+ * Browsers and a room, in virtual time: each client runs the real live loop on its own uneven frames, and the
  * room relays in order over a link with latency and jitter, routes recoveries and broadcasts its tick once a second.
  */
 export interface Link {
@@ -18,8 +18,8 @@ export interface Link {
 }
 
 export interface RoomOptions {
-  /** Frames per second each client draws at; a frame varies by up to 40 %. */
-  fps: readonly [number, number];
+  /** Frames per second each client draws at, one per seat; a frame varies by up to 40 %. */
+  fps: readonly number[];
   link: Link | ((nowMs: number) => Link);
   /** Milliseconds one game step keeps a client's browser busy. */
   stepCostMs?: readonly [number, number];
@@ -28,6 +28,8 @@ export interface RoomOptions {
   press(seat: number, nowMs: number): boolean;
   /** True loses the message, as a room over its rate limit does. */
   lose?(nowMs: number, sender: number, type: string): boolean;
+  /** After each step a client takes, at the time its browser has reached. */
+  afterStep?(seat: number, tick: number, nowMs: number, controller: NetController): void;
 }
 
 interface Client {
@@ -38,10 +40,11 @@ interface Client {
   nextFrameAt: number;
 }
 
-const manifest = {
-  inputs: { actions: { jump: 'button' } },
-  net: { authority: 'per-seat', maxSeats: 2 },
-} as unknown as GameManifest;
+const manifestFor = (seats: number) =>
+  ({
+    inputs: { actions: { jump: 'button' } },
+    net: { authority: 'per-seat', maxSeats: seats },
+  }) as unknown as GameManifest;
 const START_LEAD_MS = 1_000;
 
 interface Wire {
@@ -52,6 +55,7 @@ interface Wire {
 
 /** One ordered socket per pair: jitter delays a message, it never lets a later one overtake it. */
 function createWire(options: RoomOptions, rng: SeededRng, now: () => number): Wire {
+  const seats = options.fps.length;
   let queue: { due: number; to: number; type: string; payload: unknown }[] = [];
   const lastDue = new Map<string, number>();
 
@@ -69,7 +73,7 @@ function createWire(options: RoomOptions, rng: SeededRng, now: () => number): Wi
       if (options.lose?.(now(), sender, type)) return;
       const request = payload as { scope?: string; seat?: number };
       if (type === 'net.recovery.request' && (request.scope === 'shared' ? 0 : request.seat) === sender) return;
-      relay(sender, 1 - sender, type, payload);
+      for (let to = 0; to < seats; to += 1) if (to !== sender) relay(sender, to, type, payload);
     },
     due() {
       if (!queue.some(({ due }) => due <= now())) return [];
@@ -80,8 +84,8 @@ function createWire(options: RoomOptions, rng: SeededRng, now: () => number): Wi
   };
 }
 
-const seatTable = (forfeited: readonly number[] = [], offline: readonly number[] = []) =>
-  [0, 1].map((seat) => ({
+const seatTable = (count: number, forfeited: readonly number[] = [], offline: readonly number[] = []) =>
+  Array.from({ length: count }, (_, seat) => ({
     seat,
     userId: `u${seat}`,
     name: `P${seat}`,
@@ -104,8 +108,10 @@ function withFrames(client: Client, body: () => void): void {
   global.requestAnimationFrame = before;
 }
 
-function connect(seat: number, wire: Wire, time: { now: number; busy: number }, stepCostMs: number): Client {
-  const game = createVersusGame();
+function connect(seat: number, wire: Wire, time: { now: number; busy: number }, options: RoomOptions): Client {
+  const stepCostMs = options.stepCostMs?.[seat] ?? 0;
+  const seats = options.fps.length;
+  const game = createVersusGame(seats);
   const runtime = new RuntimeImpl(
     { net: game, dispose: () => undefined } as unknown as GameInstance<unknown, unknown>,
     {
@@ -119,7 +125,7 @@ function connect(seat: number, wire: Wire, time: { now: number; busy: number }, 
     () => undefined,
   );
   const controller = createNetController({
-    manifest,
+    manifest: manifestFor(seats),
     hooks: game,
     localPlayerIndex: seat,
     send: (type, payload) => wire.send(seat, type, payload),
@@ -137,21 +143,22 @@ function connect(seat: number, wire: Wire, time: { now: number; busy: number }, 
   runtime.onStep((_dt, frames) => {
     time.busy += stepCostMs;
     game.step(runtime.clock.tick, frames);
+    options.afterStep?.(seat, runtime.clock.tick, time.now + time.busy, controller);
   });
   const client: Client = { game, runtime, controller, frame: () => undefined, nextFrameAt: time.now };
   withFrames(client, () => runtime.startLiveLoop());
-  startMatch(controller, 'epoch-1', START_LEAD_MS);
+  startMatch(controller, 'epoch-1', START_LEAD_MS, seats);
   return client;
 }
 
-function startMatch(controller: NetController, epoch: string, startAt: number): void {
+function startMatch(controller: NetController, epoch: string, startAt: number, seats: number): void {
   controller.handleMessage('net.start', {
     epoch,
     mode: 'per-seat',
     seed: 7,
     startAt,
     primarySeat: 0,
-    seats: seatTable(),
+    seats: seatTable(seats),
   });
 }
 
@@ -162,8 +169,9 @@ export function createRuntimeRoom(options: RoomOptions) {
   const realNow = performance.now.bind(performance);
   performance.now = () => time.now + time.busy;
   const wire = createWire(options, rng, () => time.now);
-  const join = (seat: number) => connect(seat, wire, time, options.stepCostMs?.[seat] ?? 0);
-  const clients = [join(0), join(1)];
+  const join = (seat: number) => connect(seat, wire, time, options);
+  const all = options.fps.map((_, seat) => seat);
+  const clients = all.map(join);
   let nextRoomTick = START_LEAD_MS;
   let startedAt = START_LEAD_MS;
   let epoch = 'epoch-1';
@@ -181,7 +189,7 @@ export function createRuntimeRoom(options: RoomOptions) {
     if (time.now >= nextRoomTick) {
       nextRoomTick += 1_000;
       const tick = Math.floor((time.now - startedAt) / STEP_MS);
-      for (const seat of [0, 1]) wire.relay(2, seat, 'net.tick', { epoch, serverTime: time.now, tick });
+      for (const seat of all) wire.relay(all.length, seat, 'net.tick', { epoch, serverTime: time.now, tick });
     }
     for (const { to, type, payload } of wire.due()) clients[to]!.controller.handleMessage(type, payload);
   }
@@ -195,7 +203,7 @@ export function createRuntimeRoom(options: RoomOptions) {
       while (time.now < end && !done()) {
         time.now += 1;
         deliver();
-        for (const seat of [0, 1]) if (!frozen.has(seat) && clients[seat]!.nextFrameAt <= time.now) draw(seat);
+        for (const seat of all) if (!frozen.has(seat) && clients[seat]!.nextFrameAt <= time.now) draw(seat);
       }
     },
     /** A phone locks or a tab goes to the background: no frames, though messages still reach the page. */
@@ -203,11 +211,13 @@ export function createRuntimeRoom(options: RoomOptions) {
     thaw: (seat: number) => void frozen.delete(seat),
     /** The room saw a seat's connection drop, or come back. */
     offline(...seats: number[]): void {
-      for (const { controller } of clients) controller.handleMessage('net.seats', { seats: seatTable([], seats) });
+      for (const { controller } of clients)
+        controller.handleMessage('net.seats', { seats: seatTable(all.length, [], seats) });
     },
     /** The room's last word once a seat's rejoin window ran out. */
     forfeit(seat: number): void {
-      for (const { controller } of clients) controller.handleMessage('net.seats', { seats: seatTable([seat]) });
+      for (const { controller } of clients)
+        controller.handleMessage('net.seats', { seats: seatTable(all.length, [seat]) });
     },
     /** The room closes the match and starts the next one with the same seats. */
     rematch(): void {
@@ -216,7 +226,7 @@ export function createRuntimeRoom(options: RoomOptions) {
       startedAt = nextRoomTick = time.now + START_LEAD_MS;
       for (const client of clients) {
         client.game.restart();
-        startMatch(client.controller, epoch, startedAt);
+        startMatch(client.controller, epoch, startedAt, all.length);
       }
     },
     /** The room stops every seat at `tick`. */
