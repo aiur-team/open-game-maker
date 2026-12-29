@@ -2,6 +2,7 @@ import { schema } from '@ogm/db';
 import { buildDir } from '@ogm/games-host/layout';
 import { eq } from 'drizzle-orm';
 
+import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { noteAttention } from '../builds/attention.js';
 import { mayUseCdn } from '../builds/cdn-games.js';
@@ -92,10 +93,10 @@ export function playersVersion(deps: AppDeps, gameId: string): PlayersVersion | 
 async function ask(deps: AppDeps, path: string, init: RequestInit = {}): Promise<unknown> {
   const { url, token } = production(deps)!;
   const response = await fetch(new URL(path, url), {
-    ...init,
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     // Production looks at the files of the version before it answers.
     signal: AbortSignal.timeout(120_000),
+    ...init,
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
   }).catch((error: unknown) => {
     throw new NotPromoted('unreachable', (error as Error).message);
   });
@@ -108,6 +109,29 @@ async function ask(deps: AppDeps, path: string, init: RequestInit = {}): Promise
 
 const served = async (deps: AppDeps, gameId: string) =>
   ((await ask(deps, `/internal/promotions?gameId=${encodeURIComponent(gameId)}`)) as { history: Served[] }).history;
+
+/** Studio: gives the game to `ownerId` on production (#4676). Throws when production refuses or does not answer. */
+export async function sendOwner(
+  deps: AppDeps,
+  gameId: string,
+  ownerId: string,
+): Promise<'has_it' | 'no_game' | 'none'> {
+  if (!production(deps)) return 'none';
+  try {
+    const answer = (await ask(deps, '/internal/promotions/owner', {
+      method: 'PUT',
+      body: JSON.stringify({ gameId, ownerId }),
+      signal: AbortSignal.timeout(30_000),
+    })) as { ownerId?: string | null };
+    if (answer.ownerId === ownerId) return 'has_it';
+    if (answer.ownerId === null) return 'no_game';
+    throw new NotPromoted('refused', 'unexpected answer');
+  } catch (error) {
+    if (!(error instanceof NotPromoted)) throw error;
+    if (error.reason === 'unreachable') throw new HttpError(502, 'production_unreachable', error.message);
+    throw new HttpError(409, 'production_refused', error.message);
+  }
+}
 
 async function upload(deps: AppDeps, gameId: string, buildId: string): Promise<string> {
   try {

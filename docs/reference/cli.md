@@ -193,6 +193,29 @@ The preview names each one that is missing, and `--json` carries all three in `a
 (GitHub or the commit service did not answer). `--apply` checks again and refuses to move the game while any is
 `missing`, unless you pass `--allow-missing-access`. An `unknown` one only warns.
 
+## Give a game to another owner
+
+```text
+gm games owner <slug> --to <account id> [--api <url>]
+```
+
+On the studio host, `gm games owner` changes a game's owner and nothing else, on the studio and on production. It needs
+no new version of the game. The new owner must be a maker or admin who has signed up, on both. The change is refused while
+an operator publish or its release is open. Links to the game's files that the studio gave out stop working. Players'
+access, saves and versions stay, and administrators keep the owner's rights. It uses the studio's `OGM_PROMOTION_TOKEN`.
+
+The command prints the owner before as the command that goes back, and then where production stands:
+
+- `production has it`.
+- `production does not have this game`: no version of it went there yet. Its first one brings the owner along.
+- `this studio has no production server`.
+
+Production goes first, because the studio copies owners from there every five minutes. When production says no
+(`production_refused`, for example because the account is not a maker there) or does not answer
+(`production_unreachable`), the studio is not changed and the command exits with 1. After `production_unreachable`, run
+the same command again: production may have taken the change although its answer was lost. A repeated command changes
+nothing.
+
 ## Shared packages of an instance
 
 An instance can keep what its games share, such as pack adapters, in one private repository of its own: a pnpm workspace
