@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { sceneList, type ListedScene } from './scene-api';
 import { drawScenePicture } from './scene-picture';
@@ -38,7 +38,7 @@ export function ScenePicture({
     /* The last picture stays while the one of a new revision is drawn. */
     placeholderData: (last) => last,
   });
-  if (data) return <img src={data} alt="" />;
+  if (data) return <Drawing picture={data} />;
   return seen ? (
     fallback
   ) : (
@@ -46,4 +46,16 @@ export function ScenePicture({
       {fallback}
     </span>
   );
+}
+
+/** The query keeps the drawing, and a list that opens again shows a copy of it. */
+function Drawing({ picture }: { picture: HTMLCanvasElement }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const { width, height } = picture;
+  useLayoutEffect(() => {
+    const context = canvas.current!.getContext('2d')!;
+    context.clearRect(0, 0, width, height);
+    context.drawImage(picture, 0, 0);
+  }, [picture, width, height]);
+  return <canvas ref={canvas} width={width} height={height} aria-hidden="true" />;
 }

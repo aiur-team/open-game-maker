@@ -1521,7 +1521,7 @@
           "design": ".catnav",
           "live": ".catnav"
         },
-        "panel": {
+        "drawer": {
           "design": ".drawer",
           "live": ".drawer"
         },
@@ -1606,7 +1606,7 @@
           "design": ".catnav",
           "live": ".catnav"
         },
-        "panel": {
+        "drawer": {
           "design": ".drawer",
           "live": ".drawer"
         },
@@ -1623,16 +1623,24 @@
           "live": ".set input[aria-label='Scene name']"
         },
         "type": {
-          "design": ".set .seg[aria-label='Type']",
-          "live": ".set .seg[aria-label='Type']"
+          "design": ".set > .ctl:nth-of-type(1)",
+          "live": ".set > .ogm-dev-control:nth-of-type(1)"
         },
         "theme": {
-          "design": ".set .seg[aria-label='Theme']",
-          "live": ".set .seg[aria-label='Theme']"
+          "design": ".set > .ctl:nth-of-type(2)",
+          "live": ".set > .ogm-dev-control:nth-of-type(2)"
         },
-        "pool-switch": {
-          "design": ".set .switch[aria-label='In the pool']",
-          "live": ".set .switch[aria-label='In the pool']"
+        "floors": {
+          "design": ".set > .ctl:nth-of-type(3)",
+          "live": ".set > .ogm-dev-control:nth-of-type(3)"
+        },
+        "how-often": {
+          "design": ".set > .ctl:nth-of-type(4)",
+          "live": ".set > .ogm-dev-control:nth-of-type(4)"
+        },
+        "in-the-pool": {
+          "design": ".set > .ctl:nth-of-type(5)",
+          "live": ".set > .ogm-dev-control:nth-of-type(5)"
         },
         "actions": {
           "design": ".set .two",

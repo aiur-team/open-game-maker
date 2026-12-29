@@ -43,14 +43,9 @@ async function place(page: Page, piece: string, x: number) {
 
 /** A row's picture, and how many of its pixels show something. */
 const drawn = (picture: Locator) =>
-  picture.evaluate(async (img: HTMLImageElement) => {
-    await img.decode();
-    const canvas = document.createElement('canvas');
-    [canvas.width, canvas.height] = [img.naturalWidth, img.naturalHeight];
-    const context = canvas.getContext('2d')!;
-    context.drawImage(img, 0, 0);
-    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-    return { src: img.src, solid: data.filter((value, index) => index % 4 === 3 && value > 40).length };
+  picture.evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    return { image: canvas.toDataURL(), solid: data.filter((value, index) => index % 4 === 3 && value > 40).length };
   });
 
 test('a creator builds a scene, and only one the game accepts plays', async ({ page }) => {
@@ -67,7 +62,7 @@ test('a creator builds a scene, and only one the game accepts plays', async ({ p
   const tryIt = page.getByRole('button', { name: 'Try it' });
 
   /* V2SceneNew and V2ScenePool.dc.html: an empty picture, then the scene's own, dimmed under the warning. */
-  const picture = page.locator('.ab-track', { hasText: 'Crypt hall' }).locator('.ab-art > img');
+  const picture = page.locator('.ab-track', { hasText: 'Crypt hall' }).locator('.ab-art > canvas');
   await expect(picture).toHaveCount(0);
   await place(page, 'Wall', -2);
   await expect(row(drafts)).toContainText('Draft: no doorway');
@@ -79,7 +74,7 @@ test('a creator builds a scene, and only one the game accepts plays', async ({ p
 
   await place(page, 'Doorway', 2);
   await expect(row(drafts)).toContainText(/Draft$/u);
-  await expect.poll(async () => (await drawn(picture)).src, 'the doorway too').not.toBe(first.src);
+  await expect.poll(async () => (await drawn(picture)).image, 'the doorway too').not.toBe(first.image);
   await tryIt.click();
   await expect.poll(game).toMatchObject({ mode: 'play', room: 'scene-1', pool: [] });
   await page.getByRole('button', { name: 'Edit', exact: true }).click();

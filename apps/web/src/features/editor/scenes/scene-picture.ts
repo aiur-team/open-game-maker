@@ -46,7 +46,7 @@ async function pieceImage(sprites: Sprites, piece: SceneDrawPiece): Promise<Draw
 }
 
 /** A scene as the map draws it, small. Null when there is nothing to show, or nothing here can draw it. */
-export async function drawScenePicture(scene: EditorScene, signal: AbortSignal): Promise<string | null> {
+export async function drawScenePicture(scene: EditorScene, signal: AbortSignal): Promise<HTMLCanvasElement | null> {
   const { doc } = scene;
   const sprites = sceneSprites(scene, doc.packAdapter);
   const pack = packFor(doc, sprites);
@@ -84,5 +84,5 @@ export async function drawScenePicture(scene: EditorScene, signal: AbortSignal):
     const { bounds } = imageBounds(piece, drawn.img, drawn);
     context.drawImage(drawn.img, bounds.x, bounds.y, bounds.width, bounds.height);
   }
-  return canvas.toDataURL('image/png');
+  return canvas;
 }

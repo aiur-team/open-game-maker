@@ -221,7 +221,7 @@ const button = (page: Page, name: string) =>
 /** A game's editor at its scenes, with one of them open on the canvas. */
 export const EDITOR_FIXTURES: Record<string, AppFixture> = {
   'editor-scenes': editor(async (page) => {
-    await page.locator('.ab-art img').nth(2).waitFor(timeout);
+    await page.locator('.ab-art canvas').nth(2).waitFor(timeout);
     await page.mouse.move(0, 0);
   }),
   'editor-scene-settings': editor(async (page) => {
