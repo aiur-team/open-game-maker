@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { answerFixture } from '../src/look/parity-app-answer.js';
+import { BoardPicture } from '../src/look/parity-app-logo.js';
 import { serveApp } from '../src/look/parity-app-serve.js';
 
 type Route = Parameters<typeof answerFixture>[0];
@@ -20,6 +21,7 @@ it("serves the boards' own pictures, also for the town that only the host has", 
     expect(await type('/town/models/bake/poster-portrait.webp')).toMatch(/^200/);
     expect(await type('/docs/design/ux-canvas/project/previews/goblin-cellar-logo.webp')).toMatch(/^200 image\//);
     expect(await type('/docs/design/ux-canvas/project/Main.dc.html')).toMatch(/^404/);
+    expect(await type('/proto/demo/assets/img/paper-bg.png')).toMatch(/^200/);
     expect(await type('/town/index.html')).toMatch(/^404/);
   } finally {
     await app.close();
@@ -34,6 +36,7 @@ it('answers a picture by its id, a saved draft and the town, and nothing it was 
     const route = {
       request: () => ({
         method: () => method,
+        frame: () => ({ page: () => ({ url: () => 'http://127.0.0.1/g/cellar' }) }),
         headers: () => ({ 'x-ogm-expected-user-id': 'u1' }),
         postDataJSON: () => ({}),
       }),
@@ -66,6 +69,13 @@ it('answers a picture by its id, a saved draft and the town, and nothing it was 
   expect(await ask('GET', '/api/catalog/media/file', 'asset-model', file)).toEqual({
     status: 200,
     body: Buffer.from([1, 2]),
+  });
+  const tile = { '/api/v1/artifacts/tile.jpg': new BoardPicture('/docs/tile.jpg') };
+  expect(await ask('GET', '/api/v1/artifacts/tile.jpg', 'editor-arena', tile)).toEqual({
+    response: 'http://127.0.0.1/docs/tile.jpg',
+  });
+  expect(await ask('GET', '/frame-bootstrap/docs/scene.jpg', 'editor-arena')).toEqual({
+    response: 'http://127.0.0.1/docs/scene.jpg',
   });
   expect(errors.size).toBe(0);
   expect(await ask('DELETE', '/api/v1/draft', 'review', { 'POST /api/v1/draft': {} })).toMatchObject({ status: 404 });
