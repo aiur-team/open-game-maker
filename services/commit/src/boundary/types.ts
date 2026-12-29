@@ -19,6 +19,8 @@ export type BoundaryFile = {
   mode?: string;
 };
 
+export type UnrecordedPin = { name: 'core' | 'instance'; sha256: string };
+
 export type BoundaryInput = {
   mode: BoundaryMode;
   actor: BoundaryActor;
@@ -52,6 +54,8 @@ export type BoundaryInput = {
   /** The verified archives by the path a lockfile entry names them with, and the package the pin file says each one is. */
   pinnedArchives?: ReadonlyMap<string, { integrity: string; name: string | undefined }>;
   pinProblems?: BoundaryReason[];
+  /** Pins this host has no record of yet: `gm games core-pin` can still prove them for the same head. */
+  unrecordedPins?: UnrecordedPin[];
   /** Source rights independently resolved from the host library catalogue. */
   verifiedSources?: ReadonlyMap<string, DerivativeSource>;
   libraryVerification?: LibraryVerification;

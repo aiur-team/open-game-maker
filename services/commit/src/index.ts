@@ -55,9 +55,7 @@ async function main(): Promise<void> {
     grantsHome: homedir(),
   };
   const checker = new BoundaryChecker({ app: github, api, blocklist, ...evidence });
-  const runBoundaryCheck = async (request: Parameters<BoundaryChecker['check']>[0]) => {
-    await checker.check(request);
-  };
+  const runBoundaryCheck = (request: Parameters<BoundaryChecker['check']>[0]) => checker.check(request);
   const verifiedCheck = verifiedBoundaryCheck(runBoundaryCheck, github);
   const gameRepos = repoResolverForApi(config);
   const app = createCommitApp({

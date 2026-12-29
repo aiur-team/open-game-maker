@@ -5,13 +5,15 @@ import type { GitHubRequest, Repository } from '../types.js';
 type Delay = (milliseconds: number) => Promise<void>;
 type CheckRuns = {
   total_count: number;
-  check_runs: { name: string; status: string; conclusion: string | null }[];
+  check_runs: { name: string; status: string; conclusion: string | null; output?: { title?: string | null } }[];
 };
 
 const defaultDelay: Delay = async (milliseconds) => {
   await new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 };
 const MAX_REMEMBERED_HEADS = 10_000;
+/** The only refusal that is judged again for the same head: the host may record its build after the pull request. */
+const UNRECORDED_TITLE = 'Waiting for this host to record its own build';
 
 function line(reason: BoundaryVerdict['reasons'][number]): string {
   const location = reason.path === undefined ? '' : ` \`${reason.path}\``;
@@ -59,18 +61,27 @@ export class BoundaryCheckPoster {
       per_page: 1,
     });
     const exists = response.data.check_runs.some(
-      ({ name, status, conclusion }) =>
-        name === 'ogm/boundary' && status === 'completed' && (conclusion === 'success' || conclusion === 'failure'),
+      ({ name, status, conclusion, output }) =>
+        name === 'ogm/boundary' &&
+        output?.title !== UNRECORDED_TITLE &&
+        status === 'completed' &&
+        (conclusion === 'success' || conclusion === 'failure'),
     );
     if (exists) this.#remember(key);
     return exists;
   }
 
-  post(request: GitHubRequest, repository: Repository, headSha: string, verdict: BoundaryVerdict): Promise<void> {
+  post(
+    request: GitHubRequest,
+    repository: Repository,
+    headSha: string,
+    verdict: BoundaryVerdict,
+    unrecorded = false,
+  ): Promise<void> {
     const key = `${repository.owner}/${repository.name}@${headSha}`;
     const existing = this.#posting.get(key);
     if (existing !== undefined) return existing;
-    const posting = this.#post(request, repository, headSha, verdict).finally(() => {
+    const posting = this.#post(request, repository, headSha, verdict, unrecorded).finally(() => {
       if (this.#posting.get(key) === posting) this.#posting.delete(key);
     });
     this.#posting.set(key, posting);
@@ -82,6 +93,7 @@ export class BoundaryCheckPoster {
     repository: Repository,
     headSha: string,
     verdict: BoundaryVerdict,
+    unrecorded: boolean,
   ): Promise<void> {
     const key = `${repository.owner}/${repository.name}@${headSha}`;
     if (this.#posted.has(key)) return;
@@ -96,9 +108,9 @@ export class BoundaryCheckPoster {
           head_sha: headSha,
           status: 'completed',
           conclusion: verdict.allowed ? 'success' : 'failure',
-          output: checkRunOutput(verdict),
+          output: { ...checkRunOutput(verdict), ...(unrecorded ? { title: UNRECORDED_TITLE } : {}) },
         });
-        this.#remember(key);
+        if (!unrecorded) this.#remember(key);
         return;
       } catch (error) {
         if (attempt === 2) throw error;
