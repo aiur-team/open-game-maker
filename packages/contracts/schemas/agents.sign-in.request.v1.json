@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "clientName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "machineName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^[^\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "scopes": {
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "read",
+          "make",
+          "publish",
+          "share",
+          "admin"
+        ]
+      }
+    }
+  },
+  "required": [
+    "clientName",
+    "machineName",
+    "scopes"
+  ],
+  "additionalProperties": false,
+  "$id": "https://open-game-maker-2000.local/schemas/agents.sign-in.request.v1.json"
+}

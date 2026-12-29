@@ -8,6 +8,7 @@ import { loadEnv } from '@ogm/config';
 import { AgreedScope, type AssetsLock } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { HttpError } from '../app/errors.js';
+import { requireOriginalForAgent } from '../app/agent-gate.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { thumbnailUrl } from '../catalog/routes.js';
@@ -286,6 +287,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       }
       if (!entry || entry.sha256 !== c.req.param('hash') || !path)
         throw new HttpError(404, 'scenery_asset_unavailable');
+      requireOriginalForAgent(c, entry.rights.redistribution);
       try {
         const bytes = await readSceneryFile({
           root: bundle.root,

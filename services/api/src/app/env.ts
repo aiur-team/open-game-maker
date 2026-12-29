@@ -81,6 +81,8 @@ export const apiEnvSpec = {
   OGM_VOICE_QUESTIONS_AT: { kind: 'int', default: '5' },
   ...publishingEnvSpec,
   OGM_ENFORCE_FRAME_ASSET_AUTH: { kind: 'bool', required: false },
+  // Agents may sign in and act for a user (#4691); unset, their routes and credentials are refused.
+  OGM_AGENT_SIGN_IN: { kind: 'bool', required: false },
 } as const;
 
 // Identity sync (#3322): the promotion token, the prod API URL and whether the studio takes identities from prod.

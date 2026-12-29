@@ -1,0 +1,56 @@
+@import '../auth.css';
+
+.agent-card,
+.agent-stack {
+  display: grid;
+  gap: 20px;
+}
+
+.agent-card :is(h1, h2, p, dl, dd) {
+  margin: 0;
+}
+
+.agent-card p {
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.agent-card p.auth-error {
+  color: var(--text-danger);
+}
+
+.agent-code {
+  font: 700 calc(clamp(28px, 9vw, 40px) * var(--ogm-text-scale, 1)) / 1.2 var(--display);
+  letter-spacing: 0.08em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* The agent chose these names, so a long one wraps inside its own line and pushes nothing off the page. */
+.agent-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+}
+
+.agent-facts dt {
+  color: var(--ink-2);
+}
+
+.agent-facts dd {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.agent-rights {
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.agent-rights legend {
+  margin-bottom: 12px;
+  font-weight: 800;
+}

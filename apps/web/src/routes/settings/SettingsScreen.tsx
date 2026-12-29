@@ -10,6 +10,7 @@ import { isLightTheme, useTheme } from '../../features/settings/theme';
 
 import { AgentDefaults } from '../../features/energy/AgentDefaults';
 import { SettingsResources } from './SettingsResources';
+import { SettingsAgentsRow } from './SettingsAgents';
 import { SettingsAccount } from './SettingsAccount';
 import { SettingsDevicesRow } from './SettingsDevices';
 import { SettingsPage } from './SettingsPage';
@@ -19,7 +20,7 @@ export function SettingsScreen() {
   const [settings, update] = usePlayerSettings();
   const [theme] = useTheme();
 
-  if (/^\/settings\/(?:energy|devices)\/?$/u.test(location.pathname)) return <Outlet />;
+  if (/^\/settings\/(?:energy|devices|agents)\/?$/u.test(location.pathname)) return <Outlet />;
 
   return (
     <SettingsPage title="Settings" back="/all" alignWithMenu>
@@ -49,6 +50,7 @@ export function SettingsScreen() {
         <div className="settings-group">
           <SettingsResources />
           <SettingsDevicesRow />
+          <SettingsAgentsRow />
         </div>
         <AgentDefaults />
       </div>

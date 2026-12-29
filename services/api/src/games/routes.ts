@@ -13,6 +13,7 @@ import { commitService } from '../app/commit-service.js';
 import { HttpError } from '../app/errors.js';
 import { budgetAudience, refusalView } from '../budget/audience.js';
 import { sameSecret } from '../app/internal-auth.js';
+import { requireAgentScope } from '../app/agent-gate.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
@@ -413,6 +414,8 @@ const routes = new Hono<ApiBindings>()
   .patch('/games/:id', async (c) => {
     const principal = requirePrincipal(c, ['user']);
     const body = await parseBody(c, patchBody);
+    if (body.visibility !== undefined || body.releaseState !== undefined || body.demo !== undefined)
+      requireAgentScope(c, 'publish');
     const stateOnly =
       body.releaseState !== undefined &&
       body.title === undefined &&
