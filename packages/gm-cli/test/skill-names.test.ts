@@ -17,19 +17,20 @@ const FAMILY = 'core qa verify playtest dream-loop 3d trailer research build-ord
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
 /* #4684: an old name in a page or a tool sends a worker to a skill that is gone. Only the alias table keeps them.
-   "build-order" is also a plain word, so it counts only where it names the skill. */
+   A name without "gm-" ("scenes", "build-order") is also a plain word or a page's own title, so it counts only as a path. */
 it('leaves no removed skill name outside the alias table', () => {
-  const names = Object.keys(readSkillAliases(join(ROOT, 'skills'))).filter((name) => name !== 'build-order');
-  expect(names).toContain('gm-qa-reach');
+  const names = Object.keys(readSkillAliases(join(ROOT, 'skills')));
+  expect(names).toEqual(expect.arrayContaining(['gm-qa-reach', 'build-order', 'threejs-lighting']));
+  const own = names.filter((name) => name.startsWith('gm-'));
   const old = new RegExp(
-    `(?<![\\w@/-])(${names.join('|')})(?![\\w-])|skills/(${names.join('|')}|build-order)(?![\\w-])`,
+    `(?<![\\w@/-])(${own.join('|')})(?![\\w-])|(skills|vendor/[\\w-]+)/(${names.join('|')})(?![\\w-])`,
   );
   const pages = tracked('skills', 'services/*/src', 'packages/*/src', 'ops', 'docs/layers.md', 'docs/reference');
   const hits = pages
     .filter(
       (path) => path !== 'skills/gm-core/references/aliases.json' && /(?<!\.test)\.(md|ts|mjs|json|sh)$/.test(path),
     )
-    .filter((path) => old.test(read(path).replace(/^(description|source):.*$/gm, '')));
+    .filter((path) => old.test(read(path).replace(/^\s*(description|source):.*$/gm, '')));
   expect(hits).toEqual([]);
 });
 

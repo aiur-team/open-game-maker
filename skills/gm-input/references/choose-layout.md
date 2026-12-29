@@ -139,4 +139,4 @@ Whatever is held at the switch is let go, so a press never carries into the next
 3. Hold a direction while a menu opens and closes: nothing keeps moving.
 4. `gm qa inputs <built game dir>`: starts and plays it with touch, mouse, keyboard and controller, as every release has to
    ([the input check](https://github.com/aiur-team/open-game-maker/blob/main/docs/reference/input-check.md)).
-5. `gm-qa` ([android.md](../gm-qa/references/android.md)) on a real Android phone, before the first Play link.
+5. `gm-qa` ([android.md](../../gm-qa/references/android.md)) on a real Android phone, before the first Play link.

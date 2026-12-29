@@ -55,7 +55,7 @@ describe('recommended manuals and vendored skills', () => {
     }
     for (const ref of exactRefs(roles)) expect(existsSync(join(SKILLS, ref)), ref).toBe(true);
     expect(roles).not.toMatch(/vendor\/(?:phaser|threejs|gamedev\/(?:phaser|threejs)-)/u);
-    expect(read('gm-core/SKILL.md')).toContain('`.claude/skills/gm-core/references/roles.md`');
+    expect(read('gm-core/SKILL.md')).toContain('](references/roles.md)');
   });
 
   it('has gm-3d, gm-ui-hud, gm-verify and gm-set-kaykit name exact, existing vendored skills', () => {
