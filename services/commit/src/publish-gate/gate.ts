@@ -4,12 +4,19 @@ import { GitHubRateLimitError } from '../github-request.js';
 import type { BoundaryVerdict } from '@ogm/contracts';
 
 import type { BoundaryApi } from '../boundary/api-client.js';
+import { withChangedLockfile } from '../boundary/changed-lockfile.js';
 import { readFileGrants } from '../boundary/file-grants.js';
 import { withVerifiedSources } from '../boundary/verified-sources.js';
-import { withCoreEvidence, type CoreEvidence } from '../boundary/vendored-pins.js';
-import type { BlocklistLoader } from '../boundary/blocklist.js';
-import { evaluateBoundary } from '../boundary/evaluate.js';
 import {
+  RegistryUnavailableError,
+  withCoreEvidence,
+  withVerifiedPins,
+  type CoreEvidence,
+} from '../boundary/vendored-pins.js';
+import type { BlocklistLoader } from '../boundary/blocklist.js';
+import { evaluateBoundary, evaluateDiff } from '../boundary/evaluate.js';
+import {
+  BoundaryInputError,
   buildDiffInput,
   buildInlineDiffInput,
   buildInlineTreeInput,
@@ -18,7 +25,7 @@ import {
 } from '../boundary/inputs.js';
 import type { BoundaryGate, GateInput } from '../gate.js';
 import { allowed } from '../result.js';
-import type { GitHubApp } from '../types.js';
+import type { GitHubApp, GitHubRequest } from '../types.js';
 import type { BoundaryInput } from '../boundary/types.js';
 
 class BoundaryGateInputError extends Error {
@@ -63,6 +70,7 @@ const gatedKinds = [
   'release',
   'restore_game',
   'set_visibility',
+  'submit_change',
 ];
 
 /** How long the release that follows a restore may take its verdict. */
@@ -115,6 +123,37 @@ export class RealBoundaryGate implements BoundaryGate {
     return verdict;
   }
 
+  /** A change from outside passes the check of a pull request (`BoundaryChecker`) before it becomes one. */
+  async #evaluateChange(
+    input: GateInput,
+    request: GitHubRequest,
+    lists: Pick<BoundaryInput, 'blocklist' | 'profileNames'>,
+  ): Promise<BoundaryVerdict> {
+    const { repository } = input;
+    const gamePath = required(input.gamePath, 'gamePath');
+    const changed = required(input.changed, 'changed');
+    const parentSha = required(input.parentSha, 'parentSha');
+    const refuse = (detail: string): BoundaryVerdict => ({ allowed: false, reasons: [{ code: 'path', detail }] });
+    try {
+      const built = await buildDiffInput({
+        ...{ request, repository, gamePath, changed, parentSha, ...lists },
+        prNumber: 0,
+        pull: { number: 0, headSha: required(input.sha, 'sha'), draft: false },
+        fileGrants: readFileGrants(this.#grantsHome, repository, { ...input, slug: repository.slug }),
+      });
+      const checked = await withChangedLockfile(withVerifiedPins(built.input, this.#core), {
+        ...{ request, repository, gamePath, changed },
+        baseSha: async () => parentSha,
+        registryFetch: this.#core.registryFetch,
+      });
+      return evaluateDiff(await withVerifiedSources(checked, this.#assetsRoot));
+    } catch (error) {
+      if (error instanceof BoundaryInputError) return refuse(error.message);
+      if (error instanceof RegistryUnavailableError) return refuse(`${error.message}; try again later`);
+      throw error;
+    }
+  }
+
   async evaluate(input: GateInput): Promise<BoundaryVerdict> {
     if (input.kind === 'set_visibility' && input.targetVisibility === 'private') return allowed();
     if (!gatedKinds.includes(input.kind)) return allowed();
@@ -134,6 +173,9 @@ export class RealBoundaryGate implements BoundaryGate {
       }
 
       const github = await this.#app.forOwner(input.repository.owner);
+
+      if (input.kind === 'submit_change')
+        return await this.#evaluateChange(input, github.request, { blocklist, profileNames });
 
       if (
         input.kind === 'fold_design' ||

@@ -1,6 +1,6 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 
-import type { Principal } from '@ogm/contracts';
+import type { Principal, SourceOriginals } from '@ogm/contracts';
 
 import { HttpError } from './errors.js';
 import { sameSecret } from './internal-auth.js';
@@ -158,4 +158,13 @@ export function makersOnly(): MiddlewareHandler<ApiBindings> {
     }
     await next();
   };
+}
+
+/**
+ * Which originals the archive of a game's source holds (#4695). For an agent it stays at the files free to pass on, also
+ * where the instance gives makers every original (#4694): the commit service packs it and cannot see which library
+ * assets are quarantined. The routes that can see it ask `asset-originals/policy.ts`.
+ */
+export function originalsFor(principal: Principal): SourceOriginals {
+  return principal.kind === 'user' && principal.agent ? 'free' : 'all';
 }

@@ -8,6 +8,7 @@ import { expect, it } from 'vitest';
 import { createLibraryInventory, parseLibraryInventory, verifyLibraryInventory } from '@ogm/asset-cards';
 import type { AssetsLock } from '@ogm/contracts';
 
+import { KIT_ASSET, addKitPack } from '../../../../scripts/test/kit-pack.js';
 import { buildInlineTreeInput } from '../../src/boundary/inputs.js';
 import { RealBoundaryGate } from '../../src/publish-gate/gate.js';
 import { contextWith } from '../helpers.js';
@@ -65,11 +66,10 @@ it('refuses publishing when the committed inventory is invalid, even with an acc
   expect(verdict.reasons.some(({ detail }) => detail.includes('inventory'))).toBe(true);
 });
 
-it('refuses a release after a pack omitted from the catalogue appears in a nested directory', async () => {
+it('refuses a release after a file of a used pack changes', async () => {
   const root = mkdtempSync(join(tmpdir(), 'release-inventory-drift-'));
-  mkdirSync(join(root, 'packs'));
-  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
-  const snapshot = await createLibraryInventory(root, []);
+  const used = addKitPack(root);
+  const snapshot = await createLibraryInventory(root, [], { assetIds: [KIT_ASSET] });
   const inventory = parseLibraryInventory(snapshot);
   await verifyLibraryInventory(root, inventory);
   const contents = 'independent art';
@@ -103,8 +103,7 @@ it('refuses a release after a pack omitted from the catalogue appears in a neste
     sha: 'release-sha',
   };
   expect((await gate.evaluate(release)).allowed).toBe(true);
-  mkdirSync(join(root, 'packs', 'omitted', '1', 'extracted'), { recursive: true });
-  writeFileSync(join(root, 'packs', 'omitted', '1', 'extracted', 'new.txt'), 'library');
+  writeFileSync(used, 'changed!');
 
   const verdict = await gate.evaluate(release);
   expect(verdict.allowed).toBe(false);
@@ -113,11 +112,9 @@ it('refuses a release after a pack omitted from the catalogue appears in a neste
 
 it('reports all release findings alongside a host inventory mismatch', async () => {
   const root = mkdtempSync(join(tmpdir(), 'release-inventory-report-'));
-  mkdirSync(join(root, 'packs'));
-  writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [], inspiration: [] }));
-  const snapshot = await createLibraryInventory(root, []);
-  mkdirSync(join(root, 'packs', 'omitted', '1', 'extracted'), { recursive: true });
-  writeFileSync(join(root, 'packs', 'omitted', '1', 'extracted', 'new.txt'), 'library');
+  const used = addKitPack(root);
+  const snapshot = await createLibraryInventory(root, [], { assetIds: [KIT_ASSET] });
+  writeFileSync(used, 'changed!');
   const lock: AssetsLock = { version: 1, family: 'any', pov: 'iso', assets: [] };
   const token = `ghp_${'x'.repeat(25)}`;
   const source = Array.from({ length: 60 }, () => `const key = '${token}';`).join('\n');

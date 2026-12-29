@@ -54,7 +54,11 @@ export function reviewTickets(tickets: TrackerTicket[], slugs: ReadonlySet<strin
  * or the lane sub-state behind Building (review, checks, merging, rework), Closed is `done` only when delivered, else
  * `stopped`. Blocked and held stay flags on the row. An open ticket with no queue label is backlog, not queued: null.
  */
-export function boardState(facts: WorkFacts, labels: string[], slugs: ReadonlySet<string>): string | null {
+export function boardState(
+  facts: Pick<WorkFacts, 'state' | 'outcome'>,
+  labels: string[],
+  slugs: ReadonlySet<string>,
+): string | null {
   if (facts.state === 'closed') return facts.outcome === 'delivered' ? 'done' : 'stopped';
   const states = lanes(labels, slugs);
   const live = LIVE.find((state) => states.includes(state));

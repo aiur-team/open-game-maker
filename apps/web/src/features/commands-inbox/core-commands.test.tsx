@@ -29,6 +29,17 @@ describe('core review Commands', () => {
     expect(result.current).toMatchObject({ commands: [], targets: [], error: false });
   });
 
+  // With aiur off the list holds the relay's review cards (#3441), so a new one must reach an open chat.
+  it('keeps polling while aiur is off', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.mockReset().mockResolvedValue({ commands: [], targets: [], source: 'off' });
+    render();
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(REVIEW_POLL_MS + 1_000);
+    expect(api).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
   it('still reports an unreachable core instance', async () => {
     api.mockRejectedValue(new ApiError(502, { error: 'core_daemon_unavailable' }));
     const { result } = render();

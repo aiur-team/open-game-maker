@@ -104,3 +104,4 @@ export * from './editor-context.js';
 export * from './editor-change.js';
 export * from './chat-settings.js';
 export * from './agents.js';
+export * from './source-change.js';

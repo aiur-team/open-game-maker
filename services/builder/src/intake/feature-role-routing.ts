@@ -1,8 +1,9 @@
 import {
+  ALIASES_PATH,
   CAPABILITIES_PATH,
-  gameLabelSkills,
   parseCapabilities,
   parseRoles,
+  parseSkillAliases,
   ROLES_PATH,
   routeAsk,
   routeLabels,
@@ -16,12 +17,14 @@ export function createFeatureRoleRouter(pack: SkillPack) {
   const capabilityFile = pack.files.find(({ path }) => path === CAPABILITIES_PATH);
   const rolesFile = pack.files.find(({ path }) => path === ROLES_PATH);
   const capabilities = capabilityFile ? parseCapabilities(capabilityFile.content) : [];
-  const roles = rolesFile ? parseRoles(rolesFile.content) : [];
-  const config = skillsConfig(roles);
+  const aliasFile = pack.files.find(({ path }) => path === ALIASES_PATH);
+  const aliases = aliasFile ? parseSkillAliases(aliasFile.content) : {};
+  const roles = rolesFile ? parseRoles(rolesFile.content, aliases) : [];
+  const config = skillsConfig(roles, [{ slug: 'feature' }], aliases);
   // A creator's feature is work on a game; its words ("the script", "a chat line") never make it OGM's own software.
   const gameRoles = new Set(roles.filter(({ area }) => area !== 'area:software').map(({ label }) => label));
   const skillsByRole = new Map(roles.map(({ label, skills }) => [label, skills]));
-  const gameSkills = gameLabelSkills({ slug: 'feature' });
+  const gameSkills = config.by_label['game:feature']!;
   const phaseSkills = Object.entries(config.by_label)
     .filter(([label]) => label.startsWith('phase:'))
     .map(([, skills]) => skills);

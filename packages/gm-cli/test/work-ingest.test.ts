@@ -17,13 +17,17 @@ function fakeGh(root: string, routes: Record<string, string[]>): string {
       return `  ${url}) ${print} <<'EOF'\n${lines.join('\n')}\nEOF\n  ;;`;
     })
     .join('\n');
-  writeFileSync(join(bin, 'gh'), `#!/bin/sh\ncase "$5" in\n${cases}\n  *) exit 1 ;;\nesac\n`);
+  writeFileSync(
+    join(bin, 'gh'),
+    `#!/bin/sh\ncase "$5" in\n${cases}\n  *'/issues?state=open&'*) ;;\n  *) exit 1 ;;\nesac\n`,
+  );
   chmodSync(join(bin, 'gh'), 0o755);
   return bin;
 }
 
 const list = (repo: string) =>
   `'repos/${repo}/issues?labels=source:app&state=open&sort=created&direction=asc&per_page=100'`;
+const changed = (repo: string) => `'repos/${repo}/issues?state=open&'*`;
 const comments = (repo: string, n: number) => `'repos/${repo}/issues/${n}/comments?per_page=100'`;
 // The runner's comment carries only a key; the creator's words stay in OGM.
 const pointer = (key: string) => `A message from the app is waiting (\`ogm-msg:${key}\`).\n\n<!-- ogm-msg:${key} -->`;
@@ -101,6 +105,39 @@ it("resumes for a comment GitHub listed late, and never for a stranger's marker"
   expect(await run(issue(6, labels, 2, justNow))).toBe(0);
   expect(output).toEqual([
     `core 6 --resume --note 'New messages from the app (m2): read them with gm work messages o/core#6'`,
+  ]);
+});
+
+// An in-app review card answers a ticket the app did not file (#3441): its message must still resume the worker, in
+// review or at work on something else meanwhile, and the ticket itself is never queued from here.
+it('resumes a worker on a ticket the app did not file when it gets an app message, and never queues one', async () => {
+  const root = tempDir('gm-work-ingest-');
+  const bin = fakeGh(root, {
+    [list('o/core')]: [issue(6, ['source:app', 'agent:human-review'], 1)],
+    [changed('o/core')]: [
+      issue(6, ['source:app', 'agent:human-review'], 1),
+      issue(20, ['agent:human-review'], 2),
+      issue(21, ['agent:todo'], 0),
+      issue(22, ['agent:in-progress'], 1),
+    ],
+    [comments('o/core', 6)]: posted([pointer('m6')]),
+    [comments('o/core', 20)]: posted([pointer('review-card-abc')]),
+    [comments('o/core', 22)]: posted([pointer('review-card-def')]),
+  });
+  const output: string[] = [];
+  const ctx = {
+    cwd: root,
+    env: { PATH: `${bin}:/usr/bin:/bin` },
+    json: false,
+    out: (line: string) => output.push(line),
+    err() {},
+  } as unknown as GmContext;
+
+  expect(await command.run(ctx, [], { state: 'ingest.json', repo: ['core=o/core'] })).toBe(0);
+  expect(output).toEqual([
+    `core 6 --resume --note 'New messages from the app (m6): read them with gm work messages o/core#6'`,
+    `core 20 --resume --note 'New messages from the app (review-card-abc): read them with gm work messages o/core#20'`,
+    `core 22 --resume --note 'New messages from the app (review-card-def): read them with gm work messages o/core#22'`,
   ]);
 });
 

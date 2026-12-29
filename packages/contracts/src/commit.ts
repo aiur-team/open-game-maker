@@ -9,6 +9,7 @@ import {
 } from './assets-allowlist.js';
 import { AssetScope } from './asset-scope.js';
 import { lockEntrySchema, SLOT_ASSET_LIMIT } from './assets.js';
+import { MainMovedSchema, SubmitChangeOp } from './source-change.js';
 
 const Visibility = z.enum(['public', 'private']);
 const Identifier = z.string().min(1);
@@ -193,6 +194,7 @@ export const CommitOp = z.discriminatedUnion('kind', [
       sha: Sha,
     })
     .strict(),
+  SubmitChangeOp,
 ]);
 
 export type CommitOp = z.infer<typeof CommitOp>;
@@ -207,6 +209,9 @@ export const CommitResult = z.discriminatedUnion('ok', [
       dislikes: AssetDislikes.optional(),
       decisions: AssetDecisions.optional(),
       scope: AssetScope.optional(),
+      // The pull request and the ticket of a `submit_change`.
+      change: z.number().int().positive().optional(),
+      ticket: z.number().int().positive().optional(),
       // The repository a `create_game` with `ownRepository` made.
       repository: z
         .object({ owner: z.string().min(1), name: z.string().min(1) })
@@ -214,7 +219,8 @@ export const CommitResult = z.discriminatedUnion('ok', [
         .optional(),
     })
     .strict(),
-  z.object({ ok: z.literal(false), verdict: BoundaryVerdict }).strict(),
+  // `moved` says that a `submit_change` was refused only because the game on main is no longer the one it was made on.
+  z.object({ ok: z.literal(false), verdict: BoundaryVerdict, moved: MainMovedSchema.optional() }).strict(),
 ]);
 
 export type CommitResult = z.infer<typeof CommitResult>;

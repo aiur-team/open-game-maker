@@ -6,28 +6,29 @@ import { GlassWorkCard } from './GlassWorkCard';
 import { placeholderLooks } from './placeholder-gradient';
 
 const css = readFileSync(resolve(process.cwd(), 'src/components/glass/glass-work-card-gradients.css'), 'utf8');
-/* The two lights the stylesheet gives each gradient; gold and mint count as one, as they stand in for each other. */
-const lights = Array.from({ length: 12 }, (_, index) => {
-  const rule = css.split(`\n[data-fallback='${index}'] {`)[1]!.split('}')[0]!;
-  return ['lead', 'second'].map((light) =>
-    new RegExp(`--ph-${light}: var\\(--ph-(\\w+)\\)`).exec(rule)![1]!.replace(/warm|cool/, 'sun'),
-  );
-});
+/* The place on the colour wheel that the stylesheet gives a gradient's leading colour. */
+const place = (rule: string) => Number(/--ph-place: (\d+);/.exec(css.split(`\n${rule} {`)[1]!.split('}')[0]!)![1]);
+const places = Array.from({ length: 12 }, (_, pair) => [
+  place(`[data-fallback='${pair}']`),
+  place(`[data-fallback='${pair}'][data-turned]`),
+]);
 /* A tiny seeded generator: every pair of neighbours and long runs of repeats turn up in 5,000 rows. */
 let seed = 1;
 const ids = Array.from({ length: 5000 }, () => String((seed = (seed * 48271) % 2147483647) % 4000));
 const lead = (look: ReturnType<typeof placeholderLooks>[number]) =>
-  lights[look!['data-fallback']]![look!['data-turned'] ? 1 : 0];
+  places[look!['data-fallback']]![look!['data-turned'] ? 1 : 0]!;
+const apart = (one: number, other: number) => 180 - Math.abs(Math.abs(one - other) - 180);
 
 it.each([
   ['random tickets', ids],
   ['tickets in order', Array.from({ length: 4000 }, (_, index) => String(index + 1))],
   ['one ticket over and over', ['8', '8', '8', '8']],
-])('gives neighbours another style and another leading colour: %s', (_, rows) => {
+])('gives neighbours another style and a leading colour far from theirs: %s', (_, rows) => {
   const looks = placeholderLooks(rows);
   const clashes = looks.filter(
     (look, row) =>
-      row > 0 && (look!['data-style'] === looks[row - 1]!['data-style'] || lead(look) === lead(looks[row - 1])),
+      row > 0 &&
+      (look!['data-style'] === looks[row - 1]!['data-style'] || apart(lead(look), lead(looks[row - 1])) < 60),
   );
   expect(clashes).toEqual([]);
 });
@@ -40,13 +41,18 @@ it('mixes every style with every pair of colours, each about as often', () => {
       seen.set(key, (seen.get(key) ?? 0) + 1);
   }
   const styles = [...seen].filter(([key]) => !key.includes(' '));
-  expect(styles).toHaveLength(8);
-  expect(seen.size).toBe(8 + 8 * 12);
+  expect(styles).toHaveLength(12);
+  expect(seen.size).toBe(12 + 12 * 12);
   for (const [style, count] of styles) {
-    expect(count, style).toBeGreaterThan(400);
-    expect(count, style).toBeLessThan(600);
+    expect(count, style).toBeGreaterThan(260);
+    expect(count, style).toBeLessThan(410);
     expect(css).toContain(`[data-style='${style}'] {`);
   }
+});
+
+// The creator on #3744: "still aim for 1 or 2 per card, but use full spectrum across cards".
+it('leads with colours from all round the wheel', () => {
+  expect(places.map(([lead]) => lead)).toEqual(Array.from({ length: 12 }, (_, pair) => pair * 30));
 });
 
 it('keeps the colours of a ticket in every list, and its style wherever no neighbour has it', () => {

@@ -112,11 +112,15 @@ returns no source file or preview path; rendering comes from the game's chosen v
 
 Run `gm assets inventory` in the game on the host and commit the resulting `assets.inventory.json`. Its checksum makes
 changes visible, and builds without a library use the committed inventory to check vendored files and source rights.
-When the library is available, checks compare the inventory against it; a mismatch requires a refreshed, committed
-inventory. Publishing always verifies against the full host library, which the commit service reads through
-`OGM_ASSETS_ROOT` in `ogm-commit.env`. The catalogue must cover every pack and inspiration collection, with complete
-extractions and manifests. Missing, incomplete, or mismatched evidence causes a refusal. Inventory metadata can be up
-to 80 MiB; the 25 MiB limit for each vendored game asset is unchanged.
+The inventory covers only the packs of the game's own assets and their sources: their folders in `packs/`, `sets/`,
+`inspiration/` and `derived/`, their cards, and the manifests those cards name. Other packs, and folders all packs share
+such as `previews/`, are not in it, so adding or changing an unrelated pack never makes it stale. When the library is
+available, checks compare the inventory against those packs; a mismatch, or a pack in the lock that the inventory does
+not cover, requires a refreshed, committed inventory. The full-library check stays on the host: with a library, vendored
+files are also compared with every pack, bundle, variant and preview in it. The commit service reads the library through
+`OGM_ASSETS_ROOT` in `ogm-commit.env`. The catalogue must list the game's packs, with complete extractions and
+manifests. Missing, incomplete, or mismatched evidence causes a refusal. The inventory has the 25 MiB limit of any other
+file in a game repository, about 600,000 file hashes.
 
 `gm packs blocklist` hashes every file of each collection whose resolved `redistribution` is `none`: `packs/<id>/<version>/{originals,extracted}` (or all of `inspiration/<id>/`), every preview its cards reference, `derived/<id>/`, and the lines of its `collection_info.hash_manifest` (re-prefixed `manifest/<id>/`). It writes one sorted `sha256  bytes  path` line per file to `$OGM_BLOCKLIST_FILE`, else `private/blocklist/redistribution-none.txt`, with paths relative to `assets-local/`. The commit service refuses any file whose sha256 is listed. Re-runs only hash files whose size or mtime changed (`private/blocklist/cache.json`); `--no-cache` rehashes everything. Rights come from a fresh read of the cards, and an unreadable collection card makes the command exit 1.
 

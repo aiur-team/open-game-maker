@@ -45,6 +45,15 @@ export {
   type Role,
   type SkillsConfig,
 } from './roles.js';
+export {
+  ALIASES_PATH,
+  currentSkills,
+  parseSkillAliases,
+  readSkillAliases,
+  skillAlias,
+  type SkillAlias,
+  type SkillAliases,
+} from './skill-aliases.js';
 export { PreloadError, preloadText, type Preload } from './preload.js';
 export { labelTickets, readTicket, type Gh, type LabelRun } from './ticket-github.js';
 export { missingLabels, UNSURE, type LabelChange, type Ticket } from './ticket-labels.js';

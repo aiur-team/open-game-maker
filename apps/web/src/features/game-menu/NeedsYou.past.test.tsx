@@ -283,7 +283,7 @@ it('opens a past task’s window, and its picture only once the list is open', (
 
 it('says under the tasks when the finished ones could not be read, with the requests still first', () => {
   const onRetry = vi.fn();
-  show({ reviews: [review('1', 'Which road?')], pastTasksError: true, onRetry });
+  show({ reviews: [review('1', 'Which road?')], unreadTasks: 'past tasks', onRetry });
   const request = section('Requests').getByRole('button', { name: /^Which road\?/u });
   const failure = screen.getByText('Could not load past tasks');
   expect(request.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

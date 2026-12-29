@@ -572,8 +572,8 @@ open issue labelled `source:app` and `agent:todo`, allowing `agent:queued` along
 other `agent:` state, `hold`, `hold:*` or `pc:*` label. Issues are listed oldest first within each repository. The
 `--ready-only` mode lists these issues without reading comments and ignores any `--state` argument. With
 `--state <file>` alone, it also prints
-`<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
-it has not delivered. Only an owner's, member's or collaborator's comment counts. The `--state` file remembers delivered message keys; messages posted before a launch ride with
+`<kind> <issue> --resume --note '<text>'` when a ticket a worker already took, whoever filed it, has
+`<!-- ogm-msg:<key> -->` comments it has not delivered: an answer to an in-app review card is one. Only an owner's, member's or collaborator's comment counts. The `--state` file remembers delivered message keys; messages posted before a launch ride with
 it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
 The comment and the note carry only the message keys: the creator's words stay in the API. `gm work messages` prints
 them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.
@@ -915,6 +915,11 @@ The command preserves an installed file whose hash no longer matches the previou
 missing, outdated, or locally edited file without writing; it exits 1 when drift exists. `--force` refreshes locally
 edited pack files but still preserves files the pack did not install. `list` prints the discovery names currently
 recorded in the lock, core's before the instance's, then the game's own.
+
+The pack version in `skills.lock` follows every file of every skill, so a changed, added, renamed or removed skill gives
+a new one. A skill that got another name, or became a page of another skill, has a line in
+`skills/gm-core/references/aliases.json`: `"<old>": { "skill": "<new>", "page": "references/<page>.md" }`. `show`, the role
+table and `config` read it, so the old name keeps working.
 
 `search` and `show` are the on-demand catalog: they read the game repo's installed `.claude/skills/` (the platform
 pack when there is none), then the instance's skills and the game's own. `search` lists the roles that fit the words
@@ -1475,10 +1480,12 @@ neither `gm assets vendor` nor `gm assets use --vendor` may copy them. Repo file
 redistribution, be at most 25 MiB each and total at most 64 MiB per game. On the host, a game without a snapshot is
 checked directly: vendored files against every library file, derivative rights against current cards, and complete
 extractions only for the packs the game ships. `gm assets inventory` writes an optional `assets.inventory.json` that
-records the library inventory and source rights with a checksum so an offline build or vendor operation can check for
-copies and derivative rights. Once committed, every check with a host library compares it with the snapshot and reports
-a mismatch, so refresh and commit it after the library or source rights change; publishing refuses an invalid or
-mismatched snapshot.
+records the files and source rights of the packs the game's assets and their sources come from, with a checksum, so an
+offline build or vendor operation can check for copies and derivative rights. It reads no other pack and prints each one
+as it starts on it. Once committed, every check with a host library compares those packs with the snapshot and reports a
+mismatch, and also compares vendored files with the whole library. Refresh and commit it after one of those packs or its
+rights change, and when the game starts using another pack: a snapshot that does not cover a pack in the lock is
+refused. Publishing refuses an invalid or mismatched snapshot.
 
 `gm assets register` moves an agent-made file into the instance blob store and records a tier-3 reference. Use
 `--from` for every locked source the new file derives from so its effective rights cannot become broader and its

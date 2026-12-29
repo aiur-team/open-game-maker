@@ -12,6 +12,8 @@ export type AppFixture = {
   streams?: Record<string, unknown[]>;
   /** The page in the game's frame, for a screen that holds one. */
   frame?: string;
+  /** How the board writes its dates, if not as in the United States. */
+  locale?: string;
   arrive(page: Page): Promise<void>;
 };
 

@@ -11,7 +11,7 @@ import { afterAll, expect, it as inTurn } from 'vitest';
 import { INPUT_CASES, INPUT_CHECK_RESULT, inputVerdict, type InputResult } from '../src/qa/input-check.js';
 import { loadedBridgeFixture } from './bridge-fixture.js';
 
-/** Three at a time (`maxConcurrency`): a check mostly waits and watches. */
+/** Together (`maxConcurrency`): a check mostly waits and watches. */
 const it = inTurn.concurrent;
 const exec = promisify(execFile);
 const fixture = fileURLToPath(new URL('../../../apps/web/e2e/fixtures/bridge-game/', import.meta.url));

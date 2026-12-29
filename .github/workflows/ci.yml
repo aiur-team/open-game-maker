@@ -333,8 +333,8 @@ jobs:
 
   build:
     # The workspace is built once per run; the workspace, browser and ops jobs unpack this artifact instead of rebuilding (#3027).
+    # It runs beside the gates, which takes 3 minutes off every run (#3637). The heavy jobs wait for both.
     name: build
-    needs: gates
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
@@ -371,7 +371,7 @@ jobs:
     # Tests for every package except those in workspace_apps and workspace_web (#3637). All three jobs use the restored build,
     # so they skip the pre-scripts that rebuild dependencies; prebuilt-checks.mjs runs the checks those scripts hold.
     name: workspace
-    needs: build
+    needs: [gates, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -412,7 +412,7 @@ jobs:
 
   workspace_apps:
     name: workspace apps
-    needs: build
+    needs: [gates, build]
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
@@ -444,7 +444,7 @@ jobs:
 
   workspace_web:
     name: workspace web
-    needs: build
+    needs: [gates, build]
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:
@@ -475,7 +475,7 @@ jobs:
 
   browser:
     name: browser tests (${{ matrix.shard }})
-    needs: [changes, build]
+    needs: [changes, gates, build]
     # Only the shards whose suite the change can affect (#3027); none takes no runner at all.
     if: needs.changes.outputs.browser_matrix != '{"include":[]}'
     runs-on: ubuntu-24.04
@@ -565,7 +565,7 @@ jobs:
 
   ops:
     name: ops shell tests
-    needs: build
+    needs: [gates, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
