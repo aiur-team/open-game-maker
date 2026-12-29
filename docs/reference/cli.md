@@ -1473,10 +1473,12 @@ neither `gm assets vendor` nor `gm assets use --vendor` may copy them. Repo file
 redistribution, be at most 25 MiB each and total at most 64 MiB per game. On the host, a game without a snapshot is
 checked directly: vendored files against every library file, derivative rights against current cards, and complete
 extractions only for the packs the game ships. `gm assets inventory` writes an optional `assets.inventory.json` that
-records the library inventory and source rights with a checksum so an offline build or vendor operation can check for
-copies and derivative rights. Once committed, every check with a host library compares it with the snapshot and reports
-a mismatch, so refresh and commit it after the library or source rights change; publishing refuses an invalid or
-mismatched snapshot.
+records the files and source rights of the packs the game's assets and their sources come from, with a checksum, so an
+offline build or vendor operation can check for copies and derivative rights. It reads no other pack and prints each one
+as it starts on it. Once committed, every check with a host library compares those packs with the snapshot and reports a
+mismatch, and also compares vendored files with the whole library. Refresh and commit it after one of those packs or its
+rights change, and when the game starts using another pack: a snapshot that does not cover a pack in the lock is
+refused. Publishing refuses an invalid or mismatched snapshot.
 
 `gm assets register` moves an agent-made file into the instance blob store and records a tier-3 reference. Use
 `--from` for every locked source the new file derives from so its effective rights cannot become broader and its

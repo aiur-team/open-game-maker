@@ -121,7 +121,8 @@ install -m 600 services/commit/ops/ogm-commit.env.example ~/.config/ogm/env/ogm-
 
 Existing installations must add `OGM_ASSETS_ROOT` to `ogm-commit.env` and restart the unit before publishing games
 with vendored assets. It must point to the complete host library. A game may commit an `assets.inventory.json` generated
-with `gm assets inventory`; one that does not match the library is refused. Without one, a release compares the game's
+with `gm assets inventory`; one whose packs do not match the library, or that lacks a pack in the lock, is refused, and
+the game's own changed files are still compared with the whole library. Without one, a release compares the game's
 own files with the library itself, and an editor save that touches no asset file (`src/boundary/asset-free-save.ts`)
 checks the rights of what those files were made from against current cards. Any other commit check of a game with
 vendored assets is then refused.
