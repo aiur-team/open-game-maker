@@ -57,7 +57,7 @@ This file covers the rig and clips any 3D game ships.
   its clip, a cancel before the first contact, a name that is not a clip, and an `Attack*` clip with no contact (or
   no `clips.json` at all).
 - **Crossfades:** 0.15–0.25 s between locomotion states and 0.05–0.1 s into an attack or a hit. A long fade into an
-  attack delays its contact frame and feels unresponsive. Runtime API: `vendor/threejs/threejs-animation`.
+  attack delays its contact frame and feels unresponsive. Runtime API: `gm-three/references/animation.md`.
 
 ### Attack clips
 

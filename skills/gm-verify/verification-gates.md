@@ -30,7 +30,7 @@ Sound evidence: `gm run` records no audio; use `gm-audio` `references/verify-and
 - After input: `gm look shell --dist <dist> --out <shots> --scenario <name> --input 'key:ArrowLeft,wait:200,key:Space,wait:600' --mp4`. Steps run once per viewport after the game is ready and any `--tap` menu journey. `tap:<x>:<y>` uses game-frame CSS coordinates; `wait:<ms>` waits. The play still (or ingame still after a menu journey) shows the resulting state, and the MP4 includes the sequence.
 - Check the title, main play state, first action, HUD, and any changed scene or screen.
 - Treat the sheet as the source of truth. Do not infer appearance from scene objects or source code.
-- A model looks black, flat, or wrong? Open `.claude/skills/vendor/gamedev/threejs-materials-lighting/SKILL.md`.
+- A model looks black, flat, or wrong? Open `.claude/skills/gm-three/references/materials-lighting.md`.
 
 ## Binary visual checklist
 

@@ -1,6 +1,18 @@
 {
   "v": 1,
   "aliases": {
+    "actions-and-utilities": {
+      "skill": "gm-phaser",
+      "page": "references/actions-and-utilities.md"
+    },
+    "animations": {
+      "skill": "gm-phaser",
+      "page": "references/animations.md"
+    },
+    "audio-and-sound": {
+      "skill": "gm-phaser",
+      "page": "references/audio-and-sound.md"
+    },
     "audio-design": {
       "skill": "gm-audio"
     },
@@ -12,9 +24,29 @@
       "skill": "gm-game-feel",
       "page": "references/camera-3d.md"
     },
+    "cameras": {
+      "skill": "gm-phaser",
+      "page": "references/cameras.md"
+    },
     "ce-design-iterator": {
       "skill": "gm-core",
       "page": "references/design-port.md"
+    },
+    "curves-and-paths": {
+      "skill": "gm-phaser",
+      "page": "references/curves-and-paths.md"
+    },
+    "data-manager": {
+      "skill": "gm-phaser",
+      "page": "references/data-manager.md"
+    },
+    "events-system": {
+      "skill": "gm-phaser",
+      "page": "references/events-system.md"
+    },
+    "filters-and-postfx": {
+      "skill": "gm-phaser",
+      "page": "references/filters-and-postfx.md"
     },
     "frontend-design": {
       "skill": "gm-ui-hud",
@@ -25,6 +57,14 @@
     },
     "game-jam": {
       "skill": "gm-new-game"
+    },
+    "game-object-components": {
+      "skill": "gm-phaser",
+      "page": "references/game-object-components.md"
+    },
+    "game-setup-and-config": {
+      "skill": "gm-phaser",
+      "page": "references/game-setup-and-config.md"
     },
     "game-ui-ux": {
       "skill": "gm-ui-hud"
@@ -97,6 +137,10 @@
     "gamedev-craft-visual-readability": {
       "skill": "gm-verify"
     },
+    "geometry-and-math": {
+      "skill": "gm-phaser",
+      "page": "references/geometry-and-math.md"
+    },
     "gm-build": {
       "skill": "gm-core",
       "page": "references/build-offline.md"
@@ -162,11 +206,47 @@
       "skill": "gm-trailer",
       "page": "references/title-cards.md"
     },
+    "graphics-and-shapes": {
+      "skill": "gm-phaser",
+      "page": "references/graphics-and-shapes.md"
+    },
+    "groups-and-containers": {
+      "skill": "gm-phaser",
+      "page": "references/groups-and-containers.md"
+    },
+    "input-keyboard-mouse-touch": {
+      "skill": "gm-phaser",
+      "page": "references/input-keyboard-mouse-touch.md"
+    },
     "input-systems": {
       "skill": "gm-input"
     },
     "level-design": {
       "skill": "gm-level-design"
+    },
+    "loading-assets": {
+      "skill": "gm-phaser",
+      "page": "references/loading-assets.md"
+    },
+    "particles": {
+      "skill": "gm-phaser",
+      "page": "references/particles.md"
+    },
+    "phaser-arcade-physics": {
+      "skill": "gm-phaser",
+      "page": "references/arcade-physics.md"
+    },
+    "phaser-core": {
+      "skill": "gm-phaser",
+      "page": "references/core.md"
+    },
+    "physics-arcade": {
+      "skill": "gm-phaser",
+      "page": "references/physics-arcade.md"
+    },
+    "physics-matter": {
+      "skill": "gm-phaser",
+      "page": "references/physics-matter.md"
     },
     "physics-tuning": {
       "skill": "gm-performance",
@@ -184,6 +264,10 @@
       "skill": "gm-new-game",
       "page": "references/prototype-ladder.md"
     },
+    "render-textures": {
+      "skill": "gm-phaser",
+      "page": "references/render-textures.md"
+    },
     "research-spike": {
       "skill": "gm-research",
       "page": "references/spike.md"
@@ -191,6 +275,98 @@
     "save-systems": {
       "skill": "gm-progression",
       "page": "references/saves-and-unlocks.md"
+    },
+    "scale-and-responsive": {
+      "skill": "gm-phaser",
+      "page": "references/scale-and-responsive.md"
+    },
+    "scenes": {
+      "skill": "gm-phaser",
+      "page": "references/scenes.md"
+    },
+    "sprites-and-images": {
+      "skill": "gm-phaser",
+      "page": "references/sprites-and-images.md"
+    },
+    "text-and-bitmaptext": {
+      "skill": "gm-phaser",
+      "page": "references/text-and-bitmaptext.md"
+    },
+    "threejs-animation": {
+      "skill": "gm-three",
+      "page": "references/animation.md"
+    },
+    "threejs-fundamentals": {
+      "skill": "gm-three",
+      "page": "references/fundamentals.md"
+    },
+    "threejs-geometry": {
+      "skill": "gm-three",
+      "page": "references/geometry.md"
+    },
+    "threejs-gltf-loading": {
+      "skill": "gm-three",
+      "page": "references/gltf-loading.md"
+    },
+    "threejs-interaction": {
+      "skill": "gm-three",
+      "page": "references/interaction.md"
+    },
+    "threejs-lighting": {
+      "skill": "gm-three",
+      "page": "references/lighting.md"
+    },
+    "threejs-loaders": {
+      "skill": "gm-three",
+      "page": "references/loaders.md"
+    },
+    "threejs-materials": {
+      "skill": "gm-three",
+      "page": "references/materials.md"
+    },
+    "threejs-materials-lighting": {
+      "skill": "gm-three",
+      "page": "references/materials-lighting.md"
+    },
+    "threejs-performance": {
+      "skill": "gm-three",
+      "page": "references/performance.md"
+    },
+    "threejs-postprocessing": {
+      "skill": "gm-three",
+      "page": "references/postprocessing.md"
+    },
+    "threejs-scene-setup": {
+      "skill": "gm-three",
+      "page": "references/scene-setup.md"
+    },
+    "threejs-shaders": {
+      "skill": "gm-three",
+      "page": "references/shaders.md"
+    },
+    "threejs-textures": {
+      "skill": "gm-three",
+      "page": "references/textures.md"
+    },
+    "tilemaps": {
+      "skill": "gm-phaser",
+      "page": "references/tilemaps.md"
+    },
+    "time-and-timers": {
+      "skill": "gm-phaser",
+      "page": "references/time-and-timers.md"
+    },
+    "tweens": {
+      "skill": "gm-phaser",
+      "page": "references/tweens.md"
+    },
+    "v3-to-v4-migration": {
+      "skill": "gm-phaser",
+      "page": "references/v3-to-v4-migration.md"
+    },
+    "v4-new-features": {
+      "skill": "gm-phaser",
+      "page": "references/v4-new-features.md"
     }
   },
   "labels": {

@@ -64,7 +64,7 @@ callback, not the body's whole collision, or the hero falls through the floor be
 - Derive each move's duration from its path and feel target, never from a fixed content slot.
 - Keep role names (`Player`, `Hazard`, `Pickup`) until the scope supplies presentation names.
 
-Engine detail: `vendor/phaser/physics-arcade`, `vendor/phaser/tilemaps`, `vendor/phaser/cameras`.
+Engine detail: `gm-phaser/references/physics-arcade.md`, `gm-phaser/references/tilemaps.md`, `gm-phaser/references/cameras.md`.
 
 Source: the arc, corner and platform sections use ideas from `platformer` in
 gamedev-skills/awesome-gamedev-agent-skills@184b72be (Apache-2.0, Copyright 2026 Abhishek Barali; licence and list of

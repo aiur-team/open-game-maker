@@ -921,7 +921,7 @@ gm skills preload (--ticket <number> | --labels <a,b>) [--max-bytes <n>]
 ```
 
 `sync` installs the platform's shared `gm-*` runtime skills, the one `gm-set-<set>` skill recorded in `gm.lock.json`,
-and the vendored engine references under `.claude/skills/`. With no recorded set, it installs no set skill. With
+and the vendored skills under `.claude/skills/vendor/`, which the gm skills link by path. With no recorded set, it installs no set skill. With
 `OGM_SHARED_DIR` it adds the skills of the instance's shared repository, by the same rules; without it, those installed
 earlier stay ([order and clashes](../layers.md#core-instance-game)).
 Workspace-only package metadata, TypeScript config, and skill tests stay in the platform repository. Relative links

@@ -100,13 +100,10 @@ export function sourcePack(
     );
   const files = [...skillFiles(packDir, roots.filter(chosen).sort()), ...instance.files];
   const discovery: DiscoverySkill[] = [];
-  for (const file of files.filter(({ path }) => path.endsWith('/SKILL.md'))) {
-    const target = file.path.slice(0, -'/SKILL.md'.length);
-    const name = target.startsWith('vendor/') ? target.split('/').at(-1) : target;
-    if (!name) continue;
-    const collision = discovery.find((skill) => skill.name === name);
-    if (collision) throw new Error(`skill discovery name "${name}" is shared by ${collision.target} and ${target}`);
-    discovery.push({ name, target });
+  /* A vendored skill is reached from the skill that names its path, so it never stands beside the gm skills. */
+  for (const { path } of files.filter(({ path }) => path.endsWith('/SKILL.md') && !path.startsWith('vendor/'))) {
+    const target = path.slice(0, -'/SKILL.md'.length);
+    discovery.push({ name: target, target });
   }
   return { files, discovery: discovery.sort((a, b) => a.name.localeCompare(b.name)), shared: instance.names };
 }

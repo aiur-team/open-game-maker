@@ -115,7 +115,7 @@ ranges from the card, tuned by outcome (`gm-tunables/references/tune-by-outcome.
 - [Platformer](references/platformer.md): build route, cards, jump arc, corner correction, platforms.
 - Bodies that pass through walls or tremble: gm-performance [physics](../gm-performance/references/physics.md). A gap that
   can't be jumped: gm-level-design [jump reach](../gm-level-design/references/jump-reach.md).
-- Engine detail on demand: `vendor/phaser/tweens`, `vendor/phaser/cameras`, `vendor/phaser/physics-arcade`.
+- Engine detail on demand: `gm-phaser/references/tweens.md`, `gm-phaser/references/cameras.md`, `gm-phaser/references/physics-arcade.md`.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § In-game UI and HUD skins](../gm-core/references/external-resources.md#in-game-ui-and-hud-skins).

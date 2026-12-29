@@ -113,8 +113,8 @@ system in the stress frame, then the first hitch.
 - [references/physics.md](references/physics.md): through walls, masks, unstable stacks, a changed step rate.
 - [references/webkit-iphone.md](references/webkit-iphone.md): iPhone Safari limits, memory and context loss, sources.
 - gm-hd2d (tier behaviour of lighting, blur and particles), gm-vfx (effect caps), gm-game-feel (hit-stop in ticks).
-- On demand: `vendor/threejs/threejs-performance`, `vendor/threejs/threejs-textures`,
-  `vendor/phaser/particles`, `vendor/phaser/groups-and-containers`.
+- On demand: `gm-three/references/performance.md`, `gm-three/references/textures.md`,
+  `gm-phaser/references/particles.md`, `gm-phaser/references/groups-and-containers.md`.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).

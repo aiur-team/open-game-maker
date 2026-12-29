@@ -107,8 +107,8 @@ is unchecked. Never claim every device.
 ## Reference
 
 Anchors, other languages, the screen stack and loading are in [menus and motion](references/menus-and-motion.md). Open
-`.claude/skills/vendor/phaser/scale-and-responsive/SKILL.md` or
-`.claude/skills/vendor/phaser/text-and-bitmaptext/SKILL.md` only for engine details. The host contract wins when a
+`.claude/skills/gm-phaser/references/scale-and-responsive.md` or
+`.claude/skills/gm-phaser/references/text-and-bitmaptext.md` only for engine details. The host contract wins when a
 vendor reference suggests owning pause, settings, or device safe areas; the HUD model wins over its event-driven HUD.
 
 A new style that no approved design decides: [new-look.md](references/new-look.md).

@@ -20,7 +20,7 @@ and `gm verify scene` for a map. Then open what the change needs:
 | the change is playable | `gm-playtest` |
 | the build is hosted, or a journey is needed | `gm-qa` |
 | players touch it on a phone, or it has a text box | [a real Android phone](../gm-qa/references/android.md), always before it is done |
-| a 3D asset | [its reference check](../gm-3d/references/reference-qa.md); for a black, flat or wrong model `vendor/gamedev/threejs-materials-lighting/SKILL.md` |
+| a 3D asset | [its reference check](../gm-3d/references/reference-qa.md); for a black, flat or wrong model `gm-three/references/materials-lighting.md` |
 | a map, room or other environment | [setting-checklist.md](setting-checklist.md) |
 | sound | `gm-audio`, [verify and review](../gm-audio/references/verify-and-review.md) |
 | frame rate | `gm-performance` |

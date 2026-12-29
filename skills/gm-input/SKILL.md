@@ -90,7 +90,7 @@ Report only the devices those journeys passed on, and distinguish the injected g
 
 ## Reference
 
-`vendor/phaser/input-keyboard-mouse-touch` only for engine integration details. The host contract wins when a vendor
+`gm-phaser/references/input-keyboard-mouse-touch.md` only for engine integration details. The host contract wins when a vendor
 reference suggests reading devices inside game code. Feel windows (buffer, coyote, acceleration) are gm-game-feel's
 (`gm docs pattern jump-buffer-coyote`, `run-accel-turn`). Buffer attack and dodge on the rising edge and consume each press once (`gm docs pattern attack-phases`).
 
