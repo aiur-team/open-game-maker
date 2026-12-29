@@ -87,8 +87,7 @@ test('Select, Trash and Edit work on what is placed, and Undo takes each change 
   await choose(page, 'Edit');
   await hand.tap(await at(2));
   await expect.poll(selected).toEqual([brute]);
-  const opened =
-    project.name === 'phone' ? page.getByRole('navigation', { name: 'Breadcrumbs' }) : page.locator('.ev .sect');
+  const opened = page.getByRole('button', { name: /^Name: / });
   await expect(opened).toContainText('Goblin Brute');
   expect(await layout()).toEqual(BOTH);
 });

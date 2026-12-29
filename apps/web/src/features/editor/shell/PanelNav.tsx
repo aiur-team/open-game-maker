@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { GlassBoardButton } from '../../../components/glass';
+import { ThingHead } from '../properties/ThingHead';
 import { useEditorShell, type EditorCrumb } from './context';
 import { EditorIcon } from './icons';
 
@@ -84,7 +85,7 @@ function Drawer({ collapsed, onCollapse, children, bare, ...panel }: PanelNavPro
   return (
     <section className="pane strong drawer" data-editor-nav="bottom" aria-label="Catalogue" {...swipe}>
       <div className="grab" aria-hidden="true" />
-      <Header {...panel} onCollapse={() => onCollapse(true)} />
+      <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
       {bare ? null : <Chips {...panel} />}
       <div className="scr">{children}</div>
     </section>
@@ -95,22 +96,18 @@ function RightPanel({ onCollapse, children, section, bare, ...panel }: PanelNavP
   const { thing, openProperties } = useEditorShell();
   return (
     <section className="pane strong rp" data-editor-nav="right" aria-label="Catalogue">
-      <Header {...panel} onCollapse={() => onCollapse(true)} />
+      <Head {...panel} bare={bare} onCollapse={() => onCollapse(true)} />
       {bare ? null : <Chips {...panel} />}
       <div className="scr">{children}</div>
       {section ? (
         <div className="sect">
           {thing ? (
-            <div className="hd">
-              <span className="h3">{thing.label}</span>
-              <GlassBoardButton
-                className="gb round"
-                aria-label="Close properties"
-                onClick={() => openProperties(undefined)}
-              >
-                <EditorIcon name="down" size={18} />
-              </GlassBoardButton>
-            </div>
+            <ThingHead
+              key={thing.id}
+              thing={thing}
+              close="Close properties"
+              onClose={() => openProperties(undefined)}
+            />
           ) : null}
           <div className="scr">{section}</div>
         </div>
@@ -184,6 +181,16 @@ function useShownEnd(row: RefObject<HTMLElement | null>, path: string) {
     resize.observe(element);
     return () => resize.disconnect();
   }, [row, path]);
+}
+
+/** Where a thing's properties have the panel, its name does too. */
+function Head({ bare, ...header }: Parameters<typeof Header>[0] & { bare?: boolean }) {
+  const { thing } = useEditorShell();
+  return bare && thing ? (
+    <ThingHead key={thing.id} thing={thing} close="Collapse the panel" onClose={header.onCollapse} />
+  ) : (
+    <Header {...header} />
+  );
 }
 
 function Header({ trail, toolsRef, onCollapse }: Pick<PanelNavProps, 'trail' | 'toolsRef'> & { onCollapse(): void }) {

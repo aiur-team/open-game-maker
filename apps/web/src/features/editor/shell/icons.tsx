@@ -134,6 +134,14 @@ const art = {
     </>
   ),
   brush: <path d="M18 3l3 3-9 9-3-3zM9 12l-4 1-2 8 8-2 1-4" />,
+  /* Of the game itself (prototypes/ui/editor-properties). */
+  star: (
+    <path
+      fill="currentColor"
+      stroke="none"
+      d="M12 3l2.6 5.9 6.4.6-4.8 4.2 1.4 6.3L12 16.7 6.4 20l1.4-6.3L3 9.5l6.4-.6z"
+    />
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
   duplicate: (

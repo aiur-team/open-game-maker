@@ -71,6 +71,8 @@ export function useScenePieces(): CanvasThings | undefined {
         facing: ways.length > 1 ? { ways, now } : undefined,
       };
     },
+    marked: (is) =>
+      map.drawn().pieces.flatMap(({ unit }) => (is(thingOf(tileAt(doc, pieceOf(doc, unit)!)!)) ? unit : [])),
     ...sceneChanges({ gameId, scene, map, doc, selection }),
     map: {
       at(point) {

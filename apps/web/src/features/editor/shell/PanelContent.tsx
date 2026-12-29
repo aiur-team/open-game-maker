@@ -30,10 +30,9 @@ export function PanelContent({ slots, category }: { slots: Partial<EditorSlots>;
 
 /** The breadcrumbs after the category, unless the slot has its own. */
 export function defaultTrail(
-  { size, category, subcategory, settings, thing, open }: EditorShell,
+  { category, subcategory, settings, open }: EditorShell,
   group?: { id: string; label: string },
 ): EditorCrumb[] {
-  if (thing && size !== 'desktop') return [{ label: thing.label }];
   if (settings) return [{ label: 'Settings' }];
   if (!category || !subcategory) return [];
   const chip = { label: subcategory.label };

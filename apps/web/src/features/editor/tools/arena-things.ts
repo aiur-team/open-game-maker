@@ -1,5 +1,5 @@
 import type { HeldEnd } from '@ogm/contracts/game';
-import { editorSubcategories, thingOf, withThing, type ArenaPlacement } from '@ogm/contracts/browser';
+import { editorSubcategories, thingOf, type ArenaPlacement } from '@ogm/contracts/browser';
 
 import type { NormalizedPoint } from '../canvas';
 import { framePoint, movedPlace, useCanvasView, type PagePoint } from '../canvas-view';
@@ -16,6 +16,8 @@ import {
   sayNoRoom,
   shifted,
   turned,
+  unlockedCopies,
+  withOwn,
   type Held,
   type PlacedThings,
   type Position,
@@ -46,8 +48,8 @@ async function copyBeside(
   for (const by of around(size)) {
     const to = await beside(first, place(first.id) ?? { x: 0.5, y: 0.5 }, by);
     if (!to) continue;
-    const copies = things.map((entry) => ({
-      ...withThing(entry, { locked: undefined }),
+    const copies = unlockedCopies(things).map((entry) => ({
+      ...entry,
       id: crypto.randomUUID(),
       position: movedBy(entry.position, first.position, to),
     }));
@@ -193,6 +195,7 @@ export function arenaThings(shell: EditorShell): PlacedThings {
         facing: turns ? turned(rotationY, 0, manifest) : undefined,
       };
     },
+    marked: (is) => layout.filter((entry) => is(thingOf(entry))).map(({ id }) => id),
     remove: (ids) => void arena?.edit((now) => now.filter(({ id }) => !ids.includes(id))),
     move: (ids, at) => carry(shell, ids, at, { placed, change, beside }),
     turn(id) {
@@ -208,7 +211,7 @@ export function arenaThings(shell: EditorShell): PlacedThings {
     put: (id, to) => void change([id], (entry) => ({ ...entry, position: to(entry.position) })),
     set: (ids, { facing, thing, data }) =>
       void change(ids, (entry) => ({
-        ...(thing ? withThing(entry, thing) : entry),
+        ...(thing ? withOwn(entry, thing) : entry),
         ...(facing === undefined ? {} : { rotationY: Number(facing) }),
         ...(data && { data: dataAfter(data, entry.data) }),
       })),

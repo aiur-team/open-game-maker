@@ -1,4 +1,4 @@
-import type { ControlDecl, DesignDoc, EditorCommand, Entity } from '@ogm/contracts/browser';
+import { thingOf, type ControlDecl, type DesignDoc, type EditorCommand, type Entity } from '@ogm/contracts/browser';
 
 import { isSoundSlot } from './asset-slots';
 
@@ -81,6 +81,6 @@ function matchingTargets(
 }
 
 function hasTag(entity: Entity, tag: string): boolean {
-  if (entity.props.tag === tag) return true;
+  if (entity.props.tag === tag || thingOf(entity).tags?.includes(tag)) return true;
   return Array.isArray(entity.props.tags) && entity.props.tags.includes(tag);
 }

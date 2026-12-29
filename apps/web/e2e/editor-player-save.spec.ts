@@ -26,7 +26,10 @@ async function startGame(page: Page, system: System) {
   const saves = `${system.origin}/api/v1/games/${game.gameId}/saves`;
   const menu = page.getByRole('dialog', { name: 'Paused' });
   const onScreen = async () => {
-    const text = await gameFrame(page)?.evaluate(() => (window as GameWindow).render_game_to_text?.());
+    /* While the editor opens, this frame gives way to the next one. */
+    const text = await gameFrame(page)
+      ?.evaluate(() => (window as GameWindow).render_game_to_text?.())
+      .catch(() => undefined);
     return text === undefined ? NaN : place((JSON.parse(text) as { state: Progress }).state);
   };
   return {
