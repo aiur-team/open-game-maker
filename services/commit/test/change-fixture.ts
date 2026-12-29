@@ -67,8 +67,8 @@ export function changeRepository(name: string) {
   const answer = async (route: string, data: Record<string, unknown>): Promise<unknown> => {
     switch (route.replace('/repos/{owner}/{repo}/', '')) {
       case 'GET git/blobs/{file_sha}': {
-        const bytes = raw(['cat-file', 'blob', String(data.file_sha)]);
-        return { content: bytes.toString('base64'), encoding: 'base64', size: bytes.length };
+        const content = raw(['cat-file', 'blob', String(data.file_sha)]);
+        return { content: content.toString('base64'), encoding: 'base64', size: content.length };
       }
       case 'POST git/blobs':
         return {
@@ -119,7 +119,7 @@ export function changeRepository(name: string) {
       case 'GET issues/{issue_number}':
         return issues.find((issue) => issue.number === data.issue_number) ?? missing();
       case 'POST issues': {
-        const labels = (data.labels as string[]).map((label) => ({ name: label }));
+        const labels = (data.labels as string[]).map((name) => ({ name }));
         issues.push({ number: (number += 1), title: String(data.title), body: String(data.body), labels });
         return issues.at(-1);
       }
@@ -132,10 +132,9 @@ export function changeRepository(name: string) {
     calls.push({ route, parameters });
     return { data: (await answer(route, parameters)) as T };
   };
-  const files = (ref: string) => repo.git(['ls-tree', '-r', '--name-only', ref]).split('\n');
   const bytes = (ref: string, path: string) => raw(['show', `${ref}:${path}`]);
   const text = (ref: string, path: string) => bytes(ref, path).toString('utf8');
-  return { ...repo, name, request, commit, pulls, issues, checks, calls, branch, files, bytes, text };
+  return { ...repo, name, request, commit, pulls, issues, checks, calls, branch, bytes, text };
 }
 
 export type ChangeRepository = ReturnType<typeof changeRepository>;
