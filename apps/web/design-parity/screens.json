@@ -1,8 +1,4 @@
 {
-  "gate": {
-    "mode": "warn",
-    "since": "2026-12-23T03:00:00Z"
-  },
   "screens": {
     "new-game": {
       "source": "prototypes/ui/new-game/design.json",
@@ -11,7 +7,12 @@
       "fixture": "new-game",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844", "844x390", "820x1180", "1180x820", "1440x900"],
-      "own": ["apps/web/src/routes/new/"],
+      "own": [
+        "apps/web/src/routes/new/GenreFooter.tsx",
+        "apps/web/src/routes/new/OptionTile.tsx",
+        "apps/web/src/routes/new/OtherTile.tsx",
+        "apps/web/src/routes/new/new.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/public/brand/gm.webp",
@@ -37,7 +38,13 @@
       "fixture": "ticket-chat",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
-      "own": ["apps/web/src/features/build-chat/", "apps/web/src/features/worker-builds/"],
+      "own": [
+        "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
+        "apps/web/src/features/worker-builds/TicketConversation.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationBody.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationMessages.tsx",
+        "apps/web/src/features/worker-builds/ticket-chat.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/src/main.tsx",
@@ -68,7 +75,8 @@
           "design": ".thread",
           "live": "[role='log']"
         }
-      }
+      },
+      "known": ["390x844 frame", "390x844 thread"]
     },
     "new-game-logo": {
       "source": "docs/design/ux-canvas/project/NgLogo.dc.html",
@@ -76,7 +84,11 @@
       "fixture": "new-game-logo",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
-      "own": ["apps/web/src/routes/new/"],
+      "own": [
+        "apps/web/src/routes/new/LogoStep.tsx",
+        "apps/web/src/routes/new/ImageChat.tsx",
+        "apps/web/src/routes/new/logo-step.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/public/brand/gm.webp",
@@ -110,14 +122,15 @@
           "live": "[data-part='logo-preview']"
         },
         "compose": {
-          "design": ".lg-compose",
-          "live": "[data-part='logo-compose']"
+          "design": ".lg-field",
+          "live": "[data-part='logo-chat'] .new-logo-composer"
         },
         "actions": {
           "design": ".lg-foot",
           "live": "[data-part='logo-actions']"
         }
-      }
+      },
+      "known": ["390x844 frame", "390x844 header", "390x844 preview", "390x844 compose"]
     }
   }
 }

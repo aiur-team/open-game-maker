@@ -26,8 +26,7 @@ the two "Cozy Adventure" word marks. The board draws them as live text at each s
 one image per slot (preview, option 1, option 2) for the 390 and 1440 boards, each rendered from the board's
 `.lgo-t a` / `.lgo-t d` at that slot's content box (whole pixels, 1x, transparent), and the fixture shows each slot its
 own image unscaled. The app path for generated logos is unchanged: one image per option. The opening request stays
-pending so only that exchange shows. `new-game-logo-typed` continues to the board's typed state. Parity compares the header, preview, composer and Skip/Next row; the composer part differs from the board until the
-canvas carries Kevin's 2026-12-20 form (one field with + and mic, Generate, no fonts).
+pending so only that exchange shows. `new-game-logo-typed` continues to the board's typed state. Parity compares the header, preview, composer and Skip/Next row.
 
 The Fredoka and Nunito font files are from the Google Fonts repository at commit
 `97b86ff6f36da243cc5de16185f9e82eebec2970`; each font's SIL Open Font License is alongside it. During capture the
@@ -53,11 +52,17 @@ the captured build. Design resources must be committed files. A `pendingDesignUp
 returns 1 for visual differences and tool errors.
 
 Core CI selects app screens against the pull request's base commit. When selection returns at least one screen, the
-**Design check** job builds the app once, compares each selected screen at its declared viewports and decides with
-`scripts/design/gate.mjs`. A change to a screen's `own` files must name the design and match it; a change to shared parts
-may keep the differences listed in `known`, but add none. `gate.mode` is the switch: `warn` comments, `block` fails the
-merge. The reports and comparison sheets are in the `app-design-parity` artifact. Pull requests with an empty selection
-and no design change skip the job. An entry with `picture` is compared with the pictures Kevin approved instead of a board.
+**Design check** job builds the app once (about 3 minutes in all), compares each selected screen at its declared
+viewports and decides with `scripts/design/gate.mjs`. It is part of `required`, so a screen that left its design, or
+could not be captured, blocks the merge. A change to a screen's `own` files must also name the design in a `Design:`
+line. `known` lists what main already differs in (`390x844 header`); those parts may stay as they are until the screen
+or its design is brought up to date, every other part must match. Take an entry out when it matches again, and never add
+one to get a change through: a new difference needs Kevin's words in a `Design exception:` line
+([how](../../../skills/gm-core/references/design-port.md)). A new request the app makes on a captured screen needs a mock
+in `packages/gm-cli/src/look/parity-app-fixtures.ts`. The reports and comparison sheets are in the `app-design-parity`
+artifact. A screen that is not in `screens.json` has no design to match and is not looked at; pull requests that touch no
+listed screen and no design skip the job. An entry with `picture` is compared with the pictures Kevin approved instead
+of a board.
 
 The plain selection format is `app <screen>`; with `--json` it is an array of `{ "app": true, "screen": "..." }`.
 Without `--app`, selection and parity retain the existing game interface and behavior.

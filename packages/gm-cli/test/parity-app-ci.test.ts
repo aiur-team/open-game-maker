@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
 
@@ -19,8 +22,9 @@ it('compares the selected screens with their designs even when PR body validatio
   expect(jobs.app_parity.if).toContain("needs.pr_body.outputs.app_parity_screens != '[]'");
   expect(jobs.required.needs).toContain('pr_body');
   expect(jobs.required.needs).toContain('app_parity');
-  // Only the switch in screens.json decides whether a difference blocks (#3945).
-  expect(jobs.app_parity['continue-on-error']).toBe("${{ needs.pr_body.outputs.design_mode != 'block' }}");
+  // A pull request has no switch to turn its own check into a warning (#3945).
+  expect(jobs.app_parity['continue-on-error']).toBeUndefined();
+  expect(scope).not.toHaveProperty('continue-on-error');
 });
 
 it('reserves time for the selection beyond the original ten-minute PR body deadline', () => {
@@ -28,4 +32,30 @@ it('reserves time for the selection beyond the original ten-minute PR body deadl
   expect(timeout).toBeTruthy();
   const selectorSeconds = Number(timeout?.[1]) + Number(timeout?.[2]);
   expect(jobs.pr_body['timeout-minutes'] * 60 - 10 * 60).toBeGreaterThan(selectorSeconds);
+});
+
+it.each([
+  ['red', 1],
+  ['green', 0],
+])('makes the job %s when the check exits with %i', (_, status) => {
+  const decide = (jobs.app_parity.steps as { name?: string; run: string }[]).find((step) => step.name === 'Decide')!;
+  const dir = mkdtempSync(join(tmpdir(), 'design-decide-'));
+  const stub = (name: string, body: string) => {
+    writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`);
+    chmodSync(join(dir, name), 0o755);
+  };
+  try {
+    stub('gh', 'exit 0');
+    stub('node', `echo judged; echo judged > "$RUNNER_TEMP/design.md"; exit ${status}`);
+    const env = { PATH: `${dir}${delimiter}/usr/bin${delimiter}/bin`, RUNNER_TEMP: dir };
+    // GitHub runs a step without a `shell` as `bash -e`, which doesn't see a failure on the left of a pipe.
+    const run = spawnSync('bash', ['-e', '-c', decide.run], {
+      env: { ...env, GITHUB_REPOSITORY: 'o/r', PR_NUMBER: '1', GITHUB_STEP_SUMMARY: join(dir, 'summary.md') },
+      encoding: 'utf8',
+    });
+    expect(run.stdout).toContain('judged');
+    expect(run.status).toBe(status);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

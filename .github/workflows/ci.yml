@@ -140,7 +140,6 @@ jobs:
     timeout-minutes: 11
     outputs:
       app_parity_screens: ${{ steps.app_parity_scope.outputs.screens }}
-      design_mode: ${{ steps.app_parity_scope.outputs.mode }}
       design_touches: ${{ steps.app_parity_scope.outputs.touches }}
     steps:
       - name: Pull request?
@@ -180,12 +179,9 @@ jobs:
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          mode=$(jq -r .gate.mode apps/web/design-parity/screens.json)
-          printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
           if ! screens=$(timeout --kill-after=5s 30s node packages/gm-cli/dist/index.js design changed "$PR_BASE" --app --json); then
-            echo "::warning title=Design check::Could not select changed app screens"
-            [[ "$mode" != block ]] || exit 1
-            exit 0
+            echo "::error title=Design check::Could not select changed app screens"
+            exit 1
           fi
           printf 'screens=%s\n' "$screens" >> "$GITHUB_OUTPUT"
           # A design published but not in the repository fails here too, with no screen to compare.
@@ -194,25 +190,33 @@ jobs:
           fi
 
   app_parity:
-    # Compares every screen the pull request touches with its approved design (#3945). The switch between a comment
-    # and a red check is `gate.mode` in apps/web/design-parity/screens.json.
+    # Compares every screen the pull request touches with its approved design, and blocks one that left it (#3945).
+    # Skipped when no screen in apps/web/design-parity/screens.json and no design is touched. Takes about 3 minutes.
     name: Design check
     needs: pr_body
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.pr_body.outputs.design_touches == 'true' || (needs.pr_body.outputs.app_parity_screens != '' && needs.pr_body.outputs.app_parity_screens != '[]')) }}
-    continue-on-error: ${{ needs.pr_body.outputs.design_mode != 'block' }}
     permissions:
       contents: read
       issues: read
       pull-requests: write
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 35
+    timeout-minutes: 15
     env:
       SCREENS: ${{ needs.pr_body.outputs.app_parity_screens || '[]' }}
       GH_TOKEN: ${{ github.token }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
       PR_BASE: ${{ github.event.pull_request.base.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - if: steps.checkout.outcome != 'success'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -250,14 +254,15 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
           code=0
           node scripts/design/gate.mjs --pr "$RUNNER_TEMP/pr.json" --base "$PR_BASE" --reports "$RUNNER_TEMP/app-parity" \
-            --screens "$SCREENS" --out "$RUNNER_TEMP/design.md" | tee -a "$GITHUB_STEP_SUMMARY" || code=$?
-          if [[ -s "$RUNNER_TEMP/design.md" ]]; then
-            old=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- design-check -->")) | .id][0] // ""')
-            if [[ -n "$old" ]]; then
-              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$old" -F body=@"$RUNNER_TEMP/design.md" > /dev/null
-            else
-              gh pr comment "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/design.md"
-            fi
+            --screens "$SCREENS" --out "$RUNNER_TEMP/design.md" || code=$? # no pipe: it would hide a failure
+          if [[ -s "$RUNNER_TEMP/design.md" ]]; then cat "$RUNNER_TEMP/design.md" >> "$GITHUB_STEP_SUMMARY"; else exit 1; fi
+          # A comment is a courtesy: a fork's token can't write one, and the result above stands without it.
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          old=$(gh api "$comments?per_page=100" --jq '[.[] | select(.body | startswith("<!-- design-check -->")) | .id][0] // ""') || old=
+          if [[ -n "$old" ]]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$old" -F body=@"$RUNNER_TEMP/design.md" > /dev/null || echo "::warning::Could not update the comment"
+          elif [[ "$code" != 0 ]]; then
+            gh api "$comments" -F body=@"$RUNNER_TEMP/design.md" > /dev/null || echo "::warning::Could not comment"
           fi
           exit "$code"
 

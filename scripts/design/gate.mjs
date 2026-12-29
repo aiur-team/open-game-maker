@@ -5,14 +5,15 @@
  *
  * - a pull request that changes a screen's own files names the design's page in a `Design:` line, and the screen
  *   matches it at every size;
- * - one that only changes parts it shares with other screens may not make a screen differ in a new way;
+ * - a change to parts it shares with other screens needs no line, but the screen must match just the same;
+ * - what main already differs in is listed in the screen's `known`; it may stay until the design or the screen is
+ *   brought up to date, and nothing may join it;
  * - a screen that could not be captured fails, and so does a design whose live version is newer than the repository's.
  *
  * A difference is allowed only with Kevin's words, quoted from a comment of his:
  *   Design exception: <screen> "<his words>" https://github.com/…#issuecomment-123
  *
- * `gate` in apps/web/design-parity/screens.json holds the switch. "warn" comments, "block" fails. A pull request
- * opened before `since` is never blocked.
+ * A screen that isn't in apps/web/design-parity/screens.json has no design to match and isn't looked at.
  *
  *   node scripts/design/gate.mjs --pr <pr.json> --base <sha> --reports <dir> --screens <json> --out <summary.md>
  */
@@ -69,13 +70,20 @@ export function screenFailures({ screen, entry, report, changed, lines, pages, e
   failures.push(...missed.map((error) => `it could not be compared: ${error.split('\n')[0]}`));
   if (!report.frames.length && !missed.length) failures.push('it could not be compared');
   const differs = differences(report);
-  const known = own ? [] : (entry.known ?? []);
-  const fresh = differs.filter((name) => !known.includes(name));
+  const fresh = differs.filter((name) => !entry.known?.includes(name));
   if (fresh.length && !allowed) failures.push(`it differs from its design: ${fresh.join(', ')}`);
   return failures.filter(Boolean);
 }
 
-/** Kevin's words must be in the comment they are said to come from. */
+const plain = (text) => text.replace(/[\s>*_“”"‘’']+/g, ' ').toLowerCase().trim();
+
+/** Kevin's words must be in the comment they are said to come from. He is an owner, or a member where an organisation
+ * owns the repository. */
+export function quotes(comment, words) {
+  const his = ['OWNER', 'MEMBER'].includes(comment.author_association);
+  return his && plain(words) !== '' && plain(comment.body).includes(plain(words));
+}
+
 function verified(exception) {
   const id = /#(?:issuecomment-|discussion_r)(\d+)$/.exec(exception.url);
   const repo = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\//.exec(exception.url)?.[1];
@@ -84,9 +92,7 @@ function verified(exception) {
   try {
     const query = ['api', `repos/${repo}/${kind}/comments/${id[1]}`];
     const comment = JSON.parse(execFileSync('gh', query, { encoding: 'utf8', timeout: 30_000 }));
-    const plain = (text) => text.replace(/[\s>*_“”"‘’']+/g, ' ').toLowerCase();
-    const valid = comment.author_association === 'OWNER' && plain(comment.body).includes(plain(exception.words).trim());
-    return { ...exception, valid };
+    return { ...exception, valid: quotes(comment, exception.words) };
   } catch {
     return { ...exception, valid: false };
   }
@@ -100,7 +106,7 @@ function packPictures(changed) {
     .filter((path) => maybePackPicture(readFileSync(path), own));
 }
 
-export function summary(results, late, { mode, old, pictures = [] }) {
+export function summary(results, late, pictures = []) {
   const bad = results.filter(({ failures }) => failures.length);
   const lines = ['<!-- design-check -->', '## Design check', ''];
   for (const { screen, entry, failures } of results) {
@@ -115,16 +121,14 @@ export function summary(results, late, { mode, old, pictures = [] }) {
     lines.push(
       `- \`${path}\` may be a single picture out of a bought pack. Use a grey box of the same size, or list it in \`prototypes/ui/own-pictures.json\` when it is ours or free to share`,
     );
-  if (bad.length || late.length || pictures.length) {
-    const why = old
-      ? 'This pull request was opened before the check, so it is not blocked.'
-      : 'For now this is a warning.';
-    lines.push('', mode === 'block' && !old ? 'This blocks the merge.' : why);
+  const failed = bad.length + late.length + pictures.length > 0;
+  if (failed)
     lines.push(
-      'Copy the design ([how](/skills/gm-core/references/design-port.md)). The pictures are in the `app-design-parity` artifact.',
+      '',
+      'This blocks the merge.',
+      'Copy the design ([how](/skills/gm-core/references/design-port.md)). The pictures are in the `app-design-parity` artifact. After editing only the description, re-run the Design check job.',
     );
-  }
-  return { text: `${lines.join('\n')}\n`, failed: bad.length + late.length + pictures.length > 0 };
+  return { text: `${lines.join('\n')}\n`, failed };
 }
 
 function main() {
@@ -152,12 +156,10 @@ function main() {
   const touchesDesign = results.length || changed.some((path) => /^(?:prototypes\/ui|docs\/design)\//.test(path));
   const sources = JSON.parse(readFileSync('prototypes/ui/sources.json', 'utf8'));
   const late = touchesDesign ? behind(sources, liveVersions()) : [];
-  const { mode, since } = inventory.gate;
-  const old = Date.parse(pr.created_at) < Date.parse(since);
-  const { text, failed } = summary(results, late, { mode, old, pictures: packPictures(changed) });
-  writeFileSync(values.out, failed ? text : '');
+  const { text, failed } = summary(results, late, packPictures(changed));
+  writeFileSync(values.out, text);
   process.stdout.write(text);
-  if (failed && mode === 'block' && !old) process.exitCode = 1;
+  if (failed) process.exitCode = 1;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();
