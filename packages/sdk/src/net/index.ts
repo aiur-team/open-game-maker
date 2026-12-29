@@ -310,7 +310,7 @@ export function createNetController(options: NetControllerOptions): NetControlle
     },
     onSeats: (callback) => subscribe(seatListeners, callback),
     onStart: (callback) => subscribe(startListeners, callback),
-    ...createMatchRequests(() => (disposed ? undefined : perSeat), options.send),
+    ...createMatchRequests(() => (disposed ? undefined : perSeat), options.send, options.now),
     createRoom: (maxPlayers) =>
       Number.isInteger(maxPlayers) && maxPlayers >= 2 && maxPlayers <= MAX_PLAYERS
         ? roomRequest('net.room.create', { maxPlayers })

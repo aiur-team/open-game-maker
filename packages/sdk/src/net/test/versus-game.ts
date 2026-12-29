@@ -23,7 +23,7 @@ interface Stack {
 
 interface Shared {
   round: number;
-  wins: [number, number];
+  wins: number[];
   winner: number | null;
   queue: { to: number; landAt: number }[];
 }
@@ -40,24 +40,23 @@ export interface VersusGame extends MultiplayerHooks, MultiplayerHooksV2 {
   readonly history: ReadonlyMap<number, string>;
 }
 
-export function createVersusGame(): VersusGame {
+/** Garbage goes to the next seat round the table: with two, to the other one. */
+export function createVersusGame(seats = 2): VersusGame {
   let tick = 0;
-  let stacks: [Stack, Stack] = [fresh(), fresh()];
-  let shared: Shared = { round: 1, wins: [0, 0], winner: null, queue: [] };
+  const all = Array.from({ length: seats }, (_, seat) => seat);
+  let stacks: Stack[] = all.map(fresh);
+  let shared: Shared = { round: 1, wins: all.map(() => 0), winner: null, queue: [] };
   const history = new Map<number, string>();
 
   function settleRound(): void {
-    const down = [0, 1].filter((seat) => stacks[seat]!.height >= TOP);
+    const down = all.filter((seat) => stacks[seat]!.height >= TOP);
     if (down.length === 0) return;
-    if (down.length === 1) shared.wins[1 - down[0]!]! += 1;
+    if (down.length === seats - 1) shared.wins[all.find((seat) => !down.includes(seat))!]! += 1;
     const side = shared.wins.findIndex((wins) => wins >= ROUNDS_TO_WIN);
     if (side >= 0) shared.winner = side;
     shared.round += 1;
     shared.queue = [];
-    stacks = [
-      { ...stacks[0], height: 0 },
-      { ...stacks[1], height: 0 },
-    ];
+    stacks = stacks.map((stack) => ({ ...stack, height: 0 }));
   }
 
   const digest = () => [
@@ -82,7 +81,7 @@ export function createVersusGame(): VersusGame {
         if (shared.winner !== null || !edge || stack.height < CLEAR) continue;
         stack.height -= CLEAR;
         stack.clears += 1;
-        shared.queue.push({ to: 1 - frame.playerIndex, landAt: tick + WARNING_TICKS });
+        shared.queue.push({ to: (frame.playerIndex + 1) % seats, landAt: tick + WARNING_TICKS });
       }
       if (shared.winner === null) {
         if (tick % RISE_EVERY === 0) for (const stack of stacks) stack.height += 1;
@@ -97,8 +96,8 @@ export function createVersusGame(): VersusGame {
     },
     restart() {
       tick = 0;
-      stacks = [fresh(), fresh()];
-      shared = { round: 1, wins: [0, 0], winner: null, queue: [] };
+      stacks = all.map(fresh);
+      shared = { round: 1, wins: all.map(() => 0), winner: null, queue: [] };
       history.clear();
     },
     stack: (seat) => ({ ...stacks[seat]! }),
