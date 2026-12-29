@@ -45,7 +45,7 @@ export function OptionTile({
       label={label}
       icon={icon}
       selected={pressed}
-      tall={!tall}
+      tall={tall}
       aria-disabled={atLimit || undefined}
       disabled={disabled}
       data-limit-feedback={pressed && limitFeedback ? limitFeedback % 2 : undefined}
