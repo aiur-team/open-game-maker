@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 
 import type { CardIndex, ResolvedCard } from '@ogm/asset-cards';
-import type { Principal } from '@ogm/contracts';
+import type { Principal, SourceOriginals } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
@@ -69,4 +69,9 @@ export function originalRefusal(
 export function requireOriginal(c: Context<ApiBindings>, asset: OriginalAsset, onScreen = false): void {
   const refusal = originalRefusal(originalsSetting(c.get('deps').db), requirePrincipal(c, ['user']), asset, onScreen);
   if (refusal) throw new HttpError(403, refusal);
+}
+
+/** Which originals a game's source holds for whoever may edit the game (#4695): a person has them all, as in the editor. */
+export function sourceOriginals(setting: OriginalsSetting, principal: Principal): SourceOriginals {
+  return setting === 'licence' && principal.kind === 'user' && principal.agent ? 'free' : 'all';
 }

@@ -9,7 +9,7 @@ import type { ActiveRepository } from './boundary/api-client.js';
 import type { BoundaryCheck } from './boundary/poller.js';
 import { registerInstallationRoutes } from './auth/installation-routes.js';
 import { registerBoundaryWebhook } from './boundary/webhook.js';
-import { internalCallerGuard, registerExternalUpdateRoute } from './internal-routes.js';
+import { internalCallerGuard, registerGameRoutes } from './internal-routes.js';
 import type { OperationContext, RepositoryResolver } from './ops/context.js';
 import { executeOperation } from './ops/registry.js';
 import type { CommitOp, CommitResult, GameRepository, GitHubInstallations } from './types.js';
@@ -75,9 +75,8 @@ export function createCommitApp(dependencies: ServerDependencies): Hono {
   }
 
   const refuseCaller = internalCallerGuard(dependencies.serviceToken, remoteAddress);
-  registerExternalUpdateRoute(app, refuseCaller, {
-    app: dependencies.operations.app,
-    repos: dependencies.sourceRepos ?? dependencies.repos,
+  registerGameRoutes(app, refuseCaller, {
+    ...{ app: dependencies.operations.app, repos: dependencies.repos, sourceRepos: dependencies.sourceRepos },
   });
 
   app.get('/internal/catalogue/capabilities', (context) => {
