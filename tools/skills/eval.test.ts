@@ -202,7 +202,7 @@ describe('runner guard and dry run', () => {
     expect(parseOptions(['--', '--dry-run']).dryRun).toBe(true);
   });
 
-  it('uses gm new, removes genre skills for baseline, and records a skipped agent', async () => {
+  it('uses gm new, removes the movement cards for baseline, and records a skipped agent', async () => {
     const out = await temp('ogm-eval-dry-out-');
     const calls: string[][] = [];
     const process = async (_command: string, args: string[], options: { cwd: string }): Promise<ProcessResult> => {
@@ -217,9 +217,9 @@ describe('runner guard and dry run', () => {
         const destination = join(options.cwd, 'games', args.at(-1)!);
         write(join(destination, 'package.json'), '{"name":"fixture","dependencies":{"@gm/sdk":"workspace:*"}}\n');
         write(join(destination, '.claude/skills/gm-core/SKILL.md'), 'core\n');
-        write(join(destination, '.claude/skills/gm-genre-platformer/SKILL.md'), 'genre\n');
-        write(join(destination, '.agents/skills/gm-genre-platformer/SKILL.md'), 'genre\n');
-        write(join(destination, '.codex/skills/gm-genre-platformer/SKILL.md'), 'genre\n');
+        write(join(destination, '.claude/skills/gm-game-feel/SKILL.md'), 'cards\n');
+        write(join(destination, '.agents/skills/gm-game-feel/SKILL.md'), 'cards\n');
+        write(join(destination, '.codex/skills/gm-game-feel/SKILL.md'), 'cards\n');
       }
       return { code: 0, stdout: '', stderr: '' };
     };
@@ -234,7 +234,7 @@ describe('runner guard and dry run', () => {
     expect(calls[1]).toEqual(expect.arrayContaining(['new', 'game-2d', 'eval-game']));
     const recordedDir = result.runs[0]!.dir;
     const scratch = isAbsolute(recordedDir) ? recordedDir : resolve(root, recordedDir);
-    expect(readdirSync(join(scratch, '.claude/skills'))).not.toContain('gm-genre-platformer');
+    expect(readdirSync(join(scratch, '.claude/skills'))).not.toContain('gm-game-feel');
     expect(readFileSync(join(scratch, 'pnpm-workspace.yaml'), 'utf8')).toBe(
       "packages:\n  - '.'\n  - '.ogm-packages/*'\n",
     );
@@ -290,10 +290,7 @@ describe('runner guard and dry run', () => {
         write(join(destination, 'src/main.ts'), 'export const scaffold = true;\n');
         if (!options.cwd.includes('/.fresh-')) gameDir = destination;
       } else if (command === 'codex') {
-        const card = readFileSync(
-          join(root, 'skills/gm-genre-platformer/references/cards/jump-buffer-coyote.md'),
-          'utf8',
-        );
+        const card = readFileSync(join(root, 'skills/gm-game-feel/references/cards/jump-buffer-coyote.md'), 'utf8');
         const snippet = /^```ts\s*\n([\s\S]*?)^```\s*$/m.exec(card)?.[1] ?? '';
         write(
           join(gameDir, 'src/main.ts'),

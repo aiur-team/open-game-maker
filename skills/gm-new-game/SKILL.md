@@ -51,7 +51,7 @@ Before any option set reaches the player, apply `gm-core`'s rejection ledger rul
 - Talk like a friendly game designer, in short turns. Typed and spoken replies are equal; a spoken answer may be loose,
   so restate it in one line only when the meaning is genuinely ambiguous.
 - **Front-load the structural decisions; the rest arrive per stage.** Ask up front what shapes the build: core loop,
-  controls, world structure, player count, tone of story, win and loss. The style pack determines the camera; `gm-controls` picks the one on-screen controller layout. Look, characters, voices and audio are
+  controls, world structure, player count, tone of story, win and loss. The style pack determines the camera; `gm-input` [picks the one on-screen controller layout](../gm-input/references/choose-layout.md). Look, characters, voices and audio are
   decided later, one stage at a time, from real media as the prototype ladder climbs
   (`references/prototype-ladder.md`); here record only the direction the player already gave and
   any hard constraints. There is no question cap; stop asking about details a sensible default covers.
@@ -136,7 +136,7 @@ order before finishing the scope ticket:
 
 1. Write the spec using `references/spec-template.md` and preserve the decision log, open questions and defaults.
    Encode the agreed scope (included and excluded lists, acceptance criteria) in `.gm/scope/<session-id>.json`.
-2. Create the first `docs/<slug>/decisions.json` inventory from the form choices, private scope conversation,
+2. Create the first decision inventory from the form choices, private scope conversation,
    transcript and attachments, spec decision log, and open questions. Keep raw player words and transcripts in private
    storage; `sources` must be privacy-safe summaries. Include at least 15 distinct player-facing decisions spanning at
    least five areas. Include every important open choice and every settled choice as `answered`.

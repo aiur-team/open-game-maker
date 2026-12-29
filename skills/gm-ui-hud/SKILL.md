@@ -106,14 +106,14 @@ is unchecked. Never claim every device.
 
 ## Reference
 
-Open `.claude/skills/vendor/gamedev/game-ui-ux/SKILL.md` for anchors, focus order, and the screen stack, and
+Anchors, other languages, the screen stack and loading are in [menus and motion](references/menus-and-motion.md). Open
 `.claude/skills/gm-phaser/references/scale-and-responsive.md` or
 `.claude/skills/gm-phaser/references/text-and-bitmaptext.md` only for engine details. The host contract wins when a
 vendor reference suggests owning pause, settings, or device safe areas; the HUD model wins over its event-driven HUD.
 
-For layouts and typography, open `.claude/skills/vendor/frontend-design/frontend-design/SKILL.md`.
-For a DOM HUD or menu critique, use impeccable's `critique` or `audit` (`gm-build` sets its environment).
-For both tools, the game's approved targets, the one-accent rule and the app's prototype palette tokens win over their suggestions. Leave the host's HUD alone.
+A new style that no approved design decides: [new-look.md](references/new-look.md).
+For a DOM HUD or menu, use impeccable (`gm-core` ([build-offline.md](../gm-core/references/build-offline.md)) sets its environment): its [craft floor](../vendor/impeccable/impeccable/reference/craft-floor.md) before building, `detect` for its rule check, then `critique` and `polish`.
+The game's approved targets, the one-accent rule and the app's prototype palette tokens win over its suggestions. Leave the host's HUD alone.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § In-game UI and HUD skins](../gm-core/references/external-resources.md#in-game-ui-and-hud-skins).

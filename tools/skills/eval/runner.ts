@@ -168,12 +168,9 @@ async function gmNew(
   return gameDir;
 }
 
+/** The movement cards the baseline config leaves out. */
 function cardRoots(): string[] {
-  const skills = join(repoRoot, 'skills');
-  return readdirSync(skills)
-    .filter((name) => name.startsWith('gm-genre-'))
-    .map((name) => join(skills, name, 'references/cards'))
-    .filter((path) => statSync(path, { throwIfNoEntry: false })?.isDirectory());
+  return [join(repoRoot, 'skills/gm-game-feel/references/cards')];
 }
 
 function extractCardSnippets(roots: string[], destination: string): void {

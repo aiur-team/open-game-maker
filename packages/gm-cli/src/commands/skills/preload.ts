@@ -1,7 +1,14 @@
 import { realpathSync } from 'node:fs';
 import { relative } from 'node:path';
 
-import { PreloadError, preloadText, readSkillAliases, readTicket, skillsConfig } from '@ogm/game-repo-template';
+import {
+  PreloadError,
+  preloadText,
+  readLabelAliases,
+  readSkillAliases,
+  readTicket,
+  skillsConfig,
+} from '@ogm/game-repo-template';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { areasFor, layeredCatalog, rolesFor } from '../../skills/catalog.js';
@@ -35,12 +42,14 @@ export const command: GmCommand = {
     }
     const catalog = layeredCatalog(ctx);
     const cwd = realpathSync(ctx.cwd);
-    const aliases = readSkillAliases(locateSkillPack(ctx.cwd, ctx.skillsDir));
+    const pack = locateSkillPack(ctx.cwd, ctx.skillsDir);
+    const aliases = readSkillAliases(pack);
     try {
       const text = preloadText({
         labels,
         ticket,
         config: skillsConfig(rolesFor(ctx.cwd, ctx.skillsDir), instanceGames(ctx.cwd), aliases),
+        old: readLabelAliases(pack),
         areas: areasFor(ctx.cwd, ctx.skillsDir),
         find(skill) {
           const file = catalog.find(({ name }) => name === skill)?.file;

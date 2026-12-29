@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export type ListedGame = { repoVisibility: 'public' | 'private'; instanceAudience?: 'public' | 'private' };
@@ -119,3 +119,14 @@ export function writeGame(repo: string, marker: string): void {
   writeFileSync(join(game, 'design', 'design.json'), '{"schemaVersion":1,"globals":{},"entities":{}}\n');
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\ndist/\n');
 }
+
+/**
+ * A play check that notes what the publish folder holds when it starts. A release helper ends a long play check, and gm
+ * with it, so a publish must have deleted its files by then (#4760: 46 GB stayed behind in two days).
+ */
+export function listingPlayCheck(home: string) {
+  const check = join(home, 'play-check');
+  writeFileSync(check, `#!/bin/sh\nls -A "${home}/.local/state/ogm/publish" > "${check}.seen"\n`, { mode: 0o755 });
+  return { OGM_QA_GAME_PLAY: check };
+}
+export const leftForPlayCheck = (home: string) => readFileSync(join(home, 'play-check.seen'), 'utf8');

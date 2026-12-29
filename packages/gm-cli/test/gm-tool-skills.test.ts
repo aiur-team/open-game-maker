@@ -5,14 +5,14 @@ import { describe, expect, it } from 'vitest';
 
 const SKILLS = fileURLToPath(new URL('../../../skills/', import.meta.url));
 
-function skill(name: string): { lines: string[]; text: string } {
-  const text = readFileSync(`${SKILLS}/${name}/SKILL.md`, 'utf8');
+function skill(name: string, page = 'SKILL.md'): { lines: string[]; text: string } {
+  const text = readFileSync(`${SKILLS}/${name}/${page}`, 'utf8');
   return { lines: text.trimEnd().split('\n'), text };
 }
 
 describe('local media and 3D skills', () => {
-  it('keeps gm-video short, pinned, local, and independently verifiable', () => {
-    const { lines, text } = skill('gm-video');
+  it('keeps the title card page short, pinned, local, and independently verifiable', () => {
+    const { lines, text } = skill('gm-trailer', 'references/title-cards.md');
 
     expect(lines.length).toBeLessThanOrEqual(80);
     expect(text).toContain('hyperframes@0.9.8');
@@ -57,7 +57,7 @@ describe('local media and 3D skills', () => {
     expect(text).toContain('--python-exit-code 1');
     expect(text).toContain('ogm-heavy.slice');
     expect(text).toContain('check_glb.py');
-    expect(text).toContain('gm-reference-qa');
+    expect(text).toContain('](references/reference-qa.md)');
     expect(text).toContain('gm-three/references/animation.md');
     expect(text).toContain('MCP');
     expect(text).toContain('assets-local/sets/examples/gm-3d/turntable.mp4');

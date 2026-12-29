@@ -60,10 +60,9 @@ describe('engine manuals and vendored skills', () => {
     expect(missing).toEqual([]);
   });
 
-  it('checks every page of the engine manuals, and the gamedev skills that use an engine', () => {
+  it('checks every page of the engine manuals', () => {
     const skills = (set: string, library: Lib) => summaries.find((s) => s.set === set && s.library === library)?.skills;
     expect(skills('gm-phaser', 'phaser')).toBe(40);
     expect(skills('gm-three', 'three')).toBe(17);
-    expect(skills('gamedev', 'phaser')).toBeGreaterThanOrEqual(1);
   });
 });

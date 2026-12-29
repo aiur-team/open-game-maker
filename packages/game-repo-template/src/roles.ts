@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { WORKSPACE_ROOT } from './files.js';
-import { currentSkills, readSkillAliases, type SkillAliases } from './skill-aliases.js';
+import { currentSkills, readSkillAliases, type LabelAliases, type SkillAliases } from './skill-aliases.js';
 
 export type Role = { label: string; area?: string; work: string; skills: string[] };
 /** A group of roles, and the roles of other areas that often go with it. */
@@ -102,14 +102,23 @@ export function gameLabelSkills(game: GameSkills): string[] {
   return game.set ? ['gm-core', 'gm-design-review', `gm-set-${game.set}`] : ['gm-core', 'gm-design-review'];
 }
 
-/** aiur's `agent.skills` block: each game label, each area (gm-core only), then each role with its mandatory skills. */
-export function skillsConfig(roles: Role[], games: GameSkills[] = [], aliases: SkillAliases = {}): SkillsConfig {
+/**
+ * aiur's `agent.skills` block: each game label, each area (gm-core only), then each role with its mandatory skills. An
+ * old label loads what the label it leads to loads.
+ */
+export function skillsConfig(
+  roles: Role[],
+  games: GameSkills[] = [],
+  aliases: SkillAliases = {},
+  labels: LabelAliases = {},
+): SkillsConfig {
   const byLabel: Record<string, string[]> = {};
   for (const game of [...games].sort((a, b) => a.slug.localeCompare(b.slug)))
     byLabel[`game:${game.slug}`] = gameLabelSkills(game);
   for (const { area } of roles) if (area) byLabel[area] = ['gm-core'];
   byLabel['area:unsure'] = ['gm-core'];
   for (const role of roles) byLabel[role.label] = [...role.skills];
+  for (const [old, label] of Object.entries(labels)) if (byLabel[label]) byLabel[old] = [...byLabel[label]];
   /* gm-design-loop wraps every step and gm-design-review every round; each phase label adds its own step's skill. */
   const ladder = ['gm-design-loop', 'gm-design-review'];
   byLabel['phase:mock'] = [...ladder, 'gm-design-mock', 'gm-image-mock'];

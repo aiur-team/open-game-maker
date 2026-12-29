@@ -14,7 +14,7 @@ const plan = {
   tickets: [
     {
       key: 't1',
-      skills: ['gm-genre-platformer', 'not-shipped'],
+      skills: ['gm-game-feel', 'not-shipped'],
       dependsOn: ['setup'],
       acceptanceCriteria: ['`gm test` is green'],
     },
@@ -29,7 +29,7 @@ describe('renderIssue', () => {
       plan,
       ticket: plan.tickets[0]!,
       blockedBy: [41],
-      shippedSkills: ['gm-core', 'gm-verify', 'gm-genre-platformer'],
+      shippedSkills: ['gm-core', 'gm-verify', 'gm-game-feel'],
     });
     const second = renderIssue({
       jobId: 'j_01JBQ5X7',
@@ -37,7 +37,7 @@ describe('renderIssue', () => {
       plan,
       ticket: plan.tickets[0]!,
       blockedBy: [41],
-      shippedSkills: ['gm-core', 'gm-verify', 'gm-genre-platformer'],
+      shippedSkills: ['gm-core', 'gm-verify', 'gm-game-feel'],
     });
 
     expect(first).toEqual(second);

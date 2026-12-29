@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { readSkillAliases, skillsConfig, type GameSkills } from '@ogm/game-repo-template';
+import { readLabelAliases, readSkillAliases, skillsConfig, type GameSkills } from '@ogm/game-repo-template';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { rolesFor } from '../../skills/catalog.js';
@@ -26,8 +26,13 @@ export const command: GmCommand = {
   flags: {},
   async run(ctx, args) {
     if (args.length > 0) throw new UsageError('gm skills config takes no arguments', 'gm help skills config');
-    const aliases = readSkillAliases(locateSkillPack(ctx.cwd, ctx.skillsDir));
-    const config = skillsConfig(rolesFor(ctx.cwd, ctx.skillsDir), instanceGames(ctx.cwd), aliases);
+    const pack = locateSkillPack(ctx.cwd, ctx.skillsDir);
+    const config = skillsConfig(
+      rolesFor(ctx.cwd, ctx.skillsDir),
+      instanceGames(ctx.cwd),
+      readSkillAliases(pack),
+      readLabelAliases(pack),
+    );
     if (ctx.json) {
       ctx.out(JSON.stringify(config));
       return EXIT.ok;

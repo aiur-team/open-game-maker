@@ -98,11 +98,11 @@ describe('the source', () => {
     ]);
   });
 
-  it('goes out with originals to an agent where the instance gives them to its members', async () => {
+  it('keeps originals out of the archive of an agent under either setting, as it may hold quarantined ones', async () => {
     const { agent, deps, send, calls } = await fixture();
     setOriginalsSetting(deps.db, 'members');
     await send(`/games/${GAME}/source`, (await agent()).headers);
-    expect(calls.map(({ path }) => path)).toEqual([`/internal/games/${GAME}/source?originals=all`]);
+    expect(calls.map(({ path }) => path)).toEqual([`/internal/games/${GAME}/source?originals=free`]);
   });
 
   it('does not prepare an archive that nobody reads', async () => {

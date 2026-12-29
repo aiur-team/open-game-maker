@@ -545,7 +545,7 @@ export function createIntake(deps: IntakeDeps) {
             await ensureGameLabel(row.issueNumber, labels);
             if (!stillAdmitted()) return { skipped: 'cancellation_requested' };
           }
-          if (!hasState && !labels.some((label) => label.toLowerCase().startsWith('role:'))) {
+          if (!hasState && !labels.some((label) => /^(?:role|area):/i.test(label))) {
             const routingLabels = routingLabelsFor(ticket, labels);
             if (routingLabels.length > 0) {
               await ensureRoutingLabels(routingLabels);
