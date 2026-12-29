@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,6 +100,29 @@ describe('areas in roles.md', () => {
       expect(area.often.length, area.label).toBeGreaterThan(0);
       for (const role of [...area.roles, ...area.often]) expect(text).toContain(`- \`${role.label}\`: ${role.work}`);
     }
+  });
+});
+
+describe('gm context', () => {
+  it("starts an area ticket with the area's roles, through gm-core", async () => {
+    const cwd = tempDir('gm-context-area-');
+    execFileSync('git', ['init', '-q'], { cwd });
+    const issue = { number: 82, title: 'Camera lags', body: '', labels: ['game:dusk', 'area:play'], repo: 'r' };
+    mkdirSync(join(cwd, 'bin'));
+    writeFileSync(
+      join(cwd, 'bin/gh'),
+      `#!/bin/sh\ncase "$3" in */issues/82) echo '${JSON.stringify(issue)}' ;; esac\n`,
+      { mode: 0o755 },
+    );
+    const skill = join(cwd, '.claude/skills/gm-core/SKILL.md');
+    mkdirSync(join(skill, '..'), { recursive: true });
+    writeFileSync(skill, '# Game Maker core\n');
+    const env = { PATH: `${join(cwd, 'bin')}:${process.env.PATH}` };
+
+    expect((await gm(['context', '82', '--inject', '.claude/skills'], { cwd, env })).code).toBe(0);
+    expect(readFileSync(skill, 'utf8')).toContain(areaText(readAreas(SKILLS)[0]!).join('\n'));
+    const json = await gm(['context', '82', '--json'], { cwd, env });
+    expect(JSON.parse(json.out.at(-1)!)).toMatchObject({ kind: 'area', area: 'area:play' });
   });
 });
 

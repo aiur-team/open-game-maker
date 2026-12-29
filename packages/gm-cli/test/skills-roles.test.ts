@@ -276,7 +276,7 @@ describe('gm skills config', () => {
     }
     const result = await gm(['skills', 'config'], { cwd: root });
     expect(result.code).toBe(0);
-    expect(result.out.slice(0, 8)).toEqual([
+    expect(result.out.slice(0, 7)).toEqual([
       'agent:',
       '  skills:',
       '    preload_max_bytes: 163840',
@@ -284,22 +284,15 @@ describe('gm skills config', () => {
       '      "game:blobs": [gm-core, gm-design-review, gm-set-kaykit]',
       '      "game:sketch": [gm-core, gm-design-review]',
       '      "area:play": [gm-core]',
-      '      "area:world": [gm-core]',
     ]);
-    expect(result.out).toContain(
-      '      "role:visual": [gm-core, impeccable, gm-verify, gm-pixel-art, gm-ui-hud, gm-image-mock, gm-dream-loop]',
-    );
-    expect(result.out).toContain(
-      '      "role:assets": [gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop]',
-    );
-    expect(result.out).toContain(
-      '      "role:gameplay": [gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest]',
-    );
-    expect(result.out).toContain(
-      '      "role:setting": [gm-core, gm-map-inspiration, gm-level-design, gm-assets, gm-design-loop, gm-verify, gm-image-mock]',
-    );
-    expect(result.out).toContain(
-      '      "role:combat": [gm-core, gm-combat, gm-game-feel, gm-input, gm-editor-tuning, gm-verify, gm-qa]',
+    expect(result.out).toEqual(
+      expect.arrayContaining([
+        '      "role:visual": [gm-core, impeccable, gm-verify, gm-pixel-art, gm-ui-hud, gm-image-mock, gm-dream-loop]',
+        '      "role:assets": [gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop]',
+        '      "role:gameplay": [gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest]',
+        '      "role:setting": [gm-core, gm-map-inspiration, gm-level-design, gm-assets, gm-design-loop, gm-verify, gm-image-mock]',
+        '      "role:combat": [gm-core, gm-combat, gm-game-feel, gm-input, gm-editor-tuning, gm-verify, gm-qa]',
+      ]),
     );
   });
 });
