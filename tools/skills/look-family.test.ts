@@ -43,8 +43,8 @@ describe('look-family skills', () => {
 
     expect(text('gm-sprite-forge')).toContain('**In this lane a generated 2D image is never the production sprite.**');
     expect(text('gm-design-loop')).toContain('Only the mock may be skipped');
-    expect(text('gm-ui-hud')).toContain('(`gm-build` sets its environment)');
-    expect(text('gm-glass')).toContain('`gm-build` sets its environment');
+    expect(text('gm-ui-hud')).toContain('/build-offline.md)) sets its environment)');
+    expect(text('gm-glass')).toContain('/build-offline.md)) sets its environment');
     const lessons = page('gm-design-loop/references/lessons.md');
     expect(lessons).not.toContain('under 0.3');
     expect(lessons).toContain('../../gm-verify/verification-gates.md#matching-concept-art');
