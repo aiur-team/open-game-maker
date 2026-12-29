@@ -71,7 +71,7 @@ export function renderRepoTemplate(ref: string, ctx: TemplateCtx, root: string =
 }
 
 // `templates/game-<engine>/` from the workspace when OGM-023/024/055 have landed, else a `gm new`-shaped placeholder.
-function scaffold(engine: Engine, root: string, values: Record<string, string>): TemplateFile[] {
+export function scaffold(engine: Engine, root: string, values: Record<string, string>): TemplateFile[] {
   const dir = join(root, 'templates', `game-${engine}`);
   const paths = existsSync(dir)
     ? execFileSync('git', ['ls-files', '-z', '--cached', '--', '.'], { cwd: dir })

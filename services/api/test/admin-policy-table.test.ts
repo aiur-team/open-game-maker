@@ -102,7 +102,7 @@ const ROUTES: Row[] = [
   {
     method: 'PUT',
     path: '/users/guest@example.com/weekly-budget',
-    body: { newGames: 2, edits: 20 },
+    body: { newGames: 2 },
     expect: ok(404, 404),
   },
   {

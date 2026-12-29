@@ -22,8 +22,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from trailer_music import (  # noqa: E402
-    DUCK, SAMPLE_RATE, CutError, check_music_duration, music_plan, music_record, music_segments, render_bed, run,
-    seconds_per_beat,
+    DUCK, SAMPLE_RATE, CutError, check_music_duration, music_plan, music_record, music_segments, name_songs, probe_media,
+    render_bed, run, seconds_per_beat,
 )
 
 
@@ -154,10 +154,11 @@ def frame_record(plan: dict, video: Path, name: str, frames: list[int], fps: int
     drawn overlay is recorded so the check sees the same lines the video shows."""
     scenes = []
     for shot, count in zip(plan["shots"], frames):
-        story = shot.get("tags", {}).get("kind") == "story"
-        scene = {"scenario": shot["id"], "seconds": count / fps, "frames": count, "inPlay": 0 if story else count}
-        if story:
-            scene["kind"] = "story"
+        kind = shot.get("tags", {}).get("kind")
+        outside = kind in ("story", "choice")
+        scene = {"scenario": shot["id"], "seconds": count / fps, "frames": count, "inPlay": 0 if outside else count}
+        if outside:
+            scene["kind"] = kind
         if (shot.get("overlay") or "").strip():
             scene["overlay"] = shot["overlay"].strip()
         scenes.append(scene)
@@ -184,7 +185,13 @@ def mix_audio(plan: dict, times: list[dict], base: Path, bed: Path, out: Path, d
                 continue
             n = len(cues) + 1
             delay = round((start + cue["t"]) * SAMPLE_RATE)
-            inputs += ["-i", str(base / cue["file"])]
+            sound = (base / cue["file"]).resolve()
+            if any(sound == (base / track["file"]).resolve() for track in plan["music"]):
+                raise CutError(f"shot {shot['id']} plays the song {sound.name} as an effect; scenes keep only sounds")
+            if probe_media(sound)[0]:
+                raise CutError(f"shot {shot['id']} takes sound from the clip {sound.name}, which may carry the game's "
+                               "music; use the game's own effect files")
+            inputs += ["-i", str(sound)]
             trim = f"atrim=start={cue['from']:.4f}:duration={cue.get('len', 2.5):.4f}," if "from" in cue else ""
             chains.append(f"[{n}:a]{trim}asetpts=PTS-STARTPTS,aformat=sample_rates={SAMPLE_RATE}:channel_layouts=stereo,"
                           f"volume={cue.get('gain', 0.8)},adelay={delay}S:all=1[c{n}]")
@@ -242,6 +249,7 @@ def assemble(plan: dict, base: Path, out: Path) -> dict:
         duration = total_frames / fps
 
         segments = music_segments(tracks, duration)
+        name_songs(tracks, segments, base, duration)
         bed = work / "bed.wav"
         audio = work / "audio.m4a"
         render_bed(tracks, segments, base, bed)

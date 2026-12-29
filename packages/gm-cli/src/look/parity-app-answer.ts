@@ -36,7 +36,7 @@ export async function answerFixture(
   } else if (pathname === '/api/v1/notifications/stream') {
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
   } else if (Object.hasOwn(mocks, pathname) && method === 'GET') {
-    await route.fulfill({ status: 200, json: mocks[pathname] });
+    await route.fulfill({ status: 200, json: mocks[`${pathname}${url.search}`] ?? mocks[pathname] });
   } else if ((method === 'POST' || method === 'PUT') && Object.hasOwn(mocks, `POST ${pathname}`)) {
     await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${pathname}`], request) });
   } else {

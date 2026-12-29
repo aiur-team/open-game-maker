@@ -101,14 +101,15 @@ describe('energy routes', () => {
     const { app } = await makeApp(deps);
     const response = await app.request('/api/v1/energy', { headers: asUser(ids.creator) });
     expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(EnergyView.parse(body)).toEqual(body);
+    const sent = await response.json();
+    // Web apps from before #4034 read an edit limit; they are told there is none.
+    expect(sent.weeklyJobs.edits).toEqual({ limit: null, remaining: null });
+    const body = EnergyView.parse(sent);
     expect(body).toEqual({
       level: 'unknown',
       preference: 'balanced',
       weeklyJobs: {
         newGames: { limit: 2, remaining: 2 },
-        edits: { limit: 20, remaining: 19 },
         resetsAt: '2026-11-02T08:00:00.000Z',
       },
       windows: [
@@ -142,11 +143,11 @@ describe('energy routes', () => {
       .insert(schema.allowedUsers)
       .values({ email: 'energy@example.test', role: 'maker', addedBy: 'env', addedAt: date.toISOString() })
       .run();
-    deps.db.insert(schema.weeklyJobBudgets).values({ email: 'energy@example.test', newGames: 2, edits: 0 }).run();
+    deps.db.insert(schema.weeklyJobBudgets).values({ email: 'energy@example.test', newGames: 0 }).run();
     const { app } = await makeApp(deps);
     expect(await (await app.request('/api/v1/energy', { headers: asUser(ids.creator) })).json()).toMatchObject({
       level: 'unknown',
-      weeklyJobs: { edits: { limit: 0, remaining: 0 } },
+      weeklyJobs: { newGames: { limit: 0, remaining: 0 } },
     });
   });
 

@@ -15,7 +15,8 @@ from trailer_music import music_segments  # noqa: E402
 
 
 def shot(i, beats=2, kind="action", overlay=None, **tags):
-    out = {"id": f"s{i}", "src": "takes/x", "beats": beats, "tags": {"kind": kind, **tags}}
+    out = {"id": f"s{i}", "src": "takes/x", "beats": beats, "purpose": f"idea {i}",
+           "tags": {"kind": kind, **tags}}
     return {**out, "overlay": overlay} if overlay else out
 
 
@@ -33,6 +34,29 @@ def plan(shots, music=None, inventory=None, targets=None):
         "inventory": inventory or {},
         "targets": targets or {},
     }
+
+
+class NoRepeats(unittest.TestCase):
+    """Kevin, 2026-12-29: a trailer full of the same combo and the same nuke said less than one with a purpose per shot."""
+
+    def failures(self, *middle, **extra):
+        return plan_report({**plan(arc(list(middle))), **extra})[1]
+
+    def test_a_shot_without_a_purpose_of_its_own_fails(self):
+        a, b = shot(1, stage=1), shot(2, stage=2)
+        self.assertFalse([f for f in self.failures(a, b) if "purpose" in f])
+        self.assertTrue(any("s2 has no purpose" in f for f in self.failures(a, {**b, "purpose": " "})))
+        self.assertTrue(any("s1 and s2 have the same purpose" in f
+                            for f in self.failures(a, {**b, "purpose": "Idea  1"})))
+
+    def test_an_attack_effect_shows_once(self):
+        a, b = shot(1, stage=1, effect="thunderstorm"), shot(2, stage=2, effect=["meteor", "thunderstorm"])
+        self.assertTrue(any("effect thunderstorm is in shots s1 and s2" in f for f in self.failures(a, b, once=["effect"])))
+        b = shot(2, stage=2, effect="meteor")
+        self.assertFalse([f for f in self.failures(a, b, once=["effect"]) if "effect" in f])
+
+    def test_a_once_tag_nobody_carries_is_a_typo_not_a_pass(self):
+        self.assertTrue(any("once lists efect" in f for f in self.failures(shot(1, stage=1), shot(2, stage=2), once=["efect"])))
 
 
 class Timeline(unittest.TestCase):
@@ -90,8 +114,9 @@ def mocked_assembly(**extra):
     """Run assemble() with every ffmpeg call and finished-file step stubbed; yields (run mock, output path)."""
     with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as stack:
         run = stack.enter_context(patch.object(assemble, "run"))
-        for name in ("render_bed", "check_music_duration"):
+        for name in ("render_bed", "check_music_duration", "name_songs"):
             stack.enter_context(patch.object(assemble, name))
+        stack.enter_context(patch.object(assemble, "probe_media", return_value=(False, 1.0)))
         for name in ("music_record", "frame_record"):
             stack.enter_context(patch.object(assemble, name, return_value={}))
         stack.enter_context(patch.object(assemble.Path, "replace"))

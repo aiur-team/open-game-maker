@@ -63,7 +63,7 @@ export function ResourcesScreen(props: ResourcesProps) {
       </GlassPinnedNav>
       <MineralsUsed.Provider value={left === null ? null : 100 - left}>
         <div className="rs-body">
-          <ResourceBalances admin={context === 'admin'} />
+          <ResourceBalances />
           <div className="rs-main">
             {context === 'games' ? <ResourceGames wide={wide} /> : null}
             {context === 'admin' ? <ResourceAdmin wide={wide} /> : null}

@@ -65,7 +65,11 @@ it('captures a 9:16 phone cut with the game audio mixed under it', async () => {
       software: true,
       portrait: true,
     });
-    expect(paths).toEqual([join(dir, 'trailer-portrait.mp4'), join(dir, 'trailer-portrait.music.json')]);
+    expect(paths).toEqual([
+      join(dir, 'trailer-portrait.mp4'),
+      join(dir, 'trailer-portrait.music.json'),
+      join(dir, 'trailer-portrait.song.m4a'),
+    ]);
     expect(existsSync(paths[0]!)).toBe(true);
     expect(existsSync(join(dir, 'trailer-landscape.mp4'))).toBe(false);
     expect(existsSync(join(dir, 'trailer-landscape.frames.json'))).toBe(false);

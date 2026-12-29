@@ -288,6 +288,8 @@ publishing. Findings, including legacy asset-rights findings, fail the check; un
 For a standalone game it also confirms every package in `pnpm-lock.yaml` with the npm registry, and accepts a vendored
 core only after `gm games core-pin --checkout <path> [--sha <ref>]` has recorded this host's own build of it. See
 [the release proof](../ops/external-game-release-proof.md#vendored-core-packages).
+`gm games new-game-starter [--template <game-2d@1|game-3d@1>]` prepares and records the files New Game puts in
+[a new game's own repository](../../services/commit/README.md#a-repository-for-each-new-game).
 The instance's own shared packages in `vendor/instance/` need the same record from `gm games instance-pin`, in every
 repository ([below](#shared-packages-of-an-instance)).
 Some refusals of a private imported game's own files end with the kind of host grant that is missing. The operator can

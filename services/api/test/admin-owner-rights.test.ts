@@ -174,7 +174,7 @@ it('gives the QA administrator no owner rights', async () => {
 
 it('repairs a bug an administrator files at once, booked on them and not on the owner', async () => {
   const { post, jobs } = await setup();
-  for (const as of others) await post(crash(), as);
+  for (const as of [maker, ids.player]) await post(crash(), as);
   expect(jobs()).toEqual([]);
   expect(await (await post(crash(), ids.admin)).json()).toMatchObject({ route: 'game_repair' });
   expect(jobs().map((job) => job.creatorId)).toEqual([ids.admin]);
