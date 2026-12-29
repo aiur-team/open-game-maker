@@ -121,6 +121,14 @@ test('an unsaved image is saved and verified, then the workspace is deleted', ()
   assert.equal(sha(join(saved, readdirSync(saved)[0] as string, copy as string)), want, 'copy matches the original');
 });
 
+test('a workspace stays while a worktree elsewhere hangs on it', () => {
+  const lane = `${ws}-lane`;
+  execFileSync('git', ['-C', ws, 'worktree', 'add', '-q', '--detach', lane], { env: gitEnv });
+  assert.match(runPurge('run'), /^KEEP .*\/101 the worktree .*-lane hangs on it$/mu);
+  rmSync(lane, { recursive: true });
+  assert.match(runPurge('run'), /^DEL .*\/101$/mu, 'a worktree that is gone does not hold it');
+});
+
 test('a failed copy keeps the workspace and logs why', () => {
   writeFileSync(join(ws, 'art.webp'), 'unsaved art');
   rmSync(saved, { recursive: true });

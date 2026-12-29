@@ -3,12 +3,12 @@
 // only the workspace knows are saved as patches. Any failure keeps the folder.
 // usage: cli.ts --mode dry|run --saved <dir> --library <dir> [--max-save-gb <n>] <workspace>...
 // Prints SAVE/PATCH lines, then one "OK <workspace> ..." (may delete) or "KEEP <workspace> <reason>" per workspace.
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { Library, localCommits, pushedBlobs, SavedCopies } from './known.ts';
-import { scan, type Candidate } from './scan.ts';
+import { git, scan, type Candidate } from './scan.ts';
 import { SaveRun } from './save.ts';
 
 type Opts = { mode: 'dry' | 'run'; library: Library; saved: SavedCopies; run: SaveRun; maxBytes: number };
@@ -31,7 +31,18 @@ function unsaved(ws: string, o: Opts): Candidate[] | string {
   return out;
 }
 
+/** A worktree elsewhere that hangs on this workspace: deleting the workspace would take its history and index away. */
+function dependent(ws: string): string | undefined {
+  return git(ws, ['worktree', 'list', '--porcelain'])
+    .out.split('\n')
+    .filter((l) => l.startsWith('worktree '))
+    .map((l) => l.slice('worktree '.length))
+    .find((p) => p !== ws && !p.startsWith(`${ws}/`) && existsSync(p));
+}
+
 function judge(ws: string, o: Opts): string {
+  const other = dependent(ws);
+  if (other) return `KEEP ${ws} the worktree ${other} hangs on it`;
   const files = unsaved(ws, o);
   if (typeof files === 'string') return `KEEP ${ws} ${files}`;
   const commits = localCommits(ws);
