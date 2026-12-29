@@ -62,6 +62,8 @@ describe('look-family skills', () => {
     const old = [...Object.keys(table.aliases), ...Object.keys(table.labels)];
     expect(old.length).toBeGreaterThanOrEqual(10);
     for (const name of Object.keys(table.aliases)) expect(existsSync(join(skills, name)), name).toBe(false);
+    const links = join(skills, '../.claude/skills');
+    for (const name of readdirSync(links)) expect(existsSync(join(links, name)), `.claude/skills/${name}`).toBe(true);
     for (const { skill, page: file } of Object.values(table.aliases))
       expect(existsSync(join(skills, skill, file ?? 'SKILL.md')), `${skill}/${file}`).toBe(true);
 
