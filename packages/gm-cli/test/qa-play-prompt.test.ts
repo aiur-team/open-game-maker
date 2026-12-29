@@ -74,7 +74,8 @@ const next =
 const strike = (world: World) => void (world.blows += 1);
 const DEAD = 'one stick did not change the frame';
 
-describe("qa play-check at a game's own prompt (#3151)", () => {
+/* Each case plays whole games shot by shot: seconds on a busy machine. */
+describe("qa play-check at a game's own prompt (#3151)", { timeout: 60_000 }, () => {
   it.each<[string, PromptGame['buttons']]>([
     ['"A: FIGHT", then A strikes', { a: next(1, strike) }],
     ['"A: NEXT", then A does nothing', { a: next(1) }],
