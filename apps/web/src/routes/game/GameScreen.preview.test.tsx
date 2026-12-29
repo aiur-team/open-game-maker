@@ -139,9 +139,7 @@ describe('GameScreen previews', () => {
     await waitFor(() => expect(fallbackAdmission.admitJob).toHaveBeenCalledOnce());
     await waitFor(() =>
       expect(
-        notifyState().toasts.some(({ text }) =>
-          /The interim weekly job limit is exhausted\. The limit resets/.test(text),
-        ),
+        notifyState().toasts.some(({ text }) => /This week’s new games are used up\. The limit resets/.test(text)),
       ).toBe(true),
     );
     expect(editorApi.postTransaction).not.toHaveBeenCalled();

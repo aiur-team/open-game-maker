@@ -31,6 +31,15 @@ const operations = [
     from: { gameId: 'game-1', sha: 'abc' },
   },
   {
+    kind: 'create_game',
+    gameId: 'game-3',
+    slug: 'castle-game',
+    templateRef: 'game-2d@1',
+    visibility: 'private',
+    ownRepository: true,
+  },
+  { kind: 'archive_game_repository', gameId: 'game-3', archived: true },
+  {
     kind: 'fold_design',
     gameId: 'game-1',
     base: 'abc',
@@ -76,6 +85,7 @@ describe('CommitOp', () => {
       visibility: 'private',
     },
     { kind: 'push', gameId: 'game-1' },
+    { kind: 'delete_game_repository', gameId: 'game-1' },
     { kind: 'set_visibility', gameId: 'game-1', visibility: 'internal' },
   ])('refuses an invalid operation %#', (operation) => {
     expect(CommitOp.safeParse(operation).success).toBe(false);

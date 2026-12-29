@@ -13,6 +13,13 @@ const ffmpegAvailable = ['ffmpeg', 'ffprobe'].every(
 );
 const none = { selectors: [], routes: [] };
 let dir = '';
+const SONG = '0'.repeat(64);
+// the tone under every fixture, longer than any of them
+const findSong = () => {
+  const song = join(dir, 'song.wav');
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=duration=40', song]);
+  return song;
+};
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'trailer-check-'));
 });
@@ -73,16 +80,16 @@ function trailer(
     writeFileSync(
       join(dir, 'trailer-landscape.music.json'),
       JSON.stringify({
-        version: 1,
+        version: 2,
         sha256: record.sha256,
         segments: [
-          { source, start: 0, end: restartAt, sourceStart: 0 },
-          { source, start: restartAt, end: seconds, sourceStart: 0 },
+          { source, sha256: SONG, start: 0, end: restartAt, sourceStart: 0 },
+          { source, sha256: SONG, start: restartAt, end: seconds, sourceStart: 0 },
         ],
       }),
     );
   } else {
-    writeTrailerMusic(file, seconds, [{ source, start: 0, end: seconds, sourceStart: 0 }]);
+    writeTrailerMusic(file, seconds, [{ source, sha256: SONG, start: 0, end: seconds, sourceStart: 0 }]);
   }
 }
 
@@ -94,7 +101,7 @@ it.skipIf(!ffmpegAvailable)(
   'passes the one 1280×720 H.264 and AAC gameplay trailer (requires ffmpeg)',
   () => {
     trailer('1280x720');
-    expect(checkTrailer(dir, none)).toEqual([]);
+    expect(checkTrailer(dir, none, findSong)).toEqual([]);
   },
   60_000,
 );
@@ -103,7 +110,7 @@ it.skipIf(!ffmpegAvailable)(
   'rejects an AAC soundtrack that restarts at a scene cut (requires ffmpeg)',
   () => {
     trailer('1280x720', { musicRestartAt: 8 });
-    expect(checkTrailer(dir, none)).toEqual([
+    expect(checkTrailer(dir, none, findSong)).toEqual([
       'music discontinuity at 8s: a track change or restart needs a crossfade of at least one beat',
     ]);
   },
@@ -117,11 +124,11 @@ it.skipIf(!ffmpegAvailable)(
     const proof = join(dir, 'trailer-landscape.music.json');
     const record = JSON.parse(readFileSync(proof, 'utf8')) as { sha256: string };
     writeFileSync(proof, JSON.stringify({ ...record, sha256: '0'.repeat(64) }));
-    expect(checkTrailer(dir, none)).toEqual([
+    expect(checkTrailer(dir, none, findSong)).toEqual([
       'trailer-landscape.music.json records a different video; capture or assemble the trailer again',
     ]);
     rmSync(proof);
-    expect(checkTrailer(dir, none)).toEqual([
+    expect(checkTrailer(dir, none, findSong)).toEqual([
       'trailer-landscape.music.json is missing; capture or assemble the trailer again',
     ]);
   },
@@ -131,8 +138,8 @@ it.skipIf(!ffmpegAvailable)(
 it('allows a planned crossfade only on the outgoing phrase boundary and for at least one beat', () => {
   const file = join(dir, TRAILER_FILE);
   writeFileSync(file, 'fixture');
-  const outro = { source: 'world', start: 0, end: 8.5, bpm: 120, sourceStart: 0 };
-  const intro = { source: 'battle', start: 8, end: 15, bpm: 120, sourceStart: 4, crossfade: 0.5 };
+  const outro = { source: 'world', sha256: SONG, start: 0, end: 8.5, bpm: 120, sourceStart: 0 };
+  const intro = { source: 'battle', sha256: SONG, start: 8, end: 15, bpm: 120, sourceStart: 4, crossfade: 0.5 };
   expect(writeTrailerMusic(file, 15, [outro, intro])).toBe(join(dir, 'trailer-landscape.music.json'));
   expect(() =>
     writeTrailerMusic(file, 15, [
@@ -152,7 +159,7 @@ it.skipIf(!ffmpegAvailable)(
   'rejects incompatible H.264 profile, level, pixel format and MP4 layout (requires ffmpeg)',
   () => {
     trailer('1280x720', { profile: 'high444', level: '6.2', pixFmt: 'yuv444p', faststart: false });
-    const failures = checkTrailer(dir, none);
+    const failures = checkTrailer(dir, none, findSong);
     expect(failures).toContain(`${TRAILER_FILE} must use H.264 Main profile`);
     expect(failures).toContain(`${TRAILER_FILE} must use H.264 level 4.1 or lower`);
     expect(failures).toContain(`${TRAILER_FILE} must use yuv420p`);
@@ -166,7 +173,7 @@ it.skipIf(!ffmpegAvailable)(
   () => {
     trailer('1080x1920');
     trailer('1080x1920', { file: 'trailer-portrait.mp4', record: false });
-    const failures = checkTrailer(dir, none);
+    const failures = checkTrailer(dir, none, findSong);
     expect(failures).toContain(`${TRAILER_FILE} is 1080×1920, not 16:9 landscape`);
     expect(failures).toContain(`trailer-portrait.mp4 is a second trailer; a game ships only ${TRAILER_FILE}`);
   },
@@ -177,7 +184,7 @@ it.skipIf(!ffmpegAvailable)(
   'fails a 16:9 cut below delivery size or without AAC audio (requires ffmpeg)',
   () => {
     trailer('640x360', { audio: false });
-    expect(checkTrailer(dir, none)).toEqual([
+    expect(checkTrailer(dir, none, findSong)).toEqual([
       `${TRAILER_FILE} is 640×360, not 1280×720`,
       `${TRAILER_FILE} has no AAC audio`,
     ]);
@@ -189,12 +196,14 @@ it.skipIf(!ffmpegAvailable)(
   'fails without a capture record, or with one for another video (requires ffmpeg)',
   () => {
     trailer('1280x720', { record: false });
-    expect(checkTrailer(dir, none)).toEqual([`${TRAILER_RECORD} is missing; capture the trailer with gm trailer`]);
+    expect(checkTrailer(dir, none, findSong)).toEqual([
+      `${TRAILER_RECORD} is missing; capture the trailer with gm trailer`,
+    ]);
     writeFileSync(
       join(dir, TRAILER_RECORD),
       JSON.stringify(trailerRecord(Buffer.from('other'), 2, none, [{ seconds: 15 }])),
     );
-    expect(checkTrailer(dir, none)).toEqual([
+    expect(checkTrailer(dir, none, findSong)).toEqual([
       `${TRAILER_RECORD} records a different video; capture the trailer again with gm trailer`,
     ]);
   },
@@ -208,7 +217,7 @@ it.skipIf(!ffmpegAvailable)(
     const record = JSON.parse(readFileSync(join(dir, TRAILER_RECORD), 'utf8')) as ReturnType<typeof trailerRecord>;
     record.scenes[0]!.inPlay = 4;
     writeFileSync(join(dir, TRAILER_RECORD), JSON.stringify(record));
-    expect(checkTrailer(dir, { selectors: ["[data-screen='title']"], routes: [] })).toEqual([
+    expect(checkTrailer(dir, { selectors: ["[data-screen='title']"], routes: [] }, findSong)).toEqual([
       'scene 1 (combo) shows a menu in 26 of 30 frames; trailers are gameplay only',
       "the capture predates the manifest's menu markers ([data-screen='title']); capture the trailer again",
     ]);
@@ -220,9 +229,9 @@ it.skipIf(!ffmpegAvailable)(
   'fails a trailer shorter than 15 s or over 30 s (requires ffmpeg)',
   () => {
     trailer('1280x720', { seconds: 1 });
-    expect(checkTrailer(dir, none)).toEqual([`${TRAILER_FILE} runs 1.000000 s; a trailer runs 15–30 s`]);
+    expect(checkTrailer(dir, none, findSong)).toEqual([`${TRAILER_FILE} runs 1.000000 s; a trailer runs 15–30 s`]);
     trailer('1280x720', { seconds: 31 });
-    expect(checkTrailer(dir, none)).toEqual([`${TRAILER_FILE} runs 31.000000 s; a trailer runs 15–30 s`]);
+    expect(checkTrailer(dir, none, findSong)).toEqual([`${TRAILER_FILE} runs 31.000000 s; a trailer runs 15–30 s`]);
   },
   60_000,
 );
@@ -231,9 +240,9 @@ it.skipIf(!ffmpegAvailable)(
   'fails a non-H.264 video and an unreadable file (requires ffmpeg)',
   () => {
     trailer('1280x720', { codec: 'mpeg4' });
-    expect(checkTrailer(dir, none)).toEqual([`${TRAILER_FILE} video is mpeg4, not H.264`]);
+    expect(checkTrailer(dir, none, findSong)).toEqual([`${TRAILER_FILE} video is mpeg4, not H.264`]);
     writeFileSync(join(dir, TRAILER_FILE), 'not a video');
-    expect(checkTrailer(dir, none)).toEqual([
+    expect(checkTrailer(dir, none, findSong)).toEqual([
       `${TRAILER_FILE} is not a readable video; capture the trailer again with gm trailer`,
     ]);
   },
@@ -245,11 +254,11 @@ it.skipIf(!ffmpegAvailable)(
   () => {
     trailer('1280x720');
     const record = readFileSync(join(dir, TRAILER_RECORD), 'utf8');
-    expect(checkTrailer(dir, { selectors: [], routes: ['#menu'] })).toEqual([
+    expect(checkTrailer(dir, { selectors: [], routes: ['#menu'] }, findSong)).toEqual([
       "the capture predates the manifest's menu markers (#menu); capture the trailer again",
     ]);
     writeFileSync(join(dir, TRAILER_RECORD), JSON.stringify({ ...JSON.parse(record), scenes: [{ frames: 30 }] }));
-    expect(checkTrailer(dir, none)).toEqual([
+    expect(checkTrailer(dir, none, findSong)).toEqual([
       `${TRAILER_RECORD} is unreadable; capture the trailer again with gm trailer`,
     ]);
   },
@@ -280,6 +289,17 @@ it('accepts intro story scenes with premise lines, feature overlays and a closin
 it('keeps every frame after the premise in play', () => {
   expect(arcFailures([scene(60, { kind: 'story', overlay: 'Once upon' }), scene(90, { inPlay: 80 })])).toEqual([
     'scene 2 shows a menu in 10 of 90 frames; trailers are gameplay only',
+  ]);
+});
+
+/* Kevin, 2026-12-29: "important things like showing character selection are skipped". */
+it('accepts a short choice screen that leads straight into its play, and refuses a lingering or idle one', () => {
+  const choice = (seconds: number) => scene(30, { kind: 'choice', inPlay: 0, seconds });
+  expect(arcFailures([choice(1), scene(60), choice(1), scene(60)])).toEqual([]);
+  expect(arcFailures([choice(3), scene(60), choice(1), choice(1), scene(60), choice(1)])).toEqual([
+    'scene 1 stays on a choice for 3 s; cut to its effect within 2 s',
+    'scene 3 is a choice without the play it leads to; follow it with gameplay',
+    'scene 6 is a choice without the play it leads to; follow it with gameplay',
   ]);
 });
 
@@ -323,7 +343,7 @@ it.skipIf(!ffmpegAvailable)(
       scene(24, { overlay: 'How long will you survive?' }),
     ];
     writeFileSync(join(dir, TRAILER_RECORD), JSON.stringify(record));
-    expect(checkTrailer(dir, none)).toEqual([]);
+    expect(checkTrailer(dir, none, findSong)).toEqual([]);
   },
   60_000,
 );

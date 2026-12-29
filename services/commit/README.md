@@ -8,7 +8,8 @@ from an earlier commit, file a bug report, or take a change made outside the stu
 `$OGM_DATA_DIR/commit/audit.jsonl`.
 
 Every game in an instance lives in ONE implementation repository (`OGM_INSTANCE_REPO`), under `games/<slug>/`; components
-the instance's games share live under `packages/`. The service never creates a repository. A change for one game may touch
+the instance's games share live under `packages/`. The service creates a repository only for a new game that is to have
+[one of its own](#a-repository-for-each-new-game). A change for one game may touch
 its own folder and a verified root lockfile update, and `packages/` only through a promotion the executor approved — the
 `gameFolderRule` in `src/boundary/rules/game-folder.ts` enforces that boundary. A promotion never arrives as a pull request: the API folds it
 onto `main` directly, so the PR check attributes each pull request to the one game whose folder it changes and refuses one
@@ -36,6 +37,31 @@ host ever [granted private files](../../docs/ops/external-game-release-proof.md#
 A template create that updates the shared lockfile fast-forwards `main` to the gated commit, retrying on a changed base;
 this keeps the lockfile and game folder atomic. Other creates use the pull request merge. The create's pull request is
 not itself polled for an `ogm/boundary` check, so the operator's ruleset should exempt the App's game-folder writes.
+
+## A repository for each new game
+
+Off by default. With `OGM_NEW_GAME_OWN_REPOSITORY=true` in `api.env`, New Game asks for `create_game` with
+`ownRepository`, and the game gets a private repository on the instance repository's account instead of a folder
+(`src/ops/create-game-repository.ts`). QA test games and forks stay in the shared repository.
+
+- The name is the game's slug, else `<slug>-game`, else `<slug>-game-2` and up. The repository's description is
+  `Open Game Maker game <game id>`: the service changes no repository without exactly that text.
+- Each step is written to `$OGM_DATA_DIR/commit/game-repositories/<game id>.json` and first looks at what GitHub already
+  has, so a create that stopped anywhere continues with the same repository. If GitHub calls a name taken but shows no
+  repository after an interrupted create, the service does not guess: the create fails until GitHub shows it.
+- Deleting a game archives its repository, and relisting reopens it. The service has no operation that deletes one.
+
+Before turning it on:
+
+1. Run `gm games new-game-starter` (`--template game-3d@1` for the 3D template) from a checkout of core main. It pins that
+   core commit, records it for the boundary and stores the files every new repository starts with. Run it again to start
+   new games from a newer core.
+2. Give the App **Administration** and **Workflows** read and write, and install it on **all repositories** of the
+   account, so that it reaches a repository made a moment ago.
+3. An organization needs nothing else: the App's installation creates the repository. GitHub lets no installation create
+   one on a personal account, so there set `OGM_REPOSITORY_CREATE_TOKEN` to a token of that account's owner that may
+   create repositories. Only `GET /user` and `POST /user/repos` use it.
+4. Let New Games that stopped halfway finish first. A retry after the switch starts in the other place.
 
 It also runs the `ogm/boundary` check on pull requests in the instance repository (path, size, secret, PII, rights and
 blocklist rules in `src/boundary/`), and the same checks gate any change to public visibility
@@ -83,10 +109,12 @@ Repository permissions, each with the calls that need it:
 | Pull requests | Read and write | open a game's pull request and merge it `POST .../pulls`, `PUT .../pulls/{pull_number}/merge` (`src/ops/create-game.ts`, `src/ops/merge.ts`); list open pulls, including the head-scoped list a retried create reuses (`src/ops/create-game.ts`, `src/boundary/poller.ts`); one pull (`src/ops/merge.ts`, `src/boundary/inputs.ts`); its files (`src/boundary/inputs.ts`); open, read and update a change from outside (`src/ops/submit-change.ts`) |
 | Checks | Read and write | read `ogm/boundary` runs (`src/boundary/check-run.ts:54`); create them (`src/boundary/check-run.ts:91`); every check of a change from outside (`src/source/change-state.ts`) |
 | Issues | Read and write | platform bug reports and per-game reports `POST /repos/{owner}/{repo}/issues` (`src/ops/file-issue.ts`); a game's label `POST /repos/{owner}/{repo}/labels` (`src/ops/create-game.ts`); the ticket of a change `GET .../issues/{issue_number}` (`src/ops/submit-change.ts`) |
+| Administration | Read and write | only for [a repository for each new game](#a-repository-for-each-new-game): `POST /orgs/{org}/repos`, `POST /repos/{owner}/{repo}/branches/{branch}/rename` (`src/ops/create-game-repository.ts`), `PATCH /repos/{owner}/{repo}` (`src/ops/archive-game-repository.ts`) |
+| Workflows | Read and write | only for the same setting: the new repository's first commit holds `.github/workflows/ci.yml` |
 | Metadata | Read | mandatory; GitHub requires it for every other permission. |
 
-No organization or account permissions: the service never creates a repository or changes one's visibility, because the
-instance repository already exists and its visibility belongs to the operator. `GET /app/installations`,
+No other organization or account permissions: the service never changes a repository's visibility, because that of the
+instance repository belongs to the operator. `GET /app/installations`,
 `GET /app/installations/{installation_id}`, `GET /repos/{owner}/{repo}/installation` and `GET /app` are signed with the App's JWT and need none
 (`src/auth/app.ts`). The ownership proof's `POST https://github.com/login/oauth/access_token` and
 `GET https://api.github.com/user/installations` need no App permission either: they act as the authorizing user
@@ -133,6 +161,7 @@ install -m 600 services/commit/ops/ogm-commit.env.example ~/.config/ogm/env/ogm-
 | `GITHUB_APP_CLIENT_SECRET` | the App's OAuth client secret; exchanged for the user token that proves ownership |
 | `OGM_GITHUB_WEBHOOK_SECRET` | optional, see Events |
 | `OGM_BUILDER_BOT_LOGIN` | same as `api.env`; invited to the instance repository with push |
+| `OGM_REPOSITORY_CREATE_TOKEN` | optional; a personal account's token that may create repositories, see [above](#a-repository-for-each-new-game) |
 
 Existing installations must add `OGM_ASSETS_ROOT` to `ogm-commit.env` and restart the unit before publishing games
 with vendored assets. It must point to the complete host library. A game may commit an `assets.inventory.json` generated

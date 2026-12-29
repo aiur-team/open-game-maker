@@ -10,6 +10,9 @@ import { energyRefusalText } from './api';
 import { parseLimits } from './EnergyAdmin';
 import { EnergyScreen } from './EnergyScreen';
 
+const account = vi.hoisted(() => ({ role: 'none' as 'admin' | 'none' }));
+vi.mock('../../lib/api/capability', () => ({ useCapability: () => ({ data: { platformRole: account.role } }) }));
+
 const baseView: EnergyView = {
   level: 'healthy',
   preference: 'balanced',
@@ -46,6 +49,15 @@ const sources: EnergyView['sources'] = [
   },
   { id: 'fal', label: 'fal', usedPercent: 20, resetsAt: null, basis: 'estimate', observedAt: null, stale: false },
 ];
+const reported = { resetsAt: null, basis: 'reported', observedAt: null, stale: false } as const;
+const providers: EnergyView['sources'] = [
+  { ...reported, id: 'openrouter', label: 'OpenRouter', usedPercent: 25 },
+  { ...reported, id: 'elevenlabs', label: 'ElevenLabs', usedPercent: 60 },
+];
+const ledger = [
+  { id: 'fal/ledger', provider: 'fal', unit: 'usd', used: 1, limit: 5, left: 4 },
+  { id: 'openrouter/balance', provider: 'openrouter', unit: 'usd', used: 2.5, limit: 10, left: 7.5 },
+];
 
 afterEach(() => {
   cleanup();
@@ -54,12 +66,13 @@ afterEach(() => {
 });
 
 function serve(role: 'admin' | 'none', view: EnergyView = baseView) {
+  account.role = role;
   const calls: { method: string; path: string; body?: unknown }[] = [];
   const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
     const path = url.replace('/api/v1', '');
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method: init.method ?? 'GET', path, body });
-    if (path === '/me') return Response.json({ platformRole: role });
+    if (path === '/energy/admin') return Response.json({ ...view, resources: ledger });
     if (path === '/energy/preference') return Response.json({ ...view, preference: body.preference });
     return Response.json(view);
   });
@@ -114,14 +127,47 @@ describe('EnergyScreen', () => {
     expect(assign).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'ogm:fresh-sign-in-required' }));
     assign.mockRestore();
   });
-  it('shows balances and services as shares, never dollars, and keeps unknown as unknown', async () => {
+});
+
+describe('what is left', () => {
+  it('shows one meter for Minerals and Gas together, halfway between the two', async () => {
     serve('none', { ...baseView, sources });
-    const minerals = await screen.findByRole('region', { name: 'Minerals' });
-    // Codex is stale, so Claude's reading sets the figure and its reset.
-    expect(minerals).toHaveTextContent(/47%.*resets Nov 27/);
-    expect(screen.getByRole('region', { name: 'Gas' })).toHaveTextContent(/80%.*estimate/);
+    const both = await screen.findByRole('region', { name: 'Minerals and Gas' });
+    // Codex is stale, so Claude's 47% is the Minerals reading; with 80% of Gas the two make 64%.
+    expect(both).toHaveTextContent(/64%.*Minerals 47% · resets Nov 27.*Gas 80% · estimate/);
+    expect(screen.getAllByRole('progressbar', { name: /Minerals|Gas/ })).toHaveLength(1);
+    expect(screen.getByRole('progressbar', { name: 'Minerals and Gas remaining' })).toHaveAttribute(
+      'aria-valuenow',
+      '64',
+    );
     expect(document.body.textContent).toMatch(/VoiceUnknown/);
+  });
+
+  it('shows what is left at OpenRouter and ElevenLabs, and says when a reading is missing', async () => {
+    serve('none', { ...baseView, sources: providers });
+    expect(await screen.findByRole('progressbar', { name: 'OpenRouter remaining' })).toHaveAttribute(
+      'aria-valuenow',
+      '75',
+    );
+    expect(screen.getByRole('progressbar', { name: 'ElevenLabs remaining' })).toHaveAttribute('aria-valuenow', '40');
+    cleanup();
+    queryClient.clear();
+    serve('none');
+    expect(await screen.findByText('OpenRouter')).toBeVisible();
+    expect(document.body.textContent).toMatch(/OpenRouterUnknownElevenLabsUnknown/);
+  });
+
+  it('shows dollars to an admin', async () => {
+    serve('admin', { ...baseView, sources: [...sources, ...providers] });
+    expect(await screen.findByText(/\$4\.00 of \$5\.00 left/)).toBeVisible();
+    expect(screen.getByText('$7.50 of $10.00 left')).toBeVisible();
+  });
+
+  it('never asks for or shows dollars to anyone else', async () => {
+    const calls = serve('none', { ...baseView, sources: [...sources, ...providers] });
+    await screen.findByText('OpenRouter');
     expect(document.body.textContent).not.toContain('$');
+    expect(calls.map(({ path }) => path)).not.toContain('/energy/admin');
   });
 
   it('saves the Save / Balanced / Best preference', async () => {
@@ -135,18 +181,16 @@ describe('EnergyScreen', () => {
   it('treats a stale provider percentage as unknown on the page and the ring', async () => {
     const view = { ...baseView, sources: [{ ...sources[0]!, usedPercent: 90, stale: true }] };
     serve('none', view);
-    expect(await screen.findByRole('region', { name: 'Minerals' })).toHaveTextContent('Unknown');
+    expect(await screen.findByRole('region', { name: 'Minerals and Gas' })).toHaveTextContent('Unknown');
     const { energyLeftPercent } = await import('./api');
     expect(energyLeftPercent(view)).toBeNull();
   });
 
-  // The limits form and costs moved to the admin dashboard (/admin/energy); settings shows an admin the player view.
-  it('keeps limits and dollars off the settings screen, even for an admin', async () => {
-    const calls = serve('admin');
-    await screen.findByRole('region', { name: 'Minerals' });
+  // The limits form moved to the admin dashboard (/admin/energy).
+  it('keeps the limits form off the settings screen, even for an admin', async () => {
+    serve('admin');
+    await screen.findByRole('region', { name: 'Minerals and Gas' });
     expect(screen.queryByRole('form', { name: 'Resource limits' })).not.toBeInTheDocument();
-    expect(document.body.textContent).not.toContain('$');
-    expect(calls.map(({ path }) => path)).not.toContain('/energy/admin');
   });
 });
 
@@ -171,49 +215,18 @@ describe('energy limits and refusals', () => {
   });
 });
 
-describe('weekly job Energy', () => {
-  it('counts the new games and edits left this week', async () => {
-    serve('none', {
-      ...baseView,
-      weeklyJobs: {
-        newGames: { limit: 2, remaining: 1 },
-        edits: { limit: 20, remaining: 18 },
-        resetsAt: '2026-11-30T08:00:00.000Z',
-      },
-    });
+describe('weekly new games', () => {
+  const weeklyJobs = { newGames: { limit: 2, remaining: 0 }, resetsAt: '2026-11-30T08:00:00.000Z' };
+
+  it('counts the new games left this week and no edits', async () => {
+    serve('none', { ...baseView, weeklyJobs: { ...weeklyJobs, newGames: { limit: 2, remaining: 1 } } });
     expect(await screen.findByText('1 / 2')).toBeVisible();
-    expect(screen.getByText('18 / 20')).toBeVisible();
-  });
-  it('uses the tightest interim job allowance for the launch ring', async () => {
-    const { energyLeftPercent } = await import('./api');
-    expect(
-      energyLeftPercent({
-        ...baseView,
-        weeklyJobs: {
-          newGames: { limit: 2, remaining: 1 },
-          edits: { limit: 20, remaining: 2 },
-          resetsAt: '2026-11-09T08:00:00.000Z',
-        },
-      }),
-    ).toBe(10);
+    expect(screen.queryByText(/^Edits/)).not.toBeInTheDocument();
   });
 
-  it('shows an exhausted zero limit and ignores unlimited job buckets', async () => {
-    const { displayEnergyLevel, energyLeftPercent } = await import('./api');
-    const weeklyJobs = {
-      newGames: { limit: null, remaining: null },
-      edits: { limit: 0, remaining: 0 },
-      resetsAt: '2026-11-09T08:00:00.000Z',
-    };
-    expect(energyLeftPercent({ ...baseView, weeklyJobs })).toBe(0);
-    expect(displayEnergyLevel({ ...baseView, weeklyJobs })).toBe('critical');
-    expect(
-      displayEnergyLevel({
-        ...baseView,
-        level: 'critical',
-        weeklyJobs: { ...weeklyJobs, edits: { limit: 20, remaining: 20 } },
-      }),
-    ).toBe('critical');
-    expect(energyLeftPercent({ ...baseView, weeklyJobs: { ...weeklyJobs, edits: weeklyJobs.newGames } })).toBeNull();
+  it('rings what is left of Minerals and Gas together, however many new games are left', async () => {
+    const { energyLeftPercent } = await import('./api');
+    expect(energyLeftPercent({ ...baseView, sources, weeklyJobs })).toBe(64);
+    expect(energyLeftPercent({ ...baseView, weeklyJobs })).toBeNull();
   });
 });

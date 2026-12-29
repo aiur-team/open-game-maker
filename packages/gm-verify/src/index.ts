@@ -27,6 +27,7 @@ export * from './boot.js';
 export * from './trailer.js';
 export * from './trailer-check.js';
 export * from './trailer-menus.js';
+export { checkTrailerMusic, sha256Of, type FindSong } from './trailer-music.js';
 export * from './play-area.js';
 export * from './probe-trace.js';
 export * from './sim.js';

@@ -350,6 +350,7 @@ describe('aiur switched off: the Energy reader sends nothing to aiur', () => {
     const readings = hostProviderReadings({
       aiur: aiurEndpoint(false, ...legacy),
       voiceEnvFile: '/nonexistent/voice.env',
+      openRouterEnvFile: '/nonexistent/openrouter.env',
       falLedger: '/nonexistent/fal-ledger.json',
       usageWatch: '/nonexistent/usage-watch.state.json',
       fetcher,

@@ -45,6 +45,10 @@
       "types": "./dist/local-package.d.ts",
       "default": "./dist/local-package.js"
     },
+    "./new-game-build": {
+      "types": "./dist/new-game-build.d.ts",
+      "default": "./dist/new-game-build.js"
+    },
     "./release-commit-map": {
       "types": "./dist/release-commit-map.d.ts",
       "default": "./dist/release-commit-map.js"

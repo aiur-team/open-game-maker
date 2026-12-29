@@ -62,10 +62,10 @@ export const BoundaryVerdict = z
 export type BoundaryVerdict = z.infer<typeof BoundaryVerdict>;
 
 /*
- * One instance keeps every game in one implementation repository: `games/<slug>/` per game, `packages/<name>/` for
- * components that instance's games share. So there is no repository to create per game — `create_game` writes the
- * folder on a branch, opens a pull request and merges it as the bot. Every other operation addresses a game by its
- * registry id and the commit service resolves its folder from the API.
+ * One instance keeps its games in one implementation repository: `games/<slug>/` per game, `packages/<name>/` for
+ * components that instance's games share. `create_game` writes the folder on a branch, opens a pull request and merges
+ * it as the bot; with `ownRepository` it makes the game a private repository of its own instead (#4708). Every other
+ * operation addresses a game by its registry id and the commit service resolves its folder from the API.
  */
 export const CommitOp = z.discriminatedUnion('kind', [
   z
@@ -109,8 +109,12 @@ export const CommitOp = z.discriminatedUnion('kind', [
       visibility: Visibility,
       // A fork copies another game's folder instead of rendering the template.
       from: z.object({ gameId: Identifier, sha: Sha }).strict().optional(),
+      // The game gets a private repository of its own, named in the result, instead of a folder.
+      ownRepository: z.literal(true).optional(),
     })
     .strict(),
+  // Archives or reopens the repository `create_game` made for a game. Any other repository stays as it is.
+  z.object({ kind: z.literal('archive_game_repository'), gameId: Identifier, archived: z.boolean() }).strict(),
   z
     .object({
       kind: z.literal('fold_design'),
@@ -208,6 +212,11 @@ export const CommitResult = z.discriminatedUnion('ok', [
       // The pull request and the ticket of a `submit_change`.
       change: z.number().int().positive().optional(),
       ticket: z.number().int().positive().optional(),
+      // The repository a `create_game` with `ownRepository` made.
+      repository: z
+        .object({ owner: z.string().min(1), name: z.string().min(1) })
+        .strict()
+        .optional(),
     })
     .strict(),
   // `moved` says that a `submit_change` was refused only because the game on main is no longer the one it was made on.

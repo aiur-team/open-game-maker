@@ -576,12 +576,6 @@ textarea.ogm-glass-input {
   height: 22px;
   object-fit: contain;
 }
-.ogm-resource-separator {
-  width: 1px;
-  height: 18px;
-  margin: 0 4px;
-  background: var(--ogm-ink-rule);
-}
 .ogm-glass-resources.ogm-low {
   border-color: var(--ogm-role-needs-you);
 }
@@ -973,6 +967,9 @@ textarea.ogm-glass-input {
 }
 .ogm-progress-gas > span {
   background: var(--ogm-component-gas-gradient);
+}
+.ogm-progress-combined > span {
+  background: var(--ogm-component-resources-gradient);
 }
 .ogm-glass-meter {
   display: flex;
