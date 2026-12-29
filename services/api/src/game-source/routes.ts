@@ -19,7 +19,7 @@ import { fileGrantFlag } from '../games/file-grants.js';
 import { CommitUnavailable, HttpCommitClient } from '../releases/commit-client.js';
 import { changeRecord, changeWork, refusedBuild, requestPreview } from './change-builds.js';
 import { readChangeState, readSource } from './commit-reads.js';
-import { markOutsideCode, unmarkOutsideCode } from './outside-code.js';
+import { markOutsideCode } from './outside-code.js';
 import { readPicture } from './pictures.js';
 import { publishChange } from './publish-change.js';
 
@@ -66,7 +66,8 @@ const routes = new Hono<ApiBindings>()
       const game = authorizedCreatorReviewGame(c);
       const deps = c.get('deps');
       const change = await parseBody(c, SourceChangeRequestSchema);
-      const first = markOutsideCode(deps, game.id);
+      /* Never taken back: another change of this game may be on its way at the same time. */
+      markOutsideCode(deps, game.id);
       const client = new HttpCommitClient(deps.config.commitInternalUrl, deps.config.commitServiceToken);
       const result = await client
         .execute({ kind: 'submit_change', gameId: game.id, ...change, ...fileGrantFlag(deps, game.id) })
@@ -74,7 +75,6 @@ const routes = new Hono<ApiBindings>()
           if (error instanceof CommitUnavailable) throw new HttpError(503, 'change_unavailable');
           throw error;
         });
-      if (!result.ok && first) unmarkOutsideCode(deps, game.id);
       const response = accepted(result, change.base);
       requestPreview(deps, { gameId: game.id, ...response });
       const principal = c.get('principal');

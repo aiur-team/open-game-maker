@@ -3,15 +3,14 @@
  * every later build of a game that ever took one. Such code may do anything the sandbox lets it, so it gets the game's
  * folder and its dependencies and nothing else, and it never sees the original of a licensed asset.
  */
-import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmSync } from 'node:fs';
-import { delimiter, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { mkdirSync, rmSync } from 'node:fs';
 
 import { AssetsLockSchema } from '@ogm/contracts';
 
 import { CommandError } from './command.js';
 import { readLock } from './lock.js';
 import { publishBuildArgs } from './publish-build-args.js';
-import { publishChildEnv, type OutsideSandbox } from './publish-sandbox.js';
+import { publishChildEnv } from './publish-sandbox.js';
 
 /** The host's own commands for such a build: git runs no hook of the tree it checks out. */
 export const closedChildEnv = (
@@ -58,71 +57,6 @@ export function closedBuildArgs(script: string, standalone: boolean, npm: boolea
   const flags = npm ? [] : publishBuildArgs(rest, true, false).slice(2);
   const command = [rest || 'true', ...(rest ? flags : [])].join(' ');
   return npm ? ['exec', '--offline', '-c', command] : ['exec', 'sh', '-c', command];
-}
-
-const inside = (path: string, root: string) => {
-  const from = relative(root, path);
-  return from !== '..' && !from.startsWith(`..${sep}`) && !isAbsolute(from);
-};
-
-/**
- * Everything in `home` but the paths to keep. A sandbox cannot open a folder again below one that it hides, so this
- * names what lies beside each path to keep.
- */
-export function hiddenInHome(home: string, keep: readonly string[]): string[] {
-  const root = realpathSync(home);
-  /* A path that holds the home itself, say of a tool that was put right into it, would keep all of it. */
-  const kept = keep
-    .flatMap((path) => (existsSync(path) ? [path, realpathSync(path)] : [path]))
-    .filter((path) => !inside(root, path));
-  const hidden: string[] = [];
-  const look = (folder: string) => {
-    for (const name of readdirSync(folder)) {
-      const path = join(folder, name);
-      if (kept.some((one) => inside(path, one))) continue;
-      const link = lstatSync(path).isSymbolicLink();
-      if (!link && kept.some((one) => inside(one, path))) look(path);
-      else if (!link) hidden.push(path);
-      else if (existsSync(path)) {
-        /* What a link points to inside the home has its own entry. */
-        const target = realpathSync(path);
-        if (!inside(target, root) && !kept.some((one) => inside(target, one) || inside(one, target)))
-          hidden.push(target);
-      }
-    }
-  };
-  look(root);
-  return hidden;
-}
-
-/** The folder of a tool; for one from npm all of its `node_modules`, where the programs that it starts itself are. */
-function toolRoot(tool: string): string {
-  const file = realpathSync(tool);
-  const packages = `${sep}node_modules${sep}`;
-  return file.includes(packages) ? file.slice(0, file.indexOf(packages) + packages.length - 1) : dirname(dirname(file));
-}
-
-/** The host's tools that a build starts, wherever they are installed. */
-export function toolRoots(path: string, home: string): string[] {
-  const folders = path.split(delimiter).filter((folder) => isAbsolute(folder) && existsSync(folder));
-  const tools = ['node', 'pnpm', 'npm', 'codex'].flatMap((name) =>
-    folders.map((folder) => join(folder, name)).filter((file) => existsSync(file)),
-  );
-  return [
-    ...folders,
-    ...[process.execPath, ...tools].map(toolRoot),
-    ...['.cache/node', '.cache/ms-playwright'].map((folder) => join(home, folder)),
-  ];
-}
-
-export function outsideSandbox(
-  home: string,
-  core: string,
-  needed: readonly (string | undefined)[],
-  path: string,
-): OutsideSandbox {
-  const keep = [core, ...needed.filter((one) => one !== undefined), ...toolRoots(path, home)];
-  return { core, hidden: hiddenInHome(home, keep) };
 }
 
 /** One build for the outside, and what may be said about it to whoever handed the change in. */

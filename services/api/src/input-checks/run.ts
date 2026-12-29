@@ -38,7 +38,7 @@ export const playInBrowsers: PlayInputs = async (_deps, dist, out, alone = false
   try {
     const runner = fileURLToPath(import.meta.resolve('@ogm/gm-verify/app-capture/input-check'));
     await new Promise<void>((resolve, reject) => {
-      const args = [runner, out, JSON.stringify({ dist, software: false })];
+      const args = [runner, out, JSON.stringify({ dist, software: false, sandbox: alone })];
       const [command, given] = alone ? ['unshare', [...ALONE, process.execPath, ...args]] : [process.execPath, args];
       const child = spawn(command, given, {
         stdio: 'ignore',

@@ -24,11 +24,13 @@ systemctl=${OGM_SYSTEMCTL:-systemctl}
 config_home=${XDG_CONFIG_HOME:-$HOME/.config}
 unit_dir=$config_home/systemd/user
 ogm_config_dir=$HOME/.config/ogm
-units=(ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-held-review.timer ogm-review-cards.timer ogm-outside-changes.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-catalogue-full.timer ogm-qa-release-health.timer ogm-qa-screenshot-refresh.timer ogm-milestone-unblock.timer ogm-app-wake.path ogm-telemetry-listen)
+units=(ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-held-review.timer ogm-review-cards.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-catalogue-full.timer ogm-qa-release-health.timer ogm-qa-screenshot-refresh.timer ogm-milestone-unblock.timer ogm-app-wake.path ogm-telemetry-listen)
 
 api_sockets=(ogm-api.socket ogm-api-public.socket)
 
 if [[ $mode == stop ]]; then
+  # The host's owner switches this one on by hand (docs/ops/runbook.md, "Build changes from outside").
+  [[ ! -f $unit_dir/ogm-outside-changes.timer ]] || units+=(ogm-outside-changes.timer)
   for socket in "${api_sockets[@]}"; do
     [[ ! -f $unit_dir/$socket ]] || units=("$socket" "${units[@]}")
   done

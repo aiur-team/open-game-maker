@@ -264,7 +264,7 @@ rendered_path=$(sed -n 's/^Environment="PATH=\(.*\)"$/\1/p' "$health")
 env_mode=$(stat -c '%a' "$home/.config/ogm/env")
 assert_eq "700" "$env_mode" "environment directory should be private"
 
-expected_log=$'--user daemon-reload\n--user enable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-held-review.timer ogm-review-cards.timer ogm-outside-changes.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-catalogue-full.timer ogm-qa-release-health.timer ogm-qa-screenshot-refresh.timer ogm-milestone-unblock.timer ogm-app-wake.path ogm-telemetry-listen\n--user list-units ogm-* --no-pager'
+expected_log=$'--user daemon-reload\n--user enable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-held-review.timer ogm-review-cards.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-catalogue-full.timer ogm-qa-release-health.timer ogm-qa-screenshot-refresh.timer ogm-milestone-unblock.timer ogm-app-wake.path ogm-telemetry-listen\n--user list-units ogm-* --no-pager'
 actual_log=$(cat "$systemctl_log")
 assert_eq "$expected_log" "$actual_log" "systemctl calls should follow the required order"
 
@@ -300,7 +300,7 @@ HOME=$home \
   OGM_SYSTEMCTL_LOG=$stop_log \
   PATH=$fake_bin:$PATH \
   "$repo/ops/bin/ogm-host-setup.sh" --stop
-expected_stop='--user disable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-held-review.timer ogm-review-cards.timer ogm-outside-changes.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-catalogue-full.timer ogm-qa-release-health.timer ogm-qa-screenshot-refresh.timer ogm-milestone-unblock.timer ogm-app-wake.path ogm-telemetry-listen'
+expected_stop='--user disable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-held-review.timer ogm-review-cards.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-catalogue-full.timer ogm-qa-release-health.timer ogm-qa-screenshot-refresh.timer ogm-milestone-unblock.timer ogm-app-wake.path ogm-telemetry-listen ogm-outside-changes.timer'
 actual_stop=$(cat "$stop_log")
 assert_eq "$expected_stop" "$actual_stop" "stop mode should disable every enabled unit"
 

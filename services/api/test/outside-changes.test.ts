@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { ChangeStatus, ChangeWork } from '@ogm/contracts';
@@ -12,6 +12,7 @@ import { testTempDir } from '../../../scripts/test/temp-directories.js';
 import { authorizedPreview } from '../src/artifacts/authorized-preview.js';
 import { BUILD_MS, BUILD_TRIES, nextWork } from '../src/game-source/change-builds.js';
 import { checkNextPreview } from '../src/game-source/check-preview.js';
+import { dropOldPreviews, PREVIEW_DAYS } from '../src/game-source/old-previews.js';
 import { inputCheckTurn, runInputCheck, type PlayInputs } from '../src/input-checks/run.js';
 import { facts } from '../src/operator/game-facts.js';
 import { agentFixture, errorOf, GAME, OTHER, OTHERS_GAME } from './agents.fixture.js';
@@ -184,6 +185,89 @@ describe('the preview of a change from outside', () => {
   });
 });
 
+describe('old previews of changes from outside', () => {
+  const DAY = 24 * 60 * 60_000;
+  const onDisk = (root: string) => {
+    const folder = join(root, '.previews', GAME, '.builds');
+    return existsSync(folder) ? readdirSync(folder) : [];
+  };
+
+  it('are deleted when the change is replaced, and the new one stays until its days are over', async () => {
+    const { deps, ready, github, handIn, next, upload, status, publish } = await fixture();
+    await ready();
+    const [first] = onDisk(deps.config.gamesRoot);
+    await dropOldPreviews(deps);
+    expect(onDisk(deps.config.gamesRoot)).toEqual([first]);
+    github.commit = 'd'.repeat(40);
+    await handIn();
+    await next();
+    expect((await upload('d'.repeat(40))).status).toBe(201);
+    await checkNextPreview(deps, async () => passes());
+    await dropOldPreviews(deps);
+    const [second, ...more] = onDisk(deps.config.gamesRoot);
+    expect(more).toEqual([]);
+    expect(second).not.toBe(first);
+    expect((await status()).build!.state).toBe('ready');
+    await dropOldPreviews(deps, Date.now() + PREVIEW_DAYS * DAY + DAY);
+    expect(onDisk(deps.config.gamesRoot)).toEqual([]);
+    expect((await status()).build).toMatchObject({ state: 'failed', refusal: { check: 'preview' } });
+    expect((await publish(undefined, 'd'.repeat(40))).status).toBe(409);
+  });
+
+  it('are deleted when the change is refused, and the pictures of the refusal later', async () => {
+    const { deps, handIn, next, upload, status } = await fixture();
+    await handIn();
+    await next();
+    await upload();
+    await checkNextPreview(deps, mouseFails);
+    await dropOldPreviews(deps);
+    expect(onDisk(deps.config.gamesRoot)).toEqual([]);
+    expect((await status()).build!.refusal!.pictures).toEqual(['mouse-failed.png']);
+    await dropOldPreviews(deps, Date.now() + PREVIEW_DAYS * DAY + DAY);
+    expect((await status()).build!.refusal!.pictures).toEqual([]);
+  });
+
+  it('are deleted when the change is published', async () => {
+    const { deps, ready, publish, status } = await fixture();
+    await ready();
+    await publish();
+    await dropOldPreviews(deps);
+    expect(onDisk(deps.config.gamesRoot)).toHaveLength(1);
+    const at = '2026-12-02T00:00:00.000Z';
+    deps.sqlite.pragma('foreign_keys = OFF');
+    deps.db
+      .insert(schema.builds)
+      .values({
+        ...({ id: 'b_main1', gameId: GAME, branchId: 'main', gitSha: MERGED, status: 'tested' } as const),
+        ...({ artifact: 'present', sdkVersion: '1.0.0', saveSchemaVersion: 1, achievementCatalogHash: 'a' } as const),
+        ...{ artifactPath: 'x', createdAt: at },
+      })
+      .run();
+    deps.db
+      .insert(schema.releases)
+      .values({
+        ...({ id: 'r_1', gameId: GAME, seq: 1, version: '1.0.0', buildId: 'b_main1', kind: 'publish' } as const),
+        ...{ snapshotId: 's', gitTag: 'v1', changelogJson: '[]', publishedBy: 'x', publishedAt: at },
+      })
+      .run();
+    await dropOldPreviews(deps);
+    expect(onDisk(deps.config.gamesRoot)).toEqual([]);
+    const { build, publish: published } = await status();
+    expect([build, published?.state]).toEqual([{ commit: COMMIT, state: 'ready' }, 'published']);
+  });
+
+  it('are not touched while the host still builds, nor those of our own work', async () => {
+    const { deps, handIn, next } = await fixture();
+    await handIn();
+    await next();
+    const { createPreview } = await import('../src/previews/store.js');
+    const mine = await createPreview(deps, GAME, '77', 'f'.repeat(40), archive());
+    const fresh = await createPreview(deps, GAME, '11', COMMIT, archive());
+    await dropOldPreviews(deps, Date.now() + DAY);
+    expect(onDisk(deps.config.gamesRoot).sort()).toEqual([mine.buildId, fresh.buildId].sort());
+  });
+});
+
 describe('publishing a change from outside', () => {
   it('merges the commit that was checked and asks the host for the build of main', async () => {
     const { ready, publish, operations, next, status } = await fixture();
@@ -278,13 +362,39 @@ describe('a game with code from outside', () => {
   it('is marked for the host from its first change on, and no other game is', async () => {
     const { deps, handIn, commit } = await fixture();
     const game = (id: string) => deps.db.select().from(schema.games).where(eq(schema.games.id, id)).get()!;
+    expect(facts(deps, game(GAME)).outsideCode).toBe(false);
     commit.refuses = true;
     expect((await handIn()).status).toBe(422);
-    expect(facts(deps, game(GAME)).outsideCode).toBe(false);
-    commit.refuses = false;
-    await handIn();
     expect(facts(deps, game(GAME)).outsideCode).toBe(true);
     expect(facts(deps, game(OTHERS_GAME)).outsideCode).toBe(false);
+  });
+
+  it('stays marked when one change is refused while another is accepted', async () => {
+    const { deps, handIn, commit, publish } = await fixture();
+    const outsideCode = () =>
+      facts(deps, deps.db.select().from(schema.games).where(eq(schema.games.id, GAME)).get()!).outsideCode;
+    /* The first one is still with the commit service, which will refuse it, when the second is accepted. */
+    const answer = globalThis.fetch;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let first = true;
+    vi.stubGlobal('fetch', async (input: string | URL, init: RequestInit = {}) => {
+      if (init.method !== 'POST' || !first) return answer(input, init);
+      first = false;
+      await held;
+      commit.refuses = true;
+      return answer(input, init);
+    });
+    const refused = handIn();
+    await vi.waitFor(() => expect(first).toBe(false));
+    expect((await handIn()).status).toBeLessThan(300);
+    release();
+    expect((await refused).status).toBe(422);
+    expect(outsideCode()).toBe(true);
+    /* Should the mark ever be missing, publishing the change sets it again. */
+    deps.sqlite.prepare("DELETE FROM app_meta WHERE key LIKE 'outside-code:%'").run();
+    await publish();
+    expect(outsideCode()).toBe(true);
   });
 
   it('has every build of it played without a network', async () => {

@@ -771,10 +771,17 @@ after the change was merged. From its first change on, every `gm publish` of tha
 
 - The studio's own `gm` converts the game's assets first. Then the originals are deleted, and only then does anything of
   the game run. Its build script has to call `gm build assets` as a step of its own (`gm build assets ... && vite build`).
-- Install, build and tests run in the Codex sandbox without a network. They see the game's folder, a read-only package
-  store and the tools on `PATH`; everything else in the home, other games and the studio's checkout are hidden. No install
-  script and no pnpm hook of the game runs.
-- The input check plays such builds in a network of their own (`unshare`), where only the game's page can be reached.
+- Install, build and tests run in the Codex sandbox without a network. Its profile names what they may read: the game's
+  folder, a read-only package store, the tools (`node`, `pnpm`, `npm`, `codex`, `ffmpeg`, Playwright's browsers) and the
+  system's own programs. Nothing else of the machine is there. No install script and no pnpm hook of the game runs.
+- The tests may open sockets, in a network of their own that is made before the sandbox starts. No socket of the host is
+  in reach, with or without a file.
+- A step is ended when the build's folder grows past 8 GiB or less than 5 GiB of the disk is free. The service itself is
+  limited to 8 GB of memory, 512 tasks, four cores and 2 GB a file.
+- The input check plays such builds in a network of their own (`unshare`), where only the game's page can be reached, and
+  with Chromium's own sandbox on. Playwright has no such switch for WebKit.
+- A preview is deleted within ten minutes after its change was published, refused or replaced, and at the latest after 14
+  days; then the change has to be handed in again. The pictures of a refusal stay for those 14 days.
 
 Before the first run, as the user that runs the API:
 
@@ -783,11 +790,16 @@ unshare --map-current-user --keep-caps -n sh -c 'ip link set lo up && ip -br add
 systemctl --user show-environment | grep ^PATH=      # has node, pnpm, git and codex
 grep ^OGM_DATA_DIR= ~/.config/ogm/env/api.env        # the registry, whose checkouts are hidden from a build
 pnpm --filter @ogm/gm-cli build && ops/bin/ogm-host-setup.sh
+systemctl --user show ogm-outside-changes.service -p MemoryMax -p MemorySwapMax -p TasksMax -p CPUQuotaPerSecUSec -p LimitFSIZE
 systemctl --user start ogm-outside-changes.service && journalctl --user -u ogm-outside-changes -n 20
+systemctl --user enable --now ogm-outside-changes.timer      # only after a trial by hand
 ```
 
+`ogm-host-setup.sh` installs the timer and does not switch it on. Leave it off until the other places that build a game
+(the daemon's workspaces, `before_remove`, `gm live-build`) treat a game with code from outside the same way (#4698).
+
 If the first line fails, no build with code from outside can pass its input check. Set another `PATH` for the unit in
-`~/.config/ogm/env/outside-changes.env`. To stop taking changes: `systemctl --user stop ogm-outside-changes.timer`.
+`~/.config/ogm/env/outside-changes.env`. To stop taking changes: `systemctl --user disable --now ogm-outside-changes.timer`.
 
 The state of each change is in the `app_meta` table under `outside-change:<game>:<number>`, the mark of a game under
 `outside-code:<game>`. A build that never ends is given up after 4 hours and tried three times.

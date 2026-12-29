@@ -48,7 +48,7 @@ export function currentPreview(deps: AppDeps, preview: Preview): boolean {
 }
 
 const ticketPattern = /^[1-9]\d{0,15}$/u;
-const root = (deps: AppDeps, gameId: string) => join(deps.config.gamesRoot, '.previews', gameId);
+export const root = (deps: AppDeps, gameId: string) => join(deps.config.gamesRoot, '.previews', gameId);
 const ACCESS_TTL = 60 * 60 * 1000;
 
 function access() {
@@ -60,7 +60,7 @@ function checkKey(deps: AppDeps, gameId: string, ticket: string) {
   if (!ticketPattern.test(ticket)) throw new BadArchive('invalid_ticket');
 }
 
-async function readPreview(file: string): Promise<Preview | null> {
+export async function readPreview(file: string): Promise<Preview | null> {
   try {
     return JSON.parse(await readFile(file, 'utf8')) as Preview;
   } catch (error) {

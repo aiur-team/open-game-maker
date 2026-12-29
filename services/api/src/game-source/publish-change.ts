@@ -3,6 +3,7 @@ import { CHANGE_REFUSED, MAIN_MOVED, type SourceChangeState } from '@ogm/contrac
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { CommitUnavailable, HttpCommitClient } from '../releases/commit-client.js';
+import { markOutsideCode } from './outside-code.js';
 import { changeRecord, saveChange, type ChangeRecord } from './change-builds.js';
 
 /** Everything that has to be true of the exact commit before it may go to main. */
@@ -31,6 +32,7 @@ export async function publishChange(
   commit: string,
 ): Promise<ChangeRecord> {
   const known = changeRecord(deps, gameId, state.change);
+  if (known) markOutsideCode(deps, gameId);
   /* Asked again: a build that failed is made once more, anything else goes on as it was. */
   if (known?.publish) {
     if (known.publish.state !== 'failed') return known;

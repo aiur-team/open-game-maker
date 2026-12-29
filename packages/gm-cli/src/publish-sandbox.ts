@@ -127,14 +127,6 @@ export function publishProtectedRoots(
   return roots;
 }
 
-/** What code from outside may not see on top of that (#4698). */
-export type OutsideSandbox = {
-  /** Everything in the home that a build does not need, whatever it is called. */
-  hidden: string[];
-  /** The studio's own checkout. Only `gameassets` reads it, which runs the studio's `gm` and nothing of the game. */
-  core: string;
-};
-
 /**
  * Create network-off check profiles which hide host credentials and other daemon workspaces.
  * `gamebuilder` (builds and tests) may write only the pnpm store's `projects` registry, where pnpm links each project.
@@ -154,10 +146,11 @@ export function writePublishSandbox(
   stagedRoots: string[] = [],
   pnpmStore?: string,
   npmCache?: string,
-  outside?: OutsideSandbox,
 ): void {
   const denied = [
-    ...['.config/gh', '.config/ogm', '.config/netlify'],
+    '.config/gh',
+    '.config/ogm',
+    '.config/netlify',
     '.ssh',
     '.aws',
     '.npmrc',
@@ -184,7 +177,7 @@ export function writePublishSandbox(
   const profileFromWorkRoot = relative(workRoot, profileDir);
   if (profileFromWorkRoot === '..' || profileFromWorkRoot.startsWith(`..${sep}`) || isAbsolute(profileFromWorkRoot))
     denied.push(profileDir);
-  denied.push(workRoot, ...(outside ? [...outside.hidden, join(outside.core, 'assets-local')] : []));
+  denied.push(workRoot);
   const insideCheckout = (path: string) => {
     const fromCheckout = relative(checkout, path);
     return (
@@ -197,7 +190,6 @@ export function writePublishSandbox(
     // (the staged cache is also storeWrite). TOML rejects repeated keys.
     const permissions = new Map<string, string>([[':slash_tmp', 'deny']]);
     for (const path of denied) permissions.set(path, 'deny');
-    if (outside && name !== 'gameassets') permissions.set(outside.core, 'deny');
     permissions.set(checkout, 'write');
     // Build scripts may write outputs, but must not change metadata used by later host-side Git commands.
     if (existsSync(join(checkout, '.git'))) permissions.set(join(checkout, '.git'), 'read');
@@ -227,18 +219,16 @@ export function writePublishSandbox(
       ...(network ? [`[permissions.${name}.network]`, 'enabled = true'] : []),
     ];
   };
-  const linkedProjects = pnpmStore && !outside ? join(pnpmStore, 'projects') : undefined;
   writeFileSync(
     join(profileDir, 'config.toml'),
     [
       'default_permissions = "gamebuilder"',
       '[shell_environment_policy]',
       'inherit = "all"',
-      ...profile('gamebuilder', linkedProjects),
+      ...profile('gamebuilder', pnpmStore ? join(pnpmStore, 'projects') : undefined),
       ...profile('gameinstall', pnpmStore),
       ...profile('npminstall', npmCache),
-      ...profile('gametest', linkedProjects, true),
-      ...(outside ? profile('gameassets', undefined) : []),
+      ...profile('gametest', pnpmStore ? join(pnpmStore, 'projects') : undefined, true),
       '',
     ].join('\n'),
     { mode: 0o600 },

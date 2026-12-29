@@ -29,7 +29,7 @@ const keyOf = (gameId: string, change: number) => `${PREFIX}${gameId}:${change}`
 export const BUILD_MS = 4 * 60 * 60_000;
 export const BUILD_TRIES = 3;
 
-function records({ sqlite }: Deps): ChangeRecord[] {
+export function changeRecords({ sqlite }: Deps): ChangeRecord[] {
   return sqlite
     .prepare<[string, string], { value: string }>('SELECT value FROM app_meta WHERE key >= ? AND key < ? ORDER BY key')
     .all(PREFIX, `${PREFIX}\u{10FFFF}`)
@@ -53,7 +53,7 @@ export function changeRecord({ sqlite }: Deps, gameId: string, change: number): 
 
 /** Whether a preview was built from a change that came from outside. */
 export const isChangeCommit = (deps: Deps, gameId: string, sha: string): boolean =>
-  records(deps).some((record) => record.gameId === gameId && record.commits.includes(sha));
+  changeRecords(deps).some((record) => record.gameId === gameId && record.commits.includes(sha));
 
 export function requestPreview(
   deps: Deps,
@@ -73,7 +73,7 @@ export function requestPreview(
 export function nextWork(deps: AppDeps, now = Date.now()): ChangeWork | undefined {
   const open = (work: Work & { state: string }) =>
     work.state === 'waiting' || (work.state === 'building' && now - Date.parse(work.at) > BUILD_MS);
-  const waiting = records(deps).flatMap((record) =>
+  const waiting = changeRecords(deps).flatMap((record) =>
     (['publish', 'preview'] as const).flatMap((kind) => {
       const work = record[kind];
       if (!work || !open(work) || (kind === 'publish' && mainBuild(deps, record))) return [];
@@ -119,7 +119,7 @@ function mainBuild(deps: AppDeps, { gameId, publish }: ChangeRecord) {
     .get();
 }
 
-function publishState(deps: AppDeps, record: ChangeRecord): ChangePublish | undefined {
+export function publishState(deps: AppDeps, record: ChangeRecord): ChangePublish | undefined {
   const { publish } = record;
   if (!publish) return undefined;
   const { commit } = publish;
@@ -163,7 +163,7 @@ export function changeWork(deps: AppDeps, game: GameRow, record: ChangeRecord | 
   const query = new URLSearchParams({ build: buildId ?? '', preview: String(ticket) });
   const build: ChangeBuild = {
     ...{ commit, state },
-    ...(state === 'ready' ? { preview: `/g/${encodeURIComponent(game.id)}/review-play-test?${query}` } : {}),
+    ...(state === 'ready' && buildId ? { preview: `/g/${encodeURIComponent(game.id)}/review-play-test?${query}` } : {}),
     ...(refusal ? { refusal: { ...refusal, ...(buildId ? { pictures: picturesIn(deps, buildId) } : {}) } } : {}),
   };
   const publish = publishState(deps, record);
@@ -172,7 +172,7 @@ export function changeWork(deps: AppDeps, game: GameRow, record: ChangeRecord | 
 
 /** The preview that has waited longest to be played; one that the host could not play rests in between. */
 export function nextPreviewToPlay(deps: Deps, now: number, restMs: number): ChangeRecord | undefined {
-  return records(deps)
+  return changeRecords(deps)
     .filter(({ preview }) => preview.state === 'checking')
     .filter(({ preview }) => preview.tries === 0 || now - Date.parse(preview.at) >= restMs)
     .sort((a, b) => a.preview.at.localeCompare(b.preview.at))[0];

@@ -1,11 +1,6 @@
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { expect, it } from 'vitest';
 
-import { closedBuildArgs, hiddenInHome, OutsideWork, splitAssetBuild, toolRoots } from '../src/publish-outside.js';
-import { writePublishSandbox } from '../src/publish-sandbox.js';
-import { tempDir } from './helpers.js';
+import { closedBuildArgs, OutsideWork, splitAssetBuild } from '../src/publish-outside.js';
 
 const work = (kind: 'preview' | 'publish' = 'preview') => new OutsideWork(kind, async () => undefined);
 
@@ -27,60 +22,6 @@ it('never runs anything but plain words as the studio', () => {
     ...["gm build assets --out 'a b'", 'X=1 gm build assets', 'gm build assets > x', 'gm build assetsx'],
   ])
     expect(splitAssetBuild(script)).toEqual({ assets: [], rest: script });
-});
-
-it('hides all of a home but what a build needs, and never keeps the home itself', () => {
-  const home = tempDir('gm-hidden-');
-  const elsewhere = tempDir('gm-elsewhere-');
-  for (const folder of ['.ssh', 'core/packages', 'other', '.local/share/pnpm/store', '.local/share/keyrings'])
-    mkdirSync(join(home, folder), { recursive: true });
-  writeFileSync(join(home, '.netrc'), 'secret');
-  symlinkSync(elsewhere, join(home, 'library'));
-  const keep = [join(home, 'core'), join(home, '.local/share/pnpm'), home, '/'];
-  expect(hiddenInHome(home, keep).sort()).toEqual(
-    [
-      ...[join(home, '.netrc'), join(home, '.ssh'), join(home, '.local/share/keyrings'), join(home, 'other')],
-      elsewhere,
-    ].sort(),
-  );
-});
-
-it('keeps the programs that a tool from npm starts itself', () => {
-  const home = tempDir('gm-tools-');
-  const packages = join(home, 'tools/lib/node_modules');
-  for (const folder of [join(packages, '@openai/codex/bin'), join(packages, '@openai/codex-linux'), join(home, 'bin')])
-    mkdirSync(folder, { recursive: true });
-  writeFileSync(join(packages, '@openai/codex/bin/codex.js'), '');
-  symlinkSync(join(packages, '@openai/codex/bin/codex.js'), join(home, 'bin/codex'));
-  expect(toolRoots(join(home, 'bin'), home)).toEqual(expect.arrayContaining([join(home, 'bin'), packages]));
-});
-
-it("opens the studio's checkout to the asset step alone, and the shared store to no build", () => {
-  const profile = tempDir('gm-profile-');
-  const outside = { core: '/home/me/core', hidden: ['/home/me/.netrc'] };
-  writePublishSandbox(
-    profile,
-    '/home/me',
-    '/home/me/w',
-    '/home/me/w/game',
-    [],
-    ['/home/me/w/staged'],
-    '/store',
-    '/npm',
-    outside,
-  );
-  const sections = readFileSync(join(profile, 'config.toml'), 'utf8')
-    .split(/^\[permissions\.(?=\w+\]$)/mu)
-    .slice(1);
-  const of = (name: string) => sections.find((section) => section.startsWith(`${name}]`))!;
-  for (const name of ['gamebuilder', 'gameinstall', 'npminstall', 'gametest', 'gameassets'])
-    expect(of(name)).toContain('"/home/me/.netrc" = "deny"');
-  for (const name of ['gamebuilder', 'gameinstall', 'npminstall', 'gametest'])
-    expect(of(name)).toContain('"/home/me/core" = "deny"');
-  expect(of('gameassets')).not.toContain('"/home/me/core" = "deny"');
-  expect(of('gameassets')).toContain('"/home/me/core/assets-local" = "deny"');
-  expect(of('gameassets')).not.toContain('enabled = true');
-  for (const name of ['gamebuilder', 'gametest', 'gameassets']) expect(of(name)).not.toContain('/store');
 });
 
 it("tells nothing of the host, and nothing at all once the game's code has run", () => {

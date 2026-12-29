@@ -50,9 +50,9 @@ import {
   closedInstallArgs,
   closedChildEnv,
   dropOriginals,
-  outsideSandbox,
   splitAssetBuild,
 } from '../../publish-outside.js';
+import { assertInLimits, closedCommand, toolPaths, writeClosedSandbox } from '../../publish-closed-sandbox.js';
 import { recoverPublish } from '../../publish-recover.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
 import { publishWork } from '../../publish-work.js';
@@ -258,6 +258,7 @@ export const command: GmCommand = {
       const errFile = join(sandboxTmp, 'stderr');
       /* gametest lifts the sandbox's socket filter; the loopback-only network namespace is what keeps it offline. */
       const loopbackOnly = profile === 'gametest';
+      const innerNetwork = loopbackOnly && !closed;
       const launch = sandboxed
         ? {
             executable: sandbox.launcher,
@@ -274,36 +275,25 @@ export const command: GmCommand = {
             ),
           }
         : hostCommand(cmd, extraEnv);
-      const result = spawnSync(
+      const step = [
         launch.executable,
-        sandboxed
+        ...(sandboxed
           ? [
-              'sandbox',
-              '-P',
-              profile,
-              ...(loopbackOnly ? [] : ['--sandbox-state-disable-network']),
-              '-C',
-              cwd,
-              '--',
-              ...(loopbackOnly ? ['unshare', '-rn'] : []),
-              'sh',
-              '-c',
-              `${loopbackOnly ? 'ip link set lo up || echo "gm publish: no loopback for the game tests" >&2; ' : ''}out=$1 err=$2; shift 2; exec "$@" >"$out" 2>"$err"`,
-              'sh',
-              outFile,
-              errFile,
-              cmd,
-              ...cmdArgs,
+              ...['sandbox', '-P', profile, ...(loopbackOnly ? [] : ['--sandbox-state-disable-network'])],
+              ...['-C', cwd, '--', ...(innerNetwork ? ['unshare', '-rn'] : []), 'sh', '-c'],
+              `${innerNetwork ? 'ip link set lo up || echo "gm publish: no loopback for the game tests" >&2; ' : ''}out=$1 err=$2; shift 2; exec "$@" >"$out" 2>"$err"`,
+              ...['sh', outFile, errFile, cmd],
             ]
-          : cmdArgs,
-        {
-          cwd,
-          env: launch.env,
-          encoding: 'utf8',
-          maxBuffer: OUTPUT_BYTES,
-          timeout,
-        },
-      );
+          : []),
+        ...cmdArgs,
+      ];
+      const scratch = dirname(sandbox.profile);
+      const [executable, ...args] = closed && sandboxed ? closedCommand(step, loopbackOnly, scratch) : step;
+      const result = spawnSync(executable!, args, {
+        cwd,
+        ...{ env: launch.env, encoding: 'utf8', maxBuffer: OUTPUT_BYTES, timeout },
+      });
+      if (closed && sandboxed) assertInLimits(scratch, outside);
       verifyCapture?.();
       const captured = (file: string) => {
         if (!sandboxed) return '';
@@ -438,19 +428,22 @@ export const command: GmCommand = {
         delete childEnv.npm_config_store_dir;
       }
       // The worktree's .git file exists only after checkout; protect it in every sandbox profile.
-      writePublishSandbox(
-        sandbox.profile,
-        home,
-        workRoot,
-        work,
-        protectedRoots,
-        [stagedAssets, npmCache],
-        storePath,
-        npmCache,
-        closed
-          ? outsideSandbox(home, CORE_ROOT, [workRoot, storePath], sandboxPath([checkout, work], hostPath))
-          : undefined,
-      );
+      if (closed)
+        writeClosedSandbox(sandbox.profile, {
+          ...{ work, core: CORE_ROOT, staged: stagedAssets, store: storePath, npmCache },
+          tools: toolPaths(sandboxPath([checkout, work], hostPath), home),
+        });
+      else
+        writePublishSandbox(
+          sandbox.profile,
+          home,
+          workRoot,
+          work,
+          protectedRoots,
+          [stagedAssets, npmCache],
+          storePath,
+          npmCache,
+        );
       // Main's games, scanned before the build runs their code; saved as the catalogue's used-in index once built.
       // The repository names the games' source in the index; credentials in its URL never do.
       const repoSource = origin().replace(/\/\/[^/@]*@/, '//') || realpathSync(checkout);
