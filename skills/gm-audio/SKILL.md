@@ -139,7 +139,7 @@ Full steps in [verify-and-review.md](references/verify-and-review.md).
 
 ## Reference
 
-`vendor/gamedev/audio-design` for general mix and variation practice, `vendor/phaser/audio-and-sound` only for engine
+`vendor/gamedev/audio-design` for general mix and variation practice, `gm-phaser/references/audio-and-sound.md` only for engine
 facts. The SDK graph wins when a vendor reference suggests a separate context, mixer, unlock path or asset loader.
 Gameplay timing (hitstop frames, shake, flashes): `gm-game-feel`. Trailer cuts on the beat: `gm-trailer`.
 A trailer's audio is asked about only after he has seen the finished cut (preference `trailer-audio-after-cut`).

@@ -38,7 +38,7 @@ Sound evidence: `gm run` records no audio; use `gm-audio` `references/verify-and
 - A target or visual reference to match? Inventory and measure it before building, then work in rounds with `close-the-gap.md` here.
 - Check the title, main play state, first action, HUD, and any changed scene or screen.
 - Treat the sheet as the source of truth. Do not infer appearance from scene objects or source code.
-- A model looks black, flat, or wrong? Open `.claude/skills/vendor/gamedev/threejs-materials-lighting/SKILL.md`.
+- A model looks black, flat, or wrong? Open `.claude/skills/gm-three/references/materials-lighting.md`.
 - Judge asset sets together; follow the set rubric in `close-the-gap.md`.
 
 ## Matching concept art

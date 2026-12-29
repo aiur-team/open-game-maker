@@ -28,11 +28,14 @@ function game(): string {
   const root = mkdtempSync(join(tmpdir(), 'ogm-rename-game-'));
   for (const name of ['gm-core', 'gm-release-version', 'gm-old', 'gm-design-loop'])
     write(root, `.claude/skills/${name}/SKILL.md`, name);
+  write(root, '.claude/skills/vendor/phaser/cameras/SKILL.md', 'cameras');
+  execFileSync('ln', ['-s', 'vendor/phaser/cameras', join(root, '.claude/skills/cameras')]);
   for (const parent of ['.codex', '.agents'])
     for (const [name, target] of [
       ['gm-core', '../../.claude/skills/gm-core'],
       ['gm-old', '../../.claude/skills/gm-old'],
       ['gm-mine', '../../elsewhere/gm-mine'],
+      ['cameras', '../../.claude/skills/vendor/phaser/cameras'],
     ]) {
       mkdirSync(join(root, parent, 'skills'), { recursive: true });
       execFileSync('ln', ['-s', target!, join(root, parent, 'skills', name!)]);
@@ -49,8 +52,9 @@ it.each(['repair', 'scope', 'feature'])('a %s workspace takes a renamed skill an
   const pack = mkdtempSync(join(tmpdir(), 'ogm-rename-pack-'));
   const names = ['gm-core', 'gm-release-version', 'gm-new', 'gm-design-loop'];
   for (const name of names) write(pack, `${name}/SKILL.md`, name === 'gm-new' ? 'gm-old' : name);
+  write(pack, 'vendor/kit/frames/SKILL.md', 'frames');
   const version = skillPackVersion(pack, '0.0.0');
-  const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, ...names]);
+  const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, ...names, 'vendor']);
   const server = createServer((req, res) => {
     if (req.url === '/internal/jobs/by-ticket/12/bundle')
       res.end(JSON.stringify({ v: 1, kind, skillPackVersion: version }));
@@ -79,6 +83,10 @@ it.each(['repair', 'scope', 'feature'])('a %s workspace takes a renamed skill an
     });
     expect(await new Promise<number | null>((resolve) => child.on('close', resolve))).toBe(0);
     expect(existsSync(join(dir, '.claude/skills/gm-old'))).toBe(false);
+    expect(existsSync(join(dir, '.claude/skills/vendor/phaser'))).toBe(false);
+    expect(readFileSync(join(dir, '.claude/skills/vendor/kit/frames/SKILL.md'), 'utf8')).toBe('frames');
+    for (const parent of ['.claude', '.codex', '.agents'])
+      expect(lstatSync(join(dir, parent, 'skills/cameras'), { throwIfNoEntry: false })).toBeUndefined();
     for (const parent of ['.codex', '.agents']) {
       expect(readFileSync(join(dir, parent, 'skills/gm-new/SKILL.md'), 'utf8')).toBe('gm-old');
       expect(lstatSync(join(dir, parent, 'skills/gm-old'), { throwIfNoEntry: false })).toBeUndefined();

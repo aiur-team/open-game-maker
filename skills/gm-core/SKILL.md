@@ -122,7 +122,9 @@ for the catalogue, generation, verification and host workflows. Images go throug
 | gm-repair | Repairing a failed build or verification gate. |
 | gm-set-<set> | Using a set's adapter named by `gm.lock.json`; its pack doc holds the learnings. |
 | gm-pack-adapter | Changing shared pack code or proposing a promotion. |
-| vendor/phaser, vendor/threejs, vendor/gamedev, vendor/gamedev-craft | Engine or game-development reference; load only the capability needed; `.claude/skills/gm-core/references/roles.md` lists each role's picks. |
+| gm-phaser | Phaser 4's API, one page per topic: scenes, input, physics, tilemaps, tweens, particles, moving from Phaser 3. |
+| gm-three | three.js's API, one page per topic: renderer, loaders, materials, lighting, clips, shaders, post-processing. |
+| vendor/gamedev, vendor/gamedev-craft | Game-development reference; load only the capability needed; `.claude/skills/gm-core/references/roles.md` lists each role's picks. |
 
 ## Standing preferences
 Run `gm prefs list --scope <your game, role or lane>` before deciding anything a player sees. It adds the instance's and the game's own to core's [creator preferences](references/creator-preferences.md); on one topic the later layer stands, and `fixed` entries always hold. They win over every skill line. Cite a preference by id (`preserve-functional-controls`), never restate it. On a conflict within one layer the newest wins, or raise both quotes and dates (`preference-conflicts`). A new standing preference goes in the `preferences/` of its layer: this game's, the instance's for all its games, core's for how the product works (its README: exact words, date, source, a check or why it needs review), never only in a skill or memory.

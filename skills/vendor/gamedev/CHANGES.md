@@ -3,7 +3,8 @@
 Modified under Apache License 2.0 §4(b). Skills are flattened from `skills/<category>/<skill>/` to `<skill>/`. Every
 file gains `license`, `source` and `modified: true` front-matter keys. Engine-specific prose (Godot, Unity, Unreal)
 was replaced with its Phaser 4.2 / three.js r186 / browser equivalent, and "watch real players" steps now say to run
-`gm run` and read the sheet.
+`gm run` and read the sheet. The set's five engine skills are pages of `gm-phaser` and `gm-three`; their changes are
+listed in `licenses/gamedev/CHANGES.md` there.
 
 - platformer/SKILL.md: Python pseudocode rewritten to TypeScript (jump-physics module; Phaser Arcade scene with `onFloor`, `JustDown`/`JustUp`, `setGravityY`, `setMaxVelocityY`); one-way, fixed-step and moving-platform notes now Phaser Arcade; related skills point at vendored skills; jump windows link to gm-game-feel.
 - platformer/references/feel-tuning.md: Python rewritten to TypeScript (half-step integration, apex hang and fast-fall on an Arcade body, corner correction via `TilemapLayer.getTilesWithinWorldXY`); jump windows and air control link to gm-game-feel.
@@ -28,13 +29,3 @@ was replaced with its Phaser 4.2 / three.js r186 / browser equivalent, and "watc
 - level-design/references/pacing-and-flow.md: front matter only.
 - prototype-fast/SKILL.md: the greybox loop is a Phaser `Scene` in TypeScript; publishing and non-web engine references removed.
 - game-jam/SKILL.md: playtest step now `gm run`; links to skills not vendored removed.
-- phaser-core/SKILL.md: JavaScript rewritten to TypeScript (typed `GameConfig`, scene fields and lifecycle parameters); the PixiJS pointer removed.
-- phaser-core/references/scene-flow.md: JavaScript rewritten to TypeScript.
-- phaser-arcade-physics/SKILL.md: JavaScript rewritten to TypeScript (typed Arcade sprites, groups and collision callbacks; the hit handler is a local function).
-- phaser-arcade-physics/references/bodies-and-collision.md: JavaScript rewritten to TypeScript (typed collide and process callbacks).
-- threejs-scene-setup/SKILL.md: jsDelivr import map replaced with Vite imports; JavaScript rewritten to TypeScript; the WebGPU block imports `three/webgpu`; description and the PixiJS pointer updated.
-- threejs-scene-setup/references/scene-graph.md: JavaScript rewritten to TypeScript (typed dispose traversal).
-- threejs-gltf-loading/SKILL.md: JavaScript rewritten to TypeScript (`GLTF` types, typed mixer and actions).
-- threejs-gltf-loading/references/loaders-and-animation.md: jsDelivr Basis transcoder URL replaced with decoders copied to Vite's `public/`; JavaScript rewritten to TypeScript.
-- threejs-materials-lighting/SKILL.md: JavaScript rewritten to TypeScript.
-- threejs-materials-lighting/references/materials-lights-table.md: JavaScript rewritten to TypeScript.

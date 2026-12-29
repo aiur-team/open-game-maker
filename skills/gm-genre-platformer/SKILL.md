@@ -34,9 +34,9 @@ mechanic, role, theme, and name; this skill supplies implementation patterns onl
 - Numbers by feel word and Celeste's constants: `gm-game-feel` `references/controls-feel.md`.
 - Jump math, apex hang and corner correction: `vendor/gamedev/platformer` and its `references/feel-tuning.md`.
 - General feel tuning: `vendor/gamedev/physics-tuning` and `vendor/gamedev/game-feel`.
-- Arcade bodies: `vendor/phaser/physics-arcade`.
-- Level collision: `vendor/phaser/tilemaps`.
-- Follow and bounds: `vendor/phaser/cameras`.
+- Arcade bodies: `gm-phaser/references/physics-arcade.md`.
+- Level collision: `gm-phaser/references/tilemaps.md`.
+- Follow and bounds: `gm-phaser/references/cameras.md`.
 
 ## Pitfalls
 

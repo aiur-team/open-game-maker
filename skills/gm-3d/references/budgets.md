@@ -71,7 +71,7 @@ across neighbouring objects mean the density matches.
 
 - Draw calls: aim for under 100 on a phone and under 200–250 at worst. One material on one mesh is one draw call.
   Merge static geometry, share one atlas material across a kit, and use `InstancedMesh` for repeats
-  (`vendor/threejs/threejs-performance`).
+  (`gm-three/references/performance.md`).
 - Materials per character: 1–2. Every extra material slot is another draw call per instance.
 - Bones: at most 4 influences per vertex. Fewer than 75 deform bones for a hero (the Mixamo auto-rigger's standard
   skeleton has 65; its no-fingers option has 25), and 20–30 for a crowd unit. A skinned mesh cannot use plain `InstancedMesh`. For crowds, bake the clips to

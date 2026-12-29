@@ -30,9 +30,9 @@ Loop locomotion and idle clips, but hold a named terminal pose after a one-shot 
 Contact frames are verified data, never guessed from duration. Kit pieces snap by the card's `grid_m` fact.
 
 For three.js details, under `.claude/skills/`: loading the GLBs and clips
-`vendor/gamedev/threejs-gltf-loading/SKILL.md`, playing and blending clips `vendor/threejs/threejs-animation/SKILL.md`,
-lighting the kit `vendor/threejs/threejs-lighting/SKILL.md`, and its materials
-`vendor/threejs/threejs-materials/SKILL.md`.
+`gm-three/references/gltf-loading.md`, playing and blending clips `gm-three/references/animation.md`,
+lighting the kit `gm-three/references/lighting.md`, and its materials
+`gm-three/references/materials.md`.
 
 ## Cards
 

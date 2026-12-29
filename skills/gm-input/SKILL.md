@@ -90,7 +90,7 @@ Report only the devices those journeys passed on, and distinguish the injected g
 
 ## Reference
 
-Open `vendor/gamedev/input-systems` for buffering and accessibility, and `vendor/phaser/input-keyboard-mouse-touch`
+Open `vendor/gamedev/input-systems` for buffering and accessibility, and `gm-phaser/references/input-keyboard-mouse-touch.md`
 only for engine integration details. The host contract wins when a vendor reference suggests reading devices inside
 game code. Feel windows (buffer, coyote, acceleration) are gm-game-feel's; for platformers also open
 `gm-genre-platformer/references/cards/jump-buffer-coyote.md` and `run-accel-turn.md` for movement. Buffer attack and dodge on the rising edge and consume each press once (`gm docs pattern attack-phases`).

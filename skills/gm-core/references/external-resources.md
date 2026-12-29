@@ -56,7 +56,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 ### In-game UI and HUD skins
 
 - **Skills:** gm-ui-hud, gm-game-feel, gm-vfx, gm-input, gm-glass.
-- **Reach for:** the game's approved HUD and pack assets. Use CSS / Web Animations for DOM motion, `vendor/phaser/tweens` for engine-owned effects, and Effekseer or pixelfx for bursts. Use game-icons.net, Departure Mono or capsule-club-ui for compatible parts. In #3135, compare the native control with anime.js for DOM timelines and SVG motion, Motion for springs, and optional Two.js for vector bursts.
+- **Reach for:** the game's approved HUD and pack assets. Use CSS / Web Animations for DOM motion, `gm-phaser/references/tweens.md` for engine-owned effects, and Effekseer or pixelfx for bursts. Use game-icons.net, Departure Mono or capsule-club-ui for compatible parts. In #3135, compare the native control with anime.js for DOM timelines and SVG motion, Motion for springs, and optional Two.js for vector bursts.
 - **Visual reference:** use GameFeelings clips as links when studying feedback techniques. Show a creator what a feel word means with the live animations of the Game Dev Cheat Sheet (gm-game-feel). In #3183, Kevin selected one escalating inked COMBO! stamp with a persistent progress bar.
 - **Cost and rights:** the bake-off libraries run locally under MIT. Game-icons.net uses CC BY 3.0 or CC0 per icon, Departure Mono uses SIL OFL 1.1, and pack assets keep their source rights.
 
@@ -470,14 +470,14 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [AnyKit](https://github.com/apekshik/anykit) — Prop-kit method: Tripo/Meshy image-to-3D, pick per item, normalise · MIT · **in-use** · 2026-11-21 · used by gm-sprite-forge
 - [AnyMachine](https://github.com/apekshik/anymachine) — Reference-based Blender prop and machine build method · MIT · **in-use** · 2026-11-18 · used by gm-sprite-forge
 - [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) — Engine, discipline, genre and workflow game-dev skills; Phaser 4.2/r186 · Apache-2.0 · **in-use** · 2026-10-21 · used by gm-assets, gm-vfx, gm-audio, gm-genre-*, gm-ui-hud, gm-input, skills/vendor/gamedev
-- [CloudAI-X threejs-skills](https://github.com/CloudAI-X/threejs-skills) — 13 three.js r186 API reference skills (WebGPU/TSL aware) · MIT · **in-use** · 2026-10-21 · used by gm-core, gm-vfx, gm-kitbash-3d, skills/vendor/threejs
+- [CloudAI-X threejs-skills](https://github.com/CloudAI-X/threejs-skills) — 13 three.js r186 API reference skills (WebGPU/TSL aware) · MIT · **in-use** · 2026-10-21 · used by gm-core, gm-vfx, gm-kitbash-3d, gm-three
 - Compound Engineering skills (ce-brainstorm, ce-plan) — Brainstorm and plan agent skills · ? · **in-use** · 2026-11-19
 - [compound-engineering design-iterator](https://github.com/EveryInc/compound-engineering-plugin) — Design-iterator agent made a skill (capture and compare loop) · MIT · **in-use** · 2026-12-05 · used by ce-design-iterator
 - develop-web-game skill — Web game dev/test skill that gm-verify builds on · ? · **in-use** · 2026-10-21 · used by gm-verify
 - [GameDev Craft](https://github.com/ndragun92/gamedev-craft) — 19 test-first game-dev skills from two shipped browser games: controls, coop, frame pacing, loading, feedback, onboarding, playtesting, audit, shipping · MIT · **in-use** · 2026-12-18 · used by skills/vendor/gamedev-craft, role:controls, role:ui, role:qa, role:multiplayer, role:vfx, role:audio (#3436)
 - [its-everdred/skills (research-spike, build-order)](https://github.com/its-everdred/skills) — Kevin's general planning skills research-spike and build-order · MIT · **in-use** · 2026-12-08 · used by gm-research
 - [pbakaus/impeccable](https://github.com/pbakaus/impeccable) — Design-workflow skill: critique, audit, adapt · Apache-2.0 · **in-use** · 2026-10-21 · used by skills/vendor/impeccable, role:visual
-- [Phaser official skills](https://github.com/phaserjs/phaser/tree/master/skills) — 28 Phaser 4 API reference skills, edited with engine commits · MIT · **in-use** · 2026-10-21 · used by gm-core, gm-sprites-2d, gm-vfx, gm-input, skills/vendor/phaser
+- [Phaser official skills](https://github.com/phaserjs/phaser/tree/master/skills) — 28 Phaser 4 API reference skills, edited with engine commits · MIT · **in-use** · 2026-10-21 · used by gm-core, gm-sprites-2d, gm-vfx, gm-input, gm-phaser
 - pixabay-music skill (host `~/.claude/skills/pixabay-music`) — Machine-level skill to find Pixabay music for games · ? · **in-use** · 2026-12-08
 - [pixelcore](https://github.com/xikhar/pixelcore) — Pixel-art agent skill; laws, palette, motion and check bands adapted · MIT · **in-use** · 2026-12-04 · used by gm-pixel-art
 - [sprite-stacking](https://github.com/danielwh2/sprite-stacking) — Four ortho pixel views carved into spinnable fake-3D slice strip · MIT · **in-use** · 2026-11-21
