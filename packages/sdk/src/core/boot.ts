@@ -37,7 +37,7 @@ import {
   snapshotReportFrame,
   thumbnailFromFrame,
 } from '../saves/thumbnail.js';
-import { createReportPicture } from '../saves/report-frame-now.js';
+import { createReportPicture, onPageFrame } from '../saves/report-frame-now.js';
 import { createReportFrameRing } from '../saves/report-frame-ring.js';
 import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-encoding.js';
 import { onDrawnFrame } from '../three/drawn-frame.js';
@@ -384,7 +384,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         ? createSaveThumbnailCache({ onFrame })
         : undefined;
     if (privacy.canTakePicture)
-      reportPicture = createReportPicture((take) => onDrawnFrame(runtime, take), snapshotReportFrame);
+      reportPicture = createReportPicture(
+        options.ownLoop ? onPageFrame : (take) => onDrawnFrame(runtime, take),
+        snapshotReportFrame,
+      );
     if (canCaptureFrames) {
       const reports = createReportFrameRing({ onFrame, snapshot: snapshotReportFrame });
       reportCache = reports;

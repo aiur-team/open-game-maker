@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { expect, test, type Page } from '@playwright/test';
+import { build } from 'esbuild';
 
 import {
   FRAME_OBSERVER,
@@ -18,14 +19,34 @@ import { bridgeState, gameFrame } from './visibility';
 
 const run = promisify(execFile);
 
-/** Builds a game template as a game is published, with relative addresses, and serves it as the games host serves it: its page gets the host's observer. */
-async function installBuiltGame(page: Page, template: string, dist: string): Promise<void> {
+/** Builds a game template as a game is published, with relative addresses. */
+async function buildTemplate(template: string, dist: string): Promise<void> {
   const cwd = fileURLToPath(new URL(`../../../../templates/${template}/`, import.meta.url));
   await run(
     process.execPath,
     ['node_modules/vite/bin/vite.js', 'build', '--mode', 'published', '--base', './', '--outDir', dist],
     { cwd },
   );
+}
+
+/** Builds the game that brings its own engine, which the SDK does not drive (#4637). */
+async function buildOwnEngineGame(dist: string): Promise<void> {
+  await build({
+    entryPoints: [fileURLToPath(new URL('../fixtures/own-engine-game.ts', import.meta.url))],
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    outfile: `${dist}/game.js`,
+    logLevel: 'silent',
+  });
+  writeFileSync(
+    `${dist}/index.html`,
+    '<!doctype html><html><head><style>body { margin: 0 } canvas { display: block; width: 100vw; height: 100vh }</style></head><body><canvas></canvas><script type="module" src="./game.js"></script></body></html>',
+  );
+}
+
+/** Serves a built game as the games host serves it: its page gets the host's observer. */
+async function installBuiltGame(page: Page, dist: string): Promise<void> {
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   await page.route('**/api/v1/artifacts/bytes/game/**', (route) => {
@@ -52,10 +73,12 @@ async function installBuiltGame(page: Page, template: string, dist: string): Pro
  */
 export function reportPictureTests(): void {
   test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
-  for (const template of ['game-2d', 'game-3d']) {
-    test(`a report from the pause menu of ${template} holds a picture of now`, async ({ page }, testInfo) => {
+  for (const game of ['game-2d', 'game-3d', 'a game with its own engine']) {
+    test(`a report from the pause menu of ${game} holds a picture of now`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'desktop', 'the game takes the picture the same way for every device');
-      await installBuiltGame(page, template, testInfo.outputPath('game'));
+      const dist = testInfo.outputPath('game');
+      await (game.startsWith('game-') ? buildTemplate(game, dist) : buildOwnEngineGame(dist));
+      await installBuiltGame(page, dist);
       await page.goto('/g/game?test');
       await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
       await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeHidden();

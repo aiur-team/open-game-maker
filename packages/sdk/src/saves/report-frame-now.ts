@@ -6,6 +6,26 @@ type Snapshot = () => Promise<ImageBitmap | undefined>;
 const WAIT_MS = 2_000;
 
 /**
+ * Every frame of the page, for a game whose own engine draws without telling the SDK, also while it is paused. A new
+ * resize observer reports once after all of the frame's animation callbacks and before the page is painted, so the
+ * game has drawn by then, however late it asked for its frame, and a WebGL canvas still holds the picture.
+ */
+export function onPageFrame(callback: () => void): () => void {
+  const drawn = new ResizeObserver(() => {
+    drawn.disconnect();
+    callback();
+  });
+  let request = requestAnimationFrame(function frame() {
+    request = requestAnimationFrame(frame);
+    drawn.observe(document.documentElement);
+  });
+  return () => {
+    cancelAnimationFrame(request);
+    drawn.disconnect();
+  };
+}
+
+/**
  * One picture of the game as it is now, for play without the ring of report frames (#4335). It joins the frame's
  * callbacks only when asked, so it runs after the game's own drawing, while a WebGL canvas still holds the picture.
  */
