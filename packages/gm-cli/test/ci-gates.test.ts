@@ -33,11 +33,11 @@ describe('job graph', () => {
       expect(commands('gates')).toContain(gate);
       for (const job of ['workspace', 'workspace_apps', 'workspace_web']) expect(commands(job)).not.toContain(gate);
     }
-    // The workspace is built once after the gates; the heavy jobs unpack that build (#3027).
-    expect([jobs.build.needs].flat()).toContain('gates');
+    // The workspace is built once, beside the gates; the heavy jobs wait for both and unpack that build (#3027, #3637).
+    expect(jobs.build.needs).toBeUndefined();
     expect(commands('build')).toContain('run build');
     for (const job of ['browser', 'ops', 'workspace', 'workspace_apps', 'workspace_web']) {
-      expect([jobs[job].needs].flat()).toContain('build');
+      expect([jobs[job].needs].flat()).toEqual(expect.arrayContaining(['gates', 'build']));
       expect(commands(job)).not.toContain('run build');
       expect((jobs[job].steps as { uses?: string }[]).map((step) => step.uses)).toContain(
         './.github/actions/restore-build',

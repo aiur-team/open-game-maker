@@ -4,11 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { expect, it } from 'vitest';
+import { expect, it as inTurn } from 'vitest';
 
 import type { ShellCheck, ShellCheckName } from '../src/qa/shell-checks.js';
 import { loadedBridgeFixture } from './bridge-fixture.js';
 
+/** Together (`maxConcurrency`): a check mostly waits, for a sound to come back or a save to arrive. */
+const it = inTurn.concurrent;
 const exec = promisify(execFile);
 const fixture = fileURLToPath(new URL('../../../apps/web/e2e/fixtures/bridge-game/', import.meta.url));
 
