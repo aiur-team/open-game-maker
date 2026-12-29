@@ -132,6 +132,8 @@ export const EVERYDAY_FIXTURES: Record<string, AppFixture> = {
       // SettingsHierarchy.dc.html shows an admin with no paired device.
       '/api/v1/me': { user: { id: 'u1' }, platformRole: 'admin', capability: 'creator' },
       '/api/v1/me/devices': { devices: [] },
+      // Agents cannot sign in here (#4691), so the page has no row for them, like the board.
+      '/api/v1/me/agents': {},
       '/api/v1/me/review-games': { games: [] },
       '/api/v1/energy/agent-defaults': { source: 'off', value: null, options: null },
       '/api/v1/energy': { level: 'limited', preference: 'balanced', windows: [], services: [], sources: [GAS] },

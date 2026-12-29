@@ -157,3 +157,13 @@ export function makersOnly(): MiddlewareHandler<ApiBindings> {
     await next();
   };
 }
+
+/**
+ * The one decision about which originals an agent may read: those whose licence lets files be passed on. Previews always
+ * may leave, and so do the files inside a game's build, which whoever may play it gets. The instance's own setting for it (#4694) belongs here.
+ */
+export function requireOriginalForAgent(c: Context<ApiBindings>, redistribution: string | undefined): void {
+  const principal = c.get('principal');
+  if (principal.kind === 'user' && principal.agent && redistribution !== 'free')
+    throw new HttpError(403, 'asset_original_restricted');
+}
