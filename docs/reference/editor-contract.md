@@ -121,6 +121,10 @@ first screen that uses them.
   "Again" for that run. In a fight of the arena "Again" is a reset and a new `play`, in every build. After `editor.start`
   nothing is saved until a reload. "Go to" lists `editor.moments`, or else the build's scenarios, the first 12 until the
   creator asks for all. A moment starts the game over at its scenario, without a save, and stays in play.
+- **What plays.** `editor.playing` goes from the build to the app, unasked, from the first time the build is in edit:
+  `{ music: { control, pick, missing?, vol?, loop? } | null, effects?: [{ control, pick, missing? }] }`, at most four
+  times a second and only when something is new. The SDK fills it from the `slot` of `music`, `musicStems`, `play` and
+  `playOneOf` (SDK README, "Editor asset slots"). A build that never sends it shows no marks.
 - **A spot.** The tool Edit offers "Play from here" while nothing is selected, in a category with `canvas: 'level'` and on an
   open map scene; in the arena `editor.start` is refused. `playFrom` gets the point `screenToWorld` gives there: stand the
   player on it, still, and refuse with a few words a creator understands. They are shown as they are.
@@ -146,4 +150,4 @@ first screen that uses them.
 ## Reserved
 
 Not built; do not use these names for anything else: message `editor.looks` with support name `looks`; support names `camera`,
-`line.show`, `playing`, `scene.check`, `pool`, `trail`, `picture`; widget `attack`; `ArenaPlacement.tested`.
+`line.show`, `scene.check`, `pool`, `trail`, `picture`; widget `attack`; `ArenaPlacement.tested`.

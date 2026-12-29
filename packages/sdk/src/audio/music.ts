@@ -1,3 +1,4 @@
+import type { AudioSlot } from './now-playing.js';
 import type { SampleBank } from './samples.js';
 import { MusicStream, streamStartTime, type StreamVoice } from './stream.js';
 
@@ -5,6 +6,8 @@ export interface MusicOptions {
   fade?: number;
   vol?: number;
   loop?: [number, number];
+  /** The place it plays for, so that the editor can mark it. */
+  slot?: AudioSlot;
 }
 
 export interface MusicStem {

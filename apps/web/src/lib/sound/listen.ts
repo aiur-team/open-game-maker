@@ -59,12 +59,13 @@ export async function playSong(url: string, { sound, vol = 1, loop }: Song, sign
   const response = await fetchApiResource(url, { signal });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const bytes = await response.arrayBuffer();
-  const level = node(music, 0);
   const stream = MusicStream.open(bytes);
+  let level: GainNode;
   let stop: (at: number) => void;
   if (stream) {
     const voice = await stream.prepare(ctx, loop ? { loop } : {});
     if (signal.aborted) return;
+    level = node(music, 0);
     voice.start(level);
     stop = (at) => voice.stop(at);
   } else {
@@ -73,6 +74,7 @@ export async function playSong(url: string, { sound, vol = 1, loop }: Song, sign
     if (signal.aborted) return;
     source.loop = true;
     if (loop) [source.loopStart, source.loopEnd] = loop;
+    level = node(music, 0);
     source.connect(level);
     source.start();
     stop = (at) => source.stop(at);

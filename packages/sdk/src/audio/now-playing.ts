@@ -1,20 +1,22 @@
 import type { NowPlaying } from '@ogm/contracts/game';
 
+import type { GmAudio } from './index.js';
+
 /** The place of the game that a sound plays for, so that the editor can say which row is heard. */
-export interface AudioSlot {
+export type AudioSlot = {
   /** The id of the control that holds the pick. */
   control: string;
   /** The pick: the asset id as the control holds it, not the game's own name for the file. */
   pick: string;
   /** This build has no file for the pick, and plays something else for now. */
   missing?: boolean;
-}
+};
 
 type Music = NonNullable<NowPlaying['music']>;
 type Heard = { vol?: number; loop?: [number, number] };
 
 /** The bridge takes so many messages a second, and a fight makes more sounds than that. */
-const REPORT_MS = 250;
+const REPORT_MS = 300;
 const EFFECTS_MAX = 32;
 
 let music: Music | undefined;
@@ -74,5 +76,46 @@ export function reportPlaying(send: (playing: NowPlaying) => void): () => void {
     watchers.delete(changed);
     clearTimeout(timer);
     effects = new Map();
+  };
+}
+
+/** The audio, telling for which place each sound plays. A slot goes no further: it is no part of what is played. */
+export function withSlots(audio: GmAudio): GmAudio {
+  const { play, playOneOf, music, musicStems, stop, dispose } = audio;
+  return Object.assign(audio, {
+    play: (id, { slot, ...options } = {}) => {
+      playingEffect(slot);
+      return play(id, options);
+    },
+    playOneOf: (ids, { slot, ...options } = {}) => {
+      if (ids.length) playingEffect(slot);
+      return playOneOf(ids, options);
+    },
+    music: (id, { slot, ...options } = {}) => {
+      playingMusic(slot, options);
+      music(id, options);
+    },
+    musicStems: (stems, { slot, ...options } = {}) => {
+      playingMusic(slot, options);
+      musicStems(stems, options);
+    },
+    stop: () => {
+      playingMusic();
+      stop();
+    },
+    dispose: () => {
+      playingMusic();
+      dispose();
+    },
+  } satisfies Partial<GmAudio>);
+}
+
+/** Starts the report once for a run: from the first time it is in edit, also while it is played from there. */
+export function playingReporter(send: (type: string, payload: NowPlaying) => unknown) {
+  let tells = false;
+  return (runtime: { addCleanup(callback: () => void): void }): void => {
+    if (tells) return;
+    tells = true;
+    runtime.addCleanup(reportPlaying((playing) => void send('editor.playing', playing)));
   };
 }
