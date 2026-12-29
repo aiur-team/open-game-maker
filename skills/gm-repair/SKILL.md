@@ -1,6 +1,6 @@
 ---
 name: gm-repair
-description: Investigate a game report from private evidence and repair a reproduced failure.
+description: Load when a build, a check or a player reports a broken game. Investigate the report from private evidence and repair a reproduced failure.
 ---
 
 # Repair a reproduced failure

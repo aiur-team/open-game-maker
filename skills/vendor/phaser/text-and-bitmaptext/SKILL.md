@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: phaserjs/phaser@f84916099a9fac952679fc71a978fea2e60eafcb skills/text-and-bitmaptext/SKILL.md
-modified: false
+metadata:
+  source: phaserjs/phaser@f84916099a9fac952679fc71a978fea2e60eafcb skills/text-and-bitmaptext/SKILL.md
+  modified: "false"
 name: text-and-bitmaptext
 description: "Use this skill when displaying text in Phaser 4. Covers Text game objects, BitmapText, web fonts, text styling, word wrap, alignment, padding, and dynamic text content. Triggers on: Text, BitmapText, this.add.text, font, word wrap, text style."
 ---

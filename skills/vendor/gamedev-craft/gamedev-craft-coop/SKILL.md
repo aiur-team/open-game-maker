@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-coop/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-coop/SKILL.md
+  modified: "false"
 name: gamedev-craft-coop
 description: "Design or diagnose multiplayer session continuity, reconnects, seat ownership, shared rewards and late joins in cooperative games."
 ---

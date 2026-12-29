@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-visual-readability/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-visual-readability/SKILL.md
+  modified: "false"
 name: gamedev-craft-visual-readability
 description: "Review game lighting, bloom, environment effects, visual hierarchy and alternative HUD or art treatments at actual play scale."
 ---

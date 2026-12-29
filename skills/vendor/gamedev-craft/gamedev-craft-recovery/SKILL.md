@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-recovery/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-recovery/SKILL.md
+  modified: "false"
 name: gamedev-craft-recovery
 description: "Design checkpoints, retries, fail-forward outcomes and cutscene escape paths. Use when players lose too much progress or a scripted sequence can leave them stuck."
 ---

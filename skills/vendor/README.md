@@ -27,7 +27,7 @@ The engine sets hold text only. `sprite-forge/`, `video-to-game/`, `sprite-stack
 holds the rules for running it (no provider keys; fal only on the NUC host through the gm-sprite-forge ledger), and
 those rules win over the vendored text.
 
-Each adapted skill file's front matter names its `license`, `source` (repo, commit, path) and whether it was `modified`; impeccable's upstream reference files retain their original form. Each set's
+Each adapted skill file's front matter names its `license`, `source` (repo, commit, path) and whether it was `modified` (in a `SKILL.md` the last two are under `metadata`, where the open Agent Skills standard keeps extra fields); impeccable's upstream reference files retain their original form. Each set's
 `CHANGES.md` lists the modified files. `@ogm/tools-skills` checks that every class and method the code blocks name
 exists in the pinned `phaser` and `three` packages. It proves names, not signatures.
 

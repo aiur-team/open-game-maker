@@ -1,9 +1,10 @@
 ---
 name: anykit
 description: Make a cohesive kit of 3D props from style references with two fal image-to-3D generators (Tripo, Meshy), pick per item, normalise and lineup.
-source: apekshik/anykit@9ab61cac00a5eb3afdd87d5ee989134930c307b8 agent/KIT.md
 license: MIT
-modified: true
+metadata:
+  source: apekshik/anykit@9ab61cac00a5eb3afdd87d5ee989134930c307b8 agent/KIT.md
+  modified: "true"
 ---
 
 # AnyKit
