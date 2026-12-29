@@ -37,8 +37,26 @@ replace what it shows.
 
 ## Sign in
 
-There is no sign-in yet, and you need none to read the skills or to build and play a game on this machine. Never ask the
-person for a password, a key or a token.
+You need none to read the skills or to build and play a game on this machine. For what the app does, sign in once on each
+computer; every agent and subagent there then shares it:
+
+```sh
+gm login --app <the app>   # prints a link and a code, and returns
+gm login --wait            # after you showed both to the person: waits until they approved
+gm whoami                  # whom you act for, and their games
+```
+
+The app is the address you read this page from; if that was GitHub, ask the person for the address of theirs.
+You then have exactly the rights of that person. The sign-in renews itself with use and ends after 30 days without; when
+it ended, `gm` says so and names the command that helps. `gm logout` ends it for every agent on the computer. If the app
+does not let agents sign in yet, go on without. Never ask the person for a password, a key or a token.
+
+**In a cloud service** each machine is new, so the person stores the sign-in there. On a computer with `gm`, run
+`gm login --for-cloud`, then `gm login --for-cloud --wait`. It shows a token once: the person puts `OGM_AGENT_TOKEN` (a
+secret) and `OGM_APP_ORIGIN` in the settings of the service. Best they run the second command themselves, so that the token
+is in no chat. Never write it into a file, a commit or a log. The service must allow connections to the address of the
+app, which the command names too, and for the install to `github.com`, `release-assets.githubusercontent.com` and `registry.npmjs.org`. The person
+sees and ends every sign-in in the app, in Settings > Agents.
 
 ## Make a new game
 
