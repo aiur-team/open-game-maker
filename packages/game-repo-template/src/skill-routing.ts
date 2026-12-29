@@ -61,3 +61,25 @@ export function routeAsk(text: string, kinds: Kind[]): Route[] {
 export function routeLabels(routes: Route[]): string[] {
   return [...new Set(routes.flatMap((route) => route.labels))];
 }
+
+const MAX_ROLES = 3;
+
+/**
+ * The area of the best match and up to three roles, with the routes behind them. A word too broad for a role
+ * ("prettier") is on a kind that has only an area; it counts when nothing names a role.
+ */
+export function suggestLabels(routes: Route[], roles: Role[]): { area: string; labels: string[]; routes: Route[] } {
+  const areaOf = (label: string) => roles.find((role) => role.label === label)?.area;
+  const clear = routes.filter((route) => route.labels.some(areaOf));
+  if (clear.length === 0) {
+    const area = routes[0]!.labels[0]!;
+    return { area, labels: [area], routes: routes.slice(0, 1) };
+  }
+  const area = clear[0]!.labels.map(areaOf).find((found) => found !== undefined)!;
+  const all = routeLabels(clear);
+  const taken = all.filter(areaOf).slice(0, MAX_ROLES);
+  const shown = clear.filter((route) => route.labels.some((label) => taken.includes(label)));
+  const other = routeLabels(shown).filter((label) => !areaOf(label));
+  const labels = all.filter((label) => taken.includes(label) || other.includes(label));
+  return { area, labels: [area, ...labels], routes: shown };
+}

@@ -360,6 +360,24 @@ describe('gm context', () => {
     expect(audio.out.join('\n')).not.toContain('UI library');
   });
 
+  it("starts an area ticket with the area's roles, through gm-core (#4677)", async () => {
+    const { root, env } = fixture();
+    const skill = join(root, '.claude', 'skills', 'gm-core', 'SKILL.md');
+    mkdirSync(join(skill, '..'), { recursive: true });
+    writeFileSync(skill, '# Game Maker core\n');
+    const camera = { number: 82, title: 'Camera lags', body: 'It lags.', labels: labels('game:dusk', 'area:play') };
+    writeFileSync(
+      join(root, 'gh.json'),
+      JSON.stringify({ issues: { ...issues, 82: camera }, comments: { ...comments, 82: [] }, pulls, repo: REPO }),
+    );
+    expect((await gm(['context', '82', '--inject', '.claude/skills'], { cwd: root, env })).code).toBe(0);
+    const text = readFileSync(skill, 'utf8');
+    expect(text).toContain('## area:play');
+    expect(text).toContain('- `role:gameplay`: ');
+    const json = await gm(['context', '82', '--json'], { cwd: root, env });
+    expect(JSON.parse(json.out.at(-1)!)).toMatchObject({ kind: 'area', area: 'area:play' });
+  });
+
   it('skips a UI library without a gallery and still lists the related work', async () => {
     const { root, env } = fixture();
     library(root, { components: ['button'] });

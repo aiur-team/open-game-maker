@@ -41,6 +41,10 @@ or a raw control outside `components/glass`, so a design's CSS for such a part g
 (`docs/design/ui-library.md`); a screen's own stylesheet holds its layout.
 Game-dev direction (how games, reviews, assets and the in-app agents work) lives only in `skills/` and `preferences/`:
 start from `skills/gm-core/SKILL.md`; the in-app agents' entry skills are `gm-new-game` and `gm-editor`.
+Game tickets: A ticket needs an area (`area:<name>`); a role (`role:<name>`) is the writer's hint. The implementer
+decides: first, and again when the problem turns out to be another one, compare the hint with the problem,
+then take, add or drop roles.
+`gm skills role <name>` prints a role's skills to load ([roles.md](skills/gm-core/references/roles.md)).
 Working a ticket: report your percent as [progress.md](skills/gm-core/references/progress.md) says.
 Before building anything: 1) check our skills (`gm skills search <words>`); 2) then check `skills/gm-core/references/external-resources.md` for a tool that fits; record in the workpad what you checked.
 
