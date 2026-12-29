@@ -32,7 +32,7 @@ import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contrac
 import { apiUrl, frameCdn } from '../../lib/api/origin';
 import { windowOver } from '../../lib/input/gamepad';
 import { master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
-import { ROOM_REQUESTS } from '../../net/room-requests';
+import { FRAME_ROOM_MESSAGES } from '../../net/room-requests';
 import { breadcrumb } from '../telemetry/telemetry';
 import { appAudioOutput } from './app-audio-output';
 import { FrameDesigns, type DesignRefused } from './frame-designs';
@@ -755,18 +755,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       publish();
     }
   });
-  const stopRoomMessages = (
-    [
-      ...ROOM_REQUESTS,
-      'net.input',
-      'net.snapshot',
-      'net.event',
-      'net.ready',
-      'net.room.create',
-      'net.room.join',
-      'net.room.leave',
-    ] as const
-  ).map((type) => frame.on(type, (payload) => emitRoomMessage(type, payload)));
+  const stopRoomMessages = FRAME_ROOM_MESSAGES.map((type) =>
+    frame.on(type, (payload) => emitRoomMessage(type, payload)),
+  );
   let currentSettings: PlayerSettings | undefined;
   let editorMusicMuted = false;
   const sendSettings = () => {

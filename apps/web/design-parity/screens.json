@@ -1,11 +1,18 @@
 {
   "screens": {
     "new-game": {
-      "source": "docs/design/ux-canvas/project/NgGenre.dc.html",
+      "source": "prototypes/ui/new-game/design.json",
+      "picture": "prototypes/ui/new-game/stills/genre-{size}.png",
       "route": "/new",
       "fixture": "new-game",
       "fonts": ["Fredoka", "Nunito"],
-      "viewports": ["390x844"],
+      "viewports": ["390x844", "844x390", "820x1180", "1180x820", "1440x900"],
+      "own": [
+        "apps/web/src/routes/new/GenreFooter.tsx",
+        "apps/web/src/routes/new/OptionTile.tsx",
+        "apps/web/src/routes/new/OtherTile.tsx",
+        "apps/web/src/routes/new/new.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/public/brand/gm.webp",
@@ -23,20 +30,7 @@
         "apps/web/src/glass-tokens.css",
         "apps/web/src/tokens.css"
       ],
-      "resources": [
-        "docs/design/ux-canvas/project/support.js",
-        "docs/design/ux-canvas/project/glass.css",
-        "docs/design/ux-canvas/project/catalogue.css",
-        "apps/web/design-parity/fonts/"
-      ],
-      "parts": {
-        "header": { "design": ".top", "live": ".new-game-head" },
-        "choices": { "design": "div[role='group']", "live": ".new-option-grid" },
-        "capacity": {
-          "design": "[role='img'][aria-label='2 of 3 picked']",
-          "live": "[role='img'][aria-label='2 of 3 picked']"
-        }
-      }
+      "resources": ["prototypes/ui/new-game/stills/", "apps/web/design-parity/fonts/"]
     },
     "ticket-chat": {
       "source": "docs/design/ux-canvas/project/TicketChat.dc.html",
@@ -44,6 +38,13 @@
       "fixture": "ticket-chat",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/features/worker-builds/TicketChatHeader.tsx",
+        "apps/web/src/features/worker-builds/TicketConversation.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationBody.tsx",
+        "apps/web/src/features/worker-builds/TicketConversationMessages.tsx",
+        "apps/web/src/features/worker-builds/ticket-chat.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/src/main.tsx",
@@ -66,9 +67,16 @@
         "apps/web/design-parity/fonts/"
       ],
       "parts": {
-        "tabs": { "design": ".chat-switch", "live": ".conversation-dialog-head .ogm-glass-segmented" },
-        "thread": { "design": ".thread", "live": "[role='log']" }
-      }
+        "tabs": {
+          "design": ".chat-switch",
+          "live": ".ticket-chat-tabs .ogm-glass-segmented"
+        },
+        "thread": {
+          "design": ".thread",
+          "live": "[role='log']"
+        }
+      },
+      "known": ["390x844 frame", "390x844 thread"]
     },
     "new-game-logo": {
       "source": "docs/design/ux-canvas/project/NgLogo.dc.html",
@@ -76,6 +84,11 @@
       "fixture": "new-game-logo",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
+      "own": [
+        "apps/web/src/routes/new/LogoStep.tsx",
+        "apps/web/src/routes/new/ImageChat.tsx",
+        "apps/web/src/routes/new/logo-step.css"
+      ],
       "implementation": [
         "apps/web/index.html",
         "apps/web/public/brand/gm.webp",
@@ -109,14 +122,15 @@
           "live": "[data-part='logo-preview']"
         },
         "compose": {
-          "design": ".lg-compose",
-          "live": "[data-part='logo-compose']"
+          "design": ".lg-field",
+          "live": "[data-part='logo-chat'] .new-logo-composer"
         },
         "actions": {
           "design": ".lg-foot",
           "live": "[data-part='logo-actions']"
         }
-      }
+      },
+      "known": ["390x844 frame", "390x844 header", "390x844 preview", "390x844 compose"]
     }
   }
 }

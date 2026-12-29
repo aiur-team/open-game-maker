@@ -235,7 +235,7 @@ export async function captureApp(
       for (const error of await page.evaluate(inlineCssImages)) errors.add(`app ${error}`);
       await page.evaluate(freezeAnimations, 0);
       await page.evaluate(annotateParts, parts);
-      const measured = await page.evaluate(designParts);
+      const measured = await page.evaluate(designParts, Object.keys(parts)); // the app marks more than its design has
       const image = await page.screenshot();
       await Promise.all(pending);
       finishRequests();

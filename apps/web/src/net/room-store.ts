@@ -48,6 +48,8 @@ export type RoomStore = {
   matchPause?: { by: string; name: string; resumeAt: number; without?: readonly string[] };
   /** Players who are missing from the match, and who of the others has ticked to go on without them. */
   matchAway?: Omit<Extract<RoomServerMessage, { t: 'match.away' }>, 't'>;
+  /** The seats whose input this page's match waits for now, as its game says (#3881). */
+  matchWaiting?: readonly number[];
   serverOffsetMs?: number;
   /** The match that ran in the room when this page last came in, '' for none. */
   epochAtWelcome?: string;
