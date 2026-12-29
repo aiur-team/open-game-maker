@@ -1,5 +1,7 @@
 import type { launch } from '@ogm/gm-verify';
 
+import { hostMenuButton } from './qa-host-menu.js';
+
 type Browser = Awaited<ReturnType<typeof launch>>;
 type Page = Awaited<ReturnType<Browser['newPage']>>;
 type Locator = ReturnType<Page['locator']>;
@@ -184,7 +186,7 @@ export async function revealChatSurface(page: Page, target: ChatTarget): Promise
     case 'game': {
       chat = page.locator('#chat-dock-slot .build-chat-chat');
       if (!(await chat.isVisible())) {
-        await tapChatButton(page, page.getByRole('button', { name: 'Menu', exact: true }));
+        await tapChatButton(page, hostMenuButton(page));
         await tapChatButton(page, page.getByRole('button', { name: 'Ask for a change', exact: true }));
       }
       break;
