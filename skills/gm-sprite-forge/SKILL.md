@@ -1,6 +1,6 @@
 ---
 name: gm-sprite-forge
-description: Load for lane:clone work and any sprite that must match a pack's pixel style exactly - rebuilding or varying a pack sprite, turning a 3D model into an isometric pixel sheet (gm sprite from-model, Blender rigs, finish C4), base bodies and gear layers, rigging and attack motion for sprites, and scoring a rebuild against its original with gates.json. Not for creative-lane mocks (gm-image-mock) or general 2D animation craft (gm-sprite-animation).
+description: Load for lane:clone work and any sprite that must match a pack's pixel style exactly - rebuilding or varying a pack sprite, turning a 3D model into an isometric pixel sheet (gm sprite from-model, Blender rigs, finish C4), base bodies and gear layers, rigging and attack motion for sprites, and scoring a rebuild against its original with gates.json. Not for creative-lane mocks (gm-image-mock) or general 2D animation craft (gm-sprite).
 ---
 
 # Sprite forge
@@ -8,7 +8,7 @@ description: Load for lane:clone work and any sprite that must match a pack's pi
 This is the `lane:clone` skill: a rebuild or variation clones the pack's existing style exactly (creator,
 2026-11-20). No creative reinterpretation; creative screens and scenes belong to `lane:creative` (gm-image-mock). A
 clone that is "better" than the original is off-style. Timing, poses and pixel-craft rules that apply to every 2D
-sprite live in `gm-sprite-animation`; this skill adds the clone pipeline and its gates.
+sprite live in `gm-sprite`; this skill adds the clone pipeline and its gates.
 
 ## Hard rules
 
@@ -83,7 +83,7 @@ and blade spin are a separate fix from the motion ([rig-motion.md](references/ri
 
 The creator rejected every round that added our own layers (stance, IK, foot lock, hand keys, retime) and approved
 professional animator or mocap clips retargeted by name and sampled evenly as delivered (2026-11-24). When a move reads wrong, find another clip. Hit-stop, flashes and
-holds are runtime effects (`gm-sprite-animation`), never edits to the sheet. A body that arrives rigged skips the fit:
+holds are runtime effects (`gm-sprite`), never edits to the sheet. A body that arrives rigged skips the fit:
 set `rigged` on the cell and check each frame against the pack clip with `scripts/motion/pose_overlay.py`.
 
 ## Verify

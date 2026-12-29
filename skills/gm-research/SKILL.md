@@ -1,13 +1,13 @@
 ---
 name: gm-research
-description: OGM's research skill, layered on research-spike. Load before scoping a new game, a new system or track, an editor ask bigger than a quick fix, a setting or map, or a redesign, and when an implementing agent must research its ticket before building. Adds how to find and study successful games in a genre, what to read in OGM first, how to record findings, and where the breakdown rules live.
+description: OGM's research skill, also for '/research-spike', "spike this" and "research every ticket". Load before scoping a new game, a new system or track, an editor ask bigger than a quick fix, a setting or map, or a redesign, and when an implementing agent must research its ticket before building. Adds how to find and study successful games in a genre, what to read in OGM first, how to record findings, and where the breakdown rules live.
 ---
 
 # gm-research
 
-Run `research-spike` (vendored at `../vendor/everdred/research-spike/SKILL.md`; for its build step load
-[gm-build-order](../gm-build-order/SKILL.md), OGM's layer over the `build-order` it names). This skill adds only what
-is specific to games and to OGM. If `ce-brainstorm` or `ce-plan` is not installed, do their steps inline: list facts and open questions, then write the plan with units, dependencies and risks.
+Run [the spike](references/spike.md): scope with the creator, tickets, one deep dive per ticket, woven specs. This page
+adds what is specific to games and to OGM. If `ce-brainstorm` or `ce-plan` is not installed, do their steps inline:
+list facts and open questions, then write the plan with units, dependencies and risks.
 
 ## 1. Read what OGM already knows
 
@@ -15,7 +15,7 @@ Before any outside search:
 
 - `gm prefs list`: the creator's standing preferences. Cite them by id; never re-ask one.
 - The context docs of the game, packs and tools in play (gm-core, Context docs): what earlier tickets learned.
-- The game's `docs/<slug>/decisions.json` and its approved designs. A decided item is an input, not a question.
+- The game's [decision inventory](../gm-core/references/decision-inventory.md) and its approved designs. A decided item is an input, not a question.
 - Existing work: search open **and** closed tickets in the game's repo and feature (`gh issue list --state all
   --search`). Extend approved related work; duplicate work is worse than a duplicate question.
 - Owned assets: `gm packs` / `gm assets` (packs first, `gm-assets`), maps with `gm maps search --maps`
@@ -44,7 +44,7 @@ iconic look; the build uses owned packs and original design.
 
 ## 3. Write it down where workers can read it
 
-- Research docs: `games/<slug>/docs/research/<ticket>.md` (shape: `../vendor/everdred/research-spike/references/research-doc.md`);
+- Research docs: `games/<slug>/docs/research/<ticket>.md` (shape: [research-doc.md](references/research-doc.md));
   woven specs: `games/<slug>/docs/spec/<area>.md`. Media to `assets-local/research/<topic>/`, never only a scratchpad.
 - Each claim says where it came from: a link, a review quote, a still, a file path. Label each item decided,
   proposed default, open or pending evidence.

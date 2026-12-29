@@ -5,7 +5,7 @@ locally on the CPU, costs nothing and sends nothing to a cloud service, except a
 is a paid fal call the creator approves first and which uploads only our own mesh, never a pack file.
 
 Weights, export and round-trip rules for any rig: gm-3d `references/rigging-animation.md`. Frame timing and pixel
-standards for the finished sheet: gm-sprite-animation.
+standards for the finished sheet: gm-sprite.
 
 **Gate.** Animation waits behind an approved static sprite (SKILL.md). The one exception is the #1202 ticket's: the
 tooling may be built and debugged on an existing mesh as a test subject, with no creator review of the result. Only an

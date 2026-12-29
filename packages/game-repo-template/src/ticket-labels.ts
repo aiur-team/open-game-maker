@@ -1,4 +1,5 @@
 import type { Role } from './roles.js';
+import { currentLabels, type LabelAliases } from './skill-aliases.js';
 import { routeAsk, suggestLabels, type Kind, type Route } from './skill-routing.js';
 
 /** No area is certain: the start text then lists every area and role, and the agent picks. */
@@ -27,9 +28,16 @@ function routed({ title, body }: Ticket, roles: Role[], kinds: Kind[]): string[]
 
 /**
  * The labels a ticket is missing (#4682). A ticket that has an area, or a role that stands for one, was judged already
- * and keeps what it has. `removed` is a label somebody just took off: it does not come back.
+ * and keeps what it has; an old label counts as the one it leads to (`old`). `removed` is a label somebody just took
+ * off: it does not come back.
  */
-export function missingLabels(ticket: Ticket, roles: Role[], kinds: Kind[], removed?: string): LabelChange {
+export function missingLabels(
+  ticket: Ticket,
+  roles: Role[],
+  kinds: Kind[],
+  removed?: string,
+  old: LabelAliases = {},
+): LabelChange {
   const has = (label: string) => ticket.labels.includes(label);
   const change = (labels: string[]): LabelChange => {
     const wanted = labels.filter((label) => label !== removed);
@@ -39,10 +47,11 @@ export function missingLabels(ticket: Ticket, roles: Role[], kinds: Kind[], remo
       remove: area && has(UNSURE) && !wanted.includes(UNSURE) ? [UNSURE] : [],
     };
   };
-  const areas = ticket.labels.filter((label) => label.startsWith('area:') && label !== UNSURE);
+  const labels = currentLabels(ticket.labels, old);
+  const areas = labels.filter((label) => label.startsWith('area:') && label !== UNSURE);
   if (areas.length > 0) return change(areas);
   const areaOf = (label: string) => roles.find((role) => role.label === label)?.area;
-  const area = ticket.labels.map(areaOf).find((found) => found !== undefined);
+  const area = labels.map(areaOf).find((found) => found !== undefined);
   if (area) return change([area]);
   if (AUTOMATIC_REPORT.test(ticket.title)) return change([areaOf('role:qa') ?? UNSURE, 'role:qa']);
   return change(routed(ticket, roles, kinds));

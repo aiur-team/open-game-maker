@@ -173,8 +173,8 @@ describe('gm qa slow-phone arguments and sections', () => {
   });
 });
 
-describe('gm-qa-slow-phone skill', () => {
-  const skillPath = fileURLToPath(new URL('../../../skills/gm-qa-slow-phone/SKILL.md', import.meta.url));
+describe('gm-qa first download page', () => {
+  const skillPath = fileURLToPath(new URL('../../../skills/gm-qa/references/first-download.md', import.meta.url));
 
   it('stays under 100 lines and names only registered gm commands', async () => {
     const text = readFileSync(skillPath, 'utf8');

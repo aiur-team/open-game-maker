@@ -125,17 +125,16 @@ or revising tickets so the answer changes the plan.
 7. **Non-blocking picks.** Give every option its media and ship the recommended provisional choice while the
    creator decides. Silence is not approval. For feel, supply playable slices (`gm decide --playable
    <id>=<scenario query> --preview <id>=<captured PNG> --choice-kind gameplay`); incorporate later answers on the same ticket.
-   Before queueing tickets, render and validate `docs/<slug>/decisions.json` with `gm decisions render` and
+   Before queueing tickets, render and validate the inventory with `gm decisions render` and
    `gm decisions check --game <slug>`. Every ticket body must list its IDs under `## Creator decisions` and carry a `Context:` line
    (gm-core, Context docs; create `docs/<slug>/CONTEXT.md` with the game's first plan); verify the
    tickets with `gm plan check --tickets <issues.json> --game <slug>`.
 8. **Decision inventory (required).** The scope job has already committed an initial inventory before the New Game
-   Finish action. Before queueing any ticket, merge into `docs/<slug>/decisions.json` and its
-   `decisions.md`: every product decision the form choices, the conversation, the spec's decision log and open
+   Finish action. Before queueing any ticket, merge into the inventory: every product decision the form choices, the conversation, the spec's decision log and open
    questions, and each ticket's spec hold (enemies, town, classes, loot, upgrades, inventory and HUD, bosses,
    biomes, audio, townsfolk, run structure, look), fine-grained, each with options, a recommendation and its
    sources. Options the packs already hold are lineups of the real assets. Nothing engineering-level. What the
-   creator already settled enters as `answered`. Format: `../../gm-core/references/decision-inventory.md`. Update it
+   creator already settled enters as `answered`. Path and format: `../../gm-core/references/decision-inventory.md`. Update it
    in every re-plan and after each deep dive; a plan with no inventory is not a plan.
 
 ## Always audio from stage 1
@@ -161,8 +160,8 @@ public-audience, redistributable in-game rights; do not embed media in HTML, CSS
 ## Always a thumbnail, loading image and trailer
 
 Every game plan files three media tickets in the Build Order with native blocked-by edges: the **thumbnail**
-(`role:visual`, blocked on the look and any outstanding logo ticket), the **loading image** (`role:visual`, blocked on the look tickets)
-and the **trailer** (`role:visual`, `role:audio`, `gm-trailer`, blocked on the gameplay tickets). What each must be,
+(`role:concept`, blocked on the look and any outstanding logo ticket), the **loading image** (`role:concept`, blocked on the look tickets)
+and the **trailer** (`role:concept`, `role:audio`, `gm-trailer`, blocked on the gameplay tickets). What each must be,
 capture and the refresh rule: [`game-media.md`](game-media.md).
 
 For a logo chosen in New Game, use `logo.localPath` from the private context as the selected PNG. Design
@@ -186,36 +185,14 @@ Write the game manifest’s games-list description in at most 30 characters; che
 
 ## File it in aiur
 
-Use the instance's Aiur Run/intake workflow for placement; OGM does not run a scheduler. At filing, mark whether each ticket needs the NUC asset library. Recommend both queue position and effort share from a compact view of current priorities, and ask the creator to confirm or reorder; never ask Kevin for per-machine percentages. Ask a brief clarification with visual options only when several targets are plausible and a wrong choice would cause substantial rework.
-
-- Child issues in the instance repo, each linking the parent, with: goal, owned files, interface contract, acceptance
-  checks, skills to load, assets chosen, the decisions it relies on (by id) and its flow node or loop. No raw player text: summaries only.
-  Each body has a `## Creator decisions` section listing the inventory ids the ticket builds (or `none`), and each
-  listed entry's `ticket` names it; an inventory entry no ticket lists is a missing ticket or a missing line.
-- Create a GitHub epic per system and attach its stream and convergence tickets as native sub-issues. Create the
-  matching aiur feature under the game's epic and assign each stream to its lane. Continuations stay in that same
-  epic and feature lane. Use GitHub native blocked-by edges for dependencies and priority labels (prototype tickets
-  `priority:1`).
-- **An area on every ticket.** A ticket needs an area (`area:<name>`); a role (`role:<name>`) is the writer's hint.
-  The implementer decides: first, and again when the problem turns out to be another one, compare the hint with the
-  problem, then take, add or drop roles. Each child carries `game:<slug>`, its `area:<name>` and the `role:*` hints
-  you are sure of, from `../../gm-core/references/roles.md` (a HUD ticket `role:ui`, a combat ticket
-  `role:combat`; `gm skills route "<title and body>"` suggests them).
-  Before queueing, and again after filing more children, run `gm plan check --tickets <file> --game <slug>` on the
-  children you filed (each links the parent: `gh issue list --state open --limit 1000 --search "#<parent> in:body"
-  --json number,title,labels`); other games' tickets are skipped, and it exits 1 naming each ticket with no game,
-  two games, no area or role, or an unknown one. Fix the labels, never the check. The instance's aiur config maps
-  the labels to skills: paste `gm skills config` (run from the instance root) into its `agent.skills`.
-- Build Order: the parent issue is its root; every child appears in it with the right edges. When they are queued:
-  `gm-build-order`, step 4 (the commands: Executor steps).
-- Post the plan summary on the parent: architecture sketch, ticket list by lane, prototype set, and the inventory's
-  counts by area with its link. The first batch of `open` decisions is the creator's first review queue.
+The child bodies, epics and lanes, labels, plan check and placement in the queue: `gm-build-order`,
+[filing](../../gm-build-order/references/filing.md).
 
 ## Deep-dive every ticket before implementation (always, unasked)
 
 Once the high-level plan and the proposed Build Order exist, do not dispatch implementation yet. Run the deep dives
-from the general `research-spike` skill (steps 3–5: one research agent per ticket, brainstorm → plan, woven specs,
-tickets rewritten for a weaker implementer). Game specifics on top of it:
+from [the spike](../../gm-research/references/spike.md) (steps 3–5: one research agent per ticket, brainstorm → plan,
+woven specs, tickets rewritten for a weaker implementer). Game specifics on top of it:
 
 - Research tickets carry `kind:research`, the game's feature, epic, `game:<slug>`, `area:*` and `role:*` labels, and
   block their implementation tickets; library and asset tickets are already research and get no extra spike.
@@ -237,8 +214,8 @@ tickets rewritten for a weaker implementer). Game specifics on top of it:
   Answers that reach beyond the asking ticket, the pair-confirm pattern and the premise sweep:
   `answer-routing.md`.
 - Schedule with the instance's normal limits and queue; small edits to other games may jump ahead of a large build.
-- Every playable build that changes what the creator can do or see reaches them as a prototype review (play link,
-  clip, works now, known limitations, 3–6 decisions to weigh in on; same reference), never as a bare "it's ready"
+- Every playable build that changes what the creator can do or see reaches them as a prototype review (what it
+  holds: `gm-design-review`), never as a bare "it's ready"
   (and never open the game for them). A published build with no review raised is the Executor's to raise that hour.
 
 ## Done

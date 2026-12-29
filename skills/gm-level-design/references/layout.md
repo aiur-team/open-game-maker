@@ -7,7 +7,7 @@ starting value to tune by eye and with the creator, not an industry constant.
 
 | Technique | Rule an agent can check | Source |
 |---|---|---|
-| Critical path and golden path | One shortest key-respecting route spawn → goal (`gm maps check` prints it). Optional rooms hang off it and are never needed to finish. | level-design practice; vendored `level-design` skill |
+| Critical path and golden path | One shortest key-respecting route spawn → goal (`gm maps check` prints it). Optional rooms hang off it and are never needed to finish. | level-design practice |
 | Cycles, not trees | 1–2 major cycles per level, minor cycles as short detours. A tree forces backtracking through cleared rooms. | Joris Dormans, *Unexplored* cyclic generation (Control 2016; Boris the Brave, 2021) |
 | Lock and key on a cycle | Short arc ends at the locked door, long arc ends at the key just before it rejoins: the player sees the lock first, then finds the key, and has a short walk back. A key can be an item, a lever, an ability or knowledge. | Dormans; *Zelda* dungeon practice (GMTK *Boss Keys*) |
 | Valves | A one-way drop or door (`one_way: true`) stops backtracking into cleared space; never place one before an unfetched key (`gm maps check` reports the soft-lock). | David Shaver, *Invisible Intuition*, GDC 2018 |

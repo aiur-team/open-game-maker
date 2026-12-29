@@ -11,7 +11,7 @@ approved scenes, not constants.
 1. **Terrain.** One terrain id per cell, drawn by the set's autotiler; never hand-pick edge tiles.
    - The set skill and pack doc name the set's autotiler (a dual-grid terrain map layered by priority, a 47-case blob
      mask, …). Paint paths 4-connected: a one-cell path that only touches diagonally reads as separate pieces.
-   - No autotiler for the set: stop and raise it as an adapter gap (`gm-pack-adapter`); do not ship hard diamond seams.
+   - No autotiler for the set: stop and raise it as an adapter gap (`gm-assets`, pack-adapter.md); do not ship hard diamond seams.
 2. **Decals** on matching terrain: tufts, pebbles, leaf litter, worn-path and mud grime. `TerrainMap.decals()` places
    seeded tufts only where all eight neighbours share the terrain; add grime decals where a route meets grass.
 3. **Small scatter** (flowers, mushrooms, twigs, stumps): non-blocking, `floor`/`decor` layer.

@@ -831,7 +831,7 @@ the animation because the metrics do not assess readability or motion quality. T
 
 Standalone forks use `--game <registered-slug> --build <id>` from the fork checkout, and `gm look check` matches the report to the scoped game or the checkout's directory name.
 
-`gm design gate <ticket>` is the dispatch half of the mock-to-prototype gates. A ticket labelled `design:approved`, or a `role:ui` or `role:design` ticket at `phase:build` or `phase:polish`, passes only with a `Design:` line and a named exported source (`games/<slug>/design/<screen>/...` or `docs/design/<feature>/...`) that exists, non-empty, in the current repository; otherwise it exits 1 with the reason. Every other ticket exits 0 as not gated. `--issue` reads `{labels, body}` from a file instead of `gh`. `gm design changed <base>` prints `<game> <screen>` for each screen with a `source` in `review/decisions.json` that the change since `<base>` touches: its decisions entry, target or design export directory changed, or a changed game file has the screen's name as a directory or file stem. Open-Games CI runs `gm design parity` for exactly those screens and reports differences without failing.
+`gm design gate <ticket>` is the dispatch half of the mock-to-prototype gates. A ticket labelled `design:approved`, or a `role:ui` ticket at `phase:build` or `phase:polish`, passes only with a `Design:` line and a named exported source (`games/<slug>/design/<screen>/...` or `docs/design/<feature>/...`) that exists, non-empty, in the current repository; otherwise it exits 1 with the reason. Every other ticket exits 0 as not gated. `--issue` reads `{labels, body}` from a file instead of `gh`. `gm design changed <base>` prints `<game> <screen>` for each screen with a `source` in `review/decisions.json` that the change since `<base>` touches: its decisions entry, target or design export directory changed, or a changed game file has the screen's name as a directory or file stem. Open-Games CI runs `gm design parity` for exactly those screens and reports differences without failing.
 
 For app screens, `gm design changed <base> --app` lists `app <screen>` for changed entries in
 `apps/web/design-parity/screens.json`; `--json` returns objects with `app: true` and `screen`. Build the app with
@@ -955,6 +955,8 @@ The pack version in `skills.lock` follows every file of every skill, so a change
 a new one. A skill that got another name, or became a page of another skill, has a line in
 `skills/gm-core/references/aliases.json`: `"<old>": { "skill": "<new>", "page": "references/<page>.md" }`. `show`, the role
 table and `config` read it, so the old name keeps working.
+Its `labels` do the same for a ticket label that went: `"role:<old>": "role:<new>"`, or an `area:<name>` where the
+implementer picks the role.
 
 `search` and `show` are the on-demand catalog: they read the game repo's installed `.claude/skills/` (the platform
 pack when there is none), then the instance's skills and the game's own. `search` lists the roles that fit the words
@@ -1099,10 +1101,10 @@ the ticket should build on: sibling tickets with a creator approval (the latest 
 decision on the ticket, from an owner, member or collaborator, likes or approves something), their merged PRs and the files they touched, their review folders under
 `games/<slug>/review/` and `assets-local/review/<slug>/` with any generator scripts, answered entries in `docs/<slug>/decisions.json`
 with their picked media and `reuse` record, defaulted entries with the recommendation that stands, and approved screens in
-`review/decisions.json`. For a `role:ui`, `role:design` or `role:visual` ticket it also prints the game's UI library
+`review/decisions.json`. For a `role:ui` ticket, or one with `area:look` and no role, it also prints the game's UI library
 (**Game UI library**) from `games/<slug>/design/ui-library.json`: `gallery` (required, the browsable component page),
 `sources` (the files that implement the components) and `components` (names), paths relative to the game folder; a
-file without a `gallery` is skipped with a warning. It ranks siblings by shared `role:*` and `feature:*` labels, rare words shared in titles and
+file without a `gallery` is skipped with a warning. It ranks siblings by shared `role:*`, `area:*` and `feature:*` labels, rare words shared in titles and
 bodies, and folders touched; tickets with only rejections and no merged work are left out. The ticket defaults to the
 workspace's own (`AIUR_HOOK_TICKET_IDENTIFIER` or `.gm/context/ticket`); it reads GitHub through `gh`.
 `--inject <dir>` writes the list as a **Build on this approved work** block at the end of `<dir>/gm-core/SKILL.md`,

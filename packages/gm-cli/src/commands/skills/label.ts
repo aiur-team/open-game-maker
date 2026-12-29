@@ -1,4 +1,4 @@
-import { labelTickets, readCapabilities } from '@ogm/game-repo-template';
+import { labelTickets, readCapabilities, readLabelAliases } from '@ogm/game-repo-template';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { rolesFor } from '../../skills/catalog.js';
@@ -21,10 +21,12 @@ export const command: GmCommand = {
     const valid = ticket === undefined || (Number.isSafeInteger(ticket) && ticket > 0);
     if (args.length > 0 || !valid || (ticket === undefined) !== (flags.sweep === true))
       throw new UsageError('gm skills label takes --ticket <number> or --sweep', 'gm help skills label');
+    const pack = locateSkillPack(ctx.cwd, ctx.skillsDir);
     await labelTickets({
       gh: (command) => workRead(ctx, 'gh', command),
       roles: rolesFor(ctx.cwd, ctx.skillsDir),
-      kinds: readCapabilities(locateSkillPack(ctx.cwd, ctx.skillsDir)),
+      kinds: readCapabilities(pack),
+      old: readLabelAliases(pack),
       ticket,
       removed: flags.removed as string | undefined,
       apply: flags.apply === true,

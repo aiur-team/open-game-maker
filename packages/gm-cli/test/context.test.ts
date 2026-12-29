@@ -330,7 +330,7 @@ describe('gm context', () => {
 
     const json = await gm(['context', '60', '--json'], { cwd: root, env });
     const lines = json.out.map((line) => JSON.parse(line) as { kind: string; gallery?: string });
-    expect(lines.at(-1)).toMatchObject({ kind: 'ui-library', gallery: 'games/dusk/design/ui/States.dc.html' });
+    expect(lines.at(-2)).toMatchObject({ kind: 'ui-library', gallery: 'games/dusk/design/ui/States.dc.html' });
   });
 
   it('injects the UI library even when no approved work relates, and leaves it out of a non-UI ticket', async () => {
@@ -403,8 +403,8 @@ describe('related work helpers', () => {
     const verdict = (positive: boolean, at: string) => ({ text: positive ? 'Like' : 'Dislike', at, positive });
     const kept = (history: ReturnType<typeof verdict>[]) =>
       rank({
-        target: { number: 41, title: 'Forest', body: 'forest trees', labels: ['role:visual'] },
-        candidates: [{ issue: { number: 40, title: 'Fields', body: 'trees', labels: ['role:visual'] }, score: 3 }],
+        target: { number: 41, title: 'Forest', body: 'forest trees', labels: ['area:look'] },
+        candidates: [{ issue: { number: 40, title: 'Fields', body: 'trees', labels: ['area:look'] }, score: 3 }],
         history: new Map([[40, { verdicts: history, pulls: [] }]]),
         decisions: [],
         screens: [],
@@ -416,7 +416,7 @@ describe('related work helpers', () => {
     expect(kept([verdict(true, '1'), verdict(false, '2')])).toBe(0);
   });
 
-  it('gives every visual ticket the approved UI kit, even one that never names it (#31 rebuilt #16 kit)', () => {
+  it('gives every look ticket the approved UI kit, even one that never names it (#31 rebuilt #16 kit)', () => {
     const shop = {
       number: 31,
       title: 'Merchants within a run',
@@ -434,7 +434,7 @@ describe('related work helpers', () => {
         gamePrefix: '',
         limit: 5,
       }).map((item) => (item.kind === 'decision' ? item.id : item.kind));
-    expect(ids(['game:dusk', 'role:visual'])).toEqual(['ui-kit']);
+    expect(ids(['game:dusk', 'area:look'])).toEqual(['ui-kit']);
     expect(ids(['game:dusk', 'role:audio'])).toEqual([]);
   });
 

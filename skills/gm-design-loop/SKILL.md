@@ -94,7 +94,7 @@ Kevin 2026-12-05: "prototype is still often far uglier than mocks" (Blobs versus
 - A game screen (HUD, menu, select, results) is built from its code source: `source` in `games/<slug>/review/decisions.json`
   or the `Design:` line's `games/<slug>/design/<screen>/`. Copy it component by component (`data-part` boxes, borders, radii,
   glows, colours, type); sizes and positions come from the artboard, never from the game's own layout maths.
-- No source for the screen? Don't improvise one: say so in the workpad and hand back for the Executor's design pass (`role:design`).
+- No source for the screen? Don't improvise one: say so in the workpad and hand back for the Executor's design pass.
 - Every round's first media is one sheet at 390x844: approved mock (if any) | design render | live WebKit capture of the
   published build, scored live vs design by `gm design parity --game <slug> --screen <id> --build <id>`. Fix every visible
   difference before the round; a round without the sheet is incomplete. Every board port also passes the full-screen

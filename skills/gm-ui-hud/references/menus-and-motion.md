@@ -19,6 +19,18 @@ approved kit and the picked mock decide the look; these are defaults when nothin
   angle in equal sectors once the stick passes a magnitude threshold (start at 0.5, a tunable), keeps the last sector when the stick
   recentres, and confirms on release. Cap a wheel at 8 slots.
 
+## Layout that survives another screen and another language
+
+- Pin each part to the corner or edge it belongs to and set its origin to the same corner. Numbers from the middle break on
+  the first other ratio.
+- Resize moves things, never rebuilds them: focus, scroll position and typed text stay.
+- Keep texts in one table, apart from the layout. The box fits the text, not the text the box: German is about 30 % longer
+  than English. No button with a fixed width.
+- Never build a sentence from pieces ("You have " + n + " lives"): the order and the plural differ. Format numbers and dates with `Intl`.
+- Where the language runs from right to left, mirror the layout, but not clocks, media buttons or the game's picture.
+- Test with every text 40 % longer and `textScale` at its highest: nothing cut, nothing overlapping.
+- A marker over something in the world is held at the screen's edge with an arrow when that thing leaves the picture.
+
 ## Host Back
 
 Open each menu with `createMenu` and it gets the host Back by itself. Pass `rootScreen: true` on the title and on a
@@ -59,6 +71,14 @@ Keep the subject in the centre 70%, leave room for the centred shell logo and ke
 For asynchronous startup, set `runtime.hooks.ready = false` before work and `true` only after the first frame renders.
 Run `gm check`.
 
+Measure three moments, each from the tap on Play: something visible answers, the first control works, play can begin.
+A single "loaded" time hides which one is slow.
+
+- A load is stuck when nothing useful has arrived for a while, not when it has taken long. Every finished file starts that
+  timer again.
+- After "try again", ignore what the first attempt still delivers. Number the attempts and compare.
+- After a retry or a restart there is one scene, one loop and one set of input handlers. Count them in a test.
+
 ## Placeholder to live
 
 A poster, loading image or placeholder hands over to the live view with no cut, dim or freeze: render the live view
@@ -69,3 +89,10 @@ opaque underneath, fade only the top layer, match the framing exactly, and start
 
 Controller prompts are icons, never letters (gm-input). Button labels are one or two words; icon-only buttons keep
 their words in `aria-label`. No tagline under the title, no helper sentence under a button.
+
+## Sources
+
+- Layout and languages: ideas from `game-ui-ux` in gamedev-skills/awesome-gamedev-agent-skills@184b72be (Apache-2.0,
+  Copyright 2026 Abhishek Barali; licence and list of changes in `vendor/gamedev/`).
+- Loading: ideas from `loading` in ndragun92/gamedev-craft@3657dd66 (MIT, Copyright (c) 2026 Nemanja Dragun;
+  [licence](../../gm-core/references/licenses/gamedev-craft.txt)).

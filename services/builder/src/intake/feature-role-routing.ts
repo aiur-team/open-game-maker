@@ -1,7 +1,9 @@
 import {
   ALIASES_PATH,
   CAPABILITIES_PATH,
+  currentLabels,
   parseCapabilities,
+  parseLabelAliases,
   parseRoles,
   parseSkillAliases,
   ROLES_PATH,
@@ -11,18 +13,19 @@ import {
   type SkillPack,
 } from '@ogm/game-repo-template';
 
-const UI_ROLES = ['role:ui', 'role:design'];
-
 export function createFeatureRoleRouter(pack: SkillPack) {
   const capabilityFile = pack.files.find(({ path }) => path === CAPABILITIES_PATH);
   const rolesFile = pack.files.find(({ path }) => path === ROLES_PATH);
   const capabilities = capabilityFile ? parseCapabilities(capabilityFile.content) : [];
   const aliasFile = pack.files.find(({ path }) => path === ALIASES_PATH);
   const aliases = aliasFile ? parseSkillAliases(aliasFile.content) : {};
+  const oldLabels = aliasFile ? parseLabelAliases(aliasFile.content) : {};
   const roles = rolesFile ? parseRoles(rolesFile.content, aliases) : [];
   const config = skillsConfig(roles, [{ slug: 'feature' }], aliases);
   // A creator's feature is work on a game; its words ("the script", "a chat line") never make it OGM's own software.
-  const gameRoles = new Set(roles.filter(({ area }) => area !== 'area:software').map(({ label }) => label));
+  const gameLabels = new Set(
+    roles.filter(({ area }) => area !== 'area:software').flatMap(({ label, area }) => [label, area]),
+  );
   const skillsByRole = new Map(roles.map(({ label, skills }) => [label, skills]));
   const gameSkills = config.by_label['game:feature']!;
   const phaseSkills = Object.entries(config.by_label)
@@ -49,13 +52,18 @@ export function createFeatureRoleRouter(pack: SkillPack) {
     skills: readonly string[],
     includeGameSkills = false,
   ): string[] => {
-    const explicit = [...new Set(skills.filter((label) => skillsByRole.has(label)))];
-    const candidates = explicit.length
-      ? explicit
-      : routeLabels(routeAsk([title, ...criteria].join('\n'), capabilities)).filter((label) => gameRoles.has(label));
+    const named = currentLabels(skills, oldLabels).filter(
+      (label) => /^(?:role|area):/.test(label) && config.by_label[label],
+    );
+    const labels = named.length
+      ? named
+      : routeLabels(routeAsk([title, ...criteria].join('\n'), capabilities)).filter((label) => gameLabels.has(label));
+    const candidates = labels.filter((label) => skillsByRole.has(label));
+    // Words or a hint too broad for a role still name the area, where the implementer picks.
+    if (!candidates.length) return labels.filter((label) => label.startsWith('area:')).slice(0, 1);
     const ranked = [
-      ...UI_ROLES.filter((label) => candidates.includes(label)),
-      ...candidates.filter((label) => !UI_ROLES.includes(label)),
+      ...candidates.filter((label) => label === 'role:ui'),
+      ...candidates.filter((label) => label !== 'role:ui'),
     ];
     const selected: string[] = [];
     // Standard fleet daemons do not map the game label to skills.
