@@ -1,8 +1,8 @@
 # Slow-phone download check
 
 A slow first visit costs players before they see the game. The clock check (`ogm-qa-phone-performance`) varies with the
-load on the machine and does not say which files cost the time. This check asks two questions that do not vary: which
-kinds of file does the title wait for, and how many bytes arrive before it?
+load on the machine and does not say which files cost the time. `gm qa slow-phone` asks two questions that do not
+vary: which kinds of file does the title wait for, and how many bytes arrive before it?
 
 ## Command
 

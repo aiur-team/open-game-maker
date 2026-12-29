@@ -191,8 +191,8 @@ The child bodies, epics and lanes, labels, plan check and placement in the queue
 ## Deep-dive every ticket before implementation (always, unasked)
 
 Once the high-level plan and the proposed Build Order exist, do not dispatch implementation yet. Run the deep dives
-from [the spike](../../gm-research/references/spike.md) (steps 3–5: one research agent per ticket, brainstorm → plan, woven specs,
-tickets rewritten for a weaker implementer). Game specifics on top of it:
+from [the spike](../../gm-research/references/spike.md) (steps 3–5: one research agent per ticket, brainstorm → plan,
+woven specs, tickets rewritten for a weaker implementer). Game specifics on top of it:
 
 - Research tickets carry `kind:research`, the game's feature, epic, `game:<slug>`, `area:*` and `role:*` labels, and
   block their implementation tickets; library and asset tickets are already research and get no extra spike.

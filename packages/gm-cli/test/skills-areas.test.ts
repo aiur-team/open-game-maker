@@ -201,7 +201,7 @@ describe('one wording', () => {
     'AGENTS.md',
     'skills/gm-core/SKILL.md',
     'skills/gm-core/references/roles.md',
-    'skills/gm-new-game/references/planning.md',
+    'skills/gm-build-order/references/filing.md',
     'skills/gm-build-order/SKILL.md',
     'skills/gm-research/SKILL.md',
     'apps/site/content/docs/agent/skills.md',

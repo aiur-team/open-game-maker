@@ -6,6 +6,8 @@ import { expect, it } from 'vitest';
 import { gm, tempDir } from './helpers.js';
 
 const FILES = {
+  'gm-core/references/roles.md': '| `role:qa` | playtests | gm-qa |\n',
+  'gm-core/references/capabilities.json': '{"v":1,"kinds":[]}',
   'gm-qa/SKILL.md': '---\nname: gm-qa\ndescription: play a build\n---\n# QA\n',
   'gm-qa/references/one-input.md':
     '# One input alone\n\n## Keyboard, then touch\n\nzebra\n\n```sh\n# walrus comment\n```\n',
