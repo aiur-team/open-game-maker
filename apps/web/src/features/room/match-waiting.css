@@ -14,7 +14,7 @@
   translate: -50% 0;
   background: color-mix(in srgb, var(--night) 78%, transparent);
   color: var(--cream);
-  font-size: 14px;
+  font-size: calc(14px * var(--ogm-text-scale, 1));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
