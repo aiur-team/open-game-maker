@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: 0x0funky/agent-sprite-forge@5324342fdfab72430f4e9604f3fe427009f8596d skills/generate2dmedia/SKILL.md
-modified: true
+metadata:
+  source: 0x0funky/agent-sprite-forge@5324342fdfab72430f4e9604f3fe427009f8596d skills/generate2dmedia/SKILL.md
+  modified: "true"
 name: generate2dmedia
 description: The art-route layer of the Forge skills. route_media.py generates images and image-to-video clips through configured paid APIs or the user's signed-in Codex or Grok CLI; an explicit image-only --route broker sends an image to the host mock broker and never participates in automatic routing. It prints one JSON line with the route, artifact, sha256 and reported cost; with no route it answers no-route (codeart2d is then the last resort). Also the capability check (forge_doctor), API key configuration, the spend ledger, resume and Codex image adoption. Use when a Forge skill sends a generation here, for the capability check, or when the user asks about keys, routes or spend. Not for planning, processing or QA of sprites, video frames or maps (generate2dsprite, video2dsprite, generate2dmap) or for code-drawn art (codeart2d).
 ---

@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: CloudAI-X/threejs-skills@0e181866f095b5f06d005133876e926515390d95 skills/threejs-geometry/SKILL.md
-modified: false
+metadata:
+  source: CloudAI-X/threejs-skills@0e181866f095b5f06d005133876e926515390d95 skills/threejs-geometry/SKILL.md
+  modified: "false"
 name: threejs-geometry
 description: "Creating and shaping three.js geometry: built-in shapes, 3D text, vertex buffers and attributes, merging, instancing, batching, point clouds and lines, on WebGL or with WebGPU and TSL. Use when building 3D shapes or text, custom vertex data, custom meshes, instanced meshes, or point clouds."
 ---

@@ -1,9 +1,10 @@
 ---
 name: anymachine
 description: Build a custom Blender rig, moving machine or static prop from references when no pack part fits; check and export GLB.
-source: apekshik/anymachine@d5e8889eef0b33e0bbe62ddca6f713f94b154b68 PIPELINE.md
 license: MIT
-modified: true
+metadata:
+  source: apekshik/anymachine@d5e8889eef0b33e0bbe62ddca6f713f94b154b68 PIPELINE.md
+  modified: "true"
 ---
 
 # AnyMachine

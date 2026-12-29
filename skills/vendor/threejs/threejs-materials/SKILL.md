@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: CloudAI-X/threejs-skills@0e181866f095b5f06d005133876e926515390d95 skills/threejs-materials/SKILL.md
-modified: false
+metadata:
+  source: CloudAI-X/threejs-skills@0e181866f095b5f06d005133876e926515390d95 skills/threejs-materials/SKILL.md
+  modified: "false"
 name: threejs-materials
 description: "Choosing and configuring three.js materials - unlit, diffuse, specular, PBR, toon, point and line materials - shared properties like blending and stencil, environment response, and the WebGPU node-material and TSL equivalents. Use when styling meshes or tuning material behavior."
 ---

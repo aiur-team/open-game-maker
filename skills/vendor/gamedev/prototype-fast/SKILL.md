@@ -1,7 +1,8 @@
 ---
 license: Apache-2.0
-source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/workflows/prototype-fast/SKILL.md
-modified: true
+metadata:
+  source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/workflows/prototype-fast/SKILL.md
+  modified: "true"
 name: prototype-fast
 description: >
   Build a playable prototype in about an hour to answer one question — is it fun? — with

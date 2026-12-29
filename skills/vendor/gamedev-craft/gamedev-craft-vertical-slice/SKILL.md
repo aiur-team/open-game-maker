@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-vertical-slice/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-vertical-slice/SKILL.md
+  modified: "false"
 name: gamedev-craft-vertical-slice
 description: "Scope a playable game prototype, refine the first session, or design a return loop after the ending. Use when deciding what to build first or cut from a demo."
 ---

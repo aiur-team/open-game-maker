@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: its-everdred/skills@03373dd465b7729483ff54cac8ddfde0b6ec28ba research-spike/SKILL.md
-modified: false
+metadata:
+  source: its-everdred/skills@03373dd465b7729483ff54cac8ddfde0b6ec28ba research-spike/SKILL.md
+  modified: "false"
 name: research-spike
 description: Use for '/research-spike', "spike this", "research every ticket", or before implementing any multi-ticket project. Runs the compound-engineering brainstorm → plan loop to settle scope with the user (asking clarifications one at a time), hands the plan to a build-order skill to produce tickets, then runs a full brainstorm → plan deep dive on every ticket in parallel research agents and weaves the results into specs that weaker implementation agents can follow. Domain-free; other skills (such as a game or product planner) call it for their domain.
 ---

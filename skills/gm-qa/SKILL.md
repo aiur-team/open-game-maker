@@ -1,6 +1,6 @@
 ---
 name: gm-qa
-description: Use to QA a game build like a player before calling it done, after a publish, or when a creator says something "doesn't work on my phone" or "online is broken": boot it on phone and desktop, play journeys with real input, play every mode with the seeded bot, play a room across devices, open the published game from the owner's tile on iPhone WebKit, look, and report pass or fail per step.
+description: Use to QA a game build like a player before calling it done, after a publish, or when a creator says something "doesn't work on my phone" or "online is broken". Boot it on phone and desktop, play journeys with real input, play every mode with the seeded bot, play a room across devices, open the published game from the owner's tile on iPhone WebKit, look, and report pass or fail per step.
 ---
 
 # QA a hosted build
