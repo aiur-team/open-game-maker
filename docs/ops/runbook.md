@@ -1476,8 +1476,11 @@ before considering a return to main-branch serving, since the branch can point t
 ## Check every game plays on prod
 
 `ops/bin/ogm-qa-game-health --repo <checkout>` checks each released game through the real signed-in games list,
-tile, published build, manifest tap path, one input and pause menu. It runs the owner, player, maker and admin sessions
-in WebKit with an iPhone profile and Chromium with an Android profile. The iPhone profile uses emulated DPR 1;
+tile, published build, manifest tap path, one input and pause menu. It runs the player, maker and admin sessions
+in WebKit with an iPhone profile and Chromium with an Android profile. A private game is opened only with the accounts
+that may see it: the admin, and the player or maker if they were given access or the game is in `OGM_MEMBER_GAMES`.
+A run over all games leaves out test games and private games that never had a build (#3749); a test game can still be
+checked by name. The iPhone profile uses emulated DPR 1;
 matrix output and the saved report identify the emulated DPR. Check native-DPR rendering on a physical iPhone separately.
 The checker uses live launch and artifact requests and verifies each session's identity and relationship to the game
 before play. A missing path, wrong or expired session, bridge error, Try again, game asset 403/404 or browser error
@@ -1486,7 +1489,8 @@ The player leg then opens the game a second time through its link (`/g/<id>`), a
 page that opens before the running game closes. `Try again` there is a game failure, also when the API refused the
 request (401 or 403); a 429 or a 5xx leaves the check incomplete, as on the way through the list. A link whose game
 never starts is a failure only on a healthy host: the frame controls, and the game frame's own rate, are read again
-first, and a starved host is inconclusive (exit 75). An unprovisioned maker or admin session is reported as a skipped leg. Session setup errors,
+first, and a starved host is inconclusive (exit 75). An unprovisioned maker or admin session is reported as a skipped leg,
+except the admin's for a private game that no other account may see: nothing would open it. That, session setup errors,
 capture-slot timeouts and browser deadline timeouts report an incomplete check (exit 2). A game that starts directly
 in play declares `"playArea": { "tap": "" }`. An absent tap path is a failure.
 Blank-page and rendered-page frame controls check the host before each leg and again after a first-frame or tap
@@ -1524,8 +1528,9 @@ records the role actually used for each leg. A shared `qa-health-owner.env` take
 owner files. Install the hourly timer with
 `ops/bin/ogm-host-setup.sh`. Deploy runs the matrix; game-publish queues it. Failures append P0 lines to the
 configured Executor attention file and retain a still, console and network log in a unique run directory under
-`assets-local/review/app/game-health/`. A missing player session leaves the check incomplete; missing maker and admin sessions are
-reported as skipped until an operator provisions them.
+`assets-local/review/app/game-health/`. A missing player session leaves the check incomplete, and so does a missing admin
+session when there is a private game that only the admin may see; otherwise missing maker and admin sessions are reported as skipped until an
+operator provisions them.
 Set `OGM_QA_ATTENTION` in `qa-hook.env` to the writable Executor attention file, or configure the remembered
 `attention-path` under the QA state directory. Without a writable destination, requests stay pending and cannot
 alert the Executor.
