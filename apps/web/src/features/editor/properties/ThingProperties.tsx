@@ -33,6 +33,8 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
   const fixed = disabled || locked;
   const oneOrAll = useOneOrAll(things, thing);
   const { isAll, among = [thing] } = oneOrAll;
+  /* Other rows for the other choice, so a value that still rests is saved for the things it was made for. */
+  const whom = isAll ? 'all' : 'one';
   const entity = things.map ? undefined : editor.session.doc.entities[id];
   return (
     <div className="set" onKeyDown={keepInputKeys}>
@@ -63,6 +65,7 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
         ) : null}
         {chip?.size ? (
           <SliderRow
+            key={`size ${whom}`}
             {...{ things, thing, disabled: fixed }}
             among={among.filter(({ thing }) => !thing.locked)}
             read={({ thing }) => thing.size ?? 1}
@@ -72,9 +75,9 @@ export function ThingProperties({ things, thing }: { things: CanvasThings; thing
           />
         ) : null}
       </div>
-      <Fields things={things} thing={thing} among={among} disabled={disabled} />
-      {entity ? <Settings entity={entity} ids={idsOf(among)} disabled={disabled} /> : null}
-      <Tags things={things} thing={thing} among={among} disabled={disabled} />
+      <Fields key={`fields ${whom}`} things={things} thing={thing} among={among} disabled={disabled} />
+      {entity ? <Settings key={`settings ${whom}`} entity={entity} ids={idsOf(among)} disabled={disabled} /> : null}
+      <Tags key={`tags ${whom}`} things={things} thing={thing} among={among} disabled={disabled} />
       {isAll ? null : (
         <>
           <ButtonRow>

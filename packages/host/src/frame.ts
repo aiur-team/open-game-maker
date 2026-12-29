@@ -75,6 +75,7 @@ export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]:
   inputMapping?: Partial<RigInputMapping>;
   inputProfile?: InputProfile;
   onSystemButton?: (button: GamepadSystemButton, input: GamepadSystemInput) => void;
+  appHasPad?: () => boolean;
   role: () => Role;
   onReady?: (
     manifest: GameManifest,
@@ -472,6 +473,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   let activeProfile = options.inputProfile ?? profileFor('');
   let pointerPad = 0;
   const gamepads = new GamepadPoller({
+    appHasPad: options.appHasPad,
     onActivity: (at, fresh) => overlay.noteGamepadInput(at, fresh),
     onSystemButton: frameSystemButton(options, overlay, () => pointerPad),
     onConnection: (pads) => {
@@ -590,9 +592,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     inputProfile: () => activeProfile,
     overlay,
     viewport,
-    send: (type, payload) => {
-      sendTracked(type, payload);
-    },
+    send: (type, payload) => void sendTracked(type, payload),
     sendTracked,
     request: bridge.request.bind(bridge) as GameFrame['request'],
     captureStill: bridge.captureStill.bind(bridge),

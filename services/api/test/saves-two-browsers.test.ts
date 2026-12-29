@@ -10,6 +10,7 @@ vi.mock('../../../apps/web/src/features/editor/api.js', async (importOriginal) =
 }));
 
 import { PlayerSaves, SAVE_CONFLICT } from '../../../apps/web/src/routes/game/player-saves.js';
+import { SAVE_ELSEWHERE } from '../../../apps/web/src/routes/game/save-lease.js';
 import { saveOptions } from '../../../apps/web/src/routes/game/startup-save.js';
 import { browserFetch, ids, setup } from './saves-web-client.fixture.js';
 
@@ -99,6 +100,54 @@ it('saves on in the second browser by itself when it was opened last', async () 
   await autosave(b, reloaded.saves, 4);
   await reachesCloud(4);
 });
+
+/** The player comes back to a page that was left open. */
+const comeBack = (to: Browser) => to.window.dispatchEvent(new Event('focus'));
+const refusals = () => pushToast.mock.calls.filter(([text]) => text === SAVE_ELSEWHERE).length;
+
+it.each(['opened last', 'left open'] as const)(
+  'says once per stretch that saves stay here, and the newer play on the browser %s is not overwritten (#4022)',
+  async (newer) => {
+    const [a, b] = [newBrowser(devices.a), newBrowser(devices.b)];
+    const first = await visit(a);
+    await autosave(a, first.saves, 1);
+    await reachesCloud(1);
+    const second = await visit(b);
+    for (const coins of [2, 3]) await autosave(a, first.saves, coins);
+    await vi.waitFor(() => expect(refusals()).toBe(1));
+    expect(await cloud()).toBe(1);
+
+    // Back on the first browser its waiting save goes up; then the player opens the second one again.
+    comeBack(a);
+    await reachesCloud(3);
+    second.saves.dispose();
+    const again = await visit(b);
+    expect(again.coins).toBe(3);
+    for (const coins of [4, 5]) await autosave(a, first.saves, coins);
+    await vi.waitFor(() => expect(refusals()).toBe(2));
+    expect(await cloud()).toBe(3);
+
+    // One browser's play reaches the cloud first; the other's older start must not replace it, and stays on its device.
+    const [winner, loser] =
+      newer === 'opened last'
+        ? [
+            { on: b, saves: again.saves, coins: 10 },
+            { on: a, saves: first.saves, coins: 5 },
+          ]
+        : [
+            { on: a, saves: first.saves, coins: 5 },
+            { on: b, saves: again.saves, coins: 10 },
+          ];
+    if (newer === 'left open') comeBack(a);
+    else await autosave(b, again.saves, 10);
+    await reachesCloud(winner.coins);
+    if (newer === 'left open') await autosave(b, again.saves, 10);
+    comeBack(loser.on);
+    await vi.waitFor(async () => expect((await loser.saves.local('auto'))?.state).toBe('conflict'));
+    expect((await loser.saves.local('auto'))?.save.data).toEqual({ coins: loser.coins });
+    expect(await cloud()).toBe(winner.coins);
+  },
+);
 
 /** The player goes back to the first browser while the second one's game runs on, then reloads the second. */
 async function diverge() {

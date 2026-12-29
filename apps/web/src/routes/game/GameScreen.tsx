@@ -110,6 +110,7 @@ import { LoadingLayer } from './LoadingLayer';
 import { useFreshLoadingArt } from './fresh-loading-art';
 import { gameUncreated, NoEditorStage, untilFirstBuild } from './no-editor';
 import { useAccessChecks } from './access-checks';
+import { useAskAgain } from './ask-again';
 import { useEntryHold } from './entry-hold';
 import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorkspace';
 import { useEditConversation } from './useEditConversation';
@@ -143,7 +144,7 @@ import { getRunningReleaseId } from './published-release';
 import { useReadyBuild } from './use-ready-build';
 import { UpdateIndicator } from './UpdateIndicator';
 import { PublishDialog } from './releases/PublishDialog';
-import { GameExtras, gameExtraElements, frameRoomFacts, type GameExtraProps } from './extras';
+import { GameExtras, gameExtraElements, frameRoomFacts, playsOn, type GameExtraProps } from './extras';
 import './game.css';
 import './game-prototype.css';
 import { useCreatorCapability } from '../../lib/api/capability';
@@ -480,23 +481,20 @@ export function GameScreen({
   const otherBuild = differentBuild || pinnedSnapshot;
   const linkedDesign = useQuery({
     queryKey: ['build-design', gameId, linkedBuild, launchScope, ...(snapshotId ? [snapshotId] : [])],
-    queryFn: async () => {
-      if (!pinnedSnapshot) return getBuildDesign(gameId, linkedBuild!);
-      try {
-        return await getBuildDesign(gameId, linkedBuild, snapshotId);
-      } catch (error) {
-        // Retain a denial in the query cache so a later network error cannot revive stale access.
-        if (snapshotAccessDenied(error)) return null;
-        throw error;
-      }
-    },
+    queryFn: () =>
+      (pinnedSnapshot ? getBuildDesign(gameId, linkedBuild, snapshotId) : getBuildDesign(gameId, linkedBuild!)).catch(
+        (error: unknown) => {
+          // Retain a denial in the query cache so a later network error cannot revive stale access.
+          if (snapshotAccessDenied(error)) return null;
+          throw error;
+        },
+      ),
     enabled: gameId !== '' && otherBuild && !invalidSnapshotLink && (!pinnedSnapshot || designAccessReady),
     retry: false,
   });
-  // A transient refetch failure keeps the existing snapshot design and isolated progress.
+  // A read again without an answer, as from a restarting server, keeps the running build (#3815).
   const linkedDesignUnavailable =
-    otherBuild &&
-    (linkedDesign.data === null || (linkedDesign.isError && (!pinnedSnapshot || linkedDesign.data === undefined)));
+    otherBuild && (linkedDesign.data === null || (linkedDesign.isError && linkedDesign.data === undefined));
   const linkedSnapshot = otherBuild && !pageAlone ? (linkedDesign.data ?? undefined) : undefined;
   const frameSnapshot = pageAlone ? undefined : pinnedSnapshot ? linkedSnapshot : activeSnapshot;
   /* The build the frame runs: saves, away state, extras and thumbnails belong to it, not to the branch head. */
@@ -998,7 +996,7 @@ export function GameScreen({
   /* The running game knows best; until it has loaded, the API says what its build declares. */
   const lobby = roomLobby(roomId, location.state, frameState.manifest ?? game.data);
   const { roomHeld, leaving, requestRoomPause, resumePlay, vote } = useRoomResume({
-    pause: { menuOpen: menuOpen || globalOpen, mode, lobby },
+    pause: { menuOpen: menuOpen || globalOpen, mode, lobby, playsOn: playsOn(frameState.manifest) },
     roomId,
     room,
     awayHold,
@@ -1169,10 +1167,10 @@ export function GameScreen({
             },
             canHandleGamepadStart: () => modeRef.current === 'play',
             isHostMenuOpen: () => editMenuOpenRef.current,
-            onPauseRequest: () => {
+            onPauseRequest: (page) => {
               if (editMenuOpenRef.current || roomPausedRef.current) return;
               editMenuOpenRef.current = true;
-              setMenuOpen(true);
+              setMenuOpen(true, page);
             },
             allowGamepadBack: () => !editMenuOpenRef.current && !roomPausedRef.current,
             onRootRequest: () => void returnToRootRef.current(),
@@ -1708,10 +1706,7 @@ export function GameScreen({
     return captures;
   }, []);
   const capturePlayBugStills = useCallback(() => captureBugStills(true), [captureBugStills]);
-  const captureLook = useCallback(
-    async (fresh?: boolean) => (await frameRef.current?.captureStill(0, undefined, fresh))?.image,
-    [],
-  );
+  const captureLook = useCallback(async () => (await frameRef.current?.captureStill(0))?.image, []);
   const captureBugReplay = useCallback(
     async (): Promise<BugReplay | undefined> => frameRef.current?.captureReplay?.(),
     [],
@@ -1999,12 +1994,14 @@ export function GameScreen({
   }, [sceneSelection, sceneFrame]);
   /** The lighting panel edits the running game, so it hides while the map covers it. */
   const [mapOpen, setMapOpen] = useState(false);
-  const playFailed =
+  const playFailed = useAskAgain(
     (accessFailed ||
       (frameState.bridgeState === 'error' && !autoRetrying) ||
       designLoadFailed ||
       linkedDesignUnavailable) &&
-    !(mode === 'edit' && mapOpen);
+      !(mode === 'edit' && mapOpen),
+    [account, me, game, design, linkedDesign, snapshotAccess],
+  );
   useEntryHold({
     holdingList,
     onEntryReady,

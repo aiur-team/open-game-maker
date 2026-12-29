@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { arenaGame, middle, openArena } from './support/editor-arena';
+import { arenaGame, middle, mode, openArena } from './support/editor-arena';
+import { expectForFinger, expectPlayControlsFree, PHONE } from './support/editor-finger';
 
 /* Issue 4455: the Look panel over a running SDK game whose scene has a light (prototypes/ui/editor-look). */
 
@@ -167,6 +168,29 @@ test('every part of the light has its rows, and a weather is only a preview', as
     .toEqual(['clear', 'partly-cloudy', 'rain']);
   expect((await arenaGame(page)).weather).toBe('rain');
   await testInfo.attach('Weather', { body: await page.screenshot(), contentType: 'image/png' });
+});
+
+test('a finger works the light on a phone, and play has its buttons free', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a touch screen');
+  await page.setViewportSize(PHONE);
+  const jump = { action: 'jump', icon: 'jump', label: 'Jump', behavior: 'tap', slot: 'bottom' };
+  const gameplay = { layout: 'stick', stick: 'move', buttonLayout: 'diamond', buttons: [jump] };
+  const inputs = { actions: { move: 'stick', jump: 'button' }, controls: { gameplay } };
+  await openArena(page, { ...manifest, inputs }, { light: forest });
+  await expectForFinger(button(page, 'Golden hour'), button(page, 'Keep this look'));
+  await button(page, 'Golden hour').tap();
+  await expect.poll(() => warmth(page)).toBe(0.5);
+  await expectForFinger(button(page, 'Saved and now, side by side'));
+  for (const name of ['Sun shafts', 'Clouds', 'Weather', 'Light', 'Focus', 'Particles'])
+    await expectForFinger(tab(page, name));
+  await tab(page, 'Weather').tap();
+  const rain = page.getByRole('group', { name: 'Shafts in' }).getByRole('button', { name: 'Rain' });
+  await rain.scrollIntoViewIfNeeded();
+  await expectForFinger(rain);
+
+  await mode(page, 'Play').tap();
+  await expect(page.locator('.light-tabs')).toHaveCount(0);
+  await expectPlayControlsFree(page);
 });
 
 test('a game without such a light has only its own look settings', async ({ page }, testInfo) => {

@@ -14,6 +14,7 @@ type Options = {
   buildId?: string;
   authorityMode?: AuthorityMode;
   minPlayers?: number;
+  pauseOnDisconnect?: boolean;
   roomId?: string;
   activate(room: CreatedRoom, signal: AbortSignal): Promise<void>;
   leave(): Promise<void>;
@@ -22,12 +23,20 @@ type Options = {
   open?(path: string): void;
 };
 
-/** What a frame's manifest says about its room: who is in charge of the match, and how many players it needs. */
+/** The match goes on while a player is in the menu, away or gone. */
+export const playsOn = (game: { net?: { whenPlayerAway?: string } } | undefined): boolean =>
+  game?.net?.whenPlayerAway === 'play-on';
+
+/** What a frame's manifest says about its room: who is in charge, how many players it needs, and whether they wait. */
 export function frameRoomFacts(
-  manifest: { net?: { authority?: AuthorityMode }; minPlayers?: number } | undefined,
+  manifest: { net?: { authority?: AuthorityMode; whenPlayerAway?: string }; minPlayers?: number } | undefined,
   authority?: AuthorityMode,
 ) {
-  return { authorityMode: manifest?.net?.authority ?? authority, minPlayers: manifest?.minPlayers };
+  return {
+    authorityMode: manifest?.net?.authority ?? authority,
+    minPlayers: manifest?.minPlayers,
+    ...(playsOn(manifest) ? { pauseOnDisconnect: false } : {}),
+  };
 }
 
 /** Game requests use the same authenticated, invitation-only endpoints as the host UI. */
@@ -65,6 +74,7 @@ export async function handleGameRoomRequest(envelope: Envelope<string, unknown>,
           buildId: options.buildId,
           maxPlayers: request.payload.maxPlayers,
           minPlayers: options.minPlayers,
+          ...(options.pauseOnDisconnect === undefined ? {} : { pauseOnDisconnect: options.pauseOnDisconnect }),
           protocol: PROTOCOL_VERSION,
           requireMatch: true,
           initialPhase: 'playing',

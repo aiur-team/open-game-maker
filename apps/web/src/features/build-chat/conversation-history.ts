@@ -41,6 +41,9 @@ export function keepConversationInHistory(router: AppRouter): AppRouter {
     rewritten = false;
   };
   const later = () => void setTimeout(settle);
+  /* Back may come as soon as the window shows, so its entry is there first. Closing waits: a navigation closes the
+     window and then takes over its entry. */
+  const changed = () => (shown() ? settle() : later());
 
   // The page under the window takes its entry's place, so that Back never has to be pressed twice.
   const navigate = router.navigate;
@@ -56,7 +59,7 @@ export function keepConversationInHistory(router: AppRouter): AppRouter {
 
   adopt();
   window.addEventListener('popstate', adopt);
-  const unsubscribe = [useConversation.subscribe(later), router.subscribe(later)];
+  const unsubscribe = [useConversation.subscribe(changed), router.subscribe(later)];
   const dispose = router.dispose.bind(router);
   router.dispose = () => {
     window.removeEventListener('popstate', adopt);

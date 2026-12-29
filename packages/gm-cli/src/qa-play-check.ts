@@ -1,8 +1,7 @@
-import sharp from 'sharp';
-
 import { nudged } from './qa-play-blend.js';
 import { judgeScreens, type ScreenResult } from './qa-play-screens.js';
 import type { StateInputChange } from './qa-play-state.js';
+import { THUMB, thumbnail } from './qa-play-thumbnail.js';
 
 /** The fields of a hosted build's `manifest.json` the play check reads. */
 export type PlayManifest = {
@@ -57,6 +56,8 @@ export type PlayObservation = {
   idleTravel?: number;
   /** The whole picture kept changing through the input's shots but not the idle ones: a camera following the player. */
   scrolled?: boolean;
+  /** Full-screen flashes: the idle and input changes are most shots' least change from any idle shot (#4400). */
+  flashing?: boolean;
   /** The frame was still changing by `SETTLED_CHANGE` or more when the input was tried: no movement verdict. */
   unsettled?: boolean;
   /** The game's own state across the input, against its idle samples (#2143); null when the game reports none. */
@@ -297,10 +298,11 @@ export function judgePlay(
       ? `; state ${state.novel.length ? state.novel.slice(0, 3).join(', ') : 'no new field'} over ${state.inputTicks} ticks, idle ${state.idleTicks}`
       : '';
     const restless = observation.restless ? ', never still' : '';
-    const travel = observation.inputTravel ? `, patch moved ${observation.inputTravel.toFixed(1)} cells` : '';
-    const measured = `idle ${share(observation.idleChange)}${peak}${restless}, input ${share(observation.inputChange)}${travel}${stateLine}`;
-    const maxIdleChange = Math.max(observation.idleChange, observation.idlePeak ?? 0);
     const flash = observation.inputChange >= EVERYWHERE && !observation.scrolled;
+    const flashing = observation.flashing && !flash ? ', flashes ignored' : '';
+    const travel = observation.inputTravel ? `, patch moved ${observation.inputTravel.toFixed(1)} cells` : '';
+    const measured = `idle ${share(observation.idleChange)}${peak}${restless}, input ${share(observation.inputChange)}${flashing}${travel}${stateLine}`;
+    const maxIdleChange = Math.max(observation.idleChange, observation.idlePeak ?? 0);
     // A sprite that walks while idle (another character) would travel without the input too.
     const travelled = (observation.inputTravel ?? 0) >= MIN_TRAVEL && (observation.idleTravel ?? 0) < MIN_TRAVEL;
     const smallMoveOverIdle =
@@ -362,35 +364,12 @@ function share(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-const THUMB = 96;
-
 /** A rectangle in fractions (0-1) of the frame. */
 export type FrameRect = { left: number; top: number; width: number; height: number };
 
 /* One thumbnail cell of margin: downscaling smears an excluded overlay into the cells around it. */
 const inside = (rects: readonly FrameRect[], x: number, y: number, pad = 1 / THUMB) =>
   rects.some((r) => x >= r.left - pad && x < r.left + r.width + pad && y >= r.top - pad && y < r.top + r.height + pad);
-
-/** Downscaled RGB pixels of the frame, or of one area of it, so the comparison ignores sub-pixel noise and stays fast. */
-async function thumbnail(png: Buffer, area?: FrameRect): Promise<Buffer> {
-  let image = sharp(png);
-  if (area) {
-    const { width = 1, height = 1 } = await image.metadata();
-    const left = Math.min(width - 1, Math.floor(area.left * width));
-    const top = Math.min(height - 1, Math.floor(area.top * height));
-    image = sharp(
-      await image
-        .extract({
-          left,
-          top,
-          width: Math.max(1, Math.min(width - left, Math.ceil(area.width * width))),
-          height: Math.max(1, Math.min(height - top, Math.ceil(area.height * height))),
-        })
-        .toBuffer(),
-    );
-  }
-  return image.resize(THUMB, THUMB, { fit: 'fill' }).removeAlpha().raw().toBuffer();
-}
 
 function colourDelta(a: Buffer, ai: number, b: Buffer, bi: number): number {
   return Math.abs(a[ai]! - b[bi]!) + Math.abs(a[ai + 1]! - b[bi + 1]!) + Math.abs(a[ai + 2]! - b[bi + 2]!);

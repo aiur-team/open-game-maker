@@ -7,15 +7,22 @@ import { sanitizeForRepo } from './changelog-policy.js';
 import { ReleaseError } from './errors.js';
 import type { Changelog } from './preview.js';
 import { releaseCheck, releaseFailed } from './release-check-store.js';
+import { playerNotes } from './stored-notes.js';
 
 type ReleaseRow = typeof schema.releases.$inferSelect;
 
+type Repo = { repoVisibility: string; githubOwner: string | null; githubRepo: string | null };
+
+/** A stored release as people may read it, with its later notes where it has some. */
+export function storedRelease(deps: AppDeps, row: ReleaseRow, backfilled?: string, game?: Repo): Release {
+  const stored = JSON.parse(backfilled ?? row.changelogJson) as Changelog;
+  return releaseResponse(row, sanitizeForRepo(game, playerNotes(deps, row.snapshotId, stored)));
+}
+
 export function releaseResponse(
   row: ReleaseRow,
-  backfilled?: string,
-  game?: { repoVisibility: string; githubOwner: string | null; githubRepo: string | null } | null,
+  changelog: Changelog = JSON.parse(row.changelogJson) as Changelog,
 ): Release {
-  const changelog = JSON.parse(backfilled ?? row.changelogJson) as Changelog;
   return {
     id: row.id,
     gameId: row.gameId,
@@ -27,7 +34,7 @@ export function releaseResponse(
     kind: row.kind,
     ...(row.restoresReleaseId ? { restoresReleaseId: row.restoresReleaseId } : {}),
     ...(row.predecessorReleaseId ? { predecessorReleaseId: row.predecessorReleaseId } : {}),
-    changelog: game === undefined ? changelog : sanitizeForRepo(game ?? undefined, changelog),
+    changelog,
     publishedBy: row.publishedBy,
     publishedAt: row.publishedAt,
   };
@@ -35,14 +42,14 @@ export function releaseResponse(
 
 export function listReleases(deps: AppDeps, gameId: string): Release[] {
   const backfills = releaseBackfills(deps, gameId);
-  const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get() ?? null;
+  const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
   return deps.db
     .select()
     .from(schema.releases)
     .where(eq(schema.releases.gameId, gameId))
     .orderBy(schema.releases.seq)
     .all()
-    .map((row) => releaseResponse(row, backfills.get(row.id), game));
+    .map((row) => storedRelease(deps, row, backfills.get(row.id), game));
 }
 
 export function published(deps: AppDeps, gameId: string) {
@@ -56,7 +63,7 @@ export function published(deps: AppDeps, gameId: string) {
     .from(schema.releaseChangelogBackfills)
     .where(eq(schema.releaseChangelogBackfills.releaseId, release.id))
     .get();
-  const safe = releaseResponse(release, supplement?.json, game);
+  const safe = storedRelease(deps, release, supplement?.json, game);
   return {
     ...safe,
     changelog: {

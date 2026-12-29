@@ -16,7 +16,10 @@ const CELLS = 8;
  * Did an input change the picture? `idle` is the screen before it, `after` the frames once it was sent. The same cells
  * have to stay outside their idle range in every later frame: a flash the screen makes by itself is gone again in one.
  */
-export function answered(idle: readonly Grid[], after: readonly Grid[]): boolean {
+export const answered = (idle: readonly Grid[], after: readonly Grid[]): boolean => changedCells(idle, after) >= CELLS;
+
+/** How many cells `after` changed for good. */
+export function changedCells(idle: readonly Grid[], after: readonly Grid[]): number {
   if (!idle.length || !after.length) throw new Error('answered needs pictures from before and after the input');
   let cells = 0;
   for (const cell of idle[0]!.keys()) {
@@ -26,7 +29,7 @@ export function answered(idle: readonly Grid[], after: readonly Grid[]): boolean
     const margin = CELL_MARGIN + (high - low) * 0.5;
     if (after.every((grid) => grid[cell]! < low - margin || grid[cell]! > high + margin)) cells += 1;
   }
-  return cells >= CELLS;
+  return cells;
 }
 
 export type ReachInput = { name: string; move: BotMove };

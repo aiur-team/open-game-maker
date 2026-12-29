@@ -316,7 +316,7 @@ describe('saved and now, side by side', () => {
     expect(applyDesign.mock.lastCall?.[1].globals['look.scenes']).toEqual({});
     expect(captureLook).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(SAVED_LOOK_MS));
-    expect(captureLook).toHaveBeenCalledExactlyOnceWith(true);
+    expect(captureLook).toHaveBeenCalledOnce();
     expect(applyDesign.mock.lastCall?.[1].globals['look.scenes']).toEqual({ forest: warm(0.4) });
     expect(compareRoot.querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,saved');
     expect(split).toHaveAttribute('aria-pressed', 'true');

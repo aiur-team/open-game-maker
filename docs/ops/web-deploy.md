@@ -98,10 +98,80 @@ Only after Kevin's go, and with the certificate Active.
 4. Check within about five minutes: `curl -sSI https://weaver.makeopen.games/ogm-build.json` says `server: cloudflare`,
    and the body names the new commit. Sign in with an emailed code, an emailed link and a passkey, open a game, and reload.
    `http://` must redirect to `https://`.
+5. [Walk the app](#walk-the-app-after-a-switch).
 
 To go back, turn the proxy off again. Players are on Netlify's last version within about five minutes. That version keeps
 talking to the API it was built for: if the API moved in the meantime, it shows the old data. So move the app and the
 API on different days, or deploy Netlify once more with the new `OGM_API_PROXY_ORIGIN` before relying on it.
+
+### Walk the app after a switch
+
+`apps/web/tools/walk-app.mjs` opens every screen as one person and lists what goes wrong: a route the server doesn't
+have, a server error, a request without an answer, a missing file of the app, a web page where a file or data belongs, a
+crash. Run it by hand after the app or the API moved, once for each person. It is not for a timer (#2999). It doesn't
+open the screen of one thing, such as a task, a message or an invitation.
+
+**It only reads.** The browser's one way out is a gate inside the script (`read-only-gate.mjs`). The gate sends on GET
+and HEAD, answers everything else itself, and lists it under `kept back`. So a walk as an owner or an admin can't change
+a game, a setting or a save. It also means that the walk doesn't cover what takes a click or a write: chat, voice, New
+Game, saving, and starting a game. Try those by hand; `ogm-railway-deploy check` plays a game.
+
+**Production,** as a visitor and as the QA maker. A session of the home server is not valid there. The second block makes
+one in production's API container, the way `ogm-railway-deploy check` does; that is the one step that writes: the QA
+maker's account and game, if they are missing, and a session for 24 hours.
+
+```bash
+env_dir=~/.config/ogm/env out=~/walk-$(date +%F) game=<slug of a public game>
+value() { sed -n "s/^$2=//p" "$env_dir/$1" | tr -d '"'; }
+app=$(value web.env OGM_PUBLIC_APP_ORIGIN) api=$(value railway.env OGM_RAILWAY_API_ORIGIN)
+mkdir -p -m 700 "$out"
+
+(umask 077; source ops/railway/remote.sh
+api_run 'cd /app/services/api && exec setpriv --reuid=node --regid=node --init-groups node --input-type=module -' \
+  < ops/railway/smoke-seed.mjs | node -e '
+    const { cookie } = JSON.parse(fs.readFileSync(0, "utf8")), at = cookie.indexOf("=");
+    console.log(`OGM_QA_SESSION_COOKIE_NAME=${cookie.slice(0, at)}\nOGM_QA_SESSION_COOKIE=${cookie.slice(at + 1)}`)
+  ' > "$out/maker.env")
+
+node apps/web/tools/walk-app.mjs $app --compare $api --out $out/visitor --game $game
+node apps/web/tools/walk-app.mjs $app --compare $api --out $out/maker --game $game --session $out/maker.env
+```
+
+- **The visitor** ends at sign-in on every screen but the first. Expect `0 went wrong`, `0 differ` and exit code 0.
+- **The maker** gets a `404 not_found` for each request that
+  [only the home server answers](which-server-answers.md#only-the-home-server-answers), so the exit code is 1. Expect
+  `0 differ`, and no other kind of line.
+
+**The home server,** through the private preview, as four people. Everything is served there: expect `0 went wrong`.
+
+| Person | Session file in `~/.config/ogm/env/` | Written by |
+| --- | --- | --- |
+| signed-out visitor | none | |
+| player | `qa-health-player.env` | `ops/bin/ogm-qa-health-sessions` |
+| owner: the QA maker, with a private game of its own | `qa.env` | `ops/bin/ogm-qa-session` |
+| admin | `qa-health-admin.env` | `ops/bin/ogm-qa-health-sessions` |
+
+```bash
+ops/bin/ogm-qa-session && ops/bin/ogm-qa-health-sessions
+app=$(ops/bin/ogm-qa-origin) api=http://127.0.0.1:$(value api.env OGM_PUBLIC_API_PORT) own=$(value qa.env OGM_QA_GAME_ID)
+
+node apps/web/tools/walk-app.mjs $app --compare $api --out $out/home-visitor --game $game
+node apps/web/tools/walk-app.mjs $app --compare $api --out $out/home-player --game $game --session $env_dir/qa-health-player.env
+node apps/web/tools/walk-app.mjs $app --compare $api --out $out/home-owner --game $own --session $env_dir/qa.env
+node apps/web/tools/walk-app.mjs $app --compare $api --out $out/home-admin --game $game --session $env_dir/qa-health-admin.env
+```
+
+Each walk takes about four minutes. The first line names the person: `signed out`, `player`, `creator`, or
+`creator, admin`. In the pictures a game doesn't start and the editor says "Try again", because that takes a POST. On the
+admin screens the test admin gets "Sign in again", because its session doesn't count as a fresh sign-in (#2953). A build
+with public assets only also lacks `/art/music/underground.mp3` and `/art/music/camelot.mp3`; the app plays other songs.
+
+`differ` compares each GET request with the answer at the API's own address. With `0 differ` the app's server passes
+everything on to that API, so a line under a screen comes from the API itself. A request that differs, a missing file of
+the app and a web page instead of data are the app's fault: go back, or fix that first.
+
+What the script prints names no person, host or session, so it can go into a ticket. The folder is different: it holds
+pictures of private screens and the maker's session. Keep it on the host, and delete it when you are done.
 
 ### After the switch has held
 

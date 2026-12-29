@@ -27,6 +27,25 @@ function context(port: number) {
 }
 
 describe('recording a play on the API (#2150)', () => {
+  /* The play passed and is recorded; its round posts with a later play (#4549). */
+  it('takes a recorded play as recorded when its round still waits, and says so', async () => {
+    const review = { state: 'waiting', reason: 'review_hold_unavailable' };
+    const server = createServer((_request, response) => {
+      response.writeHead(201, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ verdict: 'pass', counted: true, review }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const ctx = context((server.address() as AddressInfo).port);
+      expect(await recordPlayCheck(ctx, summary)).toBeUndefined();
+      expect(ctx.err.mock.calls).toEqual([
+        ['play-check: note: the play is recorded; its review round waits (review_hold_unavailable)'],
+      ]);
+    } finally {
+      server.close();
+    }
+  });
+
   /* A held round posts only when the API hears of the pass, so a refusal must reach the caller, not just stderr. */
   it('returns why the API did not record the play or post its round', async () => {
     const server = createServer((_request, response) => {

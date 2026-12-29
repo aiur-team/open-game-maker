@@ -178,7 +178,7 @@ describe('filing a bug from the play menu (#1326)', () => {
     // Admission makes an `edit:` request's summary the conversation's first message.
     expect(request.idempotencyKey).toBe('edit:bug-a1');
     expect(request.plan.scope.included).toEqual([request.plan.summary, 'Log:\ngame g1\nbuild b1']);
-    expect(request.plan.title).toBe('Bug: The goblin froze');
+    expect(request.plan.title).toBe('The goblin froze');
     expect(report).toHaveBeenCalledWith({
       text: 'The goblin froze\n\ngame g1\nbuild b1',
       skipRepair: true,

@@ -1,6 +1,7 @@
 import { chmodSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { NEW_GAME_KINDS } from '@ogm/contracts';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
@@ -16,6 +17,7 @@ import {
   searchCatalogPage,
   searchCatalogue,
   writeCatalogSnapshot,
+  type CatalogKind,
   type CatalogQuery,
 } from '../src/index.js';
 import { isCatalogSnapshotPublished, refreshCatalogSnapshot } from '../src/catalog-snapshot.js';
@@ -337,6 +339,49 @@ it('opens a large visual set from saved counts and samples without reading its o
       JSON.parse(JSON.stringify(expected[i])),
     );
   }
+});
+
+it('answers the lists of New Game from saved counts, though they leave out voices, fonts and maps', async () => {
+  // Every other row was read to leave those out, so after a restart the first list took minutes (#3794).
+  const { root, cards, catalogue, model } = await fixture();
+  const kinds = ['sprite', 'font', 'map', 'music', 'sfx', 'voice'] as const;
+  const usable = { ...model, rights: { ...model.rights, uses: ['in-game'] } };
+  for (const kind of kinds) {
+    catalogue.assets.push({ ...usable, id: `shown-${kind}`, kind, style: 'pixel-art' });
+    for (let i = 0; i < 8; i++)
+      catalogue.assets.push({ ...usable, id: `unread-${kind}-${i}`, kind, style: 'pixel-art', previews: {} });
+  }
+  /* A sound is a sample without a picture of its own, so the ones that are not shown come after enough that are. */
+  for (let i = 0; i < 4; i++) catalogue.assets.push({ ...usable, id: `a-sound-${i}`, kind: 'sfx' });
+  catalogue.assets.push({ ...model, id: 'not-for-games', rights: { ...model.rights, uses: ['style-reference'] } });
+  catalogue.assets.sort((a, b) => (a.id < b.id ? -1 : 1));
+  await writeCatalogSnapshot(root, catalogue, cards, Date.now());
+  const list = (path: string[], wanted: readonly CatalogKind[], mode: 'categories' | 'facets' = 'categories') =>
+    ({ browse: { path, mode }, use: 'in-game', kinds: [...wanted] }) satisfies CatalogQuery;
+  const queries: CatalogQuery[] = [
+    list(['audio'], NEW_GAME_KINDS.sound),
+    list(['audio'], [...NEW_GAME_KINDS.sound].reverse()),
+    list(['audio', 'sfx'], NEW_GAME_KINDS.sound),
+    list(['visual'], NEW_GAME_KINDS.visual),
+    list(['visual'], NEW_GAME_KINDS.visual, 'facets'),
+    list(['visual', 'pixel'], NEW_GAME_KINDS.visual),
+  ];
+  const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  const saved = db.prepare("SELECT value FROM meta WHERE key = 'browserPaths'").get() as { value: string };
+  db.prepare("DELETE FROM meta WHERE key = 'browserPaths'").run();
+  const scanned = openPublishedCatalog(root)!.snapshot;
+  const expected = [];
+  for (const query of queries) expected.push(await scanned.search(query, 48));
+  expect(expected[0]!.facets.kind).toMatchObject({ music: 10, voice: 0 });
+  expect(expected[3]!.facets.kind).toMatchObject({ font: 0, map: 0 });
+  db.prepare("INSERT INTO meta (key, value) VALUES ('browserPaths', ?)").run(saved.value);
+  db.prepare("UPDATE rows SET lean = 'invalid' WHERE id LIKE 'unread-%'").run();
+  db.close();
+  const { snapshot } = openPublishedCatalog(root)!;
+  for (const [i, query] of queries.entries())
+    expect(JSON.parse(JSON.stringify(await snapshot.search(query, 48))), JSON.stringify(query)).toEqual(
+      JSON.parse(JSON.stringify(expected[i])),
+    );
 });
 
 it('matches legacy browser scans for both rights scopes and preserves their fallback', async () => {
