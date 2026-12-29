@@ -1,41 +1,22 @@
-import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { extname, join, sep } from 'node:path';
-import { pipeline } from 'node:stream';
 import sharp from 'sharp';
 import {
   annotateParts,
-  designFile,
   designParts,
   failedImages,
   failedFonts,
   freezeAnimations,
-  inlineCssImages,
   unsupportedFonts,
   unsupportedGoogleFonts,
 } from './parity-design.js';
-import { blobType } from './parity-design-blobs.js';
+import { inlineCssImages } from './parity-inline-images.js';
 import { answerFixture } from './parity-app-answer.js';
 import { appMocks, arriveAt, fixtureFrame, fixtureHead, openTab } from './parity-app-fixtures.js';
+export { serveApp } from './parity-app-serve.js';
 import type { Rect } from './score.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
 type Page = Awaited<ReturnType<Browser['newPage']>>;
 export const FONT_STYLESHEET = '/apps/web/design-parity/fonts/fonts.css';
-const TYPES: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.ttf': 'font/ttf',
-  '.woff2': 'font/woff2',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon',
-};
 
 /** A cancelled GET is harmless only when that exact request later completes successfully. */
 export function trackAppRequests(page: Page, errors: Set<string>, frame?: string): () => void {
@@ -75,57 +56,6 @@ export function trackAppRequests(page: Page, errors: Set<string>, frame?: string
   });
   return () => {
     for (const { path } of cancelled.values()) errors.add(`app request failed: ${path}`);
-  };
-}
-
-/** Serve the actual built app and only its registered SPA route, plus the local parity fonts and fixture images. */
-export async function serveApp(
-  root: string,
-  dist: string,
-  route: string,
-): Promise<{ url: string; close(): Promise<void> }> {
-  const base = realpathSync(dist);
-  const routePath = new URL(route, 'http://127.0.0.1').pathname;
-  const server = createServer((request, response) => {
-    try {
-      const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
-      let file: string;
-      if (/^\/(?:apps\/web\/design-parity\/(?:fonts|new-game-logo)|_blob)\//.test(pathname))
-        file = designFile(root, pathname);
-      else {
-        const requested = pathname === routePath || pathname === '/' ? '/index.html' : pathname;
-        file = realpathSync(join(base, requested));
-        if (file !== base && !file.startsWith(base + sep)) throw new Error('outside app build');
-        if (!statSync(file).isFile()) throw new Error('not a file');
-      }
-      if (file === join(base, 'index.html') && routePath !== '/') {
-        // The title-only startup poster is removed by React before this route appears. Omit its preloads and
-        // placeholder from the fixture so a non-title screen does not depend on the host-local title-town bake.
-        const html = readFileSync(file, 'utf8')
-          .replace(/<link\b(?=[^>]*href="\/town\/models\/bake\/poster-(?:portrait|landscape)\.webp")[^>]*>/g, '')
-          .replace(/<picture id="initial-title-poster"[\s\S]*?<\/picture>/, '');
-        response.writeHead(200, { 'content-type': 'text/html' }).end(html);
-        return;
-      }
-      response.writeHead(200, { 'content-type': TYPES[extname(file).toLowerCase()] ?? blobType(file) });
-      pipeline(createReadStream(file), response, () => {});
-    } catch {
-      response.writeHead(404).end();
-    }
-  });
-  if (!existsSync(join(base, 'index.html'))) throw new Error('app build has no index.html');
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  const { port } = server.address() as AddressInfo;
-  return {
-    url: `http://127.0.0.1:${port}/`,
-    close: () =>
-      new Promise<void>((resolve, reject) => {
-        server.closeAllConnections();
-        server.close((error) => (error ? reject(error) : resolve()));
-      }),
   };
 }
 

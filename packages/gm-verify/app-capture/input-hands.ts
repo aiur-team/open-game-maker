@@ -330,6 +330,11 @@ export class InputHand {
     return [...new Set(names.filter((name) => LEAVES_PLAY.test(name)))];
   }
 
+  /** Whether the app's own text box is open: a game asks with it at the end of a round, as for a name. */
+  textBox(): Promise<boolean> {
+    return this.page.locator(TEXT_BOX).isVisible();
+  }
+
   /** Whether the app's own text box or menu takes the presses instead of the game. */
   covered(): Promise<boolean> {
     return this.page.locator(`${TEXT_BOX}, ${PAUSED}`).first().isVisible();

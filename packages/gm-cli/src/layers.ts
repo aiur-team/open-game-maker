@@ -27,7 +27,8 @@ export function sharedFolder(ctx: GmContext, name: 'skills' | 'preferences'): st
   return found ? folder : null;
 }
 
-const isGame = (folder: string) => ['gm.manifest.json', 'gm.lock.json'].some((name) => existsSync(join(folder, name)));
+export const isGame = (folder: string) =>
+  ['gm.manifest.json', 'gm.lock.json'].some((name) => existsSync(join(folder, name)));
 
 /** The game that holds `cwd`, or null anywhere else, such as a core checkout. A new game has only its creation lock. */
 export function enclosingGame(cwd: string): string | null {
