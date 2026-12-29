@@ -48,7 +48,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p scenarios/tsconfig.json && tsc -p shell/tsconfig.json && tsc -p app-capture/tsconfig.json",
     "pretest": "pnpm --filter @ogm/contracts --filter @ogm/room-protocol build && pnpm build && node scripts/emit-schema.mjs --check",
     "test": "vitest run",
-    "pretest:browser": "pnpm build",
+    "pretest:browser": "if [ -z \"$CI\" ]; then pnpm build; fi",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "lint": "eslint src scenarios shell app-capture",
     "scenario": "pnpm --filter @ogm/contracts --filter @ogm/config --filter @ogm/room-protocol --filter @ogm/iframe-bridge --filter @gm/host --filter @ogm/design-log --filter @gm/sdk --filter @ogm/rooms build && pnpm build && node scenarios/scenario.ts"
