@@ -172,6 +172,7 @@ function chatStream(c: Context<ApiBindings>, job: ChatJob, since: number) {
   const auth = new Hono<ApiBindings>();
   auth.use(async (context, next) => {
     context.set('deps', deps);
+    context.set('statement', c.get('statement'));
     await next();
   });
   auth.use(principalMiddleware());

@@ -10,6 +10,7 @@ import { isAgentRoute, isQaPreviewRead } from './agent-routes.js';
 import { legacyDrafts } from '../game-drafts/cleanup.js';
 import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { requireCommandOwner } from '../commands/owner.js';
+import { passesToStudio } from './studio-pass.js';
 import { assetTokenPrincipal, isAssetOriginRequest } from '../artifacts/asset-token.js';
 
 type ServiceName = Extract<Principal, { kind: 'service' }>['service'];
@@ -77,7 +78,10 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
         throw new HttpError(403, 'forbidden');
       // This endpoint checks ownership before proof in requireCommandOwner.
       const ownerGuardedCommands =
-        c.req.method === 'GET' && ['/api/v1/me/commands', '/api/v1/me/tasks'].includes(c.req.path);
+        /* What prod passes on, the studio judges: it knows the owner of the instance. */
+        !passesToStudio(deps.config) &&
+        c.req.method === 'GET' &&
+        ['/api/v1/me/commands', '/api/v1/me/tasks'].includes(c.req.path);
       if (ownerGuardedCommands) requireCommandOwner(c);
       else if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
       if (legacyDrafts(deps).length > 0) throw new HttpError(503, 'legacy_draft_cleanup_pending');

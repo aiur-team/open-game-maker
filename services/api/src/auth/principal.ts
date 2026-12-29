@@ -2,10 +2,12 @@ import type { Principal } from '@ogm/contracts';
 import { AGENT_CREDENTIAL_INVALID, AGENT_TOKEN_PREFIX } from '@ogm/contracts/agents';
 import type { Context } from 'hono';
 import { hasAgentProof } from './agent-proof.js';
-import type { Sqlite } from '@ogm/db';
+import { schema, type Sqlite } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 
 import { agentForToken, agentOfSession, liveAgent, touchAgent } from '../agents/store.js';
 import { HttpError } from '../app/errors.js';
+import { takeStatement } from '../app/studio-statement.js';
 import type { Resolver } from '../app/registry.js';
 import type { ApiBindings } from '../app/types.js';
 import type { Auth } from './auth.js';
@@ -35,6 +37,33 @@ function useAgentSession(c: Context<ApiBindings>): boolean {
   headers.set('authorization', `Bearer ${agent.sessionToken}`);
   headers.delete('cookie');
   return true;
+}
+
+/**
+ * Studio: the person prod vouches for (#4734), with the rights both sides give now: the account type from this side's
+ * list, and a platform role only when prod's statement names the same one. A handler or a stream that asks again who
+ * this is reads the statement kept from the first time, and the list afresh.
+ */
+export function statementResolver(roleFor: RoleLookup, maintainers: ReadonlySet<string>): Resolver {
+  return async (c) => {
+    const statement = c.get('statement') ?? takeStatement(c);
+    if (!statement) return null;
+    const { user } = schema;
+    const row = c.get('deps').db.select().from(user).where(eq(user.id, statement.sub)).get();
+    const email = row?.email.trim().toLowerCase();
+    const role = email === undefined ? null : roleFor(email);
+    if (!row || email === undefined || role === null || role === 'qa') return null;
+    c.set('statement', statement);
+    c.set('agentAuthenticated', statement.fresh);
+    const here = role === 'admin' ? 'admin' : maintainers.has(email) ? 'maintainer' : 'none';
+    return {
+      kind: 'user',
+      userId: row.id,
+      displayName: sessionDisplayName(row.name, row.email),
+      platformRole: here === statement.role ? here : 'none',
+      capability: role === 'player' ? 'player' : 'creator',
+    };
+  };
 }
 
 // A session cookie or `Authorization: Bearer <session token>` (bearer plugin) becomes a `user`. The
