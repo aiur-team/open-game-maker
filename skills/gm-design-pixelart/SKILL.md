@@ -28,7 +28,8 @@ from a TEXT description; do not attach the game's own sprites unless the creator
 
 1. **Virtual block grid, at least 10x.** The card is `192x128` blocks scaled 8x to 1536x1024 (3:2, what our Codex route renders;
    the original skill used 4:3 at 2K, 12.8x; our route gives 8x, below the 10x law, hence the leak numbers below;
-   keep the character 56 blocks tall and say the block count in the prompt). Never ask for a small sprite at 1x.
+   keep the character 56 blocks tall and say the block count in the prompt: the card shows that grid,
+   [why](../gm-sprite-animation/references/pixel-standards.md#a-pixel-grid-in-the-prompt)). Never ask for a small sprite at 1x.
 2. **Lossless extraction, never resize.** `extract_nb3_strip.py --layout 2x4` searches the grid phase per slot
    (10x10 offsets), takes the median of a 3x3 core per block, flood-fills the magenta key, trims fringes and maps
    each frame onto the cell by its grid position (no shear, feet planted).
@@ -51,7 +52,7 @@ Work from your output folder, e.g. `<out>/{raw,strips,sheet}`; never write into 
    craft ...", then the character in words (hair, eyes, outfit colours, proportions), the face budget, flat magenta
    key, no shadow/AA/text. Aspect 1:1.
    `python3 ../gm-image-mock/scripts/request-mock.py --prompt-file p.txt --out <out>/raw --aspect 1:1 --ref <style master> --ref <second CC0 pack ref>`
-   (the broker needs 2+ pack refs with `style-reference`; it sends at most 4).
+   (the broker needs 2+ pack refs with `style-reference`; how many it takes: `gm-image-mock`).
 2. **Pose call.** `--aspect 3:2`, refs in this order: `ref1` (Image 1), the card from the pack copy
    `assets-local/packs/nb3-pixel-character-craft/2026-12-13/extracted/mannequins_3x2/ref2_walk_<S|E|N>_3x2.png` (Image 2),
    one CC0 starter (Image 3, "pixel craft sample only, do not copy its design"). The broker needs 2+ pack refs: the

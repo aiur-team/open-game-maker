@@ -22,3 +22,6 @@ that name them, not here.
 
 2026-12-02: the rules pointer now names the broker-only rule (generation is authorised; no ask needed), matching
 `gm-asset-variants` (Generation).
+
+2026-12-29 (#4687): generate2dsprite/SKILL.md step 2 names the broker instead of a Codex route, and the `broker` route
+of generate2dmedia (`scripts/route_media.py`, `references/route-media.md`) takes at most 4 references, as the broker does.
