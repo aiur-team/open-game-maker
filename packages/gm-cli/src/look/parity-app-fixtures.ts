@@ -28,6 +28,15 @@ const BASE_MOCKS: Record<string, unknown> = {
   '/api/v1/me/executor/thread': { source: 'off' },
   '/api/v1/me/executor/thread/messages': { messages: [], queued: [], next_after: 0 },
   '/api/v1/notifications': [],
+  // Two new games left this week, so New Game opens without its last-one pop-up (#4034).
+  '/api/v1/energy': {
+    level: 'healthy',
+    preference: 'balanced',
+    windows: [],
+    services: [],
+    sources: [],
+    weeklyJobs: { newGames: { limit: 2, remaining: 2 }, resetsAt: '2026-12-07T08:00:00.000Z' },
+  },
   '/api/v1/budget/status': {
     units: 1.2,
     label: 'coins',
