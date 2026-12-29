@@ -90,8 +90,9 @@ def mocked_assembly(**extra):
     """Run assemble() with every ffmpeg call and finished-file step stubbed; yields (run mock, output path)."""
     with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as stack:
         run = stack.enter_context(patch.object(assemble, "run"))
-        for name in ("render_bed", "check_music_duration"):
+        for name in ("render_bed", "check_music_duration", "name_songs"):
             stack.enter_context(patch.object(assemble, name))
+        stack.enter_context(patch.object(assemble, "probe_media", return_value=(False, 1.0)))
         for name in ("music_record", "frame_record"):
             stack.enter_context(patch.object(assemble, name, return_value={}))
         stack.enter_context(patch.object(assemble.Path, "replace"))
