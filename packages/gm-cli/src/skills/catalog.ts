@@ -8,6 +8,7 @@ import { UsageError, type GmContext } from '../command.js';
 import { enclosingGame, sharedFolder } from '../layers.js';
 import { INSTALLED, isVendoredCopy, ownSkills } from './own.js';
 import { locateSkillPack } from './pack.js';
+import { matching, type Scored } from './match.js';
 import { coreSkillNames, sharedSkillNames } from './source.js';
 
 export type SkillEntry = { name: string; description: string; file: string };
@@ -133,36 +134,31 @@ export function layeredCatalog(ctx: GmContext): SkillEntry[] {
   ];
 }
 
-type Named = { name: string; description: string };
-
-function wordScore(entry: Named, words: string[]): number {
-  const terms = words.map((word) => word.toLowerCase()).filter((word) => word !== '');
-  const name = entry.name.toLowerCase();
-  const description = entry.description.toLowerCase();
-  return terms.reduce((sum, term) => sum + (name.includes(term) ? 2 : 0) + (description.includes(term) ? 1 : 0), 0);
-}
-
 /** Roles that fit the words: by name and work like a skill, and by the words creators use (capabilities.json). */
-export function searchRoles(ctx: Pick<GmContext, 'cwd' | 'skillsDir'>, words: string[]): Named[] {
+export function searchRoles(ctx: Pick<GmContext, 'cwd' | 'skillsDir'>, words: string[]): Scored[] {
   const routes = routeAsk(words.join(' '), readCapabilities(locateSkillPack(ctx.cwd, ctx.skillsDir)));
-  return rolesFor(ctx.cwd, ctx.skillsDir)
-    .map(({ label, work, area }) => {
-      const entry = { name: label, description: area ? `${work} (${area})` : work };
-      const asked = routes.filter(({ labels }) => labels.includes(label)).flatMap(({ hits }) => hits);
-      return { entry, score: wordScore({ name: label, description: work }, words) + 2 * asked.length };
-    })
-    .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score)
-    .map(({ entry }) => entry);
+  return matching(rolesFor(ctx.cwd, ctx.skillsDir), words, ({ label, work, area }) => {
+    const asked = routes.filter(({ labels }) => labels.includes(label)).flatMap(({ hits }) => hits);
+    return {
+      hit: { kind: 'role', name: label, description: area ? `${work} (${area})` : work },
+      fields: [
+        [label, 2],
+        [work, 1],
+        [asked.join(' '), 2],
+      ],
+    };
+  });
 }
 
-/** Skills naming any of the words, most hits first; a hit in the name counts twice. */
-export function searchCatalog(entries: SkillEntry[], words: string[]): SkillEntry[] {
-  return entries
-    .map((entry) => ({ entry, score: wordScore(entry, words) }))
-    .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name))
-    .map(({ entry }) => entry);
+/** Skills naming any of the words; a hit in the name counts twice. */
+export function searchCatalog(entries: SkillEntry[], words: string[]): Scored[] {
+  return matching(entries, words, ({ name, description }) => ({
+    hit: { kind: 'skill', name, description },
+    fields: [
+      [name, 2],
+      [description, 1],
+    ],
+  }));
 }
 
 /** The role labels whose mandatory set includes `skill`. */
