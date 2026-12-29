@@ -878,6 +878,11 @@ missing, outdated, or locally edited file without writing; it exits 1 when drift
 edited pack files but still preserves files the pack did not install. `list` prints the discovery names currently
 recorded in the lock, core's before the instance's, then the game's own.
 
+The pack version in `skills.lock` follows every file of every skill, so a changed, added, renamed or removed skill gives
+a new one. A skill that got another name, or became a page of another skill, has a line in
+`skills/gm-core/references/aliases.json`: `"<old>": { "skill": "<new>", "page": "references/<page>.md" }`. `show`, the role
+table and `config` read it, so the old name keeps working.
+
 `search` and `show` are the on-demand catalog: they read the game repo's installed `.claude/skills/` (the platform
 pack when there is none), then the instance's skills and the game's own. `search` lists skills whose name or description holds any of the words, most hits first (a hit in
 the name counts twice), and exits 1 when none match. `show` prints a skill's `SKILL.md`, preceded by the `role:*` labels that make it mandatory.
