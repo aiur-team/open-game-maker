@@ -32,10 +32,17 @@ const quote = (text: string) => `'${text.replaceAll("'", `'"'"'`)}'`;
 const note = (repo: string, issue: number, keys: string[]) =>
   `New messages from the app (${keys.join(', ')}): read them with gm work messages ${repo}#${issue}`;
 
-async function openIssues(ctx: GmContext, repo: string): Promise<Issue[]> {
+// App-filed work, plus every ticket that changed since the last run: an answer from an in-app review card (#3441) is an
+// app message on a ticket the app may not have filed, whose worker may be waiting in review or still at work.
+async function openIssues(ctx: GmContext, repo: string, changed: boolean, since?: string): Promise<Issue[]> {
   const jq = '.[] | {number, labels: [.labels[].name], updated_at, comments, pull: (.pull_request != null)}';
-  const url = `repos/${repo}/issues?labels=source:app&state=open&sort=created&direction=asc&per_page=100`;
-  return workJsonLines<Issue>(await workRead(ctx, 'gh', ['api', '--paginate', '--jq', jq, url]));
+  const page = 'state=open&sort=created&direction=asc&per_page=100';
+  const issues = new Map<number, Issue>();
+  for (const query of [`labels=source:app&${page}`, ...(changed ? [`${page}${since ? `&since=${since}` : ''}`] : [])]) {
+    const listed = await workRead(ctx, 'gh', ['api', '--paginate', '--jq', jq, `repos/${repo}/issues?${query}`]);
+    for (const issue of workJsonLines<Issue>(listed)) if (!issues.has(issue.number)) issues.set(issue.number, issue);
+  }
+  return [...issues.values()];
 }
 
 // Anyone can comment on a public ticket, so only a collaborator's marker, as the API's account is, counts as a message.
@@ -47,7 +54,8 @@ async function messageKeys(ctx: GmContext, repo: string, issue: number): Promise
 
 /**
  * Launcher intake for app-filed work (#3428): prints one fleet queue line per open `source:app` + `agent:todo`
- * issue, oldest first, and a `--resume --note` line when a worker's ticket has new `ogm-msg` comments.
+ * issue, oldest first, and a `--resume --note` line when a worker's ticket, whoever filed it, has new
+ * `ogm-msg` comments.
  */
 export const command: GmCommand = {
   name: 'work ingest',
@@ -75,7 +83,7 @@ export const command: GmCommand = {
     const since = new Date(Date.now() - LIST_LAG_MS).toISOString();
     const lines: string[] = [];
     for (const [, kind, repo] of repos as RegExpExecArray[]) {
-      for (const issue of await openIssues(ctx, repo!)) {
+      for (const issue of await openIssues(ctx, repo!, !readyOnly, state.lastRun)) {
         if (issue.pull) continue;
         const labels = issue.labels.map((label) => label.toLowerCase());
         const states = labels.filter((label) => label.startsWith('agent:')).map((label) => label.slice(6));
@@ -84,6 +92,7 @@ export const command: GmCommand = {
           states.some((s) => s.startsWith('paused'))
         )
           continue;
+        // Only app-filed work is queued from here; any other ticket is only ever resumed with its messages.
         const queued =
           labels.includes('source:app') &&
           states.includes('todo') &&
