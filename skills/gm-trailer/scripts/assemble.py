@@ -154,10 +154,11 @@ def frame_record(plan: dict, video: Path, name: str, frames: list[int], fps: int
     drawn overlay is recorded so the check sees the same lines the video shows."""
     scenes = []
     for shot, count in zip(plan["shots"], frames):
-        story = shot.get("tags", {}).get("kind") == "story"
-        scene = {"scenario": shot["id"], "seconds": count / fps, "frames": count, "inPlay": 0 if story else count}
-        if story:
-            scene["kind"] = "story"
+        kind = shot.get("tags", {}).get("kind")
+        outside = kind in ("story", "choice")
+        scene = {"scenario": shot["id"], "seconds": count / fps, "frames": count, "inPlay": 0 if outside else count}
+        if outside:
+            scene["kind"] = kind
         if (shot.get("overlay") or "").strip():
             scene["overlay"] = shot["overlay"].strip()
         scenes.append(scene)

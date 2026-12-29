@@ -292,6 +292,17 @@ it('keeps every frame after the premise in play', () => {
   ]);
 });
 
+/* Kevin, 2026-12-29: "important things like showing character selection are skipped". */
+it('accepts a short choice screen that leads straight into its play, and refuses a lingering or idle one', () => {
+  const choice = (seconds: number) => scene(30, { kind: 'choice', inPlay: 0, seconds });
+  expect(arcFailures([choice(1), scene(60), choice(1), scene(60)])).toEqual([]);
+  expect(arcFailures([choice(3), scene(60), choice(1), choice(1), scene(60), choice(1)])).toEqual([
+    'scene 1 stays on a choice for 3 s; cut to its effect within 2 s',
+    'scene 3 is a choice without the play it leads to; follow it with gameplay',
+    'scene 6 is a choice without the play it leads to; follow it with gameplay',
+  ]);
+});
+
 it('refuses story scenes after gameplay, without a line, or filling the trailer', () => {
   expect(
     arcFailures([

@@ -42,6 +42,7 @@ FEATURE_WORDS = 2
 def arc_failures(shots: list[dict]) -> list[str]:
     """Kevin's arc (2026-12-17, preference trailer-arc): story shots carrying the premise, the key moment, stages
     rising from calm to the hardest, then the player's death under a closing line. Overlays stay short."""
+    shots = [s for s in shots if s.get("tags", {}).get("kind") != "choice"]  # a pick belongs to the shot after it
     kinds = [s.get("tags", {}).get("kind", "") for s in shots]
     failures = []
     opening = next((i for i, kind in enumerate(kinds) if kind != "story"), len(kinds))
@@ -71,6 +72,30 @@ def arc_failures(shots: list[dict]) -> list[str]:
         limit = LINE_WORDS if line else FEATURE_WORDS
         if len(overlay.split()) > limit:
             failures.append(f"shot {shot['id']} overlay \"{overlay}\" runs over {limit} words")
+    return failures
+
+
+def repeat_failures(plan: dict) -> list[str]:
+    """Kevin, 2026-12-29: "each scene should communicate a clear purpose", and never the same nuke twice while the game
+    has many. Every shot names its own purpose; a tag listed in `once` never shows the same value in two shots."""
+    failures, purposes = [], {}
+    seen = {key: {} for key in plan.get("once", [])}
+    for shot in plan["shots"]:
+        purpose = " ".join(shot.get("purpose", "").lower().split())
+        if not purpose:
+            failures.append(f"shot {shot['id']} has no purpose; say what a stranger knows after it, or cut it")
+        elif purpose in purposes:
+            failures.append(f"shots {purposes[purpose]} and {shot['id']} have the same purpose; keep the better one")
+        purposes.setdefault(purpose, shot["id"])
+        for key, first in seen.items():
+            value = shot.get("tags", {}).get(key)
+            for item in value if isinstance(value, list) else [value] if value else []:
+                if item in first:
+                    failures.append(f"{key} {item} is in shots {first[item]} and {shot['id']}; show another one")
+                first.setdefault(item, shot["id"])
+    for key, first in seen.items():
+        if not first:
+            failures.append(f"once lists {key}, but no shot carries that tag")
     return failures
 
 
@@ -113,6 +138,7 @@ def plan_report(plan: dict) -> tuple[dict, list[str]]:
         if missing:
             failures.append(f"inventory {key} never shown: {', '.join(missing)}")
     failures += arc_failures(shots)
+    failures += repeat_failures(plan)
     return report, failures
 
 
