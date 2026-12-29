@@ -17,20 +17,6 @@
         }
       ]
     },
-    "scopes": {
-      "maxItems": 5,
-      "type": "array",
-      "items": {
-        "type": "string",
-        "enum": [
-          "read",
-          "make",
-          "publish",
-          "share",
-          "admin"
-        ]
-      }
-    },
     "expiresAt": {
       "type": "string",
       "format": "date-time",
@@ -40,7 +26,6 @@
   "required": [
     "token",
     "agentId",
-    "scopes",
     "expiresAt"
   ],
   "additionalProperties": false,

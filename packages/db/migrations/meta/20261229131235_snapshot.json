@@ -10754,13 +10754,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "scopes_json": {
-          "name": "scopes_json",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "user_id": {
           "name": "user_id",
           "type": "text",
@@ -10864,13 +10857,6 @@
         },
         "machine_name": {
           "name": "machine_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "scopes_json": {
-          "name": "scopes_json",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

@@ -1,7 +1,5 @@
 import { expect, it } from 'vitest';
 
-import { AGENT_SCOPES } from '@ogm/contracts/agents';
-
 import { agentRoutes } from '../src/app/agent-table.js';
 import { agentRule } from '../src/app/agent-gate.js';
 import { createApp } from '../src/app/app.js';
@@ -26,7 +24,8 @@ it('has a rule for every route, so a new route cannot open to agents or close by
   });
   expect(unlisted, 'add these to src/app/agent-table.ts').toEqual([]);
   const stale = Object.entries(agentRoutes).flatMap(([path, methods]) =>
-    Object.keys(methods)
+    methods
+      .split(' ')
       .map((method) => `${method} ${path}`)
       .filter((route) => !routes.has(route)),
   );
@@ -49,21 +48,16 @@ it.each([
   ['POST', '/api/v1/voice/token'],
   ['POST', '/api/v1/voice/dictation-token'],
   ['GET', '/api/v1/admin/mail/:id'],
-  ['POST', '/api/v1/push/subscriptions'],
-  ['POST', '/api/v1/games/:gameId/builds/:buildId/input-override'],
+  ['PATCH', '/api/v1/me/devices/:deviceId'],
 ])('never opens %s %s', (method, path) => {
   expect(agentRule(method, path)).toBe('never');
 });
 
-it('keeps access, publishing and administration behind their own scopes', () => {
-  expect(agentRule('PUT', '/api/v1/games/:gameId/access/:email')).toBe('share');
-  expect(agentRule('POST', '/api/v1/invites')).toBe('share');
-  expect(agentRule('POST', '/api/v1/rooms/:roomId/invites')).toBe('share');
-  expect(agentRule('POST', '/api/v1/games/:gameId/publish')).toBe('publish');
-  expect(agentRule('POST', '/api/v1/games/:gameId/review-rounds/:id/answer')).toBe('publish');
-  for (const [path, methods] of Object.entries(agentRoutes))
-    for (const rule of Object.values(methods)) {
-      expect([...AGENT_SCOPES, 'never']).toContain(rule);
-      if (path.startsWith('/api/v1/admin/') || path.startsWith('/api/v1/core/')) expect(rule).toBe('admin');
-    }
+it.each([
+  ['POST', '/api/v1/games/:gameId/publish'],
+  ['PUT', '/api/v1/games/:gameId/access/:email'],
+  ['POST', '/api/v1/invites'],
+  ['PATCH', '/api/v1/admin/users/:email'],
+])('opens %s %s, which then asks for the rights of the owner', (method, path) => {
+  expect(agentRule(method, path)).toBe('open');
 });

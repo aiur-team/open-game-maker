@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
+import type { Principal } from '@ogm/contracts';
 import { Hono } from 'hono';
 
+import { agentName } from '../agents/store.js';
 import { agentGate } from './agent-gate.js';
 import { browserCors } from './browser-cors.js';
 import { notFound, onError } from './errors.js';
@@ -52,6 +54,9 @@ export function createApp(deps: AppDeps): Hono<ApiBindings> {
     c.set('deps', deps);
     await next();
     c.header('x-request-id', requestId);
+    // What an agent does carries its name, so its owner's own actions can be told apart (#4691).
+    const principal = c.get('principal') as Principal | undefined;
+    const by = principal?.kind === 'user' && principal.agent ? principal : undefined;
     deps.log({
       event: 'request',
       method: c.req.method,
@@ -59,6 +64,7 @@ export function createApp(deps: AppDeps): Hono<ApiBindings> {
       status: c.res.status,
       ms: Math.round(performance.now() - started),
       requestId,
+      ...(by?.agent ? { userId: by.userId, agentId: by.agent.id, agent: agentName(deps.db, by.agent.id) } : {}),
     });
   });
   app.use(browserCors(), maintenanceGate(deps.sqlite), principalMiddleware(), agentGate());

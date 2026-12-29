@@ -1,4 +1,4 @@
-import type { AgentScope, AgentSignInResponse, AgentTokenResponse } from '@ogm/contracts/agents';
+import type { AgentSignInResponse, AgentTokenResponse } from '@ogm/contracts/agents';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
@@ -39,22 +39,18 @@ export async function agentFixture(on = true) {
       headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  const start = async (scopes: AgentScope[] = ['read', 'make'], names = {}) => {
-    const response = await send(
-      '/agents/sign-ins',
-      {},
-      { clientName: 'Test agent', machineName: 'Test laptop', scopes, ...names },
-    );
+  const start = async () => {
+    const response = await send('/agents/sign-ins', {}, { clientName: 'Test agent', machineName: 'Test laptop' });
     if (response.status !== 201) throw new Error(`start ${response.status}`);
     return (await response.json()) as AgentSignInResponse;
   };
-  const approve = (userCode: string, scopes: AgentScope[], headers: Record<string, string> = user.headers) =>
-    send(`/agents/sign-ins/${userCode}/approve`, headers, { scopes });
+  const approve = (userCode: string, headers: Record<string, string> = user.headers) =>
+    send(`/agents/sign-ins/${userCode}/approve`, headers, undefined, 'POST');
   const poll = (deviceCode: string) => send('/agents/token', {}, { deviceCode });
   /** The whole sign-in: started, approved by the user, and the credential that the poll gives. */
-  const agent = async (scopes: AgentScope[] = ['read', 'make'], who = user) => {
-    const started = await start(scopes);
-    const approved = await approve(started.userCode, scopes, who.headers);
+  const agent = async (who = user) => {
+    const started = await start();
+    const approved = await approve(started.userCode, who.headers);
     if (approved.status !== 204) throw new Error(`approve ${approved.status}`);
     const token = (await (await poll(started.deviceCode)).json()) as AgentTokenResponse;
     return { ...token, headers: { authorization: `Bearer ${token.token}` } };

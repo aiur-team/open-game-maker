@@ -8,6 +8,10 @@ import type { AgentSignInDetails } from '@ogm/contracts/agents';
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'u1', name: 'Test owner', email: 'owner@example.test' } } }),
 }));
+const account = vi.hoisted(() => ({
+  data: { capability: 'creator', platformRole: 'none' } as Record<string, string> | undefined,
+}));
+vi.mock('../../lib/api/capability', () => ({ useRealAccount: () => account }));
 vi.mock('../../features/build-chat/ChatSignIn', async () => {
   const { GlassButton } = await import('../../components/glass');
   return {
@@ -23,7 +27,6 @@ const signIn: AgentSignInDetails = {
   userCode: 'BCDF-GHJK',
   clientName: 'Claude Code',
   machineName: 'Test laptop',
-  scopes: ['read', 'make', 'publish', 'share', 'admin'],
   expiresAt: '2026-12-29T12:10:00.000Z',
 };
 const json = (value: unknown, status = 200) =>
@@ -46,38 +49,44 @@ const posts = (fetch: ReturnType<typeof open>) =>
   fetch.mock.calls.filter(([, init]) => init.method === 'POST').map(([url, init]) => [url, init.body]);
 
 afterEach(() => {
+  account.data = { capability: 'creator', platformRole: 'none' };
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe('the approval page', () => {
-  it('shows the code, the agent, the computer and every right, with only reading and making ticked', async () => {
-    const fetch = open('/connect/agent?code=BCDF-GHJK', (_url, init) =>
+  it('shows the code, the agent, the computer and who it acts as, and approves', async () => {
+    const fetch = open('/connect/agent?code=bcdfghjk', (_url, init) =>
       init.method === 'POST' ? done() : json(signIn),
     );
     expect(await screen.findByText('BCDF-GHJK')).toBeVisible();
     expect(screen.getByText('“Claude Code”')).toBeVisible();
     expect(screen.getByText('“Test laptop”')).toBeVisible();
     expect(screen.getByText('Test owner')).toBeVisible();
-    expect(screen.getByRole('checkbox', { name: /^See your games/ })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: /^See your games/ })).toBeDisabled();
-    expect(screen.getByRole('checkbox', { name: /^Make and change/ })).toBeChecked();
-    for (const off of [/^Publish to players/, /^Decide who can play/, /administrator rights/])
-      expect(screen.getByRole('checkbox', { name: off })).not.toBeChecked();
-
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Publish to players/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Make and change/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(await screen.findByRole('status')).toHaveTextContent(/^Approved/);
-    expect(posts(fetch)).toEqual([
-      ['/api/v1/agents/sign-ins/BCDF-GHJK/approve', JSON.stringify({ scopes: ['read', 'publish'] })],
-    ]);
+    expect(posts(fetch)).toEqual([['/api/v1/agents/sign-ins/BCDF-GHJK/approve', undefined]]);
   });
 
-  it('shows only the rights that the agent asks for', async () => {
-    open('/connect/agent?code=bcdfghjk', () => json({ ...signIn, scopes: ['read'] }));
-    expect(await screen.findAllByRole('checkbox')).toHaveLength(1);
+  it.each([
+    ['player', 'none', /Play the games you can play/, /publish/],
+    ['creator', 'none', /Make, change and publish games/, /Manage people/],
+    ['creator', 'admin', /Manage people/, undefined],
+  ])('says what the agent of a %s with role %s can do', async (capability, platformRole, can, cannot) => {
+    account.data = { capability, platformRole };
+    open('/connect/agent?code=BCDF-GHJK', () => json(signIn));
+    const rights = await screen.findByRole('list');
+    expect(rights).toHaveTextContent(can);
+    if (cannot) expect(rights).not.toHaveTextContent(cannot);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('cannot be approved before it can say what the agent may do', async () => {
+    account.data = undefined;
+    open('/connect/agent?code=BCDF-GHJK', () => json(signIn));
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeDisabled();
+    expect(screen.queryByRole('list')).toBeNull();
   });
 
   it('refuses for somebody who did not start it', async () => {
@@ -89,19 +98,18 @@ describe('the approval page', () => {
     expect(posts(fetch).map(([url]) => url)).toEqual(['/api/v1/agents/sign-ins/BCDF-GHJK/refuse']);
   });
 
-  it('asks an old sign-in to confirm who it is, then approves with the same ticks', async () => {
+  it('asks an old sign-in to confirm who it is, then approves', async () => {
     let fresh = false;
     const fetch = open('/connect/agent?code=BCDF-GHJK', (_url, init) =>
       init.method !== 'POST' ? json(signIn) : fresh ? done() : json({ error: 'fresh_sign_in_required' }, 401),
     );
-    fireEvent.click(await screen.findByRole('checkbox', { name: /^Make and change/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     const confirm = await screen.findByRole('button', { name: 'Confirm u1' });
     expect(screen.queryByRole('alert')).toBeNull();
     fresh = true;
     fireEvent.click(confirm);
     expect(await screen.findByRole('status')).toHaveTextContent(/^Approved/);
-    expect(posts(fetch).map(([, body]) => body)).toEqual(Array(2).fill(JSON.stringify({ scopes: ['read'] })));
+    expect(posts(fetch)).toHaveLength(2);
   });
 
   it.each([

@@ -16,7 +16,6 @@ const agent: AgentSummary = {
   agentId: 'agt_01JF0000000000000000000000',
   clientName: 'Claude Code',
   machineName: 'Test laptop',
-  scopes: ['read', 'make'],
   createdAt: '2026-12-11T10:00:00.000Z',
   lastSeenAt: '2026-12-12T11:50:00.000Z',
   expiresAt: '2027-01-11T11:50:00.000Z',

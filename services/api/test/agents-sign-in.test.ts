@@ -21,9 +21,9 @@ function clock() {
 }
 
 describe('signing an agent in', () => {
-  it('starts, waits for its person, and gives one credential for the approved scopes', async () => {
+  it('starts, waits for its person, and gives one credential', async () => {
     const { send, start, approve, poll, user } = await agentFixture();
-    const started = AgentSignInResponseSchema.parse(await start(['make', 'publish']));
+    const started = AgentSignInResponseSchema.parse(await start());
     expect(started).toMatchObject({
       verificationUri: `${APP_ORIGIN}/connect/agent`,
       verificationUriComplete: `${APP_ORIGIN}/connect/agent?code=${started.userCode}`,
@@ -38,40 +38,37 @@ describe('signing an agent in', () => {
       userCode: started.userCode,
       clientName: 'Test agent',
       machineName: 'Test laptop',
-      scopes: ['read', 'make', 'publish'],
     });
-    expect((await approve(started.userCode, ['make'])).status).toBe(204);
+    expect((await approve(started.userCode)).status).toBe(204);
 
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 5_000 });
     const response = await poll(started.deviceCode);
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     const token = AgentTokenResponseSchema.parse(await response.json());
-    expect(token.scopes).toEqual(['read', 'make']);
 
     const self = await send('/me/agent', { authorization: `Bearer ${token.token}` });
     expect(AgentSelfResponseSchema.parse(await self.json())).toEqual({
       agentId: token.agentId,
       displayName: expect.any(String),
       role: 'maker',
-      scopes: ['read', 'make'],
       expiresAt: token.expiresAt,
-      games: [{ id: GAME, slug: GAME, title: 'Own game', abilities: ['play', 'edit'] }],
+      games: [{ id: GAME, slug: GAME, title: 'Own game', abilities: ['play', 'edit', 'publish'] }],
     });
   });
 
   it('gives nothing for a code that was used, refused, expired, answered, or never made', async () => {
     const { deps, send, start, approve, poll, user } = await agentFixture();
     const used = await start();
-    await approve(used.userCode, []);
+    await approve(used.userCode);
     expect((await poll(used.deviceCode)).status).toBe(200);
     expect(await errorOf(await poll(used.deviceCode))).toEqual([400, 'invalid_grant']);
     expect(deps.db.select().from(schema.agents).all()).toHaveLength(1);
-    expect(await errorOf(await approve(used.userCode, []))).toEqual([404, 'agent_sign_in_not_found']);
+    expect(await errorOf(await approve(used.userCode))).toEqual([404, 'agent_sign_in_not_found']);
 
     const refused = await start();
     expect((await send(`/agents/sign-ins/${refused.userCode}/refuse`, user.headers, {})).status).toBe(204);
-    expect(await errorOf(await approve(refused.userCode, []))).toEqual([404, 'agent_sign_in_not_found']);
+    expect(await errorOf(await approve(refused.userCode))).toEqual([404, 'agent_sign_in_not_found']);
     expect(await errorOf(await poll(refused.deviceCode))).toEqual([400, 'access_denied']);
 
     expect(await errorOf(await poll('ogs1.unknown'))).toEqual([400, 'invalid_grant']);
@@ -81,9 +78,9 @@ describe('signing an agent in', () => {
     const pass = clock();
     const late = await start();
     const approvedLate = await start();
-    await approve(approvedLate.userCode, []);
+    await approve(approvedLate.userCode);
     pass(11 * MINUTE);
-    expect(await errorOf(await approve(late.userCode, []))).toEqual([404, 'agent_sign_in_not_found']);
+    expect(await errorOf(await approve(late.userCode))).toEqual([404, 'agent_sign_in_not_found']);
     expect(await errorOf(await poll(late.deviceCode))).toEqual([400, 'expired_token']);
     expect(await errorOf(await poll(approvedLate.deviceCode))).toEqual([400, 'expired_token']);
   });
@@ -101,13 +98,6 @@ describe('the limits of signing in', () => {
     expect(await errorOf(await poll(deviceCode))).toEqual([400, 'authorization_pending']);
   });
 
-  it('never gives a scope that the agent did not ask for', async () => {
-    const { start, approve, poll } = await agentFixture();
-    const { userCode, deviceCode } = await start(['make']);
-    expect((await approve(userCode, ['read', 'make', 'publish', 'share', 'admin'])).status).toBe(204);
-    expect(await (await poll(deviceCode)).json()).toMatchObject({ scopes: ['read', 'make'] });
-  });
-
   it.each([
     ['a right-to-left override', 'Claude\u202Etxt'],
     ['a new line', 'Claude\nApprove this'],
@@ -117,16 +107,16 @@ describe('the limits of signing in', () => {
     ['a long text', 'a'.repeat(61)],
   ])('refuses a name with %s', async (_what, clientName) => {
     const { send } = await agentFixture();
-    const body = { clientName, machineName: 'Laptop', scopes: [] };
+    const body = { clientName, machineName: 'Laptop' };
     expect((await send('/agents/sign-ins', {}, body)).status).toBe(400);
-    const machine = { clientName: 'Agent', machineName: clientName, scopes: [] };
+    const machine = { clientName: 'Agent', machineName: clientName };
     expect((await send('/agents/sign-ins', {}, machine)).status).toBe(400);
   });
 
   it('limits how many sign-ins one address starts', async () => {
     const { send, start } = await agentFixture();
     for (let count = 0; count < 30; count += 1) await start();
-    const body = { clientName: 'Agent', machineName: 'Laptop', scopes: [] };
+    const body = { clientName: 'Agent', machineName: 'Laptop' };
     expect(await errorOf(await send('/agents/sign-ins', {}, body))).toEqual([429, 'rate_limited']);
   });
 
@@ -146,11 +136,11 @@ describe('who may approve', () => {
     const pass = clock();
     pass(11 * MINUTE);
     const { userCode } = await start();
-    expect(await errorOf(await approve(userCode, []))).toEqual([401, 'fresh_sign_in_required']);
+    expect(await errorOf(await approve(userCode))).toEqual([401, 'fresh_sign_in_required']);
     pass(2 * DAY);
     await app.request('/api/v1/me', { headers: user.headers });
     const again = await start();
-    expect(await errorOf(await approve(again.userCode, []))).toEqual([401, 'fresh_sign_in_required']);
+    expect(await errorOf(await approve(again.userCode))).toEqual([401, 'fresh_sign_in_required']);
 
     // The confirmation inside the page keeps the session and proves the user again.
     const confirm = { ...user.headers, 'x-ogm-expected-user-id': user.id };
@@ -163,26 +153,26 @@ describe('who may approve', () => {
       body: JSON.stringify({ email: EMAIL, otp }),
     });
     expect(confirmed.status).toBe(200);
-    expect((await approve(again.userCode, [])).status).toBe(204);
+    expect((await approve(again.userCode)).status).toBe(204);
     expect(deps.db.select().from(schema.agentSignIns).all().at(-1)!.userId).toBe(user.id);
   });
 
   it('refuses a visitor, a QA account, another site, a game page and an agent', async () => {
     const { deps, start, approve, send, user, other, agent } = await agentFixture();
     const { userCode } = await start();
-    expect((await approve(userCode, [], {})).status).toBe(401);
+    expect((await approve(userCode, {})).status).toBe(401);
     expect((await send(`/agents/sign-ins/${userCode}`)).status).toBe(401);
     for (const origin of ['https://evil.example.test', deps.config.gamesOrigin])
       for (const site of ['cross-site', 'same-site']) {
         const headers = { ...user.headers, origin, 'sec-fetch-site': site };
-        expect((await approve(userCode, [], headers)).status).toBe(403);
+        expect((await approve(userCode, headers)).status).toBe(403);
         expect((await send(`/agents/sign-ins/${userCode}/refuse`, headers, {})).status).toBe(403);
       }
-    const { headers } = await agent(['read', 'make', 'publish', 'share', 'admin']);
-    expect(await errorOf(await approve(userCode, [], headers))).toEqual([403, 'agent_route_closed']);
+    const { headers } = await agent();
+    expect(await errorOf(await approve(userCode, headers))).toEqual([403, 'agent_route_closed']);
     deps.db.insert(schema.qaUsers).values({ email: other.email }).run();
-    expect((await approve(userCode, [], other.headers)).status).toBe(403);
-    expect((await approve(userCode, [])).status).toBe(204);
+    expect(await errorOf(await approve(userCode, other.headers))).toEqual([403, 'qa_read_only']);
+    expect((await approve(userCode)).status).toBe(204);
   });
 
   it('stops somebody who guesses codes, the right one included', async () => {
@@ -265,7 +255,7 @@ describe('a signed-in agent', () => {
     const session = deps.db.select().from(schema.session).all();
     const raw = session.find(({ id }) => id === agentRow.sessionId)!.token;
     expect((await send('/me', { authorization: `Bearer ${raw}` })).status).toBe(401);
-    const body = { clientName: 'Agent', machineName: 'Laptop', scopes: [] };
+    const body = { clientName: 'Agent', machineName: 'Laptop' };
     expect(await errorOf(await send('/agents/sign-ins', {}, body))).toEqual([404, 'agent_sign_in_off']);
     expect((await send('/agents/token', {}, { deviceCode: 'x' })).status).toBe(404);
     expect((await send('/agents/sign-ins/BBBB-BBBB', user.headers)).status).toBe(404);
@@ -276,19 +266,22 @@ describe('a signed-in agent', () => {
   it('follows its owner: a lowered role and a removed account apply at once', async () => {
     const { agent, deps, role, send, other } = await agentFixture();
     role(EMAIL, 'admin');
-    const { headers } = await agent(['read', 'make', 'admin']);
+    const { headers } = await agent();
     const self = async () => AgentSelfResponseSchema.parse(await (await send('/me/agent', headers)).json());
     expect(await self()).toMatchObject({ role: 'admin' });
     expect((await self()).games.map(({ id }) => id).sort()).toEqual([GAME, OTHERS_GAME]);
     expect((await send('/admin/users', headers)).status).toBe(200);
 
     role(EMAIL, 'maker');
-    expect(await self()).toMatchObject({ role: 'maker', games: [{ id: GAME, abilities: ['play', 'edit'] }] });
+    expect(await self()).toMatchObject({
+      role: 'maker',
+      games: [{ id: GAME, abilities: ['play', 'edit', 'publish'] }],
+    });
     expect(await errorOf(await send('/admin/users', headers))).toEqual([403, 'admin_required']);
     role(EMAIL, 'player');
     expect(await self()).toMatchObject({ role: 'player', games: [{ id: GAME, abilities: ['play'] }] });
 
-    const theirs = await agent(['read'], other);
+    const theirs = await agent(other);
     deps.db.delete(schema.allowedUsers).run();
     expect(await errorOf(await send('/me', headers))).toEqual([401, 'agent_credential_invalid']);
     expect(await errorOf(await send('/me', theirs.headers))).toEqual([401, 'agent_credential_invalid']);

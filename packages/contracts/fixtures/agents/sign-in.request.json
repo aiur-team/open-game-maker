@@ -1,5 +1,4 @@
 {
   "clientName": "Claude Code",
-  "machineName": "Desk PC",
-  "scopes": ["read", "make"]
+  "machineName": "Desk PC"
 }

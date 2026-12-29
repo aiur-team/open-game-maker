@@ -74,10 +74,8 @@ export function sessionResolver(
       sqlite.prepare(`DELETE FROM game_access WHERE ${generated}`).run(email);
     }
     // An administrator who is also a maintainer stays an administrator: that role allows more, on every game.
-    const ownRole: Extract<Principal, { kind: 'user' }>['platformRole'] =
+    const platformRole: Extract<Principal, { kind: 'user' }>['platformRole'] =
       role === 'qa' ? 'qa' : role === 'admin' ? 'admin' : maintainers.has(email) ? 'maintainer' : 'none';
-    // Without its scope an agent has none of its user's rights over other people's games.
-    const platformRole = agent && ownRole !== 'qa' && !agent.scopes.includes('admin') ? 'none' : ownRole;
     return {
       kind: 'user',
       userId: session.user.id,
@@ -85,7 +83,7 @@ export function sessionResolver(
       platformRole,
       // The allow list alone sets the account type (Kevin 2026-12-09: player, maker, admin).
       capability: role === 'player' ? 'player' : 'creator',
-      ...(agent ? { agent: { id: agent.id, scopes: agent.scopes } } : {}),
+      ...(agent ? { agent: { id: agent.id } } : {}),
     };
   };
 }

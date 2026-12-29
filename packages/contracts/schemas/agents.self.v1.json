@@ -26,20 +26,6 @@
         "admin"
       ]
     },
-    "scopes": {
-      "maxItems": 5,
-      "type": "array",
-      "items": {
-        "type": "string",
-        "enum": [
-          "read",
-          "make",
-          "publish",
-          "share",
-          "admin"
-        ]
-      }
-    },
     "expiresAt": {
       "type": "string",
       "format": "date-time",
@@ -87,7 +73,6 @@
     "agentId",
     "displayName",
     "role",
-    "scopes",
     "expiresAt",
     "games"
   ],

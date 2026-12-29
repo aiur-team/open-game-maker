@@ -5,9 +5,7 @@ import {
   AGENT_SIGN_IN_TTL_SEC,
   AGENT_TOKEN_PREFIX,
   AGENT_USER_CODE_ALPHABET,
-  agentScopes,
   type AgentPollError,
-  type AgentScope,
   type AgentSignInDetails,
   type AgentSignInRequest,
   type AgentSummary,
@@ -32,7 +30,7 @@ const letters = (count: number) =>
   Array.from({ length: count }, () => AGENT_USER_CODE_ALPHABET[randomInt(AGENT_USER_CODE_ALPHABET.length)]).join('');
 
 type AgentRow = typeof schema.agents.$inferSelect;
-export type LiveAgent = { id: string; userId: string; scopes: AgentScope[]; sessionToken: string; expiresAt: string };
+export type LiveAgent = { id: string; userId: string; sessionToken: string; expiresAt: string };
 
 export function startSignIn(db: Db, request: AgentSignInRequest, nowMs = Date.now()) {
   const deviceCode = `ogs1.${secret()}`;
@@ -47,7 +45,6 @@ export function startSignIn(db: Db, request: AgentSignInRequest, nowMs = Date.no
       userCode,
       clientName: request.clientName,
       machineName: request.machineName,
-      scopesJson: agentScopes(request.scopes),
       expiresAt: new Date(nowMs + AGENT_SIGN_IN_TTL_SEC * 1000).toISOString(),
       createdAt: new Date(nowMs).toISOString(),
     })
@@ -71,26 +68,18 @@ export function waitingSignIn(db: Db, userCode: string, nowMs = Date.now()): Age
       userCode: row.userCode,
       clientName: row.clientName,
       machineName: row.machineName,
-      scopes: row.scopesJson,
       expiresAt: row.expiresAt,
     }
   );
 }
 
-/** Approves with the scopes the user left ticked, and never more than the agent asked for. False when it is too late. */
-export function approveSignIn(
-  db: Db,
-  signIn: AgentSignInDetails,
-  userId: string,
-  ticked: readonly AgentScope[],
-  nowMs = Date.now(),
-): boolean {
-  const scopesJson = agentScopes(ticked.filter((scope) => signIn.scopes.includes(scope)));
+/** False when it is too late. */
+export function approveSignIn(db: Db, userCode: string, userId: string, nowMs = Date.now()): boolean {
   return (
     db
       .update(schema.agentSignIns)
-      .set({ userId, scopesJson, approvedAt: new Date(nowMs).toISOString() })
-      .where(waiting(signIn.userCode, nowMs))
+      .set({ userId, approvedAt: new Date(nowMs).toISOString() })
+      .where(waiting(userCode, nowMs))
       .run().changes === 1
   );
 }
@@ -145,14 +134,13 @@ export function exchangeDeviceCode(
           userId: row.userId,
           clientName: row.clientName,
           machineName: row.machineName,
-          scopesJson: row.scopesJson,
           tokenHash: hash(token),
           sessionId,
           createdAt: at,
           lastSeenAt: at,
         })
         .run();
-      return { token, agentId, scopes: row.scopesJson, expiresAt: expiresAt.toISOString() };
+      return { token, agentId, expiresAt: expiresAt.toISOString() };
     },
     { behavior: 'immediate' },
   );
@@ -177,7 +165,6 @@ function findLive(db: Db, match: ReturnType<typeof eq>, nowMs: number): LiveAgen
     row && {
       id: row.agent.id,
       userId: row.agent.userId,
-      scopes: row.agent.scopesJson,
       sessionToken: row.sessionToken,
       expiresAt: expiry(row.agent),
     }
@@ -192,6 +179,12 @@ export const liveAgent = (db: Db, agentId: string, nowMs = Date.now()) =>
 /** The agent whose session this is, live or not: such a session never counts as its user's own. */
 export function agentOfSession(db: Db, sessionId: string): { id: string } | undefined {
   return db.select({ id: schema.agents.id }).from(schema.agents).where(eq(schema.agents.sessionId, sessionId)).get();
+}
+
+/** What the log calls an agent, one that ended included. */
+export function agentName(db: Db, agentId: string): string | undefined {
+  return db.select({ name: schema.agents.clientName }).from(schema.agents).where(eq(schema.agents.id, agentId)).get()
+    ?.name;
 }
 
 /** Use keeps an agent signed in: it ends `AGENT_IDLE_DAYS` after the last one. */
@@ -229,7 +222,6 @@ export function agentsForUser(db: Db, userId: string, nowMs = Date.now()): Agent
       agentId: agent.id,
       clientName: agent.clientName,
       machineName: agent.machineName,
-      scopes: agent.scopesJson,
       createdAt: agent.createdAt,
       lastSeenAt: agent.lastSeenAt,
       expiresAt: expiry(agent),

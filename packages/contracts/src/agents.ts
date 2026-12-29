@@ -3,20 +3,9 @@ import { z } from 'zod';
 import { IsoTime } from './api.js';
 import { StableIdSchema } from './design-log.js';
 
-// An agent on somebody's computer acts for that user with a credential of its own (#4691). It signs in the way
+// An agent on somebody's computer acts for that user with a credential of its own (#4691). It has exactly its owner's
+// access, except to the account itself: sign-in methods, passkeys, devices and agents. It signs in the way
 // RFC 8628 describes: it starts, shows its person a code and a link, and asks again until they approve.
-
-/** What an agent may do. `read` is always given; the others are what the user ticks at approval. */
-export const AGENT_SCOPES = ['read', 'make', 'publish', 'share', 'admin'] as const;
-export const AgentScopeSchema = z.enum(AGENT_SCOPES);
-export const AgentScopesSchema = z.array(AgentScopeSchema).max(AGENT_SCOPES.length);
-
-/** One order, no doubles, and always `read`. */
-export const agentScopes = (scopes: readonly AgentScope[]): AgentScope[] =>
-  AGENT_SCOPES.filter((scope) => scope === 'read' || scopes.includes(scope));
-
-/** Ticked on the approval page when the agent asks for them. The rest is off until the user ticks it. */
-export const AGENT_DEFAULT_SCOPES: readonly AgentScope[] = ['read', 'make'];
 
 /** A sign-in that nobody approves ends after this time; an agent ends after this long without use. */
 export const AGENT_SIGN_IN_TTL_SEC = 600;
@@ -52,7 +41,6 @@ const ReportedNameSchema = z
 export const AgentSignInRequestSchema = z.strictObject({
   clientName: ReportedNameSchema,
   machineName: ReportedNameSchema,
-  scopes: AgentScopesSchema,
 });
 export const AgentSignInResponseSchema = z.strictObject({
   deviceCode: DeviceCodeSchema,
@@ -69,7 +57,6 @@ export const AgentTokenRequestSchema = z.strictObject({ deviceCode: z.string().m
 export const AgentTokenResponseSchema = z.strictObject({
   token: AgentTokenSchema,
   agentId: AgentIdSchema,
-  scopes: AgentScopesSchema,
   expiresAt: IsoTime,
 });
 /** The `error` of a 400 from the poll. Only the first two mean that the agent asks again. */
@@ -84,26 +71,20 @@ export type AgentPollError = (typeof AGENT_POLL_ERRORS)[number];
 
 /** The `error` of a 401 for a credential that ended, expired or never was one: sign in again. */
 export const AGENT_CREDENTIAL_INVALID = 'agent_credential_invalid';
-/** The `error` of a 403: the route is closed to agents, or the owner did not give the scope in `details.scope`. */
+/** The `error` of a 403: this route is for the person themselves, never for their agent. */
 export const AGENT_ROUTE_CLOSED = 'agent_route_closed';
-export const AGENT_SCOPE_MISSING = 'agent_scope_missing';
 
 /** What the approval page shows about a waiting sign-in. */
 export const AgentSignInDetailsSchema = z.strictObject({
   userCode: AgentUserCodeSchema,
   clientName: ReportedNameSchema,
   machineName: ReportedNameSchema,
-  scopes: AgentScopesSchema,
   expiresAt: IsoTime,
 });
-/** The scopes that stay ticked. The server drops any that the agent did not ask for. */
-export const AgentApproveRequestSchema = z.strictObject({ scopes: AgentScopesSchema });
-
 export const AgentSummarySchema = z.strictObject({
   agentId: AgentIdSchema,
   clientName: ReportedNameSchema,
   machineName: ReportedNameSchema,
-  scopes: AgentScopesSchema,
   createdAt: IsoTime,
   lastSeenAt: IsoTime,
   expiresAt: IsoTime,
@@ -114,9 +95,7 @@ export const AgentListResponseSchema = z.strictObject({ agents: z.array(AgentSum
 export const AgentSelfResponseSchema = z.strictObject({
   agentId: AgentIdSchema,
   displayName: z.string().min(1),
-  /** The role it acts with: without the `admin` scope an administrator's agent reads `maker`. */
   role: z.enum(['player', 'maker', 'maintainer', 'admin']),
-  scopes: AgentScopesSchema,
   expiresAt: IsoTime,
   games: z.array(
     z.strictObject({
@@ -128,13 +107,11 @@ export const AgentSelfResponseSchema = z.strictObject({
   ),
 });
 
-export type AgentScope = z.infer<typeof AgentScopeSchema>;
 export type AgentSignInRequest = z.infer<typeof AgentSignInRequestSchema>;
 export type AgentSignInResponse = z.infer<typeof AgentSignInResponseSchema>;
 export type AgentTokenRequest = z.infer<typeof AgentTokenRequestSchema>;
 export type AgentTokenResponse = z.infer<typeof AgentTokenResponseSchema>;
 export type AgentSignInDetails = z.infer<typeof AgentSignInDetailsSchema>;
-export type AgentApproveRequest = z.infer<typeof AgentApproveRequestSchema>;
 export type AgentSummary = z.infer<typeof AgentSummarySchema>;
 export type AgentListResponse = z.infer<typeof AgentListResponseSchema>;
 export type AgentSelfResponse = z.infer<typeof AgentSelfResponseSchema>;

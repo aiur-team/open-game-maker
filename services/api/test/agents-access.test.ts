@@ -2,10 +2,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { AGENT_SCOPES, type AgentScope } from '@ogm/contracts/agents';
 import { schema } from '@ogm/db';
 import { verifyGrant } from '@ogm/room-protocol';
-import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,18 +26,18 @@ afterEach(() => {
   cleanupSceneRoots();
 });
 
-const agentPrincipal = (userId: string, scopes: readonly AgentScope[] = ['read', 'make']) =>
+const agentPrincipal = (userId: string) =>
   ({
     kind: 'user',
     userId,
     displayName: 'Owner',
     platformRole: 'none',
     capability: 'creator',
-    agent: { id: 'agt_01JF0000000000000000000000', scopes },
+    agent: { id: 'agt_01JF0000000000000000000000' },
   }) as const;
 
 describe('what an agent reaches', () => {
-  it('refuses an unlisted route, and tells which scope a listed one needs', async () => {
+  it('refuses an unlisted route', async () => {
     const deps = makeDeps();
     deps.registry.principalResolvers.push(async () => agentPrincipal('u'));
     const app = createApp(deps);
@@ -51,10 +49,10 @@ describe('what an agent reaches', () => {
     expect(await (await app.request('/api/v1/me')).text()).toBe('me');
   });
 
-  it('keeps the closed routes closed with every scope', async () => {
+  it('keeps the closed routes closed, an administrator’s agent included', async () => {
     const { agent, role, send } = await agentFixture();
     role(EMAIL, 'admin');
-    const { headers } = await agent([...AGENT_SCOPES]);
+    const { headers } = await agent();
     for (const [method, path] of [
       ['GET', '/internal/qa/cards'],
       ['POST', '/internal/operator/games'],
@@ -68,78 +66,46 @@ describe('what an agent reaches', () => {
       ['GET', '/api/v1/me/devices'],
       ['GET', '/api/v1/admin/mail'],
       ['POST', '/api/v1/voice/dictation-token'],
-      ['PATCH', '/api/v1/me/name'],
-      ['POST', '/api/v1/push/subscriptions'],
-      ['POST', `/api/v1/games/${GAME}/builds/b/input-override`],
     ] as const) {
       const path_ = path.startsWith('/api') ? path : `http://localhost${path}`;
       const response = await send(path_, headers, method === 'GET' ? undefined : {}, method);
       expect([path, ...(await errorOf(response))]).toEqual([path, 403, 'agent_route_closed']);
     }
   });
-
-  it('works without a scope nowhere that needs it', async () => {
-    const { agent, send } = await agentFixture();
-    const reader = await agent(['read']);
-    const maker = await agent(['read', 'make']);
-    const missing = async (response: Response) => {
-      const { error, details } = (await response.json()) as { error: string; details?: { scope: string } };
-      return [response.status, error, details?.scope];
-    };
-    expect((await send('/games', reader.headers)).status).toBe(200);
-    const rename = () => ({ title: 'Renamed' });
-    expect(await missing(await send(`/games/${GAME}`, reader.headers, rename(), 'PATCH'))).toEqual([
-      403,
-      'agent_scope_missing',
-      'make',
-    ]);
-    expect((await send(`/games/${GAME}`, maker.headers, rename(), 'PATCH')).status).toBe(200);
-    expect(await missing(await send(`/games/${GAME}/publish`, maker.headers, {}))).toEqual([
-      403,
-      'agent_scope_missing',
-      'publish',
-    ]);
-    expect(await missing(await send('/invites', maker.headers, {}))).toEqual([403, 'agent_scope_missing', 'share']);
-    const access = await send(`/games/${GAME}/access/sam@example.com`, maker.headers, { access: 'play' }, 'PUT');
-    expect(await missing(access)).toEqual([403, 'agent_scope_missing', 'share']);
-    expect(await missing(await send('/admin/users', maker.headers))).toEqual([403, 'agent_scope_missing', 'admin']);
-  });
-
-  it('brings no game to players through a side door without the publish scope', async () => {
-    const { agent, deps, send } = await agentFixture();
-    const maker = await agent(['read', 'make']);
-    for (const change of [{ visibility: 'listed' }, { releaseState: 'coming_soon' }, { demo: true }]) {
-      const response = await send(`/games/${GAME}`, maker.headers, { title: 'x', ...change }, 'PATCH');
-      expect(await errorOf(response)).toEqual([403, 'agent_scope_missing']);
-    }
-    // An approved review of an edit promotes it.
-    const answers = [`review-rounds/r/answer`, `previews/1/answer`, `commands/d/answer`];
-    for (const path of answers)
-      expect(await errorOf(await send(`/games/${GAME}/${path}`, maker.headers, {}))).toEqual([
-        403,
-        'agent_scope_missing',
-      ]);
-    expect(deps.db.select().from(schema.games).where(eq(schema.games.id, GAME)).get()).toMatchObject({
-      title: 'Own game',
-      visibility: 'private',
-    });
-    const publisher = await agent(['read', 'make', 'publish']);
-    const paused = await send(`/games/${GAME}`, publisher.headers, { releaseState: 'coming_soon' }, 'PATCH');
-    expect(paused.status).toBe(200);
-  });
 });
 
 describe('whose rights an agent has', () => {
-  it('gives an administrator’s agent no rights over other games without the admin scope', async () => {
+  it('does what its owner may do, and is refused what its owner is refused', async () => {
     const { agent, role, send, user } = await agentFixture();
+    const { headers } = await agent();
+    const tries = [
+      ['PATCH', `/games/${GAME}`, { title: 'Renamed', releaseState: 'coming_soon' }, 200],
+      ['PUT', `/games/${GAME}/access/sam@example.com`, { access: 'play' }, 200],
+      ['PATCH', '/me/name', { name: 'New name' }, 200],
+      ['GET', `/games/${OTHERS_GAME}`, undefined, 404],
+      ['PATCH', `/games/${OTHERS_GAME}`, { title: 'Taken' }, 404],
+      ['GET', '/admin/users', undefined, 403],
+    ] as const;
+    for (const [method, path, body, status] of tries)
+      for (const who of [user.headers, headers])
+        expect([path, (await send(path, who, body, method)).status]).toEqual([path, status]);
+
     role(EMAIL, 'admin');
-    expect((await send(`/games/${OTHERS_GAME}`, user.headers)).status).toBe(200);
-    const plain = await agent(['read', 'make', 'publish', 'share']);
-    expect((await send(`/games/${OTHERS_GAME}`, plain.headers)).status).toBe(404);
-    expect((await send(`/games/${OTHERS_GAME}`, plain.headers, { title: 'Taken' }, 'PATCH')).status).toBe(404);
-    expect(await (await send('/me', plain.headers)).json()).toMatchObject({ platformRole: 'none' });
-    const admin = await agent([...AGENT_SCOPES]);
-    expect((await send(`/games/${OTHERS_GAME}`, admin.headers)).status).toBe(200);
+    expect((await send('/admin/users', headers)).status).toBe(200);
+    expect((await send(`/games/${OTHERS_GAME}`, headers)).status).toBe(200);
+  });
+
+  it('writes the agent’s name with each thing it does in the log, and nothing of an agent for its owner', async () => {
+    const { agent, deps, send, user } = await agentFixture();
+    const { agentId, headers } = await agent();
+    const logged = async (who: Record<string, string>, path = `/games/${GAME}`) => {
+      await send(path, who, { title: 'Renamed' }, 'PATCH');
+      return deps.lines.at(-1);
+    };
+    const by = { userId: user.id, agentId, agent: 'Test agent' };
+    expect(await logged(headers)).toMatchObject({ event: 'request', method: 'PATCH', status: 200, ...by });
+    expect(await logged(headers, '/me/devices/dev_x')).toMatchObject({ event: 'request', status: 403, ...by });
+    expect(await logged(user.headers)).not.toHaveProperty('agentId');
   });
 });
 
@@ -175,7 +141,7 @@ describe('what ends with an agent', () => {
         ...{ sdkVersion: '1.0.0', saveSchemaVersion: 1, achievementCatalogHash: 'b'.repeat(64) },
       })
       .run();
-    const { agentId, headers } = await agent(['read']);
+    const { agentId, headers } = await agent();
     const build = { gameId: GAME, buildId };
     expect(await (await send('/artifacts/access', headers, build)).json()).toEqual({ allowed: true });
     expect((await send('/artifacts/access', headers, { ...build, gameId: OTHERS_GAME })).status).toBe(404);
@@ -215,7 +181,7 @@ describe('what ends with an agent', () => {
       initialPhase: 'playing',
       protocol: 2,
     });
-    const { agentId, headers } = await agent(['read']);
+    const { agentId, headers } = await agent();
     const response = await send('/rooms/room-1/grant', headers);
     expect(response.status).toBe(200);
     const { grant } = (await response.json()) as { grant: string };
@@ -255,7 +221,7 @@ describe('original files', () => {
     const deps = makeDeps();
     let agent = true;
     deps.registry.principalResolvers.push(async () =>
-      agent ? agentPrincipal('u', AGENT_SCOPES) : { ...agentPrincipal('u'), agent: undefined },
+      agent ? agentPrincipal('u') : { ...agentPrincipal('u'), agent: undefined },
     );
     const app = createApp(deps);
     app.route(

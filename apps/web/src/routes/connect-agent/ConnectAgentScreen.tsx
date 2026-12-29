@@ -2,27 +2,31 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
-import {
-  AGENT_DEFAULT_SCOPES,
-  readAgentUserCode,
-  type AgentScope,
-  type AgentSignInDetails,
-} from '@ogm/contracts/agents';
+import { readAgentUserCode, type AgentSignInDetails } from '@ogm/contracts/agents';
 
-import { GlassButton, GlassCheckbox, GlassInput, GlassPane } from '../../components/glass';
+import { GlassButton, GlassInput, GlassPane } from '../../components/glass';
 import { ChatSignIn } from '../../features/build-chat/ChatSignIn';
 import { needsChatConfirmation } from '../../features/build-chat/useChatConfirmation';
 import { approveAgentSignIn, readAgentSignIn, refuseAgentSignIn } from '../../lib/api/agents';
 import { ApiError } from '../../lib/api/client';
+import { useRealAccount } from '../../lib/api/capability';
 import { useSession } from '../../lib/api/session';
+import { realRole, type AppRole } from '../../lib/api/view-as';
 import './connect-agent.css';
 
-const RIGHTS: Record<AgentScope, string> = {
-  read: 'See your games and work, and play the games you can play',
-  make: 'Make and change games, and ask for work on them',
-  publish: 'Publish to players, and approve finished work',
-  share: 'Decide who can play and edit your games, and invite people',
-  admin: 'Use your administrator rights: other people’s games, accounts and limits',
+/** What this person's agent can do, in plain words: all that they can do themselves. */
+const RIGHTS: Record<AppRole, string[]> = {
+  player: ['Play the games you can play'],
+  creator: [
+    'See and play your games',
+    'Make, change and publish games',
+    'Decide who can play and edit your games, and invite people',
+  ],
+  admin: [
+    'See, change and publish every game, not only yours',
+    'Manage people: who may sign in, their roles and their limits',
+    'Change the settings of this Open Game Maker',
+  ],
 };
 
 const errorCode = (error: unknown) =>
@@ -71,10 +75,10 @@ function EnterCode({ onCode }: { onCode(code: string): void }) {
 
 function Approval({ signIn, onDone }: { signIn: AgentSignInDetails; onDone(approved: boolean): void }) {
   const { data: session } = useSession();
-  const [ticked, setTicked] = useState(() => signIn.scopes.filter((scope) => AGENT_DEFAULT_SCOPES.includes(scope)));
+  const account = useRealAccount();
   const [confirming, setConfirming] = useState(false);
   const approve = useMutation({
-    mutationFn: () => approveAgentSignIn(signIn.userCode, ticked),
+    mutationFn: () => approveAgentSignIn(signIn.userCode),
     onSuccess: () => onDone(true),
     onError: (error) => setConfirming(needsChatConfirmation(error)),
   });
@@ -105,20 +109,17 @@ function Approval({ signIn, onDone }: { signIn: AgentSignInDetails; onDone(appro
         )}
       </dl>
       <p>The agent gave these two names itself.</p>
-      <fieldset className="agent-rights" disabled={busy || confirming}>
-        <legend>It will be able to</legend>
-        {signIn.scopes.map((scope) => (
-          <GlassCheckbox
-            key={scope}
-            label={RIGHTS[scope]}
-            checked={scope === 'read' || ticked.includes(scope)}
-            disabled={scope === 'read'}
-            onChange={(event) =>
-              setTicked(event.currentTarget.checked ? [...ticked, scope] : ticked.filter((each) => each !== scope))
-            }
-          />
-        ))}
-      </fieldset>
+      <div className="agent-rights">
+        <h2>It can do everything you can do here, in your name</h2>
+        {account.data && (
+          <ul>
+            {RIGHTS[realRole(account.data)].map((right) => (
+              <li key={right}>{right}</li>
+            ))}
+          </ul>
+        )}
+        <p>It cannot change how you sign in, or approve other agents.</p>
+      </div>
       <p>It stays signed in until it is not used for 30 days. You can end it at any time in Settings.</p>
       {failed && (
         <p className="auth-error" role="alert">
@@ -137,7 +138,7 @@ function Approval({ signIn, onDone }: { signIn: AgentSignInDetails; onDone(appro
           }}
         />
       ) : (
-        <GlassButton tone="go" size="lg" block disabled={busy} onClick={() => approve.mutate()}>
+        <GlassButton tone="go" size="lg" block disabled={busy || !account.data} onClick={() => approve.mutate()}>
           {approve.isPending ? 'Approving…' : 'Approve'}
         </GlassButton>
       )}

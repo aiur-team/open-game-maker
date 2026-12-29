@@ -1,12 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import {
-  agentSignInPath,
-  agentsPath,
-  type AgentListResponse,
-  type AgentScope,
-  type AgentSignInDetails,
-} from '@ogm/contracts/agents';
+import { agentSignInPath, agentsPath, type AgentListResponse, type AgentSignInDetails } from '@ogm/contracts/agents';
 
 import { api, optionalApi } from './client';
 import { useSession } from './session';
@@ -30,8 +24,8 @@ export const endAgent = (agentId: string) => api<void>(agentsPath(agentId), { me
 export const readAgentSignIn = (userCode: string, signal?: AbortSignal) =>
   api<AgentSignInDetails>(agentSignInPath(userCode), { signal });
 
-export const approveAgentSignIn = (userCode: string, scopes: AgentScope[]) =>
-  api<void>(agentSignInPath(userCode, 'approve'), { method: 'POST', json: { scopes } });
+export const approveAgentSignIn = (userCode: string) =>
+  api<void>(agentSignInPath(userCode, 'approve'), { method: 'POST' });
 
 export const refuseAgentSignIn = (userCode: string) =>
   api<void>(agentSignInPath(userCode, 'refuse'), { method: 'POST' });

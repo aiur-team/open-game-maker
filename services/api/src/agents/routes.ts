@@ -3,7 +3,6 @@ import { bodyLimit } from 'hono/body-limit';
 
 import {
   AGENT_SIGN_IN_TTL_SEC,
-  AgentApproveRequestSchema,
   AgentSignInRequestSchema,
   AgentTokenRequestSchema,
   readAgentUserCode,
@@ -21,7 +20,6 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { allowedArtifactRequest } from '../artifacts/app-origin.js';
 import { provedRecently } from '../auth/agent-proof.js';
-import { isQaUser } from '../auth/qa-accounts.js';
 import { clientIp, createRateLimiter } from '../auth/rate-limit.js';
 import { gameAccesses, playGrants } from '../games/access-batch.js';
 import { listGames } from '../games/games.js';
@@ -81,7 +79,6 @@ function selfOf(c: Context<ApiBindings>): AgentSelfResponse {
   const actor = actorFromPrincipal(principal);
   const accesses = gameAccesses(db, actor.userId);
   const grants = playGrants(db, actor.userId);
-  const needs = { play: 'read', edit: 'make', publish: 'publish' } as const;
   return {
     agentId: agent.id,
     displayName: principal.displayName,
@@ -91,7 +88,6 @@ function selfOf(c: Context<ApiBindings>): AgentSelfResponse {
         : principal.capability === 'creator'
           ? 'maker'
           : 'player',
-    scopes: agent.scopes,
     expiresAt: agent.expiresAt,
     games: listGames(db, actor, accesses).map((game) => ({
       id: game.id,
@@ -99,7 +95,6 @@ function selfOf(c: Context<ApiBindings>): AgentSelfResponse {
       title: game.title,
       abilities: (['play', 'edit', 'publish'] as const).filter(
         (ability) =>
-          agent.scopes.includes(needs[ability]) &&
           authorize(actor, `game.${ability}`, {
             ownerId: game.ownerId,
             visibility: game.visibility,
@@ -154,18 +149,15 @@ export default routes
     return 'error' in result ? c.json(result, 400) : c.json(result);
   })
   .get('/agents/sign-ins/:userCode', (c) => c.json(signInOf(c, person(c).userId)))
-  .post('/agents/sign-ins/:userCode/approve', smallBody, async (c) => {
+  .post('/agents/sign-ins/:userCode/approve', (c) => {
     requireApp(c);
     const { db } = c.get('deps');
     const { userId } = person(c);
-    // An agent outlives a session, so a QA account never gets one, like a paired device (#2953).
-    if (isQaUser(db, userId)) throw new HttpError(403, 'forbidden');
-    const { scopes } = await parseBody(c, AgentApproveRequestSchema);
     const signIn = signInOf(c, userId);
     const sessionId = c.get('sessionId');
     if (!sessionId || !provedRecently(db, sessionId, userId, FRESH_SIGN_IN_MS))
       throw new HttpError(401, 'fresh_sign_in_required');
-    if (!approveSignIn(db, signIn, userId, scopes)) throw new HttpError(404, 'agent_sign_in_not_found');
+    if (!approveSignIn(db, signIn.userCode, userId)) throw new HttpError(404, 'agent_sign_in_not_found');
     return c.body(null, 204);
   })
   .post('/agents/sign-ins/:userCode/refuse', (c) => {

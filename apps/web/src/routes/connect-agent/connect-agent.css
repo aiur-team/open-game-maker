@@ -44,13 +44,17 @@
 
 .agent-rights {
   display: grid;
-  gap: 14px;
-  padding: 0;
-  margin: 0;
-  border: 0;
+  gap: 10px;
 }
 
-.agent-rights legend {
-  margin-bottom: 12px;
+.agent-rights h2 {
+  font: inherit;
   font-weight: 800;
+}
+
+.agent-rights ul {
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 1.2em;
+  margin: 0;
 }
