@@ -754,6 +754,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       'net.snapshot',
       'net.event',
       'net.ready',
+      'net.waiting',
       'net.room.create',
       'net.room.join',
       'net.room.leave',

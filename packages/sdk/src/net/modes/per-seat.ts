@@ -53,7 +53,7 @@ export class PerSeatMode {
   private readonly lastAccepted = new Map<number, number>();
   private readonly resync = new Resync();
   private owed: { message: { scope: RecoveryScope; tick: number; seat?: number }; from?: number }[] = [];
-  private wait = new InputWait();
+  private readonly wait = new InputWait((seats) => this.options.send('net.waiting', { seats }));
   private timing: InputTiming;
   private lead = new InputLead();
   /** The match stands only because another seat's input is missing. */
@@ -358,6 +358,7 @@ export class PerSeatMode {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.wait.stepped();
     this.rings.dispose();
     this.resync.clear();
     this.pendingStates.clear();
@@ -384,7 +385,7 @@ export class PerSeatMode {
     this.lastAccepted.clear();
     this.resync.clear();
     this.owed = [];
-    this.wait = new InputWait();
+    this.wait.reset();
     this.timing = new InputTiming(this.inputDelayTicks);
     this.lead = new InputLead();
     this.waiting = false;

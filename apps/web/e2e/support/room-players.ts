@@ -124,10 +124,15 @@ export async function withRoom(
   }
 }
 
-/** A player's own line to the room server. Cut, it breaks without a goodbye and lets nothing through any more. */
+/**
+ * A player's own line to the room server. Cut, it breaks without a goodbye and lets nothing through any more. Stalled,
+ * it stays open and holds everything until it flows again. Slow, everything takes that much longer, still in order.
+ */
 async function openLine(port: number) {
   const sockets = new Set<Socket>();
   let broken = false;
+  let stalled = false;
+  let delayMs = 0;
   const server = createServer((page) => {
     const room = connect(port, '127.0.0.1');
     for (const [from, to] of [
@@ -136,7 +141,13 @@ async function openLine(port: number) {
     ] as const) {
       sockets.add(from);
       from.on('error', () => to.destroy()).on('close', () => (sockets.delete(from), to.destroy()));
-      from.pipe(to);
+      let lastAt = 0;
+      from.on('data', (chunk: Buffer) => {
+        // Never earlier than the chunk before it: a shorter delay must not reorder the bytes.
+        lastAt = Math.max(Date.now() + delayMs, lastAt);
+        setTimeout(() => to.writable && to.write(chunk), lastAt - Date.now());
+      });
+      if (stalled) from.pause();
     }
     if (broken) page.destroy();
   });
@@ -150,6 +161,17 @@ async function openLine(port: number) {
     },
     restore: () => {
       broken = false;
+    },
+    stall: () => {
+      stalled = true;
+      for (const socket of sockets) socket.pause();
+    },
+    flow: () => {
+      stalled = false;
+      for (const socket of sockets) socket.resume();
+    },
+    slow: (ms: number) => {
+      delayMs = ms;
     },
     close: () => server.close(),
   };

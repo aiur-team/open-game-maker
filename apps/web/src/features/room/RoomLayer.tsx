@@ -4,6 +4,7 @@ import { useEffect, useId } from 'react';
 import { GlassButton, GlassPane, GlassRow } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { playsOn } from './game-room-request';
+import { MatchWaiting } from './MatchWaiting';
 import { PhaseScreens } from './PhaseScreens';
 import { RoomEntry } from './RoomEntry';
 import type { RoomSession, RoomSessionSnapshot } from './session';
@@ -166,6 +167,7 @@ export function RoomLayer({
   return (
     <>
       <RoomEntry gameTitle={gameTitle} onLeave={onLeave} rejection={snapshot.rejection} status={snapshot.status} />
+      <MatchWaiting snapshot={snapshot} />
       {watcher && snapshot.presence !== undefined && pin !== undefined ? (
         <WatcherOverlay
           branchName={branch.data?.name ?? pin.branchId}

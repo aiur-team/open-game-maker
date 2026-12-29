@@ -190,6 +190,9 @@ export function attachBridgeForwarding(options: BridgeForwardingOptions): Bridge
             data: base64ToBytes(message.payload.data),
           });
           return;
+        case 'net.waiting':
+          store.setState({ matchWaiting: message.payload.seats.length > 0 ? message.payload.seats : undefined });
+          return;
         case 'net.event':
           if ('epoch' in message.payload) {
             const candidate = RoomClientMessageSchema.safeParse({ t: message.t, ...message.payload });

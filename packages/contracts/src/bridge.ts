@@ -448,6 +448,21 @@ export const gameToHostSchema = z
     /* Netcode v2 (see above). */
     ...seatMessages,
     envelope('net.ready', z.looseObject({ ready: z.boolean(), seat: z.number().int().min(0).optional() })),
+    /** The seats whose input the match waits for now; empty once it runs again (#3881). The app draws the wait. */
+    envelope(
+      'net.waiting',
+      z.looseObject({
+        seats: z
+          .array(
+            z
+              .number()
+              .int()
+              .min(0)
+              .max(MAX_PLAYERS - 1),
+          )
+          .max(MAX_PLAYERS),
+      }),
+    ),
     envelope('net.room.create', z.looseObject({ requestId: messageId, maxPlayers: roomSize })),
     envelope('net.room.join', z.looseObject({ requestId: messageId, invite: z.string().min(1).max(2048) })),
     envelope('net.room.leave', z.looseObject({ requestId: messageId })),
