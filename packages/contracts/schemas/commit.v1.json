@@ -2398,6 +2398,10 @@
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
+        },
+        "sha": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [

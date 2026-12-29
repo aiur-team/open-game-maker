@@ -2,6 +2,7 @@ import { schema } from '@ogm/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
+import { holdsOutsideCode } from '../game-source/outside-code.js';
 import type { GameRow } from '../games/games.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { currentReleaseSource } from '../releases/source-sha.js';
@@ -95,5 +96,6 @@ export function facts(deps: AppDeps, game: GameRow) {
       ? { releaseId: publishedSource.id, gitSha: publishedSource.sha, gitTag: publishedSource.tag }
       : null,
     latestPrototypeReview: lastReviewed ?? null,
+    outsideCode: holdsOutsideCode(deps, game.id),
   };
 }

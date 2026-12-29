@@ -16,6 +16,8 @@ export function publishSparsePaths(
   slug: string,
   rootPackage: string,
   gameNames: readonly string[],
+  /** For code from outside: nothing of the other games. */
+  closed = false,
 ): string[] | null {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(slug) || repoPath !== `games/${slug}`) return null;
   if (!gameNames.includes(slug) || gameNames.some((name) => !/^[a-z0-9][a-z0-9-]*$/.test(name))) return null;
@@ -32,6 +34,6 @@ export function publishSparsePaths(
     // Games' tests import the repository's shared helpers, and the build type-checks those tests.
     'scripts',
     `docs/${slug}`,
-    ...gameNames.flatMap((name) => [`games/${name}/src`, `games/${name}/.gm`]),
+    ...(closed ? [] : gameNames).flatMap((name) => [`games/${name}/src`, `games/${name}/.gm`]),
   ];
 }

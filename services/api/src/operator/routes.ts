@@ -1,4 +1,3 @@
-import { changelogBackfillRoutes } from './changelog-routes.js';
 import { facts } from './game-facts.js';
 import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
@@ -19,12 +18,12 @@ import { gameResponse } from '../games/games.js';
 import { operatorGameImportRoutes } from './game-imports.js';
 import { OperatorRegisterBody, registerOperatorGame } from './register.js';
 import { rebindWithAccess } from './rebind-game.js';
+import { operatorPartRoutes } from './parts.js';
 import { publishArchive } from './publish.js';
 import { buildPath } from '../short-codes/builds.js';
 import { releaseOutcome } from './release-outcome.js';
 import { reviewStalls } from '../review-rounds/stalls.js';
 import { reviewReconcileStale } from '../review-rounds/heartbeat.js';
-import { operatorReviewCloseRoutes } from './review-close.js';
 import { latestPublishedPrototypeRound } from '../review-rounds/store.js';
 import {
   heldRound,
@@ -76,8 +75,7 @@ function gameFor(deps: AppDeps, ref: string) {
 
 const routes = new Hono<ApiBindings>()
   .route('/game-imports', operatorGameImportRoutes)
-  .route('/', changelogBackfillRoutes)
-  .route('/', operatorReviewCloseRoutes)
+  .route('/', operatorPartRoutes)
   .get('/games/:ref/review-change/:pr', (c) => {
     requireOperator(c);
     const deps = c.get('deps');

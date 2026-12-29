@@ -159,6 +159,8 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/games/:gameId/change-notes': 'POST',
   '/api/v1/games/:gameId/changes': 'POST',
   '/api/v1/games/:gameId/changes/:change': 'GET',
+  '/api/v1/games/:gameId/changes/:change/pictures/:picture': 'GET',
+  '/api/v1/games/:gameId/changes/:change/publish': 'POST',
   '/api/v1/games/:gameId/commands': 'GET',
   '/api/v1/games/:gameId/commands/:decisionId/answer': 'POST',
   '/api/v1/games/:gameId/commands/:decisionId/dismiss': 'POST',

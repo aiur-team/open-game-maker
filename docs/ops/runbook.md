@@ -763,6 +763,35 @@ After enabling `OGM_ENFORCE_FRAME_ASSET_AUTH`, purge any reverse proxy or CDN ca
 and `/l/`. Verify the new game cache worker has activated and raw requests to those games-host paths return 404.
 Clients can retain bytes they already downloaded.
 
+### Build changes from outside
+
+A change that was handed in over the API is code from somebody the studio does not know. `ogm-outside-changes.timer` runs
+`gm change build` every minute. It asks the API for the next build, makes one, and uploads a preview, or publishes main
+after the change was merged. From its first change on, every `gm publish` of that game is as closed off:
+
+- The studio's own `gm` converts the game's assets first. Then the originals are deleted, and only then does anything of
+  the game run. Its build script has to call `gm build assets` as a step of its own (`gm build assets ... && vite build`).
+- Install, build and tests run in the Codex sandbox without a network. They see the game's folder, a read-only package
+  store and the tools on `PATH`; everything else in the home, other games and the studio's checkout are hidden. No install
+  script and no pnpm hook of the game runs.
+- The input check plays such builds in a network of their own (`unshare`), where only the game's page can be reached.
+
+Before the first run, as the user that runs the API:
+
+```
+unshare --map-current-user --keep-caps -n sh -c 'ip link set lo up && ip -br addr'   # shows lo and nothing else
+systemctl --user show-environment | grep ^PATH=      # has node, pnpm, git and codex
+grep ^OGM_DATA_DIR= ~/.config/ogm/env/api.env        # the registry, whose checkouts are hidden from a build
+pnpm --filter @ogm/gm-cli build && ops/bin/ogm-host-setup.sh
+systemctl --user start ogm-outside-changes.service && journalctl --user -u ogm-outside-changes -n 20
+```
+
+If the first line fails, no build with code from outside can pass its input check. Set another `PATH` for the unit in
+`~/.config/ogm/env/outside-changes.env`. To stop taking changes: `systemctl --user stop ogm-outside-changes.timer`.
+
+The state of each change is in the `app_meta` table under `outside-change:<game>:<number>`, the mark of a game under
+`outside-code:<game>`. A build that never ends is given up after 4 hours and tried three times.
+
 ### Card art and trailers come from the games origin
 
 The games list and detail responses point a card's build art and trailer at

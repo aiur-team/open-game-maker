@@ -15,6 +15,8 @@ export async function merge(op: ExtractCommitOp<'merge'>, context: OperationCont
     repo: repository.name,
     pull_number: op.prNumber,
   });
+  if (op.sha !== undefined && op.sha !== pull.data.head.sha)
+    return refused('denylist', 'the change is no longer the one that was checked');
   const verdict = await context.gate.evaluate({
     kind: op.kind,
     gameId: op.gameId,

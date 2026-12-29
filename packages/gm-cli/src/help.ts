@@ -28,6 +28,9 @@ const DEVELOPER = [
   'assets use',
   'assets register',
   'assets list',
+  'publish',
+  'versions',
+  'rollback',
 ];
 
 const rows = (registry: Registry, names: string[]) => {

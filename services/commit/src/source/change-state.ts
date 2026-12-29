@@ -53,6 +53,7 @@ export async function changeState(
     title: pull.title,
     commit,
     checks: stateOf(runs.data.check_runs),
+    ...(pull.merged && pull.merge_commit_sha ? { merged: pull.merge_commit_sha } : {}),
   };
   if (state.state !== 'open') return state;
   const [head, made] = await Promise.all([

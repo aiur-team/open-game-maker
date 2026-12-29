@@ -72,6 +72,8 @@ export const SourceChangeStateSchema = z.strictObject({
   ),
   /** Set while the change is open and the game's files on main are no longer the ones it was made on. */
   moved: MainMovedSchema.optional(),
+  /** The commit on main that a merged change became. */
+  merged: CommitId.optional(),
 });
 
 /** `source.json`, the first entry of the `.tar.gz`. The content of each file that isn't withheld follows once, named by its `sha`. */

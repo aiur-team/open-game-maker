@@ -8,13 +8,14 @@ import { buildDir } from '@ogm/games-host/layout';
 
 import type { AppDeps } from '../app/types.js';
 import { noteAttention } from '../builds/attention.js';
+import { holdsOutsideCode } from '../game-source/outside-code.js';
 import { ReleaseError } from '../releases/errors.js';
 import { proofOf, storeProof } from './gate.js';
 import { buildFilesHash, type InputProof } from './record.js';
 
 type Results = NonNullable<InputProof['results']>;
 /** Plays the files in `dist` and answers what it found. Tests put their own in its place. */
-export type PlayInputs = (deps: AppDeps, dist: string, out: string) => Promise<Results>;
+export type PlayInputs = (deps: AppDeps, dist: string, out: string, alone?: boolean) => Promise<Results>;
 
 const RUN_MS = 3 * 60 * 60_000;
 /** Nothing under a dot folder is ever served. The pictures of a build that failed stay for whoever fixes it. */
@@ -24,13 +25,22 @@ let playing: ChildProcess | undefined;
 /** An API that stops takes its check along; the next one starts it again. */
 export const stopPlaying = (): void => void playing?.kill();
 
-const playInBrowsers: PlayInputs = async (_deps, dist, out) => {
+/**
+ * Runs a command in a network of its own that holds nothing but itself: code from outside then reaches no service of
+ * this host and nothing beyond it (#4698). Where the host cannot make one, nothing runs, and the build is not played.
+ */
+const ALONE = ['--map-current-user', '--keep-caps', '-n', 'sh', '-c', 'ip link set lo up && exec "$@"', 'sh'];
+
+/** `alone`: the game's own page server is all that the browsers can reach. */
+export const playInBrowsers: PlayInputs = async (_deps, dist, out, alone = false) => {
   const { acquireSlot, INPUT_CHECK_RESULT } = await import('@ogm/gm-verify');
   const slot = await acquireSlot();
   try {
     const runner = fileURLToPath(import.meta.resolve('@ogm/gm-verify/app-capture/input-check'));
     await new Promise<void>((resolve, reject) => {
-      const child = spawn(process.execPath, [runner, out, JSON.stringify({ dist, software: false })], {
+      const args = [runner, out, JSON.stringify({ dist, software: false })];
+      const [command, given] = alone ? ['unshare', [...ALONE, process.execPath, ...args]] : [process.execPath, args];
+      const child = spawn(command, given, {
         stdio: 'ignore',
         timeout: RUN_MS,
       });
@@ -65,7 +75,11 @@ export async function runInputCheck(
   const out = picturesOf(deps, buildId);
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
-  const results = (await play(deps, dist, out)).map((result) => ({ ...result, reason: result.reason.slice(0, 400) }));
+  const alone = holdsOutsideCode(deps, gameId);
+  const results = (await play(deps, dist, out, alone)).map((result) => ({
+    ...result,
+    reason: result.reason.slice(0, 400),
+  }));
   const verdict = inputVerdict(results);
   if (verdict === 'inconclusive' || files !== buildFilesHash(deps, gameId, buildId)) return 'inconclusive';
   const passed = verdict === 'pass';
@@ -184,6 +198,8 @@ async function oneTurn(
   play?: PlayInputs,
   now = Date.now(),
   tooBusy: () => string | undefined = () => undefined,
+  /** What to play when no build waits. */
+  otherwise: () => Promise<string | undefined> = async () => undefined,
 ): Promise<string | undefined> {
   const state = stateOf(deps);
   for (const { gameId, buildId } of leftWaiting(deps))
@@ -214,7 +230,7 @@ async function oneTurn(
       .get(first);
   const next = asked || nextInputCheck(deps, resting);
   if (first) state.asked.delete(first);
-  if (!next) return undefined;
+  if (!next) return otherwise();
   const { buildId } = next;
   state.running = buildId;
   try {

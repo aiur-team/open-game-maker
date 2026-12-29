@@ -165,6 +165,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       kind: z.literal('merge'),
       gameId: Identifier,
       prNumber: z.number().int().positive(),
+      // Refuses any other head than the one that was checked, such as one pushed since (#4698).
+      sha: Sha.optional(),
     })
     .strict(),
   z

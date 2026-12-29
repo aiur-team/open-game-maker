@@ -1,3 +1,5 @@
+import type { OutsideWork } from './publish-outside.js';
+
 export type FlagSpec = Record<
   string,
   { type: 'string' | 'number' | 'boolean'; default?: unknown; help: string; multiple?: boolean; short?: string }
@@ -38,6 +40,8 @@ export type GmContext = {
   stagedAssetsRoot?: string;
   /** Original checkout used to verify inventory copied into a private export workspace. */
   inventorySourceRoot?: string;
+  /** Set by the studio's worker while `gm publish` builds a change from outside (#4698). */
+  outsideChange?: OutsideWork;
   /** The raw environment, for a command that reads its own names through `@ogm/config` (so a bad value fails only it). */
   env?: Record<string, string | undefined>;
   /** The user's home directory; host commands find `~/.config/ogm/env` and scratch state under it. */

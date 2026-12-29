@@ -198,8 +198,10 @@ describe('the state of a change', () => {
     expect(await state()).not.toHaveProperty('moved');
     const head = fixture.shared.commit({ 'games/lantern/src/new.js': 'new\n' });
     expect(await state()).toMatchObject({ state: 'open', moved: { head, changed: ['src/new.js'] } });
-    Object.assign(fixture.shared.pulls[0]!, { state: 'closed', merged: true });
-    expect(await state()).toMatchObject({ state: 'merged' });
+    Object.assign(fixture.shared.pulls[0]!, {
+      ...{ state: 'closed', merged: true, merge_commit_sha: 'e'.repeat(40) },
+    });
+    expect(await state()).toMatchObject({ state: 'merged', merged: 'e'.repeat(40) });
     expect(await state()).not.toHaveProperty('moved');
   });
 

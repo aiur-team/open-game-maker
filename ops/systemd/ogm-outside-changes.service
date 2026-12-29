@@ -1,0 +1,14 @@
+# Builds the next change that somebody outside the studio handed in. Logs: journalctl --user -u ogm-outside-changes
+# Bubblewrap may be set-uid on a host, so NoNewPrivileges stays off here: without its sandbox nothing would be built.
+[Unit]
+Description=Build changes from outside for their preview or for players
+After=network-online.target ogm-api.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Slice=ogm-heavy.slice
+EnvironmentFile=-%h/.config/ogm/env/outside-changes.env
+ExecStart=/usr/bin/env node @REPO@/packages/gm-cli/dist/index.js change build
+TimeoutStartSec=4h
+UMask=0077

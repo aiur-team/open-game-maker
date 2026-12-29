@@ -26,6 +26,7 @@ type Pull = {
   number: number;
   state: string;
   merged?: boolean;
+  merge_commit_sha?: string | null;
   title: string;
   body: string | null;
   head: { ref: string; sha: string; repo: { id: number } | null };
