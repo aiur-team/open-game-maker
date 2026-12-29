@@ -134,6 +134,9 @@ export interface Registry {
         options?: { fresh?: boolean; includeClosed?: boolean },
       ) => Promise<import('../worker-progress/tracker.js').TrackerTicket | null>)
     | null;
+  openPulls:
+    | ((repo: { owner: string; name: string }) => Promise<import('../worker-progress/open-pulls.js').PullsSnapshot>)
+    | null;
   ticketConversation:
     | ((
         repo: { owner: string; name: string },
@@ -182,6 +185,7 @@ export function createRegistry(): Registry {
     workerTitle: null,
     trackerTickets: null,
     trackerTicket: null,
+    openPulls: null,
     reviewEpisode: null,
     ticketConversation: null,
     plannerBaseVerifier: null,

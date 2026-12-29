@@ -36,7 +36,7 @@ import { RequestWorkRows } from './RequestWorkRows';
 export function NeedsYou({
   workers,
   pastTasks = [],
-  pastTasksError = false,
+  unreadTasks,
   gameRounds,
   reviews,
   commands,
@@ -74,7 +74,7 @@ export function NeedsYou({
 }: {
   workers: WorkerBuild[];
   pastTasks?: readonly PastTicket[];
-  pastTasksError?: boolean;
+  unreadTasks?: string;
   gameRounds?: readonly Round[];
   reviews: readonly WorkerReview[];
   commands: readonly ReviewCommand[];
@@ -537,10 +537,10 @@ export function NeedsYou({
                   {(scope === 'game' || (scope === 'all' && listKind === 'tasks')) && (
                     <>
                       {workRows}
-                      {pastTasksError && (
+                      {unreadTasks && (
                         <GlassTaskMessage
                           alert
-                          title="Could not load past tasks"
+                          title={`Could not load ${unreadTasks}`}
                           detail="Check your connection and try again."
                           onRetry={onRetry}
                         />
