@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
 
@@ -59,3 +60,43 @@ it.each([
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it('compares three screens at a time, each at its own sizes, and goes on when one differs', () => {
+  const compare = (jobs.app_parity.steps as { name?: string; run: string }[]).find((step) =>
+    step.name?.startsWith('Compare the touched screens'),
+  )!;
+  const dir = mkdtempSync(join(tmpdir(), 'design-compare-'));
+  try {
+    // Each comparison waits for two others: one after another, none of them would write its line.
+    writeFileSync(
+      join(dir, 'node'),
+      `#!/bin/sh
+touch "$RUNNER_TEMP/started-$6"
+for _ in $(seq 50); do
+  [ "$(ls "$RUNNER_TEMP" | grep -c '^started-')" -ge 3 ] && { echo "$6 $8" >> "$RUNNER_TEMP/compared"; exit 1; }
+  sleep 0.1
+done
+`,
+    );
+    chmodSync(join(dir, 'node'), 0o755);
+    const run = spawnSync('bash', ['-e', '-c', compare.run], {
+      cwd: fileURLToPath(new URL('../../..', import.meta.url)),
+      env: {
+        PATH: `${dir}${delimiter}${process.env.PATH}`,
+        RUNNER_TEMP: dir,
+        SCREENS: JSON.stringify(
+          ['sign-in', 'game-page-landscape', 'settings'].map((screen) => ({ app: true, screen })),
+        ),
+      },
+      encoding: 'utf8',
+    });
+    expect(run.status, run.stderr).toBe(0);
+    expect(readFileSync(join(dir, 'compared'), 'utf8').trim().split('\n').sort()).toEqual([
+      'game-page-landscape 844x390',
+      'settings 390x844',
+      'sign-in 390x844',
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30_000);
