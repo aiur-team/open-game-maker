@@ -7,6 +7,11 @@ import { tempDir } from './helpers.js';
 import { promptBrowser, type PromptGame, type World } from './prompt-game.js';
 
 const { launch } = vi.hoisted(() => ({ launch: vi.fn() }));
+/* A busy machine gives the check more time, and here the time left matters. */
+vi.mock('../src/qa-play-fetch.js', async (original) => ({
+  ...(await original<typeof import('../src/qa-play-fetch.js')>()),
+  loadFactor: () => 1,
+}));
 vi.mock('../src/qa-play-report.js', () => ({ recordPlayCheck: async () => undefined }));
 vi.mock('@ogm/gm-verify', async (original) => ({
   ...(await original<typeof import('@ogm/gm-verify')>()),
