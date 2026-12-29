@@ -53,6 +53,11 @@ anything else. The pull request has one line, `none` where there are none:
 Working a ticket: report your percent as [progress.md](skills/gm-core/references/progress.md) says.
 Before building anything: 1) check our skills (`gm skills search <words>`); 2) then check `skills/gm-core/references/external-resources.md` for a tool that fits; record in the workpad what you checked.
 
+An agent never waits for an approval: often nobody is there to give it. `.claude/settings.json` refuses the tools that manage
+cloud sessions and check-ins. Never delete with a variable and a wildcard in one path (`rm -f $DIR/*` asks a person):
+write each run to a new folder from `mktemp -d` instead. If another tool asks, find another way or leave that part open
+and say so on the pull request.
+
 ## Where a new thing goes
 
 Decide this yourself, before writing it; it is never a question for the user. Take the first line that fits:
