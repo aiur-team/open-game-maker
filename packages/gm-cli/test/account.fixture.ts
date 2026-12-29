@@ -27,7 +27,9 @@ export async function fakeApp() {
     live: new Set<string>(),
     /** Every credential and device code ever given, for "never shown" checks. */
     secrets: [] as string[],
-    requests: [] as { line: string; authorization?: string; internal?: string }[],
+    requests: [] as { line: string; authorization?: string; internal?: string; body?: unknown }[],
+    /** What a signed-in agent is told on other routes, by method and path. */
+    answers: {} as Record<string, [status: number, body?: unknown]>,
   };
   const server = createServer((request, response) => {
     let text = '';
@@ -35,7 +37,12 @@ export async function fakeApp() {
     request.on('end', () => {
       const line = `${request.method} ${request.url}`;
       const { authorization } = request.headers;
-      state.requests.push({ line, authorization, internal: request.headers['x-ogm-internal'] as string | undefined });
+      state.requests.push({
+        line,
+        authorization,
+        internal: request.headers['x-ogm-internal'] as string | undefined,
+        body: text ? JSON.parse(text) : undefined,
+      });
       const send = (status: number, body?: unknown) => {
         response.writeHead(status, { 'content-type': 'application/json' });
         response.end(body === undefined ? undefined : JSON.stringify(body));
@@ -88,6 +95,8 @@ export async function fakeApp() {
             games: [{ id: 'g1', slug: 'star-garden', title: 'Star Garden', abilities: ['play', 'edit'] }],
           }),
         );
+      const answer = state.answers[line];
+      if (answer) return send(...answer);
       return send(403, { error: 'agent_route_closed' });
     });
   });

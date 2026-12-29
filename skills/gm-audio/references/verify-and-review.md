@@ -20,6 +20,10 @@ and test, with the game's own events:
 - duck targets and that overlapping reasons release only when the last one ends;
 - determinism: the same scripted run gives the same simulation checksums with audio muted and on.
 
+**Heard twice?** Log both with their time: the event the game sent, and the voice that started. Two events: the game reports the
+hit twice. One event and two voices: the director. One voice: the second sound is in the file itself, or an echo.
+(Idea: `audio` in ndragun92/gamedev-craft, MIT.)
+
 ## 3. Game checks
 
 `gm run` (stills, timeline, clip) and `gm qa playtest` catch broken state but record no sound.
@@ -65,5 +69,3 @@ decision inventory (`gm decisions answer`).
 - Music changes land on the bar; loops have no click at the seam.
 - Mute and the volume sliders work; sound returns after a hidden tab or a phone call.
 - Through the 300 Hz high-pass, hits still have weight.
-
-Always list iPhone Safari and sound as `unchecked` unless an operator listened on that hardware.

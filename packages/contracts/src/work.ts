@@ -119,3 +119,6 @@ export interface WorkRunner {
   workflow?(ref: WorkRef): Promise<WorkWorkflow | null>;
   timeline?(ref: WorkRef): Promise<WorkTimelineEntry[]>;
 }
+
+/** On every ticket of a job with `worker: external`: nothing in the studio queues or claims it while it is there. */
+export const EXTERNAL_WORKER_LABEL = 'worker:external';

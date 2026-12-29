@@ -1,5 +1,13 @@
 import { request as octokitRequest } from '@octokit/request';
-import type { WorkEventKind, WorkFacts, WorkLogEntry, WorkReceipt, WorkRef, WorkRunner } from '@ogm/contracts';
+import {
+  EXTERNAL_WORKER_LABEL,
+  type WorkEventKind,
+  type WorkFacts,
+  type WorkLogEntry,
+  type WorkReceipt,
+  type WorkRef,
+  type WorkRunner,
+} from '@ogm/contracts';
 
 import { closeAsNotPlanned } from '../github/close-issue.js';
 import { OutcomeUnknownError, type GitHubRequest, type GitHubResponse, type IssuesClient } from '../github/issues.js';
@@ -163,6 +171,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
     start: (ref, key) =>
       keyed(ref, 'ticket.queued', key, async (view) => {
         const states = view.labels.filter((label) => label.startsWith('agent:'));
+        if (view.labels.includes(EXTERNAL_WORKER_LABEL)) return false;
         // Anything past todo/queued belongs to the launcher; a closed or cancelled ticket is never re-queued.
         if (view.state === 'closed' || states.some((label) => label !== 'agent:todo' && label !== 'agent:queued'))
           return false;

@@ -775,8 +775,15 @@
     {
       "idx": 110,
       "version": "6",
-      "when": 1798580650416,
-      "tag": "20261229214410_agent_kind",
+      "when": 1798579268890,
+      "tag": "20261229212108_external_worker",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "6",
+      "when": 1798583213989,
+      "tag": "20261229222653_agent_kind",
       "breakpoints": true
     }
   ]

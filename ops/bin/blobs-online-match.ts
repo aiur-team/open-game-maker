@@ -1,5 +1,5 @@
 // The seven steps of the online Blobs check, each through the app as two players take it.
-import { gameFrame, install, rematch, seated, start } from '../../skills/gm-qa-multiplayer/journeys/blobs.mjs';
+import { gameFrame, install, rematch, seated, start } from '../../skills/gm-qa/journeys/two-accounts/blobs.mjs';
 import type { Link } from './blobs-online-link.ts';
 import {
   agreement,

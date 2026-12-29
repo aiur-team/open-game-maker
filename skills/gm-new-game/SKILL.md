@@ -51,7 +51,7 @@ Before any option set reaches the player, apply `gm-core`'s rejection ledger rul
 - Talk like a friendly game designer, in short turns. Typed and spoken replies are equal; a spoken answer may be loose,
   so restate it in one line only when the meaning is genuinely ambiguous.
 - **Front-load the structural decisions; the rest arrive per stage.** Ask up front what shapes the build: core loop,
-  controls, world structure, player count, tone of story, win and loss. The style pack determines the camera; `gm-controls` picks the one on-screen controller layout. Look, characters, voices and audio are
+  controls, world structure, player count, tone of story, win and loss. The style pack determines the camera; `gm-input` [picks the one on-screen controller layout](../gm-input/references/choose-layout.md). Look, characters, voices and audio are
   decided later, one stage at a time, from real media as the prototype ladder climbs
   (`references/prototype-ladder.md`); here record only the direction the player already gave and
   any hard constraints. There is no question cap; stop asking about details a sensible default covers.
@@ -136,7 +136,7 @@ order before finishing the scope ticket:
 
 1. Write the spec using `references/spec-template.md` and preserve the decision log, open questions and defaults.
    Encode the agreed scope (included and excluded lists, acceptance criteria) in `.gm/scope/<session-id>.json`.
-2. Create the first `docs/<slug>/decisions.json` inventory from the form choices, private scope conversation,
+2. Create the first decision inventory from the form choices, private scope conversation,
    transcript and attachments, spec decision log, and open questions. Keep raw player words and transcripts in private
    storage; `sources` must be privacy-safe summaries. Include at least 15 distinct player-facing decisions spanning at
    least five areas. Include every important open choice and every settled choice as `answered`.
@@ -162,5 +162,15 @@ levels, progression, win and loss, the features that climb the prototype ladder 
 reviews, each with its flow node), acceptance criteria, and the open questions with their defaults. Characters, style picks, UI and audio may hold only a direction: their stages decide
 them later. The first inventory is an initial review batch, not a promise that every later-stage detail is ready.
 
+## From an agent outside the studio
+
+You work on the player's own machine, and `gm whoami` names whom you act for. Hold the same conversation and plan with
+`gm-build-order`; skip the studio's steps under "Finish" (`gm decisions raise`, `gm scope done`, Executor lines). When the
+player agreed, hand the plan in with `gm new submit` ([files and refusals](references/hand-in.md)).
+
+- For a new game prefer three.js in 3D and Phaser in 2D, and tell the player why: it starts fast on a phone, and the
+  editor, the controls and the checks work with it in full. Another engine loses part of that.
+- A game that exists already goes to `gm-import-game`, not here.
+
 ## Other skills and tools
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets search`, `gm assets sheet`, `gm decide`, `gm decisions answer`, `gm decisions check`, `gm decisions raise`, `gm decisions render`, `gm options check`, `gm options reject`, `gm plan`, `gm run`, `gm scope done`, `gm skills config`; scripts: `scripts/check-ladder.ts`, `scripts/child.mjs`, `scripts/context.mjs`, `scripts/relay.mjs`, `scripts/render-flow.ts`.
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets search`, `gm assets sheet`, `gm decide`, `gm decisions answer`, `gm decisions check`, `gm decisions raise`, `gm decisions render`, `gm new submit`, `gm options check`, `gm options reject`, `gm plan`, `gm run`, `gm scope done`, `gm skills config`, `gm whoami`; scripts: `scripts/check-ladder.ts`, `scripts/child.mjs`, `scripts/context.mjs`, `scripts/relay.mjs`, `scripts/render-flow.ts`.

@@ -1,6 +1,7 @@
+import { PARENT_TICKET_KEY } from '@ogm/builder';
 import type { WorkFacts } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, ne, or, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
@@ -14,7 +15,8 @@ import { boardState, settled, trackerRow, workReader, workRef } from '../worker-
 export const PLAN_FEATURE = 'plan';
 
 /**
- * The issues of a planned game's steps, oldest first: the tickets its planner filed. Later requests are not steps of that
+ * The issues of a planned game's steps, oldest first: the tickets its planner filed, or those of a plan that an outside
+ * agent handed in. Later requests are not steps of that
  * plan; Activity's other views list them.
  */
 export function plannedIssues(db: Db, game: GameRow): number[] {
@@ -25,7 +27,10 @@ export function plannedIssues(db: Db, game: GameRow): number[] {
     .where(
       and(
         eq(schema.jobs.gameId, game.id),
-        sql`substr(${schema.jobs.idempotencyKey}, 1, 8) = 'planner:'`,
+        or(
+          sql`substr(${schema.jobs.idempotencyKey}, 1, 8) = 'planner:'`,
+          and(eq(schema.jobs.worker, 'external'), ne(schema.jobTickets.key, PARENT_TICKET_KEY)),
+        ),
         sql`lower(${schema.jobTickets.repo}) = ${`${game.githubOwner}/${game.githubRepo}`.toLowerCase()}`,
       ),
     )
