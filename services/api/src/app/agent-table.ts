@@ -278,6 +278,7 @@ export const agentRoutes: Readonly<Record<string, string>> = {
   '/api/v1/me/executor/thread/messages': 'GET POST',
   '/api/v1/me/executor/thread/uploads': 'POST',
   '/api/v1/me/name': 'PATCH',
+  '/api/v1/me/open-work': 'GET',
   '/api/v1/me/review-games': 'GET',
   '/api/v1/me/tasks': 'GET',
   '/api/v1/new-game/logos': 'POST',
