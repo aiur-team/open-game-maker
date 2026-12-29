@@ -87,6 +87,8 @@ export type GameFrameState = FrameScenes & {
   load?: Pick<GameLoadProgress, 'phase' | 'loaded' | 'total'> & { done: boolean };
   /** The game's latest `host.pause.visible`; unset means visible, and a remount starts unset. */
   hostPauseVisible?: boolean;
+  /** The game's latest `host.inPlay`: false on its title and the menus before a game. Unset counts as in play. */
+  inPlay?: boolean;
   back?: { enabled: boolean; label?: string };
   /** The game's open `host.runOptions` request: the run-start sheet shows until `closeRunOptions`. */
   runOptions?: Extract<GameToHost, { t: 'host.runOptions' }>['payload'];
@@ -731,11 +733,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     publish();
   });
   const stopScenes = sceneWork.start(frame);
-  const stopBack = frame.on('host.back', (back) => {
-    if (disposed) return;
-    current = { ...current, back };
-    publish();
-  });
   const stopRootRequest = frame.on('host.root', () => {
     if (!disposed) options.onRootRequest?.();
   });
@@ -974,7 +971,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       stopRunOptions();
       stopScenes();
       closeSceneWork();
-      stopBack();
       stopRootRequest();
       stopReports();
       for (const stop of stopRoomMessages) stop();

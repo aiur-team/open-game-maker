@@ -45,8 +45,7 @@ function connectPointer(
 
 /** What the game's own requests reach while it runs, and whether it is taking text. */
 type LoveHostLink = {
-  external?: HostApi['external'];
-  controls?: HostApi['controls'];
+  host?: HostApi;
   typing: boolean;
   online: ReturnType<typeof createLoveOnline> | undefined;
 };
@@ -59,16 +58,17 @@ function listenRequests(
 ) {
   return listenLoveRequests(
     window,
-    link.external,
+    link.host?.external,
     textInput,
     (request) => {
       link.typing = request.enabled;
       receive(request);
     },
     (name) => {
-      if (name === 'none' || Object.hasOwn(sets, name)) link.controls?.set({ layout: name });
+      if (name === 'none' || Object.hasOwn(sets, name)) link.host?.controls?.set({ layout: name });
     },
     (request) => link.online?.request(request),
+    (inPlay) => link.host?.setInPlay?.(inPlay),
   );
 }
 
@@ -132,8 +132,7 @@ export async function bootLoveGame<D = never>(options: {
   markPointer();
   adapter.start = (context) => {
     if (context.host.controls) stopControls = loveControls.attach(context.host.controls);
-    link.external = context.host.external;
-    link.controls = context.host.controls;
+    link.host = context.host;
     entryHost = () => context.host.textEntry;
     return start(context);
   };
@@ -146,8 +145,7 @@ export async function bootLoveGame<D = never>(options: {
       try {
         dispose();
       } finally {
-        link.external = undefined;
-        link.controls = undefined;
+        link.host = undefined;
         entryHost = undefined;
         try {
           stopControls?.();

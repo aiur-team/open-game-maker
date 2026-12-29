@@ -131,6 +131,23 @@ test('switching apps mid-game pauses it, and only Resume starts it again', async
   expect(await frame.evaluate(() => (window as Window & { __menuResumes: number }).__menuResumes)).toBe(1);
 });
 
+test("switching apps on the game's own title brings that title back, without the pause menu (#3985)", async ({
+  page,
+}) => {
+  await openPlaying(page);
+  await gameFrame(page)!.evaluate(() =>
+    (
+      window as Window & { __pauseFixture: { host: { setInPlay(inPlay: boolean): void } } }
+    ).__pauseFixture.host.setInPlay(false),
+  );
+  await setHidden(page, true);
+  await expect.poll(async () => (await sdkState(page))?.paused).toBe(true);
+  const left = (await sdkState(page))!;
+  await setHidden(page, false);
+  await expect.poll(async () => (await sdkState(page))?.counter ?? 0).toBeGreaterThan(left.counter);
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeHidden();
+});
+
 test('a game requests the host pause menu and resumes from it', async ({ page }) => {
   await openPlaying(page);
   const frame = gameFrame(page)!;

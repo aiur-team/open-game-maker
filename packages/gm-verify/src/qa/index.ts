@@ -14,3 +14,4 @@ export * from './shell-checks.js';
 export * from '../handheld/pad.js';
 export * from './input-check.js';
 export * from './play-state.js';
+export * from './press-on.js';

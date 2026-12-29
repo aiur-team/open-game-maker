@@ -42,6 +42,15 @@ it('asks a game with several fields what the one drawn there takes', () => {
   expect(receive.mock.calls[1]![0]).not.toHaveProperty('options');
 });
 
+it('passes on whether a game is going on, and only as a plain yes or no', () => {
+  const say = vi.fn();
+  const stop = listenLoveRequests(window, undefined, undefined, undefined, undefined, undefined, say);
+  for (const word of ['false', 'true', 'nil', ''])
+    window.dispatchEvent(new CustomEvent('ogm-love-message', { detail: `ogm-in-play:${word}` }));
+  stop();
+  expect(say.mock.calls).toEqual([[false], [true]]);
+});
+
 it("passes on the control set the game's script picks", () => {
   const show = vi.fn();
   const stop = listenLoveRequests(window, undefined, undefined, undefined, show);

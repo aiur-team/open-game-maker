@@ -1665,7 +1665,11 @@ following the player). In a scene that flashes, a held shot is compared with eve
 one, and about two thirds of the held shots must differ, so a flash in one shot is not movement (#4400). In those ten shots, a pixel whose new colour lies within its neighbours' colours is a camera
 nudge, not a change (#4382). The frame is measured without OGM's own buttons and stick. A game that reports its state must change that too. The frame alone decides
 for a game that reports none or only its save as one string (#3727), and after OGM's text entry was open, which ends the
-replay that the state is read from. A missing or empty tap path is unchecked. Games that start in play can declare
+replay that the state is read from. Where the stick did nothing, the game may wait at its own prompt ("A: FIGHT"): the
+check then presses the on-screen buttons until one goes on in the game, with the code of the
+[input check](../reference/input-check.md), and tries the stick again, up to four times and only while time is left
+(#3151). Only a stick that then moves the game passes; a button that opens a menu, where the stick moves a highlight, does
+not count. The path in the report says `press "a" in the game's prompt`. A missing or empty tap path is unchecked. Games that start in play can declare
 `playArea.directToPlay: true`; they must still pass the frame and input checks. An uncaught page error fails. A swipe
 that moves nothing is reported as unchecked instead, unless the host should have drawn the game's declared `move`
 stick. One game plays at a time, in the capture slot, and
