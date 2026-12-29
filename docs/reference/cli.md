@@ -30,6 +30,22 @@ the computer's own sign-in. The person ends either in Settings > Agents. An app 
 
 These commands never use a studio's internal token, and the studio's commands never use this sign-in.
 
+## Hand in a new game
+
+```text
+gm new submit <plan.json> [--choices <choices.json>] [--json]
+```
+
+After `gm login`, it hands in the plan that an agent agreed with its owner. The plan is `scope.agreed.v1` and the choices are
+`scope.choices.v1`, the same as in New Game ([examples](../../skills/gm-new-game/references/hand-in.md)). The app then makes
+the game as it does for any other: it decides the quota, the name, the rights and the repository, and files the request and
+one ticket for each ticket of the plan. The command writes the draft's `session_id` into the plan file. To revise the plan,
+edit that file, add one to `revision` and run the command again; it needs no choices then. Running it again unchanged goes
+on where a lost connection stopped it.
+
+The job has `worker: external` and its tickets carry the label `worker:external`: they never enter the studio's queue, and
+they use none of its slots or budget. If the app refuses, the command prints the app's reason and exits with 1.
+
 ## Initialize an instance repository
 
 ```text

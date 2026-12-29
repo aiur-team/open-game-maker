@@ -771,6 +771,13 @@
       "when": 1798574976130,
       "tag": "20261229200936_copy_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "6",
+      "when": 1798579268890,
+      "tag": "20261229212108_external_worker",
+      "breakpoints": true
     }
   ]
 }

@@ -73,6 +73,7 @@ const sentByCreator = (row: ChatRow) => row.actor === 'creator' && row.mirrorSta
 
 /** Whether the latest creator turn (or the opening greeting) still needs an answer. */
 export function draftTurnPending(deps: AppDeps, draft: GameDraft): boolean {
+  if (draft.worker === 'external') return false;
   if (!deps.draftConversation || draft.ticketRepo !== null || draft.gameId !== null || !ANSWERED.includes(draft.status))
     return false;
   const jobId = `draft:${draft.id}`;

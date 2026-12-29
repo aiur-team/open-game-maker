@@ -7,9 +7,11 @@ import { isDaemonLabel, STATE_SUFFIXES } from '@ogm/game-repo-template';
 
 import { OutcomeUnknownError } from '../github/issues.js';
 import { scopeTicketForJob } from '../scope/file.js';
+import { fileByWorker } from './external.js';
 import { PARENT_LABEL, PARENT_TICKET_KEY, parentIssueFor, type ParentIssue } from './parent.js';
 import { createFeatureRoleRouter } from './feature-role-routing.js';
 import { PLANNER_TICKET_KEY, pinPlannerTicketLimit, plannerIssue } from './planner-issue.js';
+import { dependencyOrder } from './plan-order.js';
 import { recordPreflightFailure } from './preflight-failure.js';
 import { withJobDispatchLock } from './job-lock.js';
 import { creatorDefaultLabels, renderIssue, renderRepairIssue, ticketHome, usdFromMicro } from './render.js';
@@ -60,7 +62,7 @@ export function createIntake(deps: IntakeDeps) {
       .where(eq(schema.jobs.id, jobId))
       .get()?.key;
     const parent = /^planner:(j_[A-Za-z0-9-]+):[A-Za-z0-9_-]{1,60}$/.exec(key ?? '')?.[1];
-    const dispatch = () => withJobDispatchLock(jobId, () => performFileJob(jobId));
+    const dispatch = () => withJobDispatchLock(jobId, () => fileByWorker(deps, jobId, now, performFileJob));
     const pending = (parent && parent !== jobId ? withJobDispatchLock(parent, dispatch) : dispatch()).finally(() =>
       inFlight.delete(jobId),
     );
@@ -899,29 +901,6 @@ async function setSpendCap(
       await sleep(SPEND_CAP_RETRY_MS);
     }
   }
-}
-
-function dependencyOrder(tickets: JobPlan['tickets']): JobPlan['tickets'] {
-  const byKey = new Map(tickets.map((ticket) => [ticket.key, ticket]));
-  if (byKey.size !== tickets.length) throw new Error('plan ticket keys must be unique');
-  const visiting = new Set<string>();
-  const visited = new Set<string>();
-  const ordered: JobPlan['tickets'] = [];
-
-  function visit(key: string): void {
-    if (visited.has(key)) return;
-    if (visiting.has(key)) throw new Error(`plan ticket dependency cycle at ${key}`);
-    const ticket = byKey.get(key);
-    if (!ticket) throw new Error(`unknown plan ticket dependency ${key}`);
-    visiting.add(key);
-    for (const dependency of ticket.dependsOn) visit(dependency);
-    visiting.delete(key);
-    visited.add(key);
-    ordered.push(ticket);
-  }
-
-  for (const ticket of tickets) visit(ticket.key);
-  return ordered;
 }
 
 function fleetKind(kind: 'new_game' | 'feature' | 'repair' | 'scope'): 'new_game' | 'feature' | 'repair' {

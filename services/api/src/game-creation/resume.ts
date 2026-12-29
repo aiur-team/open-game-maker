@@ -54,13 +54,14 @@ export async function provisionWithRetry(deps: AppDeps, game: GameRow): Promise<
   }
 }
 
-function newGamePlan(scope: AgreedScope): JobPlan {
+export function newGamePlan(scope: Omit<AgreedScope, 'session_id' | 'revision'>): JobPlan {
   return {
     title: scope.title,
     summary: scope.summary,
     scope: scope.scope,
-    tickets: scope.tickets.map(({ key, skills, dependsOn, acceptanceCriteria }) => ({
+    tickets: scope.tickets.map(({ key, title, skills, dependsOn, acceptanceCriteria }) => ({
       key,
+      title,
       skills,
       dependsOn,
       acceptanceCriteria,
@@ -115,7 +116,9 @@ export async function resumeGameCreation(
   options: { qaEnergyProbe?: boolean } = {},
 ): Promise<{ game: GameRow; job?: CreateJobAccepted }> {
   const stored = findGame(deps.db, gameId);
-  if (isCreationRunning(gameId) || (stored.repoUrl !== null && wizardStillFinishing(stored)))
+  // A plan from outside has no wizard that could still be saving picks.
+  const wizard = !gameDrafts.isExternal(deps.db, gameId) && wizardStillFinishing(stored);
+  if (isCreationRunning(gameId) || (stored.repoUrl !== null && wizard))
     throw new HttpError(409, 'creation_in_progress');
   const unmark = markCreating(gameId);
   try {
