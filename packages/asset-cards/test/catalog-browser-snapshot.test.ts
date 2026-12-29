@@ -193,10 +193,24 @@ it('opens a pack by reading that pack, not the whole library', async () => {
     const pack = { ...model.pack, id: 'elsewhere', title: 'elsewhere' };
     catalogue.assets.push({ ...model, id: `elsewhere-${i}`, pack, previews: {} });
   }
+  // Pages saved before the move to VFX still open: a pack that moved whole, and the effects of a set that did not (#3931).
+  const moved = ['visual', 'flat2d', 'kenney-explosion-effects', 'effects'];
+  const spells = ['visual', 'pixel', 'smallscaleint', 'effects'];
+  for (const [packId, id, kind, style] of [
+    ['kenney-explosion-pack', 'boom', 'effect', 'flat-cartoon'],
+    ['smallscaleint-2d-projectiles-character-pack-1', 'fire-bolt', 'effect', 'pixel-art'],
+    ['smallscaleint-2d-character-knight', 'knight', 'sprite', 'pixel-art'],
+  ] as const) {
+    const pack = { ...model.pack, id: packId, title: packId };
+    catalogue.packs.push({ ...catalogue.packs.find(({ id }) => id === model.pack.id)!, ...pack });
+    catalogue.assets.push({ ...model, id, title: id, kind, style, pack, previews: {} });
+  }
   await writeCatalogSnapshot(root, catalogue, cards, Date.now());
   const published = openPublishedCatalog(root)!.snapshot;
-  const queries: CatalogQuery[] = [];
-  for (const branch of ['visual', 'audio', 'animation', 'tools']) {
+  const queries: CatalogQuery[] = [moved, spells].map((path) => ({ browse: { path, mode: 'results' } }));
+  expect((await published.search(queries[0]!, 48)).assets.map(({ id }) => id)).toEqual(['boom']);
+  expect((await published.search(queries[1]!, 48)).assets.map(({ id }) => id)).toEqual(['fire-bolt']);
+  for (const branch of ['visual', 'audio', 'animation', 'vfx', 'tools']) {
     const looks = await published.search({ browse: { path: [branch], mode: 'categories' } }, 48);
     for (const look of looks.browser?.categories ?? []) {
       const groups = await published.search({ browse: { path: [branch, look.id], mode: 'categories' } }, 48);
@@ -397,7 +411,7 @@ it('matches legacy browser scans for both rights scopes and preserves their fall
   const legacy = openPublishedCatalog(root)!.snapshot;
   let secondLevel = 0;
   for (const use of [undefined, 'in-game'] as const) {
-    for (const path of [[], ['visual'], ['audio'], ['animation'], ['tools'], ['constructor']]) {
+    for (const path of [[], ['visual'], ['audio'], ['animation'], ['vfx'], ['tools'], ['constructor']]) {
       const query: CatalogQuery = { browse: { path, mode: 'categories' }, use };
       const expected = await legacy.search(query, 48);
       expect(JSON.parse(JSON.stringify(await fast.search(query, 48)))).toEqual(JSON.parse(JSON.stringify(expected)));
