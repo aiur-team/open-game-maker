@@ -76,6 +76,8 @@ const BODY = `Refs #3945
 
 Designs published as Claude artifacts, copied here by \`scripts/design/publish-hook.mjs\`. Later ones join this pull request while it is open. Each commit names its artifact and version. Pictures that aren't ours are grey boxes.
 
+Roles: used design; added none; dropped none
+
 ## Related work
 Reused: \`scripts/design/ui-home.mjs\`
 Overlap: none

@@ -6,6 +6,7 @@ import { extname, join, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import sharp from 'sharp';
 import { blobType, designPath, ignoredDesignResponse } from './parity-design-blobs.js';
+import { inlineCssImages } from './parity-inline-images.js';
 export { designPath };
 import type { Rect } from './score.js';
 
@@ -129,29 +130,6 @@ export function annotateParts(selectors: Record<string, string>): void {
     used.add(matches[0]!);
     matches[0]!.setAttribute('data-part', name);
   }
-}
-
-/** Inline CSS images have no response to verify, so reject them until a decoder is available. */
-export function inlineCssImages(): string[] {
-  const properties = [
-    'background-image',
-    'mask-image',
-    '-webkit-mask-image',
-    'border-image-source',
-    'list-style-image',
-    'content',
-    'cursor',
-  ];
-  for (const element of document.querySelectorAll('*')) {
-    for (const pseudo of [null, '::before', '::after']) {
-      const style = getComputedStyle(element, pseudo);
-      if (style.display === 'none' || style.visibility === 'hidden') continue;
-      if (pseudo && (style.content === 'none' || style.content === 'normal')) continue;
-      if (properties.some((property) => /data:image\//i.test(style.getPropertyValue(property))))
-        return ['inline CSS image cannot be verified'];
-    }
-  }
-  return [];
 }
 
 /** Font loading can fail even when every request returned HTTP 200. */

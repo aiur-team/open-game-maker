@@ -4,7 +4,7 @@ CP-01: publish the core packages an instance game needs as immutable registry ve
 repository's games installable from them. Operator steps live in
 [docs/ops/core-packages.md](../../docs/ops/core-packages.md).
 
-Three commands. `publish` and `switch` are dry runs unless `--apply` is passed; `diagnose` never writes.
+Four commands. `publish` and `switch` are dry runs unless `--apply` is passed; `diagnose` never writes; `files` writes only to `--out`.
 
 - `core-release publish` — computes the core dependency closure from the workspace graph (`@gm/sdk`, `@ogm/contracts`
   and the `@gm/pack-*` adapters, plus everything they import), stages each package's published surface, rewrites its
@@ -20,6 +20,10 @@ Three commands. `publish` and `switch` are dry runs unless `--apply` is passed; 
   package the set does not list, an `.npmrc` without the registry block or with `offline=true`, orphaned tarballs, and
   lockfile entries without integrity. Exits 1 when it reports an error, so an instance repository's CI can gate on it.
   `--online` also asks the registry whether each version is published.
+
+- `core-release files --out <dir>` — writes `gm.tgz` and `SHA256SUMS`: `gm` with its bundled workspace packages, the
+  skills, templates and preferences, and in `core/` the packages a new game vendors. `publish` sends the same package to
+  npm as `<scope>/gm`.
 
 `core-release publish --root . --dry-run` prints the plan and touches no network and no credential. Registry, scope and
 access default to `https://registry.npmjs.org`, `@open-game-maker` and `public`. A publish run authenticates with npm

@@ -339,6 +339,8 @@ export class Github {
       '',
       ...candidates.map((pr) => `- #${pr.number} at \`${pr.sha}\``),
       '',
+      'Roles: used none; added none; dropped none',
+      '',
       '## Related work',
       '',
       'Reused: The reviewed changes in the member PRs listed above.',

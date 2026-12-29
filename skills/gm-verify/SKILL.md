@@ -19,7 +19,8 @@ Run `gm check` and `gm test` as specified in `verification-gates.md`, then captu
 the sheet with `gm shot --sheet shots/`. Bind local servers to `127.0.0.1`. Report iPhone Safari and sound as
 unchecked unless they were actually checked.
 
-- Run the game's whole test suite before marking ready, never a selection.
+- Run the game's whole test suite before marking ready, never a selection. A core pull request names its selection
+  instead (AGENTS.md).
 - Test controls, camera, editor operations, save and resume, migration, publish and failure behaviour, not just boot
   (spec v0.4).
 - A change players touch on a phone, and any text box, passes `gm-qa-mobile` (a real Android phone and its keyboard) first.

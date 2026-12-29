@@ -6,6 +6,7 @@ export type InstanceTemplate = { files: TemplateFile[] };
 const INSTANCE_FILES = [
   ['.github/pull_request_template.md', 'pull_request_template.md'],
   ['.github/workflows/ci.yml', 'instance/ci.yml'],
+  ['.github/workflows/ticket-roles.yml', 'ticket-roles.yml'],
   ['.gitignore', 'instance/gitignore'],
   ['.npmrc', 'instance/npmrc'],
   ['README.md', 'instance/README.md'],
