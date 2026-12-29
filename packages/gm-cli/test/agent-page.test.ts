@@ -32,4 +32,8 @@ it('gives the install command the release workflow serves', () => {
     expect(read(path), path).toContain(install);
   const workflow = read('.github/workflows/publish-core-packages.yml');
   expect(workflow).toContain('release/gm.tgz release/SHA256SUMS');
+  // The voice host needs Elixir, which these jobs don't have; its build ended the first release run.
+  const builds = workflow.split('\n').filter((line) => line.includes('run build'));
+  expect(builds.length).toBeGreaterThan(0);
+  for (const line of builds) expect(line).toContain("--filter '!@ogm/voice-host'");
 });

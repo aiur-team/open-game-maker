@@ -15,7 +15,7 @@ import { reviewMediaUrl } from '../blobs/review-url.js';
 import { isCreatorCommand } from './audience.js';
 import { hasOwnerRights, isReviewAdmin } from '../games/review-admin.js';
 import { inboxDismissals, questionSnapshot } from './dismissals.js';
-import { reportApprovalCommands } from '../reports/approval.js';
+import { keptCommands } from './kept.js';
 import { localCommandJobs } from './local.js';
 import { reviewableCommands, missingMediaReviewCommands } from './reviewable.js';
 
@@ -244,7 +244,7 @@ export async function listGameCommandPage(
   const resolved = await resolveGameCommands(deps, game, undefined, undefined, origin);
   const commands = [
     ...shownOneByOne(deps, numberedReviewableCommands(deps, game.id, resolved)),
-    ...(principal.kind === 'user' ? reportApprovalCommands(deps, game, principal.userId, origin) : []),
+    ...(await keptCommands(deps, game, principal.kind === 'user' ? principal.userId : undefined, origin)),
   ];
   const actsAsOwner = principal.kind === 'user' && hasOwnerRights(deps, game, principal);
   const missingMediaCommands = actsAsOwner ? missingMediaReviewCommands(game, resolved) : [];
@@ -329,8 +329,8 @@ export async function listCreatorCommands(
           game_title: game.title.slice(0, 200),
         });
         const commands = numberedReviewableCommands(deps, game.id, resolved, includeIncomplete).map(titled);
-        // Report approvals are always listed one by one, even text-only ones: they are not voice-session questions.
-        const reports = reportApprovalCommands(deps, game, principal.userId, origin).map(titled);
+        // Always listed one by one, even text-only ones: they are not voice-session questions.
+        const reports = (await keptCommands(deps, game, principal.userId, origin)).map(titled);
         const missingMediaCommands =
           includeQuestions && hasOwnerRights(deps, game, principal) ? missingMediaReviewCommands(game, resolved) : [];
         for (const command of resolved) decisionIds.add(command.decision_id);

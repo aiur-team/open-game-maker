@@ -89,6 +89,8 @@ export const command: GmCommand = {
         if (issue.pull) continue;
         const labels = issue.labels.map((label) => label.toLowerCase());
         const states = labels.filter((label) => label.startsWith('agent:')).map((label) => label.slice(6));
+        /* An agent from outside has it or is to take it, and reads the messages itself (#4697). */
+        if (labels.includes(EXTERNAL_WORKER_LABEL)) continue;
         if (
           labels.some((label) => label === 'hold' || label.startsWith('hold:') || label.startsWith('pc:')) ||
           states.some((s) => s.startsWith('paused'))
@@ -97,7 +99,6 @@ export const command: GmCommand = {
         // Only app-filed work is queued from here; any other ticket is only ever resumed with its messages.
         const queued =
           labels.includes('source:app') &&
-          !labels.includes(EXTERNAL_WORKER_LABEL) &&
           states.includes('todo') &&
           states.every((s) => s === 'todo' || s === 'queued');
         if (readyOnly) {
