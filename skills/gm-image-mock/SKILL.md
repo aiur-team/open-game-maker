@@ -74,7 +74,7 @@ The one generation rule every skill links to (gm-asset-variants, gm-3d, gm-sprit
    (`references/moments.md`). Never "beautiful", "epic", "satisfying", "AAA" or a living artist's name.
 3. **Pick the references.** `gm assets search <words> --game <slug> --allowed --use style-reference --pov <camera>` for the scene's
    tiles, buildings, props and characters; look at `gm assets sheet <id...> --out lineup.png` before choosing. Attach
-   3-6 refs that together cover ground, structure, character and palette (the broker sends at most 8).
+   2-4 refs that together cover ground, structure, character and palette (the broker sends at most 4 and refuses more).
 4. **Write the prompt card** (`references/art-brief.md`, "Prompt card"): a fixed baseline block shared by every option
    in the round, then one delta block per option; name each reference by number and role ("Image 1: ground tiles,
    match their pixel density and palette").

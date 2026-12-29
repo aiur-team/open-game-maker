@@ -203,7 +203,8 @@ export class InputHand {
       .evaluate((_root, name) => {
         const areas = (window as unknown as { __gmHitAreas?: Record<string, () => DOMRectInit | null> }).__gmHitAreas;
         const rect = areas?.[name]?.();
-        return rect ? { ...rect, page: innerWidth } : null;
+        /* A DOMRect keeps its sides on its prototype, where a spread would not find them. */
+        return rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height, page: innerWidth } : null;
       }, name);
     if (!area || !area.width || !area.height) return null;
     const scale = frame.width / area.page;
@@ -327,6 +328,11 @@ export class InputHand {
         ? touchInputs(Object.values(this.plan.sets)).map(({ name }) => name)
         : this.#keys().map(({ name }) => name);
     return [...new Set(names.filter((name) => LEAVES_PLAY.test(name)))];
+  }
+
+  /** Whether the app's own text box is open: a game asks with it at the end of a round, as for a name. */
+  textBox(): Promise<boolean> {
+    return this.page.locator(TEXT_BOX).isVisible();
   }
 
   /** Whether the app's own text box or menu takes the presses instead of the game. */

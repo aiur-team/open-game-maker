@@ -86,6 +86,13 @@ def pack_uses(slug):
         return ur.get('uses') or []
     except (OSError, ValueError, AttributeError): return []
 
+MAX_REFS, MAX_LOOK_REFS = 4, 6  # request-mock.py and gm-image-mock's broker.md state the same numbers
+
+def requested_refs(req, most):  # refused, never cut: a dropped reference changes the picture unseen (core #4687)
+    refs = req.get('refs', [])
+    if len(refs) > most: raise RuntimeError('the broker sends at most %d references (got %d); pick the %d that matter' % (most, len(refs), most))
+    return refs
+
 def kit_refs_missing(refs):
     # Kevin 2026-11-21 (#8 town): "the agent did not upload any pack assets so the images don't look anything like the
     # actual in game assets. this should be enforced by process". Every image mock attaches the scene's real pack assets
@@ -173,7 +180,7 @@ def generate(req, refs):
     im = image_model()
     cmd = [CODEX_BIN, 'exec', '--skip-git-repo-check', '--json', '-c', 'features.image_generation=true',
            '-m', im['model'], '-c', 'model_reasoning_effort="%s"' % im['effort'], '-c', 'web_search="disabled"']
-    for r in refs[:8]: cmd += ['--image', r]
+    for r in refs: cmd += ['--image', r]
     cmd += ['-']
     env = dict(os.environ, CODEX_HOME=CODEX_HOME, PATH=(os.path.dirname(CODEX_BIN) + ':' if os.path.dirname(CODEX_BIN) else '') + os.environ.get('PATH', ''))
     res = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=900, env=env, cwd=d)
@@ -271,7 +278,7 @@ LOOK_MODEL = 'sonnet'
 
 def look(ws, req, done):
     refs = []
-    for rel in req.get('refs', [])[:6]:
+    for rel in requested_refs(req, MAX_LOOK_REFS):
         p, err = ref_ok(ws, rel)
         if err: raise RuntimeError(err)
         refs.append(p)
@@ -385,7 +392,7 @@ def handle(ws, f):
         if req.get('kind') == 'voices': return list_voices(ws, req, done)
         if used_today() >= CAP: raise RuntimeError('daily mock cap reached (%d); ask the Executor' % CAP)
         refs = []
-        for rel in req.get('refs', [])[:4]:
+        for rel in requested_refs(req, MAX_REFS):
             p, err = ref_ok(ws, rel)
             if err: raise RuntimeError(err)
             if logo and p != rel: raise RuntimeError('logo reference path changed while queued')

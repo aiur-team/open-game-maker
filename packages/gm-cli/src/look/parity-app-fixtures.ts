@@ -2,11 +2,17 @@ import { openTaskMessages } from '../qa-review-checks.js';
 import { EVERYDAY_FIXTURES } from './parity-app-everyday.js';
 import { LOGO_FIXTURES, type AppFixture } from './parity-app-logo.js';
 import { NEW_GAME_FIXTURES } from './parity-app-new-game.js';
+import { WORK_FIXTURES } from './parity-app-work.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
 type Page = Awaited<ReturnType<Browser['newPage']>>;
 
-const FIXTURES: Record<string, AppFixture> = { ...LOGO_FIXTURES, ...EVERYDAY_FIXTURES, ...NEW_GAME_FIXTURES };
+const FIXTURES: Record<string, AppFixture> = {
+  ...LOGO_FIXTURES,
+  ...EVERYDAY_FIXTURES,
+  ...NEW_GAME_FIXTURES,
+  ...WORK_FIXTURES,
+};
 const fixtureOf = (name: string) => (Object.hasOwn(FIXTURES, name) ? FIXTURES[name] : undefined);
 
 /** GET responses (or `POST <path>`) every closed app fixture serves: a signed-in creator with nothing in flight. */

@@ -17,8 +17,14 @@ export async function answerFixture(
   const request = route.request();
   const method = request.method();
   const frame = fixtureFrame(fixture);
-  if (frame && pathname.startsWith('/frame-bootstrap/')) {
+  if (frame && (pathname.startsWith('/frame-bootstrap/') || pathname === '/town/index.html')) {
     await route.fulfill({ status: 200, contentType: 'text/html', body: frame });
+    return true;
+  }
+  /* A fixture names a board's picture by its own 32 characters twice, as the app takes no shorter name. */
+  const picture = /^\/blobs\/sha256\/([0-9a-f]{32})\1$/u.exec(pathname);
+  if (own && picture) {
+    await route.fulfill({ response: await route.fetch({ url: `${url.origin}/_blob/${picture[1]}` }) });
     return true;
   }
   if (!own || (!pathname.startsWith('/auth/') && !pathname.startsWith('/api/'))) return false;
@@ -31,7 +37,7 @@ export async function answerFixture(
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
   } else if (Object.hasOwn(mocks, pathname) && method === 'GET') {
     await route.fulfill({ status: 200, json: mocks[pathname] });
-  } else if (Object.hasOwn(mocks, `POST ${pathname}`) && method === 'POST') {
+  } else if ((method === 'POST' || method === 'PUT') && Object.hasOwn(mocks, `POST ${pathname}`)) {
     await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${pathname}`], request) });
   } else {
     errors.add(`unmocked app request: ${pathname}`);
