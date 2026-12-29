@@ -2,10 +2,10 @@
 name: impeccable
 description: "Use when the user wants to design, redesign, shape, critique, audit, polish, simplify, harden, animate, or otherwise improve a frontend interface: websites, landing pages, dashboards, product UI, components, forms, settings, onboarding, empty states, and native iOS or Android screens. Handles UX review, hierarchy, layout, typography, color, motion, UX copy, accessibility, responsive behavior, edge cases, and capturing or documenting design systems (DESIGN.md, tokens). Also for making bland UI bolder, loud UI quieter, or ambitious visual effects. Not for backend-only or non-UI tasks."
 license: Apache-2.0
-source: pbakaus/impeccable@d41d9860b0094dcb68030657da63461212835aaa .agents/skills/impeccable/SKILL.md
-modified: true
-worker-note: "Workers may access the catalog with tracking off; live, generate, login and health are forbidden. GM rules take precedence."
 metadata:
+  source: pbakaus/impeccable@d41d9860b0094dcb68030657da63461212835aaa .agents/skills/impeccable/SKILL.md
+  modified: "true"
+  worker-note: "Workers may access the catalog with tracking off; live, generate, login and health are forbidden. GM rules take precedence."
   version: 4.9.2
 ---
 

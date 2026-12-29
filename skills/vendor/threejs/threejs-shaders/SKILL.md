@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: CloudAI-X/threejs-skills@0e181866f095b5f06d005133876e926515390d95 skills/threejs-shaders/SKILL.md
-modified: false
+metadata:
+  source: CloudAI-X/threejs-skills@0e181866f095b5f06d005133876e926515390d95 skills/threejs-shaders/SKILL.md
+  modified: "false"
 name: threejs-shaders
 description: "Custom GLSL vertex and fragment shaders: uniforms, varyings, shader chunks, extending built-in materials, instanced attributes, plus the same effects as node materials with TSL on WebGPU. Use when writing a shader, a custom material or effect, moving vertices in a shader, or porting GLSL to TSL."
 ---

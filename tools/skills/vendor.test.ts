@@ -4,6 +4,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 const vendor = join(dirname(fileURLToPath(import.meta.url)), '../../skills/vendor');
 const SETS = {
@@ -43,13 +44,10 @@ const read = (path: string) => readFileSync(join(vendor, path), 'utf8');
 function frontMatter(file: string): Record<string, string> {
   const match = /^---\n([\s\S]*?)\n---\n/.exec(readFileSync(file, 'utf8'));
   if (!match) return {};
-  return Object.fromEntries(
-    match[1]
-      .split('\n')
-      .map((line) => /^(\w+):\s*(.*)$/.exec(line))
-      .filter((m): m is RegExpExecArray => m !== null)
-      .map((m) => [m[1], m[2]]),
-  );
+  /* A SKILL.md holds the stamp under `metadata`, as the open standard asks; its pages hold it at the top. */
+  const { metadata, ...head } = parse(match[1]) as Record<string, unknown>;
+  const fields = { ...(metadata as Record<string, unknown> | undefined), ...head };
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, String(value)]));
 }
 
 interface Lock {

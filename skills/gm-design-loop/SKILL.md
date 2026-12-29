@@ -1,6 +1,6 @@
 ---
 name: gm-design-loop
-description: Use for every creator request to make or change part of a game or the app (a scene, screen, HUD, menu, art, sound, gameplay or effect), routed here by `gm-new-game` or `gm-editor`, and on every ticket labelled phase:mock, phase:prototype, phase:build or phase:polish. The three-step wrapper: mock, prototype, implement; each step ends in a creator review round (gm-design-review), and approval loads the next step automatically.
+description: Use for every creator request to make or change part of a game or the app (a scene, screen, HUD, menu, art, sound, gameplay or effect), routed here by `gm-new-game` or `gm-editor`, and on every ticket labelled phase:mock, phase:prototype, phase:build or phase:polish. The three steps are mock, prototype, implement; each step ends in a creator review round (gm-design-review), and approval loads the next step automatically.
 ---
 
 # gm-design-loop

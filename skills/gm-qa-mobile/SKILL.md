@@ -1,6 +1,6 @@
 ---
 name: gm-qa-mobile
-description: Check typing and on-screen controls on a real Android phone (emulator, Chrome, Google's keyboard) before calling a game or app change done that players touch on a phone. Always for anything players type.
+description: Load before calling a game or app change done that players touch on a phone. Checks typing and on-screen controls on a real Android phone (emulator, Chrome, Google's keyboard). Always for anything players type.
 ---
 
 # Phone checks on a real Android

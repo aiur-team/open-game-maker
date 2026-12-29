@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-controls/SKILL.md
-modified: false
+metadata:
+  source: ndragun92/gamedev-craft@3657dd668099efae6ab61447f7cbbc8040020cee skills/gamedev-craft-controls/SKILL.md
+  modified: "false"
 name: gamedev-craft-controls
 description: "Design or repair game input mappings, contextual actions, remapping, focus changes and conflicts with device or platform shortcuts."
 ---

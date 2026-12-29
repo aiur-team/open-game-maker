@@ -1,7 +1,8 @@
 ---
 license: MIT
-source: 0x0funky/agent-sprite-forge@5324342fdfab72430f4e9604f3fe427009f8596d skills/generate2dsprite/SKILL.md
-modified: true
+metadata:
+  source: 0x0funky/agent-sprite-forge@5324342fdfab72430f4e9604f3fe427009f8596d skills/generate2dsprite/SKILL.md
+  modified: "true"
 name: generate2dsprite
 description: Make game-ready 2D characters, creatures, props, icons and FX as master stills, sprite sheets or animation clips. Plan size, motion and finish; generate art through the broker; approve one master still per character; then key, slice, register, scale, palette, QA and export frames for a game engine (Aseprite JSON, Godot SpriteFrames or Sprite3D). HD finish by default, pixel finish on request. Use for sheets of FX, icons and props; a walking character follows gm-sprite. Use for sprites, masters, sheets, frame-by-frame animation and packaging frames from any source. Not for maps, tiles, backgrounds, video clips or code-drawn art (codeart2d, only on request).
 ---

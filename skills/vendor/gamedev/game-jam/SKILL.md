@@ -1,7 +1,8 @@
 ---
 license: Apache-2.0
-source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/workflows/game-jam/SKILL.md
-modified: true
+metadata:
+  source: gamedev-skills/awesome-gamedev-agent-skills@184b72be02884f782a0058f2eeae2ce4277453e4 skills/workflows/game-jam/SKILL.md
+  modified: "true"
 name: game-jam
 description: >
   Plan and ship a game under a jam deadline: lock scope to the clock, schedule the hours,
