@@ -35,6 +35,7 @@ const playable = INPUT_CASES.filter(({ browser }) => browser === 'chromium' || h
  * - `paused`: a key opens the game's pause menu, whose highlight moves, and nothing else answers in play.
  * - `mortal`: the hero dies four seconds after the start and the title is back. `mortal-deaf` also ignores its controls.
  * - `trap`: in play, Confirm opens a screen without the app's buttons, which only its own drawing would close.
+ * - `lost` drops the app's copy of a controller press when its own frame reads no controller (the SDK did, until #4193).
  */
 type Fault =
   | 'deaf'
@@ -50,6 +51,7 @@ type Fault =
   | 'paused'
   | 'mortal'
   | 'mortal-deaf'
+  | 'lost'
   | undefined;
 /** In play these ignore every control but the one their name tells of. */
 const DEAF: Fault[] = ['trap', 'letters', 'paused', 'mortal-deaf'];
@@ -122,6 +124,7 @@ setInterval(() => {
     if (t === 'test.renderGameToText' && innerWidth > 500) send('test.result', { ok: false, error: 'no state' }, id);
     if (t !== 'input.frame') continue;
     const { actions = {} } = payload;
+    if (${fault === 'lost'} && payload.source === 'gamepad' && !navigator.getGamepads?.()[0]) continue;
     const pushed = Math.abs(actions.move?.x ?? 0) > 0.3;
     if (!playing && actions.confirm === true && payload.source !== 'touch') start();
     else if (${fault === 'trap'} && playing && actions.confirm === true) controls('none');
@@ -235,6 +238,13 @@ it('does not take the menu after New Game for play', async () => {
       verdict: 'fail',
       reason: expect.stringContaining('"menu" controls, not in play'),
     });
+}, 600_000);
+
+/* Chrome shows the controller to the game's frame too, so a game that needs it there passed; Safari and others hide it. */
+it('fails a game that loses the controller presses of the app when its frame reads no controller', async () => {
+  const results = await check('lost', 'lost', ['controller', 'controller-top']);
+  const verdict = Object.fromEntries(results.map(({ id, verdict }) => [id, verdict]));
+  expect([verdict.controller, verdict['controller-top']]).toEqual(['pass', 'fail']);
 }, 600_000);
 
 it('says when the on-screen controls lie over the start button', async () => {

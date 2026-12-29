@@ -301,14 +301,21 @@ async function open(
     initScript: watchControlSet,
     onPage: async (opened) => {
       opened.on('crash', () => (health.crashed = true));
-      if (item.way === 'controller') await opened.addInitScript(exposeStandardPad, { buttons: [], axes: [] });
+      if (item.way === 'controller')
+        await opened.addInitScript(exposeStandardPad, { buttons: [], axes: [], topOnly: item.pad === 'top' });
     },
   });
   await waitForGameShown(page, LOAD_MS);
   await page.waitForTimeout(TITLE_MS);
   return {
     context,
-    player: new Player(item, plan, page, reader, new InputHand(item.way, page, plan, await pointer(item, page))),
+    player: new Player(
+      item,
+      plan,
+      page,
+      reader,
+      new InputHand(item.way, page, plan, await pointer(item, page), item.pad === 'top'),
+    ),
   };
 }
 
