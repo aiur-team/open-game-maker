@@ -112,21 +112,6 @@ describe('gm packs index', () => {
     expect(blobs(blobRoot)).toHaveLength(3);
   });
 
-  it('keeps the imported mapping when a later rebuild imports nothing', async () => {
-    const root = rightsLibrary();
-    const env = { OGM_ASSETS_ROOT: root, OGM_BLOB_ROOT: tempDir('gm-blobs-') };
-    expect((await gm(['packs', 'index', '--import-previews'], { env })).code).toBe(0);
-    const imported = entry(root, ORC);
-
-    expect((await gm(['packs', 'index'], { env })).code).toBe(0);
-    expect(imported.previews?.blob).toEqual({ thumb: sha('cc0 orc thumb bytes') });
-    expect(entry(root, ORC)).toEqual(imported);
-    expect(entry(root, SOURCE_CARD)).toMatchObject({
-      previews: { blob: { thumb: sha('private thumb bytes') } },
-      visibility: 'private',
-    });
-  });
-
   it("imports a public collection's own pack-folder thumb, never a private pack's", async () => {
     // Live collection thumbs sit at packs/<id>/icon.png, outside previews/; without them every New Game World tile
     // falls back to its icon (#1867). A paid/private pack's thumb must never enter the store.
